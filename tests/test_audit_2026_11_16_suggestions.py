@@ -52,6 +52,7 @@ from custom_components.ha_washdata.suggestion_engine import (
     OWNER_MODEL,
     OWNER_OPERATIONAL,
     SuggestionEngine,
+    end_gate_split_modes,
     end_gate_would_split,
     reconcile_suggestions,
 )
@@ -281,16 +282,28 @@ def _paused_cycle(i: int, pause_w: float = 1.5) -> dict[str, Any]:
     }
 
 
+def _stepped_pause_cycle(i: int) -> dict[str, Any]:
+    """:func:`_paused_cycle` whose pause is 500 s at 0.5 W, then 500 s at 1.5 W."""
+    cycle = _paused_cycle(i)
+    cycle["power_data"] = [
+        [t, 0.5 if 1200 <= t < 1700 else p] for t, p in cycle["power_data"]
+    ]
+    return cycle
+
+
 def test_a_dropped_key_is_judged_with_another_pass_s_pending_value() -> None:
-    """PR #529: a 2 W stop makes the 1.5 W pause quiet, which a 1200 s gap bridges
-    and a 900 s one does not. The batch proposed the stop and 900 s; dropping its
-    own min_off_gap kept the stop, and the model pass's pending 900 s was applied
-    with it."""
-    pts = [(float(t), float(p)) for t, p in _paused_cycle(0)["power_data"]]
+    """PR #529: a 2 W stop stretches the quiet from 500 s to the whole 1000 s pause,
+    which a 1200 s gap bridges and a 900 s one does not. The batch proposed the
+    stop and 900 s; dropping its own min_off_gap kept the stop, and the model
+    pass's pending 900 s was applied with it. (A matched run waits only the 180 s
+    off delay, item 713, so it ends in this pause under either stop: only the
+    unmatched gap decides here.)"""
+    pts = [(float(t), float(p)) for t, p in _stepped_pause_cycle(0)["power_data"]]
     assert not end_gate_would_split(pts, 1.0, 180, 900, 0.1)  # the gap alone
     assert not end_gate_would_split(pts, 2.0, 180, 1200, 0.1)  # the stop alone
     assert end_gate_would_split(pts, 2.0, 180, 900, 0.1)  # both
-    store = _Store([_paused_cycle(i) for i in range(6)])
+    assert end_gate_split_modes(pts, 1.0, 180, 1200, 0.1) == (False, True)  # in force
+    store = _Store([_stepped_pause_cycle(i) for i in range(6)])
     engine = SuggestionEngine(MagicMock(), "e", store, device_type="washing_machine")
     options = {
         CONF_STOP_THRESHOLD_W: 1.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 180,
@@ -431,27 +444,31 @@ async def test_apply_all_during_a_pass_s_joint_check_writes_no_unsafe_set(
 async def test_apply_judges_a_selected_cascade_as_written(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """PR #529: the cascade flag left a selected 1800 s Min Off Gap out of the
-    apply-time check, so a raise it makes safe was withdrawn."""
+    """PR #529: the cascade flag left a selected Min Off Gap out of the apply-time
+    check, so it was written unjudged. Here the 1000 s pause at 1 W ends a matched
+    run after the 60 s off delay already (item 713), and only the 1800 s gap in force
+    holds it for an unmatched one: a selected 600 s cascade is judged as written and
+    withdrawn, the End Energy raise beside it is applied."""
     pts = [(float(t), float(p)) for t, p in _paused_cycle(0, pause_w=1.0)["power_data"]]
-    assert not end_gate_would_split(pts, 3.0, 60, 60, 0.01)  # in force
-    assert end_gate_would_split(pts, 3.0, 60, 60, 1.0)  # the raise alone
-    assert not end_gate_would_split(pts, 3.0, 60, 1800, 1.0)  # with the gap
+    assert end_gate_split_modes(pts, 3.0, 60, 1800, 0.05) == (False, True)  # in force
+    assert end_gate_split_modes(pts, 3.0, 60, 1800, 0.06) == (False, True)  # the raise
+    assert end_gate_would_split(pts, 3.0, 60, 600, 0.06)  # with the gap
     entry = await setup_washdata_entry(options={
         CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 60,
-        CONF_MIN_OFF_GAP: 60, CONF_END_ENERGY_THRESHOLD: 0.01,
+        CONF_MIN_OFF_GAP: 1800, CONF_END_ENERGY_THRESHOLD: 0.05,
     })
     store = hass.data[DOMAIN][entry.entry_id].profile_store
     store._data["past_cycles"] = [_paused_cycle(i, pause_w=1.0) for i in range(6)]  # noqa: SLF001
-    store.set_suggestion(CONF_MIN_OFF_GAP, 1800, reason="r", flags={"cascade": True})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 1.0, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_MIN_OFF_GAP, 600, reason="r", flags={"cascade": True})
+    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.06, reason="r", flags={"owner": OWNER_BATCH})
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({
         "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
         "keys": [CONF_MIN_OFF_GAP, CONF_END_ENERGY_THRESHOLD],
     })
     res = await client.receive_json()
-    assert sorted(res["result"]["applied"]) == [CONF_END_ENERGY_THRESHOLD, CONF_MIN_OFF_GAP]
+    assert sorted(res["result"]["applied"]) == [CONF_END_ENERGY_THRESHOLD]
+    assert entry.options[CONF_MIN_OFF_GAP] == 1800
     await hass.async_block_till_done()
 
 
@@ -1926,3 +1943,40 @@ def test_a_low_power_resume_keeps_its_pause_in_the_standby_floor_check() -> None
     assert floor is not None and floor["floor_w"] == 4.25
     assert floor["longest_pause_s"] >= 390.0
     assert floor["safe"] is False
+
+
+def _matchable_store(cycles: list[dict[str, Any]], can_match: bool) -> _Store:
+    store = _Store(cycles=cycles)
+    store.get_past_cycles = lambda: store.cycles
+    store.has_real_profiles = can_match
+    return store
+
+
+@pytest.mark.parametrize("can_match", [True, False])
+def test_an_off_delay_that_only_a_matched_run_would_end_on_is_withheld(
+    mock_hass: Any, can_match: bool,
+) -> None:
+    """Register item 713 (#541): the guard judged only the unmatched wait
+    ``max(off_delay, min_off_gap)``, so lowering Off Delay under a long Min Off Gap
+    looked harmless; a matched run waits as little as Off Delay and ended inside
+    the pause. A 1000 s pause at 0.3 W: in force (1200 s / 1500 s) nothing splits;
+    300 s splits only the matched run. Withheld when the device can match, kept
+    when it cannot (no evidence-backed profile: a new install, a Threshold Device)."""
+    from custom_components.ha_washdata.const import (  # noqa: PLC0415
+        CONF_END_ENERGY_THRESHOLD,
+        CONF_MIN_OFF_GAP,
+        CONF_STOP_THRESHOLD_W,
+    )
+
+    pts = [(float(t), float(p)) for t, p in _paused_cycle(0, pause_w=0.3)["power_data"]]
+    assert end_gate_split_modes(pts, 2.0, 1200, 1500, 0.05) == (False, False)
+    assert end_gate_split_modes(pts, 2.0, 300, 1500, 0.05) == (False, True)
+    store = _matchable_store([_paused_cycle(i, pause_w=0.3) for i in range(6)], can_match)
+    eng = SuggestionEngine(mock_hass, "e", store, device_type="washing_machine")
+    eng._effective_thresholds = lambda _o: {  # noqa: SLF001
+        CONF_STOP_THRESHOLD_W: 2.0, CONF_OFF_DELAY: 1200, CONF_MIN_OFF_GAP: 1500,
+        CONF_END_ENERGY_THRESHOLD: 0.05,
+    }
+    eng._entry_options = lambda: {}  # noqa: SLF001
+    drops = eng.joint_end_gate_drops({CONF_OFF_DELAY: {"value": 300}})
+    assert drops == ([CONF_OFF_DELAY] if can_match else [])

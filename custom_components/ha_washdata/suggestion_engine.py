@@ -170,12 +170,13 @@ def end_gate_pause_needs(
     needs bridging up to the last such moment, i.e. the gate's wait,
     ``max(off_delay, min_off_gap)``, must exceed it. 0 when the energy gate holds
     the whole pause (a dishwasher's drying draw over a long window), so
-    ``min_off_gap`` need not cover it. Unmatched behaviour, the worst case: no
-    Smart Termination, no matched deferral. A run with an outage-sized gap is
-    judged on the quiet observed before it (the gate can close there; the hole is
-    not credited). ``pulse_max_w`` (dryers, #474): short pulses the detector's
-    quiet tallies ignore (:func:`_quiet_pulses`) neither end the run nor count as
-    quiet; the needs are quiet seconds. An ``off_delay`` of 0 is a window of one
+    ``min_off_gap`` need not cover it. No Smart Termination and no matched
+    deferral hold a pause; a matched run's shorter wait is the caller's
+    (:func:`end_gate_split_modes`, register item 713). A run with an
+    outage-sized gap is judged on the quiet observed before it (the gate can
+    close there; the hole is not credited). ``pulse_max_w`` (dryers, #474):
+    short pulses the detector's quiet tallies ignore (:func:`_quiet_pulses`)
+    neither end the run nor count as quiet; the needs are quiet seconds. An ``off_delay`` of 0 is a window of one
     reading, zero energy to the live gate: nothing holds the pause (review of PR
     #529). Pure; never raises.
     """
@@ -564,24 +565,59 @@ def end_gate_would_split(
     0.3-0.8 W under a 1.2-1.5 W stop, and unmatched replays split 0 -> 3 of 7 and
     1 -> 6 of 20; each value alone looked safe to the pass that proposed it.
     """
+    return end_gate_split_modes(
+        points, stop_w, off_delay_s, min_off_gap_s, end_energy_wh, max_gap_s,
+        strict=strict, device_type=device_type, pulse_max_w=pulse_max_w,
+    )[0]
+
+
+def end_gate_split_modes(
+    points: list[tuple[float, float]],
+    stop_w: float,
+    off_delay_s: float,
+    min_off_gap_s: float,
+    end_energy_wh: float,
+    max_gap_s: float = 3600.0,
+    *,
+    strict: bool = False,
+    device_type: str | None = None,
+    pulse_max_w: float | None = None,
+) -> tuple[bool, bool]:
+    """:func:`end_gate_would_split` for an unmatched and a matched run: ``(unmatched, matched)``.
+
+    Unmatched, the fallback waits ``max(off_delay, min_off_gap)``. Matched, it can
+    wait as little as ``off_delay``: ``CycleDetector._hazard_wait`` clamps the wait
+    to ``[off_delay, max(off_delay, min_off_gap)]`` by the matched programme's own
+    later pauses, and past the shortening bar it is ``max(off_delay,
+    min(min_off_gap, END_GATE_LATE_SECONDS))``. A wrong match, or a pause past the
+    bar, ends there, so for Off Delay the matched run is the worse case. Register
+    item 713 (#541 washer, min_off_gap 2741 s): off_delay 2001 -> 359 s was judged
+    at a 2741 s wait, while all 13 splits of the matched replay were fallback ends
+    at that floor (10 after 359-410 s of quiet; 12 matched to another programme).
+    The energy window is ``off_delay`` both ways and the flat-standby bypass waits
+    ``max(off_delay, min_off_gap)`` both ways.
+    """
     try:
-        wait = max(float(off_delay_s), float(min_off_gap_s))
+        off_delay = float(off_delay_s)
+        wait = max(off_delay, float(min_off_gap_s))
     except (TypeError, ValueError):
-        return False
+        return False, False
     # The dryer pulse rule is the detector's on QUIET_PULSE_DEVICE_TYPES only.
     pulses = pulse_max_w if device_type in QUIET_PULSE_DEVICE_TYPES else None
-    if any(
-        need > 0 and need >= wait
-        for need in end_gate_pause_needs(
+    needs = [
+        need for need in end_gate_pause_needs(
             points, stop_w, off_delay_s, end_energy_wh, max_gap_s, strict=strict,
             pulse_max_w=pulses,
-        )
-    ):
-        return True
-    return wait >= 0 and _flat_standby_split(
-        points, float(stop_w), float(off_delay_s), float(min_off_gap_s), max_gap_s,
+        ) if need > 0
+    ]
+    unmatched = any(need >= wait for need in needs)
+    matched = unmatched or any(need >= off_delay for need in needs)
+    if not unmatched and wait >= 0 and _flat_standby_split(
+        points, float(stop_w), off_delay, float(min_off_gap_s), max_gap_s,
         device_type, pulses,
-    )
+    ):
+        return True, True
+    return unmatched, matched
 
 
 def _resumed_low_runs(
@@ -2688,11 +2724,14 @@ class SuggestionEngine:
     def _end_gate_splits(
         self, evidence: list[list[tuple[float, float]]], values: dict[str, Any],
         *, strict: bool = False,
-    ) -> frozenset[int]:
-        """Which traces of ``evidence`` the end gate splits under ``values``.
+    ) -> frozenset[tuple[int, bool]]:
+        """Which traces of ``evidence`` the end gate splits under ``values``, and how.
 
         Which, not how many (review of PR #529): a set that bridges one cycle's
         pause and splits another's has the same count as the settings in force.
+        ``(index, False)`` for an unmatched run, ``(index, True)`` for a matched
+        one, whose wait can drop to Off Delay (:func:`end_gate_split_modes`,
+        register item 713); each is compared with the settings in force on its own.
         """
         stop = _num(values.get(CONF_STOP_THRESHOLD_W))
         off_delay = _num(values.get(CONF_OFF_DELAY))
@@ -2708,13 +2747,30 @@ class SuggestionEngine:
             pulse_max_w = _num(self._entry_options().get(CONF_ANTI_WRINKLE_MAX_POWER))
         if pulse_max_w is None:
             pulse_max_w = DEFAULT_ANTI_WRINKLE_MAX_POWER
-        return frozenset(
-            i for i, points in enumerate(evidence)
-            if end_gate_would_split(
+        # A device with no matchable profile never runs the matched wait
+        # (``manager`` skips matching without one; ``_hazard_wait_for`` then keeps the
+        # base wait), so its runs are judged unmatched only: a new install or a
+        # Threshold Device keeps its Off Delay suggestions (Goldfish review of 713).
+        can_match = self._can_match()
+        splits: set[tuple[int, bool]] = set()
+        for i, points in enumerate(evidence):
+            modes = end_gate_split_modes(
                 points, stop, off_delay, gap or 0.0, energy, strict=strict,
                 device_type=self.device_type, pulse_max_w=pulse_max_w,
             )
-        )
+            if not can_match:
+                modes = (modes[0], False)
+            splits.update((i, matched) for matched, split in zip((False, True), modes) if split)
+        return frozenset(splits)
+
+    def _can_match(self) -> bool:
+        """Whether a live run of this device can be matched: a profile backed by
+        evidence exists (``ProfileStore.has_real_profiles``). True when unknown,
+        the conservative reading for the split check."""
+        try:
+            return bool(self.profile_store.has_real_profiles)
+        except Exception:  # pylint: disable=broad-exception-caught
+            return True
 
     def _guard_end_gate(
         self,
