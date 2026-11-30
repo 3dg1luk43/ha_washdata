@@ -64,7 +64,8 @@ device type (``other`` = Threshold Device). Every arm is scored on the export's 
 truth: the Stop Threshold and anti-crease ceiling that set the active span, the
 programme end and the anti-crease counts stay the export's own. Refused with
 ``--check`` / ``--write-baseline``. ``--per-appliance`` reports per appliance with
-duplicate exports dropped and early ends (a first finish more than 1 min before the
+duplicate exports dropped, one appliance's exports merged, uncertain dishwasher truth
+(``TRUTH_SILENT_TAIL_S``, register item 719) left out of the lag, and early ends (a first finish more than 1 min before the
 programme end: a false "done") apart from cuts (which include a start caught late);
 ``--compare`` adds paired early ends and cuts with an exact sign test.
 
@@ -837,6 +838,70 @@ def _export_doc(
 #: entry as ``me/…01KDMTAA`` (found by the #549/#550 assessment, 2026-11-29).
 DUPLICATE_EXPORT_KEYS = ("user-Contributed/718d959b18c3",)
 
+#: Register item 719. A dishwasher's programme truth is its last reading above the
+#: Stop Threshold, which ends too early on a programme that finishes in silence (an
+#: ECO run whose passive drying stays under the stop with no final pump-out, while
+#: other runs of the same programme end with one ~2 h later). A row is truth-uncertain
+#: when another run with the same label on the same appliance ends at least this much
+#: later AND this row's stored trace reaches that far: power alone cannot say which
+#: end is the programme's. Well clear of the 30 min dishwasher off delay and the old
+#: 30 min tail cap, so a stored standby tail alone does not qualify.
+TRUTH_SILENT_TAIL_S = 3600.0
+
+#: Exports that are one appliance under another entry (the same plug re-added), as
+#: ``{export-key fragment: canonical export key}``. Read from the gitignored corpus
+#: (``cycle_data/appliance_aliases.json``) so no contributor link is published.
+APPLIANCE_ALIASES_FILE = "cycle_data/appliance_aliases.json"
+
+
+def _appliance_aliases() -> dict[str, str]:
+    try:
+        raw = json.loads((REPO / APPLIANCE_ALIASES_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+
+
+def _appliance(export: str, aliases: dict[str, str]) -> str:
+    return next((canon for frag, canon in aliases.items() if frag in export), export)
+
+
+def _mark_truth_uncertain(
+    rows: list[dict[str, Any]], aliases: dict[str, str] | None = None,
+) -> int:
+    """Set ``truth_uncertain`` on every row (dishwashers only can be True); returns how
+    many are. Reporting only: ``_summarise`` and ``--check`` never read it."""
+    aliases = _appliance_aliases() if aliases is None else aliases
+
+    def _own_clock(r: dict[str, Any], t: Any) -> float | None:
+        # --halt-at shifts every reading after the plateau by the plateau's length,
+        # which differs per row (it scales with the row's own span): undo it so
+        # siblings are compared on the stored trace's clock.
+        if t is None:
+            return None
+        h0, h1 = r.get("halt_start_s"), r.get("halt_end_s")
+        if h0 is not None and h1 is not None and float(t) > float(h0):
+            return float(t) - (float(h1) - float(h0))
+        return float(t)
+
+    ends: dict[tuple[str, Any], list[float]] = {}
+    for r in rows:
+        pend = _own_clock(r, r.get("prog_end_s"))
+        if r.get("device_type") == "dishwasher" and r.get("label") and pend is not None:
+            ends.setdefault((_appliance(r["export"], aliases), r["label"]), []).append(pend)
+    flagged = 0
+    for r in rows:
+        r["truth_uncertain"] = False
+        pend, tend = _own_clock(r, r.get("prog_end_s")), _own_clock(r, r.get("trace_end_s"))
+        if r.get("device_type") != "dishwasher" or not r.get("label") or pend is None or tend is None:
+            continue
+        sib = ends.get((_appliance(r["export"], aliases), r["label"]), [])
+        later = max(sib, default=pend)
+        if later - pend >= TRUTH_SILENT_TAIL_S and tend - pend >= TRUTH_SILENT_TAIL_S:
+            r["truth_uncertain"] = True
+            flagged += 1
+    return flagged
+
 
 def _arm_doc(
     doc: dict[str, Any], device_type: str, *, new_entry: bool = False,
@@ -1159,6 +1224,8 @@ def _replay_export(
             "active_end_s": round(active[-1], 1) if active else None,
             # Programme truth (register item 573): where a quiet tail begins.
             "prog_end_s": round(prog_end, 1) if prog_end is not None else None,
+            # The last stored reading on the same clock (register item 719).
+            "trace_end_s": round(max(t for t, _p in work), 1) if work else None,
             "prog_span_s": (
                 round(prog_end - active[0], 1) if prog_end is not None and active else None
             ),
@@ -1583,33 +1650,48 @@ def _sign_test_p(a: int, b: int) -> float:
 
 def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
     """Per appliance first (the #549/#550 assessment: pooled figures were carried by
-    one household): duplicates dropped, median of per-export programme-truth medians
-    and p90s, early ends (false "done") apart from cuts."""
+    one household). Duplicate exports dropped, exports of one appliance merged
+    (``APPLIANCE_ALIASES_FILE``), lag as the median of per-appliance median / p90
+    programme-truth lag over rows whose truth is certain (register item 719), and
+    ``n`` / early ends (false "done") / cuts over every kept row; ``unc`` counts the
+    rows left out of the lag."""
     dups = _duplicate_keys()
+    aliases = _appliance_aliases()
     kept = [r for r in rows if not any(d in r["export"] for d in dups)]
-    print(f"\nper appliance ({len(rows) - len(kept)} rows of duplicate exports dropped)")
-    hdr = f"{'scope':<18}{'appl':>5}{'n':>5}{'med lag':>9}{'p90':>8}{'early':>7}{'cut':>5}"
+    if any("truth_uncertain" not in r for r in kept):
+        _mark_truth_uncertain(kept, aliases)
+    merged = len({r["export"] for r in kept}) - len(
+        {_appliance(r["export"], aliases) for r in kept}
+    )
+    unc_all = sum(1 for r in kept if r.get("truth_uncertain"))
+    print(f"\nper appliance ({len(rows) - len(kept)} rows of duplicate exports dropped; "
+          f"{merged} exports merged into their appliance; {unc_all} rows with uncertain "
+          f"dishwasher truth left out of the lag)")
+    hdr = (f"{'scope':<18}{'appl':>5}{'n':>5}{'med lag':>9}{'p90':>8}{'early':>7}{'cut':>5}"
+           f"{'unc':>5}")
     print(hdr)
     print("-" * len(hdr))
     for dev in sorted({r["device_type"] for r in kept}):
-        by_exp: dict[str, list[dict[str, Any]]] = {}
+        by_app: dict[str, list[dict[str, Any]]] = {}
         for r in kept:
             if r["device_type"] == dev:
-                by_exp.setdefault(r["export"], []).append(r)
+                by_app.setdefault(_appliance(r["export"], aliases), []).append(r)
         meds, p90s = [], []
-        for prs in by_exp.values():
-            s = _summarise(prs)
+        for prs in by_app.values():
+            s = _summarise([r for r in prs if not r.get("truth_uncertain")])
             if s.get("n"):
                 meds.append(s["prog_median_lag_min"])
                 p90s.append(s["prog_p90_lag_min"])
-        dev_rows = [r for prs in by_exp.values() for r in prs]
+        dev_rows = [r for prs in by_app.values() for r in prs]
         cut = _summarise(dev_rows).get("prog_split_n", 0)
         early = sum(1 for r in dev_rows if _prog_early(r))
+        unc = sum(1 for r in dev_rows if r.get("truth_uncertain"))
         med = float(np.median(meds)) if meds else float("nan")
         p90 = float(np.median(p90s)) if p90s else float("nan")
-        print(f"{dev:<18}{len(by_exp):>5}{len(dev_rows):>5}{med:>9.2f}{p90:>8.2f}"
-              f"{early:>7}{cut:>5}")
-    print("lag = median over appliances of each one's median / p90 programme-truth lag.")
+        print(f"{dev:<18}{len(by_app):>5}{len(dev_rows):>5}{med:>9.2f}{p90:>8.2f}"
+              f"{early:>7}{cut:>5}{unc:>5}")
+    print("lag = median over appliances of each one's median / p90 programme-truth lag,"
+          " uncertain-truth rows left out.")
 
 
 def _compare(before_path: str, after_path: str) -> None:
@@ -2126,8 +2208,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--per-appliance", action="store_true",
         help="also print the programme-truth summary per appliance: duplicates dropped "
-        "(eval_baseline twin_entries + DUPLICATE_EXPORT_KEYS), median of per-export "
-        "medians, early ends (first finish > 1 min before the programme end)",
+        "(eval_baseline twin_entries + DUPLICATE_EXPORT_KEYS), one appliance's exports "
+        "merged (cycle_data/appliance_aliases.json), median of per-appliance medians "
+        "without uncertain-truth dishwasher rows (item 719), early ends (first finish "
+        "> 1 min before the programme end)",
     )
     ap.add_argument(
         "--export", action="append", default=[], metavar="SUBSTR",
@@ -2285,6 +2369,7 @@ def main(argv: list[str] | None = None) -> int:
         print("no replayable cycles found - is cycle_data/ present?")
         return 2
 
+    _mark_truth_uncertain(rows)
     _print_summary(rows)
     if args.per_appliance:
         _print_per_appliance(rows)
