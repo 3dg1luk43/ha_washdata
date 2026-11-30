@@ -725,7 +725,7 @@
     "chg_src_store": "from the Community Store",
     "chg_src_undo_import": "restored by Undo import",
     "chg_src_import": "from an import",
-    "sug_safety_fix": "Safety fix"
+    "sug_safety_fix": "Required fix"
   },
   "log": {
     "all_levels": "All levels",
@@ -1120,7 +1120,7 @@
     "hist_warn_naive_time_other": "{n} timestamps have no time zone and were read as UTC. If the file uses local time, cycles are shifted by your UTC offset and readings near a DST change may be dropped.",
     "hist_tail_trimmed": "{min} min of waiting after the cycle ended were trimmed, as the live integration trims them",
     "invalid_threshold_pair": "Stop Threshold ({stop} W) must be below Start Threshold ({start} W). Nothing was saved; change both together.",
-    "end_gate_check_failed": "The safety fix could not be checked against this appliance's cycles. Nothing was saved; try again.",
+    "end_gate_check_failed": "The required fix could not be checked against this appliance's cycles. Nothing was saved; try again.",
     "analysis_superseded": "Settings or cycle data changed during the analysis. Run it again.",
     "apply_cycles_changed": "A cycle was saved while the suggestions were being applied. No setting was changed and the suggestions were cleared. Run the suggestion analysis again.",
     "bp_admin_only": "An administrator installs templates.",

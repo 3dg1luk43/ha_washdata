@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { assertWsCalled, bootPanel, clickTab } from '../helpers/panel';
 
-// Register item 720: the #458 / #527 corrections are "Safety fix" pills with an
+// Register item 720: the #458 / #527 corrections are "Required fix" pills with an
 // "Apply fix" button, no mute control, and Dismiss keeps them.
 const SUGS = [
   { key: 'stop_threshold_w', suggested: 2.75, current: 1.76, reason: 'standby', correction: true },
@@ -25,7 +25,7 @@ test('a safety fix is badged, has Apply fix and no mute control', async ({ page 
   });
   await showSuggested(page);
   const stop = page.locator('.wd-field[data-field="stop_threshold_w"]').first();
-  await expect(stop.locator('.wd-sug-chip-fix')).toContainText('Safety fix', { timeout: 8_000 });
+  await expect(stop.locator('.wd-sug-chip-fix')).toContainText('Required fix', { timeout: 8_000 });
   await expect(stop.locator('[data-action="sug-apply-fix"]')).toBeVisible();
   await expect(stop.locator('[data-suglock]')).toHaveCount(0);
   await expect(stop.locator('[data-sugkey]')).toHaveCount(0);

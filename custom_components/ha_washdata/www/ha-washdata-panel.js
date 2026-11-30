@@ -2215,7 +2215,7 @@ function _field(f, value, extra) {
     const lockTitle = _esc(t('btn.mute_suggestion', {}, "Stop suggesting this setting"));
     const lockBtn = key && !isFix && !_CORRECTION_KEYS.has(key) ? `<button type="button" class="wd-sug-lock" data-suglock="${key}" title="${lockTitle}" aria-label="${lockTitle}">🔕</button>` : '';
     const chip = isFix
-      ? `<span class="wd-sug-chip wd-sug-chip-fix" title="${fixTip}">🛠 ${_esc(t('lbl.sug_safety_fix', {}, 'Safety fix'))}</span>`
+      ? `<span class="wd-sug-chip wd-sug-chip-fix" title="${fixTip}">🛠 ${_esc(t('lbl.sug_safety_fix', {}, 'Required fix'))}</span>`
       : `<span class="wd-sug-chip wd-sug-chip-obs">💡 ${_esc(t('suggestion.observed_label', {}, 'Observed'))}</span>`;
     sugHtml = `<div class="wd-sug">${chip}<span class="wd-sug-val">${_esc(classicVal)}${_u}</span>${nowNote}${useBtn}${reason}${lockBtn}${impact ? `<div class="wd-sug-impact-line">${_esc(impact)}</div>` : ''}</div>`;
   }

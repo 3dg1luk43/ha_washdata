@@ -5519,7 +5519,7 @@ async def ws_apply_suggestions(
                 if not await _drop_unsafe_end_gate_updates(hass, manager, visible, updates):
                     connection.send_error(
                         msg["id"], "end_gate_check_failed",
-                        "The safety fix could not be checked against this appliance's "
+                        "The required fix could not be checked against this appliance's "
                         "cycles. Nothing was saved; try again.",
                     )
                     return
@@ -5686,7 +5686,7 @@ async def ws_set_suggestion_lock(
     # #458 / #527 corrections still propose them, so a mute could only block a fix.
     if msg["locked"] and key in CORRECTION_KEYS:
         connection.send_error(
-            msg["id"], "not_mutable", f"{key} is only suggested as a safety fix and cannot be muted"
+            msg["id"], "not_mutable", f"{key} is only suggested as a required fix and cannot be muted"
         )
         return
     manager = _get_manager(hass, entry_id)
