@@ -56,6 +56,18 @@ envelope is rebuilt with the current code (exports carry stale ones). The old
 hand-rolled config defaulted ``min_off_gap`` to 480 s for every device and read a
 key no option is stored under, which understated washer end lag 16.2 -> 12.2 min.
 
+**Replay arms (0.6.3, the #549/#550 assessment).** ``--new-entry`` replays each
+export with a newly added entry's options (device type only: every setting at its
+device-type default), ``--no-programs`` with no profiles, envelopes or groups (a new
+install: the matcher returns nothing), ``--as-type TYPE`` as a new entry of another
+device type (``other`` = Threshold Device). Every arm is scored on the export's own
+truth: the Stop Threshold and anti-crease ceiling that set the active span, the
+programme end and the anti-crease counts stay the export's own. Refused with
+``--check`` / ``--write-baseline``. ``--per-appliance`` reports per appliance with
+duplicate exports dropped and early ends (a first finish more than 1 min before the
+programme end: a false "done") apart from cuts (which include a start caught late);
+``--compare`` adds paired early ends and cuts with an exact sign test.
+
 ``--loo`` matches each cycle against profiles rebuilt WITHOUT it (leave-one-out),
 like ``devtools/eval.py``. Without it each cycle is matched against an envelope it
 helped build, which flatters confidence and ambiguity - use ``--loo`` for any
@@ -820,6 +832,45 @@ def _export_doc(
     return doc, device_type, cycles
 
 
+#: Exports that replay an appliance already in the corpus under another name, beyond
+#: ``eval_baseline.json`` meta.twin_entries: a diagnostics dump of the same dishwasher
+#: entry as ``me/…01KDMTAA`` (found by the #549/#550 assessment, 2026-11-29).
+DUPLICATE_EXPORT_KEYS = ("user-Contributed/718d959b18c3",)
+
+
+def _arm_doc(
+    doc: dict[str, Any], device_type: str, *, new_entry: bool = False,
+    no_programs: bool = False, as_type: str | None = None,
+) -> dict[str, Any]:
+    """The export as one replay arm sees it (assessment of #549/#550).
+
+    ``no_programs``: no profiles, envelopes or groups, so the matcher never returns a
+    candidate (a new install; the stored history stays). ``new_entry``: the options a
+    newly added entry has (its device type only), so every setting resolves to the
+    device-type default. ``as_type``: a new entry of that device type replaying the
+    same traces (implies ``new_entry``); rows stay scored under the export's own type.
+    Applied inside ``_export_setup``, so ``--jobs`` workers apply it too.
+    """
+    if not (new_entry or no_programs or as_type):
+        return doc
+    doc = dict(doc)
+    if no_programs:
+        data = dict(doc.get("data") or {})
+        data["profiles"] = {}
+        data["envelopes"] = {}
+        data["profile_groups"] = {}
+        doc["data"] = data
+    if new_entry or as_type:
+        doc["entry_options"] = {"device_type": as_type or device_type}
+        doc["entry_data"] = {
+            k: v for k, v in (doc.get("entry_data") or {}).items()
+            if k in ("name", "power_sensor", "device_type")
+        }
+        if as_type:
+            doc["entry_data"]["device_type"] = as_type
+    return doc
+
+
 def _export_setup(
     path: Path,
     *,
@@ -829,12 +880,19 @@ def _export_setup(
     device_types: tuple[str, ...] | None = None,
     overrides: dict[str, Any] | None = None,
     standby: dict[str, Any] | None = None,
+    new_entry: bool = False,
+    no_programs: bool = False,
+    as_type: str | None = None,
 ) -> dict[str, Any] | None:
     """Everything the per-cycle loop shares: the production store, rebuilt envelopes."""
     found = _export_doc(path, all_formats, device_types)
     if found is None:
         return None
     doc, device_type, _cycles = found
+    own_doc = doc
+    arm = bool(new_entry or no_programs or as_type)
+    doc = _arm_doc(doc, device_type, new_entry=new_entry, no_programs=no_programs,
+                   as_type=as_type)
     data = doc.get("data") or {}
     ac_device = device_type in AC_DEVICE_TYPES
     force_aw = anti_wrinkle == "force" and ac_device
@@ -865,13 +923,17 @@ def _export_setup(
         doc, base, shipped_watchdog=shipped_watchdog, force_anti_wrinkle=force_aw,
         overrides=overrides,
     )
-    # The yardstick (active span) stays at the export's own stop threshold, so an
-    # overridden one cannot move what it is measured against.
-    stop = float(
-        _production(doc, base, shipped_watchdog=shipped_watchdog)[0].stop_threshold_w
-        if overrides else cfg.stop_threshold_w
+    # The yardstick (active span, programme end) stays at the export's own stop
+    # threshold, so neither an override nor a replay arm (--new-entry, --as-type)
+    # can move what it is measured against: every arm is scored on the same truth.
+    own_cfg = (
+        _production(own_doc, base, shipped_watchdog=shipped_watchdog)[0]
+        if (overrides or arm) else cfg
     )
-    level = float(cfg.anti_wrinkle_max_power)
+    stop = float(own_cfg.stop_threshold_w)
+    # The anti-crease ceiling the "early" counts are read against: the export's own
+    # under an arm (as the stop), the run's under --set (unchanged behaviour).
+    level = float((own_cfg if arm else cfg).anti_wrinkle_max_power)
     # Setup runs the sample repair before any match (e.g. it drops a profile's
     # pointer at another programme's run), and mutates base["profiles"] in place,
     # so the LOO fold stores inherit it.
@@ -910,6 +972,9 @@ def _replay_export(
     halt: tuple[float, str, str] | None = None,
     user_pause: bool = False,
     standby: dict[str, Any] | None = None,
+    new_entry: bool = False,
+    no_programs: bool = False,
+    as_type: str | None = None,
     only: frozenset[int] | None = None,
     memo: bool = False,
 ) -> list[tuple[int, dict[str, Any]]]:
@@ -923,6 +988,7 @@ def _replay_export(
         "all_formats": all_formats, "shipped_watchdog": shipped_watchdog,
         "anti_wrinkle": anti_wrinkle, "device_types": device_types,
         "overrides": overrides, "standby": standby,
+        "new_entry": new_entry, "no_programs": no_programs, "as_type": as_type,
     }
     if memo:
         key = json.dumps([str(path), setup_kw], sort_keys=True, default=str)
@@ -939,8 +1005,10 @@ def _replay_export(
     doc, base, cfg, store, opts = ctx["doc"], ctx["base"], ctx["cfg"], ctx["store"], ctx["opts"]
     stop, level, prebuilt = ctx["stop"], ctx["level"], ctx["prebuilt"]
     overrides, standby_level = ctx["overrides"], ctx["standby_level"]
+    # The keepalive cadence the replayed entry would run (an --as-type arm's own).
     watchdog_s = float(
-        opts.get(CONF_WATCHDOG_INTERVAL) or resolve_watchdog_interval_default(device_type)
+        opts.get(CONF_WATCHDOG_INTERVAL)
+        or resolve_watchdog_interval_default(opts.get("device_type") or device_type)
     )
     cycles = base["past_cycles"]
     rows: list[tuple[int, dict[str, Any]]] = []
@@ -1081,7 +1149,8 @@ def _replay_export(
             "no_shortening": no_shortening,
             "loo": loo,
             "watchdog_s": opts.get(
-                CONF_WATCHDOG_INTERVAL, resolve_watchdog_interval_default(device_type)
+                CONF_WATCHDOG_INTERVAL,
+                resolve_watchdog_interval_default(opts.get("device_type") or device_type),
             ),
             # Anti-crease (register item 207). Offsets are seconds into the trace.
             "anti_wrinkle": bool(cfg.anti_wrinkle_enabled),
@@ -1479,6 +1548,70 @@ def _print_summary(rows: list[dict[str, Any]]) -> None:
     _print_standby_summary(rows)
 
 
+def _duplicate_keys() -> tuple[str, ...]:
+    """Export-key fragments of exports that replay an appliance already counted."""
+    try:
+        meta = json.loads((REPO / "devtools" / "eval_baseline.json").read_text())["meta"]
+        twins = tuple(Path(k).stem for k in meta.get("twin_entries", {}))
+    except (OSError, ValueError, KeyError):
+        twins = ()
+    return twins + DUPLICATE_EXPORT_KEYS
+
+
+def _prog_early(r: dict[str, Any]) -> bool:
+    """A false "done": the first finish more than 1 min before the programme end, or
+    never closed. Unlike ``prog_split`` this ignores start-side partial captures."""
+    if not r.get("detected") or r.get("end_offset_s") is None:
+        return True
+    pend = r.get("prog_end_s")
+    if pend is None:
+        return False
+    first = r.get("first_end_s")
+    first = float(first if first is not None else r["end_offset_s"])
+    return first < float(pend) - 60.0
+
+
+def _sign_test_p(a: int, b: int) -> float:
+    """Exact two-sided sign test on a paired a-vs-b discordant count."""
+    from math import comb  # noqa: PLC0415
+
+    n = a + b
+    if n == 0:
+        return 1.0
+    return min(1.0, 2 * sum(comb(n, i) for i in range(min(a, b) + 1)) / 2 ** n)
+
+
+def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
+    """Per appliance first (the #549/#550 assessment: pooled figures were carried by
+    one household): duplicates dropped, median of per-export programme-truth medians
+    and p90s, early ends (false "done") apart from cuts."""
+    dups = _duplicate_keys()
+    kept = [r for r in rows if not any(d in r["export"] for d in dups)]
+    print(f"\nper appliance ({len(rows) - len(kept)} rows of duplicate exports dropped)")
+    hdr = f"{'scope':<18}{'appl':>5}{'n':>5}{'med lag':>9}{'p90':>8}{'early':>7}{'cut':>5}"
+    print(hdr)
+    print("-" * len(hdr))
+    for dev in sorted({r["device_type"] for r in kept}):
+        by_exp: dict[str, list[dict[str, Any]]] = {}
+        for r in kept:
+            if r["device_type"] == dev:
+                by_exp.setdefault(r["export"], []).append(r)
+        meds, p90s = [], []
+        for prs in by_exp.values():
+            s = _summarise(prs)
+            if s.get("n"):
+                meds.append(s["prog_median_lag_min"])
+                p90s.append(s["prog_p90_lag_min"])
+        dev_rows = [r for prs in by_exp.values() for r in prs]
+        cut = _summarise(dev_rows).get("prog_split_n", 0)
+        early = sum(1 for r in dev_rows if _prog_early(r))
+        med = float(np.median(meds)) if meds else float("nan")
+        p90 = float(np.median(p90s)) if p90s else float("nan")
+        print(f"{dev:<18}{len(by_exp):>5}{len(dev_rows):>5}{med:>9.2f}{p90:>8.2f}"
+              f"{early:>7}{cut:>5}")
+    print("lag = median over appliances of each one's median / p90 programme-truth lag.")
+
+
 def _compare(before_path: str, after_path: str) -> None:
     before = json.loads(Path(before_path).read_text())
     after = json.loads(Path(after_path).read_text())
@@ -1505,6 +1638,17 @@ def _compare(before_path: str, after_path: str) -> None:
         ):
             if key in bs and key in as_:
                 print(f"    {key:<20} {bs[key]:>8}{unit} -> {as_[key]:>8}{unit}")
+        keys = [k for k in common if scope is None or b_by_id[k]["device_type"] == scope]
+        only_b = sum(1 for k in keys if _prog_early(b_by_id[k]) and not _prog_early(a_by_id[k]))
+        only_a = sum(1 for k in keys if _prog_early(a_by_id[k]) and not _prog_early(b_by_id[k]))
+        print(f"    {'paired early ends':<20} before only {only_b}, after only {only_a}"
+              f" (sign test p={_sign_test_p(only_b, only_a):.2f})")
+        cut_b = sum(1 for k in keys if _summarise([b_by_id[k]]).get("prog_split_n")
+                    and not _summarise([a_by_id[k]]).get("prog_split_n"))
+        cut_a = sum(1 for k in keys if _summarise([a_by_id[k]]).get("prog_split_n")
+                    and not _summarise([b_by_id[k]]).get("prog_split_n"))
+        print(f"    {'paired cuts':<20} before only {cut_b}, after only {cut_a}"
+              f" (sign test p={_sign_test_p(cut_b, cut_a):.2f})")
         print()
 
     ac_scopes = [None, *sorted({
@@ -1965,6 +2109,27 @@ def main(argv: list[str] | None = None) -> int:
         "(repeatable; VALUE is parsed as JSON, else kept as a string). Not with --check",
     )
     ap.add_argument(
+        "--new-entry", action="store_true",
+        help="replay with a newly added entry's options (device type only): every "
+        "setting at its device-type default. Not with --check / --write-baseline",
+    )
+    ap.add_argument(
+        "--no-programs", action="store_true",
+        help="replay with no profiles, envelopes or groups (a new install: the matcher "
+        "returns nothing). Not with --check / --write-baseline",
+    )
+    ap.add_argument(
+        "--as-type", default="", metavar="TYPE",
+        help="replay as a new entry of another device type (e.g. other = Threshold "
+        "Device); rows stay scored under the export's own type. Not with --check",
+    )
+    ap.add_argument(
+        "--per-appliance", action="store_true",
+        help="also print the programme-truth summary per appliance: duplicates dropped "
+        "(eval_baseline twin_entries + DUPLICATE_EXPORT_KEYS), median of per-export "
+        "medians, early ends (first finish > 1 min before the programme end)",
+    )
+    ap.add_argument(
         "--export", action="append", default=[], metavar="SUBSTR",
         help="replay only exports whose corpus path contains SUBSTR (repeatable). "
         "Not with --check",
@@ -2029,6 +2194,11 @@ def main(argv: list[str] | None = None) -> int:
             overrides[key.strip()] = raw
     if args.check and (overrides or args.export):
         ap.error("--check replays the baseline's corpus and options: drop --set/--export")
+    if (args.check or args.write_baseline) and (
+        args.new_entry or args.no_programs or args.as_type
+    ):
+        ap.error("--check / --write-baseline replay the shipped arm: drop "
+                 "--new-entry/--no-programs/--as-type")
 
     if args.compare:
         _compare(*args.compare)
@@ -2095,6 +2265,8 @@ def main(argv: list[str] | None = None) -> int:
         "halt": halt,
         "user_pause": bool(args.user_pause),
         "standby": standby,
+        "new_entry": bool(args.new_entry), "no_programs": bool(args.no_programs),
+        "as_type": args.as_type or None,
     }
     if (args.jobs > 1 or args.jobs_file) and paths:
         rows = _replay_parallel(
@@ -2114,6 +2286,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     _print_summary(rows)
+    if args.per_appliance:
+        _print_per_appliance(rows)
     if args.json:
         Path(args.json).write_text(json.dumps(rows, indent=1))
         print(f"\nwrote {len(rows)} rows to {args.json}")

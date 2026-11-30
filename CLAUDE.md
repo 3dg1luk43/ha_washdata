@@ -70,6 +70,7 @@ python3 devtools/margin_display_fit.py       # fits the Status card's "~N% sure"
 python3 devtools/eta_eval.py --all-formats   # first-ETA timing + ETA error by elapsed fraction, LOO (item 475)
 python3 devtools/decisive_margin_eval.py --loo   # mid-cycle switch bypass, runner-up exposure; --switching: commit/switch accuracy
 python3 devtools/end_gate_eval.py --loo --all-formats --check devtools/end_gate_baseline.json   # exit 1 on an end-gate regression
+python3 devtools/end_gate_eval.py --all-formats --new-entry --no-programs --per-appliance   # arms: a new entry / new install / --as-type other; scored on each export's own truth; not with --check
 python3 devtools/min_off_gap_eval.py         # min_off_gap split/merge bounds (replays UNMATCHED)
 python3 devtools/door_end_eval.py            # PAUSED door-end bar (#524): real ends reached vs mid-cycle quiet spells past it
 python3 devtools/start_gate_eval.py <diag.json|history.csv|sqlite:db>   # start gates on a raw idle+cycle history (missed/late/phantom)
