@@ -878,6 +878,12 @@ def _note_stop_in_force(
         })
 
 
+#: The writer names ``_record_option_changes`` receives, as a changelog row records
+#: them: a Settings save is the user's own; Apply all, the Community Store paths
+#: and Undo Import keep their names.
+_CHANGELOG_SOURCES: dict[str, str] = {"set_options": "user"}
+
+
 def _options_before(entry: Any) -> dict[str, Any] | None:
     """The entry's merged options before a write, for ``_record_option_changes``."""
     try:
@@ -932,6 +938,12 @@ async def _record_option_changes(
         changes = _diff_option_changes(old_effective, updates)
         if not changes:
             return
+        # Persist who wrote it: until 0.6.3 ``source`` only reached the debug log
+        # below, so an Apply all could not be told from a hand edit afterwards
+        # (assessment of #549/#550).
+        recorded_source = _CHANGELOG_SOURCES.get(source, source)
+        for change in changes:
+            change["source"] = recorded_source
         data = dict(getattr(entry, "data", {}) or {})
         if before is not None:
             # Written already: what the detector now runs with. ``updates`` holds
@@ -2619,6 +2631,7 @@ async def ws_get_settings_changelog(
         return
 
     changelog: list[dict[str, Any]] = []
+    sources: dict[str, Any] = {}
     try:
         store = getattr(manager, "profile_store", None)
         if store is not None:
@@ -2628,12 +2641,16 @@ async def ws_get_settings_changelog(
                 row for row in store.get_settings_changelog()
                 if not _is_effective_stop_row(row)
             ]
+            sources = dict(store.get_settings_sources())
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug(
             "Error fetching settings changelog for entry %s: %s", entry_id, exc
         )
 
-    _send_result(connection, msg["id"], "get_settings_changelog", {"changelog": changelog})
+    _send_result(
+        connection, msg["id"], "get_settings_changelog",
+        {"changelog": changelog, "sources": sources},
+    )
 
 
 @websocket_api.websocket_command(
@@ -3357,7 +3374,8 @@ async def ws_set_lifetime_cycle_count(
                 # correction that had in fact been written, and left `previous` reading
                 # the new value on a retry - recording old == new.
                 await store.async_record_settings_changes(
-                    [{"key": "lifetime_cycle_count", "old": previous, "new": count}]
+                    [{"key": "lifetime_cycle_count", "old": previous, "new": count,
+                      "source": "user"}]
                 )
             except Exception:
                 # Undo only OUR write. A cycle completing during the await bumps the
@@ -5048,14 +5066,16 @@ async def ws_import_config_selective(
                     # order is always write -> options, so no deadlock.
                     async with _entry_options_lock(hass, entry_id):
                         filtered = _without_inverted_threshold_pair(
-                            entry, filtered, "store_device_package"
+                            entry, filtered, "import_config_selective"
                         )  # item 515
                         before = _options_before(entry)
                         hass.config_entries.async_update_entry(
                             entry, options={**entry.options, **filtered}
                         )
                         await _record_option_changes(
-                            hass, entry, filtered, "store_device_package", before=before,
+                            # The import wizard's own name: until 0.6.3 it said
+                            # "store_device_package", which only reached a debug log.
+                            hass, entry, filtered, "import_config_selective", before=before,
                             # Replaced cycles ran under the imported Stop (as the
                             # wholesale import, review of PR #529).
                             restores_cycles=bool(summary.get("replaced_past_cycles")),

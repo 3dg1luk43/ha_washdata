@@ -545,7 +545,6 @@
     "notes": "Notes",
     "panel_default_tab": "Default tab",
     "panel_language": "Panel language",
-    "pct_match_confidence": "{pct}% match confidence",
     "peak_power_short": "Peak",
     "per_cycle_short": "cycle",
     "pg_alert_ambiguous": "Ambiguous match",
@@ -586,7 +585,6 @@
     "pg_group_timing": "Timing rules",
     "pg_idle": "Idle",
     "pg_load_run": "Reload this run",
-    "pg_match_confidence": "Match confidence",
     "pg_mode_history": "Test on history",
     "pg_mode_optimize": "Optimize",
     "pg_newly_correct": "newly correct",
@@ -596,7 +594,6 @@
     "pg_obj_match": "Match accuracy",
     "pg_obj_overrun": "Duration off-target",
     "pg_objective": "Objective",
-    "pg_poor_match": "Poor match",
     "pg_preset": "Playground preset",
     "pg_preset_name": "New preset name",
     "pg_preset_none": "Select a preset…",
@@ -604,12 +601,10 @@
     "pg_recent_runs": "Recent runs",
     "pg_regressed": "regressed",
     "pg_steps": "Steps",
-    "pg_strong_match": "Strong match",
     "pg_sweep_param": "Parameter",
     "pg_time_left_model": "Time left (model)",
     "pg_time_left_model_tip": "Estimated from the program's phases, not a fixed countdown",
     "pg_vs_current": "vs current",
-    "pg_weak_match": "Weak match",
     "pg_zoom_hint": "double-click to reset zoom",
     "phase": "Phase",
     "phase_name": "Phase Name",
@@ -718,7 +713,14 @@
     "bp_required": "required",
     "pg_runs_as": "runs as {value}",
     "review_this_cycle": "This cycle",
-    "review_usual": "Usual for {name}"
+    "review_usual": "Usual for {name}",
+    "similarity": "Similarity",
+    "match_similarity": "similarity {value}",
+    "pg_similarity": "Similarity",
+    "chg_src_suggestions": "applied from suggestions",
+    "chg_src_store": "from the Community Store",
+    "chg_src_undo_import": "restored by Undo import",
+    "chg_src_import": "from an import"
   },
   "log": {
     "all_levels": "All levels",
@@ -2034,11 +2036,11 @@
     "energy_tip": "Total energy used (kWh), computed from power over time.",
     "cost_dynamic_tip": "Time-weighted: charged at the price in force during the cycle (effective {price} {cur}/kWh).",
     "cost_tip": "Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.",
-    "confidence_tip": "Profile match confidence (0-100%). How closely the cycle power curve matched the identified program.",
     "flags_tip": "Review, anomaly and source flags for the cycle. Hover an icon for detail.",
     "dbg_conf": "Conf",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr"
+    "dbg_corr": "Corr",
+    "similarity_tip": "How closely the cycle's power curve, length and energy resemble the program's, from 0 to 1. A resemblance, not the chance that the program is right."
   },
   "stat": {
     "avg": "avg",
@@ -2049,7 +2051,7 @@
     "last_run": "last run {v}",
     "score": "score {pct}%",
     "duration_cv": "duration CV {pct}%",
-    "avg_confidence": "avg confidence {pct}%"
+    "avg_similarity": "avg similarity {value}"
   },
   "pg_evd": {
     "detected": "The detector recognized a cycle had started.",

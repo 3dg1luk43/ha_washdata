@@ -502,12 +502,9 @@
     "pg_group_detection": "Sprožilci zaznavanja",
     "pg_group_timing": "Pravila časovanja",
     "pg_idle": "Nedejavno",
-    "pg_poor_match": "Slabo ujemanje",
     "pg_preset": "Prednastavitev peskovnika",
     "pg_preset_name": "Ime nove prednastavitve",
     "pg_preset_none": "Izberite prednastavitev…",
-    "pg_strong_match": "Močno ujemanje",
-    "pg_weak_match": "Šibko ujemanje",
     "phase_name": "Ime faze",
     "name": "Ime",
     "phase_timeline": "Časovnica faz",
@@ -554,7 +551,6 @@
     "quality": "Kakovost",
     "tags": "Oznake",
     "at": "ob",
-    "pct_match_confidence": "{pct}% zaupanja ujemanja",
     "ha_restarted": "HA znova zagnan",
     "from_start": "Od začetka",
     "to_end": "Do konca",
@@ -621,7 +617,6 @@
     "eta_mins": "še ~{n} min",
     "pg_recent_runs": "Nedavni zagoni",
     "pg_load_run": "Znova naloži ta zagon",
-    "pg_match_confidence": "Zanesljivost ujemanja",
     "n_imported_note": ", {n} uvoženih",
     "enable_online": "Omogoči spletne funkcije",
     "anonymous": "Anonimno",
@@ -732,7 +727,14 @@
     "bp_required": "obvezno",
     "pg_runs_as": "simulacija uporabi {value}",
     "review_this_cycle": "Ta cikel",
-    "review_usual": "Običajno za {name}"
+    "review_usual": "Običajno za {name}",
+    "similarity": "Podobnost",
+    "pg_similarity": "Podobnost",
+    "match_similarity": "podobnost {value}",
+    "chg_src_suggestions": "uporabljeno iz predlogov",
+    "chg_src_store": "iz Skupnostne trgovine",
+    "chg_src_undo_import": "obnovljeno z »Razveljavi uvoz«",
+    "chg_src_import": "iz uvoza"
   },
   "log": {
     "all_levels": "Vse ravni",
@@ -2073,12 +2075,12 @@
     "duration_tip": "Skupni čas trajanja cikla od začetka do konca.",
     "energy_tip": "Skupna porabljena energija (kWh), izračunana iz moči skozi čas.",
     "cost_tip": "Strošek energije tega cikla, določen ob koncu. Z vklopljenimi Časovno tehtanimi stroški se vsak trenutek obračuna po svoji ceni; sicer po ceni ob koncu. Nastavite ceno v Nastavitvah, da se to izpolni.",
-    "confidence_tip": "Zaupanje ujemanja profila (0-100%). Kako natančno se je krivulja moči cikla ujemala z določenim programom.",
     "flags_tip": "Oznake skupnosti in kazalniki kakovosti podatkov",
     "cost_dynamic_tip": "Časovno tehtano: obračunano po ceni, ki je veljala med ciklom (efektivno {price} {cur}/kWh).",
     "dbg_conf": "Zaup.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Kako zelo so krivulja porabe moči, trajanje in energija cikla podobni tistim pri programu, od 0 do 1. Gre za podobnost, ne za verjetnost, da je program pravi."
   },
   "stat": {
     "avg": "povpr.",
@@ -2089,7 +2091,7 @@
     "last_run": "zadnji zagon {v}",
     "score": "ocena {pct}%",
     "duration_cv": "CV trajanja {pct}%",
-    "avg_confidence": "povpr. zaupanje {pct}%"
+    "avg_similarity": "povpr. podobnost {value}"
   },
   "pg_evd": {
     "detected": "Zaznavalnik je prepoznal, da se je cikel začel.",

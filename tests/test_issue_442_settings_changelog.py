@@ -305,6 +305,18 @@ async def test_every_option_writer_records_when_it_writes(drive) -> None:
     rec = _recorded(manager)
     assert rec["min_power"]["old"] == 1.2
     assert rec["min_power"]["new"] == 3.5
+    # 0.6.3: the row says who wrote it (a Settings save is the user's own).
+    assert rec["min_power"]["source"] == _EXPECTED_SOURCE[drive.__name__]
+
+
+_EXPECTED_SOURCE = {
+    "_drive_set_options": "user",
+    "_drive_apply_suggestions": "apply_suggestions",
+    "_drive_import": "import_config",
+    "_drive_selective_import": "import_config_selective",
+    "_drive_undo_import": "undo_import",
+    "_drive_store_download": "store_download",
+}
 
 
 async def test_no_seventh_option_writer_bypasses_the_helper() -> None:

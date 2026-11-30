@@ -502,12 +502,9 @@
     "pg_group_detection": "Wyzwalacze wykrywania",
     "pg_group_timing": "Reguły czasowe",
     "pg_idle": "Bezczynny",
-    "pg_poor_match": "Kiepskie dopasowanie",
     "pg_preset": "Preset piaskownicy",
     "pg_preset_name": "Nazwa nowego presetu",
     "pg_preset_none": "Wybierz preset…",
-    "pg_strong_match": "Silne dopasowanie",
-    "pg_weak_match": "Słabe dopasowanie",
     "phase_name": "Nazwa fazy",
     "name": "Nazwa",
     "phase_timeline": "Oś czasu faz",
@@ -554,7 +551,6 @@
     "quality": "Jakość",
     "tags": "Etykiety",
     "at": "o",
-    "pct_match_confidence": "{pct}% pewności dopasowania",
     "ha_restarted": "HA uruchomiono ponownie",
     "from_start": "Od początku",
     "to_end": "Do końca",
@@ -621,7 +617,6 @@
     "eta_mins": "pozostało ~{n} min",
     "pg_recent_runs": "Ostatnie uruchomienia",
     "pg_load_run": "Wczytaj ponownie to uruchomienie",
-    "pg_match_confidence": "Pewność dopasowania",
     "n_imported_note": ", {n} zaimportowanych",
     "enable_online": "Włącz funkcje online",
     "anonymous": "Anonimowo",
@@ -732,7 +727,14 @@
     "bp_required": "wymagane",
     "pg_runs_as": "symulacja używa {value}",
     "review_this_cycle": "Ten cykl",
-    "review_usual": "Zwykle dla {name}"
+    "review_usual": "Zwykle dla {name}",
+    "similarity": "Podobieństwo",
+    "pg_similarity": "Podobieństwo",
+    "match_similarity": "podobieństwo {value}",
+    "chg_src_suggestions": "zastosowano z sugestii",
+    "chg_src_store": "ze Sklepu społecznościowego",
+    "chg_src_undo_import": "przywrócono przez „Cofnij import”",
+    "chg_src_import": "z importu"
   },
   "log": {
     "all_levels": "Wszystkie poziomy",
@@ -2073,12 +2075,12 @@
     "duration_tip": "Całkowity czas działania cyklu od początku do końca.",
     "energy_tip": "Całkowita zużyta energia (kWh), obliczona z mocy w czasie.",
     "cost_tip": "Koszt energii tego cyklu, ustalony w chwili zakończenia. Przy włączonym Koszcie ważonym czasem każda chwila jest naliczana po swojej cenie; w przeciwnym razie po cenie z końca. Ustaw cenę w Ustawieniach, aby to wypełnić.",
-    "confidence_tip": "Pewność dopasowania profilu (0-100%). Jak dokładnie krzywa mocy cyklu dopasowała się do zidentyfikowanego programu.",
     "flags_tip": "Flagi społeczności i wskaźniki jakości danych",
     "cost_dynamic_tip": "Ważone czasem: naliczone według ceny obowiązującej w trakcie cyklu (efektywnie {price} {cur}/kWh).",
     "dbg_conf": "Zauf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Jak bardzo krzywa mocy, czas trwania i energia cyklu przypominają te z programu, od 0 do 1. To podobieństwo, a nie szansa, że program jest właściwy."
   },
   "stat": {
     "avg": "śr.",
@@ -2089,7 +2091,7 @@
     "last_run": "ostatnie uruchomienie {v}",
     "score": "wynik {pct}%",
     "duration_cv": "CV czasu trwania {pct}%",
-    "avg_confidence": "śr. pewność {pct}%"
+    "avg_similarity": "śr. podobieństwo {value}"
   },
   "pg_evd": {
     "detected": "Detektor rozpoznał, że cykl się rozpoczął.",

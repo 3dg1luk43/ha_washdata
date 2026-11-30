@@ -496,12 +496,9 @@
     "pg_group_detection": "Skynjunarkveikjur",
     "pg_group_timing": "Tímasetningarreglur",
     "pg_idle": "Aðgerðalaus",
-    "pg_poor_match": "Léleg samsvörun",
     "pg_preset": "Forstilling tilraunasvæðis",
     "pg_preset_name": "Nafn á nýrri forstillingu",
     "pg_preset_none": "Veldu forstillingu…",
-    "pg_strong_match": "Sterk samsvörun",
-    "pg_weak_match": "Veik samsvörun",
     "phase_name": "Nafn áfanga",
     "name": "Nafn",
     "phase_timeline": "Tímalína fasa",
@@ -548,7 +545,6 @@
     "quality": "Gæði",
     "tags": "Merki",
     "at": "kl.",
-    "pct_match_confidence": "{pct}% samsvörunaröryggi",
     "ha_restarted": "HA endurræst",
     "from_start": "Frá upphafi",
     "to_end": "Til enda",
@@ -615,7 +611,6 @@
     "eta_mins": "~{n} mín eftir",
     "pg_recent_runs": "Nýlegar keyrslur",
     "pg_load_run": "Endurhlaða þessa keyrslu",
-    "pg_match_confidence": "Áreiðanleiki samsvörunar",
     "n_imported_note": ", {n} fluttar inn",
     "enable_online": "Virkja nettengda eiginleika",
     "anonymous": "Nafnlaus",
@@ -718,7 +713,14 @@
     "bp_required": "nauðsynlegt",
     "pg_runs_as": "notað sem {value}",
     "review_this_cycle": "Þessi lota",
-    "review_usual": "Venjulegt fyrir {name}"
+    "review_usual": "Venjulegt fyrir {name}",
+    "similarity": "Svipmót",
+    "pg_similarity": "Svipmót",
+    "match_similarity": "svipmót {value}",
+    "chg_src_suggestions": "beitt úr tillögum",
+    "chg_src_store": "úr samfélagsversluninni",
+    "chg_src_undo_import": "endurheimt með „Afturkalla innflutning“",
+    "chg_src_import": "úr innflutningi"
   },
   "log": {
     "all_levels": "Öll stig",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Heildarkeyrslutími lotu frá upphafi til enda.",
     "energy_tip": "Heildarorka sem notuð var (kWh), reiknuð út frá afli yfir tíma.",
     "cost_tip": "Orkukostnaður þessarar lotu, festur þegar henni lauk. Þegar Tímaveginn kostnaður er virkur er hver stund reiknuð á eigin verði; annars á verðinu í lokin. Stilltu verð í Stillingum til að fylla þetta út.",
-    "confidence_tip": "Samsvörunaröryggi prófíls (0-100%). Hversu vel aflferill lotu samsvaraði auðkenndu kerfi.",
     "flags_tip": "Yfirferðar-, frávik- og upprunaflagg fyrir lotuna. Haltu músarbendlinum yfir tákn til að sjá upplýsingar.",
     "cost_dynamic_tip": "Tímavegið: reiknað á því verði sem gilti meðan lotan keyrði (raunverð {price} {cur}/kWh).",
     "dbg_conf": "Öryggi",
     "dbg_mae": "MAE",
-    "dbg_corr": "Fylgni"
+    "dbg_corr": "Fylgni",
+    "similarity_tip": "Hversu mikið aflferill, lengd og orka lotunnar líkjast kerfinu, frá 0 til 1. Mælikvarði á svipmót, ekki líkurnar á að kerfið sé rétt."
   },
   "stat": {
     "avg": "meðalt.",
@@ -2049,7 +2051,7 @@
     "last_run": "síðasta keyrsla {v}",
     "score": "einkunn {pct}%",
     "duration_cv": "lengdar-CV {pct}%",
-    "avg_confidence": "meðal-öryggi {pct}%"
+    "avg_similarity": "meðalt. svipmót {value}"
   },
   "pg_evd": {
     "detected": "Greiningin bar kennsl á að lota væri hafin.",

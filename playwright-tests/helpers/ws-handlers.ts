@@ -56,7 +56,7 @@ const EMPTY_MAINTENANCE = {
   limits: { tasks_max: 20, name_max: 60, cycles_max: 100000, days_max: 3650 },
 };
 
-const EMPTY_CHANGELOG = { changelog: [] };
+const EMPTY_CHANGELOG = { changelog: [], sources: {} };
 
 const EMPTY_FEEDBACKS = { feedbacks: [] };
 

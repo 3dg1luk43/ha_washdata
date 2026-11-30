@@ -496,12 +496,9 @@
     "pg_group_detection": "Noteikšanas trigeri",
     "pg_group_timing": "Laika noteikumi",
     "pg_idle": "Dīkstāvē",
-    "pg_poor_match": "Slikta atbilstība",
     "pg_preset": "Izmēģinājumu laukuma priekšiestatījums",
     "pg_preset_name": "Jauna priekšiestatījuma nosaukums",
     "pg_preset_none": "Atlasiet priekšiestatījumu…",
-    "pg_strong_match": "Spēcīga atbilstība",
-    "pg_weak_match": "Vāja atbilstība",
     "phase_name": "Fāzes nosaukums",
     "name": "Vārds",
     "phase_timeline": "Fāžu laika josla",
@@ -548,7 +545,6 @@
     "quality": "Kvalitāte",
     "tags": "Birkas",
     "at": "plkst.",
-    "pct_match_confidence": "{pct}% atbilstības pārliecība",
     "ha_restarted": "HA restartēts",
     "from_start": "No sākuma",
     "to_end": "Līdz beigām",
@@ -615,7 +611,6 @@
     "eta_mins": "vēl ~{n} min",
     "pg_recent_runs": "Nesenās palaišanas",
     "pg_load_run": "Pārlādēt šo palaišanu",
-    "pg_match_confidence": "Atbilstības ticamība",
     "n_imported_note": ", {n} importēti",
     "enable_online": "Iespējot tiešsaistes funkcijas",
     "anonymous": "Anonīms",
@@ -725,7 +720,14 @@
     "bp_required": "obligāts",
     "pg_runs_as": "tiek izmantots {value}",
     "review_this_cycle": "Šis cikls",
-    "review_usual": "Parasti programmai {name}"
+    "review_usual": "Parasti programmai {name}",
+    "similarity": "Līdzība",
+    "pg_similarity": "Līdzība",
+    "match_similarity": "līdzība {value}",
+    "chg_src_suggestions": "piemērots no ieteikumiem",
+    "chg_src_store": "no Kopienas veikala",
+    "chg_src_undo_import": "atjaunots ar „Atsaukt importēšanu“",
+    "chg_src_import": "no importēšanas"
   },
   "log": {
     "all_levels": "Visi līmeņi",
@@ -2053,12 +2055,12 @@
     "duration_tip": "Kopējais cikla darbības laiks no sākuma līdz beigām.",
     "energy_tip": "Kopējā patērētā enerģija (kWh), aprēķināta no jaudas laikā.",
     "cost_tip": "Šā cikla enerģijas izmaksas, fiksētas pabeigšanas brīdī. Ja ieslēgtas Laikā svērtās izmaksas, katrs brīdis tiek rēķināts pēc savas cenas; citādi pēc cenas beigās. Iestatiet cenu sadaļā Iestatījumi, lai to aizpildītu.",
-    "confidence_tip": "Profila atbilstības pārliecība (0-100%). Cik cieši cikla jaudas līkne atbilda identificētajai programmai.",
     "flags_tip": "Cikla pārskatīšanas, anomāliju un avota karodziņi. Pārvietojiet peli virs ikonas, lai skatītu detaļas.",
     "cost_dynamic_tip": "Laikā svērts: rēķināts pēc cikla laikā spēkā esošās cenas (faktiskā {price} {cur}/kWh).",
     "dbg_conf": "Pārl.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korel."
+    "dbg_corr": "Korel.",
+    "similarity_tip": "Cik ļoti cikla jaudas līkne, ilgums un enerģija līdzinās programmai, no 0 līdz 1. Tā ir līdzība, nevis varbūtība, ka programma ir pareiza."
   },
   "stat": {
     "avg": "vidēji",
@@ -2069,7 +2071,7 @@
     "last_run": "pēdējā darbība {v}",
     "score": "rezultāts {pct}%",
     "duration_cv": "ilguma CV {pct}%",
-    "avg_confidence": "vidējā pārliecība {pct}%"
+    "avg_similarity": "vidējā līdzība {value}"
   },
   "pg_evd": {
     "detected": "Detektors atpazina, ka cikls ir sācies.",

@@ -523,7 +523,8 @@ async def test_concurrent_corrections_are_serialized(store):
     # Q-09). Without it B read A's never-committed 4000 as its `previous` and
     # recorded a changelog step from a value the store never held.
     assert in_flight["max"] == 1, "the two corrections' saves overlapped"
-    assert recorded == [{"key": "lifetime_cycle_count", "old": 10, "new": 5000}]
+    assert recorded == [{"key": "lifetime_cycle_count", "old": 10, "new": 5000,
+                         "source": "user"}]
 
 
 async def test_a_reload_during_the_save_does_not_notify_a_detached_manager(store):

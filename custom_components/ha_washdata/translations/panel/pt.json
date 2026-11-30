@@ -448,12 +448,9 @@
     "pg_group_detection": "Acionadores de deteção",
     "pg_group_timing": "Regras de temporização",
     "pg_idle": "Inactivo",
-    "pg_poor_match": "Correspondência má",
     "pg_preset": "Preset da Área de testes",
     "pg_preset_name": "Nome do novo preset",
     "pg_preset_none": "Selecione um preset…",
-    "pg_strong_match": "Correspondência forte",
-    "pg_weak_match": "Correspondência fraca",
     "phase_name": "Nome da fase",
     "name": "Nome",
     "phase_timeline": "Cronologia de fases",
@@ -500,7 +497,6 @@
     "quality": "Qualidade",
     "tags": "Etiquetas",
     "at": "às",
-    "pct_match_confidence": "{pct}% de confiança de correspondência",
     "ha_restarted": "HA reiniciado",
     "from_start": "Desde o início",
     "to_end": "Até ao fim",
@@ -567,7 +563,6 @@
     "eta_mins": "~{n} min restantes",
     "pg_recent_runs": "Execuções recentes",
     "pg_load_run": "Recarregar esta execução",
-    "pg_match_confidence": "Confiança da correspondência",
     "n_imported_note": ", {n} importados",
     "enable_online": "Ativar funcionalidades online",
     "anonymous": "Anónimo",
@@ -671,7 +666,14 @@
     "bp_required": "obrigatório",
     "pg_runs_as": "simulado com {value}",
     "review_this_cycle": "Este ciclo",
-    "review_usual": "Habitual de {name}"
+    "review_usual": "Habitual de {name}",
+    "similarity": "Semelhança",
+    "pg_similarity": "Semelhança",
+    "match_similarity": "semelhança {value}",
+    "chg_src_suggestions": "aplicado a partir das sugestões",
+    "chg_src_store": "da loja da comunidade",
+    "chg_src_undo_import": "restaurado por \"Anular importação\"",
+    "chg_src_import": "de uma importação"
   },
   "log": {
     "all_levels": "Todos os níveis",
@@ -1999,12 +2001,12 @@
     "duration_tip": "Tempo total de execução do ciclo, do início ao fim.",
     "energy_tip": "Energia total consumida (kWh), calculada a partir da potência ao longo do tempo.",
     "cost_tip": "Custo de energia deste ciclo, fixado no fim. Com Custo Ponderado no Tempo ligado, cada momento é cobrado ao seu próprio preço; caso contrário, ao preço no fim. Defina um preço em Definições para preencher isto.",
-    "confidence_tip": "Confiança de correspondência do perfil (0-100%). Quão próxima a curva de potência do ciclo correspondeu ao programa identificado.",
     "flags_tip": "Indicadores de revisão, anomalia e origem do ciclo. Passe o cursor sobre um ícone para ver o detalhe.",
     "cost_dynamic_tip": "Ponderado no tempo: cobrado ao preço em vigor durante o ciclo (preço efetivo {price} {cur}/kWh).",
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "Quanto a curva de potência, a duração e a energia do ciclo se assemelham às do programa, de 0 a 1. Uma semelhança, não a probabilidade de o programa estar certo."
   },
   "stat": {
     "avg": "méd.",
@@ -2015,7 +2017,7 @@
     "last_run": "última exec. {v}",
     "score": "pontuação {pct}%",
     "duration_cv": "CV de duração {pct}%",
-    "avg_confidence": "confiança méd. {pct}%"
+    "avg_similarity": "semelhança méd. {value}"
   },
   "pg_evd": {
     "detected": "O detetor reconheceu que um ciclo tinha começado.",

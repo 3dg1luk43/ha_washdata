@@ -496,12 +496,9 @@
     "pg_group_detection": "Detectietriggers",
     "pg_group_timing": "Timingregels",
     "pg_idle": "Inactief",
-    "pg_poor_match": "Slechte match",
     "pg_preset": "Speeltuin-voorinstelling",
     "pg_preset_name": "Naam van nieuwe voorinstelling",
     "pg_preset_none": "Kies een voorinstelling…",
-    "pg_strong_match": "Sterke match",
-    "pg_weak_match": "Zwakke match",
     "phase_name": "Fasenaam",
     "name": "Naam",
     "phase_timeline": "Fasetijdlijn",
@@ -548,7 +545,6 @@
     "quality": "Kwaliteit",
     "tags": "Tags",
     "at": "om",
-    "pct_match_confidence": "{pct}% matchbetrouwbaarheid",
     "ha_restarted": "HA opnieuw opgestart",
     "from_start": "Vanaf begin",
     "to_end": "Tot einde",
@@ -615,7 +611,6 @@
     "eta_mins": "nog ~{n} min",
     "pg_recent_runs": "Recente uitvoeringen",
     "pg_load_run": "Deze uitvoering opnieuw laden",
-    "pg_match_confidence": "Matchbetrouwbaarheid",
     "n_imported_note": ", {n} geïmporteerd",
     "enable_online": "Onlinefuncties inschakelen",
     "anonymous": "Anoniem",
@@ -718,7 +713,14 @@
     "bp_required": "verplicht",
     "pg_runs_as": "rekent met {value}",
     "review_this_cycle": "Deze cyclus",
-    "review_usual": "Gebruikelijk voor {name}"
+    "review_usual": "Gebruikelijk voor {name}",
+    "similarity": "Gelijkenis",
+    "pg_similarity": "Gelijkenis",
+    "match_similarity": "gelijkenis {value}",
+    "chg_src_suggestions": "toegepast vanuit suggesties",
+    "chg_src_store": "uit de communitystore",
+    "chg_src_undo_import": "hersteld door \"Import ongedaan maken\"",
+    "chg_src_import": "uit een import"
   },
   "log": {
     "all_levels": "Alle niveaus",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Totale looptijd van de cyclus van begin tot einde.",
     "energy_tip": "Totaal verbruikte energie (kWh), berekend uit het vermogen over de tijd.",
     "cost_tip": "Energiekosten van deze cyclus, vastgelegd bij het einde. Met Tijdgewogen kosten aan wordt elk moment tegen zijn eigen prijs afgerekend; anders tegen de prijs aan het einde. Stel een prijs in bij Instellingen om dit te vullen.",
-    "confidence_tip": "Betrouwbaarheid van de profielovereenkomst (0-100%). Hoe nauwkeurig de vermogenscurve van de cyclus overeenkwam met het geïdentificeerde programma.",
     "flags_tip": "Beoordelings-, anomalie- en bronvlaggen voor de cyclus. Beweeg de muis over een pictogram voor details.",
     "cost_dynamic_tip": "Tijdgewogen: afgerekend tegen de prijs die tijdens de cyclus gold (effectief {price} {cur}/kWh).",
     "dbg_conf": "Vertr.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "Hoe sterk de vermogenscurve, de duur en de energie van de cyclus lijken op die van het programma, van 0 tot 1. Een mate van gelijkenis, niet de kans dat het programma klopt."
   },
   "stat": {
     "avg": "gem.",
@@ -2049,7 +2051,7 @@
     "last_run": "laatste run {v}",
     "score": "score {pct}%",
     "duration_cv": "duur-CV {pct}%",
-    "avg_confidence": "gem. betrouwbaarheid {pct}%"
+    "avg_similarity": "gem. gelijkenis {value}"
   },
   "pg_evd": {
     "detected": "De detectie herkende dat een cyclus was gestart.",

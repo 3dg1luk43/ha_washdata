@@ -314,6 +314,7 @@ export interface GetRecordingStateResponse {
 
 export interface GetSettingsChangelogResponse {
   changelog: Record<string, unknown>[];
+  sources: Record<string, unknown>;
 }
 
 export interface GetSetupStatusResponse {

@@ -6157,7 +6157,7 @@ class HaWashdataPanel extends HTMLElement {
     };
     const rows = cycles.map(c => {
       const prog = c.profile_name || c.matched_profile;
-      const conf = c.match_confidence != null ? c.match_confidence * 100 : null;
+      const sim = c.match_confidence != null ? c.match_confidence : null;
       const st = c.status || 'completed';
       const kwh = c.energy_kwh != null ? c.energy_kwh : (c.energy_wh != null ? c.energy_wh / 1000 : null);
       const rowSel = selMode;  // imported cycles are selectable too (delete/compare/relabel)
@@ -6175,7 +6175,7 @@ class HaWashdataPanel extends HTMLElement {
         <td class="wd-tc-num">${_fmtDuration(c.duration)}</td>
         <td class="wd-tc-num">${kwh != null ? _fmtEnergy(kwh) : '-'}</td>
         <td class="wd-tc-num">${costCell(c)}</td>
-        <td class="wd-tc-num">${conf != null ? _fmtNum(conf, 0) + '%' : '-'}</td>
+        <td class="wd-tc-num">${sim != null ? _fmtNum(sim, 2) : '-'}</td>
       </tr>`;
     }).join('');
 
@@ -6188,7 +6188,7 @@ class HaWashdataPanel extends HTMLElement {
       ${_th(this._t('lbl.duration', {}, 'Duration'), 'duration', col === 'duration', dir, 'cycsort', 'right', this._t('col.duration_tip', {}, 'Total cycle run time from start to end.'))}
       ${_th(this._t('lbl.energy', {}, 'Energy'), 'energy', col === 'energy', dir, 'cycsort', 'right', this._t('col.energy_tip', {}, 'Total energy used (kWh), computed from power over time.'))}
       ${_th(this._t('lbl.cost', {}, 'Cost'), 'cost', col === 'cost', dir, 'cycsort', 'right', this._t('col.cost_tip', {}, 'Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.'))}
-      ${_th(this._t('lbl.confidence', {}, 'Confidence'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.confidence_tip', {}, 'Profile match confidence (0-100%). How closely the cycle power curve matched the identified program.'))}
+      ${_th(this._t('lbl.similarity', {}, 'Similarity'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.similarity_tip', {}, 'How closely the cycle\'s power curve, length and energy resemble the program\'s, from 0 to 1. A resemblance, not the chance that the program is right.'))}
     </tr></thead>`;
 
     const filterBar = `<div class="wd-filter-bar">
@@ -6713,9 +6713,16 @@ class HaWashdataPanel extends HTMLElement {
       const revertBtn = canEdit
         ? `<button class="wd-btn wd-btn-secondary wd-btn-xs" data-action="settings-revert-key" data-key="${_esc(c.key)}" data-val="${_esc(JSON.stringify(c.old))}" title="${_esc(this._t('btn.revert_to_previous', {}, 'Restore this setting to its previous value'))}">${this._t('btn.revert', {}, 'Revert')}</button>`
         : '';
+      // Who wrote it (rows from 0.6.3 on): a hand edit shows nothing extra.
+      const src = c.source === 'apply_suggestions' ? this._t('lbl.chg_src_suggestions', {}, 'applied from suggestions')
+        : c.source === 'store_download' ? this._t('lbl.chg_src_store', {}, 'from the Community Store')
+        : c.source === 'undo_import' ? this._t('lbl.chg_src_undo_import', {}, 'restored by Undo import')
+        : (c.source === 'import_config' || c.source === 'import_config_selective' || c.source === 'import_config_service') ? this._t('lbl.chg_src_import', {}, 'from an import')
+        : '';
+      const srcNote = src ? `<div style="font-size:.8em;color:var(--secondary-text-color)">${src}</div>` : '';
       return `<tr>
         <td>${_esc(this._t('setting.' + c.key + '.label', {}, c.key))}</td>
-        <td>${_esc(_chgVal(c.old))} → ${_esc(_chgVal(c.new))}</td>
+        <td>${_esc(_chgVal(c.old))} → ${_esc(_chgVal(c.new))}${srcNote}</td>
         <td class="wd-tc-date">${_fmtDate(c.timestamp)}</td>
         <td style="text-align:right">${revertBtn}</td>
       </tr>`;
@@ -9154,7 +9161,7 @@ class HaWashdataPanel extends HTMLElement {
       </span>
       <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase" title="${_esc(this._t('lbl.pg_time_left_model_tip', {}, 'Estimated from the program\'s phases, not a fixed countdown'))}">${this._t('lbl.pg_time_left_model', {}, 'Time left (model)')} <span id="wd-pg-rem" style="color:var(--primary-text-color,inherit)">—</span></span>
       <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.energy', {}, 'Energy')} <span id="wd-pg-energy" style="color:var(--primary-text-color,inherit)">—</span></span>
-      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.match', {}, 'Match')} <span id="wd-pg-conf" style="color:var(--primary-text-color,inherit)">—</span></span>
+      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.similarity', {}, 'Similarity')} <span id="wd-pg-conf" style="color:var(--primary-text-color,inherit)">—</span></span>
       <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.phase', {}, 'Phase')} <span id="wd-pg-phase" style="color:var(--primary-text-color,inherit)">—</span></span>
     </div>`;
   }
@@ -9168,20 +9175,27 @@ class HaWashdataPanel extends HTMLElement {
     const matchedName = (oc && oc.matched_profile) || this._pgProfileName || (this._cycles || []).find(c => c.id === this._pgCycleId)?.profile_name || '';
     const conf = oc && oc.confidence;
     if (!oc) return `<div><p class="wd-info" style="margin:0">${this._t('msg.pg_analysis_hint2', {}, 'Pick a cycle and press Run to load match analysis.')}</p></div>`;
+    // The verdict is the cycle-end label verdict the live integration runs
+    // (margin to the runner-up, ambiguity, the learning floor), not a cut on the
+    // raw score: on real installs that score predicts a right program barely
+    // better than chance mid-cycle (AUC 0.52) while the margin reaches 0.71
+    // (assessment of #549/#550). Until 0.6.3 it read 0.7 / 0.4 as Strong / Weak.
     let verdict = '—', vColor = 'var(--secondary-text-color)';
-    if (conf != null) {
-      if (conf >= 0.7) { verdict = '✅ ' + this._t('lbl.pg_strong_match', {}, 'Strong match'); vColor = 'var(--success-color, #4caf50)'; }
-      else if (conf >= 0.4) { verdict = '⚠ ' + this._t('lbl.pg_weak_match', {}, 'Weak match'); vColor = 'var(--warning-color, #ff9800)'; }
-      else { verdict = '❌ ' + this._t('lbl.pg_poor_match', {}, 'Poor match'); vColor = 'var(--error-color, #f44336)'; }
+    // A run that never finished (or could not be evaluated) reaches no label
+    // decision, so it shows none rather than "would ask for review".
+    if (oc.label_reason && !['no_cycle', 'no_store', 'error'].includes(oc.label_reason)) {
+      const lv = this._pgLabelVerdict(oc);
+      verdict = (lv.ok ? '✅ ' : '⚠ ') + _esc(lv.tip);
+      vColor = lv.ok ? 'var(--success-color, #4caf50)' : 'var(--warning-color, #ff9800)';
     }
     let html = `<div style="font-weight:700;font-size:.9em;color:${vColor};margin-bottom:8px">${verdict}</div>`;
     if (matchedName && conf != null) {
-      const pctC = Math.round(Math.max(0, Math.min(1, conf)) * 100);
-      html += `<div class="wd-subhead" style="margin:0 0 4px">${_esc(this._t('lbl.pg_match_confidence', {}, 'Match confidence'))}</div>`;
+      const fill = Math.round(Math.max(0, Math.min(1, conf)) * 100);
+      html += `<div class="wd-subhead" style="margin:0 0 4px">${_esc(this._t('lbl.pg_similarity', {}, 'Similarity'))}</div>`;
       html += `<div class="wd-pg-cand-row">
         <span class="wd-pg-cand-name" title="${_esc(matchedName)}">${_esc(matchedName)}</span>
-        <div class="wd-pg-cand-track"><div class="wd-pg-cand-fill" style="width:${pctC}%;background:var(--primary-color)"></div></div>
-        <span class="wd-pg-cand-pct">${pctC}%</span>
+        <div class="wd-pg-cand-track"><div class="wd-pg-cand-fill" style="width:${fill}%;background:var(--primary-color)"></div></div>
+        <span class="wd-pg-cand-pct">${_fmtNum(conf, 2)}</span>
       </div>`;
     }
     return `<div>${html}</div>`;
@@ -9813,7 +9827,8 @@ class HaWashdataPanel extends HTMLElement {
     const pct = sp && sp.progress != null ? Math.round(sp.progress) : null;
     const remaining = sp && sp.remaining_s != null ? sp.remaining_s : null;
     const energy = sp && sp.energy_wh != null ? sp.energy_wh : this._pgTrapEnergy(pts, elapsed);
-    const confDisp = sp && sp.confidence != null ? Math.round(sp.confidence * 100) + '%' : '—';
+    // The raw match score is a resemblance, not a probability (assessment of #549/#550).
+    const confDisp = sp && sp.confidence != null ? _fmtNum(sp.confidence, 2) : '—';
     const phase = sp && sp.phase ? sp.phase : '—';
     const fmtTime = s => { const m = Math.floor(s/60); return m + ':' + String(Math.round(s%60)).padStart(2,'0'); };
     const fmtE = wh => wh >= 1000 ? _fmtNum(wh / 1000, 2) + ' kWh' : _fmtNum(wh, 0) + ' Wh';
@@ -12513,7 +12528,7 @@ class HaWashdataPanel extends HTMLElement {
       const items = gaps.map(g => {
         const mins = Math.round((g.gap_seconds || 0) / 60);
         const dur = mins >= 1 ? `${mins}m` : `${Math.round(g.gap_seconds || 0)}s`;
-        const conf = g.match_confidence != null ? ` · ${this._t('lbl.pct_match_confidence', {pct: Math.round(g.match_confidence * 100)}, `${Math.round(g.match_confidence * 100)}% match confidence`)}` : '';
+        const conf = g.match_confidence != null ? ` · ${this._t('lbl.match_similarity', {value: _fmtNum(g.match_confidence, 2)}, `similarity ${_fmtNum(g.match_confidence, 2)}`)}` : '';
         const prof = g.profile ? ` (${_esc(g.profile)})` : '';
         return `<li>${this._t('msg.restart_gap_item', {dur}, `${dur} gap`)}: ${this._t('lbl.ha_restarted', {}, 'HA restarted')}${prof}${conf}</li>`;
       }).join('');
@@ -12610,7 +12625,7 @@ class HaWashdataPanel extends HTMLElement {
         const [col, bg] = statusColors[ph.health_status] || statusColors.fair;
         const pct = Math.round((ph.health_score || 0) * 100);
         const cvPct = ph.duration_cv != null ? ` · ${this._t('stat.duration_cv', {pct: Math.round(ph.duration_cv * 100)}, `duration CV ${Math.round(ph.duration_cv * 100)}%`)}` : '';
-        const confPct = ph.confidence_mean != null ? ` · ${this._t('stat.avg_confidence', {pct: Math.round(ph.confidence_mean * 100)}, `avg confidence ${Math.round(ph.confidence_mean * 100)}%`)}` : '';
+        const confPct = ph.confidence_mean != null ? ` · ${this._t('stat.avg_similarity', {value: _fmtNum(ph.confidence_mean, 2)}, `avg similarity ${_fmtNum(ph.confidence_mean, 2)}`)}` : '';
         return `<div style="margin:8px 0 4px;padding:8px 12px;border-radius:6px;background:${bg};border:1px solid color-mix(in srgb, ${col} 13%, transparent);display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-weight:600;color:${col}">${ph.health_status === 'poor' ? this._t('health.poor', {}, '⚠ Poor match fit') : ph.health_status === 'fair' ? this._t('health.fair', {}, 'Fair match fit') : this._t('health.good', {}, '✓ Good match fit')}</span>
           <span style="font-size:.85em;opacity:.8">${this._t('stat.score', {pct: pct}, `score ${pct}%`)}${cvPct}${confPct}</span>

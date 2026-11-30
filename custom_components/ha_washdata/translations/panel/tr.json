@@ -491,12 +491,9 @@
         "pg_group_detection": "Algılama tetikleyicileri",
         "pg_group_timing": "Zamanlama kuralları",
         "pg_idle": "Boşta",
-        "pg_poor_match": "Kötü eşleşme",
         "pg_preset": "Test Alanı ön ayarı",
         "pg_preset_name": "Yeni ön ayar adı",
         "pg_preset_none": "Bir ön ayar seçin…",
-        "pg_strong_match": "Güçlü eşleşme",
-        "pg_weak_match": "Zayıf eşleşme",
         "phase_name": "Aşama Adı",
         "name": "Ad",
         "phase_timeline": "Aşama zaman çizelgesi",
@@ -543,7 +540,6 @@
         "quality": "Kalite",
         "tags": "Etiketler",
         "at": "saat",
-        "pct_match_confidence": "%{pct} eşleşme güveni",
         "ha_restarted": "HA yeniden başlatıldı",
         "from_start": "Başlangıçtan",
         "to_end": "Bitişe kadar",
@@ -610,7 +606,6 @@
         "eta_mins": "~{n} dk kaldı",
         "pg_recent_runs": "Son çalıştırmalar",
         "pg_load_run": "Bu çalıştırmayı yeniden yükle",
-        "pg_match_confidence": "Eşleşme güveni",
         "n_imported_note": ", {n} içe aktarıldı",
         "enable_online": "Çevrimiçi özellikleri etkinleştir",
         "anonymous": "Anonim",
@@ -718,7 +713,14 @@
         "bp_required": "zorunlu",
         "pg_runs_as": "{value} olarak çalışır",
         "review_this_cycle": "Bu döngü",
-        "review_usual": "{name} için olağan"
+        "review_usual": "{name} için olağan",
+        "similarity": "Benzerlik",
+        "pg_similarity": "Benzerlik",
+        "match_similarity": "benzerlik {value}",
+        "chg_src_suggestions": "önerilerden uygulandı",
+        "chg_src_store": "Topluluk Mağazası'ndan",
+        "chg_src_undo_import": "İçe aktarmayı geri al işlemiyle geri yüklendi",
+        "chg_src_import": "bir içe aktarma işleminden"
     },
     "log": {
         "all_levels": "Tüm seviyeler",
@@ -2033,12 +2035,12 @@
         "duration_tip": "Baştan sona toplam döngü çalışma süresi.",
         "energy_tip": "Kullanılan toplam enerji (kWh); zaman içindeki güçten hesaplanır.",
         "cost_tip": "Bu döngünün enerji maliyeti; bittiğinde sabitlenir. Zaman Ağırlıklı Maliyet açıkken her an kendi fiyatından ücretlendirilir, aksi halde bitişteki fiyattan. Doldurmak için Ayarlar'da bir fiyat belirleyin.",
-        "confidence_tip": "Profil eşleşme güveni (0-100%). Döngünün güç eğrisinin, tanımlanan programla ne kadar yakından eşleştiği.",
         "flags_tip": "Döngü için inceleme, anomali ve kaynak işaretleri. Ayrıntı için bir simgenin üzerine gelin.",
         "cost_dynamic_tip": "Zaman ağırlıklı: döngü boyunca geçerli olan fiyattan ücretlendirildi (efektif {price} {cur}/kWh).",
         "dbg_conf": "Güven",
         "dbg_mae": "MAE",
-        "dbg_corr": "Kor."
+        "dbg_corr": "Kor.",
+        "similarity_tip": "Döngünün güç eğrisinin, süresinin ve enerjisinin programınkilere ne kadar benzediği, 0 ile 1 arasında. Bir benzerliktir, programın doğru olma olasılığı değildir."
     },
     "stat": {
         "avg": "ort.",
@@ -2049,7 +2051,7 @@
         "last_run": "son çalıştırma {v}",
         "score": "puan %{pct}",
         "duration_cv": "süre CV %{pct}",
-        "avg_confidence": "ort. güven %{pct}"
+        "avg_similarity": "ort. benzerlik {value}"
     },
     "pg_evd": {
         "detected": "Algılayıcı, bir döngünün başladığını fark etti.",

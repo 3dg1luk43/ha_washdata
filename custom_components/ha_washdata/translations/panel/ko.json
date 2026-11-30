@@ -486,12 +486,9 @@
         "pg_group_detection": "감지 트리거",
         "pg_group_timing": "타이밍 규칙",
         "pg_idle": "대기",
-        "pg_poor_match": "불량 매칭",
         "pg_preset": "플레이그라운드 프리셋",
         "pg_preset_name": "새 프리셋 이름",
         "pg_preset_none": "프리셋 선택…",
-        "pg_strong_match": "강한 매칭",
-        "pg_weak_match": "약한 매칭",
         "phase_name": "단계 이름",
         "name": "이름",
         "phase_timeline": "단계 타임라인",
@@ -538,7 +535,6 @@
         "quality": "품질",
         "tags": "태그",
         "at": "시각",
-        "pct_match_confidence": "매칭 신뢰도 {pct}%",
         "ha_restarted": "HA 재시작됨",
         "from_start": "시작부터",
         "to_end": "끝까지",
@@ -605,7 +601,6 @@
         "eta_mins": "~{n}분 남음",
         "pg_recent_runs": "최근 실행",
         "pg_load_run": "이 실행 다시 불러오기",
-        "pg_match_confidence": "매칭 신뢰도",
         "n_imported_note": ", {n}개 가져옴",
         "enable_online": "온라인 기능 활성화",
         "anonymous": "익명",
@@ -711,7 +706,14 @@
         "bp_required": "필수",
         "pg_runs_as": "{value}(으)로 실행",
         "review_this_cycle": "이 사이클",
-        "review_usual": "{name} 평소 값"
+        "review_usual": "{name} 평소 값",
+        "similarity": "유사도",
+        "pg_similarity": "유사도",
+        "match_similarity": "유사도 {value}",
+        "chg_src_suggestions": "제안에서 적용됨",
+        "chg_src_store": "커뮤니티 스토어에서",
+        "chg_src_undo_import": "가져오기 실행 취소로 복원됨",
+        "chg_src_import": "가져오기에서"
     },
     "log": {
         "all_levels": "모든 레벨",
@@ -2013,12 +2015,12 @@
         "duration_tip": "시작부터 종료까지의 총 사이클 실행 시간입니다.",
         "energy_tip": "사용한 총 에너지(kWh)로, 시간에 따른 전력으로 계산합니다.",
         "cost_tip": "이 사이클의 에너지 비용으로, 완료 시 확정됩니다. 시간 가중 비용을 켜면 각 시점의 가격으로, 끄면 종료 시점의 가격으로 계산됩니다. 값을 표시하려면 설정에서 가격을 지정하세요.",
-        "confidence_tip": "프로필 매칭 신뢰도(0-100%)입니다. 사이클 전력 곡선이 식별된 프로그램과 얼마나 근접하게 일치했는지를 나타냅니다.",
         "flags_tip": "사이클의 검토, 이상, 소스 플래그. 아이콘에 마우스를 올리면 세부 정보가 표시됩니다.",
         "cost_dynamic_tip": "시간 가중: 사이클 진행 중 적용되던 가격으로 계산됨(실효 {price} {cur}/kWh).",
         "dbg_conf": "신뢰도",
         "dbg_mae": "MAE",
-        "dbg_corr": "상관"
+        "dbg_corr": "상관",
+        "similarity_tip": "사이클의 전력 곡선, 지속 시간, 에너지가 프로그램과 얼마나 비슷한지를 0에서 1 사이로 나타냅니다. 비슷한 정도일 뿐, 프로그램이 맞을 확률이 아닙니다."
     },
     "stat": {
         "avg": "평균",
@@ -2029,7 +2031,7 @@
         "last_run": "마지막 실행 {v}",
         "score": "점수 {pct}%",
         "duration_cv": "지속 시간 CV {pct}%",
-        "avg_confidence": "평균 신뢰도 {pct}%"
+        "avg_similarity": "평균 유사도 {value}"
     },
     "pg_evd": {
         "detected": "감지기가 사이클 시작을 인식했습니다.",

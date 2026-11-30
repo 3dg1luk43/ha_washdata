@@ -502,12 +502,9 @@
     "pg_group_detection": "Spouštěče detekce",
     "pg_group_timing": "Pravidla časování",
     "pg_idle": "Nečinný",
-    "pg_poor_match": "Špatná shoda",
     "pg_preset": "Přednastavení testovacího prostředí",
     "pg_preset_name": "Název nového přednastavení",
     "pg_preset_none": "Vyberte přednastavení…",
-    "pg_strong_match": "Silná shoda",
-    "pg_weak_match": "Slabá shoda",
     "phase_name": "Název fáze",
     "name": "Jméno",
     "phase_timeline": "Časová osa fází",
@@ -554,7 +551,6 @@
     "quality": "Kvalita",
     "tags": "Štítky",
     "at": "v",
-    "pct_match_confidence": "{pct}% spolehlivosti shody",
     "ha_restarted": "HA restartováno",
     "from_start": "Od začátku",
     "to_end": "Do konce",
@@ -621,7 +617,6 @@
     "eta_mins": "zbývá ~{n} min",
     "pg_recent_runs": "Nedávné běhy",
     "pg_load_run": "Znovu načíst tento běh",
-    "pg_match_confidence": "Spolehlivost shody",
     "n_imported_note": ", {n} importováno",
     "enable_online": "Povolit online funkce",
     "anonymous": "Anonymní",
@@ -732,7 +727,14 @@
     "bp_required": "povinné",
     "pg_runs_as": "simulace použije {value}",
     "review_this_cycle": "Tento cyklus",
-    "review_usual": "Obvykle pro {name}"
+    "review_usual": "Obvykle pro {name}",
+    "similarity": "Podobnost",
+    "pg_similarity": "Podobnost",
+    "match_similarity": "podobnost {value}",
+    "chg_src_suggestions": "použito z návrhů",
+    "chg_src_store": "z Komunitního obchodu",
+    "chg_src_undo_import": "obnoveno akcí „Vrátit import zpět“",
+    "chg_src_import": "z importu"
   },
   "log": {
     "all_levels": "Všechny úrovně",
@@ -2073,12 +2075,12 @@
     "duration_tip": "Celková doba běhu cyklu od začátku do konce.",
     "energy_tip": "Celková spotřebovaná energie (kWh), vypočtená z výkonu v čase.",
     "cost_tip": "Náklady na energii za tento cyklus, pevně dané při dokončení. Se zapnutými Časově váženými náklady se každý okamžik účtuje vlastní cenou; jinak cenou na konci. Pro vyplnění nastavte cenu v Nastavení.",
-    "confidence_tip": "Spolehlivost shody profilu (0-100%). Jak přesně křivka výkonu cyklu odpovídala identifikovanému programu.",
     "flags_tip": "Komunitní příznaky a indikátory kvality dat",
     "cost_dynamic_tip": "Časově vážené: účtováno cenou platnou v průběhu cyklu (efektivně {price} {cur}/kWh).",
     "dbg_conf": "Spol.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Jak moc se výkonová křivka, doba trvání a energie cyklu podobají těm u programu, od 0 do 1. Jde o podobnost, ne o pravděpodobnost, že je program správný."
   },
   "stat": {
     "avg": "prům.",
@@ -2089,7 +2091,7 @@
     "last_run": "poslední běh {v}",
     "score": "skóre {pct}%",
     "duration_cv": "CV doby trvání {pct}%",
-    "avg_confidence": "prům. spolehlivost {pct}%"
+    "avg_similarity": "prům. podobnost {value}"
   },
   "pg_evd": {
     "detected": "Detektor rozpoznal, že cyklus začal.",

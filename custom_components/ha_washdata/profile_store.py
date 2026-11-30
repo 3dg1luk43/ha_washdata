@@ -3752,12 +3752,33 @@ class ProfileStore:
             pass
         return []
 
+    def get_settings_sources(self) -> dict[str, dict[str, Any]]:
+        """Which writer last set each setting: ``{key: {"source", "timestamp", "value"}}``.
+
+        Kept beside the changelog and NOT capped with it: an Apply all writes up to
+        nine rows at once, so the row that says who set a value can leave the
+        newest 50 while the value is still in force (assessment of #549/#550).
+        Device-local: not an export category. A key without an entry has an
+        unknown source (set before 0.6.3); an entry whose ``value`` differs from
+        the option in force was overwritten by a writer that records nothing (a
+        config-entry migration, the reconfigure flow), so its source is unknown
+        too. Never raises.
+        """
+        try:
+            raw = self._data.get("settings_sources", {})
+            if isinstance(raw, dict):
+                return raw
+        except Exception:  # pylint: disable=broad-exception-caught
+            pass
+        return {}
+
     async def async_record_settings_changes(self, changes: list[dict]) -> None:
         """Append settings-change entries and persist (capped at the newest 50).
 
         Each entry is normalized to ``{"key", "old", "new", "timestamp"}`` (plus a
-        Stop Threshold row's ``old_effective``) and prepended so the list stays
-        most-recent-first. No-op on empty/invalid input.
+        Stop Threshold row's ``old_effective`` and the writer's ``source``) and
+        prepended so the list stays most-recent-first. A row with a ``source``
+        also updates ``settings_sources`` for its key. No-op on empty/invalid input.
         """
         if not changes:
             return
@@ -3768,6 +3789,11 @@ class ProfileStore:
         # Snapshot for the rollback below. Shallow copy is enough: entries are only
         # ever inserted or dropped wholesale, never edited in place.
         before = list(log)
+        sources_raw = self._data.get("settings_sources")
+        sources_before = dict(sources_raw) if isinstance(sources_raw, dict) else None
+        sources = dict(sources_raw) if isinstance(sources_raw, dict) else {}
+
+        from .suggestion_engine import is_effective_stop_row  # noqa: PLC0415
 
         now_iso = dt_util.now().isoformat()
         added = False
@@ -3783,11 +3809,25 @@ class ProfileStore:
             # A Stop Threshold row's resolved previous value (ws_api._note_stop_in_force).
             if ch.get("old_effective") is not None:
                 row["old_effective"] = ch.get("old_effective")
+            # Who wrote it (ws_api._record_option_changes: user, apply_suggestions,
+            # store_download, ...). The row is skipped by readers that do not know it.
+            source = ch.get("source")
+            if isinstance(source, str) and source:
+                row["source"] = source
+                # A Stop another setting moved is not a write of the Stop setting.
+                # The value is kept so a reader can tell a later write that records
+                # nothing (a config-entry migration, the reconfigure flow) from the
+                # one described: a different current value means the source is unknown.
+                if not is_effective_stop_row(row):
+                    sources[row["key"]] = {
+                        "source": source, "timestamp": row["timestamp"], "value": row["new"],
+                    }
             log.insert(0, row)
             added = True
 
         if not added:
             return
+        self._data["settings_sources"] = sources
 
         # Newest first by the time each row records, not by position: a history
         # merge appends the imported rows after the local ones whatever their age,
@@ -3836,6 +3876,10 @@ class ProfileStore:
             # by whatever saves next. Restored here rather than at the call sites so
             # every caller gets it, and the snapshot is taken before any mutation.
             self._data["settings_changelog"] = before
+            if sources_before is None:
+                self._data.pop("settings_sources", None)
+            else:
+                self._data["settings_sources"] = sources_before
             raise
 
     # ─── On-device ML model versions (Stage 4) ────────────────────────────────
@@ -12769,6 +12813,7 @@ class ProfileStore:
         # sensor where a silent reset reads as a meter replacement. Both remain
         # correctable by hand - the panel's Maintenance tab edits the cycle count.
         self._data["settings_changelog"] = []
+        self._data.pop("settings_sources", None)
         self._data["suggestion_apply_cycle_count"] = 0
         self._data["cadence_summaries"] = []
         self._cached_sample_segments = {}
@@ -13582,6 +13627,10 @@ class ProfileStore:
             supplied = supplied - _CADENCE_PAIR_KEYS
             for key in _CADENCE_PAIR_KEYS:
                 data_dict.pop(key, None)
+        # Who wrote each setting is this device's own record (0.6.3): exported for
+        # analysis, never imported. The import's option write stamps what it changes.
+        data_dict.pop("settings_sources", None)
+        supplied = supplied - {"settings_sources"}
         kept = {
             key: value
             for key, value in self._data.items()

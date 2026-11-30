@@ -496,12 +496,9 @@
     "pg_group_detection": "Erkennungsauslöser",
     "pg_group_timing": "Zeitregeln",
     "pg_idle": "Leerlauf",
-    "pg_poor_match": "Schlechte Übereinstimmung",
     "pg_preset": "Testbereich-Voreinstellung",
     "pg_preset_name": "Name der neuen Voreinstellung",
     "pg_preset_none": "Voreinstellung auswählen…",
-    "pg_strong_match": "Starke Übereinstimmung",
-    "pg_weak_match": "Schwache Übereinstimmung",
     "phase_name": "Phasenname",
     "name": "Name",
     "phase_timeline": "Phasen-Zeitachse",
@@ -548,7 +545,6 @@
     "quality": "Qualität",
     "tags": "Tags",
     "at": "um",
-    "pct_match_confidence": "{pct}% Übereinstimmungskonfidenz",
     "ha_restarted": "HA neu gestartet",
     "from_start": "Vom Anfang",
     "to_end": "Bis Ende",
@@ -615,7 +611,6 @@
     "eta_mins": "noch ~{n} Min.",
     "pg_recent_runs": "Letzte Durchläufe",
     "pg_load_run": "Diesen Durchlauf neu laden",
-    "pg_match_confidence": "Zuordnungssicherheit",
     "n_imported_note": ", {n} importiert",
     "enable_online": "Onlinefunktionen aktivieren",
     "anonymous": "Anonym",
@@ -718,7 +713,14 @@
     "bp_required": "erforderlich",
     "pg_runs_as": "läuft mit {value}",
     "review_this_cycle": "Dieser Zyklus",
-    "review_usual": "Üblich für {name}"
+    "review_usual": "Üblich für {name}",
+    "similarity": "Ähnlichkeit",
+    "pg_similarity": "Ähnlichkeit",
+    "match_similarity": "Ähnlichkeit {value}",
+    "chg_src_suggestions": "aus den Vorschlägen übernommen",
+    "chg_src_store": "aus dem Community-Store",
+    "chg_src_undo_import": "durch „Import rückgängig machen“ wiederhergestellt",
+    "chg_src_import": "aus einem Import"
   },
   "log": {
     "all_levels": "Alle Ebenen",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Gesamtlaufzeit des Zyklus von Anfang bis Ende.",
     "energy_tip": "Insgesamt verbrauchte Energie (kWh), berechnet aus der Leistung über die Zeit.",
     "cost_tip": "Energiekosten dieses Zyklus, beim Abschluss festgelegt. Mit Zeitgewichtete Kosten wird jeder Moment zu seinem eigenen Preis berechnet, sonst zum Preis am Ende. Legen Sie unter Einstellungen einen Preis fest, damit hier Werte erscheinen.",
-    "confidence_tip": "Profilübereinstimmungskonfidenz (0-100 %). Wie genau die Leistungskurve des Zyklus mit dem identifizierten Programm übereinstimmte.",
     "flags_tip": "Überprüfungs-, Anomalie- und Quell-Flags für den Zyklus. Fahren Sie mit dem Zeiger über ein Symbol, um Details anzuzeigen.",
     "cost_dynamic_tip": "Zeitgewichtet: zu dem während des Zyklus jeweils gültigen Preis berechnet (effektiv {price} {cur}/kWh).",
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Wie stark Leistungskurve, Dauer und Energie des Zyklus denen des Programms ähneln, von 0 bis 1. Ein Ähnlichkeitsmaß, nicht die Wahrscheinlichkeit, dass das Programm stimmt."
   },
   "stat": {
     "avg": "Ø",
@@ -2049,7 +2051,7 @@
     "last_run": "letzter Lauf {v}",
     "score": "Score {pct}%",
     "duration_cv": "Dauer-CV {pct}%",
-    "avg_confidence": "Ø Konfidenz {pct}%"
+    "avg_similarity": "Ø Ähnlichkeit {value}"
   },
   "pg_evd": {
     "detected": "Die Erkennung hat festgestellt, dass ein Zyklus begonnen hat.",

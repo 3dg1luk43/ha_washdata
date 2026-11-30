@@ -491,12 +491,9 @@
         "pg_group_detection": "Érzékelési kiváltók",
         "pg_group_timing": "Időzítési szabályok",
         "pg_idle": "Tétlen",
-        "pg_poor_match": "Rossz egyezés",
         "pg_preset": "Homokozó előbeállítás",
         "pg_preset_name": "Új előbeállítás neve",
         "pg_preset_none": "Válasszon előbeállítást…",
-        "pg_strong_match": "Erős egyezés",
-        "pg_weak_match": "Gyenge egyezés",
         "phase_name": "Fázis neve",
         "name": "Név",
         "phase_timeline": "Fázisidővonal",
@@ -543,7 +540,6 @@
         "quality": "Minőség",
         "tags": "Címkék",
         "at": "ekkor:",
-        "pct_match_confidence": "{pct}% egyezési bizalom",
         "ha_restarted": "HA újraindult",
         "from_start": "Az elejétől",
         "to_end": "A végéig",
@@ -610,7 +606,6 @@
         "eta_mins": "még ~{n} perc",
         "pg_recent_runs": "Legutóbbi futtatások",
         "pg_load_run": "Futtatás újratöltése",
-        "pg_match_confidence": "Egyezés megbízhatósága",
         "n_imported_note": ", {n} importált",
         "enable_online": "Online funkciók engedélyezése",
         "anonymous": "Névtelen",
@@ -718,7 +713,14 @@
         "bp_required": "kötelező",
         "pg_runs_as": "{value} értékkel fut",
         "review_this_cycle": "Ez a ciklus",
-        "review_usual": "{name} esetén szokásos"
+        "review_usual": "{name} esetén szokásos",
+        "similarity": "Hasonlóság",
+        "pg_similarity": "Hasonlóság",
+        "match_similarity": "hasonlóság {value}",
+        "chg_src_suggestions": "javaslatokból alkalmazva",
+        "chg_src_store": "a Közösségi boltból",
+        "chg_src_undo_import": "visszaállítva az Importálás visszavonása művelettel",
+        "chg_src_import": "importálásból"
     },
     "log": {
         "all_levels": "Minden szinten",
@@ -2033,12 +2035,12 @@
         "duration_tip": "A ciklus teljes futásideje kezdéstől végéig.",
         "energy_tip": "Összes felhasznált energia (kWh), a teljesítményből idő szerint számítva.",
         "cost_tip": "A ciklus energiaköltsége, befejezéskor rögzítve. Bekapcsolt Időben súlyozott költség esetén minden pillanat a saját árán számít; különben a végén érvényes áron. Állíts be árat a Beállításokban a kitöltéséhez.",
-        "confidence_tip": "A profilegyezés bizalma (0-100%). Mennyire pontosan illeszkedett a ciklus teljesítménygörbéje az azonosított programhoz.",
         "flags_tip": "Felülvizsgálati, anomália- és forrásjelzők a ciklushoz. Vigye rá a mutatót az ikonra a részletekért.",
         "cost_dynamic_tip": "Időben súlyozott: a ciklus alatt érvényes áron elszámolva (tényleges {price} {cur}/kWh).",
         "dbg_conf": "Biz.",
         "dbg_mae": "MAE",
-        "dbg_corr": "Korr."
+        "dbg_corr": "Korr.",
+        "similarity_tip": "Mennyire hasonlít a ciklus teljesítménygörbéje, időtartama és energiája a programéra, 0 és 1 között. Hasonlóságot jelez, nem annak esélyét, hogy a program helyes."
     },
     "stat": {
         "avg": "átlag",
@@ -2049,7 +2051,7 @@
         "last_run": "utolsó futás {v}",
         "score": "pontszám {pct}%",
         "duration_cv": "időtartam CV {pct}%",
-        "avg_confidence": "átlagos bizalom {pct}%"
+        "avg_similarity": "átlagos hasonlóság {value}"
     },
     "pg_evd": {
         "detected": "Az érzékelő felismerte, hogy egy ciklus elindult.",

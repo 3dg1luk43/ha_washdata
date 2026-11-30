@@ -202,6 +202,7 @@ _None._
 | Field | Always present | Type |
 | --- | --- | --- |
 | `changelog` | yes | list[dict[str, any]] |
+| `sources` | yes | dict[str, any] |
 
 ## `ha_washdata/get_setup_status`
 

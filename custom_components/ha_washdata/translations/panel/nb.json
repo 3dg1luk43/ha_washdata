@@ -496,12 +496,9 @@
     "pg_group_detection": "Deteksjonsutløsere",
     "pg_group_timing": "Tidsregler",
     "pg_idle": "Inaktiv",
-    "pg_poor_match": "Dårlig treff",
     "pg_preset": "Forhåndsinnstilling for sandkassen",
     "pg_preset_name": "Navn på ny forhåndsinnstilling",
     "pg_preset_none": "Velg en forhåndsinnstilling…",
-    "pg_strong_match": "Sterkt treff",
-    "pg_weak_match": "Svakt treff",
     "phase_name": "Fasenavn",
     "name": "Navn",
     "phase_timeline": "Fasetidslinje",
@@ -548,7 +545,6 @@
     "quality": "Kvalitet",
     "tags": "Merker",
     "at": "kl.",
-    "pct_match_confidence": "{pct}% matchkonfidens",
     "ha_restarted": "HA startet på nytt",
     "from_start": "Fra start",
     "to_end": "Til slutt",
@@ -615,7 +611,6 @@
     "eta_mins": "~{n} min igjen",
     "pg_recent_runs": "Nylige kjøringer",
     "pg_load_run": "Last inn denne kjøringen på nytt",
-    "pg_match_confidence": "Treffsikkerhet",
     "n_imported_note": ", {n} importert",
     "enable_online": "Aktiver nettfunksjoner",
     "anonymous": "Anonym",
@@ -718,7 +713,14 @@
     "bp_required": "påkrevd",
     "pg_runs_as": "brukes som {value}",
     "review_this_cycle": "Denne syklusen",
-    "review_usual": "Vanlig for {name}"
+    "review_usual": "Vanlig for {name}",
+    "similarity": "Likhet",
+    "pg_similarity": "Likhet",
+    "match_similarity": "likhet {value}",
+    "chg_src_suggestions": "brukt fra forslag",
+    "chg_src_store": "fra fellesskapsbutikken",
+    "chg_src_undo_import": "gjenopprettet med «Angre import»",
+    "chg_src_import": "fra en import"
   },
   "log": {
     "all_levels": "Alle nivåer",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Total kjøretid for syklusen fra start til slutt.",
     "energy_tip": "Totalt energiforbruk (kWh), beregnet fra effekt over tid.",
     "cost_tip": "Energikostnad for denne syklusen, låst ved fullføring. Med Tidsvektet kostnad på beregnes hvert øyeblikk til sin egen pris; ellers til prisen ved slutten. Angi en pris under Innstillinger for å fylle ut dette.",
-    "confidence_tip": "Profilmatchkonfidens (0-100 %). Hvor tett syklusens effektkurve matchet det identifiserte programmet.",
     "flags_tip": "Gjennomgangs-, anomali- og kildeflagg for syklusen. Hold musepekeren over et ikon for detaljer.",
     "cost_dynamic_tip": "Tidsvektet: beregnet til prisen som gjaldt under syklusen (effektivt {price} {cur}/kWh).",
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Hvor mye syklusens effektkurve, varighet og energi ligner programmets, fra 0 til 1. Et mål på likhet, ikke sannsynligheten for at programmet er riktig."
   },
   "stat": {
     "avg": "gj.sn.",
@@ -2049,7 +2051,7 @@
     "last_run": "siste kjøring {v}",
     "score": "poengsum {pct}%",
     "duration_cv": "varighets-CV {pct}%",
-    "avg_confidence": "gj.sn. konfidens {pct}%"
+    "avg_similarity": "gj.sn. likhet {value}"
   },
   "pg_evd": {
     "detected": "Registreringen oppdaget at en syklus hadde startet.",

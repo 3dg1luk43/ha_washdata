@@ -497,12 +497,9 @@
         "pg_group_detection": "Okidači detekcije",
         "pg_group_timing": "Pravila vremena",
         "pg_idle": "Neaktivan",
-        "pg_poor_match": "Loše podudaranje",
         "pg_preset": "Konfiguracija testnog okruženja",
         "pg_preset_name": "Naziv nove konfiguracije",
         "pg_preset_none": "Odaberite konfiguraciju…",
-        "pg_strong_match": "Snažno podudaranje",
-        "pg_weak_match": "Slabo podudaranje",
         "phase_name": "Ime faze",
         "name": "Ime",
         "phase_timeline": "Vremenska linija faza",
@@ -549,7 +546,6 @@
         "quality": "Kvaliteta",
         "tags": "Oznake",
         "at": "u",
-        "pct_match_confidence": "{pct}% pouzdanosti podudaranja",
         "ha_restarted": "HA ponovo pokrenut",
         "from_start": "Od početka",
         "to_end": "Do kraja",
@@ -616,7 +612,6 @@
         "eta_mins": "još ~{n} min",
         "pg_recent_runs": "Nedavna pokretanja",
         "pg_load_run": "Ponovo učitaj ovo pokretanje",
-        "pg_match_confidence": "Pouzdanost podudaranja",
         "n_imported_note": ", {n} uvezeno",
         "enable_online": "Omogući online funkcije",
         "anonymous": "Anonimno",
@@ -725,7 +720,14 @@
         "bp_required": "obavezno",
         "pg_runs_as": "simulacija koristi {value}",
         "review_this_cycle": "Ovaj ciklus",
-        "review_usual": "Uobičajeno za {name}"
+        "review_usual": "Uobičajeno za {name}",
+        "similarity": "Sličnost",
+        "pg_similarity": "Sličnost",
+        "match_similarity": "sličnost {value}",
+        "chg_src_suggestions": "primijenjeno iz prijedloga",
+        "chg_src_store": "iz Zajedničke trgovine",
+        "chg_src_undo_import": "vraćeno putem „Poništi uvoz”",
+        "chg_src_import": "iz uvoza"
     },
     "log": {
         "all_levels": "Svi nivoi",
@@ -2053,12 +2055,12 @@
         "duration_tip": "Ukupno vrijeme rada ciklusa od početka do kraja.",
         "energy_tip": "Ukupna potrošena energija (kWh), izračunata iz snage kroz vrijeme.",
         "cost_tip": "Trošak energije ovog ciklusa, utvrđen kad je završio. Uz uključen Vremenski ponderisan trošak svaki trenutak se naplaćuje po svojoj cijeni; inače po cijeni na kraju. Postavite cijenu u Postavkama da se ovo popuni.",
-        "confidence_tip": "Pouzdanost podudaranja profila (0-100%). Koliko se tačno kriva snage ciklusa podudarala s identificiranim programom.",
         "flags_tip": "Oznake zajednice i pokazatelji kvalitete podataka",
         "cost_dynamic_tip": "Vremenski ponderisano: naplaćeno po cijeni koja je važila tokom ciklusa (efektivno {price} {cur}/kWh).",
         "dbg_conf": "Pouzd.",
         "dbg_mae": "MAE",
-        "dbg_corr": "Kor."
+        "dbg_corr": "Kor.",
+        "similarity_tip": "Koliko su krivulja snage, trajanje i energija ciklusa slični onima programa, od 0 do 1. Riječ je o sličnosti, a ne o vjerovatnoći da je program tačan."
     },
     "stat": {
         "avg": "pros.",
@@ -2069,7 +2071,7 @@
         "last_run": "zadnje pokretanje {v}",
         "score": "rezultat {pct}%",
         "duration_cv": "CV trajanja {pct}%",
-        "avg_confidence": "pros. pouzdanost {pct}%"
+        "avg_similarity": "pros. sličnost {value}"
     },
     "pg_evd": {
         "detected": "Detektor je prepoznao da je ciklus započeo.",

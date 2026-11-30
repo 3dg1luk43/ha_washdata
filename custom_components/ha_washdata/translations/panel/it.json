@@ -448,12 +448,9 @@
     "pg_group_detection": "Trigger di rilevamento",
     "pg_group_timing": "Regole di tempistica",
     "pg_idle": "Inattivo",
-    "pg_poor_match": "Abbinamento scarso",
     "pg_preset": "Preimpostazione del Playground",
     "pg_preset_name": "Nome della nuova preimpostazione",
     "pg_preset_none": "Seleziona una preimpostazione…",
-    "pg_strong_match": "Abbinamento forte",
-    "pg_weak_match": "Abbinamento debole",
     "phase_name": "Nome della fase",
     "name": "Nome",
     "phase_timeline": "Cronologia fasi",
@@ -500,7 +497,6 @@
     "quality": "Qualità",
     "tags": "Etichette",
     "at": "alle",
-    "pct_match_confidence": "{pct}% di confidenza di corrispondenza",
     "ha_restarted": "HA riavviato",
     "from_start": "Dall'inizio",
     "to_end": "Alla fine",
@@ -567,7 +563,6 @@
     "eta_mins": "~{n} min rimasti",
     "pg_recent_runs": "Esecuzioni recenti",
     "pg_load_run": "Ricarica questa esecuzione",
-    "pg_match_confidence": "Affidabilità dell'abbinamento",
     "n_imported_note": ", {n} importati",
     "enable_online": "Abilita le funzionalità online",
     "anonymous": "Anonimo",
@@ -671,7 +666,14 @@
     "bp_required": "obbligatorio",
     "pg_runs_as": "simulato con {value}",
     "review_this_cycle": "Questo ciclo",
-    "review_usual": "Abituale per {name}"
+    "review_usual": "Abituale per {name}",
+    "similarity": "Somiglianza",
+    "pg_similarity": "Somiglianza",
+    "match_similarity": "somiglianza {value}",
+    "chg_src_suggestions": "applicato dai suggerimenti",
+    "chg_src_store": "dallo store della community",
+    "chg_src_undo_import": "ripristinato da \"Annulla importazione\"",
+    "chg_src_import": "da un'importazione"
   },
   "log": {
     "all_levels": "Tutti i livelli",
@@ -1999,12 +2001,12 @@
     "duration_tip": "Tempo totale di esecuzione del ciclo, dall'inizio alla fine.",
     "energy_tip": "Energia totale consumata (kWh), calcolata dalla potenza nel tempo.",
     "cost_tip": "Costo energetico di questo ciclo, fissato alla fine. Con Costo ponderato nel tempo attivo, ogni momento viene addebitato al suo prezzo; altrimenti al prezzo della fine. Imposta un prezzo in Impostazioni per compilarlo.",
-    "confidence_tip": "Confidenza di corrispondenza del profilo (0-100%). Quanto la curva di potenza del ciclo corrispondeva al programma identificato.",
     "flags_tip": "Indicatori di revisione, anomalia e fonte per il ciclo. Passa il cursore su un'icona per i dettagli.",
     "cost_dynamic_tip": "Ponderato nel tempo: addebitato al prezzo in vigore durante il ciclo (prezzo effettivo {price} {cur}/kWh).",
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "Quanto la curva di potenza, la durata e l'energia del ciclo somigliano a quelle del programma, da 0 a 1. Una somiglianza, non la probabilità che il programma sia quello giusto."
   },
   "stat": {
     "avg": "media",
@@ -2015,7 +2017,7 @@
     "last_run": "ultima esec. {v}",
     "score": "punteggio {pct}%",
     "duration_cv": "CV della durata {pct}%",
-    "avg_confidence": "confidenza media {pct}%"
+    "avg_similarity": "somiglianza media {value}"
   },
   "pg_evd": {
     "detected": "Il rilevatore ha riconosciuto che un ciclo era iniziato.",

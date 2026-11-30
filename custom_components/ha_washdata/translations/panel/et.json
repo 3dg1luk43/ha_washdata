@@ -491,12 +491,9 @@
     "pg_group_detection": "Tuvastamise päästikud",
     "pg_group_timing": "Ajastusreeglid",
     "pg_idle": "Jõude",
-    "pg_poor_match": "Halb vaste",
     "pg_preset": "Katseala eelseadistus",
     "pg_preset_name": "Uue eelseadistuse nimi",
     "pg_preset_none": "Vali eelseadistus…",
-    "pg_strong_match": "Tugev vaste",
-    "pg_weak_match": "Nõrk vaste",
     "phase_name": "Faasi nimi",
     "name": "Nimi",
     "phase_timeline": "Faaside ajajoon",
@@ -543,7 +540,6 @@
     "quality": "Kvaliteet",
     "tags": "Sildid",
     "at": "kell",
-    "pct_match_confidence": "{pct}% vaste usaldus",
     "ha_restarted": "HA taaskäivitatud",
     "from_start": "Algusest",
     "to_end": "Lõpuni",
@@ -610,7 +606,6 @@
     "eta_mins": "~{n} min jäänud",
     "pg_recent_runs": "Hiljutised käitused",
     "pg_load_run": "Laadi see käitus uuesti",
-    "pg_match_confidence": "Vaste kindlus",
     "n_imported_note": ", {n} imporditud",
     "enable_online": "Luba veebifunktsioonid",
     "anonymous": "Anonüümne",
@@ -718,7 +713,14 @@
     "bp_required": "kohustuslik",
     "pg_runs_as": "kasutatakse väärtust {value}",
     "review_this_cycle": "See tsükkel",
-    "review_usual": "{name} tavaliselt"
+    "review_usual": "{name} tavaliselt",
+    "similarity": "Sarnasus",
+    "pg_similarity": "Sarnasus",
+    "match_similarity": "sarnasus {value}",
+    "chg_src_suggestions": "rakendatud soovitustest",
+    "chg_src_store": "Kogukonna poest",
+    "chg_src_undo_import": "taastatud toiminguga Võta import tagasi",
+    "chg_src_import": "impordist"
   },
   "log": {
     "all_levels": "Kõik tasemed",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Tsükli kogukestus algusest lõpuni.",
     "energy_tip": "Kokku tarbitud energia (kWh), arvutatud võimsusest aja jooksul.",
     "cost_tip": "Selle tsükli energiakulu, fikseeritud lõpetamisel. Kui Ajaliselt Kaalutud Maksumus on sees, arvestatakse iga hetke selle enda hinnaga; muidu lõpu hinnaga. Selle täitmiseks määra hind seadetes.",
-    "confidence_tip": "Profiili vaste usaldus (0-100%). Kui täpselt tsükli võimsuskõver vastas tuvastatud programmile.",
     "flags_tip": "Tsükli ülevaatus-, anomaalia- ja allika embleemid. Hõljutage ikooni kohal üksikasja nägemiseks.",
     "cost_dynamic_tip": "Ajaliselt kaalutud: arvestatud tsükli ajal kehtinud hinna järgi (tegelik {price} {cur}/kWh).",
     "dbg_conf": "Usald.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Kui sarnased on tsükli võimsuskõver, kestus ja energia programmi omadega, vahemikus 0 kuni 1. See on sarnasus, mitte tõenäosus, et programm on õige."
   },
   "stat": {
     "avg": "keskm.",
@@ -2049,7 +2051,7 @@
     "last_run": "viimane käivitus {v}",
     "score": "skoor {pct}%",
     "duration_cv": "kestuse CV {pct}%",
-    "avg_confidence": "keskm. usaldus {pct}%"
+    "avg_similarity": "keskm. sarnasus {value}"
   },
   "pg_evd": {
     "detected": "Tuvastaja tuvastas, et tsükkel oli alanud.",

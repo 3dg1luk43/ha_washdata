@@ -501,12 +501,9 @@
     "pg_group_detection": "Aptikimo trigeriai",
     "pg_group_timing": "Laiko taisyklės",
     "pg_idle": "Tuščia eiga",
-    "pg_poor_match": "Prasta atitiktis",
     "pg_preset": "Bandymų aikštelės rinkinys",
     "pg_preset_name": "Naujo rinkinio pavadinimas",
     "pg_preset_none": "Pasirinkite rinkinį…",
-    "pg_strong_match": "Stipri atitiktis",
-    "pg_weak_match": "Silpna atitiktis",
     "phase_name": "Fazės pavadinimas",
     "name": "Vardas",
     "phase_timeline": "Fazių laiko juosta",
@@ -553,7 +550,6 @@
     "quality": "Kokybė",
     "tags": "Žymos",
     "at": "ties",
-    "pct_match_confidence": "{pct}% atitikties pasitikėjimas",
     "ha_restarted": "HA paleista iš naujo",
     "from_start": "Nuo pradžios",
     "to_end": "Iki pabaigos",
@@ -620,7 +616,6 @@
     "eta_mins": "liko ~{n} min",
     "pg_recent_runs": "Naujausi vykdymai",
     "pg_load_run": "Iš naujo įkelti šį vykdymą",
-    "pg_match_confidence": "Atitikties patikimumas",
     "n_imported_note": ", {n} importuota",
     "enable_online": "Įjungti interneto funkcijas",
     "anonymous": "Anonimas",
@@ -732,7 +727,14 @@
     "bp_required": "privaloma",
     "pg_runs_as": "naudojama reikšmė {value}",
     "review_this_cycle": "Šis ciklas",
-    "review_usual": "Įprasta programai {name}"
+    "review_usual": "Įprasta programai {name}",
+    "similarity": "Panašumas",
+    "pg_similarity": "Panašumas",
+    "match_similarity": "panašumas {value}",
+    "chg_src_suggestions": "pritaikyta iš pasiūlymų",
+    "chg_src_store": "iš Bendruomenės parduotuvės",
+    "chg_src_undo_import": "atkurta per „Anuliuoti importą“",
+    "chg_src_import": "iš importo"
   },
   "log": {
     "all_levels": "Visi lygiai",
@@ -2073,12 +2075,12 @@
     "duration_tip": "Bendra ciklo veikimo trukmė nuo pradžios iki pabaigos.",
     "energy_tip": "Bendras suvartotos energijos kiekis (kWh), apskaičiuotas iš galios per laiką.",
     "cost_tip": "Šio ciklo energijos kaina, užfiksuota jam pasibaigus. Kai įjungta „Pagal laiką svertinė kaina“, kiekviena akimirka įkainojama savo kaina; kitaip taikoma pabaigos kaina. Nustatykite kainą Nustatymuose, kad tai būtų užpildyta.",
-    "confidence_tip": "Profilio atitikties pasitikėjimas (0–100 %). Kaip glaudžiai ciklo galios kreivė atitiko atpažintą programą.",
     "flags_tip": "Ciklo peržiūros, anomalijų ir šaltinio žymės. Užveskite pelę ant piktogramos, kad matytumėte detales.",
     "cost_dynamic_tip": "Pagal laiką sverta: įkainota pagal ciklo metu galiojusią kainą (faktinė {price} {cur}/kWh).",
     "dbg_conf": "Pasit.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Kiek ciklo galios kreivė, trukmė ir energija panašios į programos, nuo 0 iki 1. Tai panašumas, o ne tikimybė, kad programa teisinga."
   },
   "stat": {
     "avg": "vid.",
@@ -2089,7 +2091,7 @@
     "last_run": "paskutinis paleidimas {v}",
     "score": "balas {pct}%",
     "duration_cv": "trukmės CV {pct}%",
-    "avg_confidence": "vid. pasitikėjimas {pct}%"
+    "avg_similarity": "vid. panašumas {value}"
   },
   "pg_evd": {
     "detected": "Detektorius atpažino, kad ciklas prasidėjo.",

@@ -486,12 +486,9 @@
         "pg_group_detection": "Nxitësit e zbulimit",
         "pg_group_timing": "Rregullat e kohës",
         "pg_idle": "Joaktiv",
-        "pg_poor_match": "Përputhje e keqe",
         "pg_preset": "Konfigurimi i zonës së provave",
         "pg_preset_name": "Emri i konfigurimit të ri",
         "pg_preset_none": "Zgjidhni një konfigurim…",
-        "pg_strong_match": "Përputhje e fortë",
-        "pg_weak_match": "Përputhje e dobët",
         "phase_name": "Emri i fazës",
         "name": "Emri",
         "phase_timeline": "Kronologjia e fazave",
@@ -538,7 +535,6 @@
         "quality": "Cilësia",
         "tags": "Etiketa",
         "at": "në",
-        "pct_match_confidence": "{pct}% besueshmëri përputhjeje",
         "ha_restarted": "HA u rinis",
         "from_start": "Nga fillimi",
         "to_end": "Deri në fund",
@@ -605,7 +601,6 @@
         "eta_mins": "edhe ~{n} min",
         "pg_recent_runs": "Ekzekutimet e fundit",
         "pg_load_run": "Ringarko këtë ekzekutim",
-        "pg_match_confidence": "Besueshmëria e përputhjes",
         "n_imported_note": ", {n} të importuar",
         "enable_online": "Aktivizo veçoritë online",
         "anonymous": "Anonim",
@@ -713,7 +708,14 @@
         "bp_required": "i detyrueshëm",
         "pg_runs_as": "ekzekutohet me {value}",
         "review_this_cycle": "Ky cikël",
-        "review_usual": "E zakonshme për {name}"
+        "review_usual": "E zakonshme për {name}",
+        "similarity": "Ngjashmëria",
+        "pg_similarity": "Ngjashmëria",
+        "match_similarity": "ngjashmëria {value}",
+        "chg_src_suggestions": "aplikuar nga sugjerimet",
+        "chg_src_store": "nga Dyqani i Komunitetit",
+        "chg_src_undo_import": "rikthyer me Zhbëj importimin",
+        "chg_src_import": "nga një importim"
     },
     "log": {
         "all_levels": "Të gjitha nivelet",
@@ -2028,12 +2030,12 @@
         "duration_tip": "Koha e plotë e ekzekutimit të ciklit nga fillimi deri në fund.",
         "energy_tip": "Energjia totale e konsumuar (kWh), e llogaritur nga fuqia gjatë kohës.",
         "cost_tip": "Kostoja e energjisë së këtij cikli, e fiksuar kur përfundoi. Kur është aktive Kosto e ponderuar sipas kohës, çdo çast faturohet me çmimin e vet; përndryshe me çmimin në fund. Vendos një çmim te Cilësimet për ta plotësuar.",
-        "confidence_tip": "Besueshmëria e përputhjes së profilit (0-100%). Sa afër përputhej kurba e fuqisë së ciklit me programin e identifikuar.",
         "flags_tip": "Flamujt e rishikimit, anomalive dhe burimit për ciklin. Vendosni miun mbi ikonë për detaje.",
         "cost_dynamic_tip": "E ponderuar sipas kohës: e faturuar me çmimin në fuqi gjatë ciklit (efektivisht {price} {cur}/kWh).",
         "dbg_conf": "Bes.",
         "dbg_mae": "MAE",
-        "dbg_corr": "Korr."
+        "dbg_corr": "Korr.",
+        "similarity_tip": "Sa i ngjajnë kurba e fuqisë, kohëzgjatja dhe energjia e ciklit atyre të programit, nga 0 deri në 1. Tregon ngjashmëri, jo mundësinë që programi të jetë i saktë."
     },
     "stat": {
         "avg": "mesatare",
@@ -2044,7 +2046,7 @@
         "last_run": "ekzekutimi i fundit {v}",
         "score": "rezultati {pct}%",
         "duration_cv": "CV e kohëzgjatjes {pct}%",
-        "avg_confidence": "besueshmëria mesatare {pct}%"
+        "avg_similarity": "ngjashmëria mesatare {value}"
     },
     "pg_evd": {
         "detected": "Zbuluesi njohu që kishte filluar një cikël.",

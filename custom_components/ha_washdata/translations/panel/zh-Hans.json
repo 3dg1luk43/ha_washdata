@@ -486,12 +486,9 @@
         "pg_group_detection": "检测触发条件",
         "pg_group_timing": "计时规则",
         "pg_idle": "空闲",
-        "pg_poor_match": "匹配较差",
         "pg_preset": "试验场预设",
         "pg_preset_name": "新预设名称",
         "pg_preset_none": "选择预设…",
-        "pg_strong_match": "强匹配",
-        "pg_weak_match": "弱匹配",
         "phase_name": "阶段名称",
         "name": "名称",
         "phase_timeline": "阶段时间线",
@@ -538,7 +535,6 @@
         "quality": "质量",
         "tags": "标签",
         "at": "于",
-        "pct_match_confidence": "{pct}% 匹配置信度",
         "ha_restarted": "HA 已重启",
         "from_start": "从开始",
         "to_end": "到结束",
@@ -605,7 +601,6 @@
         "eta_mins": "剩~{n}分",
         "pg_recent_runs": "最近的运行",
         "pg_load_run": "重新加载此运行",
-        "pg_match_confidence": "匹配置信度",
         "n_imported_note": "，已导入 {n} 个",
         "enable_online": "启用在线功能",
         "anonymous": "匿名",
@@ -711,7 +706,14 @@
         "bp_required": "必填",
         "pg_runs_as": "按 {value} 运行",
         "review_this_cycle": "此周期",
-        "review_usual": "{name} 的通常值"
+        "review_usual": "{name} 的通常值",
+        "similarity": "相似度",
+        "pg_similarity": "相似度",
+        "match_similarity": "相似度 {value}",
+        "chg_src_suggestions": "通过应用建议",
+        "chg_src_store": "来自社区商店",
+        "chg_src_undo_import": "通过“撤销导入”恢复",
+        "chg_src_import": "来自导入"
     },
     "log": {
         "all_levels": "所有级别",
@@ -2013,12 +2015,12 @@
         "duration_tip": "从开始到结束的总周期运行时间。",
         "energy_tip": "消耗的总能量（kWh），根据功率随时间计算。",
         "cost_tip": "此周期的能耗成本，在结束时确定。启用“时间加权成本”时按各时刻的电价计费；否则按结束时的电价。在设置中设定价格即可显示。",
-        "confidence_tip": "配置文件匹配置信度（0-100%）。周期功率曲线与识别出的程序的匹配程度。",
         "flags_tip": "周期的审核、异常和来源标志。将鼠标悬停在图标上可查看详细信息。",
         "cost_dynamic_tip": "时间加权：按周期运行期间生效的电价计费（实际 {price} {cur}/kWh）。",
         "dbg_conf": "置信度",
         "dbg_mae": "MAE",
-        "dbg_corr": "相关"
+        "dbg_corr": "相关",
+        "similarity_tip": "周期的功率曲线、时长和能耗与程序的相似程度，范围 0 到 1。这是相似程度，而不是程序正确的概率。"
     },
     "stat": {
         "avg": "平均",
@@ -2029,7 +2031,7 @@
         "last_run": "上次运行 {v}",
         "score": "得分 {pct}%",
         "duration_cv": "时长 CV {pct}%",
-        "avg_confidence": "平均置信度 {pct}%"
+        "avg_similarity": "平均相似度 {value}"
     },
     "pg_evd": {
         "detected": "检测器识别到一个循环已经开始。",

@@ -486,12 +486,9 @@
         "pg_group_detection": "検出トリガー",
         "pg_group_timing": "タイミングルール",
         "pg_idle": "アイドル",
-        "pg_poor_match": "不十分なマッチ",
         "pg_preset": "プレイグラウンドのプリセット",
         "pg_preset_name": "新しいプリセット名",
         "pg_preset_none": "プリセットを選択…",
-        "pg_strong_match": "強いマッチ",
-        "pg_weak_match": "弱いマッチ",
         "phase_name": "フェーズ名",
         "name": "名前",
         "phase_timeline": "フェーズタイムライン",
@@ -538,7 +535,6 @@
         "quality": "品質",
         "tags": "タグ",
         "at": "＠",
-        "pct_match_confidence": "マッチ信頼度 {pct}%",
         "ha_restarted": "HA が再起動しました",
         "from_start": "開始から",
         "to_end": "終了まで",
@@ -605,7 +601,6 @@
         "eta_mins": "~{n}分残り",
         "pg_recent_runs": "最近の実行",
         "pg_load_run": "この実行を再読み込み",
-        "pg_match_confidence": "マッチ信頼度",
         "n_imported_note": "、{n} 件インポート済み",
         "enable_online": "オンライン機能を有効化",
         "anonymous": "匿名",
@@ -711,7 +706,14 @@
         "bp_required": "必須",
         "pg_runs_as": "{value} で実行",
         "review_this_cycle": "このサイクル",
-        "review_usual": "{name} の通常値"
+        "review_usual": "{name} の通常値",
+        "similarity": "類似度",
+        "pg_similarity": "類似度",
+        "match_similarity": "類似度 {value}",
+        "chg_src_suggestions": "提案から適用",
+        "chg_src_store": "コミュニティストアから",
+        "chg_src_undo_import": "「インポートを元に戻す」で復元",
+        "chg_src_import": "インポートから"
     },
     "log": {
         "all_levels": "すべてのレベル",
@@ -2013,12 +2015,12 @@
         "duration_tip": "開始から終了までのサイクル全体の実行時間。",
         "energy_tip": "使用した総エネルギー（kWh）。電力の時間変化から計算されます。",
         "cost_tip": "このサイクルのエネルギー料金で、終了時に確定します。「時間加重コスト」がオンの場合は各時点の価格で、オフの場合は終了時の価格で計算されます。設定で価格を指定すると表示されます。",
-        "confidence_tip": "プロファイルのマッチ信頼度（0～100%）。サイクルの電力曲線が識別されたプログラムとどれだけ一致したか。",
         "flags_tip": "サイクルのレビュー、異常、ソースフラグ。アイコンにカーソルを合わせると詳細が表示されます。",
         "cost_dynamic_tip": "時間加重: サイクル中に有効だった価格で計算されています（実効 {price} {cur}/kWh）。",
         "dbg_conf": "信頼度",
         "dbg_mae": "MAE",
-        "dbg_corr": "相関"
+        "dbg_corr": "相関",
+        "similarity_tip": "サイクルの電力曲線、継続時間、エネルギーがプログラムのものにどれだけ似ているかを 0 から 1 で表します。似ている度合いであり、プログラムが正しい確率ではありません。"
     },
     "stat": {
         "avg": "平均",
@@ -2029,7 +2031,7 @@
         "last_run": "前回の実行 {v}",
         "score": "スコア {pct}%",
         "duration_cv": "継続時間 CV {pct}%",
-        "avg_confidence": "平均信頼度 {pct}%"
+        "avg_similarity": "平均類似度 {value}"
     },
     "pg_evd": {
         "detected": "検出機能がサイクルの開始を認識しました。",

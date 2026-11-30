@@ -165,7 +165,14 @@ class GetOptionsResponse(TypedDict):
 
 
 class GetSettingsChangelogResponse(TypedDict):
+    # Rows carry ``source`` since 0.6.3 (user, apply_suggestions, store_download,
+    # import_config, import_config_selective, import_config_service,
+    # undo_import); older rows have none.
     changelog: list[dict[str, Any]]
+    # Setting key -> {"source", "timestamp", "value"} of the last recorded write;
+    # not capped with the changelog. A missing key, or a "value" that differs from
+    # the option in force (a write that records nothing): source unknown.
+    sources: dict[str, Any]
 
 
 # ─── Profiles ──────────────────────────────────────────────────────────────────

@@ -491,12 +491,9 @@
     "pg_group_detection": "Tunnistuksen laukaisimet",
     "pg_group_timing": "Ajoitussäännöt",
     "pg_idle": "Vapaana",
-    "pg_poor_match": "Huono osuma",
     "pg_preset": "Testialueen esiasetus",
     "pg_preset_name": "Uuden esiasetuksen nimi",
     "pg_preset_none": "Valitse esiasetus…",
-    "pg_strong_match": "Vahva osuma",
-    "pg_weak_match": "Heikko osuma",
     "phase_name": "Vaiheen nimi",
     "name": "Nimi",
     "phase_timeline": "Vaiheiden aikajana",
@@ -543,7 +540,6 @@
     "quality": "Laatu",
     "tags": "Tunnisteet",
     "at": "klo",
-    "pct_match_confidence": "{pct}% osumaluottamus",
     "ha_restarted": "HA käynnistyi uudelleen",
     "from_start": "Alusta",
     "to_end": "Loppuun",
@@ -610,7 +606,6 @@
     "eta_mins": "~{n} min jäljellä",
     "pg_recent_runs": "Viimeaikaiset ajot",
     "pg_load_run": "Lataa tämä ajo uudelleen",
-    "pg_match_confidence": "Osuman varmuus",
     "n_imported_note": ", {n} tuotua",
     "enable_online": "Ota verkkotoiminnot käyttöön",
     "anonymous": "Anonyymi",
@@ -718,7 +713,14 @@
     "bp_required": "pakollinen",
     "pg_runs_as": "ajetaan arvolla {value}",
     "review_this_cycle": "Tämä sykli",
-    "review_usual": "{name} tavallisesti"
+    "review_usual": "{name} tavallisesti",
+    "similarity": "Samankaltaisuus",
+    "pg_similarity": "Samankaltaisuus",
+    "match_similarity": "samankaltaisuus {value}",
+    "chg_src_suggestions": "otettu käyttöön ehdotuksista",
+    "chg_src_store": "Yhteisökaupasta",
+    "chg_src_undo_import": "palautettu toiminnolla Kumoa tuonti",
+    "chg_src_import": "tuonnista"
   },
   "log": {
     "all_levels": "Kaikki tasot",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Syklin kokonaiskesto alusta loppuun.",
     "energy_tip": "Kulutettu kokonaisenergia (kWh), laskettu tehosta ajan yli.",
     "cost_tip": "Tämän syklin energiakustannus, lukittu valmistuessa. Kun Aikapainotettu kustannus on käytössä, kukin hetki veloitetaan omalla hinnallaan; muuten lopun hinnalla. Aseta hinta Asetuksissa, niin tämä täyttyy.",
-    "confidence_tip": "Profiilin osumaluottamus (0-100%). Kuinka tarkasti syklin tehokäyrä osui tunnistettuun ohjelmaan.",
     "flags_tip": "Syklin tarkistus-, poikkeama- ja lähdeliput. Siirrä hiiri kuvakkeen päälle saadaksesi lisätiedot.",
     "cost_dynamic_tip": "Aikapainotettu: veloitettu syklin aikana voimassa olleella hinnalla (toteutunut {price} {cur}/kWh).",
     "dbg_conf": "Luott.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Kuinka paljon syklin tehokäyrä, kesto ja energia muistuttavat ohjelman vastaavia, asteikolla 0-1. Kuvaa samankaltaisuutta, ei todennäköisyyttä sille, että ohjelma on oikea."
   },
   "stat": {
     "avg": "ka.",
@@ -2049,7 +2051,7 @@
     "last_run": "viimeisin ajo {v}",
     "score": "pisteet {pct}%",
     "duration_cv": "keston CV {pct}%",
-    "avg_confidence": "ka. luottamus {pct}%"
+    "avg_similarity": "ka. samankaltaisuus {value}"
   },
   "pg_evd": {
     "detected": "Tunnistin havaitsi, että jakso oli alkanut.",

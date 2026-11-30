@@ -448,12 +448,9 @@
     "pg_group_detection": "Declanșatoare de detectare",
     "pg_group_timing": "Reguli de temporizare",
     "pg_idle": "Inactiv",
-    "pg_poor_match": "Potrivire proastă",
     "pg_preset": "Presetare din Zona de test",
     "pg_preset_name": "Numele noii presetări",
     "pg_preset_none": "Selectează o presetare…",
-    "pg_strong_match": "Potrivire puternică",
-    "pg_weak_match": "Potrivire slabă",
     "phase_name": "Numele fazei",
     "name": "Nume",
     "phase_timeline": "Cronologie faze",
@@ -500,7 +497,6 @@
     "quality": "Calitate",
     "tags": "Etichete",
     "at": "la",
-    "pct_match_confidence": "{pct}% încredere de potrivire",
     "ha_restarted": "HA repornit",
     "from_start": "De la început",
     "to_end": "Până la sfârșit",
@@ -567,7 +563,6 @@
     "eta_mins": "~{n} min rămase",
     "pg_recent_runs": "Rulări recente",
     "pg_load_run": "Reîncarcă această rulare",
-    "pg_match_confidence": "Încrederea în potrivire",
     "n_imported_note": ", {n} importate",
     "enable_online": "Activați funcțiile online",
     "anonymous": "Anonim",
@@ -671,7 +666,14 @@
     "bp_required": "obligatoriu",
     "pg_runs_as": "simulat cu {value}",
     "review_this_cycle": "Acest ciclu",
-    "review_usual": "Obișnuit pentru {name}"
+    "review_usual": "Obișnuit pentru {name}",
+    "similarity": "Asemănare",
+    "pg_similarity": "Asemănare",
+    "match_similarity": "asemănare {value}",
+    "chg_src_suggestions": "aplicat din sugestii",
+    "chg_src_store": "din magazinul comunității",
+    "chg_src_undo_import": "restaurat prin \"Anulați importul\"",
+    "chg_src_import": "dintr-un import"
   },
   "log": {
     "all_levels": "Toate nivelurile",
@@ -1999,12 +2001,12 @@
     "duration_tip": "Durata totală de rulare a ciclului, de la început până la sfârșit.",
     "energy_tip": "Energia totală consumată (kWh), calculată din putere în timp.",
     "cost_tip": "Costul energiei pentru acest ciclu, fixat la final. Cu Cost Ponderat în Timp activat, fiecare moment este taxat la propriul preț; altfel la prețul de la final. Setați un preț în Setări pentru a completa aceasta.",
-    "confidence_tip": "Încrederea de potrivire a profilului (0-100%). Cât de bine s-a potrivit curba de putere a ciclului cu programul identificat.",
     "flags_tip": "Semnale de revizuire, anomalie și sursă pentru ciclu. Treceți cu cursorul peste o pictogramă pentru detalii.",
     "cost_dynamic_tip": "Ponderat în timp: taxat la prețul în vigoare în timpul ciclului (preț efectiv {price} {cur}/kWh).",
     "dbg_conf": "Încr.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corel."
+    "dbg_corr": "Corel.",
+    "similarity_tip": "Cât de mult seamănă curba de putere, durata și energia ciclului cu cele ale programului, de la 0 la 1. O asemănare, nu probabilitatea ca programul să fie cel corect."
   },
   "stat": {
     "avg": "medie",
@@ -2015,7 +2017,7 @@
     "last_run": "ultima rulare {v}",
     "score": "scor {pct}%",
     "duration_cv": "CV al duratei {pct}%",
-    "avg_confidence": "încredere medie {pct}%"
+    "avg_similarity": "asemănare medie {value}"
   },
   "pg_evd": {
     "detected": "Detectorul a recunoscut că un ciclu a început.",

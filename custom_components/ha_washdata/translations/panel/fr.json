@@ -448,12 +448,9 @@
     "pg_group_detection": "Déclencheurs de détection",
     "pg_group_timing": "Règles de temporisation",
     "pg_idle": "Inactif",
-    "pg_poor_match": "Correspondance médiocre",
     "pg_preset": "Préréglage du Bac à sable",
     "pg_preset_name": "Nom du nouveau préréglage",
     "pg_preset_none": "Sélectionner un préréglage…",
-    "pg_strong_match": "Correspondance forte",
-    "pg_weak_match": "Correspondance faible",
     "phase_name": "Nom de la phase",
     "name": "Nom",
     "phase_timeline": "Chronologie des phases",
@@ -500,7 +497,6 @@
     "quality": "Qualité",
     "tags": "Étiquettes",
     "at": "à",
-    "pct_match_confidence": "{pct} % de confiance de correspondance",
     "ha_restarted": "HA redémarré",
     "from_start": "Depuis le début",
     "to_end": "Jusqu'à la fin",
@@ -567,7 +563,6 @@
     "eta_mins": "~{n} min restantes",
     "pg_recent_runs": "Exécutions récentes",
     "pg_load_run": "Recharger cette exécution",
-    "pg_match_confidence": "Confiance de correspondance",
     "n_imported_note": ", {n} importés",
     "enable_online": "Activer les fonctionnalités en ligne",
     "anonymous": "Anonyme",
@@ -671,7 +666,14 @@
     "bp_required": "obligatoire",
     "pg_runs_as": "simulé avec {value}",
     "review_this_cycle": "Ce cycle",
-    "review_usual": "Habituel pour {name}"
+    "review_usual": "Habituel pour {name}",
+    "similarity": "Ressemblance",
+    "pg_similarity": "Ressemblance",
+    "match_similarity": "ressemblance {value}",
+    "chg_src_suggestions": "appliqué depuis les suggestions",
+    "chg_src_store": "depuis la boutique communautaire",
+    "chg_src_undo_import": "restauré par « Annuler l'importation »",
+    "chg_src_import": "depuis une importation"
   },
   "log": {
     "all_levels": "Tous niveaux",
@@ -1999,12 +2001,12 @@
     "duration_tip": "Durée totale d'exécution du cycle, du début à la fin.",
     "energy_tip": "Énergie totale consommée (kWh), calculée à partir de la puissance au fil du temps.",
     "cost_tip": "Coût énergétique de ce cycle, figé à la fin. Avec Coût pondéré dans le temps activé, chaque instant est facturé à son propre prix ; sinon au prix de la fin. Définissez un prix dans Paramètres pour remplir cette colonne.",
-    "confidence_tip": "Confiance de correspondance du profil (0-100 %). À quel point la courbe de puissance du cycle correspondait au programme identifié.",
     "flags_tip": "Indicateurs de révision, d'anomalie et de source pour le cycle. Survolez une icône pour plus de détails.",
     "cost_dynamic_tip": "Pondéré dans le temps : facturé au prix en vigueur pendant le cycle (prix effectif {price} {cur}/kWh).",
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "À quel point la courbe de puissance, la durée et l'énergie du cycle ressemblent à celles du programme, de 0 à 1. Une ressemblance, pas la probabilité que le programme soit le bon."
   },
   "stat": {
     "avg": "moy.",
@@ -2015,7 +2017,7 @@
     "last_run": "dernière exéc. {v}",
     "score": "score {pct} %",
     "duration_cv": "CV de durée {pct} %",
-    "avg_confidence": "confiance moy. {pct} %"
+    "avg_similarity": "ressemblance moy. {value}"
   },
   "pg_evd": {
     "detected": "Le détecteur a reconnu qu'un cycle avait démarré.",

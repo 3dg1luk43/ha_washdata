@@ -502,12 +502,9 @@
     "pg_group_detection": "Spúšťače detekcie",
     "pg_group_timing": "Pravidlá časovania",
     "pg_idle": "Nečinné",
-    "pg_poor_match": "Zlá zhoda",
     "pg_preset": "Prednastavenie testovacieho prostredia",
     "pg_preset_name": "Názov nového prednastavenia",
     "pg_preset_none": "Vyberte prednastavenie…",
-    "pg_strong_match": "Silná zhoda",
-    "pg_weak_match": "Slabá zhoda",
     "phase_name": "Názov fázy",
     "name": "Názov",
     "phase_timeline": "Časová os fáz",
@@ -554,7 +551,6 @@
     "quality": "Kvalita",
     "tags": "Štítky",
     "at": "o",
-    "pct_match_confidence": "{pct}% spoľahlivosti zhody",
     "ha_restarted": "HA reštartované",
     "from_start": "Od začiatku",
     "to_end": "Do konca",
@@ -621,7 +617,6 @@
     "eta_mins": "zostáva ~{n} min",
     "pg_recent_runs": "Nedávne spustenia",
     "pg_load_run": "Znovu načítať toto spustenie",
-    "pg_match_confidence": "Spoľahlivosť zhody",
     "n_imported_note": ", {n} importované",
     "enable_online": "Povoliť online funkcie",
     "anonymous": "Anonymný",
@@ -732,7 +727,14 @@
     "bp_required": "povinné",
     "pg_runs_as": "simulácia použije {value}",
     "review_this_cycle": "Tento cyklus",
-    "review_usual": "Zvyčajne pre {name}"
+    "review_usual": "Zvyčajne pre {name}",
+    "similarity": "Podobnosť",
+    "pg_similarity": "Podobnosť",
+    "match_similarity": "podobnosť {value}",
+    "chg_src_suggestions": "použité z návrhov",
+    "chg_src_store": "z Komunitného obchodu",
+    "chg_src_undo_import": "obnovené akciou „Vrátiť import späť“",
+    "chg_src_import": "z importu"
   },
   "log": {
     "all_levels": "Všetky úrovne",
@@ -2073,12 +2075,12 @@
     "duration_tip": "Celkový čas behu cyklu od začiatku do konca.",
     "energy_tip": "Celková spotrebovaná energia (kWh), vypočítaná z výkonu v čase.",
     "cost_tip": "Náklady na energiu za tento cyklus, pevne dané pri dokončení. So zapnutými Časovo váženými nákladmi sa každý okamih účtuje vlastnou cenou; inak cenou na konci. Na vyplnenie nastavte cenu v Nastaveniach.",
-    "confidence_tip": "Spoľahlivosť zhody profilu (0-100%). Ako presne krivka výkonu cyklu zodpovedala identifikovanému programu.",
     "flags_tip": "Komunitné príznaky a indikátory kvality dát",
     "cost_dynamic_tip": "Časovo vážené: účtované cenou platnou počas cyklu (efektívne {price} {cur}/kWh).",
     "dbg_conf": "Spoľ.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Ako veľmi sa výkonová krivka, trvanie a energia cyklu podobajú na tie v programe, od 0 do 1. Ide o podobnosť, nie o pravdepodobnosť, že je program správny."
   },
   "stat": {
     "avg": "priem.",
@@ -2089,7 +2091,7 @@
     "last_run": "posledný beh {v}",
     "score": "skóre {pct}%",
     "duration_cv": "CV trvania {pct}%",
-    "avg_confidence": "priem. spoľahlivosť {pct}%"
+    "avg_similarity": "priem. podobnosť {value}"
   },
   "pg_evd": {
     "detected": "Detektor rozpoznal, že sa cyklus začal.",

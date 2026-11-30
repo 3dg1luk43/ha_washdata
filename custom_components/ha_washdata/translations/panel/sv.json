@@ -496,12 +496,9 @@
     "pg_group_detection": "Detekteringsutlösare",
     "pg_group_timing": "Tidsregler",
     "pg_idle": "Inaktiv",
-    "pg_poor_match": "Dålig matchning",
     "pg_preset": "Förinställning för testytan",
     "pg_preset_name": "Namn på ny förinställning",
     "pg_preset_none": "Välj en förinställning…",
-    "pg_strong_match": "Stark matchning",
-    "pg_weak_match": "Svag matchning",
     "phase_name": "Fasnamn",
     "name": "Namn",
     "phase_timeline": "Fastidslinje",
@@ -548,7 +545,6 @@
     "quality": "Kvalitet",
     "tags": "Taggar",
     "at": "kl.",
-    "pct_match_confidence": "{pct}% matchkonfidens",
     "ha_restarted": "HA startades om",
     "from_start": "Från start",
     "to_end": "Till slut",
@@ -615,7 +611,6 @@
     "eta_mins": "~{n} min kvar",
     "pg_recent_runs": "Senaste körningar",
     "pg_load_run": "Ladda om den här körningen",
-    "pg_match_confidence": "Matchningssäkerhet",
     "n_imported_note": ", {n} importerade",
     "enable_online": "Aktivera onlinefunktioner",
     "anonymous": "Anonym",
@@ -718,7 +713,14 @@
     "bp_required": "obligatorisk",
     "pg_runs_as": "används som {value}",
     "review_this_cycle": "Denna cykel",
-    "review_usual": "Vanligt för {name}"
+    "review_usual": "Vanligt för {name}",
+    "similarity": "Likhet",
+    "pg_similarity": "Likhet",
+    "match_similarity": "likhet {value}",
+    "chg_src_suggestions": "från tillämpade förslag",
+    "chg_src_store": "från gemenskapsbutiken",
+    "chg_src_undo_import": "återställd med \"Ångra import\"",
+    "chg_src_import": "från en import"
   },
   "log": {
     "all_levels": "Alla nivåer",
@@ -2033,12 +2035,12 @@
     "duration_tip": "Total körtid för cykeln från start till slut.",
     "energy_tip": "Total förbrukad energi (kWh), beräknad från effekt över tid.",
     "cost_tip": "Energikostnad för den här cykeln, låst när den avslutades. Med Tidsviktad kostnad på debiteras varje ögonblick till sitt eget pris; annars till priset vid slutet. Ange ett pris i Inställningar för att fylla i detta.",
-    "confidence_tip": "Profilmatchkonfidens (0-100 %). Hur nära cykelns effektkurva matchade det identifierade programmet.",
     "flags_tip": "Gransknings-, anomali- och källflaggor för cykeln. Håll muspekaren över en ikon för detaljer.",
     "cost_dynamic_tip": "Tidsviktad: debiterad till det pris som gällde under cykeln (effektivt {price} {cur}/kWh).",
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Hur mycket cykelns effektkurva, varaktighet och energi liknar programmets, från 0 till 1. Ett mått på likhet, inte sannolikheten att programmet är rätt."
   },
   "stat": {
     "avg": "snitt",
@@ -2049,7 +2051,7 @@
     "last_run": "senaste körning {v}",
     "score": "poäng {pct}%",
     "duration_cv": "varaktighets-CV {pct}%",
-    "avg_confidence": "snitt-konfidens {pct}%"
+    "avg_similarity": "snittlikhet {value}"
   },
   "pg_evd": {
     "detected": "Detekteringen upptäckte att en cykel hade startat.",
