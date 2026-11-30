@@ -278,11 +278,15 @@
     "review_something_else": "Něco jiného…",
     "review_not_sure": "Nevím jistě",
     "review_prev": "Předchozí cyklus",
-    "review_next": "Další cyklus"
+    "review_next": "Další cyklus",
+    "apply_fix": "Použít opravu"
   },
   "note": {
     "off_delay": {
       "effective": "Dokončený cyklus ve skutečnosti čeká {eff} s, ne {delay} s: Min. mezera vypnutí ({gap} s) je delší a má přednost."
+    },
+    "end_setting": {
+      "default": "Výchozí: {value}"
     }
   },
   "conflict": {
@@ -734,7 +738,8 @@
     "chg_src_suggestions": "použito z návrhů",
     "chg_src_store": "z Komunitního obchodu",
     "chg_src_undo_import": "obnoveno akcí „Vrátit import zpět“",
-    "chg_src_import": "z importu"
+    "chg_src_import": "z importu",
+    "sug_safety_fix": "Nutná oprava"
   },
   "log": {
     "all_levels": "Všechny úrovně",
@@ -1138,9 +1143,8 @@
     "cycle_context_none": "Recorder kolem tohoto cyklu neuchovává žádné odečty (Home Assistant ve výchozím nastavení uchovává historii 10 dní).",
     "cycle_context_tip": "Jen pro zobrazení: ukazuje historii snímače výkonu z recorderu kolem tohoto cyklu, pokud je ještě uložená. Chcete-li přidávat neúspěšné pokusy o spuštění do budoucích cyklů, použijte Náběh křivky (Nastavení > Detekce > Start cyklu), který mění uložené doby trvání.",
     "invalid_threshold_pair": "Práh zastavení ({stop} W) musí být nižší než Práh spuštění ({start} W). Nic nebylo uloženo; změňte obě hodnoty společně.",
-    "end_gate_check_failed": "Navrhovaná nastavení časování se nepodařilo ověřit vůči pauzám tohoto spotřebiče. Nic nebylo uloženo; zkuste to znovu.",
+    "end_gate_check_failed": "Nutnou opravu se nepodařilo ověřit vůči cyklům tohoto spotřebiče. Nic nebylo uloženo; zkuste to znovu.",
     "analysis_superseded": "Během analýzy se změnilo nastavení nebo data cyklů. Spusťte ji znovu.",
-    "analysis_check_failed": "Navrhovaná nastavení časování se nepodařilo ověřit vůči pauzám tohoto spotřebiče. Spusťte ji znovu.",
     "apply_cycles_changed": "Během použití návrhů byl uložen cyklus. Žádné nastavení se nezměnilo a návrhy byly vymazány. Spusťte analýzu návrhů znovu.",
     "bp_admin_only": "Šablony instaluje správce.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1467,7 +1471,7 @@
       "label": "Opakovat do vyložení"
     },
     "off_delay": {
-      "doc": "Jak dlouho musí výkon zůstat nízký, než je cyklus dokončen. Návrat výkonu během této doby cyklus prodlouží. Myčky mohou být při sušení 20-60 min nečinné, takže nastavte delší dobu.",
+      "doc": "Nejkratší doba, po kterou musí výkon zůstat nízký, než je cyklus dokončen. Pokud se výkon během této doby vrátí, cyklus pokračuje. Dlouhé pauzy, například sušení v myčce, pokrývá Min. mezera vypnutí, takže tato doba je nemusí přesahovat.",
       "label": "Zpoždění vypnutí"
     },
     "pause_cuts_power": {
@@ -1751,21 +1755,9 @@
         "higher": "Méně cyklů je označeno automaticky; více jich jde k revizi",
         "lower": "Více cyklů je označeno automaticky; některé mohou být nesprávně určeny"
       },
-      "end_energy_threshold": {
-        "higher": "Uzavírá pouze cykly se značnou spotřebou energie",
-        "lower": "Uzavírá i kratší nebo méně energetické cykly"
-      },
       "learning_confidence": {
         "higher": "Učí se pouze z blízkých shod; pomalejší, ale spolehlivější",
         "lower": "Učí se z více cyklů; model může být méně přesný"
-      },
-      "min_off_gap": {
-        "higher": "Potřebuje delší klid před začátkem nového cyklu",
-        "lower": "Krátký klid spustí nový cyklus – cykly za sebou se mohou rozdělit"
-      },
-      "min_power": {
-        "higher": "Méně citlivý na klidový příkon; může přehlédnout velmi tichý program",
-        "lower": "Citlivější; může zaznamenat klidový příkon jako aktivitu"
       },
       "no_update_active_timeout": {
         "higher": "Více času před prohlášením cyklu za zaseklý",
@@ -1799,17 +1791,12 @@
       "match_interval_capped": "Omezeno tak, aby se {persistence} po sobě jdoucích shod vešlo do {pct}% nejkratšího programu ({shortest}s); samotná frekvence aktualizací (medián={median}s) by navrhla delší interval.",
       "match_interval_floored": "Nejkratší program ({shortest}s) by hodnotu omezil na {cap}s, pod minimum {minimum}s, takže se použije minimum: {persistence} po sobě jdoucích shod trvá {budget}s, přes {pct}% tohoto programu. Párování běží jen při příchodu hodnoty (medián={median}s), takže to nic nestojí.",
       "max_duration_ratio": "Na základě délek označených cyklů (p95={p95}).",
-      "min_off_gap": "Na základě {gaps} pozorovaných mezer mezi cykly (p05={p05}s). Minimum zařízení: {floor}s.",
-      "min_off_gap_bridge": "Nastaveno tak, aby překlenulo nejdelší tichý úsek uvnitř cyklu: {span}s + rezerva 60s, z {spans} překlenutých mezer napříč {cycles} čistými cykly (zůstává pod {ceiling}s, nejkratší mezerou, kterou necháváte mezi dvěma dávkami).",
-      "min_power": "40% nejnižšího činného výkonu p05 ({p05}W) napříč {cycles} čistými cykly, aby práh vypnutí zůstal pod skutečným odběrem.{excl}",
       "no_update_timeout": "Na základě pozorované frekvence aktualizací (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Použito bezpečné minimum specifické pro zařízení {device} ({floor}s).",
       "off_delay_generic_floor": "Použito obecné bezpečné minimum ({floor}s).",
       "off_delay_pauses": "Nastaveno tak, aby přečkalo skutečné pauzy: pauza uvnitř cyklu p95 {p95}s + rezerva 60s, z {pauses} pauz napříč {cycles} čistými cykly (minimum {floor}s).",
       "standby_floor": "Každý nedávný cyklus stále odebíral {idle}W v okamžiku ukončení, takže práh pod touto hodnotou nikdy nezaznamená vypnutí spotřebiče. Byl ponechán nad ní; {cycles} čistých cyklů v záznamu nikdy neklesly pod něj na déle než {pause}s.",
-      "thr_batch": "Těsně nad nejnižším činným výkonem (p05) napříč {cycles} cykly ({p05}W), aby se starty zachytily brzy a práh zastavení zůstal pod nejnižším provozním výkonem.",
       "watchdog": "Ponecháno co nejnižší při zachování bezpečnosti (těsně nad intervalem aktualizace p95 ve výši {p95}s a alespoň 2x nad intervalem vzorkování {median}s, min. 30s), aby byla zaseknutí rychle odhalena bez falešných zastavení.",
-      "end_energy_floor": "Zvýšeno na minimum, které vyplývá z prahu zastavení ({stop} W) po dobu zpoždění vypnutí ({off_delay} s); pod ním může cyklus skončit jen záložní cestou.",
       "max_duration_ratio_default": "Vráceno na výchozí hodnotu: nižší horní mez odmítne správný program pokaždé, když běh trvá déle než obvykle.",
       "min_duration_ratio_default": "Vráceno na výchozí hodnotu: vyšší dolní mez brání rozpoznání běžícího cyklu, dokud není v plném proudu.",
       "start_above_running": "Typický nízký provozní příkon tohoto spotřebiče je {low} W, ale práh spuštění je {start} W, takže cyklus na této úrovni se nikdy nespustí. Práh spuštění nastaven na polovinu této úrovně, práh zastavení pod ní."
@@ -2151,7 +2138,8 @@
   "tip": {
     "add_brand": "Značka není uvedena? Přidejte ji do katalogu komunity",
     "add_appliance": "Model není uveden? Přidejte svůj spotřebič do katalogu komunity",
-    "add_profile": "Přidejte profil pro tento spotřebič na komunitním webu"
+    "add_profile": "Přidejte profil pro tento spotřebič na komunitním webu",
+    "sug_safety_fix": "Opravuje nastavení, kvůli kterému cykly tohoto spotřebiče nekončí nebo nezačínají. Nelze ji skrýt."
   },
   "task": {
     "reprocess": {

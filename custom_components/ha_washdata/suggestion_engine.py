@@ -26,6 +26,8 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from datetime import datetime, timezone
 from typing import Any, Callable, Coroutine, TYPE_CHECKING, cast
 
+from dataclasses import dataclass
+
 import numpy as np
 from homeassistant.core import HomeAssistant, callback
 
@@ -76,6 +78,8 @@ from .const import (
     MATCH_INTERVAL_SUGGESTION_DECISION_FRAC,
     MATCH_INTERVAL_SUGGESTION_MIN_S,
     SETTINGS_CHANGELOG_IMPORTED_KEY,
+    CORRECTION_KEYS,
+    OFF_DELAY_SUGGESTION_TYPES,
 )
 from .options_utils import option_int
 from .signal_processing import (
@@ -130,23 +134,15 @@ def _measured_off_delay_floor(device_floor: int) -> int:
     (audit 2026-11-16): it is that window, so on a dishwasher drying under the
     stop threshold a short one lets the energy gate pass mid-drying, and neither
     min_off_gap (its fallback no longer proposes a prior) nor end_energy holds
-    the cycle together on its own. Every end-gate value a pass proposes is
-    therefore checked against the device's own pauses together with the others
-    (`SuggestionEngine._guard_end_gate`).
+    the cycle together on its own. The proposal is therefore checked against the
+    device's own pauses (`SuggestionEngine.check_correction`). Only pumps and
+    Threshold Devices still get one (register item 720).
 
     So a measured suggestion is floored at the generic ``DEFAULT_OFF_DELAY``,
     while device priors that are *below* it (e.g. pumps at 20 s, which cut off
     sharply) are still honoured.
     """
     return min(int(device_floor), DEFAULT_OFF_DELAY)
-
-
-#: Evidence bar for a *measured* ``min_off_gap`` proposal. Below this we keep the
-#: conservative per-device prior rather than guess from a thin sample.
-_MIN_GAP_MIN_TRACED_CYCLES = 5
-_MIN_GAP_MIN_SPANS = 3
-#: Absolute sanity cap, mirroring the inter-cycle-gap path.
-_MIN_GAP_ABS_CAP = 3600
 
 
 def end_gate_pause_needs(
@@ -1497,6 +1493,39 @@ def _round_power(value: float) -> float:
     return round(value, 1 - math.floor(math.log10(value)))
 
 
+def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[list[tuple[float, float]]]:
+    """The hand- and force-stopped cycles of ``cycles``, each cut at its last real
+    reading at or above ``floor_w``.
+
+    On an appliance whose Stop sits under its standby (#458) these are most of its
+    cycles, and without them a floor was never judged "safe" exactly where it is
+    needed (5 of 8 hand stops on one washer, 7 of 8 on one dishwasher; audit
+    2026-11-16). The cut keeps the waiting tail out, which is the standby, not a
+    pause. Up to the last real reading at or above the floor, not a share of the
+    peak: a 20 W resume after a 3.4 W pause on a 2 kW washer was cut off with the
+    pause it ends, so the pause the floor would end inside never reached the check
+    (review of PR #529).
+    """
+    out: list[list[tuple[float, float]]] = []
+    for cycle in cycles:
+        if not isinstance(cycle, dict) or not (
+            cycle.get("status") == "force_stopped"
+            or cycle.get("termination_reason") == TerminationReason.USER
+        ):
+            continue
+        points = _cycle_readings(cycle)
+        synthetic = synthetic_offset_keys(cycle) or set()
+        last_work = max(
+            (
+                i for i, (o, p) in enumerate(points)
+                if p >= floor_w and offset_key(o) not in synthetic
+            ),
+            default=-1,
+        )
+        out.append(points[: last_work + 1])
+    return out
+
+
 def standby_stop_floor(
     cycles: list[dict[str, Any]], stop_threshold_w: float, off_delay_s: float,
     *, stop_changes: list[tuple[datetime, float | None]] | None = None,
@@ -1532,27 +1561,7 @@ def standby_stop_floor(
         # without them the floor was never "safe" exactly where it is needed (5 of
         # 8 hand stops on one washer, 7 of 8 on one dishwasher; audit 2026-11-16).
         # The cut keeps the waiting tail out, which is the standby, not a pause.
-        evidence = [_cycle_readings(c) for c in clean]
-        for cycle in cycles:
-            if not isinstance(cycle, dict) or not (
-                cycle.get("status") == "force_stopped"
-                or cycle.get("termination_reason") == TerminationReason.USER
-            ):
-                continue
-            points = _cycle_readings(cycle)
-            synthetic = synthetic_offset_keys(cycle) or set()
-            # Up to the last real reading at or above the proposed floor, not a
-            # share of the peak: a 20 W resume after a 3.4 W pause on a 2 kW washer
-            # was cut off with the pause it ends, so the pause the floor would end
-            # inside never reached the check (review of PR #529).
-            last_work = max(
-                (
-                    i for i, (o, p) in enumerate(points)
-                    if p >= floor and offset_key(o) not in synthetic
-                ),
-                default=-1,
-            )
-            evidence.append(points[: last_work + 1])
+        evidence = [_cycle_readings(c) for c in clean] + _cut_stopped_traces(cycles, floor)
         checked = 0
         longest = 0.0
         for points in evidence:
@@ -1560,10 +1569,14 @@ def standby_stop_floor(
                 continue
             checked += 1
             longest = max(longest, longest_resumed_pause_s(points, floor))
+        # Capped at the default Off Delay (register item 720): 0.5 x Off Delay let a
+        # tuned 1800 s Off Delay admit 900 s pauses under the floor, past Smart
+        # Termination's 300 s dishwasher debounce and the 90 s terminal-drop wait,
+        # neither of which the split model sees. 90 s is where item 377 calibrated it.
         safe = (
             checked >= STANDBY_FLOOR_MIN_CLEAN_CYCLES
             and off_delay_s > 0
-            and longest < STANDBY_FLOOR_MAX_PAUSE_FRAC * float(off_delay_s)
+            and longest < STANDBY_FLOOR_MAX_PAUSE_FRAC * min(float(off_delay_s), float(DEFAULT_OFF_DELAY))
         )
         return {
             "idle_w": idle,
@@ -1575,36 +1588,6 @@ def standby_stop_floor(
         }
     except Exception:  # noqa: BLE001 - a statistic must never break a suggestion pass
         return None
-
-
-def apply_standby_floor(
-    suggestions: dict[str, Any], floor: dict[str, Any] | None
-) -> dict[str, Any]:
-    """Keep stop/start suggestions out of the standby band (#458). Mutates and returns.
-
-    With a ``safe`` floor, a stop suggestion is raised to it and a start suggestion
-    to ``STANDBY_FLOOR_RATIO`` above it, so the reconciler's start-is-primary rule
-    cannot pull the stop back under. Without one, a stop or start suggestion at or
-    below the standby level is dropped: it is provably wrong (no cycle could ever
-    end), and the advisory already says so.
-    """
-    if not floor:
-        return suggestions
-    idle = float(floor["idle_w"])
-    stop_entry = suggestions.get(CONF_STOP_THRESHOLD_W)
-    start_entry = suggestions.get(CONF_START_THRESHOLD_W)
-    if floor.get("safe"):
-        stop_min = float(floor["floor_w"])
-        start_min = round(stop_min * STANDBY_FLOOR_RATIO, 2)
-        for key, minimum in ((CONF_STOP_THRESHOLD_W, stop_min), (CONF_START_THRESHOLD_W, start_min)):
-            entry = suggestions.get(key)
-            if isinstance(entry, dict) and _num(entry.get("value")) is not None and _num(entry.get("value")) < minimum:
-                suggestions[key] = _standby_floor_entry(minimum, floor)
-        return suggestions
-    for key, entry in ((CONF_STOP_THRESHOLD_W, stop_entry), (CONF_START_THRESHOLD_W, start_entry)):
-        if isinstance(entry, dict) and (_num(entry.get("value")) or 0.0) <= idle:
-            suggestions.pop(key, None)
-    return suggestions
 
 
 def resting_level_w(
@@ -1938,9 +1921,6 @@ def _settle_stored_suggestions(
     entries: dict[str, Any],
     current: dict[str, Any],
     locked: set[str],
-    *,
-    min_power_floor: float = 0.0,
-    explicit_thresholds: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """The stored suggestion set ``entries`` (no cascades, no locked key) derives:
     :func:`reconcile_suggestions`, the locked keys left out, an inverted Start/Stop
@@ -1948,19 +1928,15 @@ def _settle_stored_suggestions(
 
     A withdrawn entry takes its cascades with it: they are derived again from the
     entries left. Kept, a cascade could outlive the change that justified it (a
-    2 W Start under a locked 4 W Stop withdrawn, the 1.3 W Min Power its 1.6 W
-    Stop cascade derived stayed; PR #529 review). Cascades of the entries left
-    stay. Pure.
+    2 W Start under a locked 4 W Stop withdrawn, a cascade its derived Stop had
+    produced stayed; PR #529 review). Cascades of the entries left stay. Pure.
     """
     base = dict(entries)
     adjusted: dict[str, Any] = {}
     # Each round withdraws at least one entry or ends; Start and Stop go together,
     # so a second round is the most the pair check can ask for.
     for _round in range(3):
-        adjusted, _changed = reconcile_suggestions(
-            base, current,
-            min_power_floor=min_power_floor, explicit_thresholds=explicit_thresholds,
-        )
+        adjusted, _changed = reconcile_suggestions(base, current)
         for key in locked:
             adjusted.pop(key, None)
         adjusted = _drop_inverted_threshold_pair(adjusted, current)
@@ -1974,9 +1950,6 @@ def _settle_stored_suggestions(
 def reconcile_suggestions(
     suggestions: dict[str, Any],
     current: dict[str, Any],
-    *,
-    min_power_floor: float = 0.0,
-    explicit_thresholds: frozenset[str] | None = None,
 ) -> tuple[dict[str, Any], set[str]]:
     """Enforce cross-parameter invariants over a suggestion map.
 
@@ -1997,19 +1970,8 @@ def reconcile_suggestions(
     A cascade-created entry is NOT written if neither key in the constraint is
     in ``out`` (live-vs-live conflicts are the frontend's responsibility).
 
-    ``min_power_floor``: Min Power is never moved below it (1.0 on a kW sensor
-    whose Min Power is 1 or more: under 1 its readings are read raw,
-    ``power_unit_scale``; see ``SuggestionEngine._min_power_floor``).
-
-    ``explicit_thresholds``: which of Start and Stop Threshold the options set (None:
-    both). An unset one follows Min Power (#450), so Min Power is not cascaded
-    while one would still follow it after apply (PR #529 review).
     """
     out: dict[str, Any] = {k: dict(v) if isinstance(v, dict) else v for k, v in suggestions.items()}
-    explicit = (
-        frozenset({CONF_START_THRESHOLD_W, CONF_STOP_THRESHOLD_W})
-        if explicit_thresholds is None else explicit_thresholds
-    )
     # Track which keys the engine originally proposed - used for direction logic.
     original_keys: frozenset[str] = frozenset(
         k for k, v in out.items() if isinstance(v, dict) and v.get("value") is not None
@@ -2105,35 +2067,8 @@ def reconcile_suggestions(
                 adjust(CONF_START_THRESHOLD_W, round(max(stop + 0.5, stop * 1.25), 1), "the stop threshold")
             stop = eff(CONF_STOP_THRESHOLD_W)
 
-        # ── Rule 1b: min_power <= stop_threshold_w ────────────────────────────
-        # min_power is a display floor; always yields to the stop threshold.
-        # Not below min_power_floor (PR #529): there a kW sensor's readings would
-        # be read raw and no cycle would start. Min Power over the stop is soft:
-        # no detection threshold reads it once start and stop are set.
-        mp = eff(CONF_MIN_POWER)
-        if (
-            stop is not None and mp is not None and mp > stop
-            and in_out(CONF_STOP_THRESHOLD_W, CONF_MIN_POWER)
-            and round(stop * 0.8, 1) >= min_power_floor
-            and all(
-                k in explicit or isinstance(out.get(k), dict)
-                for k in (CONF_START_THRESHOLD_W, CONF_STOP_THRESHOLD_W)
-            )
-        ):
-            adjust(CONF_MIN_POWER, round(stop * 0.8, 1), "the stop threshold")
-
-        # ── Rule 2: min_off_gap >= off_delay ──────────────────────────────────
-        # Always cascade-RAISE the gap to the off delay; never lower off_delay.
-        # Lowering off_delay makes end/pause detection more aggressive and can
-        # split a genuine multi-minute soak pause into two separate cycles. The
-        # detector already takes max(off_delay, min_off_gap) at runtime, so
-        # raising the gap is the safe (and no-op-at-runtime) direction; the
-        # smart_debounce coupling that a larger gap would otherwise inflate is
-        # bounded in cycle_detector.py.
-        min_gap = eff(CONF_MIN_OFF_GAP)
-        off_delay = eff(CONF_OFF_DELAY)
-        if off_delay is not None and min_gap is not None and min_gap < off_delay and in_out(CONF_MIN_OFF_GAP, CONF_OFF_DELAY):
-            adjust(CONF_MIN_OFF_GAP, off_delay, "the off delay")
+        # (Rule 1b, min_power <= stop, and Rule 2, min_off_gap >= off_delay, went with
+        # the Min Power and Min Off Gap suggestions, register item 720.)
 
         # (Rule 3a, watchdog >= 2 x sampling_interval, is gone with the
         # sampling_interval suggestion - audit SUGGEST-04: chained to a ratcheting
@@ -2194,8 +2129,7 @@ def reconcile_suggestions(
         # raised end_energy with no evidence whenever stop or off_delay moved, and
         # a value under that floor is what holds a dishwasher's sub-stop drying
         # together on an unmatched run (audit 2026-11-16: 0.05 -> 0.75 Wh alone
-        # split 3 of 7 cycles). The batch's own end_energy floor is checked
-        # against the device's pauses first: `SuggestionEngine._guard_end_gate`.)
+        # split 3 of 7 cycles).)
 
         if change_count[0] == prev_count:
             break
@@ -2208,23 +2142,110 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 # The suggestion passes, as stored with each entry they produce ("owner"): a pass
-# withdraws what it owns and no longer proposes (audit 2026-11-16), and the end-gate
-# guard tells its own pending entries from another pass's.
+# withdraws what it owns and no longer proposes (audit 2026-11-16). The batch pass
+# ("batch") was retired in register item 720; its stored entries are purged.
 OWNER_OPERATIONAL = "operational"
 OWNER_STANDBY_FLOOR = "standby_floor"
 OWNER_START_THRESHOLD = "start_threshold"
 OWNER_MODEL = "model"
 OWNER_DETECTION = "detection"
-OWNER_BATCH = "batch"
 
-# The settings the fallback end gate reads; judged together (``_guard_end_gate``,
-# ``SuggestionEngine.joint_end_gate_drops``). The anti-crease ceiling is a dryer's
-# pulse bar (#474): raising it lets the quiet run on across hotter pulses (review
-# of PR #529), so Apply judges it with the rest; on other types it moves nothing.
+# The settings the fallback end gate reads: the split model's inputs
+# (``SuggestionEngine.check_correction``). The anti-crease ceiling is a dryer's pulse
+# bar (#474): raising it lets the quiet run on across hotter pulses (review of PR
+# #529); on other types it moves nothing.
 END_GATE_KEYS = (
     CONF_STOP_THRESHOLD_W, CONF_OFF_DELAY, CONF_MIN_OFF_GAP, CONF_END_ENERGY_THRESHOLD,
     CONF_ANTI_WRINKLE_MAX_POWER,
 )
+
+# Register item 720: the two passes whose entries are corrections, and the passes
+# that still run. An entry whose owner is not live (the retired batch pass, an entry
+# stored before passes owned theirs) is never shown and is purged.
+CORRECTION_OWNERS = (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD)
+LIVE_OWNERS = (OWNER_OPERATIONAL, OWNER_MODEL, OWNER_DETECTION, *CORRECTION_OWNERS)
+
+
+@dataclass(frozen=True)
+class CorrectionVerdict:
+    """``SuggestionEngine.check_correction``: ``ok`` and why (``ok``,
+    ``no_end_gate_change``, ``no_evidence``, ``splits``, ``error``); ``splits`` is
+    how many (cycle, mode) pairs the corrected values newly split."""
+
+    ok: bool
+    reason: str
+    splits: int = 0
+
+
+def _has_correction_owner_entry(stored: dict[str, Any] | None) -> bool:
+    return any(
+        isinstance(e, dict) and not e.get("cascade") and e.get("owner") in CORRECTION_OWNERS
+        and e.get("value") is not None
+        for e in (stored or {}).values()
+    )
+
+
+def is_correction_entry(key: str, entry: Any) -> bool:
+    """A correction (#458 / #527): an entry of a correction pass, or a cascade on one
+    of ``CORRECTION_KEYS``. After the purge only the corrections cascade into those
+    keys (the batch pass and Rule 1b are gone), so this is a field lookup. The
+    ``corrective`` flag is not the test: duration-ratio entries carry it too."""
+    if not isinstance(entry, dict):
+        return False
+    if entry.get("owner") in CORRECTION_OWNERS:
+        return True
+    return bool(entry.get("cascade")) and key in CORRECTION_KEYS
+
+
+def is_live_suggestion(
+    key: str, entry: Any, stored: dict[str, Any] | None, device_type: str | None
+) -> bool:
+    """Whether a stored entry can still be shown and written (register item 720).
+
+    A non-cascade entry: its owner still runs (or it has none yet: the refresh drops
+    those), never on a correction key unless a correction pass wrote it, and an Off
+    Delay only on
+    ``OFF_DELAY_SUGGESTION_TYPES`` while no correction is pending (fix first, tune
+    after). A cascade on a correction key: only while a correction pass's entry is
+    stored. Any other cascade (timing and duration-ratio rules): as before. Pure,
+    never raises.
+    """
+    try:
+        if not isinstance(entry, dict) or entry.get("value") is None:
+            return False
+        if entry.get("cascade"):
+            return _has_correction_owner_entry(stored) if key in CORRECTION_KEYS else True
+        owner = entry.get("owner")
+        # No owner: stored before passes owned their entries; shown until the
+        # refresh at HA start drops it, as before - except on a correction key.
+        if owner is not None and owner not in LIVE_OWNERS:
+            return False
+        if key in CORRECTION_KEYS and owner not in CORRECTION_OWNERS:
+            return False
+        if key == CONF_OFF_DELAY:
+            return device_type in OFF_DELAY_SUGGESTION_TYPES and not _has_correction_owner_entry(stored)
+        return True
+    except Exception:  # pylint: disable=broad-exception-caught
+        return False
+
+
+def correction_still_applies(key: str, entry: Any, effective: dict[str, Any]) -> bool:
+    """Whether a correction still moves its setting its own way against the value in
+    force: a #458 entry raises (Stop, Start), a #527 entry lowers. A Stop the user
+    raised by hand, or an entry imported from another device, then never lowers a
+    Stop or raises a Start. Other entries: True. Pure, never raises."""
+    try:
+        if not isinstance(entry, dict):
+            return True
+        owner = entry.get("owner")
+        if owner not in CORRECTION_OWNERS:
+            return True
+        value, current = _num(entry.get("value")), _num(effective.get(key))
+        if value is None or current is None:
+            return True
+        return value > current if owner == OWNER_STANDBY_FLOOR else value < current
+    except Exception:  # pylint: disable=broad-exception-caught
+        return True
 
 
 def _parse_ts(v: Any) -> float | None:
@@ -2290,7 +2311,7 @@ class SuggestionEngine:
         """``(known, unit)`` of the power sensor, read on the loop for a job.
 
         Not known for a sensor not loaded yet, or unavailable / unknown without a
-        unit (as ``_min_power_floor``). Never raises.
+        unit. Never raises.
         """
         try:
             state = self.hass.states.get(str(options.get(CONF_POWER_SENSOR) or ""))
@@ -2302,19 +2323,6 @@ class SuggestionEngine:
             return True, unit
         except Exception:  # pylint: disable=broad-exception-caught
             return False, None
-
-    def _keeps_power_scale(self, current: float | None, proposed: float) -> bool:
-        """Does Min Power ``proposed`` read the sensor in the same unit as ``current``?
-
-        ``power_unit_scale`` keeps a milliwatt sensor raw from 1000 and a kilowatt
-        one under 1, so a Min Power across either line rescales every reading
-        while the thresholds stay put (PR #529 review). An unknown unit must hold
-        for any of them.
-        """
-        known, unit = getattr(self, "_power_unit_snapshot", (False, None))
-        units = [unit] if known else ["mW", "W", "kW"]
-        cur = DEFAULT_MIN_POWER if current is None else current
-        return all(power_unit_scale(u, cur) == power_unit_scale(u, proposed) for u in units)
 
     def generate_operational_suggestions(self, p95_dt: float, median_dt: float) -> dict[str, Any]:
         """Generate suggestions for operational parameters based on cadence."""
@@ -2379,27 +2387,29 @@ class SuggestionEngine:
             "reason_params": reason_to_params,
         }
 
-        # 3. Off Delay
-        # Use device-specific default as floor to prevent splitting cycles with long pauses
+        # 3. Off Delay: only on pumps and Threshold Devices (register item 720). On
+        # a pump it is the only automatic route below the 180 s default, on a
+        # Threshold Device the end settings are the whole end model, and the
+        # corpus behind retiring it everywhere else covers neither. Not while a
+        # correction (#458 / #527) is pending: fix first, tune after.
         device_floor = (
             DEFAULT_OFF_DELAY_BY_DEVICE.get(self.device_type, DEFAULT_OFF_DELAY)
             if self.device_type is not None
             else DEFAULT_OFF_DELAY
         )
-
-        # Prefer real intra-cycle pause analysis: off_delay must outlast the
-        # longest genuine pause or a single cycle gets split in two. The update
-        # cadence only sets a lower sanity bound, so fall back to it when we do
-        # not yet have enough traces to measure pauses.
-        raw_cycles = self.profile_store.get_past_cycles()[-100:]
-        # Resolve the config entry once (loop-affine; this runs in an executor) and
-        # reuse it for both the stop threshold and the anti-crease check below.
+        pause_based = None
         _op_opts = self._entry_options()
-        stop_thr = self._current_stop_threshold(_op_opts)
-        clean, _excl = select_clean_cycles(raw_cycles, stop_threshold_w=stop_thr)
-        pause_based = self._suggest_off_delay_from_pauses(
-            clean, stop_thr, device_floor, options=_op_opts
-        )
+        if self.device_type in OFF_DELAY_SUGGESTION_TYPES and not _has_correction_owner_entry(
+            self.profile_store.get_suggestions() or {}
+        ):
+            # Off Delay must outlast the longest genuine pause or a single cycle
+            # gets split in two; no pause evidence, no suggestion.
+            raw_cycles = self.profile_store.get_past_cycles()[-100:]
+            stop_thr = self._current_stop_threshold(_op_opts)
+            clean, _excl = select_clean_cycles(raw_cycles, stop_threshold_w=stop_thr)
+            pause_based = self._suggest_off_delay_from_pauses(
+                clean, stop_thr, device_floor, options=_op_opts
+            )
 
         if pause_based is not None:
             suggested_off_delay, reason_off, reason_off_key, reason_off_params = pause_based
@@ -2416,9 +2426,10 @@ class SuggestionEngine:
         # 5 of their cycles minutes later and preventing no split.
 
         if CONF_OFF_DELAY in suggestions:
-            suggestions = self._guard_end_gate(
-                suggestions, _op_opts, drop_order=(CONF_OFF_DELAY,), owner=OWNER_OPERATIONAL
-            )
+            verdict = self.check_correction({CONF_OFF_DELAY: suggestions[CONF_OFF_DELAY]["value"]})
+            if not verdict.ok:
+                _LOGGER.debug("Off Delay suggestion withheld: %s (%d new splits)", verdict.reason, verdict.splits)
+                suggestions.pop(CONF_OFF_DELAY, None)
 
         # 4. Profile Match Interval
         #
@@ -2627,16 +2638,8 @@ class SuggestionEngine:
                     "corrective": True,
                 }
 
-        # Min-off-gap: measured bridge requirement, capped by back-to-back headroom
-        min_off_gap = self._suggest_min_off_gap(
-            cycles, stop_threshold_w=stop_thr, gap_cycles=raw_cycles
-        )
-        if min_off_gap is not None:
-            suggestions[CONF_MIN_OFF_GAP] = min_off_gap
-            suggestions = self._guard_end_gate(
-                suggestions, self._entry_options(), drop_order=(CONF_MIN_OFF_GAP,),
-                owner=OWNER_MODEL,
-            )
+        # (No Min Off Gap suggestion: retired with the other end-setting optimisers,
+        # register item 720.)
 
         return suggestions
 
@@ -2772,245 +2775,70 @@ class SuggestionEngine:
         except Exception:  # pylint: disable=broad-exception-caught
             return True
 
-    def _guard_end_gate(
-        self,
-        suggestions: dict[str, Any],
-        options: dict[str, Any],
-        *,
-        drop_order: tuple[str, ...],
-        owner: str,
-    ) -> dict[str, Any]:
-        """Drop end-gate suggestions that would split this device's own cycles.
+    def check_correction(self, values: dict[str, Any]) -> CorrectionVerdict:
+        """The split part of the correction check (register item 720).
 
-        Compares the end gate under the settings in force plus every pending
-        suggestion of another pass (what Apply all would write together) with and
-        without this pass's values, over the cycles that ended on their own; while
-        the proposal ends more of them inside a pause, drops its keys in
-        ``drop_order``. Audit 2026-11-16: each pass judged its own key against
-        the others' current values, and Apply all wrote them together. Mutates
-        and returns ``suggestions``.
-
-        ``owner`` is this pass. Its own pending entries are left out (it replaces
-        them, or withdraws them when it no longer proposes them); another pass's
-        stay in even for a key this pass proposes, because when this pass drops
-        that key the other's value is what Apply all writes (PR #529: the batch
-        dropped its min_off_gap to keep a stop, and the model pass's identical
-        pending min_off_gap was applied with that stop).
-        """
-        proposed = [k for k in drop_order if isinstance(suggestions.get(k), dict)]
-        if not proposed:
-            return suggestions
-        try:
-            evidence = self._end_gate_evidence()
-            if not evidence:
-                return suggestions
-            base = dict(self._effective_thresholds(options))
-            pending = self.profile_store.get_suggestions() or {}
-            for key in self._END_GATE_KEYS:
-                entry = pending.get(key)
-                if (
-                    isinstance(entry, dict)
-                    and entry.get("value") is not None
-                    and entry.get("owner") != owner
-                ):
-                    base[key] = entry["value"]
-            allowed = self._end_gate_splits(evidence, base)
-
-            def with_proposal() -> dict[str, Any]:
-                values = dict(base)
-                for key in self._END_GATE_KEYS:
-                    entry = suggestions.get(key)
-                    if isinstance(entry, dict) and entry.get("value") is not None:
-                        values[key] = entry["value"]
-                return values
-
-            for key in proposed:
-                # No cycle the settings in force keep whole may split.
-                if not self._end_gate_splits(evidence, with_proposal()) - allowed:
-                    break
-                _LOGGER.debug(
-                    "%s suggestion withheld: with it the end gate would close own "
-                    "cycles inside a pause the settings in force bridge", key,
-                )
-                suggestions.pop(key, None)
-                if key == CONF_STOP_THRESHOLD_W:
-                    suggestions.pop(CONF_START_THRESHOLD_W, None)
-        except Exception:  # pylint: disable=broad-exception-caught
-            _LOGGER.debug("End-gate guard failed", exc_info=True)
-        return suggestions
-
-    def joint_end_gate_drops(self, stored: dict[str, Any], *, strict: bool = False) -> list[str]:
-        """Stored keys to withdraw so Apply all splits no more own cycles than now.
-
-        ``_guard_end_gate`` judges a pass's values against what is pending when it
-        runs, but the gates and the reconcile after it can still remove a pending
-        value another entry was judged with, and a mute deletes one directly
-        (PR #529: a pending 1800 s off delay deleted as equal to the value in
-        force, its min_off_gap cascade re-derived away, left an end-energy raise
-        that only the 1800 s wait made safe). This judges the stored set as Apply
-        all writes it, against the settings in force, and withdraws one entry at a
-        time, the one whose removal leaves the fewest splits (non-corrective first),
-        until it splits no more. Cascades are derived, so a cascade goes with the
-        entry it follows (a 20 W pulse ceiling with the 10 W start it doubles):
-        that entry is withdrawn, and only when that removes a split (review of
-        PR #529). A min_off_gap cascade is left out of the count, since the off
-        delay it follows already sets the wait and it goes with that off delay. A
-        withdrawn stop takes its start only when the start follows it: a cascade
-        derived from it, or one the stop in force would invert (review of PR #529:
-        a 50 W start correction went with a 5 W stop, valid against the 4 W in
-        force); a start kept is judged with the rest, its cascades included.
-        Executor-safe; never raises unless
-        ``strict``, where a failed check, or a split no withdrawal removes, raises
-        instead of reading as "nothing to withdraw" (Apply all must not write a set
-        nobody judged, PR #529 review).
+        ``values``: a correction's keys and its reconcile cascades, or the pump /
+        Threshold Device Off Delay. With them applied, the split model must find no
+        cycle that the settings in force keep whole and the new values split, run
+        unmatched and, when the device can match, matched (item 713). Evidence: the
+        cycles that ended on their own (``_end_gate_evidence``) plus the newest 200
+        stopped by hand or by the watchdog, cut at their last real reading at or
+        above the judged Stop (a device with the #458 fault has few or no cycles
+        that ended on their own). A stopgap, not a proof: the split model sees no
+        Smart Termination and no terminal-drop finalize; the pause bar in
+        ``standby_stop_floor`` covers those for a Stop raise. Any error fails
+        closed. Executor-safe.
         """
         try:
-            values = {
-                k: e["value"] for k, e in stored.items()
-                if k in self._END_GATE_KEYS and isinstance(e, dict)
-                and _num(e.get("value")) is not None
-                and not (k == CONF_MIN_OFF_GAP and e.get("cascade"))
-            }
-            if not values:
-                return []
-            evidence = self._end_gate_evidence()
-            if not evidence:
-                return []
-            from .detector_config import inverted_threshold_pair  # noqa: PLC0415
-
             options = self._entry_options()
             base = dict(self._effective_thresholds(options))
-            allowed = self._end_gate_splits(evidence, base, strict=strict)
-            start = stored.get(CONF_START_THRESHOLD_W)
-            start_follows_stop = isinstance(start, dict) and (
-                bool(start.get("cascade"))
-                or _num(start.get("value")) is None
-                or inverted_threshold_pair(
-                    options, {**options, CONF_START_THRESHOLD_W: start.get("value")},
-                    self.device_type or "",
-                ) is not None
-            )
-            cascades = frozenset(k for k in values if stored[k].get("cascade"))
-            plain = {k: v for k, v in values.items() if k not in cascades}
-            rederive = self._cascades_after_withdrawal(stored, cascades) if cascades else None
-            memo: dict[frozenset[str], frozenset[int]] = {}
-
-            def extra(gone: frozenset[str]) -> frozenset[int]:
-                """Splits the settings in force do not make, with ``gone`` withdrawn."""
-                if gone not in memo:
-                    judged = {k: v for k, v in plain.items() if k not in gone}
-                    if rederive is not None:
-                        judged.update(rederive(gone))
-                    memo[gone] = self._end_gate_splits(
-                        evidence, {**base, **judged}, strict=strict
-                    ) - allowed
-                return memo[gone]
-
-            def withdraw(gone: frozenset[str], key: str) -> frozenset[str]:
-                if key == CONF_STOP_THRESHOLD_W and start_follows_stop:
-                    return gone | {key, CONF_START_THRESHOLD_W}
-                return gone | {key}
-
-            gone: frozenset[str] = frozenset()
-            drops: list[str] = []
-            # No cycle the settings in force keep whole may split (a set that
-            # fixes one split may stay; one that moves it to another may not).
-            while split := extra(gone):
-                candidates = [k for k in plain if k not in gone]
-                if rederive is not None:
-                    held = rederive(gone)
-                    candidates += [
-                        k for k, e in stored.items()
-                        if k not in gone and k not in plain
-                        and isinstance(e, dict) and not e.get("cascade")
-                        and rederive(withdraw(gone, k)) != held
-                        and len(extra(withdraw(gone, k))) < len(split)
-                    ]
-                if not candidates:
-                    break
-
-                def cost(key: str) -> tuple[int, bool, int]:
-                    return (
-                        len(extra(withdraw(gone, key))),
-                        bool(stored[key].get("corrective")),
-                        self._END_GATE_KEYS.index(key) if key in self._END_GATE_KEYS
-                        else len(self._END_GATE_KEYS),
-                    )
-
-                key = min(candidates, key=cost)
-                gone = withdraw(gone, key)
-                drops.append(key)
-            if extra(gone):
-                # A cascade no stored entry derives (left from options since
-                # changed): nothing here removes it, so this set is not judged safe.
-                if strict:
-                    raise RuntimeError("a stored cascade no withdrawal removes splits own cycles")
-                _LOGGER.debug("Joint end-gate check: a cascade no withdrawal removes splits own cycles")
-            if (
-                CONF_STOP_THRESHOLD_W in drops and CONF_START_THRESHOLD_W not in drops
-                and start_follows_stop
-            ):
-                drops.append(CONF_START_THRESHOLD_W)
-            return drops
+            judged = dict(base)
+            for key in self._END_GATE_KEYS:
+                entry = values.get(key)
+                value = entry.get("value") if isinstance(entry, dict) else entry
+                if value is not None:
+                    judged[key] = value
+            if all(_num(judged.get(k)) == _num(base.get(k)) for k in self._END_GATE_KEYS):
+                return CorrectionVerdict(True, "no_end_gate_change")
+            stop = _num(judged.get(CONF_STOP_THRESHOLD_W)) or 0.0
+            evidence = self._end_gate_evidence() + [
+                points for points in _cut_stopped_traces(
+                    list(self.profile_store.get_past_cycles()[-200:]), stop
+                )
+                if len(points) >= self.END_GATE_EVIDENCE_MIN_READINGS
+            ]
+            if not evidence:
+                return CorrectionVerdict(True, "no_evidence")
+            new = self._end_gate_splits(evidence, judged) - self._end_gate_splits(evidence, base)
+            return CorrectionVerdict(not new, "ok" if not new else "splits", len(new))
         except Exception:  # pylint: disable=broad-exception-caught
-            if strict:
-                raise
-            _LOGGER.debug("Joint end-gate check failed", exc_info=True)
-            return []
+            _LOGGER.debug("Correction check failed", exc_info=True)
+            return CorrectionVerdict(False, "error")
 
-    def _cascades_after_withdrawal(
-        self, stored: dict[str, Any], keys: frozenset[str]
-    ) -> Callable[[frozenset[str]], dict[str, Any]]:
-        """The cascades ``keys`` of ``stored`` as withdrawing entries leaves them.
-
-        The returned function maps the withdrawn entries to the cascades' values
-        once ``_reconcile_stored_suggestions`` has re-derived them from the rest; a
-        cascade that goes is absent. One the withdrawal does not move keeps its
-        stored value, so a cascade no stored entry derives stays. Min Power's floor
-        is left out (loop-only): it bounds Min Power, which no end-gate cascade
-        follows. Executor-safe.
-        """
+    def _with_cascades(self, entries: dict[str, Any]) -> dict[str, Any]:
+        """``entries`` plus the cascades the reconcile derives from them alone,
+        judged against the effective settings: what Apply would write together."""
         from .detector_config import effective_option_values  # noqa: PLC0415
 
         options = self._entry_options()
         current = {**options, **effective_option_values(options, self.device_type or "")}
-        try:
-            locked = set(self.profile_store.get_locked_suggestions() or [])
-        except Exception:  # pylint: disable=broad-exception-caught
-            locked = set()
-        explicit = frozenset(
-            k for k in (CONF_START_THRESHOLD_W, CONF_STOP_THRESHOLD_W)
-            if _num(options.get(k)) is not None
-        )
-        entries = {
-            k: v for k, v in stored.items()
-            if isinstance(v, dict) and not v.get("cascade") and k not in locked
-        }
+        out, _changed = reconcile_suggestions(entries, current)
+        return out
 
-        def derive(gone: frozenset[str]) -> dict[str, Any]:
-            adjusted = _settle_stored_suggestions(
-                {k: v for k, v in entries.items() if k not in gone}, current, locked,
-                explicit_thresholds=explicit,
-            )
-            return {
-                k: adjusted[k].get("value")
-                if k not in locked and isinstance(adjusted.get(k), dict) and adjusted[k].get("cascade")
-                else None
-                for k in keys
-            }
-
-        full = derive(frozenset())
-
-        def after(gone: frozenset[str]) -> dict[str, Any]:
-            now = derive(gone) if gone else full
-            out: dict[str, Any] = {}
-            for key in keys:
-                value = stored[key]["value"] if now[key] == full[key] else now[key]
-                if _num(value) is not None:
-                    out[key] = value
+    def _checked_correction(self, out: dict[str, Any], owner: str) -> dict[str, Any]:
+        """``out`` if the split part passes on it and its cascades, else nothing."""
+        if not out:
             return out
-
-        return after
+        verdict = self.check_correction(self._with_cascades(out))
+        if verdict.ok:
+            return out
+        _LOGGER.info(
+            "%s correction withheld: the split check failed (%s, %d new splits) for %s",
+            owner, verdict.reason, verdict.splits,
+            {k: v.get("value") for k, v in out.items() if isinstance(v, dict)},
+        )
+        return {}
 
     def _reading_to_w(self, options: dict[str, Any]) -> float | None:
         """Watts per unit of the detector's readings: 1 for readings converted to
@@ -3050,7 +2878,15 @@ class SuggestionEngine:
         """
         options = self._entry_options()
         floor = self._standby_floor(options)
-        if not floor or not floor.get("safe"):
+        if not floor:
+            return {}
+        if not floor.get("safe"):
+            _LOGGER.info(
+                "Standby floor correction withheld: floor %.2f checked on %d traces, "
+                "longest resumed pause %.0f s under it (bar 0.5 x min(Off Delay, %d s))",
+                float(floor.get("floor_w") or 0.0), int(floor.get("clean_cycles") or 0),
+                float(floor.get("longest_pause_s") or 0.0), DEFAULT_OFF_DELAY,
+            )
             return {}
         floor_w = float(floor["floor_w"])
         eff = self._effective_thresholds(options)
@@ -3072,7 +2908,7 @@ class SuggestionEngine:
         start = _num(eff[CONF_START_THRESHOLD_W])
         if start is None or start < start_min:
             out[CONF_START_THRESHOLD_W] = _standby_floor_entry(start_min, floor)
-        return out
+        return self._checked_correction(out, OWNER_STANDBY_FLOOR)
 
     def generate_start_threshold_suggestions(self) -> dict[str, Any]:
         """Lower a start threshold that sits on a steady load's running level (#527).
@@ -3093,7 +2929,7 @@ class SuggestionEngine:
             to_w = self._reading_to_w(options)
             if to_w:
                 adv = {**adv, "to_w": to_w}
-        return steady_load_threshold_suggestions(adv)
+        return self._checked_correction(steady_load_threshold_suggestions(adv), OWNER_START_THRESHOLD)
 
     def generate_detection_suggestions(self) -> dict[str, Any]:
         """Statistical suggestions for detection/model settings not covered by
@@ -3124,53 +2960,8 @@ class SuggestionEngine:
         # watchdog and start debounce up with it; smoothing_window sizes a buffer
         # nothing reads.)
 
-        # --- min_power: keep the noise gate below the lowest genuine draw ---
-        # Strip the anti-crease tail before taking the per-cycle minimum so that the
-        # ~3 W between-burst baseline does not drag the p05 down on anti-crease
-        # devices and produce a noise gate below the real operating draw (#343 gap A).
-        lowest_active: list[float] = []
-        for c in clean:
-            readings = self._strip_anti_crease_readings(_cycle_readings(c), options=options)
-            if len(readings) < 5:
-                continue
-            active = np.array([p for _, p in readings if p > 0.5])
-            if active.size:
-                lowest_active.append(float(np.min(active)))
-        # Only once Start and Stop are set: an unset one follows Min Power (#450:
-        # start = mp + max(1, 0.1 mp), stop = 0.6 mp), so this value would move the
-        # thresholds past every threshold guard (#455, #458, #527) - on one
-        # dishwasher Stop went under its 0.8 W drying draw and 10 Eco cycles ended
-        # force-stopped in replay (audit 2026-11-16). Not under 1 either: a Min
-        # Power below 1 W keeps a kW sensor's readings raw (``power_unit_scale``),
-        # and the 1 W clamp below would switch them to watts.
-        thresholds_set = (
-            _num(options.get(CONF_START_THRESHOLD_W)) is not None
-            and _num(options.get(CONF_STOP_THRESHOLD_W)) is not None
-        )
-        current_mp = _num(options.get(CONF_MIN_POWER))
-        eligible = (
-            len(lowest_active) >= 5 and thresholds_set and (current_mp is None or current_mp >= 1.0)
-        )
-        p05 = float(np.percentile(lowest_active, 5)) if eligible else 0.0
-        suggested_mp = round(min(max(p05 * 0.4, 1.0), 10.0), 1)
-        # Nor across the line where a milliwatt sensor's readings switch from raw
-        # to watts: the thresholds would not follow (PR #529 review).
-        if eligible and self._keeps_power_scale(current_mp, suggested_mp):
-            suggestions[CONF_MIN_POWER] = {
-                "value": suggested_mp,
-                "reason": (
-                    f"40% of the p05 lowest active power ({p05:.1f}W) across "
-                    f"{len(lowest_active)} clean cycles, keeping the off-gate below "
-                    f"real draw.{excl_note}"
-                ),
-                "reason_key": "suggestion.reason.min_power",
-                "reason_params": {
-                    "p05": f"{p05:.1f}",
-                    "cycles": len(lowest_active),
-                    "excl": excl_note,
-                },
-                "exclusions": excl_summary,
-            }
+        # (No Min Power suggestion: retired with the end-setting optimisers, register
+        # item 720.)
 
         # --- completion_min_seconds: filter ghosts below half the shortest run ---
         # The basis includes LABELLED interrupted cycles: a cycle shorter than this
@@ -3337,229 +3128,6 @@ class SuggestionEngine:
             },
         )
 
-    def _suggest_min_off_gap(
-        self,
-        cycles: list[dict[str, Any]],
-        stop_threshold_w: float | None = None,
-        gap_cycles: list[dict[str, Any]] | None = None,
-    ) -> dict[str, Any] | None:
-        """Size ``min_off_gap`` from what the cycles actually need to bridge.
-
-        ``min_off_gap`` is bounded from two sides and both bounds are measurable:
-
-        * **must not split** - it has to outlast the longest quiet span *inside*
-          a cycle that is followed by more of that same cycle, as far as the end
-          gate could close the cycle in it (see :func:`end_gate_pause_needs`).
-          This is the requirement, so it sets the value.
-        * **must not merge** - it has to stay under the shortest gap the user
-          leaves between two separate loads, because a high reading while the
-          previous cycle is still in ENDING revives that cycle rather than
-          starting a new one (``cycle_detector`` STATE_ENDING). This is a
-          *ceiling*, not a target.
-
-        The previous implementation derived the value from the ceiling
-        (``p05_inter_cycle_gap * 0.8``) and then floored it with the blind
-        per-device prior. That proposed a value sitting right against the merge
-        boundary with no evidence any bridging was needed - on a real washer
-        export it lands at ~1748 s against a measured need of ~1271 s and a real
-        inter-load gap of 181 s, i.e. it guarantees back-to-back loads merge
-        (#296). It also suppressed itself whenever the result equalled the
-        device floor, so a dishwasher user was never told their 3600 s prior was
-        1.7x what their machine measurably needs.
-
-        When the two bounds conflict (the cycle needs more bridging than the
-        user's own turnaround allows) no suggestion is made: that machine cannot
-        be separated by a quiet-gap rule at all and needs the event-based
-        splitters instead (anti-crease finalize, dishwasher end-spike), so the
-        safe move is to leave the current value alone. Splitting a cycle
-        corrupts the learned profile; merging produces one visibly over-long
-        record the user can correct.
-
-        ``cycles`` supplies the bridge measurement and must be clean;
-        ``gap_cycles`` supplies the merge ceiling and must be the *unfiltered*
-        history (defaults to ``cycles``). The distinction matters: dropping a
-        mis-detected cycle silently fuses its two neighbouring gaps into one long
-        gap, which inflates the ceiling and would let the proposal sail past the
-        user's real turnaround. On a real washer export that is the difference
-        between a 1748 s and a 181 s ceiling.
-
-        Returns None when there are too few traces to measure a bridge
-        requirement: no Min Off Gap is proposed and the value in force stays
-        (audit 2026-11-16).
-
-        Validated with ``devtools/min_off_gap_eval.py`` (production detector
-        config, unmatched replay with watchdog keepalives; item 483): on the
-        export corpus the shipped value splits 0 of 68 cycles and merges none.
-        With ``--all-formats`` it splits 6 of 151 and merges 3, all on devices
-        where every candidate value fails the same way, so ``min_off_gap`` is
-        not their cause.
-        """
-        # Only consider completed, labeled cycles with valid timestamps
-        timed_cycles: list[tuple[float, float]] = []
-        for c in (cycles if gap_cycles is None else gap_cycles):
-            if not isinstance(c, dict):
-                continue
-            if c.get("status") not in ("completed", "force_stopped"):
-                continue
-            label = c.get("profile_name") or c.get("label")
-            if not label or label == "noise":
-                continue
-            try:
-                start = float(c["start_time"]) if isinstance(c.get("start_time"), (int, float)) and not isinstance(c.get("start_time"), bool) else None
-                end = float(c["end_time"]) if isinstance(c.get("end_time"), (int, float)) and not isinstance(c.get("end_time"), bool) else None
-                if start is None or end is None:
-                    # Try ISO string parsing
-                    start = _parse_ts(c.get("start_time"))
-                    end = _parse_ts(c.get("end_time"))
-                if start is None or end is None or end <= start:
-                    continue
-                timed_cycles.append((start, end))
-            except (TypeError, ValueError, KeyError, OverflowError):
-                continue
-
-        if len(timed_cycles) < 3:
-            return None
-
-        timed_cycles.sort(key=lambda x: x[0])
-        gaps: list[float] = []
-        for i in range(1, len(timed_cycles)):
-            gap = timed_cycles[i][0] - timed_cycles[i - 1][1]
-            if 30 <= gap <= 86400:  # Only gaps between 30s and 1 day
-                gaps.append(gap)
-
-        if len(gaps) < 3:
-            return None
-
-        gaps_arr = np.array(gaps)
-        # Merge ceiling: the SHORTEST turnaround this user has actually run, less a
-        # 20% margin.  Deliberately not a percentile - these distributions are
-        # strongly skewed (one 181 s turnaround, then a jump to 5000 s+), so p05
-        # interpolates straight past the single tight pair that is precisely the
-        # merge case we must not propose through.  Tolerating it as an "outlier"
-        # would be tolerating the bug.  Erring low only ever suppresses a
-        # suggestion, which leaves the user's current value in place.
-        ceiling = int(min(float(gaps_arr.min()) * 0.8, _MIN_GAP_ABS_CAP))
-
-        # --- Preferred: size from the measured bridge requirement ---------------
-        bridge = self._measured_bridge_requirement(cycles, stop_threshold_w)
-        if bridge is not None:
-            longest, n_spans, n_traced = bridge
-            needed = int(
-                min(
-                    _MIN_GAP_ABS_CAP,
-                    max(DEFAULT_MIN_OFF_GAP, round(longest + 60.0)),
-                )
-            )
-            if needed > ceiling:
-                # The cycle needs more bridging than this user's turnaround
-                # allows - no quiet-gap value satisfies both. Leave it alone.
-                return None
-            reason = (
-                f"Sized to bridge the longest quiet stretch inside a cycle: "
-                f"{longest:.0f}s + 60s buffer, from {n_spans} bridged gaps across "
-                f"{n_traced} clean cycles (stays under your {ceiling}s "
-                f"back-to-back headroom)."
-            )
-            return {
-                "value": needed,
-                "reason": reason,
-                "reason_key": "suggestion.reason.min_off_gap_bridge",
-                "reason_params": {
-                    "span": f"{longest:.0f}",
-                    "spans": n_spans,
-                    "cycles": n_traced,
-                    "ceiling": ceiling,
-                },
-            }
-
-        # --- No trace evidence: propose nothing ------------------------------
-        # The blind fallback (max(device prior, 0.8 x p05 inter-cycle gap)) aimed
-        # at the merge boundary itself and skipped the ceiling above: p05 over 3
-        # gaps interpolates past the shortest one, so the #527 dryer was offered
-        # 1773 s against its own 1650 s turnaround (two real loads replay as one
-        # record), and four young installs replayed 1-6 extra merges. It runs
-        # exactly when the clean filter leaves no bridge evidence, which is when
-        # nothing is known (audit 2026-11-16). The setting in force stays.
-        return None
-
-    def _measured_bridge_requirement(
-        self,
-        cycles: list[dict[str, Any]],
-        stop_threshold_w: float | None = None,
-    ) -> tuple[float, int, int] | None:
-        """Longest quiet span these cycles had to bridge to stay whole.
-
-        Returns ``(longest_span_s, n_spans, n_traced)`` or ``None`` when there is
-        not enough traced history to trust the measurement.
-
-        The statistic is the **maximum**, not a percentile: ``min_off_gap`` has to
-        outlast the *longest* gap a cycle ever has to survive, and a percentile
-        under-shoots it. On washers the bridged-span distribution is dominated by
-        thousands of sampling-jitter dips, so p95 collapses to ~100 s while the
-        real phase gap is ~1300 s. Outliers are bounded by construction:
-        ``select_clean_cycles`` has already dropped mis-detected cycles,
-        :func:`_resumed_low_runs` abandons any run straddling an outage-sized
-        sampling gap, and the caller clamps the result under both
-        ``_MIN_GAP_ABS_CAP`` and the user's own back-to-back headroom.
-        """
-        stop_thr = (
-            float(stop_threshold_w)
-            if stop_threshold_w is not None
-            else self._current_stop_threshold(self._entry_options())
-        )
-        max_gap_s = _MAX_PAUSE_GAP_H * 3600
-        eff = self._effective_thresholds(self._entry_options())
-        # The stop the detector RUNS at times the quiet: an unset one is 0.6 x
-        # min_power (#450), not the min_power `_current_stop_threshold` falls
-        # back to for the clean-cycle check, and `_end_gate_evidence` already
-        # judges against it.
-        stop_thr = float(_num(eff.get(CONF_STOP_THRESHOLD_W)) or stop_thr)
-        # An Off Delay of 0 is a window of one reading that holds no pause, so each
-        # needs bridging whole (PR #529 review: the default window stood in and
-        # held it, and no Min Off Gap was proposed). The default only when missing.
-        gate_off_delay = _num(eff.get(CONF_OFF_DELAY))
-        if gate_off_delay is None:
-            gate_off_delay = float(DEFAULT_OFF_DELAY)
-        gate_end_energy = float(_num(eff.get(CONF_END_ENERGY_THRESHOLD)) or 0.0)
-        # A dryer's short pulses are not quiet and do not end a pause (#474), as live.
-        pulse_max_w: float | None = None
-        if self.device_type in QUIET_PULSE_DEVICE_TYPES:
-            pulse_max_w = _num(self._entry_options().get(CONF_ANTI_WRINKLE_MAX_POWER))
-            if pulse_max_w is None:
-                pulse_max_w = DEFAULT_ANTI_WRINKLE_MAX_POWER
-        spans: list[float] = []
-        n_traced = 0
-        for c in cycles:
-            if not isinstance(c, dict):
-                continue
-            readings = _cycle_readings(c)
-            if len(readings) < 10:
-                continue
-            peak = max((p for _, p in readings), default=0.0)
-            if peak <= 0:
-                continue
-            n_traced += 1
-            # What the end gate needs bridged (audit 2026-11-16): pauses measured
-            # at the stop threshold, where the detector's quiet counter resets (at
-            # 2% of the peak, ~40 W behind a 2 kW heater, a dishwasher's 16-28 W
-            # terminal pump-out never ended its drying run and 210 s was proposed
-            # against 4810 s), and only as long as the energy gate would let the
-            # cycle close inside them: a drying draw the gate holds needs no gap
-            # (bridging all of it raised a dishwasher to 3600 s and its Rinse
-            # ended 23 min late).
-            spans.extend(
-                need for need in end_gate_pause_needs(
-                    readings, stop_thr, gate_off_delay, gate_end_energy, max_gap_s,
-                    pulse_max_w=pulse_max_w,
-                ) if need > 0
-            )
-
-        if n_traced < _MIN_GAP_MIN_TRACED_CYCLES or len(spans) < _MIN_GAP_MIN_SPANS:
-            return None
-        return (max(spans), len(spans), n_traced)
-
-    #: Device types where the anti-crease/anti-wrinkle tail must be excluded from
-    #: the stop/start min-active statistic (#343).
     _ANTI_CREASE_DEVICE_TYPES = (
         DEVICE_TYPE_WASHING_MACHINE,
         DEVICE_TYPE_DRYER,
@@ -3606,292 +3174,6 @@ class SuggestionEngine:
         if last_above < 0:
             return readings  # no main high-power phase identifiable
         return readings[: last_above + 1]
-
-    def run_batch_simulation(self, cycles: list[dict[str, Any]]) -> dict[str, Any]:
-        """Derive parameter suggestions from a collection of labeled cycles.
-
-        Stop/start come ONLY from here, across many cycles: the per-cycle
-        ``run_simulation`` that re-derived them from the last cycle alone made them a
-        random walk (changed after 19 of 19 cycles on one dishwasher; audit
-        SUGGEST-06). This method
-        aggregates statistics across *multiple* cycles for robustness:
-
-        - Power thresholds from the 5th-percentile minimum active power, withheld
-          when that minimum is where the appliance rests (:func:`resting_level_w`).
-        - End-energy threshold from the maximum false-end energy seen.
-        - Min-off-gap from the measured pause bridge requirement, capped under the
-          shortest real turnaround (:meth:`_suggest_min_off_gap`); none without it.
-
-        Returns an empty dict when fewer than ``_BATCH_MIN_CYCLES`` valid
-        cycles are provided.
-
-        Mis-detected cycles (force-stopped, high start, abrupt end, mid-cycle
-        restart) are dropped up front via :func:`select_clean_cycles` so they
-        cannot skew the derived thresholds.
-        """
-        _BATCH_MIN_CYCLES = 5
-
-        _batch_opts = self._entry_options()
-        stop_thr = self._current_stop_threshold(_batch_opts)
-        # What the detector really ends cycles at (0.6 x min_power when the Stop
-        # Threshold is unset, #450). stop_thr stays the clean-cycle check's level.
-        _eff = self._effective_thresholds(_batch_opts)
-        eff_stop = float(_eff[CONF_STOP_THRESHOLD_W])
-        eff_start = _num(_eff.get(CONF_START_THRESHOLD_W))
-        # Keep the unfiltered list: the min_off_gap merge ceiling must see the
-        # user's real turnaround, which dropping a cycle would fuse away.
-        raw_cycles = list(cycles)
-        cycles, _excluded = select_clean_cycles(cycles, stop_threshold_w=stop_thr)
-
-        valid_cycles: list[list[tuple[float, float]]] = []
-        for c in cycles:
-            if not isinstance(c, dict):
-                continue
-            label = c.get("label") or c.get("profile_name")
-            if not isinstance(label, str) or not label:
-                continue
-            if label.lower() == "noise":
-                continue
-            if not (
-                c.get("state") == "completed"
-                or c.get("status") in ("completed", "force_stopped")
-            ):
-                continue
-            raw = c.get("power_data")
-            if not isinstance(raw, list) or len(raw) < 5:
-                continue
-            start_iso = c.get("start_time") if isinstance(c.get("start_time"), str) else None
-            readings_list = power_data_to_offsets(
-                cast(list[list[float] | tuple[Any, float]], raw), start_iso
-            )
-            readings = [(float(o), float(p)) for o, p in readings_list]
-            if len(readings) >= 5:
-                valid_cycles.append(readings)
-
-        if len(valid_cycles) < _BATCH_MIN_CYCLES:
-            return {}
-
-        # --- Power thresholds ---
-        lowest_active: list[float] = []
-        working: list[float] = []             # per-cycle p90 active power (#527)
-        main_cycles: list[list[tuple[float, float]]] = []
-        lead_w: list[float] = []              # each cycle's first reading over the stop
-        cycle_energies: list[float] = []      # per-cycle total energy (Wh) for proportional floor
-        false_end_energies: list[float] = []
-        max_gap_s = _MAX_PAUSE_GAP_H * 3600
-        for readings in valid_cycles:
-            # Exclude the post-cycle anti-crease tail before ANY per-cycle statistic
-            # so its low-power baseline drags neither the p05 min-active threshold nor
-            # the end-energy / false-end floors below the main cycle (#343). No-op for
-            # non-anti-crease devices. Trim the (offset, power) readings once so the
-            # threshold stat and the energy scan consume the same main-cycle data.
-            main_readings = self._strip_anti_crease_readings(readings, options=_batch_opts)
-            main_cycles.append(main_readings)
-            lead = next((p for _o, p in main_readings if p > eff_stop), None)
-            if lead is not None:
-                lead_w.append(float(lead))
-            powers = np.array([p for _, p in main_readings])
-            active = powers[powers > 0.5]
-            if active.size > 0:
-                lowest_active.append(float(np.min(active)))
-                working.append(float(np.percentile(active, _STEADY_LOAD_WORK_PCT)))
-
-            # Per-cycle total energy (trapezoidal, gap-guarded) for the
-            # proportional end-energy floor.
-            cycle_wh = 0.0
-            in_pause = False
-            pause_energy = 0.0
-            stop_w = stop_thr
-            for i in range(1, len(main_readings)):
-                t0, p0 = main_readings[i - 1]
-                t1, p1 = main_readings[i]
-                dt_s = t1 - t0
-                # Guard against non-positive or excessively large time gaps
-                if dt_s <= 0 or dt_s > max_gap_s:
-                    # Skip this interval and reset pause state
-                    in_pause = False
-                    pause_energy = 0.0
-                    continue
-                avg_p = (p0 + p1) / 2.0
-                dt_h = dt_s / 3600.0
-                cycle_wh += avg_p * dt_h
-                # False-end energies: low-power segments that resumed
-                if avg_p < stop_w:
-                    if not in_pause:
-                        in_pause = True
-                        pause_energy = 0.0
-                    pause_energy += avg_p * dt_h
-                elif in_pause:
-                    false_end_energies.append(pause_energy)
-                    in_pause = False
-            if cycle_wh > 0:
-                cycle_energies.append(cycle_wh)
-
-        suggestions: dict[str, dict[str, Any]] = {}
-
-        if lowest_active:
-            p05_min = float(np.percentile(lowest_active, 5))
-            n = len(lowest_active)
-            # Anchor the detection thresholds to the LOWEST active power (p05 of
-            # per-cycle minima) - the true standby->active boundary. The stop
-            # threshold MUST sit below the lowest active power, otherwise the
-            # machine reads as "off" during its low-power phases (premature end),
-            # and the start threshold just above it catches a real start early.
-            #
-            # NB: we deliberately do NOT anchor to a bimodal "valley" of pooled
-            # active readings - for multi-phase appliances that valley is the
-            # wash<->heat/spin boundary (hundreds of W), which produced absurdly
-            # high thresholds (stop ~400 W). The lowest-active floor adapts
-            # correctly per appliance (a few W for washers, ~steady load for pumps).
-            suggested_stop = round(p05_min * 0.8, 2)
-            suggested_start = round(max(suggested_stop + 0.1, p05_min * 1.05), 2)
-            # ...but "active" here is any reading over 0.5 W, so on an appliance
-            # that RESTS above that (drum stopped between tumbles, passive drying,
-            # the draw a Smart Termination tail kept) the p05 is the resting level
-            # itself and both values land on or under it (#455). The resting draw
-            # then reads as running - no end gate can time it, so a cycle that used
-            # to end there waits for the appliance to switch off - and once the
-            # cycle is over it reads as a start. Measured with
-            # devtools/suggestion_loop_eval.py: a dishwasher resting at 0.8 W was
-            # offered stop 0.56 W (10 Eco cycles then had nothing left to end on), a
-            # washer resting at 3.3 W start 3.23 W / stop 2.46 W (its post-end draw
-            # split two labelled cycles). There the anchor says nothing about the
-            # lowest RUNNING power, so it proposes nothing: the thresholds in force
-            # demonstrably end cycles at that level. Same margin as the standby
-            # floor (#458), so plug jitter at the resting level stays quiet.
-            resting = resting_level_w(main_cycles, eff_stop)
-            resting_floor = (
-                max(resting * STANDBY_FLOOR_RATIO, resting + STANDBY_FLOOR_MIN_MARGIN_W)
-                if resting is not None and resting > 0
-                else None
-            )
-            working_w = float(np.median(working)) if working else 0.0
-            if is_steady_load(p05_min, working_w):
-                # First (review of PR #529): on a steady load the held-Stop Start
-                # correction below would replace start_above_running's own (a pump
-                # at 380-430 W: 190 W replaced by 399 W, under which 380 W runs
-                # still never start).
-                # #527: no quiet phase inside the cycles, so the anchor is the
-                # running level and 0.8x / 1.05x of it sit on the running power.
-                # The thresholds in force end and start these cycles; a start
-                # threshold at the running level is start_above_running's to fix.
-                _LOGGER.debug(
-                    "Stop/start suggestion withheld: p05 lowest active %.2fW is the "
-                    "running level (p90 working power %.2fW), not a standby boundary",
-                    p05_min, working_w,
-                )
-            elif STOP_HOLD_BAND * suggested_stop <= eff_stop < p05_min:
-                # Hold band (item 637): a stop between half the anchor's value and
-                # the lowest power the appliance runs at already keeps every running
-                # phase running, and re-deriving it walked it with each batch (p05 of
-                # 1/2/3 W integer minima: one dishwasher's stop 1.88 -> 2.96 -> 3.52
-                # -> 2.32 -> 1.6 -> 1.76 -> 1.96 W, no effect on detection). A stop
-                # at or over the lowest running power, or far under the anchor, is
-                # still proposed.
-                _LOGGER.debug(
-                    "Stop suggestion withheld: stop %.2fW already sits between "
-                    "%.2fW and the lowest running power (p05 %.2fW)",
-                    eff_stop, STOP_HOLD_BAND * suggested_stop, p05_min,
-                )
-                # The hold is the stop's: a start over the level most recorded runs
-                # begin at misses their start, so it is still corrected (review of
-                # PR #529: a 120 W start over runs that begin at 100 W).
-                if (
-                    eff_start is not None and lead_w
-                    and eff_start > float(np.median(lead_w)) > suggested_start
-                ):
-                    reason_thr = (
-                        f"Just above the lowest active power (p05) across {n} cycles "
-                        f"({p05_min:.1f}W), so starts are caught early and the stop "
-                        f"threshold stays below the lowest running power."
-                    )
-                    suggestions[CONF_START_THRESHOLD_W] = {
-                        "value": suggested_start,
-                        "reason": reason_thr,
-                        "reason_key": "suggestion.reason.thr_batch",
-                        "reason_params": {"cycles": n, "p05": f"{p05_min:.1f}"},
-                        # Past the post-apply cooldown: runs that never reach the
-                        # start add no cycles to end it (review of PR #529).
-                        "corrective": True,
-                    }
-            elif resting_floor is not None and suggested_stop < resting_floor:
-                _LOGGER.debug(
-                    "Stop/start suggestion withheld: p05 lowest active %.2fW is the "
-                    "resting level (%.2fW), stop %.2fW would sit under %.2fW",
-                    p05_min, resting, suggested_stop, resting_floor,
-                )
-            else:
-                reason_thr = (
-                    f"Just above the lowest active power (p05) across {n} cycles "
-                    f"({p05_min:.1f}W), so starts are caught early and the stop "
-                    f"threshold stays below the lowest running power."
-                )
-                reason_thr_params = {"cycles": n, "p05": f"{p05_min:.1f}"}
-                suggestions[CONF_STOP_THRESHOLD_W] = {
-                    "value": suggested_stop,
-                    "reason": reason_thr,
-                    "reason_key": "suggestion.reason.thr_batch",
-                    "reason_params": reason_thr_params,
-                }
-                suggestions[CONF_START_THRESHOLD_W] = {
-                    "value": suggested_start,
-                    "reason": reason_thr,
-                    "reason_key": "suggestion.reason.thr_batch",
-                    "reason_params": reason_thr_params,
-                }
-
-        # End-energy: corrective only (audit SUGGEST-12). The end gate is checked
-        # only once the run has been below stop for the whole off_delay window, so
-        # any value at or above stop x off_delay / 3600 never decides anything - the
-        # false-end statistic that used to be suggested here changed the value by a
-        # median 1759% for no effect. A value BELOW that floor forbids what the
-        # power gate allows (#376), so that one is corrected.
-        try:
-            cur_stop = eff_stop
-            cur_off_delay = float(
-                _batch_opts.get(CONF_OFF_DELAY)
-                or resolve_off_delay_default(self.device_type or "")
-            )
-            cur_end = _num(_batch_opts.get(CONF_END_ENERGY_THRESHOLD))
-        except (TypeError, ValueError, OverflowError):
-            cur_end = None
-        if (
-            cur_end is not None and cur_off_delay > 0
-            and math.isfinite(cur_stop) and math.isfinite(cur_off_delay)
-        ):
-            floor_wh = math.ceil(cur_stop * cur_off_delay / 36.0) / 100.0
-            if cur_end < floor_wh:
-                suggestions[CONF_END_ENERGY_THRESHOLD] = {
-                    "value": floor_wh,
-                    "reason": (
-                        f"Raised to the floor the stop threshold ({cur_stop:g} W) over "
-                        f"the off delay ({cur_off_delay:.0f} s) implies; below it the "
-                        f"cycle can only end through a fallback path."
-                    ),
-                    "reason_key": "suggestion.reason.end_energy_floor",
-                    "reason_params": {
-                        "stop": f"{cur_stop:g}", "off_delay": f"{cur_off_delay:.0f}",
-                    },
-                    "corrective": True,
-                }
-
-        min_off_gap = self._suggest_min_off_gap(
-            cycles, stop_threshold_w=stop_thr, gap_cycles=raw_cycles
-        )
-        if min_off_gap is not None:
-            suggestions[CONF_MIN_OFF_GAP] = min_off_gap
-
-        # The p05 anchor above is the standby draw whenever standby-level samples
-        # sit inside the cycles, so 0.8 x it is under standby (#458).
-        suggestions = apply_standby_floor(suggestions, self._standby_floor(_batch_opts))
-        # Last: nothing here may let the end gate close a cycle inside a pause the
-        # settings in force bridge, together with what other passes have pending.
-        return self._guard_end_gate(
-            suggestions,
-            _batch_opts,
-            drop_order=(CONF_END_ENERGY_THRESHOLD, CONF_MIN_OFF_GAP, CONF_STOP_THRESHOLD_W),
-            owner=OWNER_BATCH,
-        )
 
     def apply_suggestions(
         self,
@@ -3947,29 +3229,6 @@ class SuggestionEngine:
             flags={f: entry.get(f) for f in ("corrective", "cascade", "owner")},
         )
 
-    def _min_power_floor(self, options: dict[str, Any]) -> float:
-        """1.0 where a Min Power under 1 W would switch the sensor's readings to raw.
-
-        ``power_unit_scale`` reads a kW (or larger) sensor raw once Min Power is
-        under 1, so a reconcile cascade there would stop every cycle from starting
-        (PR #529). A sensor not loaded yet, or unavailable / unknown without a unit,
-        counts as one that could be kW. Loop-only (reads ``hass.states``). Never
-        raises.
-        """
-        try:
-            mp = _num(options.get(CONF_MIN_POWER))
-            if mp is None or mp < 1.0:
-                return 0.0
-            state = self.hass.states.get(str(options.get(CONF_POWER_SENSOR) or ""))
-            if state is None:
-                return 1.0
-            unit = state.attributes.get("unit_of_measurement")
-            if not str(unit or "").strip() and state.state in ("unavailable", "unknown"):
-                return 1.0
-            return 1.0 if power_unit_scale(unit, mp) > 1.0 else 0.0
-        except Exception:  # pylint: disable=broad-exception-caught
-            return 1.0
-
     def _reconcile_stored_suggestions(self) -> bool:
         """Reconcile the accumulated stored suggestions against current options.
 
@@ -4000,13 +3259,7 @@ class SuggestionEngine:
             k: v for k, v in stored.items()
             if isinstance(v, dict) and not v.get("cascade") and k not in locked
         }
-        adjusted = _settle_stored_suggestions(
-            base, current, locked, min_power_floor=self._min_power_floor(current),
-            explicit_thresholds=frozenset(
-                k for k in (CONF_START_THRESHOLD_W, CONF_STOP_THRESHOLD_W)
-                if _num(options.get(k)) is not None
-            ),
-        )
+        adjusted = _settle_stored_suggestions(base, current, locked)
         changed: list[str] = []
         for key in list(stored):
             if key not in adjusted:

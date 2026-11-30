@@ -1,0 +1,64 @@
+import { test, expect } from '@playwright/test';
+import { assertWsCalled, bootPanel, clickTab } from '../helpers/panel';
+
+// Register item 720: the #458 / #527 corrections are "Safety fix" pills with an
+// "Apply fix" button, no mute control, and Dismiss keeps them.
+const SUGS = [
+  { key: 'stop_threshold_w', suggested: 2.75, current: 1.76, reason: 'standby', correction: true },
+  { key: 'start_threshold_w', suggested: 3.44, current: 2.31, reason: 'standby', correction: true },
+  { key: 'watchdog_interval', suggested: 45, current: 60, reason: 'cadence', correction: false },
+];
+
+async function boot(page: any, handlers: Record<string, unknown>) {
+  await page.goto('/');
+  await bootPanel(page, handlers, undefined, { settingsLevel: 'advanced' });
+}
+
+async function showSuggested(page: any) {
+  await clickTab(page, 'settings');
+  await page.locator('button[data-sec="detection"]').first().click();
+}
+
+test('a safety fix is badged, has Apply fix and no mute control', async ({ page }) => {
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+  });
+  await showSuggested(page);
+  const stop = page.locator('.wd-field[data-field="stop_threshold_w"]').first();
+  await expect(stop.locator('.wd-sug-chip-fix')).toContainText('Safety fix', { timeout: 8_000 });
+  await expect(stop.locator('[data-action="sug-apply-fix"]')).toBeVisible();
+  await expect(stop.locator('[data-suglock]')).toHaveCount(0);
+  await expect(stop.locator('[data-sugkey]')).toHaveCount(0);
+  // An ordinary suggestion keeps Use and its mute control.
+  const wd = page.locator('.wd-field[data-field="watchdog_interval"]').first();
+  if (await wd.count()) {
+    await expect(wd.locator('[data-sugkey="watchdog_interval"]')).toBeVisible();
+    await expect(wd.locator('[data-suglock="watchdog_interval"]')).toBeVisible();
+  }
+});
+
+test('Apply fix previews and writes Stop and Start together, nothing else', async ({ page }) => {
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await expect(page.locator('.wd-confirm-list li')).toHaveCount(2, { timeout: 5_000 });
+  await page.locator('[data-maction="ok"]').click();
+  const [call] = await assertWsCalled(page, 'ha_washdata/apply_suggestions');
+  expect(call.keys).toEqual(['stop_threshold_w', 'start_threshold_w']);
+  expect(call.values).toEqual({ stop_threshold_w: 2.75, start_threshold_w: 3.44 });
+});
+
+test('Dismiss leaves the safety fix', async ({ page }) => {
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/clear_suggestions': { success: true },
+  });
+  await clickTab(page, 'settings');
+  await page.locator('.wd-sug-banner [data-action="sug-dismiss"]').first().click();
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions dismissed', { timeout: 5_000 });
+  await page.locator('button[data-sec="detection"]').first().click();
+  await expect(page.locator('.wd-sug-chip-fix').first()).toBeVisible({ timeout: 5_000 });
+});

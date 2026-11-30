@@ -270,11 +270,15 @@
         "review_something_else": "Başka bir şey…",
         "review_not_sure": "Emin değilim",
         "review_prev": "Önceki döngü",
-        "review_next": "Sonraki döngü"
+        "review_next": "Sonraki döngü",
+        "apply_fix": "Düzeltmeyi uygula"
     },
     "note": {
         "off_delay": {
             "effective": "Biten bir döngü gerçekte {delay} s değil {eff} s bekler: Min. Kapalı Aralık ({gap} s) daha uzun ve öncelik onundur."
+        },
+        "end_setting": {
+            "default": "Varsayılan: {value}"
         }
     },
     "conflict": {
@@ -720,7 +724,8 @@
         "chg_src_suggestions": "önerilerden uygulandı",
         "chg_src_store": "Topluluk Mağazası'ndan",
         "chg_src_undo_import": "İçe aktarmayı geri al işlemiyle geri yüklendi",
-        "chg_src_import": "bir içe aktarma işleminden"
+        "chg_src_import": "bir içe aktarma işleminden",
+        "sug_safety_fix": "Gerekli düzeltme"
     },
     "log": {
         "all_levels": "Tüm seviyeler",
@@ -1104,9 +1109,8 @@
         "cycle_context_none": "Kaydedicide bu döngünün çevresine ait okuma yok (Home Assistant varsayılan olarak 10 günlük geçmiş tutar).",
         "cycle_context_tip": "Yalnızca görüntüleme: hâlâ saklanıyorsa güç sensörünün bu döngü çevresindeki kaydedici geçmişini gösterir. Başarısız başlatma denemelerini gelecekteki döngülere eklemek için Eğri Ön Kaydı'nı kullanın (Ayarlar > Algılama > Döngü Başlangıcı); bu, kaydedilen süreleri değiştirir.",
         "invalid_threshold_pair": "Durdurma Eşiği ({stop} W), Başlangıç Eşiği'nden ({start} W) düşük olmalı. Hiçbir şey kaydedilmedi; ikisini birlikte değiştirin.",
-        "end_gate_check_failed": "Önerilen zamanlama ayarları bu cihazın duraklamalarına göre kontrol edilemedi. Hiçbir şey kaydedilmedi; tekrar deneyin.",
+        "end_gate_check_failed": "Gerekli düzeltme bu cihazın döngülerine göre kontrol edilemedi. Hiçbir şey kaydedilmedi; tekrar deneyin.",
         "analysis_superseded": "Analiz sırasında ayarlar veya çevrim verileri değişti. Yeniden çalıştırın.",
-        "analysis_check_failed": "Önerilen zamanlama ayarları bu cihazın duraklamalarına göre kontrol edilemedi. Yeniden çalıştırın.",
         "apply_cycles_changed": "Öneriler uygulanırken bir çevrim kaydedildi. Hiçbir ayar değiştirilmedi ve öneriler temizlendi. Öneri analizini yeniden çalıştırın.",
         "bp_admin_only": "Şablonları bir yönetici yükler.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1442,7 +1446,7 @@
             "label": "Boşaltılana Kadar Tekrarla"
         },
         "off_delay": {
-            "doc": "Döngünün bitmiş sayılması için gücün ne kadar düşük kalması gerektiği. Bu süre içinde geri gelen güç döngüyü sürdürür. Bulaşık makineleri kurutma sırasında 20-60 dk boşta kalabilir, bu yüzden bundan uzun ayarlayın.",
+            "doc": "Döngünün bitmiş sayılması için gücün düşük kalması gereken en kısa süre. Bu süre içinde geri gelen güç döngüyü sürdürür. Bulaşık makinesinin kurutması gibi uzun duraklamaları Min. Kapalı Aralık karşılar, bu yüzden bu ayarın onlardan uzun olması gerekmez.",
             "label": "Kapatma Gecikmesi"
         },
         "pause_cuts_power": {
@@ -1931,21 +1935,9 @@
                 "higher": "Daha az döngüyü otomatik etiketler; daha fazlası incelemeye gider",
                 "lower": "Daha fazla döngüyü otomatik etiketler; bazıları yanlış tanımlanabilir"
             },
-            "end_energy_threshold": {
-                "higher": "Yalnızca önemli enerji kullanan döngüleri kapatır",
-                "lower": "Daha kısa veya düşük enerjili döngüleri de kapatır"
-            },
             "learning_confidence": {
                 "higher": "Yalnızca yakın eşleşmelerden öğrenir; daha yavaş ama daha güvenilir",
                 "lower": "Daha fazla döngüden öğrenir; model daha gürültülü olabilir"
-            },
-            "min_off_gap": {
-                "higher": "Yeni döngü başlamadan önce daha uzun boşta kalma süresi gerekir",
-                "lower": "Kısa boşta kalma yeni döngü başlatır – arka arkaya çalışmalar bölünebilir"
-            },
-            "min_power": {
-                "higher": "Boşta güç çekimine daha az duyarlı; çok sessiz programları kaçırabilir",
-                "lower": "Daha duyarlı; bekleme modundaki güç tüketimini etkinlik olarak kaydedebilir"
             },
             "no_update_active_timeout": {
                 "higher": "Döngü takılı sayılmadan önce daha fazla zaman",
@@ -1977,19 +1969,14 @@
             "completion_min_seconds_capped": "En kısa programlar da sayılsın diye {cap} ile sınırlandı; p05 temiz çevrim süresinin yarısı ({minutes} min, {cycles} çevrim) daha uzun olurdu.{excl}",
             "match_interval": "Gözlemlenen güncelleme sıklığına dayalı (medyan={median}s) * 10.",
             "max_duration_ratio": "Etiketli çevrim sürelerine dayalı (p95={p95}).",
-            "min_off_gap": "Gözlemlenen {gaps} çevrimler arası boşluğa dayalı (p05={p05}s). Cihaz alt sınırı: {floor}s.",
-            "min_off_gap_bridge": "Çevrim içindeki en uzun sessiz aralığı köprülemek üzere boyutlandırıldı: {span}s + 60s tampon, {cycles} temiz çevrim boyunca köprülenen {spans} boşluktan (iki ardışık çalıştırma arasında bıraktığınız en kısa süre olan {ceiling}s'nin altında kalır).",
-            "min_power": "{cycles} temiz çevrim boyunca p05 en düşük aktif gücün ({p05}W) %40'ı; kapalı eşiğini gerçek çekişin altında tutar.{excl}",
             "no_update_timeout": "Gözlemlenen güncelleme sıklığına dayalı (p95={p95}s) * 20 (en az 60s).",
             "off_delay_device_floor": "{device} için cihaza özgü güvenli minimum kullanıldı ({floor}s).",
             "off_delay_generic_floor": "Genel güvenli minimum kullanıldı ({floor}s).",
             "off_delay_pauses": "Gerçek duraklamalardan uzun sürecek şekilde boyutlandırıldı: p95 çevrim içi duraklama {p95}s + 60s tampon, {cycles} temiz çevrim boyunca {pauses} duraklamadan (alt sınır {floor}s).",
             "standby_floor": "Son döngülerin her biri bittiğinde hâlâ {idle} W çekiyordu; dolayısıyla bunun altındaki bir eşik, cihazın kapandığını hiçbir zaman göremez. Eşik bunun üzerinde tutuldu; kayıttaki {cycles} temiz döngü hiçbir zaman bunun altında {pause} saniyeden uzun süre kalmadı.",
-            "thr_batch": "{cycles} döngüdeki en düşük aktif gücün (p05, {p05}W) hemen üzerinde; böylece başlangıçlar erken yakalanır ve durdurma eşiği en düşük çalışma gücünün altında kalır.",
             "watchdog": "Güvenli olduğu kadar düşük tutuldu (p95 güncelleme boşluğu {p95}s değerinin hemen üzerinde ve örnekleme aralığı {median}s değerinin en az 2 katı, en az 30s); böylece takılmalar yanlış durdurmalar olmadan hızlıca yakalanır.",
             "match_interval_capped": "{persistence} ardışık eşleşme en kısa programın ({shortest}s) %{pct} kadarlık bölümüne sığsın diye sınırlandırıldı; yalnızca güncelleme sıklığı (medyan={median}s) daha uzun bir aralık önerirdi.",
             "match_interval_floored": "En kısa program ({shortest}s) bunu {cap}s ile sınırlardı; bu {minimum}s alt sınırının altında olduğundan alt sınır kullanılır: {persistence} ardışık eşleşme {budget}s sürer, bu da o programın %{pct} kadarından fazladır. Eşleştirme yalnızca bir okuma geldiğinde çalışır (medyan={median}s), bu yüzden bunun bir maliyeti yok.",
-            "end_energy_floor": "Kapatma gecikmesi ({off_delay} s) boyunca durdurma eşiğinin ({stop} W) gerektirdiği alt sınıra yükseltildi; bunun altında döngü yalnızca bir yedek yoldan bitebilir.",
             "max_duration_ratio_default": "Varsayılana döndürüldü: daha düşük bir üst sınır, bir döngü her zamankinden uzun sürdüğünde doğru programı reddeder.",
             "min_duration_ratio_default": "Varsayılana döndürüldü: daha yüksek bir alt sınır, çalışan bir döngünün iyice ilerleyene kadar tanınmasını engeller.",
             "start_above_running": "Bu cihazın tipik düşük çalışma gücü {low} W, ancak başlangıç eşiği {start} W; bu yüzden bu seviyedeki bir döngü hiç başlamaz. Başlangıç eşiği bu seviyenin yarısına, durdurma eşiği bunun altına ayarlandı."
@@ -2111,7 +2098,8 @@
     "tip": {
         "add_brand": "Marka listede yok mu? Topluluk kataloğuna ekleyin",
         "add_appliance": "Model listede yok mu? Cihazınızı topluluk kataloğuna ekleyin",
-        "add_profile": "Bu cihaz için topluluk sitesinde bir profil ekleyin"
+        "add_profile": "Bu cihaz için topluluk sitesinde bir profil ekleyin",
+        "sug_safety_fix": "Bu cihazın döngülerinin bitmesini veya başlamasını engelleyen bir ayarı düzeltir. Susturulamaz."
     },
     "task": {
         "reprocess": {

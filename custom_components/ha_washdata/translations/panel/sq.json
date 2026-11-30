@@ -270,7 +270,8 @@
         "review_something_else": "Diçka tjetër…",
         "review_not_sure": "Nuk e di",
         "review_prev": "Cikli i mëparshëm",
-        "review_next": "Cikli tjetër"
+        "review_next": "Cikli tjetër",
+        "apply_fix": "Apliko korrigjimin"
     },
     "conflict": {
         "anti_wrinkle_max": {
@@ -715,7 +716,8 @@
         "chg_src_suggestions": "aplikuar nga sugjerimet",
         "chg_src_store": "nga Dyqani i Komunitetit",
         "chg_src_undo_import": "rikthyer me Zhbëj importimin",
-        "chg_src_import": "nga një importim"
+        "chg_src_import": "nga një importim",
+        "sug_safety_fix": "Korrigjim i nevojshëm"
     },
     "log": {
         "all_levels": "Të gjitha nivelet",
@@ -1099,9 +1101,8 @@
         "cycle_context_none": "Regjistruesi nuk ka lexime rreth këtij cikli (si parazgjedhje Home Assistant ruan historikun e 10 ditëve).",
         "cycle_context_tip": "Vetëm për shfaqje: tregon historikun e regjistruesit për sensorin e fuqisë rreth këtij cikli, nëse ruhet ende. Për të shtuar përpjekjet e dështuara të nisjes në ciklet e ardhshme, përdorni Sekondat hyrëse të kurbës (Cilësimet > Zbulim > Fillimi i ciklit), që ndryshon kohëzgjatjet e ruajtura.",
         "invalid_threshold_pair": "Pragu i ndalimit ({stop} W) duhet të jetë më i ulët se Pragu i nisjes ({start} W). Nuk u ruajt asgjë; ndryshojini të dy bashkë.",
-        "end_gate_check_failed": "Cilësimet e sugjeruara të kohës nuk mund të kontrolloheshin kundrejt pauzave të kësaj pajisjeje. Nuk u ruajt asgjë; provoni përsëri.",
+        "end_gate_check_failed": "Korrigjimi i nevojshëm nuk mund të kontrollohej kundrejt cikleve të kësaj pajisjeje. Nuk u ruajt asgjë; provoni përsëri.",
         "analysis_superseded": "Cilësimet ose të dhënat e cikleve ndryshuan gjatë analizës. Ekzekutojeni përsëri.",
-        "analysis_check_failed": "Cilësimet e sugjeruara të kohës nuk mund të kontrolloheshin kundrejt pauzave të kësaj pajisjeje. Ekzekutojeni përsëri.",
         "apply_cycles_changed": "Një cikël u ruajt ndërsa po zbatoheshin sugjerimet. Asnjë cilësim nuk u ndryshua dhe sugjerimet u pastruan. Ekzekutojeni përsëri analizën e sugjerimeve.",
         "bp_admin_only": "Shabllonët i instalon një administrator.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1426,7 +1427,7 @@
             "label": "Përsërit derisa të shkarkohet"
         },
         "off_delay": {
-            "doc": "Sa gjatë duhet të qëndrojë fuqia e ulët përpara se cikli të përfundojë. Nëse fuqia rikthehet brenda kësaj kohe, cikli vazhdon. Pjatalarëset mund të qëndrojnë joaktive 20-60 min gjatë tharjes, ndaj vendoseni më gjatë se kaq.",
+            "doc": "Koha më e shkurtër që fuqia duhet të qëndrojë e ulët përpara se cikli të përfundojë. Nëse fuqia rikthehet brenda kësaj kohe, cikli vazhdon. Pauzat e gjata, si tharja e një pjatalarëseje, mbulohen nga Hendeku min. i fikjes, ndaj kjo nuk ka nevojë t'i tejkalojë.",
             "label": "Vonesë fikjeje"
         },
         "pause_cuts_power": {
@@ -1907,21 +1908,9 @@
                 "higher": "Etiketimet automatike zvogëlohen; më shumë cikle shkojnë për rishikim",
                 "lower": "Etiketimet automatike rriten; disa mund të identifikohen gabim"
             },
-            "end_energy_threshold": {
-                "higher": "Mbyll vetëm ciklet që kanë konsumuar energji të konsiderueshme",
-                "lower": "Mbyll edhe ciklet e shkurtra ose me konsum të ulët energjie"
-            },
             "learning_confidence": {
                 "higher": "Mëson vetëm nga përputhjet e afërta; më e ngadaltë por më e besueshme",
                 "lower": "Mëson nga më shumë cikle; modeli mund të jetë më i zhurmshëm"
-            },
-            "min_off_gap": {
-                "higher": "Nevojitet pushim më i gjatë para se të fillojë një cikël i ri",
-                "lower": "Pushimi i shkurtër nis ciklin e ri – rrotullimet e njëpasnjëshme mund të ndahen"
-            },
-            "min_power": {
-                "higher": "Më pak e ndjeshme ndaj konsumit në gjendje pritjeje; mund të humbasë programe shumë të heshtura",
-                "lower": "Më e ndjeshme; mund të regjistrojë fuqinë e pritjes si aktivitet"
             },
             "no_update_active_timeout": {
                 "higher": "Më shumë kohë para se të deklarohet cikli i bllokuar",
@@ -1955,17 +1944,12 @@
             "match_interval_capped": "Kufizuar që {persistence} përputhje të njëpasnjëshme të hyjnë në {pct}% të programit më të shkurtër ({shortest}s); vetëm ritmi i përditësimit (mesatarja={median}s) do të kishte sugjeruar një interval më të gjatë.",
             "match_interval_floored": "Programi më i shkurtër ({shortest}s) do ta kufizonte këtë në {cap}s, nën minimumin prej {minimum}s, prandaj përdoret minimumi: {persistence} përputhje të njëpasnjëshme zgjasin {budget}s, mbi {pct}% të atij programi. Përputhja kryhet vetëm kur vjen një lexim (mediana={median}s), ndaj kjo nuk kushton asgjë.",
             "max_duration_ratio": "Bazuar në kohëzgjatjet e cikleve të etiketuara (p95={p95}).",
-            "min_off_gap": "Bazuar në {gaps} boshllëqe të vëzhguara ndërmjet cikleve (p05={p05}s). Kufiri minimal i pajisjes: {floor}s.",
-            "min_off_gap_bridge": "Përcaktuar që të kapërcejë periudhën më të gjatë të qetësisë brenda ciklit: {span}s + 60s rezervë, nga {spans} boshllëqe të kapërcyera në {cycles} cikle të pastra (qëndron nën {ceiling}s, pauza më e shkurtër që lini midis dy nisjeve të njëpasnjëshme).",
-            "min_power": "40% e fuqisë aktive më të ulët p05 ({p05}W) në {cycles} cikle të pastra, duke e mbajtur pragun e fikjes nën konsumin real.{excl}",
             "no_update_timeout": "Bazuar në ritmin e vëzhguar të përditësimit (p95={p95}s) * 20 (min. 60s).",
             "off_delay_device_floor": "U përdor minimumi i sigurt specifik për pajisjen {device} ({floor}s).",
             "off_delay_generic_floor": "U përdor minimumi i sigurt i përgjithshëm ({floor}s).",
             "off_delay_pauses": "Përcaktuar që të zgjasë më shumë se pauzat e vërteta: pauza brenda ciklit p95 {p95}s + 60s rezervë, nga {pauses} pauza në {cycles} cikle të pastra (kufiri minimal {floor}s).",
             "standby_floor": "Çdo cikël i fundit shpenzonte akoma {idle}W kur mbaroi, kështu që një prag nën atë nuk mund të zbulojë kurrë fikjen e pajisjes. Mbajtur mbi të; {cycles} ciklet e pastra të regjistruara nuk ranë asnjëherë nën të për më shumë se {pause}s.",
-            "thr_batch": "Pak mbi fuqinë aktive më të ulët (p05) në {cycles} cikle ({p05}W), që nisjet të kapen herët dhe pragu i ndalimit të mbetet nën fuqinë më të ulët të punës.",
             "watchdog": "Mbahet sa më i ulët në mënyrë të sigurt (pak mbi boshllëkun e përditësimit p95 prej {p95}s dhe të paktën 2× intervalin e kampionimit prej {median}s, min. 30s) që bllokimet të kapen shpejt pa ndalime të rreme.",
-            "end_energy_floor": "U ngrit në minimumin që nënkuptojnë pragu i ndalimit ({stop} W) gjatë vonesës së fikjes ({off_delay} s); nën të, cikli mund të përfundojë vetëm përmes një rruge rezervë.",
             "max_duration_ratio_default": "Kthim te vlera e parazgjedhur: një kufi i sipërm më i ulët refuzon programin e duhur sa herë që një cikël zgjat më shumë se zakonisht.",
             "min_duration_ratio_default": "Kthim te vlera e parazgjedhur: një kufi i poshtëm më i lartë pengon njohjen e një cikli në zhvillim derisa të ketë përparuar mjaft.",
             "start_above_running": "Fuqia e ulët tipike e punës e kësaj pajisjeje është {low} W, por pragu i nisjes është {start} W, kështu që një cikël në këtë nivel nuk niset kurrë. Pragu i nisjes vendoset në gjysmën e këtij niveli, pragu i ndalimit nën të."
@@ -2106,7 +2090,8 @@
     "tip": {
         "add_brand": "Marka nuk është në listë? Shtojeni në katalogun e komunitetit",
         "add_appliance": "Modeli nuk është në listë? Shtoni pajisjen tuaj në katalogun e komunitetit",
-        "add_profile": "Shtoni një profil për këtë pajisje në sitin e komunitetit"
+        "add_profile": "Shtoni një profil për këtë pajisje në sitin e komunitetit",
+        "sug_safety_fix": "Korrigjon një cilësim që i pengon ciklet e kësaj pajisjeje të përfundojnë ose të nisin. Ky sugjerim nuk mund të heshtet."
     },
     "task": {
         "cancelling": "Po anulohet...",
@@ -2189,6 +2174,9 @@
     "note": {
         "off_delay": {
             "effective": "Një cikël i përfunduar pret në të vërtetë {eff} s, jo {delay} s: Hendeku min. i fikjes ({gap} s) është më i gjatë dhe ka përparësi."
+        },
+        "end_setting": {
+            "default": "Parazgjedhja: {value}"
         }
     },
     "access": {

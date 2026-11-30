@@ -225,7 +225,8 @@
     "review_something_else": "Outra coisa…",
     "review_not_sure": "Não sei",
     "review_prev": "Ciclo anterior",
-    "review_next": "Próximo ciclo"
+    "review_next": "Próximo ciclo",
+    "apply_fix": "Aplicar correção"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -673,7 +674,8 @@
     "chg_src_suggestions": "aplicado a partir das sugestões",
     "chg_src_store": "da loja da comunidade",
     "chg_src_undo_import": "restaurado por \"Desfazer importação\"",
-    "chg_src_import": "de uma importação"
+    "chg_src_import": "de uma importação",
+    "sug_safety_fix": "Correção necessária"
   },
   "log": {
     "all_levels": "Todos os níveis",
@@ -1052,9 +1054,8 @@
     "pg_in_sample_note": "Esses ciclos ajudaram a construir os perfis com os quais são comparados, então os resultados são otimistas: espere um pouco menos de correspondências certas em ciclos novos.",
     "hist_tail_trimmed": "Foram cortados {min} min de espera após o fim do ciclo, como faz a integração em tempo real",
     "invalid_threshold_pair": "O Limite de Parada ({stop} W) deve ficar abaixo do Limite de Início ({start} W). Nada foi salvo; altere os dois juntos.",
-    "end_gate_check_failed": "Não foi possível verificar as configurações de tempo sugeridas em relação às pausas deste eletrodoméstico. Nada foi salvo; tente novamente.",
+    "end_gate_check_failed": "Não foi possível verificar a correção necessária em relação aos ciclos deste eletrodoméstico. Nada foi salvo; tente novamente.",
     "analysis_superseded": "As configurações ou os dados dos ciclos mudaram durante a análise. Execute-a novamente.",
-    "analysis_check_failed": "Não foi possível verificar as configurações de tempo sugeridas em relação às pausas deste eletrodoméstico. Execute-a novamente.",
     "apply_cycles_changed": "Um ciclo foi salvo enquanto as sugestões eram aplicadas. Nenhuma configuração foi alterada e as sugestões foram apagadas. Execute a análise de sugestões novamente.",
     "hist_truncated": "parou no limite de {n} leituras, então o restante do histórico não foi analisado",
     "hist_warn_kw": "A leitura mais alta é de apenas {w}. Este sensor parece informar quilowatts; o WashData precisa de watts, então nenhum ciclo pode ser detectado.",
@@ -1399,7 +1400,7 @@
       "label": "Repetir Até Confirmar a Descarga"
     },
     "off_delay": {
-      "doc": "Quanto tempo a potência deve ficar baixa antes de o ciclo terminar. Se a potência voltar dentro desse tempo, o ciclo continua. Lava-louças podem ficar paradas por 20-60 min durante a secagem, então defina acima disso.",
+      "doc": "O tempo mínimo que a potência deve ficar baixa antes de o ciclo terminar. Se a potência voltar dentro desse tempo, o ciclo continua. Pausas longas, como a secagem de uma lava-louças, são cobertas pelo Intervalo Mínimo de Desligamento, então este valor não precisa ultrapassá-las.",
       "label": "Atraso de Desligamento"
     },
     "pause_cuts_power": {
@@ -1878,21 +1879,9 @@
         "higher": "Rotula menos ciclos automaticamente; mais vão para revisão",
         "lower": "Rotula mais ciclos automaticamente; alguns podem ser mal identificados"
       },
-      "end_energy_threshold": {
-        "higher": "Encerra apenas ciclos que consumiram energia substancial",
-        "lower": "Encerra também ciclos curtos ou de baixa energia"
-      },
       "learning_confidence": {
         "higher": "Aprende apenas com correspondências próximas; mais lento mas mais confiável",
         "lower": "Aprende com mais ciclos; o modelo pode ser menos preciso"
-      },
-      "min_off_gap": {
-        "higher": "Requer mais tempo inativo antes de iniciar um novo ciclo",
-        "lower": "Um breve repouso inicia um novo ciclo – execuções consecutivas podem ser divididas"
-      },
-      "min_power": {
-        "higher": "Menos sensível ao consumo em repouso; pode não detectar programas muito silenciosos",
-        "lower": "Mais sensível; pode registrar consumo em standby como atividade"
       },
       "no_update_active_timeout": {
         "higher": "Mais tempo antes de declarar um ciclo travado",
@@ -1926,17 +1915,12 @@
       "match_interval_capped": "Limitado para que {persistence} correspondências consecutivas caibam em {pct}% do programa mais curto ({shortest}s); apenas a cadência de atualização (mediana={median}s) teria sugerido um intervalo maior.",
       "match_interval_floored": "O programa mais curto ({shortest}s) limitaria isto a {cap}s, abaixo do mínimo de {minimum}s, então usa-se o mínimo: {persistence} correspondências seguidas levam {budget}s, mais de {pct}% desse programa. A correspondência só roda quando chega uma leitura (mediana={median}s), então não custa nada.",
       "max_duration_ratio": "Com base nas durações de ciclos rotulados (p95={p95}).",
-      "min_off_gap": "Com base em {gaps} intervalos entre ciclos observados (p05={p05}s). Piso do dispositivo: {floor}s.",
-      "min_off_gap_bridge": "Dimensionado para cobrir o período de silêncio mais longo dentro de um ciclo: {span}s + margem de 60s, de {spans} intervalos cobertos em {cycles} ciclos limpos (fica abaixo do seu intervalo mínimo de {ceiling}s entre cargas consecutivas).",
-      "min_power": "40% da menor potência ativa p05 ({p05}W) em {cycles} ciclos limpos, mantendo o limiar de desligamento abaixo do consumo real.{excl}",
       "no_update_timeout": "Com base na cadência de atualização observada (p95={p95}s) * 20 (mín. 60s).",
       "off_delay_device_floor": "Usado o mínimo seguro específico do dispositivo para {device} ({floor}s).",
       "off_delay_generic_floor": "Usado o mínimo seguro genérico ({floor}s).",
       "off_delay_pauses": "Dimensionado para durar mais que pausas reais: pausa intraciclo p95 {p95}s + margem de 60s, de {pauses} pausas em {cycles} ciclos limpos (piso {floor}s).",
       "standby_floor": "Cada ciclo recente ainda consumia {idle}W quando terminou, então um limite abaixo disso nunca poderá detectar o desligamento do eletrodoméstico. Mantido acima; os {cycles} ciclos limpos registrados nunca ficaram abaixo desse valor por mais de {pause}s.",
-      "thr_batch": "Logo acima da menor potência ativa (p05) em {cycles} ciclos ({p05}W), para pegar as partidas cedo e manter o limite de parada abaixo da menor potência de funcionamento.",
       "watchdog": "Mantido tão baixo quanto é seguro (logo acima do intervalo de atualização p95 de {p95}s e pelo menos 2x o intervalo de amostragem de {median}s, mín. 30s) para que travamentos sejam detectados rapidamente sem paradas falsas.",
-      "end_energy_floor": "Elevado ao mínimo implicado pelo limite de parada ({stop} W) durante o atraso de desligamento ({off_delay} s); abaixo dele, o ciclo só pode terminar por um mecanismo alternativo.",
       "max_duration_ratio_default": "De volta ao padrão: um teto mais baixo rejeita o programa certo sempre que um ciclo dura mais que o normal.",
       "min_duration_ratio_default": "De volta ao padrão: um piso mais alto impede que um ciclo em andamento seja reconhecido até que esteja bem adiantado.",
       "start_above_running": "A potência de funcionamento baixa típica deste eletrodoméstico é {low} W, mas o limite de início é {start} W, então um ciclo nesse nível nunca inicia. Limite de início definido na metade desse nível, limite de parada abaixo disso."
@@ -2077,7 +2061,8 @@
   "tip": {
     "add_brand": "Marca não listada? Adicione-a ao catálogo da comunidade",
     "add_appliance": "Modelo não listado? Adicione seu eletrodoméstico ao catálogo da comunidade",
-    "add_profile": "Adicione um perfil para este eletrodoméstico no site da comunidade"
+    "add_profile": "Adicione um perfil para este eletrodoméstico no site da comunidade",
+    "sug_safety_fix": "Corrige uma configuração que impede os ciclos deste eletrodoméstico de terminar ou de começar. Esta sugestão não pode ser silenciada."
   },
   "task": {
     "reprocess": {
@@ -2209,6 +2194,9 @@
   "note": {
     "off_delay": {
       "effective": "Um ciclo concluído espera na verdade {eff} s, e não {delay} s: o Intervalo Mínimo de Desligamento ({gap} s) é maior e tem prioridade."
+    },
+    "end_setting": {
+      "default": "Padrão: {value}"
     }
   },
   "access": {

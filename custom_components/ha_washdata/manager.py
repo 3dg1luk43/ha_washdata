@@ -2959,6 +2959,9 @@ class WashDataManager:
     async def async_setup(self) -> None:
         """Set up the manager."""
         await self.profile_store.async_load()
+        # Register item 720: entries of retired passes (and the cascades they left)
+        # go before the entities and the panel read the store; no pass runs here.
+        self.learning_manager.purge_stale_suggestions()
         try:
             _trans = await translation.async_get_translations(
                 self.hass, self.hass.config.language, "options", {DOMAIN}

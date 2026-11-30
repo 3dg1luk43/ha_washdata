@@ -270,11 +270,15 @@
     "review_something_else": "Something else…",
     "review_not_sure": "Not sure",
     "review_prev": "Previous cycle",
-    "review_next": "Next cycle"
+    "review_next": "Next cycle",
+    "apply_fix": "Apply fix"
   },
   "note": {
     "off_delay": {
       "effective": "A finished cycle actually waits {eff} s, not {delay} s: Min Off Gap ({gap} s) is longer and takes precedence."
+    },
+    "end_setting": {
+      "default": "Default: {value}"
     }
   },
   "conflict": {
@@ -720,7 +724,8 @@
     "chg_src_suggestions": "applied from suggestions",
     "chg_src_store": "from the Community Store",
     "chg_src_undo_import": "restored by Undo import",
-    "chg_src_import": "from an import"
+    "chg_src_import": "from an import",
+    "sug_safety_fix": "Safety fix"
   },
   "log": {
     "all_levels": "All levels",
@@ -1115,9 +1120,8 @@
     "hist_warn_naive_time_other": "{n} timestamps have no time zone and were read as UTC. If the file uses local time, cycles are shifted by your UTC offset and readings near a DST change may be dropped.",
     "hist_tail_trimmed": "{min} min of waiting after the cycle ended were trimmed, as the live integration trims them",
     "invalid_threshold_pair": "Stop Threshold ({stop} W) must be below Start Threshold ({start} W). Nothing was saved; change both together.",
-    "end_gate_check_failed": "The suggested timing settings could not be checked against this appliance's pauses. Nothing was saved; try again.",
+    "end_gate_check_failed": "The safety fix could not be checked against this appliance's cycles. Nothing was saved; try again.",
     "analysis_superseded": "Settings or cycle data changed during the analysis. Run it again.",
-    "analysis_check_failed": "The suggested timing settings could not be checked against this appliance's pauses. Run it again.",
     "apply_cycles_changed": "A cycle was saved while the suggestions were being applied. No setting was changed and the suggestions were cleared. Run the suggestion analysis again.",
     "bp_admin_only": "An administrator installs templates.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1509,7 +1513,7 @@
       "label": "Repeat Until Unloaded"
     },
     "off_delay": {
-      "doc": "How long power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Dishwashers can be idle 20-60 min while drying, so set it longer than that.",
+      "doc": "The shortest time power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Long pauses such as a dishwasher's drying are covered by Min Off Gap, so this does not need to outlast them.",
       "label": "Off Delay"
     },
     "pause_cuts_power": {
@@ -1745,21 +1749,9 @@
         "higher": "Labels fewer cycles automatically; more go to review",
         "lower": "Labels more cycles automatically; some may be misidentified"
       },
-      "end_energy_threshold": {
-        "higher": "Closes only cycles that used substantial energy",
-        "lower": "Closes shorter or lower-energy cycles too"
-      },
       "learning_confidence": {
         "higher": "Learns only from close matches; slower but more reliable",
         "lower": "Learns from more cycles; model may be noisier"
-      },
-      "min_off_gap": {
-        "higher": "Longer idle needed before a new cycle starts",
-        "lower": "Brief idle triggers a new cycle – back-to-back runs may split"
-      },
-      "min_power": {
-        "higher": "Less sensitive to idle power draw; may miss very quiet programs",
-        "lower": "More sensitive; may log standby power as activity"
       },
       "no_update_active_timeout": {
         "higher": "More time before declaring a cycle stuck",
@@ -1796,17 +1788,12 @@
       "match_interval_capped": "Capped so {persistence} consecutive matches fit in {pct}% of the shortest program ({shortest}s); the update cadence (median={median}s) alone would have suggested a longer interval.",
       "match_interval_floored": "The shortest program ({shortest}s) would cap this at {cap}s, below the {minimum}s minimum, so the minimum is used: {persistence} consecutive matches take {budget}s, over {pct}% of that program. Matching only runs when a reading arrives (median={median}s), so this costs nothing.",
       "max_duration_ratio": "Based on labeled cycle durations (p95={p95}).",
-      "min_power": "40% of the p05 lowest active power ({p05}W) across {cycles} clean cycles, keeping the off-gate below real draw.{excl}",
       "completion_min_seconds": "Half the p05 clean-cycle duration ({minutes} min) across {cycles} cycles; filters ghost cycles.{excl}",
       "completion_min_seconds_capped": "Capped at {cap} so the shortest programs still count; half the p05 clean-cycle duration ({minutes} min, {cycles} cycles) would be more.{excl}",
-      "min_off_gap": "Based on {gaps} observed inter-cycle gaps (p05={p05}s). Device floor: {floor}s.",
-      "min_off_gap_bridge": "Sized to bridge the longest quiet stretch inside a cycle: {span}s + 60s buffer, from {spans} bridged gaps across {cycles} clean cycles (stays under your {ceiling}s back-to-back headroom).",
       "standby_floor": "Every recent cycle was still drawing {idle}W when it ended, so a threshold below that can never see the appliance switch off. Kept above it; the {cycles} clean cycles on record never paused under it for more than {pause}s.",
       "start_above_running": "This appliance's typical low running power is {low} W, but the start threshold is {start} W, so a run at that level never starts. Start set to half that level, stop below that.",
-      "thr_batch": "Just above the lowest active power (p05) across {cycles} cycles ({p05}W), so starts are caught early and the stop threshold stays below the lowest running power.",
       "max_duration_ratio_default": "Back to the default: a lower ceiling rejects the right programme whenever a run is longer than usual.",
-      "min_duration_ratio_default": "Back to the default: a higher floor stops a running cycle from being recognised until it is well under way.",
-      "end_energy_floor": "Raised to the floor the stop threshold ({stop} W) over the off delay ({off_delay} s) implies; below it the cycle can only end through a fallback path."
+      "min_duration_ratio_default": "Back to the default: a higher floor stops a running cycle from being recognised until it is well under way."
     },
     "exclusions": {
       "summary": "Excluded {total} mis-detected cycle(s): {parts}.",
@@ -2111,7 +2098,8 @@
   "tip": {
     "add_brand": "Brand not listed? Add it to the community catalog",
     "add_appliance": "Model not listed? Add your appliance to the community catalog",
-    "add_profile": "Add a profile for this appliance on the community site"
+    "add_profile": "Add a profile for this appliance on the community site",
+    "sug_safety_fix": "Fixes a setting that keeps this appliance's cycles from ending or starting. It cannot be muted."
   },
   "task": {
     "reprocess": {

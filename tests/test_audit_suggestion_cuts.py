@@ -32,13 +32,13 @@ from custom_components.ha_washdata.const import (
     CONF_AUTO_LABEL_CONFIDENCE,
     CONF_COMPLETION_MIN_SECONDS,
     CONF_LEARNING_CONFIDENCE,
-    CONF_MIN_OFF_GAP,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_OFF_DELAY,
     CONF_PROFILE_MATCH_MAX_DURATION_RATIO,
     CONF_PROFILE_MATCH_MIN_DURATION_RATIO,
     CONF_PROFILE_MATCH_THRESHOLD,
     CONF_SAMPLING_INTERVAL,
+    CONF_WATCHDOG_INTERVAL,
     DEFAULT_NO_UPDATE_ACTIVE_TIMEOUT_BY_DEVICE,
     DEFAULT_PROFILE_MATCH_MAX_DURATION_RATIO,
 )
@@ -135,8 +135,8 @@ def test_dishwasher_timeout_and_off_delay_keep_their_floors() -> None:
     assert out[CONF_NO_UPDATE_ACTIVE_TIMEOUT]["value"] >= (
         DEFAULT_NO_UPDATE_ACTIVE_TIMEOUT_BY_DEVICE["dishwasher"]
     )
-    # Traced but no pause measured: no off_delay at all, neither the 1800 s
-    # prior nor a cadence or generic floor (audit 2026-11-16).
+    # No off_delay, neither the 1800 s prior nor a cadence or generic floor
+    # (audit 2026-11-16; since register item 720 none on a dishwasher at all).
     assert CONF_OFF_DELAY not in out
     # The device default won here (30 s x 20 = 600 s < 4 h), so the reason must
     # name it, not the cadence formula the value did not come from.
@@ -166,9 +166,9 @@ def test_the_cooldown_lifts_at_the_retention_cap() -> None:
     store.get_suggestion_apply_cycle_count.return_value = 200
     store.get_locked_suggestions.return_value = []
     store.get_suggestions.return_value = {}
-    lm = _learning(store, {CONF_OFF_DELAY: 180})
-    lm._apply_suggestions_and_notify({CONF_OFF_DELAY: {"value": 600, "reason": "x"}})
-    assert CONF_OFF_DELAY in lm.suggestion_engine.apply_suggestions.call_args.args[0]
+    lm = _learning(store, {CONF_COMPLETION_MIN_SECONDS: 300})
+    lm._apply_suggestions_and_notify({CONF_COMPLETION_MIN_SECONDS: {"value": 900, "reason": "x"}})
+    assert CONF_COMPLETION_MIN_SECONDS in lm.suggestion_engine.apply_suggestions.call_args.args[0]
 
 
 def test_an_unset_key_at_its_effective_value_is_not_prompted() -> None:
@@ -180,141 +180,51 @@ def test_an_unset_key_at_its_effective_value_is_not_prompted() -> None:
     store.get_suggestions.return_value = {}
     lm = _learning(store, {})  # a fresh entry: options == {}
     lm._apply_suggestions_and_notify({
-        CONF_OFF_DELAY: {"value": 180, "reason": "the default"},   # what it runs with
-        CONF_MIN_OFF_GAP: {"value": 900, "reason": "a real change"},
+        CONF_COMPLETION_MIN_SECONDS: {"value": 300, "reason": "the default"},  # what it runs with
+        CONF_WATCHDOG_INTERVAL: {"value": 120, "reason": "a real change"},
     })
     applied = lm.suggestion_engine.apply_suggestions.call_args.args[0]
-    assert CONF_OFF_DELAY not in applied
-    assert CONF_MIN_OFF_GAP in applied
+    assert CONF_COMPLETION_MIN_SECONDS not in applied
+    assert CONF_WATCHDOG_INTERVAL in applied
 
 
 async def test_apply_all_never_applies_a_muted_key() -> None:
     entry = MagicMock()
     entry.entry_id = "e1"
     entry.data = {}
-    entry.options = {CONF_OFF_DELAY: 180, CONF_MIN_OFF_GAP: 480}
+    entry.options = {CONF_WATCHDOG_INTERVAL: 30, CONF_NO_UPDATE_ACTIVE_TIMEOUT: 600}
     manager = MagicMock()
     manager.device_type = "washing_machine"
     manager.profile_store.get_suggestions.return_value = {
-        CONF_OFF_DELAY: {"value": 900},
-        CONF_MIN_OFF_GAP: {"value": 900},  # cascade-created by Rule 2, but muted
+        CONF_WATCHDOG_INTERVAL: {"value": 900, "owner": "operational"},
+        # cascade-created by Rule 3b, but muted
+        CONF_NO_UPDATE_ACTIVE_TIMEOUT: {"value": 1800, "cascade": True},
     }
-    manager.profile_store.get_locked_suggestions.return_value = [CONF_MIN_OFF_GAP]
+    manager.profile_store.get_locked_suggestions.return_value = [CONF_NO_UPDATE_ACTIVE_TIMEOUT]
     manager.profile_store.get_lifetime_cycle_count.return_value = 10
     manager.profile_store.clear_suggestions = AsyncMock()
     hass = MagicMock()
-    # The joint end-gate check runs in the executor and fails closed (PR #529).
+    # The correction check runs in the executor and fails closed (PR #529).
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     with patch.object(ws_api, "_get_manager", return_value=manager), patch.object(
         ws_api, "_get_entry", return_value=entry
     ), patch.object(ws_api, "_record_option_changes", AsyncMock()):
         await ws_api.ws_apply_suggestions.__wrapped__(
-            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": [CONF_OFF_DELAY, CONF_MIN_OFF_GAP]}
+            hass, MagicMock(),
+            {"id": 1, "entry_id": "e1",
+             "keys": [CONF_WATCHDOG_INTERVAL, CONF_NO_UPDATE_ACTIVE_TIMEOUT]},
         )
     _args, kwargs = hass.config_entries.async_update_entry.call_args
-    assert kwargs["options"][CONF_OFF_DELAY] == 900
-    assert kwargs["options"][CONF_MIN_OFF_GAP] == 480
-
-
-def test_end_energy_is_raised_only_when_it_forbids_an_end() -> None:
-    from custom_components.ha_washdata.const import (
-        CONF_END_ENERGY_THRESHOLD,
-        CONF_STOP_THRESHOLD_W,
-    )
-
-    cycles = [_cycle(i) for i in range(12)]
-    opts = {CONF_STOP_THRESHOLD_W: 2.0, CONF_OFF_DELAY: 600, CONF_END_ENERGY_THRESHOLD: 0.01}
-    out = _engine(cycles, options=opts).run_batch_simulation(cycles)
-    # 2 W over 600 s implies 0.334 Wh; anything below it can never be met.
-    assert out[CONF_END_ENERGY_THRESHOLD]["value"] == 0.34
-    assert out[CONF_END_ENERGY_THRESHOLD]["corrective"] is True
-    opts[CONF_END_ENERGY_THRESHOLD] = 0.5
-    out = _engine(cycles, options=opts).run_batch_simulation(cycles)
-    assert CONF_END_ENERGY_THRESHOLD not in out
-
-
-def test_an_oversized_json_integer_does_not_abort_the_batch_pass() -> None:
-    """`float(10**400)` raises OverflowError; the end-energy block caught only
-    TypeError/ValueError, so one oversized stored option aborted every suggestion."""
-    from custom_components.ha_washdata.const import (
-        CONF_END_ENERGY_THRESHOLD,
-        CONF_STOP_THRESHOLD_W,
-    )
-
-    cycles = [_cycle(i) for i in range(12)]
-    opts = {CONF_STOP_THRESHOLD_W: 2.0, CONF_OFF_DELAY: 10**400, CONF_END_ENERGY_THRESHOLD: 0.01}
-    out = _engine(cycles, options=opts).run_batch_simulation(cycles)
-    assert CONF_END_ENERGY_THRESHOLD not in out  # no usable off delay, no floor
-    # An unusable stored Stop Threshold runs at the detector's default, so the
-    # end-energy floor is judged against that (the pass completes, and 0.01 Wh is
-    # below what the default stop over 600 s implies).
-    opts = {CONF_STOP_THRESHOLD_W: 10**400, CONF_OFF_DELAY: 600, CONF_END_ENERGY_THRESHOLD: 0.01}
-    out = _engine(cycles, options=opts).run_batch_simulation(cycles)
-    assert out[CONF_END_ENERGY_THRESHOLD]["corrective"] is True
-
-
-def test_a_non_finite_stop_or_off_delay_does_not_abort_the_batch_pass() -> None:
-    """float("Infinity") passes the > 0 check and math.ceil(inf) then raised
-    OverflowError outside the try, losing every batch suggestion for the device."""
-    from custom_components.ha_washdata.const import (
-        CONF_END_ENERGY_THRESHOLD,
-        CONF_STOP_THRESHOLD_W,
-    )
-
-    cycles = [_cycle(i) for i in range(12)]
-    for key in (CONF_STOP_THRESHOLD_W, CONF_OFF_DELAY):
-        opts = {CONF_STOP_THRESHOLD_W: 2.0, CONF_OFF_DELAY: 600, CONF_END_ENERGY_THRESHOLD: 0.01}
-        opts[key] = "Infinity"
-        out = _engine(cycles, options=opts).run_batch_simulation(cycles)
-        assert CONF_END_ENERGY_THRESHOLD not in out
+    assert kwargs["options"][CONF_WATCHDOG_INTERVAL] == 900
+    assert kwargs["options"][CONF_NO_UPDATE_ACTIVE_TIMEOUT] == 600
 
 
 def test_an_oversized_stored_duration_does_not_abort_detection_suggestions() -> None:
     # The isinstance guard accepted 10**400 and float() of it raised OverflowError
-    # inside the comprehension, losing min_power and completion_min_seconds.
+    # inside the comprehension, losing completion_min_seconds.
     cycles = [_cycle(i) for i in range(12)]
     cycles[3]["duration"] = 10**400
     _engine(cycles).generate_detection_suggestions()
-
-
-def test_an_unset_stop_threshold_sets_the_end_energy_floor_at_what_the_detector_runs() -> None:
-    """A fresh entry has no Stop Threshold (#450): the detector ends cycles at
-    0.6 x min_power (1.2 W here), so the floor over 600 s is 0.20 Wh. Reading
-    min_power itself (2 W -> 0.34 Wh) raised a 'corrective' change to 0.25 Wh,
-    a value that already works."""
-    from custom_components.ha_washdata.const import CONF_END_ENERGY_THRESHOLD, CONF_MIN_POWER
-
-    cycles = [_cycle(i) for i in range(12)]
-    opts = {CONF_MIN_POWER: 2.0, CONF_OFF_DELAY: 600, CONF_END_ENERGY_THRESHOLD: 0.25}
-    out = _engine(cycles, options=opts).run_batch_simulation(cycles)
-    assert CONF_END_ENERGY_THRESHOLD not in out
-
-
-def test_min_power_is_not_suggested_across_a_milliwatt_sensor_s_raw_line() -> None:
-    """PR #529 review: a milliwatt sensor with Min Power 1500 is read raw (start
-    1500, stop 900 in its own unit). Min Power 10 would read it in watts while the
-    thresholds stay put, so no cycle could start; a watt sensor keeps it."""
-    from custom_components.ha_washdata.const import (  # noqa: PLC0415
-        CONF_MIN_POWER,
-        CONF_POWER_SENSOR,
-        CONF_START_THRESHOLD_W,
-        CONF_STOP_THRESHOLD_W,
-    )
-
-    opts = {CONF_MIN_POWER: 1500.0, CONF_START_THRESHOLD_W: 1500.0, CONF_STOP_THRESHOLD_W: 900.0,
-            CONF_POWER_SENSOR: "sensor.plug"}
-    cycles = [_cycle(i) for i in range(30)]
-    for unit, offered in (("mW", False), ("W", True)):
-        eng = _engine(cycles, options=opts)
-        state = MagicMock()
-        state.state, state.attributes = "1200", {"unit_of_measurement": unit}
-        eng.hass.states.get.return_value = state
-        out = eng.for_job(opts).generate_detection_suggestions()
-        assert (CONF_MIN_POWER in out) is offered, unit
-    # Not loaded yet: the unit could be mW, so no change across the line either.
-    eng = _engine(cycles, options=opts)
-    eng.hass.states.get.return_value = None
-    assert CONF_MIN_POWER not in eng.for_job(opts).generate_detection_suggestions()
 
 
 def test_a_capped_completion_minimum_says_so() -> None:

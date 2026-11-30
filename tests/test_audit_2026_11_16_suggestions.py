@@ -18,11 +18,10 @@
 
 * a stored suggestion outlived the condition that produced it (a pre-#527 pair one
   Apply-all away);
-* a muted threshold made reconcile store a hidden cascade, so Apply all was
-  refused every time;
 * reconcile pulled a corrective standby-floor stop back under the standby;
-* the end-gate values each pass proposed were judged one at a time, and Apply all
-  wrote them together: dishwashers split in their drying phase;
+* the end-gate split model a correction is judged by (register item 720) missed
+  pauses the detector ends in: dishwashers split in their drying phase;
+* Apply all wrote values judged on a store or options that changed meanwhile;
 * the suggestions sensor counted what Settings does not show.
 """
 from __future__ import annotations
@@ -37,20 +36,19 @@ from homeassistant.core import HomeAssistant
 from custom_components.ha_washdata.const import (
     CONF_END_ENERGY_THRESHOLD,
     CONF_MIN_OFF_GAP,
+    CONF_MIN_POWER,
     CONF_OFF_DELAY,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
-    CONF_MIN_POWER,
+    CONF_WATCHDOG_INTERVAL,
     DOMAIN,
 )
-from custom_components.ha_washdata.learning import (
-    OWNER_BATCH,
-    OWNER_STANDBY_FLOOR,
-    LearningManager,
-)
+from custom_components.ha_washdata.learning import LearningManager
 from custom_components.ha_washdata.suggestion_engine import (
-    OWNER_MODEL,
     OWNER_OPERATIONAL,
+    OWNER_STANDBY_FLOOR,
+    OWNER_START_THRESHOLD,
+    CorrectionVerdict,
     SuggestionEngine,
     end_gate_split_modes,
     end_gate_would_split,
@@ -120,22 +118,23 @@ def _sug(value: float, **extra: Any) -> dict[str, Any]:
 
 
 def test_a_pass_withdraws_what_it_no_longer_proposes(mock_hass: Any) -> None:
-    """The #527 shape: the batch stored a pair, then withholds it."""
+    """The #527 shape: a pass stored a pair, then withholds it."""
     store = _Store()
     lm = _learning(mock_hass, store, {CONF_START_THRESHOLD_W: 81.0, CONF_STOP_THRESHOLD_W: 54.0})
     lm._apply_suggestions_and_notify(
-        {CONF_START_THRESHOLD_W: _sug(454.4), CONF_STOP_THRESHOLD_W: _sug(303.0)}, owner=OWNER_BATCH
+        {CONF_START_THRESHOLD_W: _sug(454.4), CONF_STOP_THRESHOLD_W: _sug(303.0)},
+        owner=OWNER_STANDBY_FLOOR,
     )
-    assert store.suggestions[CONF_START_THRESHOLD_W]["owner"] == OWNER_BATCH
-    lm._apply_suggestions_and_notify({}, owner=OWNER_BATCH)
+    assert store.suggestions[CONF_START_THRESHOLD_W]["owner"] == OWNER_STANDBY_FLOOR
+    lm._apply_suggestions_and_notify({}, owner=OWNER_STANDBY_FLOOR)
     assert store.suggestions == {}
 
 
 def test_another_pass_does_not_withdraw_it(mock_hass: Any) -> None:
     store = _Store()
     lm = _learning(mock_hass, store, {CONF_START_THRESHOLD_W: 5.0, CONF_STOP_THRESHOLD_W: 1.0})
-    lm._apply_suggestions_and_notify({CONF_STOP_THRESHOLD_W: _sug(2.0)}, owner=OWNER_BATCH)
-    lm._apply_suggestions_and_notify({}, owner=OWNER_STANDBY_FLOOR)
+    lm._apply_suggestions_and_notify({CONF_STOP_THRESHOLD_W: _sug(2.0)}, owner=OWNER_STANDBY_FLOOR)
+    lm._apply_suggestions_and_notify({}, owner=OWNER_START_THRESHOLD)
     assert CONF_STOP_THRESHOLD_W in store.suggestions
 
 
@@ -156,21 +155,8 @@ async def test_the_refresh_drops_entries_no_pass_owns(mock_hass: Any) -> None:
 # --------------------------------------------------------------------- reconcile
 
 
-def test_a_muted_side_is_never_stored_and_an_inverting_pair_is_withdrawn(mock_hass: Any) -> None:
-    """Stop muted at 3.5 W, the batch proposes start 3.05 W: reconcile used to
-    store a hidden stop 2.4 W and Apply all refused the whole set."""
-    store = _Store(locked=[CONF_STOP_THRESHOLD_W])
-    lm = _learning(mock_hass, store, {CONF_START_THRESHOLD_W: 6.0, CONF_STOP_THRESHOLD_W: 3.5})
-    lm._apply_suggestions_and_notify(
-        {CONF_START_THRESHOLD_W: _sug(3.05), CONF_OFF_DELAY: _sug(240)}, owner=OWNER_BATCH
-    )
-    assert CONF_STOP_THRESHOLD_W not in store.suggestions
-    assert CONF_START_THRESHOLD_W not in store.suggestions  # would invert the muted stop
-    assert store.suggestions[CONF_OFF_DELAY]["value"] == 240  # the rest stays applicable
-
-
 def test_a_corrective_stop_is_not_pulled_back_under_the_standby() -> None:
-    """A stored batch start 3.36 under a corrective floor stop 4.25: the start yields."""
+    """A stored start 3.36 under a corrective floor stop 4.25: the start yields."""
     out, _changed = reconcile_suggestions(
         {
             CONF_START_THRESHOLD_W: _sug(3.36),
@@ -189,35 +175,6 @@ def test_the_corrective_mark_is_stored(mock_hass: Any) -> None:
         {CONF_STOP_THRESHOLD_W: _sug(4.25, corrective=True)}, owner=OWNER_STANDBY_FLOOR
     )
     assert store.suggestions[CONF_STOP_THRESHOLD_W]["corrective"] is True
-
-
-def test_reconcile_never_moves_min_power_under_its_floor() -> None:
-    """PR #529: a 0.8 W stop cascaded Min Power 1 -> 0.6, and under 1 a kW sensor's
-    readings are read raw (``power_unit_scale``), so no cycle would start."""
-    current = {CONF_MIN_POWER: 1.0, CONF_START_THRESHOLD_W: 5.0, CONF_STOP_THRESHOLD_W: 2.0}
-    out, _ = reconcile_suggestions({CONF_STOP_THRESHOLD_W: _sug(0.8)}, current)
-    assert out[CONF_MIN_POWER]["value"] == 0.6  # a W sensor: unchanged
-    out, _ = reconcile_suggestions(
-        {CONF_STOP_THRESHOLD_W: _sug(0.8)}, current, min_power_floor=1.0
-    )
-    assert CONF_MIN_POWER not in out
-    assert out[CONF_STOP_THRESHOLD_W]["value"] == 0.8
-
-
-async def test_the_floor_follows_the_sensor_s_unit(hass: Any) -> None:
-    engine = SuggestionEngine(hass, "e", _Store())
-    hass.states.async_set("sensor.kw", "0.002", {"unit_of_measurement": "kW"})
-    hass.states.async_set("sensor.w", "2", {"unit_of_measurement": "W"})
-    floor = engine._min_power_floor  # noqa: SLF001
-    assert floor({CONF_MIN_POWER: 1.0, "power_sensor": "sensor.kw"}) == 1.0
-    assert floor({CONF_MIN_POWER: 1.0, "power_sensor": "sensor.w"}) == 0.0
-    assert floor({CONF_MIN_POWER: 0.005, "power_sensor": "sensor.kw"}) == 0.0  # already raw
-    assert floor({CONF_MIN_POWER: 1.0, "power_sensor": "sensor.missing"}) == 1.0
-    # Unavailable without a unit (PR #529 review): it may come back as kW.
-    hass.states.async_set("sensor.gone", "unavailable", {})
-    assert floor({CONF_MIN_POWER: 1.0, "power_sensor": "sensor.gone"}) == 1.0
-    hass.states.async_set("sensor.gone_w", "unavailable", {"unit_of_measurement": "W"})
-    assert floor({CONF_MIN_POWER: 1.0, "power_sensor": "sensor.gone_w"}) == 0.0
 
 
 # --------------------------------------------------------------------- the end gate
@@ -243,34 +200,6 @@ def test_the_drying_pause_is_bridged_only_by_the_settings_in_force() -> None:
     assert end_gate_would_split(pts, 1.5, 180, 2000, 0.05)  # off_delay alone
 
 
-def test_the_guard_withholds_end_gate_values_that_split_own_cycles() -> None:
-    """Drying at 1.1 W: end_energy 0.75 Wh lets an 1800 s window (0.55 Wh) pass.
-
-    Under 0.75 x the stop, so the flat-standby bypass waits the loose 2 h and the
-    settings in force hold it (at 1.2 W it would close it after 2000 s)."""
-    store = _Store([_drying_cycle(i, drying_w=1.1) for i in range(6)])
-    engine = SuggestionEngine(MagicMock(), "e", store, device_type="dishwasher")
-    options = {
-        CONF_STOP_THRESHOLD_W: 1.5, CONF_START_THRESHOLD_W: 3.0, CONF_OFF_DELAY: 1800,
-        CONF_MIN_OFF_GAP: 2000, CONF_END_ENERGY_THRESHOLD: 0.05,
-    }
-    engine._entry_options = lambda: dict(options)
-    drop = (CONF_END_ENERGY_THRESHOLD, CONF_MIN_OFF_GAP)
-    out = engine._guard_end_gate(
-        {CONF_END_ENERGY_THRESHOLD: _sug(0.75), CONF_MIN_OFF_GAP: _sug(210)}, options,
-        drop_order=drop, owner=OWNER_BATCH,
-    )
-    assert set(out) == {CONF_MIN_OFF_GAP}  # the end_energy raise was the split
-    # A pending 180 s off_delay from another pass (harmless alone: 0.055 Wh over
-    # its window) is applied with them, and still only end_energy goes.
-    store.suggestions[CONF_OFF_DELAY] = _sug(180)
-    out = engine._guard_end_gate(
-        {CONF_END_ENERGY_THRESHOLD: _sug(0.75), CONF_MIN_OFF_GAP: _sug(210)}, options,
-        drop_order=drop, owner=OWNER_BATCH,
-    )
-    assert set(out) == {CONF_MIN_OFF_GAP}
-
-
 def _paused_cycle(i: int, pause_w: float = 1.5) -> dict[str, Any]:
     """800 W for an hour with one 1000 s pause (1.5 W by default)."""
     pts = [[float(t), pause_w if 1200 <= t < 2200 else 800.0] for t in range(0, 3600, 10)]
@@ -291,189 +220,51 @@ def _stepped_pause_cycle(i: int) -> dict[str, Any]:
     return cycle
 
 
-def test_a_dropped_key_is_judged_with_another_pass_s_pending_value() -> None:
+def test_a_higher_stop_lengthens_the_pause_a_gap_must_bridge() -> None:
     """PR #529: a 2 W stop stretches the quiet from 500 s to the whole 1000 s pause,
-    which a 1200 s gap bridges and a 900 s one does not. The batch proposed the
-    stop and 900 s; dropping its own min_off_gap kept the stop, and the model
-    pass's pending 900 s was applied with it. (A matched run waits only the 180 s
-    off delay, item 713, so it ends in this pause under either stop: only the
-    unmatched gap decides here.)"""
+    which a 1200 s gap bridges and a 900 s one does not. (A matched run waits only
+    the 180 s off delay, item 713, so it ends in this pause under either stop.)"""
     pts = [(float(t), float(p)) for t, p in _stepped_pause_cycle(0)["power_data"]]
     assert not end_gate_would_split(pts, 1.0, 180, 900, 0.1)  # the gap alone
     assert not end_gate_would_split(pts, 2.0, 180, 1200, 0.1)  # the stop alone
     assert end_gate_would_split(pts, 2.0, 180, 900, 0.1)  # both
     assert end_gate_split_modes(pts, 1.0, 180, 1200, 0.1) == (False, True)  # in force
-    store = _Store([_stepped_pause_cycle(i) for i in range(6)])
-    engine = SuggestionEngine(MagicMock(), "e", store, device_type="washing_machine")
-    options = {
-        CONF_STOP_THRESHOLD_W: 1.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 180,
-        CONF_MIN_OFF_GAP: 1200, CONF_END_ENERGY_THRESHOLD: 0.1,
-    }
-    engine._entry_options = lambda: dict(options)
-    drop = (CONF_END_ENERGY_THRESHOLD, CONF_MIN_OFF_GAP, CONF_STOP_THRESHOLD_W)
-
-    def batch() -> dict[str, Any]:
-        return {
-            CONF_STOP_THRESHOLD_W: _sug(2.0), CONF_START_THRESHOLD_W: _sug(2.6),
-            CONF_MIN_OFF_GAP: _sug(900),
-        }
-
-    store.suggestions[CONF_MIN_OFF_GAP] = _sug(900, owner=OWNER_MODEL)
-    out = engine._guard_end_gate(batch(), options, drop_order=drop, owner=OWNER_BATCH)
-    assert out == {}  # the stop goes too: the 900 s gap is written either way
-    # The pass's own pending entry is withdrawn with the key, so it does not count.
-    store.suggestions[CONF_MIN_OFF_GAP] = _sug(900, owner=OWNER_BATCH)
-    out = engine._guard_end_gate(batch(), options, drop_order=drop, owner=OWNER_BATCH)
-    assert set(out) == {CONF_STOP_THRESHOLD_W, CONF_START_THRESHOLD_W}
-
-
-_JOINT_OPTIONS = {
-    CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 180,
-    CONF_MIN_OFF_GAP: 210, CONF_END_ENERGY_THRESHOLD: 0.05,
-}
-
-
-def _joint_setup(mock_hass: Any) -> tuple[_Store, LearningManager]:
-    """A 1000 s pause at 2 W under a 3 W stop: 0.1 Wh per 180 s window, so an
-    end-energy raise to 0.15 Wh is safe only while an 1800 s off delay waits it out."""
-    pts = [(float(t), float(p)) for t, p in _paused_cycle(0, pause_w=2.0)["power_data"]]
-    assert not end_gate_would_split(pts, 3.0, 180, 210, 0.05)  # in force
-    assert not end_gate_would_split(pts, 3.0, 1800, 1800, 0.15)  # the pending pair
-    assert end_gate_would_split(pts, 3.0, 180, 210, 0.15)  # the raise alone
-    store = _Store([_paused_cycle(i, pause_w=2.0) for i in range(6)])
-    lm = _learning(mock_hass, store, _JOINT_OPTIONS)
-
-    async def _executor(fn, *args):
-        return fn(*args)
-
-    lm.hass.async_add_executor_job = _executor
-    store.suggestions = {
-        CONF_OFF_DELAY: _sug(1800, owner=OWNER_OPERATIONAL),
-        CONF_MIN_OFF_GAP: _sug(1800, cascade=True),
-        CONF_END_ENERGY_THRESHOLD: _sug(0.15, owner=OWNER_BATCH),
-    }
-    return store, lm
-
-
-async def test_the_stored_set_is_judged_after_the_gates_and_reconcile(mock_hass: Any) -> None:
-    """PR #529: a pass proposing the 180 s in force passes its guard (the pending
-    cascade still waits 1800 s), the equality gate deletes the pending off delay,
-    reconcile drops its cascade, and the raise was left to be applied alone."""
-    store, lm = _joint_setup(mock_hass)
-    await lm._run_pass(  # noqa: SLF001
-        lambda: {CONF_OFF_DELAY: _sug(180)}, OWNER_OPERATIONAL, lm._config_generation  # noqa: SLF001
-    )
-    assert CONF_OFF_DELAY not in store.suggestions
-    assert CONF_END_ENERGY_THRESHOLD not in store.suggestions
-
-
-async def test_a_mute_rejudges_what_is_left(mock_hass: Any) -> None:
-    store, lm = _joint_setup(mock_hass)
-    await lm.async_check_joint_end_gate()
-    assert set(store.suggestions) == {CONF_OFF_DELAY, CONF_MIN_OFF_GAP, CONF_END_ENERGY_THRESHOLD}
-    store.locked.append(CONF_OFF_DELAY)
-    store.delete_suggestion(CONF_OFF_DELAY)  # what set_suggestion_locked does
-    await lm.async_check_joint_end_gate()
-    assert CONF_END_ENERGY_THRESHOLD not in store.suggestions
-
-
-async def test_a_mute_rejudges_the_rest_on_a_real_boot(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
-) -> None:
-    """The mute handler's check runs as a tracked task on a real manager."""
-    entry = await setup_washdata_entry(options=_JOINT_OPTIONS)
-    manager = hass.data[DOMAIN][entry.entry_id]
-    store = manager.profile_store
-    store._data["past_cycles"] = [_paused_cycle(i, pause_w=2.0) for i in range(6)]  # noqa: SLF001
-    store.set_suggestion(CONF_OFF_DELAY, 1800, reason="r", flags={"owner": OWNER_OPERATIONAL})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.15, reason="r", flags={"owner": OWNER_BATCH})
-    client = await hass_ws_client(hass)
-    await client.send_json_auto_id({
-        "type": f"{DOMAIN}/set_suggestion_lock", "entry_id": entry.entry_id,
-        "key": CONF_OFF_DELAY, "locked": True,
-    })
-    assert (await client.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert CONF_OFF_DELAY not in store.get_suggestions()
-    assert CONF_END_ENERGY_THRESHOLD not in store.get_suggestions()
-
-
-async def test_apply_all_during_a_pass_s_joint_check_writes_no_unsafe_set(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
-) -> None:
-    """The pass has stored its values and its joint check is still running (held
-    here) when Apply all arrives: Apply judges what it writes itself."""
-    import threading  # noqa: PLC0415
-
-    entry = await setup_washdata_entry(options=_JOINT_OPTIONS)
-    manager = hass.data[DOMAIN][entry.entry_id]
-    store, lm = manager.profile_store, manager.learning_manager
-    store._data["past_cycles"] = [_paused_cycle(i, pause_w=2.0) for i in range(6)]  # noqa: SLF001
-    store.set_suggestion(CONF_OFF_DELAY, 1800, reason="r", flags={"owner": OWNER_OPERATIONAL})
-    store.set_suggestion(CONF_MIN_OFF_GAP, 1800, reason="r", flags={"cascade": True})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.15, reason="r", flags={"owner": OWNER_BATCH})
-    real = SuggestionEngine.joint_end_gate_drops
-    entered, release, calls = threading.Event(), threading.Event(), []
-
-    def held_first(self: Any, stored: dict[str, Any], **kwargs: Any) -> list[str]:
-        calls.append(sorted(stored))
-        if len(calls) == 1:  # the pass's check
-            entered.set()
-            release.wait(10)
-        return real(self, stored, **kwargs)
-
-    monkeypatch.setattr(SuggestionEngine, "joint_end_gate_drops", held_first)
-    task = hass.async_create_task(lm._run_pass(  # noqa: SLF001
-        lambda: {CONF_OFF_DELAY: _sug(180)}, OWNER_OPERATIONAL, lm._config_generation  # noqa: SLF001
-    ))
-    assert await hass.async_add_executor_job(entered.wait, 10)
-    assert set(store.get_suggestions()) == {CONF_END_ENERGY_THRESHOLD}  # the window
-    client = await hass_ws_client(hass)
-    await client.send_json_auto_id({
-        "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-        "keys": [CONF_END_ENERGY_THRESHOLD],
-    })
-    res = await client.receive_json()
-    release.set()
-    await task
-    assert res["success"] and res["result"]["applied"] == []
-    assert entry.options[CONF_END_ENERGY_THRESHOLD] == 0.05
-    assert CONF_END_ENERGY_THRESHOLD not in store.get_suggestions()
 
 
 async def test_apply_judges_a_selected_cascade_as_written(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
+    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
 ) -> None:
-    """PR #529: the cascade flag left a selected Min Off Gap out of the apply-time
-    check, so it was written unjudged. Here the 1000 s pause at 1 W ends a matched
-    run after the 60 s off delay already (item 713), and only the 1800 s gap in force
-    holds it for an unmatched one: a selected 600 s cascade is judged as written and
-    withdrawn, the End Energy raise beside it is applied."""
-    pts = [(float(t), float(p)) for t, p in _paused_cycle(0, pause_w=1.0)["power_data"]]
-    assert end_gate_split_modes(pts, 3.0, 60, 1800, 0.05) == (False, True)  # in force
-    assert end_gate_split_modes(pts, 3.0, 60, 1800, 0.06) == (False, True)  # the raise
-    assert end_gate_would_split(pts, 3.0, 60, 600, 0.06)  # with the gap
+    """PR #529: the cascade flag left a selected cascade out of the apply-time check,
+    so it was written unjudged. A standby-floor Stop (#458) whose pass now derives a
+    7.5 W Start: the stored 9 W Start cascade, selected alone, is judged as written
+    and withdrawn; the timing value beside it is applied."""
     entry = await setup_washdata_entry(options={
-        CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 60,
-        CONF_MIN_OFF_GAP: 1800, CONF_END_ENERGY_THRESHOLD: 0.05,
+        CONF_START_THRESHOLD_W: 2.3, CONF_STOP_THRESHOLD_W: 1.8, CONF_WATCHDOG_INTERVAL: 30,
     })
     store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store._data["past_cycles"] = [_paused_cycle(i, pause_w=1.0) for i in range(6)]  # noqa: SLF001
-    store.set_suggestion(CONF_MIN_OFF_GAP, 600, reason="r", flags={"cascade": True})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.06, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(
+        CONF_STOP_THRESHOLD_W, 6.0, reason="r",
+        flags={"owner": OWNER_STANDBY_FLOOR, "corrective": True},
+    )
+    store.set_suggestion(CONF_START_THRESHOLD_W, 9.0, reason="r", flags={"cascade": True})
+    store.set_suggestion(CONF_WATCHDOG_INTERVAL, 60, reason="r", flags={"owner": OWNER_OPERATIONAL})
+    monkeypatch.setattr(
+        SuggestionEngine, "generate_standby_floor_suggestions",
+        lambda self: {CONF_STOP_THRESHOLD_W: _sug(6.0, corrective=True)},
+    )
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({
         "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-        "keys": [CONF_MIN_OFF_GAP, CONF_END_ENERGY_THRESHOLD],
+        "keys": [CONF_START_THRESHOLD_W, CONF_WATCHDOG_INTERVAL],
     })
     res = await client.receive_json()
-    assert sorted(res["result"]["applied"]) == [CONF_END_ENERGY_THRESHOLD]
-    assert entry.options[CONF_MIN_OFF_GAP] == 1800
+    assert sorted(res["result"]["applied"]) == [CONF_WATCHDOG_INTERVAL]
+    assert entry.options[CONF_START_THRESHOLD_W] == 2.3
     await hass.async_block_till_done()
 
 
 async def test_apply_rechecks_the_pair_against_a_save_it_waited_for(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
+    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
 ) -> None:
     """PR #529: the pair was checked on options read before the lock, so a save of
     start 6 W landing while Apply waited let it write stop 8 W above it."""
@@ -483,7 +274,15 @@ async def test_apply_rechecks_the_pair_against_a_save_it_waited_for(
         CONF_START_THRESHOLD_W: 10.0, CONF_STOP_THRESHOLD_W: 5.0,
     })
     store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_STOP_THRESHOLD_W, 8.0, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(
+        CONF_STOP_THRESHOLD_W, 8.0, reason="r",
+        flags={"owner": OWNER_STANDBY_FLOOR, "corrective": True},
+    )
+    # Its #458 pass still proposes it when Apply runs it again (register item 720).
+    monkeypatch.setattr(
+        SuggestionEngine, "generate_standby_floor_suggestions",
+        lambda self: {CONF_STOP_THRESHOLD_W: _sug(8.0, corrective=True)},
+    )
     client = await hass_ws_client(hass)
     lock = ws_api._entry_options_lock(hass, entry.entry_id)  # noqa: SLF001
     await lock.acquire()
@@ -503,28 +302,6 @@ async def test_apply_rechecks_the_pair_against_a_save_it_waited_for(
     await hass.async_block_till_done()
 
 
-def test_the_bridge_is_measured_at_the_stop_threshold() -> None:
-    """The 20 W pump-out resumes the drying run at a 1.5 W stop; at 2% of the
-    2 kW peak (40 W) it never did, and the 90 min pause went unmeasured. With the
-    180 s default off_delay the energy gate passes 0.8 W (0.04 Wh <= 0.05 Wh), so
-    all of it needs bridging."""
-    store = _Store([_drying_cycle(i) for i in range(6)])
-    engine = SuggestionEngine(MagicMock(), "e", store, device_type="dishwasher")
-    engine._entry_options = lambda: {CONF_OFF_DELAY: 180, CONF_END_ENERGY_THRESHOLD: 0.05}
-    longest, _spans, _traced = engine._measured_bridge_requirement(store.cycles, 1.5)
-    assert longest >= 5400 - 60
-
-
-def test_a_pause_the_energy_gate_holds_needs_no_bridge() -> None:
-    """Over an 1800 s window the same drying is 0.4 Wh: the gate holds it, so
-    min_off_gap is not raised to cover it (it was: 3600 s, a Rinse ended 23 min
-    late)."""
-    store = _Store([_drying_cycle(i) for i in range(6)])
-    engine = SuggestionEngine(MagicMock(), "e", store, device_type="dishwasher")
-    engine._entry_options = lambda: {CONF_OFF_DELAY: 1800, CONF_END_ENERGY_THRESHOLD: 0.05}
-    assert engine._measured_bridge_requirement(store.cycles, 1.5) is None
-
-
 # --------------------------------------------------------------------- the sensor
 
 
@@ -533,10 +310,13 @@ async def test_the_sensor_counts_what_settings_shows(
 ) -> None:
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_OFF_DELAY: 300})
+    entry = await setup_washdata_entry(options={CONF_WATCHDOG_INTERVAL: 60})
     manager = hass.data[DOMAIN][entry.entry_id]
     store = manager.profile_store
-    store.set_suggestion(CONF_OFF_DELAY, 300, reason="already applied by hand")
+    store.set_suggestion(
+        CONF_WATCHDOG_INTERVAL, 60, reason="already applied by hand",
+        flags={"owner": OWNER_OPERATIONAL},
+    )
     store.set_suggestion("auto_label_confidence", 0.9, reason="retired key")
     manager.notify_update()
     await hass.async_block_till_done()
@@ -581,17 +361,18 @@ async def test_a_pass_from_replaced_options_applies_nothing(mock_hass: Any) -> N
     lm = _learning(mock_hass, store, {CONF_START_THRESHOLD_W: 81.0, CONF_STOP_THRESHOLD_W: 54.0})
     gen = lm._config_generation  # noqa: SLF001
     lm._config_generation += 1  # noqa: SLF001  - what a refresh does first
-    lm._apply_if_current(gen, {CONF_START_THRESHOLD_W: _sug(454.4)}, OWNER_BATCH)  # noqa: SLF001
+    lm._apply_if_current(gen, {CONF_START_THRESHOLD_W: _sug(454.4)}, OWNER_STANDBY_FLOOR)  # noqa: SLF001
     assert store.suggestions == {}
-    lm._apply_if_current(lm._config_generation, {CONF_START_THRESHOLD_W: _sug(454.4)}, OWNER_BATCH)  # noqa: SLF001
+    lm._apply_if_current(  # noqa: SLF001
+        lm._config_generation, {CONF_START_THRESHOLD_W: _sug(454.4)}, OWNER_STANDBY_FLOOR  # noqa: SLF001
+    )
     assert CONF_START_THRESHOLD_W in store.suggestions
 
 
 async def test_passes_run_one_at_a_time(mock_hass: Any) -> None:
-    """PR #529 review: a cycle end spawns several passes, and each end-gate guard
-    checks against what the others have pending. Run side by side, the second
-    read the pending set from before the first stored, so values each safe alone
-    were stored together. Now the second scans after the first has stored."""
+    """PR #529 review: a cycle end spawns several passes. Run side by side, the
+    second read the pending set from before the first stored. Now the second scans
+    after the first has stored."""
     import asyncio  # noqa: PLC0415
 
     async def _executor(fn, *args):
@@ -614,38 +395,42 @@ async def test_passes_run_one_at_a_time(mock_hass: Any) -> None:
 
     gen = lm._config_generation  # noqa: SLF001
     await asyncio.gather(
-        lm._async_scan_and_apply(first, "first", OWNER_BATCH, gen),  # noqa: SLF001
-        lm._async_scan_and_apply(second, "second", OWNER_STANDBY_FLOOR, gen),  # noqa: SLF001
+        lm._async_scan_and_apply(first, "first", OWNER_STANDBY_FLOOR, gen),  # noqa: SLF001
+        lm._async_scan_and_apply(second, "second", OWNER_START_THRESHOLD, gen),  # noqa: SLF001
     )
     assert seen == [{CONF_START_THRESHOLD_W}]
 
 
-async def test_a_failed_joint_check_aborts_apply_all(
+async def test_a_failed_correction_check_aborts_apply_all(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """PR #529 review: the joint end-gate check swallowed its own failure as "nothing
-    to withdraw", so Apply all wrote a set nobody judged. Apply now writes nothing."""
+    """PR #529 review: the end-gate check swallowed its own failure as "nothing to
+    withdraw", so Apply all wrote a set nobody judged. A correction whose pass
+    fails when Apply runs it again (register item 720) writes nothing."""
     from unittest.mock import patch  # noqa: PLC0415
 
     entry = await setup_washdata_entry(options={
-        CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 60,
-        CONF_MIN_OFF_GAP: 60, CONF_END_ENERGY_THRESHOLD: 0.01,
+        CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0,
     })
     manager = hass.data[DOMAIN][entry.entry_id]
     store = manager.profile_store
-    store._data["past_cycles"] = [_paused_cycle(i, pause_w=1.0) for i in range(6)]  # noqa: SLF001
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 1.0, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(
+        CONF_STOP_THRESHOLD_W, 4.0, reason="r",
+        flags={"owner": OWNER_STANDBY_FLOOR, "corrective": True},
+    )
     engine_cls = type(manager.learning_manager.suggestion_engine)
     client = await hass_ws_client(hass)
-    with patch.object(engine_cls, "_end_gate_splits", side_effect=RuntimeError("boom")):
+    with patch.object(
+        engine_cls, "generate_standby_floor_suggestions", side_effect=RuntimeError("boom")
+    ):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_STOP_THRESHOLD_W],
         })
         res = await client.receive_json()
     assert res["success"] is False and res["error"]["code"] == "end_gate_check_failed"
     await hass.async_block_till_done()
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_STOP_THRESHOLD_W] == 3.0
 
 
 async def test_a_mute_that_lands_while_apply_waits_is_respected(
@@ -655,26 +440,26 @@ async def test_a_mute_that_lands_while_apply_waits_is_respected(
     options lock, so a mute completed meanwhile was still written."""
     from custom_components.ha_washdata import ws_api  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01})
+    entry = await setup_washdata_entry(options={CONF_WATCHDOG_INTERVAL: 30})
     store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_WATCHDOG_INTERVAL, 60, reason="r", flags={"owner": OWNER_OPERATIONAL})
     client = await hass_ws_client(hass)
     lock = ws_api._entry_options_lock(hass, entry.entry_id)  # noqa: SLF001
     await lock.acquire()  # a settings save in progress
     try:
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_WATCHDOG_INTERVAL],
         })
         for _ in range(5):
             await asyncio.sleep(0)
-        await store.set_suggestion_locked(CONF_END_ENERGY_THRESHOLD, True)  # muted meanwhile
+        await store.set_suggestion_locked(CONF_WATCHDOG_INTERVAL, True)  # muted meanwhile
     finally:
         lock.release()
     res = await client.receive_json()
     assert res["success"] and res["result"]["applied"] == []
     await hass.async_block_till_done()
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_WATCHDOG_INTERVAL] == 30
 
 
 async def test_cadence_rows_belong_to_their_sensor_and_go_with_a_wipe(
@@ -708,18 +493,6 @@ async def test_cadence_rows_belong_to_their_sensor_and_go_with_a_wipe(
     assert lm._config_generation > gen and lm._operational_pass_due is False  # noqa: SLF001
 
 
-async def test_a_joint_verdict_on_a_set_that_changed_withdraws_nothing(mock_hass: Any) -> None:
-    """PR #529 review: the verdict was taken with off_delay 180 s pending; once that
-    is 1800 s the energy raise may be safe, so it must not be withdrawn."""
-    store = _Store()
-    lm = _learning(mock_hass, store, {})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.4, reason="r", flags={"owner": OWNER_BATCH})
-    store.set_suggestion(CONF_OFF_DELAY, 1800, reason="r", flags={"owner": OWNER_OPERATIONAL})
-    judged = {CONF_END_ENERGY_THRESHOLD: {"value": 0.4}, CONF_OFF_DELAY: {"value": 180}}
-    lm._withdraw_joint_drops(judged, [CONF_END_ENERGY_THRESHOLD])  # noqa: SLF001
-    assert CONF_END_ENERGY_THRESHOLD in store.get_suggestions()
-
-
 def test_a_failed_pause_scan_raises_in_strict_mode_only() -> None:
     """PR #529 review: a scan failure read as "no pause", so Apply all's strict
     check could still pass an unverified set. Background passes keep the fallback."""
@@ -739,53 +512,18 @@ def test_a_failed_pause_scan_raises_in_strict_mode_only() -> None:
             se.end_gate_would_split(pts, 6.0, 180, 200, 0.05, strict=True)
 
 
-async def test_min_power_alone_does_not_move_an_unset_stop(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
-) -> None:
-    """PR #529 review: with Stop unset it follows Min Power (#450), so applying a
-    Min Power cascade alone moved Stop past every threshold check."""
-    entry = await setup_washdata_entry(options={CONF_MIN_POWER: 5.0, CONF_START_THRESHOLD_W: 10.0})
-    store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_MIN_POWER, 1.0, reason="r", flags={"cascade": True})
-    client = await hass_ws_client(hass)
-    await client.send_json_auto_id({
-        "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id, "keys": [CONF_MIN_POWER],
-    })
-    res = await client.receive_json()
-    assert res["success"] and res["result"]["applied"] == []
-    await hass.async_block_till_done()
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_MIN_POWER] == 5.0
-
-
-async def test_an_explicit_stop_lets_min_power_apply(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
-) -> None:
-    entry = await setup_washdata_entry(options={
-        CONF_MIN_POWER: 5.0, CONF_START_THRESHOLD_W: 10.0, CONF_STOP_THRESHOLD_W: 6.0,
-    })
-    store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_MIN_POWER, 4.0, reason="r", flags={"owner": OWNER_BATCH})
-    client = await hass_ws_client(hass)
-    await client.send_json_auto_id({
-        "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id, "keys": [CONF_MIN_POWER],
-    })
-    res = await client.receive_json()
-    assert res["success"] and res["result"]["applied"] == [CONF_MIN_POWER]
-    await hass.async_block_till_done()
-
-
 async def test_apply_writes_nothing_after_a_reload_it_waited_through(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """PR #529 review: a reload while Apply awaited its check left it writing to the
-    old manager's store."""
+    """PR #529 review: a reload while Apply awaited its check (a pump's Off Delay is
+    judged at write time) left it writing to the old manager's store."""
     from unittest.mock import MagicMock, patch  # noqa: PLC0415
 
     from custom_components.ha_washdata import ws_api  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(device_type="pump", options={CONF_OFF_DELAY: 60})
     manager = hass.data[DOMAIN][entry.entry_id]
-    manager.profile_store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+    manager.profile_store.set_suggestion(CONF_OFF_DELAY, 300, reason="r", flags={"owner": OWNER_OPERATIONAL})
     real = ws_api._get_manager  # noqa: SLF001
     calls = {"n": 0}
 
@@ -798,11 +536,11 @@ async def test_apply_writes_nothing_after_a_reload_it_waited_through(
     with patch.object(ws_api, "_get_manager", side_effect=reloaded):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_OFF_DELAY],
         })
         res = await client.receive_json()
     assert res["success"] is False and res["error"]["code"] == "entry_reloaded"
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_OFF_DELAY] == 60
 
 
 async def test_the_wipe_retires_cadence_work_before_it_awaits_the_store(
@@ -828,36 +566,6 @@ async def test_the_wipe_retires_cadence_work_before_it_awaits_the_store(
         res = await client.receive_json()
     assert res["success"] is False
     assert seen and seen[0] > gen
-
-
-async def test_a_joint_verdict_from_before_a_restore_withdraws_nothing(mock_hass: Any) -> None:
-    """PR #529 review: Undo Import replaced the history while the joint check ran.
-    The old verdict must not withdraw from the restored set, which is judged again
-    on its own history."""
-    from types import SimpleNamespace  # noqa: PLC0415
-    from unittest.mock import AsyncMock  # noqa: PLC0415
-
-    mock_hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
-    store = _Store()
-    store._data_generation = 0  # noqa: SLF001
-    lm = _learning(mock_hass, store, {})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.4, reason="r", flags={"owner": OWNER_BATCH})
-    calls: list[int] = []
-
-    def _drops(stored: dict[str, Any]) -> list[str]:
-        calls.append(store._data_generation)  # noqa: SLF001
-        if len(calls) == 1:
-            store._data_generation += 1  # noqa: SLF001 - restored meanwhile, same pending value
-            return [CONF_END_ENERGY_THRESHOLD]
-        return []  # the restored history has no pause it splits
-
-    lm.suggestion_engine = SimpleNamespace(
-        for_job=lambda: SimpleNamespace(joint_end_gate_drops=_drops),
-        apply_suggestions=lambda *a, **k: None,
-    )
-    await lm._enforce_joint_end_gate()  # noqa: SLF001
-    assert calls == [0, 1]
-    assert CONF_END_ENERGY_THRESHOLD in store.get_suggestions()
 
 
 async def test_cadence_is_filed_under_the_sensor_that_reported_it(
@@ -901,10 +609,10 @@ async def test_apply_stops_at_a_reload_between_its_writes(
 
     from custom_components.ha_washdata import ws_api  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(device_type="pump", options={CONF_OFF_DELAY: 60})
     manager = hass.data[DOMAIN][entry.entry_id]
     store = manager.profile_store
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_OFF_DELAY, 300, reason="r", flags={"owner": OWNER_OPERATIONAL})
     real_get = ws_api._get_manager  # noqa: SLF001
     state = {"reloaded": False}
 
@@ -913,8 +621,8 @@ async def test_apply_stops_at_a_reload_between_its_writes(
 
     real_clear = store.clear_suggestions
 
-    async def clear(*a: Any) -> None:
-        await real_clear(*a)
+    async def clear(*a: Any, **k: Any) -> None:
+        await real_clear(*a, **k)
         state["reloaded"] = True
 
     cleared = MagicMock(side_effect=clear)
@@ -923,13 +631,13 @@ async def test_apply_stops_at_a_reload_between_its_writes(
             patch.object(store, "clear_suggestions", cleared):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_OFF_DELAY],
         })
         res = await client.receive_json()
     assert res["success"] is False and res["error"]["code"] == "entry_reloaded"
     assert "cleared" in res["error"]["message"]
     assert cleared.called
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_OFF_DELAY] == 60
     assert store.get_settings_changelog() == []
 
 
@@ -949,18 +657,24 @@ async def test_a_stop_row_is_stamped_when_the_apply_wrote_it(
         CONF_MIN_POWER: 2.0, CONF_START_THRESHOLD_W: 10.0, CONF_STOP_THRESHOLD_W: 5.0,
     })
     store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_STOP_THRESHOLD_W, 4.0, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_STOP_THRESHOLD_W, 4.0, reason="r", flags={"owner": OWNER_START_THRESHOLD})
     real_clear = store.clear_suggestions
     ended: list[Any] = []
 
-    async def clear(*a: Any) -> None:
+    async def clear(*a: Any, **k: Any) -> None:
         freezer.tick(timedelta(seconds=5))  # the write takes a while
         ended.append(dt_util.utcnow())  # a cycle ends meanwhile, under 5 W
         freezer.tick(timedelta(seconds=5))
-        await real_clear(*a)
+        await real_clear(*a, **k)
+
+    def still_proposed(_self: Any) -> dict[str, Any]:
+        # Its #527 pass still proposes it when Apply runs it again (item 720).
+        return {CONF_STOP_THRESHOLD_W: _sug(4.0)}
 
     client = await hass_ws_client(hass)
-    with patch.object(store, "clear_suggestions", side_effect=clear):
+    with patch.object(store, "clear_suggestions", side_effect=clear), patch.object(
+        SuggestionEngine, "generate_start_threshold_suggestions", still_proposed
+    ):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
             "keys": [CONF_STOP_THRESHOLD_W],
@@ -988,7 +702,7 @@ async def test_a_pass_from_before_a_restore_applies_nothing(mock_hass: Any) -> N
         return {CONF_START_THRESHOLD_W: _sug(454.4)}
 
     mock_hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
-    assert await lm._run_pass(_scan, OWNER_BATCH, lm._config_generation) is None  # noqa: SLF001
+    assert await lm._run_pass(_scan, OWNER_STANDBY_FLOOR, lm._config_generation) is None  # noqa: SLF001
     assert store.suggestions == {}
 
 
@@ -1037,32 +751,6 @@ def test_the_settled_tail_is_walked_once_per_stored_trace() -> None:
         cycle["power_data"] = pts[:-60]  # trimmed by the user
         se.detect_standby_above_stop([cycle], 2.56)
         assert walked.call_count == 2
-
-
-async def test_a_batch_taken_before_a_restore_is_discarded_and_rerun(mock_hass: Any) -> None:
-    """PR #529 review: the batch takes its cycles at spawn. A restore before the
-    pass first ran passed the store check taken there; and a discarded batch left
-    its count, so the restored history waited five more cycles for one."""
-    from unittest.mock import AsyncMock  # noqa: PLC0415
-
-    store = _Store()
-    store._data_generation = 0  # noqa: SLF001
-    lm = _learning(mock_hass, store, {})
-    mock_hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
-    spawned: list[Any] = []
-    lm._spawn = spawned.append  # noqa: SLF001
-    lm._batch_cycles = lambda: [  # noqa: SLF001 - traced: only those count as new evidence
-        {"status": "completed", "termination_reason": "timeout", "power_data": [[0.0, 1.0]]}
-    ] * 6
-    lm._maybe_run_batch_simulation()  # noqa: SLF001
-    assert lm._last_batch_simulation_count == 6  # noqa: SLF001
-    store._data_generation += 1  # noqa: SLF001 - Undo Import before the task first runs
-    lm.suggestion_engine.for_job = lambda: type("E", (), {
-        "run_batch_simulation": staticmethod(lambda cycles: {CONF_START_THRESHOLD_W: _sug(9.0)}),
-    })()
-    await spawned[0]
-    assert store.suggestions == {}
-    assert lm._last_batch_simulation_count == 0  # noqa: SLF001
 
 
 async def test_a_new_sensor_without_cadence_drops_the_old_one_s_entries(mock_hass: Any) -> None:
@@ -1185,15 +873,15 @@ async def test_apply_writes_nothing_after_a_restore_it_waited_through(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
     """PR #529 review: Undo Import replaced the store while Apply awaited its
-    end-gate check; the manager was the same, so Apply wrote values judged on the
-    replaced cycles and cleared the restored suggestions."""
+    check; the manager was the same, so Apply wrote values judged on the replaced
+    cycles and cleared the restored suggestions."""
     from unittest.mock import patch  # noqa: PLC0415
 
     from custom_components.ha_washdata import ws_api  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(device_type="pump", options={CONF_OFF_DELAY: 60})
     store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_OFF_DELAY, 300, reason="r", flags={"owner": OWNER_OPERATIONAL})
     real = ws_api._drop_unsafe_end_gate_updates  # noqa: SLF001
 
     async def restored_meanwhile(*a: Any) -> bool:
@@ -1205,64 +893,46 @@ async def test_apply_writes_nothing_after_a_restore_it_waited_through(
     with patch.object(ws_api, "_drop_unsafe_end_gate_updates", side_effect=restored_meanwhile):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_OFF_DELAY],
         })
         res = await client.receive_json()
     assert res["success"] is False and res["error"]["code"] == "entry_reloaded"
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
-    assert CONF_END_ENERGY_THRESHOLD in store.get_suggestions()
-
-
-def test_no_min_power_cascade_while_an_unset_start_follows_it() -> None:
-    """PR #529 review: Min Power 2 W, Start unset (runs at 3 W), a corrective Stop of
-    1.51 W: the Min Power cascade to 1.2 W would move the derived Start to 2.2 W."""
-    from custom_components.ha_washdata.const import CONF_MIN_POWER  # noqa: PLC0415
-    from custom_components.ha_washdata.suggestion_engine import reconcile_suggestions  # noqa: PLC0415
-
-    current = {CONF_MIN_POWER: 2.0, CONF_START_THRESHOLD_W: 3.0, CONF_STOP_THRESHOLD_W: 1.2}
-    stop = {CONF_STOP_THRESHOLD_W: {"value": 1.51, "corrective": True}}
-    out, _ = reconcile_suggestions(stop, current, explicit_thresholds=frozenset({CONF_STOP_THRESHOLD_W}))
-    assert CONF_MIN_POWER not in out and out[CONF_STOP_THRESHOLD_W]["value"] == 1.51
-    # Both set: the cascade still keeps Min Power under the Stop.
-    out, _ = reconcile_suggestions(stop, current)
-    assert out[CONF_MIN_POWER]["value"] == round(1.51 * 0.8, 1)
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_OFF_DELAY] == 60
+    assert CONF_OFF_DELAY in store.get_suggestions()
 
 
 async def test_apply_judges_again_when_a_cycle_lands_during_its_check(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """PR #529 review: a cycle stored while Apply's end-gate scan ran may or may not
+    """PR #529 review: a cycle stored while Apply's split check ran may or may not
     have been read; the verdict is taken again on the evidence as it then stands."""
     from unittest.mock import patch  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={
-        CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 60,
-        CONF_MIN_OFF_GAP: 60, CONF_END_ENERGY_THRESHOLD: 0.01,
-    })
+    entry = await setup_washdata_entry(device_type="pump", options={CONF_OFF_DELAY: 300})
     manager = hass.data[DOMAIN][entry.entry_id]
     store = manager.profile_store
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 1.0, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_OFF_DELAY, 60, reason="r", flags={"owner": OWNER_OPERATIONAL})
     engine_cls = type(manager.learning_manager.suggestion_engine)
     calls: list[int] = []
 
-    def drops(self: Any, stored: Any, *, strict: bool = False) -> list[str]:
+    def check(self: Any, values: Any) -> CorrectionVerdict:
         calls.append(len(store.get_past_cycles()))
         if len(calls) == 1:
             store._data["past_cycles"].append(_paused_cycle(99, pause_w=1.0))  # noqa: SLF001
-            return []  # judged without it
-        return [CONF_END_ENERGY_THRESHOLD]  # with it, the raise splits that cycle
+            return CorrectionVerdict(True, "ok")  # judged without it
+        return CorrectionVerdict(False, "splits", 1)  # with it, the shorter wait splits it
 
     client = await hass_ws_client(hass)
-    with patch.object(engine_cls, "joint_end_gate_drops", drops):
+    with patch.object(engine_cls, "check_correction", check):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_OFF_DELAY],
         })
         res = await client.receive_json()
     assert len(calls) == 2
     assert res["success"] and res["result"]["applied"] == []
     await hass.async_block_till_done()
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_OFF_DELAY] == 300
 
 
 async def test_apply_writes_nothing_after_a_wipe_it_waited_through(
@@ -1274,9 +944,9 @@ async def test_apply_writes_nothing_after_a_wipe_it_waited_through(
 
     from custom_components.ha_washdata import ws_api  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(device_type="pump", options={CONF_OFF_DELAY: 60})
     store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_OFF_DELAY, 300, reason="r", flags={"owner": OWNER_OPERATIONAL})
     real = ws_api._drop_unsafe_end_gate_updates  # noqa: SLF001
 
     async def wiped_meanwhile(*a: Any) -> bool:
@@ -1288,12 +958,12 @@ async def test_apply_writes_nothing_after_a_wipe_it_waited_through(
     with patch.object(ws_api, "_drop_unsafe_end_gate_updates", side_effect=wiped_meanwhile):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_OFF_DELAY],
         })
         res = await client.receive_json()
     assert res["success"] is False and res["error"]["code"] == "entry_reloaded"
     await hass.async_block_till_done()
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_END_ENERGY_THRESHOLD] == 0.01
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_OFF_DELAY] == 60
 
 
 def test_standby_at_the_stop_threshold_is_not_below_it() -> None:
@@ -1362,17 +1032,15 @@ def test_the_tail_cache_keeps_no_trace_alive() -> None:
 async def test_a_wipe_lets_the_labelled_passes_run_on_the_new_history(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """Review of PR #529: after a wipe the model, detection and batch passes waited
-    for the new labelled count to outgrow the count of the history just wiped."""
+    """Review of PR #529: after a wipe the model and detection passes waited for the
+    new labelled count to outgrow the count of the history just wiped."""
     entry = await setup_washdata_entry()
     lm = hass.data[DOMAIN][entry.entry_id].learning_manager
     lm._last_suggestions_labeled_count = 120  # noqa: SLF001 - a mature install
-    lm._last_batch_simulation_count = 115  # noqa: SLF001
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/wipe_history", "entry_id": entry.entry_id})
     assert (await client.receive_json())["success"]
     assert lm._last_suggestions_labeled_count == 0  # noqa: SLF001
-    assert lm._last_batch_simulation_count == 0  # noqa: SLF001
 
 
 async def test_the_suggestions_sensor_filters_once_per_state_write(
@@ -1387,7 +1055,9 @@ async def test_the_suggestions_sensor_filters_once_per_state_write(
 
     entry = await setup_washdata_entry()
     manager = hass.data[DOMAIN][entry.entry_id]
-    manager.profile_store.set_suggestion(CONF_START_THRESHOLD_W, 9.0, reason="r", flags={"owner": OWNER_BATCH})
+    manager.profile_store.set_suggestion(
+        CONF_WATCHDOG_INTERVAL, 95, reason="r", flags={"owner": OWNER_OPERATIONAL}
+    )
     entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_suggestions")
     assert entity_id
     real = ws_api._visible_suggestions  # noqa: SLF001
@@ -1397,38 +1067,6 @@ async def test_the_suggestions_sensor_filters_once_per_state_write(
     state = hass.states.get(entity_id)
     assert filt.call_count == 1
     assert state.state == "1" and state.attributes["suggestions_count"] == 1
-
-
-async def test_min_power_is_not_written_once_its_stop_is_withdrawn(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
-) -> None:
-    """Review of PR #529: Stop unset, a pending Stop and its Min Power cascade; the
-    joint check withdrew Stop, and Min Power was written alone, moving the Stop
-    that follows it."""
-    from unittest.mock import patch  # noqa: PLC0415
-
-    from custom_components.ha_washdata import ws_api  # noqa: PLC0415
-    from custom_components.ha_washdata.const import CONF_MIN_POWER  # noqa: PLC0415
-
-    entry = await setup_washdata_entry(options={CONF_MIN_POWER: 5.0, CONF_START_THRESHOLD_W: 10.0})
-    store = hass.data[DOMAIN][entry.entry_id].profile_store
-    store.set_suggestion(CONF_STOP_THRESHOLD_W, 4.0, reason="r", flags={"owner": OWNER_BATCH})
-    store.set_suggestion(CONF_MIN_POWER, 3.2, reason="r", flags={"cascade": True})
-
-    async def withdraw_stop(_h: Any, _m: Any, _v: Any, updates: dict[str, Any]) -> bool:
-        updates.pop(CONF_STOP_THRESHOLD_W, None)
-        return True
-
-    client = await hass_ws_client(hass)
-    with patch.object(ws_api, "_drop_unsafe_end_gate_updates", side_effect=withdraw_stop):
-        await client.send_json_auto_id({
-            "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_STOP_THRESHOLD_W, CONF_MIN_POWER],
-        })
-        res = await client.receive_json()
-    assert res["success"] and res["result"]["applied"] == []
-    await hass.async_block_till_done()
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_MIN_POWER] == 5.0
 
 
 def test_the_pause_scan_also_reads_energy_as_the_detector_does() -> None:
@@ -1464,39 +1102,6 @@ def test_a_pause_is_measured_from_where_the_quiet_timer_starts() -> None:
     assert not end_gate_would_split(pts, 5.0, 180, 240, 0.05)
 
 
-async def test_a_mute_schedules_no_check_on_a_manager_retired_by_its_write(
-    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any
-) -> None:
-    """Review of PR #529: an unload during the mute's save retired the manager; the
-    joint check spawned on it would have saved its retired store."""
-    from unittest.mock import patch  # noqa: PLC0415
-
-    entry = await setup_washdata_entry()
-    manager = hass.data[DOMAIN][entry.entry_id]
-    store = manager.profile_store
-    real = store.set_suggestion_locked
-    scheduled: list[Any] = []
-
-    async def retire_during(*a: Any, **k: Any) -> Any:
-        out = await real(*a, **k)
-        manager._is_shutdown = True  # noqa: SLF001 - the unload
-        hass.data[DOMAIN].pop(entry.entry_id, None)
-        return out
-
-    client = await hass_ws_client(hass)
-    with patch.object(store, "set_suggestion_locked", side_effect=retire_during), \
-            patch.object(type(manager.learning_manager), "schedule_joint_end_gate_check",
-                         lambda self: scheduled.append(self)):
-        await client.send_json_auto_id({
-            "type": f"{DOMAIN}/set_suggestion_lock", "entry_id": entry.entry_id,
-            "key": CONF_START_THRESHOLD_W, "locked": True,
-        })
-        await client.receive_json()
-    assert scheduled == []
-    manager._is_shutdown = False  # noqa: SLF001
-    hass.data[DOMAIN][entry.entry_id] = manager
-
-
 def test_a_window_holding_one_reading_can_close_the_gate() -> None:
     """Review of PR #529: a sparse pause whose window holds a single reading is
     zero energy to the live gate, which then ends the cycle; the scan skipped it."""
@@ -1504,54 +1109,6 @@ def test_a_window_holding_one_reading_can_close_the_gate() -> None:
 
     # One reading 300 s into a pause, a 200 s window: only it is inside.
     assert _detector_gate_need([300.0], [40.0], 0.0, 200.0, 0.01) == 300.0
-
-
-async def test_a_set_a_mute_changed_is_judged_again_before_strict_returns(mock_hass: Any) -> None:
-    """PR #529 review: a mute during the manual analysis's joint check changed the
-    set without moving either generation; the stale verdict was discarded and the
-    check returned, so the analysis reported success for a set nothing judged. It is
-    judged again, and a set that keeps changing is reported as unchecked."""
-    from types import SimpleNamespace  # noqa: PLC0415
-    from unittest.mock import AsyncMock  # noqa: PLC0415
-
-    import pytest  # noqa: PLC0415
-
-    from custom_components.ha_washdata.learning import EndGateCheckError  # noqa: PLC0415
-
-    mock_hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a, **k: fn(*a, **k))
-    store = _Store()
-    lm = _learning(mock_hass, store, {})
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.4, reason="r", flags={"owner": OWNER_BATCH})
-    store.set_suggestion(CONF_OFF_DELAY, 1800, reason="r", flags={"owner": OWNER_OPERATIONAL})
-    judged: list[set[str]] = []
-
-    def _drops(stored: dict[str, Any], strict: bool = False) -> list[str]:
-        judged.append(set(stored))
-        if len(judged) == 1:
-            store.delete_suggestion(CONF_OFF_DELAY)  # muted meanwhile
-            return []
-        return [CONF_END_ENERGY_THRESHOLD]  # the raise alone splits a pause
-
-    lm.suggestion_engine = SimpleNamespace(
-        for_job=lambda: SimpleNamespace(joint_end_gate_drops=_drops),
-        apply_suggestions=lambda *a, **k: None,
-    )
-    await lm._enforce_joint_end_gate(strict=True)  # noqa: SLF001
-    assert judged == [{CONF_END_ENERGY_THRESHOLD, CONF_OFF_DELAY}, {CONF_END_ENERGY_THRESHOLD}]
-    assert CONF_END_ENERGY_THRESHOLD not in store.get_suggestions()
-
-    # A set that changes during every check is no checked set.
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.4, reason="r", flags={"owner": OWNER_BATCH})
-
-    def _churn(stored: dict[str, Any], strict: bool = False) -> list[str]:
-        value = store.get_suggestions()[CONF_END_ENERGY_THRESHOLD]["value"]
-        store.set_suggestion(CONF_END_ENERGY_THRESHOLD, value + 0.1, reason="r")
-        return []
-
-    lm.suggestion_engine.for_job = lambda: SimpleNamespace(joint_end_gate_drops=_churn)
-    with pytest.raises(EndGateCheckError):
-        await lm._enforce_joint_end_gate(strict=True)  # noqa: SLF001
-    await lm._enforce_joint_end_gate()  # noqa: SLF001 - background: never raises
 
 
 def test_the_quiet_credit_uses_the_cadence_at_the_drop() -> None:
@@ -1592,78 +1149,37 @@ def test_the_standby_floor_stays_in_a_raw_kw_sensor_s_units() -> None:
 
 
 def test_a_set_that_moves_a_split_to_another_cycle_is_withdrawn(mock_hass: Any) -> None:
-    """Review of PR #529: Stop 3 W / Min Off Gap 210 s splits a 300 s pause at 2 W;
-    Stop 5 W / 600 s bridges it but splits a 900 s pause at 4 W. One split either
-    way, so the count saw no change and Apply all would have written the set."""
-    from custom_components.ha_washdata.const import (  # noqa: PLC0415
-        CONF_END_ENERGY_THRESHOLD,
-        CONF_MIN_OFF_GAP,
-        CONF_OFF_DELAY,
-        CONF_STOP_THRESHOLD_W,
-    )
-    from custom_components.ha_washdata.suggestion_engine import SuggestionEngine  # noqa: PLC0415
+    """Review of PR #529: a Stop raise from 4 W to 6 W lets the flat-standby bypass
+    close a 780 s pause at 5 W, and stops it closing one at 3.8 W (under 0.75 x
+    the stop it waits the loose bound). One split either way, so a count saw no
+    change and the correction would have been written."""
+    def trace(pause_w: float) -> list[tuple[float, float]]:
+        work = [(float(t), 300.0) for t in range(0, 1200, 10)]
+        pause = [(1200.0 + t, pause_w) for t in range(0, 780, 10)]
+        resume = [(1980.0 + t, 300.0) for t in range(0, 1200, 10)]
+        return work + pause + resume + [(3180.0 + t, 0.5) for t in range(0, 800, 10)]
 
-    def trace(pause_s: int, pause_w: float) -> list[tuple[float, float]]:
-        work = [(float(t), 300.0) for t in range(0, 600, 10)]
-        pause = [(600.0 + t, pause_w) for t in range(0, pause_s, 10)]
-        return work + pause + [(600.0 + pause_s + t, 300.0) for t in range(0, 300, 10)]
-
+    low, high = trace(3.8), trace(5.0)
+    assert end_gate_split_modes(low, 4.0, 180, 360, 0.05) == (True, True)  # in force
+    assert end_gate_split_modes(high, 4.0, 180, 360, 0.05) == (False, False)
+    assert end_gate_split_modes(low, 6.0, 180, 360, 0.05) == (False, False)  # raised
+    assert end_gate_split_modes(high, 6.0, 180, 360, 0.05) == (True, True)
     eng = SuggestionEngine(mock_hass, "e", _Store(), device_type="washing_machine")
-    eng._end_gate_evidence = lambda: [trace(300, 2.0), trace(900, 4.0)]  # noqa: SLF001
+    eng._end_gate_evidence = lambda: [low, high]  # noqa: SLF001
     eng._effective_thresholds = lambda _o: {  # noqa: SLF001
-        CONF_STOP_THRESHOLD_W: 3.0, CONF_OFF_DELAY: 180, CONF_MIN_OFF_GAP: 210,
-        CONF_END_ENERGY_THRESHOLD: 1.0,
+        CONF_STOP_THRESHOLD_W: 4.0, CONF_OFF_DELAY: 180, CONF_MIN_OFF_GAP: 360,
+        CONF_END_ENERGY_THRESHOLD: 0.05,
     }
     eng._entry_options = lambda: {}  # noqa: SLF001
-    stored = {CONF_STOP_THRESHOLD_W: {"value": 5.0}, CONF_MIN_OFF_GAP: {"value": 600}}
-    assert eng.joint_end_gate_drops(stored)  # something is withdrawn
-
-
-async def test_the_manual_analysis_judges_again_when_a_cycle_lands_during_its_check(
-    hass: Any, setup_washdata_entry: Any
-) -> None:
-    """PR #529 review: a completed cycle stored while the joint check scanned the
-    traces changes neither the pending values nor the data generation. The
-    verdict taken without it must not stand: the check runs again on the evidence
-    as it then stands, and withdraws what splits the new cycle."""
-    from unittest.mock import patch  # noqa: PLC0415
-
-    entry = await setup_washdata_entry(options={
-        CONF_STOP_THRESHOLD_W: 3.0, CONF_START_THRESHOLD_W: 5.0, CONF_OFF_DELAY: 60,
-        CONF_MIN_OFF_GAP: 60, CONF_END_ENERGY_THRESHOLD: 0.01,
-    })
-    manager = hass.data[DOMAIN][entry.entry_id]
-    store = manager.profile_store
-    lm = manager.learning_manager
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 1.0, reason="r", flags={"owner": OWNER_BATCH})
-    engine_cls = type(lm.suggestion_engine)
-    calls: list[int] = []
-
-    def drops(self: Any, stored: Any, *, strict: bool = False) -> list[str]:
-        calls.append(len(store.get_past_cycles()))
-        if len(calls) == 1:
-            store._data["past_cycles"].append(_paused_cycle(99, pause_w=1.0))  # noqa: SLF001
-            return []  # judged without it
-        return [CONF_END_ENERGY_THRESHOLD]  # with it, the raise splits that cycle
-
-    with patch.object(engine_cls, "joint_end_gate_drops", drops):
-        await lm._enforce_joint_end_gate(strict=True)  # noqa: SLF001
-    assert calls == [0, 1]
-    assert CONF_END_ENERGY_THRESHOLD not in (store.get_suggestions() or {})
+    verdict = eng.check_correction({CONF_STOP_THRESHOLD_W: {"value": 6.0}})
+    assert not verdict.ok and verdict.reason == "splits"
 
 
 def test_a_sparse_change_only_trace_is_end_gate_evidence(mock_hass: Any) -> None:
     """Review of PR #529 (remeasured): a plug that reports only on change records a
     whole cycle in a handful of readings, its 1800 s pause in one. Under the old
-    10-reading minimum the guard never saw it and let a 600 s Min Off Gap split it."""
-    from custom_components.ha_washdata.const import (  # noqa: PLC0415
-        CONF_END_ENERGY_THRESHOLD,
-        CONF_MIN_OFF_GAP,
-        CONF_OFF_DELAY,
-        CONF_STOP_THRESHOLD_W,
-    )
-    from custom_components.ha_washdata.suggestion_engine import SuggestionEngine  # noqa: PLC0415
-
+    10-reading minimum the check never saw it and passed a Stop raise that splits
+    it (the 0.5 W pause is quiet only under the raised Stop)."""
     sparse = {
         "id": "s1", "status": "completed", "termination_reason": "timeout",
         "power_data": [[0.0, 2000.0], [600.0, 0.5], [2400.0, 2000.0], [3000.0, 0.4]],
@@ -1673,11 +1189,12 @@ def test_a_sparse_change_only_trace_is_end_gate_evidence(mock_hass: Any) -> None
     eng = SuggestionEngine(mock_hass, "e", store, device_type="washing_machine")
     assert len(eng._end_gate_evidence()) == 1  # noqa: SLF001
     eng._effective_thresholds = lambda _o: {  # noqa: SLF001
-        CONF_STOP_THRESHOLD_W: 2.0, CONF_OFF_DELAY: 180, CONF_MIN_OFF_GAP: 3000,
+        CONF_STOP_THRESHOLD_W: 0.3, CONF_OFF_DELAY: 180, CONF_MIN_OFF_GAP: 600,
         CONF_END_ENERGY_THRESHOLD: 0.05,
     }
     eng._entry_options = lambda: {}  # noqa: SLF001
-    assert eng.joint_end_gate_drops({CONF_MIN_OFF_GAP: {"value": 600}}) == [CONF_MIN_OFF_GAP]
+    verdict = eng.check_correction({CONF_STOP_THRESHOLD_W: {"value": 2.0}})
+    assert not verdict.ok and verdict.reason == "splits"
 
 
 def test_a_shorter_gap_that_lets_the_flat_standby_bypass_close_a_pause_splits() -> None:
@@ -1714,15 +1231,19 @@ async def test_apply_writes_nothing_after_a_native_reconfigure_it_waited_through
 
     from custom_components.ha_washdata import ws_api  # noqa: PLC0415
 
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(
+        device_type="pump", options={CONF_OFF_DELAY: 60, CONF_WATCHDOG_INTERVAL: 30}
+    )
     manager = hass.data[DOMAIN][entry.entry_id]
     store = manager.profile_store
-    store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_OFF_DELAY, 300, reason="r", flags={"owner": OWNER_OPERATIONAL})
     real = ws_api._drop_unsafe_end_gate_updates  # noqa: SLF001
 
     async def reconfigured_meanwhile(*a: Any) -> bool:
         ok = await real(*a)
-        hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_OFF_DELAY: 90})
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_WATCHDOG_INTERVAL: 90}
+        )
         await hass.async_block_till_done()
         return ok
 
@@ -1730,14 +1251,14 @@ async def test_apply_writes_nothing_after_a_native_reconfigure_it_waited_through
     with patch.object(ws_api, "_drop_unsafe_end_gate_updates", side_effect=reconfigured_meanwhile):
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_OFF_DELAY],
         })
         res = await client.receive_json()
     assert hass.data[DOMAIN][entry.entry_id] is manager  # reloaded in place
     assert res["success"] is False and res["error"]["code"] == "entry_reloaded"
     await hass.async_block_till_done()
     opts = hass.config_entries.async_get_entry(entry.entry_id).options
-    assert opts[CONF_END_ENERGY_THRESHOLD] == 0.01 and opts[CONF_OFF_DELAY] == 90
+    assert opts[CONF_OFF_DELAY] == 60 and opts[CONF_WATCHDOG_INTERVAL] == 90
 
 
 def test_a_non_finite_reading_does_not_stall_the_flat_standby_scan() -> None:
@@ -1834,11 +1355,8 @@ def test_apply_judges_a_raised_dryer_pulse_ceiling() -> None:
     """Review of PR #529: at an 8 W anti-crease ceiling a dryer's 10 W pulses reset
     the quiet and the pause stays whole; raised to 20 W they are ignored and the
     flat-standby bypass closes it at a 360 s Min Off Gap. The ceiling was not an
-    end-gate key, so Apply wrote it unjudged."""
-    from custom_components.ha_washdata.const import (  # noqa: PLC0415
-        CONF_ANTI_WRINKLE_MAX_POWER,
-        CONF_MIN_OFF_GAP,
-    )
+    end-gate key, so Apply wrote it unjudged; the correction check judges it."""
+    from custom_components.ha_washdata.const import CONF_ANTI_WRINKLE_MAX_POWER  # noqa: PLC0415
 
     cycle = {
         "id": "d1", "status": "completed", "termination_reason": "timeout",
@@ -1853,8 +1371,8 @@ def test_apply_judges_a_raised_dryer_pulse_ceiling() -> None:
     }
     eng._entry_options = lambda: dict(opts)  # noqa: SLF001
     raised = {CONF_ANTI_WRINKLE_MAX_POWER: {"value": 20.0}}
-    assert eng.joint_end_gate_drops(raised) == [CONF_ANTI_WRINKLE_MAX_POWER]
-    assert eng.joint_end_gate_drops({CONF_ANTI_WRINKLE_MAX_POWER: {"value": 9.0}}) == []
+    assert eng.check_correction(raised).ok is False
+    assert eng.check_correction({CONF_ANTI_WRINKLE_MAX_POWER: {"value": 9.0}}).ok is True
 
 
 def test_rows_stored_out_of_order_are_scanned_in_time_order() -> None:
@@ -1956,27 +1474,24 @@ def _matchable_store(cycles: list[dict[str, Any]], can_match: bool) -> _Store:
 def test_an_off_delay_that_only_a_matched_run_would_end_on_is_withheld(
     mock_hass: Any, can_match: bool,
 ) -> None:
-    """Register item 713 (#541): the guard judged only the unmatched wait
+    """Register item 713 (#541): the check judged only the unmatched wait
     ``max(off_delay, min_off_gap)``, so lowering Off Delay under a long Min Off Gap
     looked harmless; a matched run waits as little as Off Delay and ended inside
     the pause. A 1000 s pause at 0.3 W: in force (1200 s / 1500 s) nothing splits;
     300 s splits only the matched run. Withheld when the device can match, kept
-    when it cannot (no evidence-backed profile: a new install, a Threshold Device)."""
-    from custom_components.ha_washdata.const import (  # noqa: PLC0415
-        CONF_END_ENERGY_THRESHOLD,
-        CONF_MIN_OFF_GAP,
-        CONF_STOP_THRESHOLD_W,
-    )
-
+    when it cannot (no evidence-backed profile). A pump: Off Delay is suggested
+    only on pumps and Threshold Devices (register item 720)."""
     pts = [(float(t), float(p)) for t, p in _paused_cycle(0, pause_w=0.3)["power_data"]]
     assert end_gate_split_modes(pts, 2.0, 1200, 1500, 0.05) == (False, False)
     assert end_gate_split_modes(pts, 2.0, 300, 1500, 0.05) == (False, True)
     store = _matchable_store([_paused_cycle(i, pause_w=0.3) for i in range(6)], can_match)
-    eng = SuggestionEngine(mock_hass, "e", store, device_type="washing_machine")
+    eng = SuggestionEngine(mock_hass, "e", store, device_type="pump")
     eng._effective_thresholds = lambda _o: {  # noqa: SLF001
         CONF_STOP_THRESHOLD_W: 2.0, CONF_OFF_DELAY: 1200, CONF_MIN_OFF_GAP: 1500,
         CONF_END_ENERGY_THRESHOLD: 0.05,
     }
     eng._entry_options = lambda: {}  # noqa: SLF001
-    drops = eng.joint_end_gate_drops({CONF_OFF_DELAY: {"value": 300}})
-    assert drops == ([CONF_OFF_DELAY] if can_match else [])
+    verdict = eng.check_correction({CONF_OFF_DELAY: {"value": 300}})
+    assert verdict.ok is (not can_match)
+
+

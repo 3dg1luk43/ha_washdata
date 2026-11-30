@@ -13,8 +13,8 @@ from unittest.mock import MagicMock
 
 from custom_components.ha_washdata import ws_api
 from custom_components.ha_washdata.const import (
-    CONF_MIN_POWER,
     CONF_PROFILE_MATCH_INTERVAL,
+    CONF_WATCHDOG_INTERVAL,
 )
 
 
@@ -22,7 +22,7 @@ def _store(locked: list[str] | None = None) -> MagicMock:
     store = MagicMock()
     store.get_suggestions.return_value = {
         CONF_PROFILE_MATCH_INTERVAL: {"value": 60.4, "reason": "cadence"},
-        CONF_MIN_POWER: {"value": 3.5, "reason": "floor"},
+        CONF_WATCHDOG_INTERVAL: {"value": 60, "reason": "cadence"},
     }
     store.get_locked_suggestions.return_value = locked or []
     return store
@@ -32,11 +32,12 @@ def test_a_stored_match_interval_suggestion_is_shown_and_applied_as_an_int():
     shown = {
         k: suggested
         for k, _item, suggested, _cur in ws_api._visible_suggestions(  # noqa: SLF001
-            _store(), {CONF_MIN_POWER: 2.0, CONF_PROFILE_MATCH_INTERVAL: 300}, "washing_machine"
+            _store(), {CONF_WATCHDOG_INTERVAL: 30, CONF_PROFILE_MATCH_INTERVAL: 300},
+            "washing_machine",
         )
     }
     assert shown[CONF_PROFILE_MATCH_INTERVAL] == 60
-    assert CONF_MIN_POWER in shown
+    assert CONF_WATCHDOG_INTERVAL in shown
 
 
 def test_muting_it_still_hides_it():

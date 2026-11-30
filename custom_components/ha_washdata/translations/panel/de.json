@@ -270,11 +270,15 @@
     "review_something_else": "Etwas anderes…",
     "review_not_sure": "Nicht sicher",
     "review_prev": "Vorheriger Zyklus",
-    "review_next": "Nächster Zyklus"
+    "review_next": "Nächster Zyklus",
+    "apply_fix": "Korrektur anwenden"
   },
   "note": {
     "off_delay": {
       "effective": "Ein beendeter Zyklus wartet tatsächlich {eff} s statt {delay} s: Die Mindest-Aus-Lücke ({gap} s) ist länger und hat Vorrang."
+    },
+    "end_setting": {
+      "default": "Standard: {value}"
     }
   },
   "conflict": {
@@ -720,7 +724,8 @@
     "chg_src_suggestions": "aus den Vorschlägen übernommen",
     "chg_src_store": "aus dem Community-Store",
     "chg_src_undo_import": "durch „Import rückgängig machen“ wiederhergestellt",
-    "chg_src_import": "aus einem Import"
+    "chg_src_import": "aus einem Import",
+    "sug_safety_fix": "Korrektur"
   },
   "log": {
     "all_levels": "Alle Ebenen",
@@ -1101,9 +1106,8 @@
     "hist_warn_naive_time_other": "{n} Zeitstempel haben keine Zeitzone und wurden als UTC gelesen. Wenn die Datei Ortszeit verwendet, sind die Zyklen um Ihren UTC-Versatz verschoben, und Messwerte nahe einer Sommerzeitumstellung können verloren gehen.",
     "hist_tail_trimmed": "{min} Min. Wartezeit nach dem Zyklusende wurden abgeschnitten, wie es auch die Integration im laufenden Betrieb tut",
     "invalid_threshold_pair": "Der Stoppschwellenwert ({stop} W) muss unter dem Startschwellenwert ({start} W) liegen. Es wurde nichts gespeichert; ändern Sie beide Werte gemeinsam.",
-    "end_gate_check_failed": "Die vorgeschlagenen Zeiteinstellungen konnten nicht mit den Pausen dieses Geräts abgeglichen werden. Es wurde nichts gespeichert; versuchen Sie es erneut.",
+    "end_gate_check_failed": "Die Korrektur konnte nicht mit den Zyklen dieses Geräts abgeglichen werden. Es wurde nichts gespeichert; versuchen Sie es erneut.",
     "analysis_superseded": "Einstellungen oder Zyklusdaten wurden während der Analyse geändert. Starten Sie sie erneut.",
-    "analysis_check_failed": "Die vorgeschlagenen Zeiteinstellungen konnten nicht mit den Pausen dieses Geräts abgeglichen werden. Starten Sie sie erneut.",
     "apply_cycles_changed": "Während die Vorschläge angewendet wurden, wurde ein Zyklus gespeichert. Keine Einstellung wurde geändert und die Vorschläge wurden verworfen. Führen Sie die Vorschlagsanalyse erneut aus.",
     "import_undo_hint": "Ein Wiederherstellungspunkt von vor dem letzten Import ({when}) wird aufbewahrt: {profiles} Profil(e) und {cycles} Zyklus/Zyklen.",
     "replace_undo_hint": "Zuvor wird ein Wiederherstellungspunkt gespeichert, sodass Sie diesen Import unter „Exportieren / Importieren“ rückgängig machen können.",
@@ -1450,7 +1454,7 @@
       "label": "Wiederholen, bis entladen"
     },
     "off_delay": {
-      "doc": "Wie lange die Leistung niedrig bleiben muss, bevor der Zyklus beendet ist. Kehrt die Leistung in dieser Zeit zurück, läuft der Zyklus weiter. Geschirrspüler können beim Trocknen 20-60 Min. still sein, also länger einstellen.",
+      "doc": "Die kürzeste Zeit, die die Leistung niedrig bleiben muss, bevor der Zyklus beendet ist. Kehrt die Leistung in dieser Zeit zurück, läuft der Zyklus weiter. Lange Pausen wie das Trocknen eines Geschirrspülers deckt die Mindest-Aus-Lücke ab, daher muss diese Zeit sie nicht überdauern.",
       "label": "Abschaltverzögerung"
     },
     "pause_cuts_power": {
@@ -1734,21 +1738,9 @@
         "higher": "Weniger automatische Beschriftungen – mehr Zyklen kommen zur Überprüfung",
         "lower": "Mehr automatische Beschriftungen – einzelne könnten falsch zugeordnet sein"
       },
-      "end_energy_threshold": {
-        "higher": "Beendet nur Zyklen mit wesentlichem Energieverbrauch",
-        "lower": "Beendet auch kürzere oder energieärmere Zyklen"
-      },
       "learning_confidence": {
         "higher": "Lernt nur aus sehr ähnlichen Übereinstimmungen; langsamer, aber zuverlässiger",
         "lower": "Lernt aus mehr Zyklen – Modell kann ungenauer werden"
-      },
-      "min_off_gap": {
-        "higher": "Längere Pause erforderlich, bevor ein neuer Zyklus beginnt",
-        "lower": "Kurze Pause reicht für einen neuen Zyklus – aufeinanderfolgende Läufe können getrennt werden"
-      },
-      "min_power": {
-        "higher": "Weniger empfindlich für Standby-Leistung – sehr leise Programme könnten übersehen werden",
-        "lower": "Empfindlicher – Standby-Leistung kann als Aktivität erkannt werden"
       },
       "no_update_active_timeout": {
         "higher": "Mehr Zeit, bevor ein Zyklus als hängend gemeldet wird",
@@ -1782,17 +1774,12 @@
       "match_interval_capped": "Begrenzt, damit {persistence} aufeinanderfolgende Zuordnungen in {pct}% des kürzesten Programms ({shortest}s) passen; der Aktualisierungsrhythmus allein (Median={median}s) hätte ein längeres Intervall vorgeschlagen.",
       "match_interval_floored": "Das kürzeste Programm ({shortest}s) würde dies auf {cap}s begrenzen, unter dem Minimum von {minimum}s, daher gilt das Minimum: {persistence} aufeinanderfolgende Zuordnungen dauern {budget}s, über {pct}% dieses Programms. Der Abgleich läuft nur, wenn ein Messwert eintrifft (Median={median}s), das kostet also nichts.",
       "max_duration_ratio": "Basierend auf den Dauern gelabelter Zyklen (p95={p95}).",
-      "min_off_gap": "Basierend auf {gaps} beobachteten Pausen zwischen Zyklen (p05={p05}s). Geräte-Untergrenze: {floor}s.",
-      "min_off_gap_bridge": "So bemessen, dass die längste Ruhephase innerhalb eines Zyklus überbrückt wird: {span}s + 60s Puffer, aus {spans} überbrückten Lücken über {cycles} saubere Zyklen (bleibt unter Ihrem kürzesten Abstand von {ceiling}s zwischen zwei Ladungen).",
-      "min_power": "40% der p05-niedrigsten aktiven Leistung ({p05}W) über {cycles} saubere Zyklen, sodass die Aus-Schwelle unter der tatsächlichen Leistungsaufnahme bleibt.{excl}",
       "no_update_timeout": "Basierend auf dem beobachteten Aktualisierungsrhythmus (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Gerätespezifisches sicheres Minimum für {device} verwendet ({floor}s).",
       "off_delay_generic_floor": "Generisches sicheres Minimum verwendet ({floor}s).",
       "off_delay_pauses": "So bemessen, dass echte Pausen überbrückt werden: p95 der Pause innerhalb eines Zyklus {p95}s + 60s Puffer, aus {pauses} Pausen über {cycles} saubere Zyklen (Untergrenze {floor}s).",
       "standby_floor": "Jeder aktuelle Zyklus zog beim Ende noch {idle}W, sodass ein Schwellenwert darunter niemals das Ausschalten des Geräts erkennen kann. Über diesem Wert gehalten; die {cycles} sauberen Zyklen im Verlauf haben darunter nie länger als {pause}s pausiert.",
-      "thr_batch": "Knapp über der niedrigsten aktiven Leistung (p05) über {cycles} Zyklen ({p05}W), damit Starts früh erkannt werden und der Stoppschwellenwert unter der niedrigsten Betriebsleistung bleibt.",
       "watchdog": "So niedrig wie sicher gehalten (knapp über der p95-Aktualisierungslücke von {p95}s und mindestens 2x dem Abtastintervall von {median}s, min. 30s), damit Hänger schnell erkannt werden, ohne Fehl-Stopps auszulösen.",
-      "end_energy_floor": "Auf die Untergrenze angehoben, die sich aus dem Stoppschwellenwert ({stop} W) während der Abschaltverzögerung ({off_delay} s) ergibt; darunter kann der Zyklus nur über einen Ausweichpfad enden.",
       "max_duration_ratio_default": "Zurück auf den Standardwert: Eine niedrigere Obergrenze verwirft das richtige Programm, sobald ein Durchlauf länger als üblich dauert.",
       "min_duration_ratio_default": "Zurück auf den Standardwert: Eine höhere Untergrenze verhindert, dass ein laufender Zyklus erkannt wird, bevor er weit fortgeschritten ist.",
       "start_above_running": "Die typische niedrige Betriebsleistung dieses Geräts liegt bei {low} W, aber der Startschwellenwert liegt bei {start} W, sodass ein Lauf auf diesem Niveau nie erkannt wird. Start auf die Hälfte dieses Niveaus gesetzt, Stopp darunter."
@@ -2111,7 +2098,8 @@
   "tip": {
     "add_brand": "Marke nicht aufgeführt? Fügen Sie sie zum Community-Katalog hinzu",
     "add_appliance": "Modell nicht aufgeführt? Fügen Sie Ihr Gerät zum Community-Katalog hinzu",
-    "add_profile": "Fügen Sie auf der Community-Website ein Profil für dieses Gerät hinzu"
+    "add_profile": "Fügen Sie auf der Community-Website ein Profil für dieses Gerät hinzu",
+    "sug_safety_fix": "Korrigiert eine Einstellung, die verhindert, dass die Zyklen dieses Geräts enden oder starten. Sie lässt sich nicht stummschalten."
   },
   "task": {
     "reprocess": {

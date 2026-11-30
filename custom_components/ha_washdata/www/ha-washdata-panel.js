@@ -218,7 +218,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'min_power', label: 'Minimum Power', unit: 'W', type: 'number', step: 0.1, min: 0, def: 2.0, basic: true,
         doc: 'The idle floor. Unless you set them, the Start Threshold defaults just above it and the Stop Threshold to 60% of it, so readings below it do not start a cycle. Raise it if the idle draw of the plug or standby LEDs starts cycles.' },
       { key: 'off_delay', label: 'Off Delay', unit: 's', type: 'number', min: 0, def: 180, basic: true,
-        doc: 'How long power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Dishwashers can be idle 20-60 min while drying, so set it longer than that.' },
+        doc: 'The shortest time power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Long pauses such as a dishwasher\'s drying are covered by Min Off Gap, so this does not need to outlast them.' },
       { key: 'linked_device', label: 'Group Under Device', type: 'device',
         doc: 'Optional. Show this WashData device under another device (e.g. the smart plug) in Home Assistant, as "Connected via ...".' },
     ] },
@@ -478,7 +478,36 @@ const _PG_MATCH_DEFAULTS = {
 // DERIVES from more than one setting. They are not violations - nothing here is
 // misconfigured - so they render as a neutral note rather than an error with a
 // fix button, and they never contribute to the section conflict dots.
+// The keys a safety fix writes (register item 720, const.CORRECTION_KEYS): never muted.
+const _CORRECTION_KEYS = new Set(['stop_threshold_w', 'start_threshold_w', 'power_off_threshold_w', 'anti_wrinkle_max_power']);
+
+// Register item 720: end settings are no longer suggested, so a value changed from
+// its default (often by an earlier Apply all) shows the default under the field.
+// Stop and Start follow Min Power when unset, Power-Off is learned, and Min Power's
+// default is the value the entry was set up with: no note.
+const _END_DEFAULT_NOTE_KEYS = ['off_delay', 'min_off_gap', 'end_energy_threshold', 'anti_wrinkle_max_power'];
+function _endDefault(key, ctx) {
+  const d = ctx && ctx.defaults && ctx.defaults[key] != null ? ctx.defaults[key] : (_FIELD_BY_KEY[key] || {}).def;
+  return d == null || d === '' ? null : d;
+}
+function _endChanged(key, v, ctx) {
+  const d = _endDefault(key, ctx);
+  const cur = v[key];
+  if (d == null || cur == null || cur === '') return false;
+  const a = parseFloat(cur), b = parseFloat(d);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.abs(a - b) > 1e-9 : String(cur) !== String(d);
+}
+
 const _SETTING_NOTES = [
+  {
+    keys: _END_DEFAULT_NOTE_KEYS,
+    check: (v, ctx) => _END_DEFAULT_NOTE_KEYS.some(k => _endChanged(k, v, ctx)),
+    fieldNotes: (v, ctx) => Object.fromEntries(_END_DEFAULT_NOTE_KEYS.filter(k => _endChanged(k, v, ctx)).map(k => {
+      const unit = (_FIELD_BY_KEY[k] || {}).unit;
+      const value = `${_endDefault(k, ctx)}${unit ? ` ${unit}` : ''}`;
+      return [k, { msgKey: 'note.end_setting.default', msgVars: { value }, msgFb: `Default: ${value}` }];
+    })),
+  },
   {
     // #445: the detector waits max(off_delay, min_off_gap), so a min_off_gap
     // above off_delay silently governs the end of the cycle. The reporter set
@@ -1111,6 +1140,7 @@ a.wd-btn { text-decoration: none; }
   padding: 2px 7px; border-radius: 10px; white-space: nowrap;
 }
 .wd-sug-chip-obs { background: rgba(255,152,0,.22); }
+.wd-sug-chip-fix { background: rgba(244,67,54,.18); }
 .wd-sug-val { font-weight: 700; flex-shrink: 0; }
 .wd-sug-impact-line { flex-basis: 100%; font-size: .86em; opacity: .70; font-style: italic; margin-top: 2px; }
 .wd-confirm-list { margin: 0 0 12px; padding-left: 18px; max-height: 50vh; overflow-y: auto; }
@@ -2172,13 +2202,22 @@ function _field(f, value, extra) {
     const reason = sugReason ? _tip(sugReason) : '';
     const nowNote = value != null && value !== '' ? ` <span style="opacity:.6;font-size:.9em">${t('suggestion.now_value', {v: `${value}${_u}`}, '(now {v})')}</span>` : '';
     const impact = _sugImpact(t, key, classicVal, value);
-    const useBtn = `<button type="button" class="wd-sug-use" data-sugkey="${key}" data-sugval="${_esc(classicVal)}">${extra.useBtnLabel || 'Use'}</button>`;
+    // A safety fix (#458 / #527, register item 720): "Apply fix" writes it with its
+    // pair through the Apply preview; it cannot be muted.
+    const isFix = !!sug.correction;
+    const fixTip = _esc(extra.tText ? extra.tText('tip.sug_safety_fix', {}, "Fixes a setting that keeps this appliance's cycles from ending or starting. It cannot be muted.") : '');
+    const useBtn = isFix
+      ? `<button type="button" class="wd-sug-use" data-action="sug-apply-fix">${_esc(t('btn.apply_fix', {}, 'Apply fix'))}</button>`
+      : `<button type="button" class="wd-sug-use" data-sugkey="${key}" data-sugval="${_esc(classicVal)}">${extra.useBtnLabel || 'Use'}</button>`;
     // #343: a "mute" button on each suggestion card so the user can tell the
     // auto-tuner to stop proposing this setting (e.g. a threshold that breaks an
     // anti-crease-tuned device).
     const lockTitle = _esc(t('btn.mute_suggestion', {}, "Stop suggesting this setting"));
-    const lockBtn = key ? `<button type="button" class="wd-sug-lock" data-suglock="${key}" title="${lockTitle}" aria-label="${lockTitle}">🔕</button>` : '';
-    sugHtml = `<div class="wd-sug"><span class="wd-sug-chip wd-sug-chip-obs">💡 ${_esc(t('suggestion.observed_label', {}, 'Observed'))}</span><span class="wd-sug-val">${_esc(classicVal)}${_u}</span>${nowNote}${useBtn}${reason}${lockBtn}${impact ? `<div class="wd-sug-impact-line">${_esc(impact)}</div>` : ''}</div>`;
+    const lockBtn = key && !isFix && !_CORRECTION_KEYS.has(key) ? `<button type="button" class="wd-sug-lock" data-suglock="${key}" title="${lockTitle}" aria-label="${lockTitle}">🔕</button>` : '';
+    const chip = isFix
+      ? `<span class="wd-sug-chip wd-sug-chip-fix" title="${fixTip}">🛠 ${_esc(t('lbl.sug_safety_fix', {}, 'Safety fix'))}</span>`
+      : `<span class="wd-sug-chip wd-sug-chip-obs">💡 ${_esc(t('suggestion.observed_label', {}, 'Observed'))}</span>`;
+    sugHtml = `<div class="wd-sug">${chip}<span class="wd-sug-val">${_esc(classicVal)}${_u}</span>${nowNote}${useBtn}${reason}${lockBtn}${impact ? `<div class="wd-sug-impact-line">${_esc(impact)}</div>` : ''}</div>`;
   }
   // Accessible name for the control: the <label> is not tied to it (audit UI-05).
   if (labelText && input) {
@@ -3289,12 +3328,6 @@ class HaWashdataPanel extends HTMLElement {
         // A manual analysis superseded on every run (options saved, data replaced).
         e.message = this._tText('msg.analysis_superseded', {},
           'Settings or cycle data changed during the analysis. Run it again.');
-      } else if (e && e.code === 'analysis_check_failed') {
-        // The manual analysis's joint timing check could not run (PR #529
-        // review). Unlike end_gate_check_failed, earlier passes may have stored
-        // suggestions, so this does not say nothing was saved.
-        e.message = this._tText('msg.analysis_check_failed', {},
-          'The suggested timing settings could not be checked against this appliance\'s pauses. Run it again.');
       } else if (e && e.code === 'cycles_changed') {
         // Apply refused after it had cleared the suggestions (PR #529 review): the
         // next Apply finds none, so the user has to analyse again.
@@ -6798,7 +6831,7 @@ class HaWashdataPanel extends HTMLElement {
       // substitute it for the server's English {excl} placeholder before rendering.
       const rp = Object.assign({}, sug.reason_params || {});
       if (sug.exclusions && sug.exclusions.total) rp.excl = this._exclNote(sug.exclusions);
-      extra.suggestion = { suggested: sug.suggested, current: sug.current, reason: sug.reason, reason_key: sug.reason_key, reason_params: rp };
+      extra.suggestion = { suggested: sug.suggested, current: sug.current, reason: sug.reason, reason_key: sug.reason_key, reason_params: rp, correction: !!sug.correction };
     }
 
     extra.useBtnLabel = this._t('btn.use', {}, 'Use');
@@ -15086,12 +15119,16 @@ class HaWashdataPanel extends HTMLElement {
   }
 
   _onActSuggestions(a, btn, dev, eid, sr) {
-    if (a === 'sug-apply-all') {
-      const keys = this._suggestions.map(s => s.key);
+    if (a === 'sug-apply-all' || a === 'sug-apply-fix') {
+      // "Apply fix" (register item 720): only the safety fix's rows (a #458 Stop
+      // and Start written together), through the same preview and Apply command.
+      const list = a === 'sug-apply-fix' ? this._suggestions.filter(s => s.correction) : this._suggestions;
+      if (!list.length) return;
+      const keys = list.map(s => s.key);
       // The values the preview shows: Apply writes nothing if one changed since.
-      const values = Object.fromEntries(this._suggestions.map(s => [s.key, s.suggested]));
+      const values = Object.fromEntries(list.map(s => [s.key, s.suggested]));
       // Preview first: up to 17 coupled changes used to land on one click.
-      const items = this._suggestions.map(sg => {
+      const items = list.map(sg => {
         const f = _FIELD_BY_KEY[sg.key] || {};
         const u = f.unit ? ` ${f.unit}` : '';
         const cur = sg.current == null || sg.current === '' ? '-' : `${sg.current}${u}`;
@@ -15104,7 +15141,7 @@ class HaWashdataPanel extends HTMLElement {
         type: 'confirm', okPrimary: true, items,
         title: this._t('modal.apply_suggestions_title', {}, 'Apply suggestions'),
         message: this._tText('modal.apply_suggestions_msg', {n: items.length}, `Change these ${items.length} settings? The integration reloads after saving.`),
-        okLabel: this._t('btn.apply_all', {}, 'Apply all'),
+        okLabel: a === 'sug-apply-fix' ? this._t('btn.apply_fix', {}, 'Apply fix') : this._t('btn.apply_all', {}, 'Apply all'),
         onOk: () => this._applyAllSuggestions(eid, keys, values),
       };
       this._render();
@@ -15115,7 +15152,7 @@ class HaWashdataPanel extends HTMLElement {
     } else if (a === 'sug-dismiss') {
       this._settingsSugOnly = false;
       this._busyRun('save-settings', async () => {
-        try { await this._ws({ type: `${_DOMAIN}/clear_suggestions`, entry_id: eid }); this._suggestions = []; this._showToast(this._t('toast.suggestions_dismissed', {}, 'Suggestions dismissed')); }
+        try { await this._ws({ type: `${_DOMAIN}/clear_suggestions`, entry_id: eid }); this._suggestions = this._suggestions.filter(s => s.correction); this._showToast(this._t('toast.suggestions_dismissed', {}, 'Suggestions dismissed')); }
         catch (e) { this._showToast(this._tText('toast.error', {error: e.message || e}, 'Error: ' + (e.message || e)), 'error'); }
       });
 
@@ -16756,7 +16793,7 @@ class HaWashdataPanel extends HTMLElement {
   // Entity lookups for rules that judge a chosen entity rather than a number (#439).
   _conflictCtx() {
     const states = (this._hass && this._hass.states) ? this._hass.states : {};
-    return { stateOf: (id) => (id ? states[id] || null : null) };
+    return { stateOf: (id) => (id ? states[id] || null : null), defaults: this._optDefaults || {} };
   }
 
   _conflictCountForOpts(opts, defaults) { return this._conflictKeysForOpts(opts, defaults).size; }

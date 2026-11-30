@@ -274,11 +274,15 @@
     "review_something_else": "Kaut kas cits…",
     "review_not_sure": "Nezinu",
     "review_prev": "Iepriekšējais cikls",
-    "review_next": "Nākamais cikls"
+    "review_next": "Nākamais cikls",
+    "apply_fix": "Lietot labojumu"
   },
   "note": {
     "off_delay": {
       "effective": "Pabeigts cikls patiesībā gaida {eff} s, nevis {delay} s: Min. izslēgšanas atstarpe ({gap} s) ir garāka, un priekšroka ir tai."
+    },
+    "end_setting": {
+      "default": "Noklusējums: {value}"
     }
   },
   "conflict": {
@@ -727,7 +731,8 @@
     "chg_src_suggestions": "piemērots no ieteikumiem",
     "chg_src_store": "no Kopienas veikala",
     "chg_src_undo_import": "atjaunots ar „Atsaukt importēšanu“",
-    "chg_src_import": "no importēšanas"
+    "chg_src_import": "no importēšanas",
+    "sug_safety_fix": "Nepieciešams labojums"
   },
   "log": {
     "all_levels": "Visi līmeņi",
@@ -1121,9 +1126,8 @@
     "cycle_context_none": "Recorder nesatur nolasījumus pirms un pēc šī cikla (Home Assistant pēc noklusējuma glabā vēsturi 10 dienas).",
     "cycle_context_tip": "Tikai attēlošanai: rāda jaudas sensora recorder vēsturi ap šo ciklu, ja tā vēl glabājas. Lai turpmākajiem cikliem pievienotu neizdevušos starta mēģinājumus, izmantojiet Līknes ievadsekundes (Iestatījumi > Noteikšana > Cikla sākums), kas maina saglabātos ilgumus.",
     "invalid_threshold_pair": "Apstāšanās slieksnim ({stop} W) jābūt zemākam par Starta slieksni ({start} W). Nekas netika saglabāts; mainiet abas vērtības kopā.",
-    "end_gate_check_failed": "Ieteiktos laika iestatījumus neizdevās pārbaudīt pret šīs ierīces pauzēm. Nekas netika saglabāts; mēģiniet vēlreiz.",
+    "end_gate_check_failed": "Nepieciešamo labojumu neizdevās pārbaudīt pret šīs ierīces cikliem. Nekas netika saglabāts; mēģiniet vēlreiz.",
     "analysis_superseded": "Analīzes laikā mainījās iestatījumi vai ciklu dati. Palaidiet to vēlreiz.",
-    "analysis_check_failed": "Ieteiktos laika iestatījumus neizdevās pārbaudīt pret šīs ierīces pauzēm. Palaidiet to vēlreiz.",
     "apply_cycles_changed": "Ieteikumu lietošanas laikā tika saglabāts cikls. Neviens iestatījums netika mainīts, un ieteikumi tika notīrīti. Palaidiet ieteikumu analīzi vēlreiz.",
     "bp_admin_only": "Veidnes instalē administrators.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1453,7 +1457,7 @@
       "label": "Atkārtot, līdz izkrauts"
     },
     "off_delay": {
-      "doc": "Cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts. Ja jauda atgriežas šajā laikā, cikls turpinās. Trauku mazgājamās mašīnas žāvējot var būt dīkstāvē 20-60 min, tāpēc iestatiet to garāku.",
+      "doc": "Īsākais laiks, cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts. Ja jauda atgriežas šajā laikā, cikls turpinās. Garas pauzes, piemēram, trauku mazgājamās mašīnas žāvēšanu, sedz Min. izslēgšanas atstarpe, tāpēc šim iestatījumam nav jābūt garākam par tām.",
       "label": "Izslēgšanas aizkave"
     },
     "pause_cuts_power": {
@@ -1932,21 +1936,9 @@
         "higher": "Automātiski iezīmē mazāk ciklu; vairāk nonāk pārskatīšanā",
         "lower": "Automātiski iezīmē vairāk ciklu; daži var tikt nepareizi identificēti"
       },
-      "end_energy_threshold": {
-        "higher": "Aizver tikai ciklus, kas patērēja ievērojamu enerģiju",
-        "lower": "Aizver arī īsākus vai zemas enerģijas ciklus"
-      },
       "learning_confidence": {
         "higher": "Mācās tikai no tuvām atbilstībām; lēnāks, bet uzticamāks",
         "lower": "Mācās no vairākiem cikliem; modelis var būt trokšņaināks"
-      },
-      "min_off_gap": {
-        "higher": "Pirms jauna cikla nepieciešams ilgāks dīkstāves periods",
-        "lower": "Īsa dīkstāve aktivizē jaunu ciklu – secīgas palaišanas var sadalīties"
-      },
-      "min_power": {
-        "higher": "Mazāk jutīgs pret dīkstāves jaudas patēriņu; var palaist garām klusus režīmus",
-        "lower": "Jutīgāks; var reģistrēt gaidīšanas jaudas patēriņu kā darbību"
       },
       "no_update_active_timeout": {
         "higher": "Vairāk laika pirms cikla atzīšanas par iestrēgušu",
@@ -1980,17 +1972,12 @@
       "match_interval_capped": "Ierobežots tā, lai {persistence} secīgas atbilstības ietilptu {pct}% no īsākās programmas ({shortest}s); tikai atjaunināšanas biežums (mediāna={median}s) būtu ieteicis garāku intervālu.",
       "match_interval_floored": "Īsākā programma ({shortest}s) ierobežotu šo vērtību līdz {cap}s, kas ir zem {minimum}s minimuma, tāpēc tiek izmantots minimums: {persistence} secīgas atbilstības aizņem {budget}s, vairāk nekā {pct}% no šīs programmas. Saskaņošana notiek tikai tad, kad pienāk rādījums (mediāna={median}s), tāpēc tas neko nemaksā.",
       "max_duration_ratio": "Pamatots ar marķēto ciklu ilgumiem (p95={p95}).",
-      "min_off_gap": "Pamatots ar {gaps} novērotiem starpciklu intervāliem (p05={p05}s). Ierīces apakšējā robeža: {floor}s.",
-      "min_off_gap_bridge": "Aprēķināts, lai pārsegtu garāko kluso posmu cikla iekšienē: {span}s + 60s buferis, no {spans} pārsegtiem intervāliem {cycles} tīros ciklos (paliek zem jūsu īsākā intervāla starp divām secīgām palaišanas reizēm, kas ir {ceiling}s).",
-      "min_power": "40% no p05 zemākās aktīvās jaudas ({p05}W) {cycles} tīros ciklos, saglabājot izslēgšanas slieksni zem reālā patēriņa.{excl}",
       "no_update_timeout": "Pamatots ar novēroto atjaunināšanas biežumu (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Izmantots ierīcei {device} raksturīgais drošais minimums ({floor}s).",
       "off_delay_generic_floor": "Izmantots vispārīgs drošais minimums ({floor}s).",
       "off_delay_pauses": "Aprēķināts, lai pārsniegtu reālās pauzes: p95 cikla iekšējā pauze {p95}s + 60s buferis, no {pauses} pauzēm {cycles} tīros ciklos (apakšējā robeža {floor}s).",
       "standby_floor": "Katrs nesens cikls vēl joprojām patērēja {idle}W, kad beidzās, tādēļ slieksnis zem šīs vērtības nekad nevar konstatēt ierīces izslēgšanos. Saglabāts virs tās; {cycles} tīrie cikli ierakstā nekad nav nokrituši zem tā ilgāk par {pause}s.",
-      "thr_batch": "Nedaudz virs zemākās aktīvās jaudas (p05) {cycles} ciklos ({p05}W), lai starti tiktu uztverti agri un apstāšanās slieksnis paliktu zem zemākās darbības jaudas.",
       "watchdog": "Saglabāts pēc iespējas zemāks, cik droši (tikai nedaudz virs p95 atjaunināšanas intervāla {p95}s un vismaz 2x paraugu ņemšanas intervāls {median}s, min. 30s), lai apstāšanās tiktu atklāta ātri bez viltus apturēšanas.",
-      "end_energy_floor": "Paaugstināts līdz minimumam, ko nosaka apstāšanās slieksnis ({stop} W) izslēgšanas aizkaves laikā ({off_delay} s); zem tā cikls var beigties tikai ar rezerves mehānismu.",
       "max_duration_ratio_default": "Atjaunota noklusējuma vērtība: zemāka augšējā robeža noraida pareizo programmu ikreiz, kad cikls ilgst ilgāk nekā parasti.",
       "min_duration_ratio_default": "Atjaunota noklusējuma vērtība: augstāka apakšējā robeža neļauj atpazīt notiekošu ciklu, līdz tas ir krietni pavirzījies uz priekšu.",
       "start_above_running": "Šīs iekārtas tipiskā zemā darbības jauda ir {low} W, bet starta slieksnis ir {start} W, tāpēc cikls šajā līmenī nekad nesākas. Starta slieksnis iestatīts uz pusi no šī līmeņa, apstāšanās slieksnis zem tā."
@@ -2131,7 +2118,8 @@
   "tip": {
     "add_brand": "Zīmola nav sarakstā? Pievienojiet to kopienas katalogam",
     "add_appliance": "Modeļa nav sarakstā? Pievienojiet savu ierīci kopienas katalogam",
-    "add_profile": "Pievienojiet šīs ierīces profilu kopienas vietnē"
+    "add_profile": "Pievienojiet šīs ierīces profilu kopienas vietnē",
+    "sug_safety_fix": "Labo iestatījumu, kura dēļ šīs ierīces cikli nebeidzas vai nesākas. To nevar klusināt."
   },
   "task": {
     "reprocess": {

@@ -225,7 +225,8 @@
     "review_something_else": "Altro…",
     "review_not_sure": "Non lo so",
     "review_prev": "Ciclo precedente",
-    "review_next": "Ciclo successivo"
+    "review_next": "Ciclo successivo",
+    "apply_fix": "Applica correzione"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -673,7 +674,8 @@
     "chg_src_suggestions": "applicato dai suggerimenti",
     "chg_src_store": "dallo store della community",
     "chg_src_undo_import": "ripristinato da \"Annulla importazione\"",
-    "chg_src_import": "da un'importazione"
+    "chg_src_import": "da un'importazione",
+    "sug_safety_fix": "Correzione necessaria"
   },
   "log": {
     "all_levels": "Tutti i livelli",
@@ -1052,9 +1054,8 @@
     "pg_in_sample_note": "Questi cicli hanno contribuito a costruire i profili con cui vengono confrontati, quindi i risultati sono ottimistici: aspettati qualche corrispondenza corretta in meno sui cicli nuovi.",
     "hist_tail_trimmed": "Sono stati tagliati {min} min di attesa dopo la fine del ciclo, come fa l'integrazione in tempo reale",
     "invalid_threshold_pair": "La Soglia di arresto ({stop} W) deve essere inferiore alla Soglia di avvio ({start} W). Non è stato salvato nulla; modificale entrambe insieme.",
-    "end_gate_check_failed": "Non è stato possibile verificare le impostazioni dei tempi suggerite rispetto alle pause di questo elettrodomestico. Non è stato salvato nulla; riprova.",
+    "end_gate_check_failed": "Non è stato possibile verificare la correzione necessaria rispetto ai cicli di questo elettrodomestico. Non è stato salvato nulla; riprova.",
     "analysis_superseded": "Le impostazioni o i dati dei cicli sono cambiati durante l'analisi. Eseguila di nuovo.",
-    "analysis_check_failed": "Non è stato possibile verificare le impostazioni dei tempi suggerite rispetto alle pause di questo elettrodomestico. Eseguila di nuovo.",
     "apply_cycles_changed": "È stato salvato un ciclo mentre venivano applicati i suggerimenti. Nessuna impostazione è stata modificata e i suggerimenti sono stati cancellati. Esegui di nuovo l'analisi dei suggerimenti.",
     "hist_truncated": "interrotto al limite di {n} letture, quindi il resto dello storico non è stato analizzato",
     "hist_warn_kw": "La lettura più alta è solo {w}. Questo sensore sembra riportare kilowatt; WashData ha bisogno di watt, quindi non si può rilevare alcun ciclo.",
@@ -1418,7 +1419,7 @@
       "label": "Ripeti fino alla conferma di scarico"
     },
     "off_delay": {
-      "doc": "Quanto a lungo la potenza deve restare bassa prima che il ciclo sia finito. Se la potenza torna entro questo tempo, il ciclo continua. Le lavastoviglie possono restare ferme 20-60 min durante l'asciugatura, quindi impostalo più lungo.",
+      "doc": "Il tempo minimo per cui la potenza deve restare bassa prima che il ciclo sia finito. Se la potenza torna entro questo tempo, il ciclo continua. Le pause lunghe, come l'asciugatura di una lavastoviglie, sono coperte dall'Intervallo minimo di spegnimento, quindi questo valore non deve superarle.",
       "label": "Ritardo spegnimento"
     },
     "pause_cuts_power": {
@@ -1897,21 +1898,9 @@
         "higher": "Etichetta meno cicli automaticamente; più vanno in revisione",
         "lower": "Etichetta più cicli automaticamente; alcuni possono essere mal identificati"
       },
-      "end_energy_threshold": {
-        "higher": "Chiude solo i cicli che hanno consumato energia sostanziale",
-        "lower": "Chiude anche cicli brevi o a basso consumo energetico"
-      },
       "learning_confidence": {
         "higher": "Impara solo da corrispondenze molto simili; più lento ma più preciso",
         "lower": "Impara da più cicli; il modello potrebbe essere meno preciso"
-      },
-      "min_off_gap": {
-        "higher": "Richiede più tempo di inattività prima di avviare un nuovo ciclo",
-        "lower": "Una breve inattività avvia un nuovo ciclo – esecuzioni consecutive possono dividersi"
-      },
-      "min_power": {
-        "higher": "Meno sensibile al consumo in standby; potrebbe non rilevare programmi a bassa potenza",
-        "lower": "Più sensibile; potrebbe registrare il consumo in standby come attività"
       },
       "no_update_active_timeout": {
         "higher": "Più tempo prima di dichiarare un ciclo bloccato",
@@ -1945,17 +1934,12 @@
       "match_interval_capped": "Limitato affinché {persistence} corrispondenze consecutive rientrino nel {pct}% del programma più breve ({shortest}s); la sola cadenza di aggiornamento (mediana={median}s) avrebbe suggerito un intervallo più lungo.",
       "match_interval_floored": "Il programma più breve ({shortest}s) limiterebbe questo valore a {cap}s, sotto il minimo di {minimum}s, quindi si usa il minimo: {persistence} corrispondenze consecutive richiedono {budget}s, oltre il {pct}% di quel programma. La corrispondenza gira solo quando arriva una lettura (mediana={median}s), quindi non costa nulla.",
       "max_duration_ratio": "In base alle durate dei cicli etichettati (p95={p95}).",
-      "min_off_gap": "In base a {gaps} intervalli tra cicli osservati (p05={p05}s). Minimo del dispositivo: {floor}s.",
-      "min_off_gap_bridge": "Dimensionato per coprire il periodo di silenzio più lungo all'interno di un ciclo: {span}s + 60s di margine, da {spans} intervalli coperti su {cycles} cicli puliti (resta sotto il tuo intervallo minimo di {ceiling}s tra due carichi consecutivi).",
-      "min_power": "40% della potenza attiva più bassa al p05 ({p05}W) su {cycles} cicli puliti, mantenendo la soglia di spegnimento sotto il consumo reale.{excl}",
       "no_update_timeout": "In base alla cadenza di aggiornamento osservata (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Utilizzato il minimo sicuro specifico del dispositivo per {device} ({floor}s).",
       "off_delay_generic_floor": "Utilizzato il minimo sicuro generico ({floor}s).",
       "off_delay_pauses": "Dimensionato per superare le pause reali: pausa intraciclo p95 {p95}s + 60s di margine, da {pauses} pause su {cycles} cicli puliti (minimo {floor}s).",
       "standby_floor": "Ogni ciclo recente consumava ancora {idle}W alla fine, quindi una soglia inferiore a questo valore non potrà mai rilevare lo spegnimento dell'elettrodomestico. Mantenuta sopra; i {cycles} cicli puliti registrati non sono mai scesi al di sotto per più di {pause}s.",
-      "thr_batch": "Appena sopra la potenza attiva più bassa (p05) su {cycles} cicli ({p05}W), così gli avvii vengono rilevati presto e la soglia di arresto resta sotto la potenza di funzionamento più bassa.",
       "watchdog": "Mantenuto il più basso possibile in sicurezza (poco sopra l'intervallo di aggiornamento p95 di {p95}s e almeno 2x l'intervallo di campionamento di {median}s, min 30s) per rilevare rapidamente i blocchi senza arresti falsi.",
-      "end_energy_floor": "Portato al minimo implicato dalla soglia di arresto ({stop} W) nell'arco del ritardo spegnimento ({off_delay} s); al di sotto, il ciclo può terminare solo tramite un percorso di riserva.",
       "max_duration_ratio_default": "Ripristinato il valore predefinito: un limite superiore più basso scarta il programma giusto ogni volta che un ciclo dura più del solito.",
       "min_duration_ratio_default": "Ripristinato il valore predefinito: un limite inferiore più alto impedisce di riconoscere un ciclo in corso finché non è ben avviato.",
       "start_above_running": "La potenza di funzionamento bassa tipica di questo elettrodomestico è {low} W, ma la soglia di avvio è {start} W, quindi un ciclo a quel livello non si avvia mai. Soglia di avvio impostata alla metà di quel livello, soglia di arresto al di sotto."
@@ -2077,7 +2061,8 @@
   "tip": {
     "add_brand": "Marca non elencata? Aggiungila al catalogo della community",
     "add_appliance": "Modello non elencato? Aggiungi il tuo elettrodomestico al catalogo della community",
-    "add_profile": "Aggiungi un profilo per questo elettrodomestico sul sito della community"
+    "add_profile": "Aggiungi un profilo per questo elettrodomestico sul sito della community",
+    "sug_safety_fix": "Corregge un'impostazione che impedisce ai cicli di questo elettrodomestico di terminare o di avviarsi. Questo suggerimento non può essere silenziato."
   },
   "task": {
     "reprocess": {
@@ -2209,6 +2194,9 @@
   "note": {
     "off_delay": {
       "effective": "Un ciclo terminato attende in realtà {eff} s, non {delay} s: l'Intervallo minimo di spegnimento ({gap} s) è più lungo e ha la precedenza."
+    },
+    "end_setting": {
+      "default": "Predefinito: {value}"
     }
   },
   "access": {

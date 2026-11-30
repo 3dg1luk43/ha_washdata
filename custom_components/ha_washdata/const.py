@@ -1762,6 +1762,22 @@ DEFAULT_OFF_DELAY_BY_DEVICE = {
     DEVICE_TYPE_PUMP: 20,  # 20 s (Pumps cut off sharply; no warm-down phase)
 }
 
+# Register item 720: the end-setting optimisers are retired. The two corrections
+# that rescue a broken device (#458 Stop under the standby draw, #527 Start on a
+# steady load's running level) write these keys, and only they (with their
+# reconcile cascades) still produce suggestions for them, so a mute here could only
+# block a fix: none of them can be muted.
+CORRECTION_KEYS = (
+    CONF_STOP_THRESHOLD_W,
+    CONF_START_THRESHOLD_W,
+    CONF_POWER_OFF_THRESHOLD_W,
+    CONF_ANTI_WRINKLE_MAX_POWER,
+)
+# The device types that keep the Off Delay suggestion (item 720): on a pump it is the
+# only automatic route below the 180 s default, on a Threshold Device the end
+# settings are the whole end model, and the recorded corpus covers neither.
+OFF_DELAY_SUGGESTION_TYPES = (DEVICE_TYPE_PUMP, DEVICE_TYPE_OTHER)
+
 # The detector's hard cap on one cycle's wall-clock length (#502): zombie protection
 # for a run that never reaches an end. It was a flat 8 h, which cut a real 8.3 h
 # wash+dry in two (the drying rest opened a second cycle 9 s later). The cap is now

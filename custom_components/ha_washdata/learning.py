@@ -52,14 +52,13 @@ from .const import (
     TerminationReason,
 )
 from .suggestion_engine import (
-    END_GATE_KEYS,
-    OWNER_BATCH,
     OWNER_DETECTION,
     OWNER_MODEL,
     OWNER_OPERATIONAL,
     OWNER_STANDBY_FLOOR,
     OWNER_START_THRESHOLD,
     SuggestionEngine,
+    is_live_suggestion,
 )
 from .log_utils import DeviceLoggerAdapter
 from .profile_store import _AUTO_LABEL_SOURCES
@@ -117,15 +116,8 @@ class AnalysisSupersededError(RuntimeError):
     it as ``analysis_superseded``."""
 
 
-class EndGateCheckError(RuntimeError):
-    """A manual analysis whose joint end-gate check could not run (PR #529
-    review): the stored set is unjudged, so it is no complete analysis. What
-    earlier passes stored stays (Apply all judges it again). The WS handler
-    sends it as ``analysis_check_failed``."""
-
-
 def end_gate_evidence_token(store: Any) -> tuple[Any, ...]:
-    """What the joint end-gate scan reads (``SuggestionEngine._end_gate_evidence``):
+    """What the correction check reads (``SuggestionEngine._end_gate_evidence``):
     the newest 200 stored cycles, each trace by identity (an edit replaces it), and
     the store they come from. A verdict taken while it changed judged a cycle
     stored meanwhile, or not, by chance (PR #529 review)."""
@@ -417,7 +409,6 @@ class LearningManager:
         # store an older cycle (or the old sensor's) over a newer one (PR #529
         # review).
         self._summary_queue: deque[list[Any]] = deque()
-        self._last_batch_simulation_count: int = 0  # track when to re-run batch
         self._last_suggestions_labeled_count: int = 0  # gate model/detection passes
         # Bumped by every refresh (an options reload, a device type change): a pass
         # that started before it applies nothing, since its options snapshot
@@ -439,15 +430,8 @@ class LearningManager:
         generation: int,
         *args: Any,
         data_generation: int | None = None,
-        strict: bool = False,
     ) -> dict[str, Any] | None:
-        """Scan in the executor and apply on the loop, holding ``_pass_lock``.
-
-        Then judge the stored set as a whole (``_enforce_joint_end_gate``): the
-        gates and the reconcile after the pass's own guard can remove a pending
-        value another entry was judged with. ``strict`` (the manual analysis)
-        raises :class:`EndGateCheckError` when that check cannot run.
-        """
+        """Scan in the executor and apply on the loop, holding ``_pass_lock``."""
         # Read before the lock wait, or where the inputs were taken (the batch pass
         # takes its cycles at spawn): a store Undo Import replaced meanwhile is not
         # the one they came from (PR #529 review). None when discarded.
@@ -471,8 +455,6 @@ class LearningManager:
             before = self._stored_suggestions()
             try:
                 self._apply_if_current(generation, found or {}, owner)
-                if generation == self._config_generation:
-                    await self._enforce_joint_end_gate(strict=strict)
             finally:
                 self._announce_if_changed(before)
             return found or {}
@@ -498,102 +480,6 @@ class LearningManager:
         """``_announce_suggestions`` when the store no longer holds ``before``."""
         if self._on_suggestions_changed is not None and self._stored_suggestions() != before:
             self._announce_suggestions()
-
-    def schedule_joint_end_gate_check(self) -> None:
-        """Spawn ``async_check_joint_end_gate`` (tracked, so an unload cancels it)."""
-        self._spawn(self.async_check_joint_end_gate())
-
-    async def async_check_joint_end_gate(self) -> None:
-        """Re-judge the stored set after a change no pass made (a mute). Never raises."""
-        try:
-            async with self._pass_lock:
-                before = self._stored_suggestions()
-                try:
-                    await self._enforce_joint_end_gate()
-                finally:
-                    self._announce_if_changed(before)
-        except Exception as e:  # pylint: disable=broad-exception-caught
-            self._logger.debug("Joint end-gate check failed: %s", e)
-
-    async def _enforce_joint_end_gate(self, *, strict: bool = False) -> None:
-        """Withdraw stored entries that, applied together, split own cycles.
-
-        The trace scan runs in the executor against a snapshot; an entry is only
-        withdrawn if it is still the one that was judged. A scan that fails reads
-        as nothing to withdraw, unless ``strict``: then it raises
-        :class:`EndGateCheckError` (the manual analysis, PR #529 review). So does
-        a strict check whose set kept changing while it was judged (a mute, a
-        restore, a cycle stored meanwhile): the manual analysis must not report a
-        set no check judged.
-        """
-        # A store replaced meanwhile (Undo Import, a restore), a cycle stored or
-        # edited meanwhile, or a set a mute changed, is judged again as it now
-        # stands; bounded, so a store that keeps changing cannot spin.
-        for _attempt in range(3):
-            stored = {
-                k: dict(v) for k, v in (self.profile_store.get_suggestions() or {}).items()
-                if isinstance(v, dict)
-            }
-            if not any(k in END_GATE_KEYS for k in stored):
-                return
-            generation = self._config_generation
-            evidence = end_gate_evidence_token(self.profile_store)
-            check = self.suggestion_engine.for_job().joint_end_gate_drops
-            if not strict:
-                drops = await self.hass.async_add_executor_job(check, stored)
-            else:
-                try:
-                    drops = await self.hass.async_add_executor_job(
-                        functools.partial(check, stored, strict=True)
-                    )
-                except Exception as err:
-                    raise EndGateCheckError(f"joint end-gate check failed: {err}") from err
-            # Judged against options a refresh has since replaced: the next check
-            # judges the new set (PR #529 review).
-            if generation != self._config_generation:
-                return
-            # The pending values unchanged is not enough: a cycle that completed
-            # during the scan may split under the set it passed (PR #529 review).
-            if end_gate_evidence_token(self.profile_store) != evidence:
-                continue
-            if self._withdraw_joint_drops(stored, drops or []):
-                return
-        if strict:
-            raise EndGateCheckError("the stored set changed during every joint end-gate check")
-
-    def _withdraw_joint_drops(self, judged: dict[str, Any], drops: list[str]) -> bool:
-        """Withdraw ``drops`` from the stored set; False when it is not the one judged."""
-        current = self.profile_store.get_suggestions() or {}
-        # The verdict holds only for the set it judged: if any pending end-gate
-        # value moved meanwhile, leave everything for a check of the new set.
-        for key in END_GATE_KEYS:
-            was = judged.get(key, {}).get("value") if isinstance(judged.get(key), dict) else None
-            now = current.get(key, {}).get("value") if isinstance(current.get(key), dict) else None
-            if was != now:
-                return False
-        # So for an entry withdrawn outside them (a start a cascade follows): a
-        # different one stored meanwhile is not the one judged (PR #529 review).
-        for key in drops:
-            was = judged.get(key, {}).get("value") if isinstance(judged.get(key), dict) else None
-            now = current.get(key, {}).get("value") if isinstance(current.get(key), dict) else None
-            if key not in END_GATE_KEYS and now is not None and was != now:
-                return False
-        gone = [
-            key for key in drops
-            if isinstance(current.get(key), dict)
-            and current[key].get("value") == judged.get(key, {}).get("value")
-        ]
-        if not gone:
-            return True
-        self._logger.info(
-            "Suggestion(s) withdrawn: applied together with the rest they would end "
-            "own cycles inside a pause the settings in force bridge: %s",
-            ", ".join(sorted(gone)),
-        )
-        for key in gone:
-            self.profile_store.delete_suggestion(key)
-        self.suggestion_engine.apply_suggestions({}, changed=True)
-        return True
 
     def _spawn(self, coro: Coroutine[Any, Any, Any]) -> Any:
         """Start a background task through the manager's tracked spawner."""
@@ -947,11 +833,10 @@ class LearningManager:
         self._sample_interval_model = StatisticalModel(max_samples=200)
         self._model_sensor = None
         self._pending_intervals.clear()
-        # The labelled-cycle counts the model, detection and batch passes wait to
-        # exceed describe the history just replaced: kept, those passes stayed off
-        # until the new history outgrew the old one (review of PR #529).
+        # The labelled-cycle count the model and detection passes wait to exceed
+        # describes the history just replaced: kept, those passes stayed off until
+        # the new history outgrew the old one (review of PR #529).
         self._last_suggestions_labeled_count = 0
-        self._last_batch_simulation_count = 0
         # A pass already in the executor read the old cadence: its result must not
         # refill the wiped store (PR #529 review). A new cadence commit schedules a
         # pass in the new generation. A summary still in the executor goes too.
@@ -1039,9 +924,6 @@ class LearningManager:
             self._update_model_suggestions()
             self._update_detection_suggestions()
 
-        # 4. Run multi-cycle batch simulation when enough new labeled cycles have accumulated
-        self._maybe_run_batch_simulation()
-
     def run_threshold_correctives(self) -> None:
         """The two passes that correct a threshold no cycle can end or start under.
 
@@ -1060,59 +942,6 @@ class LearningManager:
             "Start threshold",
             owner=OWNER_START_THRESHOLD,
         )
-
-    def _maybe_run_batch_simulation(self) -> None:
-        """Schedule a batch simulation when enough new labeled cycles have arrived."""
-        _BATCH_MIN = 5
-        _BATCH_RERUN_DELTA = 5  # Re-run every 5 new labeled cycles
-
-        labeled_cycles = self._batch_cycles()
-        # The list still carries force-stopped and untraced cycles - the
-        # min_off_gap merge ceiling needs the user's real turnaround - but only
-        # traced cycles that ended on their own are new evidence for the re-run
-        # cadence (#458).
-        current_count = sum(
-            1 for c in labeled_cycles if c.get("power_data") and _ended_on_its_own(c)
-        )
-
-        if current_count < _BATCH_MIN:
-            return
-        if (current_count - self._last_batch_simulation_count) < _BATCH_RERUN_DELTA:
-            return
-
-        self._last_batch_simulation_count = current_count
-        self._spawn(self._async_run_batch_simulation(
-            labeled_cycles, self._config_generation,
-            getattr(self.profile_store, "_data_generation", 0),
-        ))
-
-    async def _async_run_batch_simulation(
-        self,
-        cycles: list[dict[str, Any]],
-        generation: int | None = None,
-        data_generation: int | None = None,
-    ) -> None:
-        """Run multi-cycle batch simulation asynchronously."""
-        gen = self._config_generation if generation is None else generation
-        try:
-            engine = self.suggestion_engine.for_job()
-            new_suggestions = await self._run_pass(
-                engine.run_batch_simulation, OWNER_BATCH, gen, cycles,
-                data_generation=data_generation,
-            )
-            if new_suggestions is None:
-                # Its cycles were replaced (Undo Import): the restored history has
-                # had no batch, so the next cycle end runs one (PR #529 review).
-                self._last_batch_simulation_count = 0
-                return
-            if new_suggestions:
-                self._logger.debug(
-                    "Batch simulation (%d cycles) produced suggestions: %s",
-                    len(cycles),
-                    list(new_suggestions.keys()),
-                )
-        except Exception as e:  # pylint: disable=broad-exception-caught
-            self._logger.error("Batch simulation failed: %s", e)
 
     def _update_operational_suggestions(self) -> None:
         """Generate suggestions for operational parameters (intervals, timeouts).
@@ -1174,14 +1003,6 @@ class LearningManager:
                 self._logger.error("%s suggestion pass failed: %s", label, e)
                 return
             self._apply_suggestions_and_notify(suggestions or {}, owner=owner)
-            stored = {
-                k: dict(v) for k, v in (self.profile_store.get_suggestions() or {}).items()
-                if isinstance(v, dict)
-            }
-            if any(k in END_GATE_KEYS for k in stored):
-                self._withdraw_joint_drops(
-                    stored, self.suggestion_engine.for_job().joint_end_gate_drops(stored)
-                )
             return
         self._spawn(self._async_scan_and_apply(generate, label, owner, self._config_generation))
 
@@ -1216,7 +1037,6 @@ class LearningManager:
             engine = self.suggestion_engine.for_job()
             new_suggestions = await self._run_pass(
                 engine.generate_detection_suggestions, OWNER_DETECTION, gen,
-                strict=raise_errors,
             )
             if new_suggestions:
                 self._logger.debug(
@@ -1235,13 +1055,12 @@ class LearningManager:
         """Run every suggestion pass now (manual trigger from the panel).
 
         Runs the operational (cadence), threshold-corrective (standby floor, start
-        threshold), model, detection and batch-simulation passes over the
-        accumulated cycle history and reconciles the result. Each pass withdraws
-        what it owns and no longer proposes.
-        Returns ``{"count": <actionable suggestions>}``. A pass that raises is
-        raised to the caller (PR #529 review): the passes after it never ran, so
-        the count is no complete analysis and must not be reported as one. So is
-        a joint end-gate check that could not run (:class:`EndGateCheckError`).
+        threshold), model and detection passes over the accumulated cycle history
+        and reconciles the result. Each pass withdraws what it owns and no longer
+        proposes. Returns ``{"count": <stored suggestions>}`` (the WS handler
+        reports the visible count). A pass that raises is raised to the caller (PR
+        #529 review): the passes after it never ran, so the count is no complete
+        analysis and must not be reported as one.
 
         A run that an options refresh or a replaced store superseded had results
         discarded (``_run_pass``), so it is no complete analysis either, nor is its
@@ -1283,8 +1102,8 @@ class LearningManager:
         older version is otherwise stored until its own pass happens to run, and
         a threshold no cycle can start under never produces the cycle end that
         runs the passes. ``clear`` drops every stored entry first (a device type
-        change); otherwise only entries no pass owns (stored before passes owned
-        their entries) are dropped. A store replaced during the run (a wipe, an
+        change); otherwise the entries that are not live are purged
+        (:meth:`purge_stale_suggestions`). A store replaced during the run (a wipe, an
         import, Undo Import) discards what it computed, so it runs once more.
         Never raises.
 
@@ -1297,15 +1116,14 @@ class LearningManager:
         try:
             for _attempt in range(2):
                 data_generation = getattr(self.profile_store, "_data_generation", 0)
-                stored = self.profile_store.get_suggestions() or {}
-                stale = [
-                    key for key, entry in stored.items()
-                    if clear or not isinstance(entry, dict) or not entry.get("owner")
-                ]
-                for key in stale:
-                    self.profile_store.delete_suggestion(key)
-                if stale:
-                    self.suggestion_engine.apply_suggestions({}, changed=True)
+                if clear:
+                    stored = self.profile_store.get_suggestions() or {}
+                    for key in list(stored):
+                        self.profile_store.delete_suggestion(key)
+                    if stored:
+                        self.suggestion_engine.apply_suggestions({}, changed=True)
+                else:
+                    self.purge_stale_suggestions(ownerless=True)
                 await self._async_run_all_passes()
                 # A wipe, import or Undo Import that replaced the store during the
                 # run took what its passes computed with it, and with the options
@@ -1323,21 +1141,42 @@ class LearningManager:
             self._logger.error("Suggestion refresh failed: %s", e)
         self._announce_suggestions()
 
-    def _batch_cycles(self) -> list[dict[str, Any]]:
-        """The cycles the batch pass reads: labelled, completed or force-stopped.
+    def purge_stale_suggestions(self, *, ownerless: bool = False) -> bool:
+        """Delete every stored entry that is not live (register item 720), then
+        reconcile: an entry of a retired pass (the batch), one stored before passes
+        owned their entries, a washer's Off Delay, and the cascades they leave.
 
-        Force-stopped ones stay in for the min_off_gap merge ceiling (#458), and
-        so do cycles with no trace (PR #529 review): their start and end are the
-        user's real turnaround, and dropped they fused two gaps into one. The
-        batch's own trace checks keep them out of every waveform statistic.
+        Synchronous and cheap (no pass runs): called at setup before anything reads
+        the store, after an import, and by the refresh. Afterwards a cascade on a
+        correction key can only follow a correction, so visibility is a field
+        lookup. ``ownerless`` (the refresh) also drops entries no pass owns, stored
+        before passes owned their entries. Returns whether anything was deleted.
+        Never raises.
         """
-        return [
-            c for c in self.profile_store.get_past_cycles()
-            if isinstance(c, dict)
-            and c.get("profile_name")
-            and c.get("profile_name") != "noise"
-            and c.get("status") in ("completed", "force_stopped")
-        ]
+        try:
+            stored = self.profile_store.get_suggestions() or {}
+            stale = [
+                key for key, entry in stored.items()
+                if not is_live_suggestion(key, entry, stored, self.device_type)
+                or (
+                    ownerless and isinstance(entry, dict)
+                    and not entry.get("cascade") and not entry.get("owner")
+                )
+            ]
+            for key in stale:
+                self.profile_store.delete_suggestion(key)
+            if stale:
+                self._logger.info("Retired suggestion entries removed: %s", ", ".join(sorted(stale)))
+                self.suggestion_engine.apply_suggestions({}, changed=True)
+                # Cascades the reconcile kept may follow nothing live now.
+                stored = self.profile_store.get_suggestions() or {}
+                for key, entry in list(stored.items()):
+                    if not is_live_suggestion(key, entry, stored, self.device_type):
+                        self.profile_store.delete_suggestion(key)
+            return bool(stale)
+        except Exception:  # pylint: disable=broad-exception-caught
+            self._logger.debug("Suggestion purge failed", exc_info=True)
+            return False
 
     async def _async_run_all_passes(self, *, raise_errors: bool = False) -> None:
         """Every suggestion pass, in cycle-end order, each with its owner.
@@ -1359,7 +1198,7 @@ class LearningManager:
                 p95, median = cad
                 await self._run_pass(
                     self.suggestion_engine.for_job().generate_operational_suggestions,
-                    OWNER_OPERATIONAL, gen, p95, median, strict=raise_errors,
+                    OWNER_OPERATIONAL, gen, p95, median,
                 )
             else:
                 # A power sensor with no cadence yet: entries measured on the old
@@ -1368,16 +1207,10 @@ class LearningManager:
 
         async def _owned(owner: str, method: str) -> None:
             generate = getattr(self.suggestion_engine.for_job(), method)
-            await self._run_pass(generate, owner, gen, strict=raise_errors)
+            await self._run_pass(generate, owner, gen)
 
         async def _detection() -> None:
             await self._async_run_detection_suggestions(gen, raise_errors=raise_errors)
-
-        async def _batch() -> None:
-            await self._run_pass(
-                self.suggestion_engine.for_job().run_batch_simulation,
-                OWNER_BATCH, gen, self._batch_cycles(), strict=raise_errors,
-            )
 
         passes: tuple[tuple[str, Callable[[], Awaitable[None]]], ...] = (
             (OWNER_OPERATIONAL, _operational),
@@ -1387,7 +1220,6 @@ class LearningManager:
                 _owned, OWNER_START_THRESHOLD, "generate_start_threshold_suggestions")),
             (OWNER_MODEL, functools.partial(_owned, OWNER_MODEL, "generate_model_suggestions")),
             (OWNER_DETECTION, _detection),
-            (OWNER_BATCH, _batch),
         )
         for name, run in passes:
             if gen != self._config_generation:

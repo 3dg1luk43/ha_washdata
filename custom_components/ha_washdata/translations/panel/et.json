@@ -270,11 +270,15 @@
     "review_something_else": "Midagi muud…",
     "review_not_sure": "Pole kindel",
     "review_prev": "Eelmine tsükkel",
-    "review_next": "Järgmine tsükkel"
+    "review_next": "Järgmine tsükkel",
+    "apply_fix": "Rakenda parandus"
   },
   "note": {
     "off_delay": {
       "effective": "Lõppenud tsükkel ootab tegelikult {eff} s, mitte {delay} s: Min Väljalülitumise Vahe ({gap} s) on pikem ja see kehtib."
+    },
+    "end_setting": {
+      "default": "Vaikimisi: {value}"
     }
   },
   "conflict": {
@@ -720,7 +724,8 @@
     "chg_src_suggestions": "rakendatud soovitustest",
     "chg_src_store": "Kogukonna poest",
     "chg_src_undo_import": "taastatud toiminguga Võta import tagasi",
-    "chg_src_import": "impordist"
+    "chg_src_import": "impordist",
+    "sug_safety_fix": "Vajalik parandus"
   },
   "log": {
     "all_levels": "Kõik tasemed",
@@ -1104,9 +1109,8 @@
     "cycle_context_none": "Salvestis pole selle tsükli ümber ühtegi näitu (Home Assistant hoiab vaikimisi 10 päeva ajalugu).",
     "cycle_context_tip": "Ainult kuvamiseks: näitab võimsusanduri salvesti ajalugu selle tsükli ümber, kui see on veel alles. Katkenud käivituskatsete lisamiseks tulevastesse tsüklitesse kasutage sätet Kõvera eeljooks (Seaded > Tuvastamine > Tsükli Algus), mis muudab salvestatud kestusi.",
     "invalid_threshold_pair": "Peatumise Lävi ({stop} W) peab olema väiksem kui Käivitumise Lävi ({start} W). Midagi ei salvestatud; muutke mõlemat korraga.",
-    "end_gate_check_failed": "Soovitatud ajastussätteid ei õnnestunud selle seadme pauside suhtes kontrollida. Midagi ei salvestatud; proovige uuesti.",
+    "end_gate_check_failed": "Vajalikku parandust ei õnnestunud selle seadme tsüklite suhtes kontrollida. Midagi ei salvestatud; proovige uuesti.",
     "analysis_superseded": "Seaded või tsüklite andmed muutusid analüüsi ajal. Käivitage see uuesti.",
-    "analysis_check_failed": "Soovitatud ajastussätteid ei õnnestunud selle seadme pauside suhtes kontrollida. Käivitage see uuesti.",
     "apply_cycles_changed": "Soovituste rakendamise ajal salvestati tsükkel. Ühtegi sätet ei muudetud ja soovitused tühjendati. Käivitage soovituste analüüs uuesti.",
     "bp_admin_only": "Malle installib administraator.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1454,7 +1458,7 @@
       "label": "Korda, kuni on maha laaditud"
     },
     "off_delay": {
-      "doc": "Kui kaua peab võimsus madalal püsima, enne kui tsükkel on lõppenud. Kui võimsus selle aja jooksul taastub, tsükkel jätkub. Nõudepesumasinad võivad kuivatamise ajal olla 20-60 min jõude, seega seadke see sellest pikemaks.",
+      "doc": "Lühim aeg, mille jooksul peab võimsus madalal püsima, enne kui tsükkel on lõppenud. Kui võimsus selle aja jooksul taastub, tsükkel jätkub. Pikki pause, näiteks nõudepesumasina kuivatamist, katab Min Väljalülitumise Vahe, seega ei pea see säte neist kauem kestma.",
       "label": "Väljalülitumise Viivitus"
     },
     "pause_cuts_power": {
@@ -1931,21 +1935,9 @@
         "higher": "Märgistab automaatselt vähem tsükleid; rohkem suunatakse ülevaatusele",
         "lower": "Märgistab automaatselt rohkem tsükleid; mõnda võidakse valesti tuvastada"
       },
-      "end_energy_threshold": {
-        "higher": "Sulgeb ainult tsüklid, mis kasutasid olulisel määral energiat",
-        "lower": "Sulgeb ka lühemad või madalama energiatarbe tsüklid"
-      },
       "learning_confidence": {
         "higher": "Õpib ainult lähedastest vastetest; aeglasem, kuid usaldusväärsem",
         "lower": "Õpib rohkematest tsüklitest; mudel võib olla müraram"
-      },
-      "min_off_gap": {
-        "higher": "Enne uue tsükli algust on vajalik pikem tegevusetus",
-        "lower": "Lühike tegevusetus käivitab uue tsükli – järjestikused käivitused võivad jaguneda"
-      },
-      "min_power": {
-        "higher": "Vähem tundlik ooterežiimi tarbimise suhtes; võib vahele jätta vaikse töörežiimi",
-        "lower": "Tundlikum; võib logida ooterežiimi tarbimise tegevusena"
       },
       "no_update_active_timeout": {
         "higher": "Rohkem aega enne tsükli kinni jäänuks kuulutamist",
@@ -1979,17 +1971,12 @@
       "match_interval_capped": "Piiratud nii, et {persistence} järjestikust vastet mahuks lühima programmi ({shortest}s) {pct}% sisse; ainuüksi uuendustempo (mediaan={median}s) oleks soovitanud pikemat intervalli.",
       "match_interval_floored": "Lühim programm ({shortest}s) piiraks selle väärtusega {cap}s, mis jääb alla {minimum}s miinimumi, seega kasutatakse miinimumi: {persistence} järjestikust vastet võtab {budget}s, üle {pct}% sellest programmist. Sobitamine käib ainult näidu saabudes (mediaan={median}s), seega see ei maksa midagi.",
       "max_duration_ratio": "Põhineb märgistatud tsüklite kestustel (p95={p95}).",
-      "min_off_gap": "Põhineb {gaps} täheldatud tsüklitevahelisel pausil (p05={p05}s). Seadme alampiir: {floor}s.",
-      "min_off_gap_bridge": "Mõõdetud nii, et katab tsükli pikima vaikse lõigu: {span}s + 60s puhver, {spans} sillatud vahest {cycles} puhta tsükli lõikes (jääb alla teie lühima järjestikuste käivituste vahelise pausi, mis on {ceiling}s).",
-      "min_power": "40% madalaimast aktiivvõimsusest p05 juures ({p05}W) {cycles} puhta tsükli lõikes, hoides väljalülituse läve alla tegeliku tarbimise.{excl}",
       "no_update_timeout": "Põhineb täheldatud uuendustempol (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Kasutati seadmepõhist ohutut miinimumi seadmele {device} ({floor}s).",
       "off_delay_generic_floor": "Kasutati üldist ohutut miinimumi ({floor}s).",
       "off_delay_pauses": "Mõõdetud kestma kauem kui tegelikud pausid: p95 tsüklisisene paus {p95}s + 60s puhver, {pauses} pausist {cycles} puhta tsükli lõikes (alampiir {floor}s).",
       "standby_floor": "Iga viimane tsükkel tarbis lõppedes endiselt {idle} W, seega alla selle jääv lävi ei tuvasta kunagi seadme väljalülitumist. Hoitud sellest kõrgemal; salvestatud {cycles} puhast tsüklit ei ole kunagi peatunud selle all üle {pause} s.",
-      "thr_batch": "Veidi üle madalaima aktiivvõimsuse (p05) {cycles} tsükli lõikes ({p05}W), et käivitused tabataks vara ja seiskamislävi jääks alla madalaima töövõimsuse.",
       "watchdog": "Hoitakse nii madal kui ohutu (veidi üle p95 uuendusintervalli {p95}s ja vähemalt 2x proovivõtu intervall {median}s, min 30s), et seiskumised tuvastataks kiiresti ilma valeseisakuteta.",
-      "end_energy_floor": "Tõstetud miinimumini, mis tuleneb peatumise lävest ({stop} W) väljalülitumise viivituse ({off_delay} s) jooksul; sellest madalamal saab tsükkel lõppeda ainult varumehhanismi kaudu.",
       "max_duration_ratio_default": "Taastatud vaikeväärtus: madalam ülempiir lükkab õige programmi tagasi alati, kui tsükkel kestab tavalisest kauem.",
       "min_duration_ratio_default": "Taastatud vaikeväärtus: kõrgem alampiir takistab käimasoleva tsükli tuvastamist, kuni see on juba hästi käima läinud.",
       "start_above_running": "Selle seadme tüüpiline madal töövõimsus on {low} W, kuid käivitumise lävi on {start} W, seega sellel tasemel töötav tsükkel ei käivitu kunagi. Käivitumise lävi seatakse poolele sellest tasemest, peatumise lävi sellest allapoole."
@@ -2111,7 +2098,8 @@
   "tip": {
     "add_brand": "Brändi pole loendis? Lisa see kogukonna kataloogi",
     "add_appliance": "Mudelit pole loendis? Lisa oma seade kogukonna kataloogi",
-    "add_profile": "Lisa sellele seadmele profiil kogukonna saidil"
+    "add_profile": "Lisa sellele seadmele profiil kogukonna saidil",
+    "sug_safety_fix": "Parandab sätte, mis takistab selle seadme tsükleid lõppemast või käivitumast. Seda ei saa vaigistada."
   },
   "task": {
     "reprocess": {

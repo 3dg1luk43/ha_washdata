@@ -43,14 +43,10 @@ is the production config's. ``--all-formats`` reads diagnostics dumps too (the
 format is read, as before. Figures taken before this rewrite (the suggestion
 engine's "152 clean cycles" note) measured the old loop.
 
-The ``SHIPPED`` row is what the product offers: the model pass
-(``generate_model_suggestions``) on the export's history and options, its end-gate
-guard included, ``(suppressed)`` when it offers no Min Off Gap. The other rows
-replay each sizing statistic as is, to compare the methods, on an export with >= 5
-clean traces and 3 bridged spans at the detector's stop threshold. SHIPPED is
-asked on every export with a device type and >= 5 cycles, whatever that gate says
-(the pass reads cycle health at its own threshold), and replays the same clean
-traces as the other rows, or the pass's own clean ones when this scan kept none.
+The rows replay each sizing statistic as is, to compare the methods, on an export
+with >= 5 clean traces and 3 bridged spans at the detector's stop threshold. (The
+``SHIPPED`` row, the model pass's own Min Off Gap suggestion, went with that
+suggestion in register item 720.)
 
 Usage:  python3 devtools/min_off_gap_eval.py [--all-formats] [--jobs N]
 
@@ -215,51 +211,6 @@ def _real_gaps(cycles: list[dict]) -> list[float]:
     ]
 
 
-def _shipped_suggestion(
-    device_type: str, raw: list[dict], options: dict, profiles: dict | None = None
-) -> tuple[int | None, list[dict]]:
-    """(The Min Off Gap the shipped model pass offers for this export or None, the
-    cycles that pass reads as clean).
-
-    Drives ``SuggestionEngine.generate_model_suggestions`` with the export's history
-    and options (PR #529 review): it sizes the value with ``_suggest_min_off_gap``
-    and then withholds it when the end-gate guard finds that it ends one of the
-    device's own cycles inside a pause the setting in force bridges, a cycle the
-    clean filter may have left out of the sizing. Scoring the sizing helper alone
-    reported a value the product never offers. Nothing else is pending (the
-    export's stored suggestions predate the per-pass owners), so this is the model
-    pass against the settings in force.
-
-    The clean cycles are the pass's own (``generate_model_suggestions``: the newest
-    100, health read at its own stop threshold, Min Power when Stop is unset), which
-    can differ from this scan's (the detector's stop threshold).
-    """
-    from unittest.mock import MagicMock  # noqa: PLC0415
-
-    from custom_components.ha_washdata.const import CONF_MIN_OFF_GAP  # noqa: PLC0415
-    from custom_components.ha_washdata.suggestion_engine import (  # noqa: PLC0415
-        SuggestionEngine,
-        select_clean_cycles,
-    )
-
-    hass = MagicMock()
-    hass.config_entries.async_get_entry.return_value = None
-    hass.states.get.return_value = None
-    store = MagicMock()
-    store.get_past_cycles.return_value = list(raw)
-    store.get_profiles.return_value = dict(profiles or {})
-    store.get_suggestions.return_value = {}
-    eng = SuggestionEngine(hass, "eval", store, device_type=device_type).for_job(options=options)
-    out = eng.generate_model_suggestions().get(CONF_MIN_OFF_GAP)
-    clean, _ = select_clean_cycles(
-        list(raw)[-100:],
-        stop_threshold_w=eng._current_stop_threshold(eng._entry_options()),  # noqa: SLF001
-    )
-    if not isinstance(out, dict) or out.get("value") is None:
-        return None, clean
-    return int(out["value"]), clean
-
-
 def _scan(job: tuple[str, bool]) -> tuple[list[str], dict[str, dict[str, int]]] | None:
     """One export: (report lines, per-candidate totals), or None when unusable."""
     path_s, all_formats = job
@@ -294,18 +245,8 @@ def _scan(job: tuple[str, bool]) -> tuple[list[str], dict[str, dict[str, int]]] 
         clean, stop, float(cfg0.off_delay), float(cfg0.end_energy_threshold),
         _pulse_max_w(device_type, replay_opts),
     )
-    # The value the shipped model pass actually offers (sized, then judged by the
-    # end-gate guard), evaluated alongside the raw candidates so the regression is
-    # validated, not just the choice. Asked whatever this scan's own evidence gate
-    # says (PR #529 review): the pass reads cycle health at its own threshold (Min
-    # Power when Stop is unset, not the detector's 0.6 x Min Power), so a lead-in
-    # this scan calls a high start can be the evidence the pass sizes from.
-    profiles = (doc.get("data") or {}).get("profiles")
-    shipped, shipped_clean = _shipped_suggestion(
-        device_type, cycles, replay_opts, profiles if isinstance(profiles, dict) else None
-    )
     compare = traced >= 5 and len(spans) >= 3 and bool(traces)
-    if not compare and shipped is None:
+    if not compare:
         return None
     significant = [s for s in spans if s > SIGNIFICANT_S]
     gaps = _real_gaps(cycles)
@@ -320,22 +261,12 @@ def _scan(job: tuple[str, bool]) -> tuple[list[str], dict[str, dict[str, int]]] 
         f"device default={floor}s  shortest real gap="
         + (f"{min(gaps):.0f}s" if gaps else "n/a")
     )
-    if not compare:
-        lines.append("      (too little clean evidence to compare the statistics)")
-
-    candidates = dict(CANDIDATES) if compare else {}
-    if shipped is not None:
-        candidates["SHIPPED"] = lambda _s, _g, v=shipped: float(v) - BUFFER_S
-    else:
-        lines.append("      SHIPPED          -> (suppressed)")
-    # SHIPPED replays the traces the statistics do; when this scan kept none, the
-    # ones the pass read as clean.
-    shipped_traces = traces or [c for c in shipped_clean if len(_cycle_readings(c)) >= 10]
+    candidates = dict(CANDIDATES)
 
     totals: dict[str, dict[str, int]] = {}
     for name, fn in candidates.items():
         value = int(max(DEFAULT_MIN_OFF_GAP, round(fn(spans, significant) + BUFFER_S)))
-        pool = shipped_traces if name == "SHIPPED" else traces
+        pool = traces
         if not pool:
             lines.append(f"      {name:16} -> {value:>6}s   (no clean trace to replay)")
             continue
@@ -405,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
 
     totals = {
         name: {"split": 0, "merge": 0, "cycles": 0}
-        for name in list(CANDIDATES) + ["SHIPPED"]
+        for name in list(CANDIDATES)
     }
     for lines, part in results:
         print("\n".join(lines))

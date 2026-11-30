@@ -270,11 +270,15 @@
     "review_something_else": "Noget andet…",
     "review_not_sure": "Ikke sikker",
     "review_prev": "Forrige cyklus",
-    "review_next": "Næste cyklus"
+    "review_next": "Næste cyklus",
+    "apply_fix": "Anvend rettelse"
   },
   "note": {
     "off_delay": {
       "effective": "En afsluttet cyklus venter reelt {eff} s, ikke {delay} s: Minimum slukket mellemrum ({gap} s) er længere og har forrang."
+    },
+    "end_setting": {
+      "default": "Standard: {value}"
     }
   },
   "conflict": {
@@ -720,7 +724,8 @@
     "chg_src_suggestions": "anvendt fra forslag",
     "chg_src_store": "fra fællesskabsbutikken",
     "chg_src_undo_import": "gendannet med \"Fortryd import\"",
-    "chg_src_import": "fra en import"
+    "chg_src_import": "fra en import",
+    "sug_safety_fix": "Rettelse"
   },
   "log": {
     "all_levels": "Alle niveauer",
@@ -1101,9 +1106,8 @@
     "hist_warn_naive_time_other": "{n} tidsstempler har ingen tidszone og blev læst som UTC. Hvis filen bruger lokal tid, er cyklusser forskudt med din UTC-forskydning, og målinger omkring et sommertidsskift kan gå tabt.",
     "hist_tail_trimmed": "{min} min ventetid efter cyklussens afslutning blev skåret fra, ligesom integrationen gør under drift",
     "invalid_threshold_pair": "Stoptærskel ({stop} W) skal være under Starttærskel ({start} W). Intet blev gemt; ændr begge sammen.",
-    "end_gate_check_failed": "De foreslåede tidsindstillinger kunne ikke kontrolleres op mod dette apparats pauser. Intet blev gemt; prøv igen.",
+    "end_gate_check_failed": "Rettelsen kunne ikke kontrolleres op mod dette apparats cyklusser. Intet blev gemt; prøv igen.",
     "analysis_superseded": "Indstillingerne eller cyklusdataene blev ændret under analysen. Kør den igen.",
-    "analysis_check_failed": "De foreslåede tidsindstillinger kunne ikke kontrolleres op mod dette apparats pauser. Kør den igen.",
     "apply_cycles_changed": "En cyklus blev gemt, mens forslagene blev anvendt. Ingen indstilling blev ændret, og forslagene blev ryddet. Kør forslagsanalysen igen.",
     "import_undo_hint": "Et gendannelsespunkt fra før den seneste import ({when}) er bevaret: {profiles} profil(er) og {cycles} cyklus(ser).",
     "replace_undo_hint": "Der gemmes først et gendannelsespunkt, så du kan fortryde denne import under Eksport/import.",
@@ -1454,7 +1458,7 @@
       "label": "Gentag indtil aflæsset"
     },
     "off_delay": {
-      "doc": "Hvor længe effekten skal forblive lav, før cyklussen er færdig. Kommer effekten tilbage inden for denne tid, fortsætter cyklussen. Opvaskemaskiner kan være stille i 20-60 min under tørring, så sæt den længere end det.",
+      "doc": "Den korteste tid, effekten skal forblive lav, før cyklussen er færdig. Kommer effekten tilbage inden for denne tid, fortsætter cyklussen. Lange pauser som en opvaskemaskines tørring dækkes af Minimum slukket mellemrum, så denne tid behøver ikke at vare længere end dem.",
       "label": "Slukkeforsinkelse"
     },
     "pause_cuts_power": {
@@ -1734,21 +1738,9 @@
         "higher": "Færre automatiske mærker – flere cyklusser sendes til gennemgang",
         "lower": "Flere automatiske mærker – nogle kan være forkerte"
       },
-      "end_energy_threshold": {
-        "higher": "Afslutter kun cyklusser med væsentligt energiforbrug",
-        "lower": "Afslutter også kortere eller lavenergi-cyklusser"
-      },
       "learning_confidence": {
         "higher": "Lærer kun fra tætte match; langsommere men mere pålidelig",
         "lower": "Lærer fra flere cyklusser – modellen kan blive mere upræcis"
-      },
-      "min_off_gap": {
-        "higher": "Længere pause krævet, inden ny cyklus begynder",
-        "lower": "Kort pause er nok – successive kørsler kan adskilles"
-      },
-      "min_power": {
-        "higher": "Mindre følsom over for standby-forbrug – meget stille programmer kan overses",
-        "lower": "Mere følsom – standby-forbrug kan opfattes som aktivitet"
       },
       "no_update_active_timeout": {
         "higher": "Mere tid, inden en fastlåst cyklus tvinges stoppet",
@@ -1782,17 +1774,12 @@
       "match_interval_capped": "Begrænset, så {persistence} på hinanden følgende match kan være inden for {pct}% af det korteste program ({shortest}s); opdateringskadencen alene (median={median}s) ville have foreslået et længere interval.",
       "match_interval_floored": "Det korteste program ({shortest}s) ville begrænse dette til {cap}s, under minimummet på {minimum}s, så minimummet bruges: {persistence} match i træk tager {budget}s, over {pct}% af det program. Matchning kører kun, når en måling kommer (median={median}s), så det koster intet.",
       "max_duration_ratio": "Baseret på varigheder for mærkede cyklusser (p95={p95}).",
-      "min_off_gap": "Baseret på {gaps} observerede mellemrum mellem cyklusser (p05={p05}s). Enhedsgulv: {floor}s.",
-      "min_off_gap_bridge": "Dimensioneret til at bygge bro over den længste stille periode i en cyklus: {span}s + 60s buffer, fra {spans} dækkede mellemrum på tværs af {cycles} rene cyklusser (holder sig under dit korteste mellemrum på {ceiling}s mellem to kørsler).",
-      "min_power": "40% af den laveste aktive effekt ved p05 ({p05}W) på tværs af {cycles} rene cyklusser, hvilket holder sluk-tærsklen under reelt forbrug.{excl}",
       "no_update_timeout": "Baseret på observeret opdateringskadence (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Brugte et enhedsspecifikt sikkert minimum for {device} ({floor}s).",
       "off_delay_generic_floor": "Brugte et generisk sikkert minimum ({floor}s).",
       "off_delay_pauses": "Dimensioneret til at vare længere end reelle pauser: p95 for pause i cyklussen {p95}s + 60s buffer, fra {pauses} pauser på tværs af {cycles} rene cyklusser (gulv {floor}s).",
       "standby_floor": "Alle nylige cyklusser trak stadig {idle}W, da de sluttede, så en tærskel derunder aldrig vil kunne registrere, at apparatet slukker. Holdt over denne grænse; de {cycles} rene cyklusser i oversigten pauserede aldrig under den i mere end {pause}s.",
-      "thr_batch": "Lige over den laveste aktive effekt (p05) over {cycles} cyklusser ({p05}W), så starter fanges tidligt, og stoptærsklen holdes under den laveste køreeffekt.",
       "watchdog": "Holdt så lavt som forsvarligt (lige over p95-opdateringsmellemrummet på {p95}s og mindst 2x samplingintervallet på {median}s, min. 30s), så stilstande fanges hurtigt uden falske stop.",
-      "end_energy_floor": "Hævet til den nedre grænse, som stoptærsklen ({stop} W) i løbet af slukkeforsinkelsen ({off_delay} s) giver; under den kan cyklussen kun afsluttes via en reservevej.",
       "max_duration_ratio_default": "Tilbage til standardværdien: et lavere loft afviser det rigtige program, når en kørsel varer længere end normalt.",
       "min_duration_ratio_default": "Tilbage til standardværdien: en højere bundgrænse forhindrer en igangværende cyklus i at blive genkendt, før den er godt i gang.",
       "start_above_running": "Dette apparats typiske lave køreeffekt er {low} W, men starttærsklen er {start} W, så en kørsel på det niveau registreres aldrig. Start sat til halvdelen af det niveau, stop derunder."
@@ -2111,7 +2098,8 @@
   "tip": {
     "add_brand": "Mærke ikke på listen? Tilføj det til fællesskabskataloget",
     "add_appliance": "Model ikke på listen? Tilføj dit apparat til fællesskabskataloget",
-    "add_profile": "Tilføj en profil for dette apparat på fællesskabssiden"
+    "add_profile": "Tilføj en profil for dette apparat på fællesskabssiden",
+    "sug_safety_fix": "Retter en indstilling, der forhindrer dette apparats cyklusser i at slutte eller starte. Den kan ikke undertrykkes."
   },
   "task": {
     "reprocess": {

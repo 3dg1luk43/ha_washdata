@@ -42,7 +42,6 @@ from custom_components.ha_washdata.const import (
 from custom_components.ha_washdata.suggestion_engine import (
     STEADY_LOAD_START_RATIO,
     STEADY_LOAD_STOP_RATIO,
-    SuggestionEngine,
     start_above_running,
     steady_load_threshold_suggestions,
 )
@@ -50,14 +49,12 @@ from custom_components.ha_washdata.suggestion_engine import (
 START, STOP = 454.44, 302.96  # what the reporter's dryer was set to
 
 
-def _dryer_cycle(day: int, level: float, *, lead_in: bool = False) -> dict[str, Any]:
+def _dryer_cycle(day: int, level: float) -> dict[str, Any]:
     """An hour at a steady ``level`` W (+/- 30 W), 30 s readings, as the dryer stores it."""
     start = datetime(2026, 11, 1, 12, tzinfo=timezone.utc) + timedelta(days=day)
-    points: list[list[float]] = [[0.0, 0.0]] if lead_in else []
+    points: list[list[float]] = []
     for i in range(120):
         points.append([30.0 * (i + 1), level + (30.0 if i % 7 == 0 else -15.0 if i % 3 else 10.0)])
-    if lead_in:
-        points.append([30.0 * 122, 0.0])
     duration = points[-1][0]
     return {
         "id": f"c{day}",
@@ -133,32 +130,6 @@ def test_interrupted_runs_and_filler_rows_are_not_evidence() -> None:
     # Every running row marked as WashData's own keepalive: nothing observed.
     filled = [dict(c, synthetic_offsets=[p[0] for p in c["power_data"]]) for c in DRYER]
     assert start_above_running(filled, START, STOP) is None
-
-
-class _Store:
-    def __init__(self, cycles: list[dict[str, Any]]) -> None:
-        self._cycles = cycles
-
-    def get_past_cycles(self) -> list[dict[str, Any]]:
-        return self._cycles
-
-
-def _engine(cycles: list[dict[str, Any]], options: dict[str, Any]) -> SuggestionEngine:
-    engine = SuggestionEngine.__new__(SuggestionEngine)
-    engine.profile_store = _Store(cycles)  # type: ignore[assignment]
-    engine.device_type = "dryer"
-    engine._entry_options = lambda: dict(options)  # type: ignore[method-assign]
-    return engine
-
-
-def test_the_batch_derives_no_thresholds_from_a_steady_load() -> None:
-    """Prevention: clean steady-load cycles (with a 0 W lead-in, so the clean filter
-    keeps them) gave stop 0.8x / start 1.05x their lowest running reading."""
-    clean = [_dryer_cycle(d, lvl, lead_in=True) for d, lvl in enumerate([380, 400, 420, 450, 470, 460])]
-    engine = _engine(clean, {"min_power": 2.0, CONF_START_THRESHOLD_W: 81.12, CONF_STOP_THRESHOLD_W: 54.08})
-    out = engine.run_batch_simulation(clean)
-    assert CONF_START_THRESHOLD_W not in out
-    assert CONF_STOP_THRESHOLD_W not in out
 
 
 async def test_a_real_boot_proposes_the_correction_without_a_cycle_end(

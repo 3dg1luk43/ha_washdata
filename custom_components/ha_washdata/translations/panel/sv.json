@@ -270,11 +270,15 @@
     "review_something_else": "Något annat…",
     "review_not_sure": "Inte säker",
     "review_prev": "Föregående cykel",
-    "review_next": "Nästa cykel"
+    "review_next": "Nästa cykel",
+    "apply_fix": "Tillämpa korrigering"
   },
   "note": {
     "off_delay": {
       "effective": "En avslutad cykel väntar i själva verket {eff} s, inte {delay} s: Min. avlucka ({gap} s) är längre och har företräde."
+    },
+    "end_setting": {
+      "default": "Standard: {value}"
     }
   },
   "conflict": {
@@ -720,7 +724,8 @@
     "chg_src_suggestions": "från tillämpade förslag",
     "chg_src_store": "från gemenskapsbutiken",
     "chg_src_undo_import": "återställd med \"Ångra import\"",
-    "chg_src_import": "från en import"
+    "chg_src_import": "från en import",
+    "sug_safety_fix": "Korrigering"
   },
   "log": {
     "all_levels": "Alla nivåer",
@@ -1101,9 +1106,8 @@
     "hist_warn_naive_time_other": "{n} tidsstämplar saknar tidszon och lästes som UTC. Om filen använder lokal tid är cyklerna förskjutna med din UTC-förskjutning, och mätvärden kring ett sommartidsbyte kan försvinna.",
     "hist_tail_trimmed": "{min} min väntan efter att cykeln avslutats klipptes bort, precis som integrationen gör under drift",
     "invalid_threshold_pair": "Stopptröskel ({stop} W) måste vara under Starttröskel ({start} W). Inget sparades; ändra båda tillsammans.",
-    "end_gate_check_failed": "De föreslagna tidsinställningarna kunde inte kontrolleras mot den här apparatens pauser. Inget sparades; försök igen.",
+    "end_gate_check_failed": "Korrigeringen kunde inte kontrolleras mot den här apparatens cykler. Inget sparades; försök igen.",
     "analysis_superseded": "Inställningarna eller cykeldata ändrades under analysen. Kör den igen.",
-    "analysis_check_failed": "De föreslagna tidsinställningarna kunde inte kontrolleras mot den här apparatens pauser. Kör den igen.",
     "apply_cycles_changed": "En cykel sparades medan förslagen tillämpades. Ingen inställning ändrades och förslagen rensades. Kör förslagsanalysen igen.",
     "import_undo_hint": "En återställningspunkt från före den senaste importen ({when}) finns kvar: {profiles} profil(er) och {cycles} cykel/cykler.",
     "replace_undo_hint": "En återställningspunkt sparas först, så att du kan ångra den här importen under Exportera / Importera.",
@@ -1454,7 +1458,7 @@
       "label": "Upprepa tills lossad"
     },
     "off_delay": {
-      "doc": "Hur länge effekten måste vara låg innan cykeln är klar. Kommer effekten tillbaka inom den tiden fortsätter cykeln. Diskmaskiner kan vara tysta i 20-60 min under torkning, så ställ in den längre än så.",
+      "doc": "Den kortaste tid effekten måste vara låg innan cykeln är klar. Kommer effekten tillbaka inom den tiden fortsätter cykeln. Långa pauser, som en diskmaskins torkning, täcks av Min. avlucka, så den här tiden behöver inte vara längre än dem.",
       "label": "Avfördröjning"
     },
     "pause_cuts_power": {
@@ -1734,21 +1738,9 @@
         "higher": "Färre automatiska märkningar – fler cykler går till granskning",
         "lower": "Fler automatiska märkningar – vissa kan vara felaktiga"
       },
-      "end_energy_threshold": {
-        "higher": "Avslutar bara cykler med betydande energiförbrukning",
-        "lower": "Avslutar även kortare eller energisnålare cykler"
-      },
       "learning_confidence": {
         "higher": "Lär sig bara från nära matchningar; långsammare men mer tillförlitligt",
         "lower": "Lär sig från fler cykler – modellen kan bli mer oprecis"
-      },
-      "min_off_gap": {
-        "higher": "Längre paus krävs innan en ny cykel börjar",
-        "lower": "Kort paus räcker – körningar i följd kan delas upp"
-      },
-      "min_power": {
-        "higher": "Mindre känslig för standby-förbrukning – mycket tysta program kan missas",
-        "lower": "Känsligare – standby-förbrukning kan uppfattas som aktivitet"
       },
       "no_update_active_timeout": {
         "higher": "Mer tid innan en fast cykel tvingas stoppas",
@@ -1782,17 +1774,12 @@
       "match_interval_capped": "Begränsad så att {persistence} matchningar i följd får plats inom {pct}% av det kortaste programmet ({shortest}s); enbart uppdateringstakten (median={median}s) hade föreslagit ett längre intervall.",
       "match_interval_floored": "Det kortaste programmet ({shortest}s) skulle begränsa detta till {cap}s, under minimivärdet {minimum}s, så minimivärdet används: {persistence} matchningar i följd tar {budget}s, över {pct}% av det programmet. Matchningen körs bara när ett mätvärde kommer (median={median}s), så det kostar inget.",
       "max_duration_ratio": "Baserat på varaktigheter för märkta cykler (p95={p95}).",
-      "min_off_gap": "Baserat på {gaps} observerade mellanrum mellan cykler (p05={p05}s). Enhetsgolv: {floor}s.",
-      "min_off_gap_bridge": "Dimensionerad för att överbrygga den längsta tysta perioden inom en cykel: {span}s + 60s buffert, från {spans} överbryggade mellanrum över {cycles} rena cykler (håller sig under ditt kortaste mellanrum på {ceiling}s mellan två körningar).",
-      "min_power": "40% av den lägsta aktiva effekten vid p05 ({p05}W) över {cycles} rena cykler, vilket håller av-tröskeln under verklig förbrukning.{excl}",
       "no_update_timeout": "Baserat på observerad uppdateringstakt (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Använde ett enhetsspecifikt säkert minimum för {device} ({floor}s).",
       "off_delay_generic_floor": "Använde ett generiskt säkert minimum ({floor}s).",
       "off_delay_pauses": "Dimensionerad för att vara längre än verkliga pauser: p95 för pauser inom cykeln {p95}s + 60s buffert, från {pauses} pauser över {cycles} rena cykler (golv {floor}s).",
       "standby_floor": "Varje nylig cykel drog fortfarande {idle}W när den avslutades, så ett tröskelvärde under det kan aldrig registrera att apparaten slår av sig. Hålls ovan det; de {cycles} rena cyklerna i registret pausade aldrig under det i mer än {pause}s.",
-      "thr_batch": "Strax över den lägsta aktiva effekten (p05) över {cycles} cykler ({p05}W), så att starter fångas tidigt och stopptröskeln stannar under den lägsta drifteffekten.",
       "watchdog": "Hålls så lågt som är säkert (strax över p95-uppdateringsmellanrummet på {p95}s och minst 2x samplingsintervallet på {median}s, min. 30s) så att stillestånd upptäcks snabbt utan falska stopp.",
-      "end_energy_floor": "Höjd till den nedre gräns som stopptröskeln ({stop} W) under avfördröjningen ({off_delay} s) ger; lägre än så kan cykeln bara avslutas via en reservväg.",
       "max_duration_ratio_default": "Tillbaka till standardvärdet: ett lägre tak avvisar rätt program så fort en körning tar längre tid än vanligt.",
       "min_duration_ratio_default": "Tillbaka till standardvärdet: ett högre golv gör att en pågående cykel inte känns igen förrän den har kommit en bra bit.",
       "start_above_running": "Den här apparatens typiska låga drifteffekt är {low} W, men starttröskeln är {start} W, så en körning på den nivån registreras aldrig. Start satt till hälften av den nivån, stopp under det."
@@ -2111,7 +2098,8 @@
   "tip": {
     "add_brand": "Märke inte med i listan? Lägg till det i gemenskapskatalogen",
     "add_appliance": "Modell inte med i listan? Lägg till din apparat i gemenskapskatalogen",
-    "add_profile": "Lägg till en profil för den här apparaten på gemenskapssidan"
+    "add_profile": "Lägg till en profil för den här apparaten på gemenskapssidan",
+    "sug_safety_fix": "Rättar en inställning som hindrar den här apparatens cykler från att avslutas eller starta. Den kan inte tystas."
   },
   "task": {
     "reprocess": {

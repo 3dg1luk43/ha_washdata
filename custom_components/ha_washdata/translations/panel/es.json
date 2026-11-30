@@ -225,7 +225,8 @@
     "review_something_else": "Otra cosa…",
     "review_not_sure": "No lo sé",
     "review_prev": "Ciclo anterior",
-    "review_next": "Ciclo siguiente"
+    "review_next": "Ciclo siguiente",
+    "apply_fix": "Aplicar corrección"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -673,7 +674,8 @@
     "chg_src_suggestions": "aplicado desde las sugerencias",
     "chg_src_store": "desde la tienda de la comunidad",
     "chg_src_undo_import": "restaurado con «Deshacer importación»",
-    "chg_src_import": "desde una importación"
+    "chg_src_import": "desde una importación",
+    "sug_safety_fix": "Corrección necesaria"
   },
   "log": {
     "all_levels": "Todos los niveles",
@@ -1052,9 +1054,8 @@
     "pg_in_sample_note": "Estos ciclos ayudaron a construir los perfiles con los que se comparan, así que los resultados son optimistas: espere algunas coincidencias correctas menos en ciclos nuevos.",
     "hist_tail_trimmed": "Se recortaron {min} min de espera tras el fin del ciclo, como hace la integración en vivo",
     "invalid_threshold_pair": "El Umbral de parada ({stop} W) debe ser inferior al Umbral de inicio ({start} W). No se ha guardado nada; cambie ambos a la vez.",
-    "end_gate_check_failed": "No se pudieron comprobar los ajustes de tiempo sugeridos con las pausas de este electrodoméstico. No se ha guardado nada; vuelva a intentarlo.",
+    "end_gate_check_failed": "No se pudo comprobar la corrección necesaria con los ciclos de este electrodoméstico. No se ha guardado nada; vuelva a intentarlo.",
     "analysis_superseded": "Los ajustes o los datos de los ciclos cambiaron durante el análisis. Vuelva a ejecutarlo.",
-    "analysis_check_failed": "No se pudieron comprobar los ajustes de tiempo sugeridos con las pausas de este electrodoméstico. Vuelva a ejecutarlo.",
     "apply_cycles_changed": "Se guardó un ciclo mientras se aplicaban las sugerencias. No se cambió ningún ajuste y las sugerencias se borraron. Vuelva a ejecutar el análisis de sugerencias.",
     "hist_truncated": "se detuvo en el límite de {n} lecturas, así que el resto del historial no se analizó",
     "hist_warn_kw": "La lectura más alta es solo {w}. Parece que este sensor informa en kilovatios; WashData necesita vatios, así que no se puede detectar ningún ciclo.",
@@ -1418,7 +1419,7 @@
       "label": "Repetir hasta confirmar la descarga"
     },
     "off_delay": {
-      "doc": "Cuánto tiempo debe mantenerse baja la potencia antes de dar el ciclo por terminado. Si la potencia vuelve en ese tiempo, el ciclo continúa. Los lavavajillas pueden estar en reposo 20-60 min mientras secan, así que póngalo más largo que eso.",
+      "doc": "El tiempo mínimo que la potencia debe mantenerse baja antes de dar el ciclo por terminado. Si la potencia vuelve en ese tiempo, el ciclo continúa. Las pausas largas, como el secado de un lavavajillas, las cubre la Brecha mínima de apagado, así que este valor no necesita superarlas.",
       "label": "Retardo de apagado"
     },
     "pause_cuts_power": {
@@ -1897,21 +1898,9 @@
         "higher": "Etiqueta menos ciclos automáticamente; más van a revisión",
         "lower": "Etiqueta más ciclos automáticamente; algunos pueden ser mal identificados"
       },
-      "end_energy_threshold": {
-        "higher": "Solo cierra ciclos que usaron energía significativa",
-        "lower": "También cierra ciclos cortos o de baja energía"
-      },
       "learning_confidence": {
         "higher": "Aprende solo de coincidencias cercanas; más lento pero más fiable",
         "lower": "Aprende de más ciclos; el modelo puede ser menos preciso"
-      },
-      "min_off_gap": {
-        "higher": "Se necesita más tiempo de inactividad antes de iniciar un nuevo ciclo",
-        "lower": "Un breve reposo inicia un nuevo ciclo – ejecuciones consecutivas pueden dividirse"
-      },
-      "min_power": {
-        "higher": "Menos sensible al consumo en reposo; puede perder programas muy silenciosos",
-        "lower": "Más sensible; puede registrar el consumo en espera como actividad"
       },
       "no_update_active_timeout": {
         "higher": "Más tiempo antes de declarar un ciclo atascado",
@@ -1945,17 +1934,12 @@
       "match_interval_capped": "Limitado para que {persistence} coincidencias consecutivas quepan en el {pct}% del programa más corto ({shortest}s); la cadencia de actualización por sí sola (mediana={median}s) habría sugerido un intervalo más largo.",
       "match_interval_floored": "El programa más corto ({shortest}s) limitaría este valor a {cap}s, por debajo del mínimo de {minimum}s, así que se usa el mínimo: {persistence} coincidencias seguidas tardan {budget}s, más del {pct}% de ese programa. La coincidencia solo se ejecuta cuando llega una lectura (mediana={median}s), así que no cuesta nada.",
       "max_duration_ratio": "Según las duraciones de los ciclos etiquetados (p95={p95}).",
-      "min_off_gap": "Según {gaps} intervalos entre ciclos observados (p05={p05}s). Mínimo del dispositivo: {floor}s.",
-      "min_off_gap_bridge": "Dimensionado para cubrir el periodo de silencio más largo dentro de un ciclo: {span}s + 60s de margen, a partir de {spans} intervalos cubiertos en {cycles} ciclos limpios (se mantiene por debajo de su intervalo mínimo de {ceiling}s entre cargas consecutivas).",
-      "min_power": "40% de la potencia activa más baja en el p05 ({p05}W) en {cycles} ciclos limpios, manteniendo el umbral de apagado por debajo del consumo real.{excl}",
       "no_update_timeout": "Según la cadencia de actualización observada (p95={p95}s) * 20 (mín. 60s).",
       "off_delay_device_floor": "Se ha usado el mínimo seguro específico del dispositivo para {device} ({floor}s).",
       "off_delay_generic_floor": "Se ha usado el mínimo seguro genérico ({floor}s).",
       "off_delay_pauses": "Dimensionado para superar las pausas reales: pausa intraciclo p95 {p95}s + 60s de margen, a partir de {pauses} pausas en {cycles} ciclos limpios (mínimo {floor}s).",
       "standby_floor": "Cada ciclo reciente seguía consumiendo {idle}W cuando terminó, por lo que un umbral por debajo de eso nunca podrá detectar que el electrodoméstico se apaga. Mantenido por encima; los {cycles} ciclos limpios registrados nunca bajaron por debajo durante más de {pause}s.",
-      "thr_batch": "Justo por encima de la potencia activa más baja (p05) en {cycles} ciclos ({p05}W), para detectar pronto los arranques y que el umbral de parada quede por debajo de la potencia de funcionamiento más baja.",
       "watchdog": "Se mantiene lo más bajo que resulta seguro (justo por encima del intervalo de actualización p95 de {p95}s y al menos 2x el intervalo de muestreo de {median}s, mín. 30s) para detectar rápido los bloqueos sin paradas falsas.",
-      "end_energy_floor": "Elevado al mínimo que implican el umbral de parada ({stop} W) durante el retardo de apagado ({off_delay} s); por debajo, el ciclo solo puede terminar mediante una vía de respaldo.",
       "max_duration_ratio_default": "Vuelta al valor predeterminado: un techo más bajo rechaza el programa correcto siempre que un ciclo dura más de lo habitual.",
       "min_duration_ratio_default": "Vuelta al valor predeterminado: un mínimo más alto impide reconocer un ciclo en marcha hasta que está bien avanzado.",
       "start_above_running": "La potencia de funcionamiento baja típica de este electrodoméstico es {low} W, pero el umbral de inicio es {start} W, así que un ciclo a ese nivel nunca arranca. Umbral de inicio fijado en la mitad de ese nivel, umbral de parada por debajo."
@@ -2077,7 +2061,8 @@
   "tip": {
     "add_brand": "¿La marca no aparece? Añádala al catálogo de la comunidad",
     "add_appliance": "¿El modelo no aparece? Añada su electrodoméstico al catálogo de la comunidad",
-    "add_profile": "Añada un perfil para este electrodoméstico en el sitio de la comunidad"
+    "add_profile": "Añada un perfil para este electrodoméstico en el sitio de la comunidad",
+    "sug_safety_fix": "Corrige un ajuste que impide que los ciclos de este electrodoméstico terminen o empiecen. Esta sugerencia no se puede silenciar."
   },
   "task": {
     "reprocess": {
@@ -2209,6 +2194,9 @@
   "note": {
     "off_delay": {
       "effective": "Un ciclo terminado espera en realidad {eff} s, no {delay} s: la Brecha mínima de apagado ({gap} s) es mayor y tiene prioridad."
+    },
+    "end_setting": {
+      "default": "Predeterminado: {value}"
     }
   },
   "access": {

@@ -40,6 +40,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CORRECTION_KEYS,
     BACKFILL_TAIL_TRACE_KEY,
     coerce_numeric_option,
     drop_invalid_numeric_options,
@@ -134,7 +135,6 @@ from .detector_config import (
 )
 from .learning import (
     AnalysisSupersededError,
-    EndGateCheckError,
     end_gate_evidence_token,
     review_choices,
 )
@@ -227,7 +227,9 @@ _CYCLE_STRIP_KEYS = frozenset(
 # tolerances, end_repeat_count; audit SUGGEST-01/04/12) or for a setting retired
 # since (the anti-wrinkle exit power, 0.5.9) - is never shown or applied.
 _SUGGESTION_KEYS: tuple[str, ...] = (
-    CONF_MIN_POWER,
+    # Min Power, Min Off Gap and End Energy are no longer suggested (register item
+    # 720: the end-setting optimisers are retired); Off Delay only on pumps and
+    # Threshold Devices (``is_live_suggestion``).
     CONF_OFF_DELAY,
     CONF_WATCHDOG_INTERVAL,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
@@ -237,10 +239,8 @@ _SUGGESTION_KEYS: tuple[str, ...] = (
     CONF_PROFILE_MATCH_INTERVAL,
     CONF_PROFILE_MATCH_MIN_DURATION_RATIO,
     CONF_PROFILE_MATCH_MAX_DURATION_RATIO,
-    CONF_MIN_OFF_GAP,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
-    CONF_END_ENERGY_THRESHOLD,
     CONF_COMPLETION_MIN_SECONDS,
     # Device-class-specific suggestions from reconcile_suggestions
     CONF_POWER_OFF_THRESHOLD_W,
@@ -254,7 +254,6 @@ _SUGGESTION_INT_KEYS: frozenset[str] = frozenset({
     CONF_WATCHDOG_INTERVAL,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_PROFILE_MATCH_INTERVAL,
-    CONF_MIN_OFF_GAP,
     CONF_COMPLETION_MIN_SECONDS,
     CONF_PUMP_STUCK_DURATION,
 })
@@ -303,21 +302,46 @@ def _visible_suggestions(
     produces, muted keys, and values equal to what the key already RUNS with - the
     effective default when it is unset, not ``None`` (SUGGEST-10).
     """
+    # Imported here to keep the ws_api import graph free of suggestion_engine.
+    from .suggestion_engine import (  # pylint: disable=import-outside-toplevel
+        correction_still_applies,
+        is_correction_entry,
+        is_live_suggestion,
+    )
+
     raw = store.get_suggestions() or {}
     try:
         muted = set(store.get_locked_suggestions() or [])
     except Exception:  # pylint: disable=broad-exception-caught
         muted = set()
     effective = effective_option_values(merged, device_type)
+
+    def _current(key: str) -> Any:
+        current = merged.get(key)
+        return effective.get(key) if current is None else current
+
+    # Register item 720: a correction only while it still moves its setting its own
+    # way (a hand-raised Stop, an entry imported from another device); its cascades
+    # only while one does.
+    corrections_apply = any(
+        isinstance(item, dict) and not item.get("cascade") and is_correction_entry(key, item)
+        and correction_still_applies(key, item, {key: _current(key)})
+        for key, item in raw.items()
+    )
     out: list[tuple[str, dict[str, Any], Any, Any]] = []
     for key in _SUGGESTION_KEYS:
         item = raw.get(key)
         if key in muted or not isinstance(item, dict) or item.get("value") is None:
             continue
+        if not is_live_suggestion(key, item, raw, device_type):
+            continue
+        current = _current(key)
+        if is_correction_entry(key, item) and (
+            not corrections_apply
+            or not correction_still_applies(key, item, {key: current})
+        ):
+            continue
         suggested = _coerce_suggested(key, item["value"])
-        current = merged.get(key)
-        if current is None:
-            current = effective.get(key)
         if _suggestion_equivalent(suggested, current):
             continue
         out.append((key, item, suggested, current))
@@ -327,56 +351,87 @@ def _visible_suggestions(
 async def _drop_unsafe_end_gate_updates(
     hass: HomeAssistant, manager: Any, visible: dict[str, Any], updates: dict[str, Any]
 ) -> bool:
-    """Withdraw from ``updates`` what, written together, splits own cycles (PR #529).
+    """Withdraw from ``updates`` the corrections that no longer hold (register item 720).
 
-    A pass stores its values before its joint check
-    (``LearningManager._enforce_joint_end_gate``) can withdraw any, and Apply all
-    does not wait for it, so the stored set can briefly be one no pass would leave.
-    This judges exactly what is written. Never raises. False when the check could
-    not run: the caller writes nothing, since an unjudged end-gate set can split
-    cycles (PR #529 review). True otherwise, with ``updates`` withdrawn from.
+    For the corrections in the write (#458 / #527 and their cascades) the owning
+    passes run again on the current history: only the keys they still propose, with
+    the same value, are written (the passes end with the split check). An Off Delay
+    in the write (pumps and Threshold Devices) is judged again by the split check.
+    What fails is withdrawn from ``updates`` and from the store; the rest is
+    written. Never raises. False (the caller writes nothing) when the check could
+    not run, or the judged cycles changed on each of 3 attempts.
     """
     # Imported here to keep the ws_api import graph free of suggestion_engine.
-    from .suggestion_engine import END_GATE_KEYS  # pylint: disable=import-outside-toplevel
+    from .suggestion_engine import (  # pylint: disable=import-outside-toplevel
+        OWNER_STANDBY_FLOOR,
+        OWNER_START_THRESHOLD,
+        is_correction_entry,
+    )
 
-    if not any(key in END_GATE_KEYS for key in updates):
+    corrections = [k for k in updates if is_correction_entry(k, visible.get(k))]
+    off_delay = CONF_OFF_DELAY in updates and CONF_OFF_DELAY not in corrections
+    if not corrections and not off_delay:
         return True
     store = manager.profile_store
-    try:
+    owners = {
+        (visible.get(k) or {}).get("owner") for k in corrections
+    } & {OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD}
+    if corrections and not owners:
+        # Only cascades selected (an older panel): judge them with every
+        # correction pass, whichever produced them.
+        owners = {OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD}
+
+    def _judge() -> list[str]:
         engine = manager.learning_manager.suggestion_engine.for_job()
-        # As written: a cascade the selection carries is a value like any other
-        # here, not one derived from an off delay that may not be applied with it.
-        judged = {
-            key: {**visible[key], "value": val, "cascade": False}
-            for key, val in updates.items()
-        }
-        # A cycle stored or edited while the scan ran was judged or not by chance:
-        # judge again on the evidence as it now stands (PR #529 review); a store
-        # that keeps changing fails closed like a failed scan.
+        drops: list[str] = []
+        if corrections:
+            proposed: dict[str, Any] = {}
+            if OWNER_STANDBY_FLOOR in owners:
+                proposed.update(engine.generate_standby_floor_suggestions())
+            if OWNER_START_THRESHOLD in owners:
+                proposed.update(engine.generate_start_threshold_suggestions())
+            proposed = engine._with_cascades(proposed) if proposed else {}  # noqa: SLF001
+            for key in corrections:
+                entry = proposed.get(key)
+                if not isinstance(entry, dict) or not _suggestion_equivalent(
+                    _coerce_suggested(key, entry.get("value")), updates[key]
+                ):
+                    drops.append(key)
+        if off_delay:
+            verdict = engine.check_correction({CONF_OFF_DELAY: updates[CONF_OFF_DELAY]})
+            if not verdict.ok:
+                drops.append(CONF_OFF_DELAY)
+        return drops
+
+    try:
         for _attempt in range(3):
             before = end_gate_evidence_token(store)
-            drops = await hass.async_add_executor_job(
-                functools.partial(engine.joint_end_gate_drops, judged, strict=True)
-            )
+            drops = await hass.async_add_executor_job(_judge)
             if end_gate_evidence_token(store) == before:
                 break
         else:
-            _LOGGER.warning("Cycle evidence kept changing during the joint end-gate check")
+            _LOGGER.warning("Cycle evidence kept changing during the correction check")
             return False
     except Exception:  # pylint: disable=broad-exception-caught
-        _LOGGER.warning("Joint end-gate check on apply failed; nothing applied", exc_info=True)
+        _LOGGER.warning("Correction check on apply failed; nothing applied", exc_info=True)
         return False
-    for key in list(drops or ()):
+    if drops:
+        _LOGGER.info(
+            "Withdrawn at write time (the fault is gone or the values no longer pass "
+            "the check): %s", ", ".join(sorted(drops)),
+        )
+    for key in drops:
         updates.pop(key, None)
+        store.delete_suggestion(key)
     return True
 
 
 def _end_gate_evidence(manager: Any, updates: dict[str, Any]) -> tuple[Any, ...] | None:
-    """The cycle evidence a write with a timing setting is judged on, else None.
+    """The cycle evidence a write with an end-gate setting is judged on, else None.
 
     Read right after ``_drop_unsafe_end_gate_updates`` accepted the write (no await
-    between), so it is the evidence the joint check judged; a cycle stored before
-    the write lands was not judged (PR #529 review).
+    between), so it is the evidence the correction check judged; a cycle stored
+    before the write lands was not judged (PR #529 review).
     """
     from .suggestion_engine import END_GATE_KEYS  # pylint: disable=import-outside-toplevel
 
@@ -500,34 +555,6 @@ def _power_scaler(manager: Any) -> Callable[[Any], float]:
         return cache[key]
 
     return _scale
-
-
-def _min_power_keeps_scale(
-    hass: HomeAssistant, merged: dict[str, Any], device_type: str, proposed: Any
-) -> bool:
-    """Does Min Power ``proposed`` read the power sensor in the unit the current one does?
-
-    ``power_unit_scale`` keeps a kilowatt sensor's readings raw under a Min Power
-    of 1 and a milliwatt one's from 1000, so a value across either line rescales
-    every reading while the thresholds stay put. The analysis never suggests one
-    (``SuggestionEngine._keeps_power_scale``), but a stored suggestion can come
-    from another device's export or an older build (PR #529 review). The unit is
-    the sensor's own, read as the engine reads it; a sensor not loaded yet, or
-    unavailable without a unit, must hold for every unit. Never raises.
-    """
-    try:
-        state = hass.states.get(str(merged.get(CONF_POWER_SENSOR) or ""))
-        unit = state.attributes.get("unit_of_measurement") if state is not None else None
-        known = state is not None and (
-            bool(str(unit or "").strip()) or state.state not in ("unavailable", "unknown")
-        )
-        current = effective_option_values(merged, device_type)[CONF_MIN_POWER]
-        return all(
-            power_unit_scale(u, current) == power_unit_scale(u, proposed)
-            for u in ([unit] if known else ["mW", "W", "kW"])
-        )
-    except Exception:  # pylint: disable=broad-exception-caught
-        return False
 
 
 async def _recorder_power(
@@ -4656,6 +4683,13 @@ def _schedule_post_import_repairs(hass: HomeAssistant, entry_id: str) -> None:
     current = _get_manager(hass, entry_id)
     if current is None or getattr(current, "_is_shutdown", False) is True:
         return
+    # Register item 720: an imported store may carry entries of retired passes; purge
+    # them now and re-derive the suggestions, also after an import that writes no
+    # settings (no reload follows that one).
+    learning = getattr(current, "learning_manager", None)
+    if learning is not None:
+        learning.purge_stale_suggestions()
+        current._spawn_tracked(learning.async_refresh_suggestions())  # noqa: SLF001
     current.async_schedule_banked_tail_repair()
     current.async_schedule_energy_rebuild()
     current.async_schedule_cut_short_rebuild()
@@ -5294,6 +5328,8 @@ def _suggestion_list(manager: Any, merged: dict[str, Any], entry_id: str) -> dic
     The ``get_suggestions`` reply, and what a refused Apply hands back so the user
     confirms the values as they now stand (PR #529 review).
     """
+    from .suggestion_engine import is_correction_entry  # pylint: disable=import-outside-toplevel
+
     out: list[dict[str, Any]] = []
     try:
         for key, item, suggested, current in _visible_suggestions(
@@ -5314,6 +5350,8 @@ def _suggestion_list(manager: Any, merged: dict[str, Any], entry_id: str) -> dic
                     "exclusions": item.get("exclusions"),
                     "current": current,
                     "updated": item.get("updated"),
+                    # A #458 / #527 safety fix (register item 720): no mute, "Apply fix".
+                    "correction": is_correction_entry(key, item),
                 }
             )
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -5443,27 +5481,6 @@ async def ws_apply_suggestions(
                 # settings save can land while it is awaited or during the
                 # end-gate scan (PR #529).
                 fresh = {**entry.data, **entry.options}
-                # Nor a Min Power that changes the unit the sensor is read in: on
-                # a kW sensor 2 converts readings to watts and 0.8 keeps them raw,
-                # so the Start and Stop Thresholds (in watts) would judge kW
-                # values (PR #529 review). Withdrawn like an unsafe timing value.
-                if CONF_MIN_POWER in updates and not _min_power_keeps_scale(
-                    hass, fresh,
-                    getattr(manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
-                    updates[CONF_MIN_POWER],
-                ):
-                    updates.pop(CONF_MIN_POWER)
-                # Min Power alone moves an unset Start or Stop Threshold, which
-                # follows it (#450), past every threshold check: not without that
-                # threshold in the same write (PR #529 review).
-                def _drop_min_power_alone() -> None:
-                    if CONF_MIN_POWER in updates and any(
-                        fresh.get(key) is None and key not in updates
-                        for key in (CONF_START_THRESHOLD_W, CONF_STOP_THRESHOLD_W)
-                    ):
-                        updates.pop(CONF_MIN_POWER)
-
-                _drop_min_power_alone()
                 # An Undo Import takes the write lock, not this one: a store it
                 # replaces meanwhile was not the one these values were judged on
                 # (PR #529 review).
@@ -5499,26 +5516,14 @@ async def ws_apply_suggestions(
                         for key in updates
                     )
 
-                def _scale_kept() -> bool:
-                    # The sensor's unit is no option, so ``_still_current`` cannot
-                    # see it change during an await below (PR #529 review).
-                    return CONF_MIN_POWER not in updates or _min_power_keeps_scale(
-                        hass, fresh,
-                        getattr(manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
-                        updates[CONF_MIN_POWER],
-                    )
-
                 if not await _drop_unsafe_end_gate_updates(hass, manager, visible, updates):
                     connection.send_error(
                         msg["id"], "end_gate_check_failed",
-                        "The suggested timing settings could not be checked against "
-                        "this appliance's pauses. Nothing was saved; try again.",
+                        "The safety fix could not be checked against this appliance's "
+                        "cycles. Nothing was saved; try again.",
                     )
                     return
                 evidence = _end_gate_evidence(manager, updates)
-                # Again on what is left: the check can withdraw the threshold the
-                # Min Power cascade was written with (review of PR #529).
-                _drop_min_power_alone()
                 # Item 515: the reconciler keeps a stored start/stop pair ordered,
                 # but applying one of the two alone (a subset, a muted cascade, or
                 # a pair reconciled against options that changed since) could
@@ -5553,13 +5558,6 @@ async def ws_apply_suggestions(
                         "applied. Nothing was saved; try again.",
                     )
                     return
-                if updates and not _scale_kept():
-                    connection.send_error(
-                        msg["id"], "entry_reloaded",
-                        "The power sensor's unit changed while the suggestions were "
-                        "applied. Nothing was saved; try again.",
-                    )
-                    return
                 if updates:
                     # Clear before updating the entry: the reload async_update_entry
                     # schedules refreshes the suggestions, so persist the cleared
@@ -5569,7 +5567,10 @@ async def ws_apply_suggestions(
                     # The settings history is written last, once the options are
                     # (``_record_option_changes``): an Apply that stops before them
                     # records no change it did not make.
-                    await manager.profile_store.clear_suggestions()
+                    # Only what this write applies (register item 720): "Apply fix"
+                    # writes a correction alone and must leave the rest pending; the
+                    # reload's refresh reconciles any cascade left without a source.
+                    await manager.profile_store.clear_suggestions(keys=list(updates))
                     if not _still_current():
                         connection.send_error(
                             msg["id"], "entry_reloaded",
@@ -5591,16 +5592,6 @@ async def ws_apply_suggestions(
                             "the timing settings were not checked against it. The "
                             "suggestions were cleared, but no setting was saved; try "
                             "again once they are offered again.",
-                        )
-                        return
-                    if not _scale_kept():
-                        # Last, with no await before the write: a Min Power across
-                        # the sensor's new unit line rescales every reading.
-                        connection.send_error(
-                            msg["id"], "entry_reloaded",
-                            "The power sensor's unit changed while the suggestions were "
-                            "applied. The suggestions were cleared, but no setting was "
-                            "saved; run the suggestion analysis again.",
                         )
                         return
                     # Suggested values are all tunables -> layer them onto the
@@ -5647,7 +5638,11 @@ async def ws_clear_suggestions(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Discard all pending tuning suggestions for a device."""
+    """Discard the pending tuning suggestions for a device, except the corrections
+    (#458 / #527, register item 720): Dismiss and the clear after a Settings save
+    must not lose a fix for a device that cannot end or start a cycle."""
+    from .suggestion_engine import is_correction_entry  # pylint: disable=import-outside-toplevel
+
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
@@ -5655,7 +5650,7 @@ async def ws_clear_suggestions(
         return
 
     try:
-        await manager.profile_store.clear_suggestions()
+        await manager.profile_store.clear_suggestions(keep=is_correction_entry)
         manager.notify_update()
         _send_result(connection, msg["id"], "clear_suggestions", {"success": True})
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -5687,6 +5682,13 @@ async def ws_set_suggestion_lock(
     if msg["locked"] and key not in _SUGGESTION_KEYS:
         connection.send_error(msg["id"], "invalid_key", f"Unknown suggestion key: {key!r}")
         return
+    # The keys a correction writes cannot be muted (register item 720): only the
+    # #458 / #527 corrections still propose them, so a mute could only block a fix.
+    if msg["locked"] and key in CORRECTION_KEYS:
+        connection.send_error(
+            msg["id"], "not_mutable", f"{key} is only suggested as a safety fix and cannot be muted"
+        )
+        return
     manager = _get_manager(hass, entry_id)
     if manager is None:
         _err_not_found(connection, msg["id"], entry_id)
@@ -5704,13 +5706,6 @@ async def ws_set_suggestion_lock(
         # Looked up after the write: an unload during it retires `manager`, and a
         # check spawned on it would save its retired store (review of PR #529).
         current = _get_manager(hass, entry_id)
-        learning = getattr(current, "learning_manager", None) if current is not None else None
-        if (
-            msg["locked"] and learning is not None
-            and getattr(current, "_is_shutdown", False) is not True
-        ):
-            # The muted entry may be what made another pending one safe (PR #529).
-            learning.schedule_joint_end_gate_check()
         if current is not manager:
             # A full reload replaced the manager during the write: the change went
             # to the retired store, and whether the live one loaded it depends on
@@ -5777,14 +5772,18 @@ async def ws_run_suggestion_analysis(
             )
             return
         manager.notify_update()
-        _send_result(connection, msg["id"], "run_suggestion_analysis", {"success": True, **(result or {})})
+        result = dict(result or {})
+        entry = _get_entry(hass, entry_id)
+        if entry is not None:
+            # What the Settings list shows, not the raw store (register item 720).
+            result["count"] = len(_visible_suggestions(
+                manager.profile_store, {**entry.data, **entry.options},
+                getattr(manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
+            ))
+        _send_result(connection, msg["id"], "run_suggestion_analysis", {"success": True, **result})
     except AnalysisSupersededError as exc:
         # Not complete: the panel shows msg.analysis_superseded (PR #529 review).
         connection.send_error(msg["id"], "analysis_superseded", str(exc))
-    except EndGateCheckError as exc:
-        # The stored set is unjudged: not complete, but what earlier passes stored
-        # stays (panel: msg.analysis_check_failed, PR #529 review).
-        connection.send_error(msg["id"], "analysis_check_failed", str(exc))
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
 
@@ -7765,12 +7764,21 @@ async def ws_get_playground_settings(
 
     include_suggestions = bool(msg.get("include_suggestions", True))
 
-    # Classic suggestions from the store (periodic analysis results), filtered to
-    # keys the Playground actually exposes — cheap dict read, no executor needed.
+    # Classic suggestions (periodic analysis results) as the Settings list shows them
+    # (register item 720: no retired or muted entry), minus the keys a correction
+    # writes (a fix, not a what-if), filtered to keys the Playground exposes.
     raw_sugg: dict[str, Any] = {}
     try:
-        raw_sugg = store.get_suggestions() if include_suggestions else {}
-        raw_sugg = raw_sugg or {}
+        if include_suggestions:
+            entry = _get_entry(hass, entry_id)
+            merged = {**entry.data, **entry.options} if entry is not None else dict(options or {})
+            raw_sugg = {
+                key: item for key, item, _s, _c in _visible_suggestions(
+                    store, merged,
+                    getattr(_manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
+                )
+                if key not in CORRECTION_KEYS
+            }
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug(
             "Could not read Playground classic suggestions for %s: %s", entry_id, exc

@@ -40,11 +40,11 @@ from custom_components.ha_washdata.const import (
     CONF_OFF_DELAY,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
+    CONF_WATCHDOG_INTERVAL,
 )
 from custom_components.ha_washdata.learning import LearningManager, _ended_on_its_own
 from custom_components.ha_washdata.suggestion_engine import (
     SuggestionEngine,
-    apply_standby_floor,
     reconcile_suggestions,
     standby_stop_floor,
 )
@@ -138,21 +138,6 @@ def test_the_raised_pair_survives_reconciliation() -> None:
     assert CONF_STOP_THRESHOLD_W not in changed
 
 
-def test_the_batch_anchor_no_longer_lands_under_standby() -> None:
-    clean = [_clean(f"c{i}") for i in range(6)]
-    # The report's 1.76 W (0.8 x the 2.2 W pre-roll reading) is already in the hold
-    # band under the lowest running reading, so the batch leaves it (item 637)...
-    plain = _engine(clean).run_batch_simulation(clean)
-    assert CONF_STOP_THRESHOLD_W not in plain
-    # ...and with the standby evidence, neither pass proposes anything under it.
-    hist = _history(clean)
-    floored = _engine(hist).run_batch_simulation(hist)
-    assert (floored.get(CONF_STOP_THRESHOLD_W) or {}).get("value", 99.0) >= 2.75
-    raised = _engine(hist).generate_standby_floor_suggestions()
-    assert raised[CONF_STOP_THRESHOLD_W]["value"] >= 2.75
-    assert raised[CONF_START_THRESHOLD_W]["value"] >= 3.44
-
-
 def test_a_wash_that_pauses_at_standby_level_is_left_to_the_advisory() -> None:
     """#445's Miele: its dips between tumble bursts ARE its standby level, so a
     threshold above standby would end its cycles mid-wash."""
@@ -160,12 +145,6 @@ def test_a_wash_that_pauses_at_standby_level_is_left_to_the_advisory() -> None:
     floor = standby_stop_floor(hist, 1.76, 180)
     assert floor is not None and floor["safe"] is False
     assert _engine(hist).generate_standby_floor_suggestions() == {}
-
-
-def test_without_a_safe_floor_a_stop_under_standby_is_still_dropped() -> None:
-    unsafe = {"idle_w": IDLE, "floor_w": 2.75, "safe": False}
-    out = apply_standby_floor({CONF_STOP_THRESHOLD_W: {"value": 1.76, "reason": "x"}}, unsafe)
-    assert CONF_STOP_THRESHOLD_W not in out
 
 
 def test_too_little_history_proposes_nothing() -> None:
@@ -248,7 +227,7 @@ def test_the_operational_pass_scans_the_cycle_that_just_ended() -> None:
     job = MagicMock()
     for name in ("generate_standby_floor_suggestions", "generate_start_threshold_suggestions",
                  "generate_model_suggestions",
-                 "generate_detection_suggestions", "run_batch_simulation"):
+                 "generate_detection_suggestions"):
         getattr(job, name).return_value = {}
     job.generate_operational_suggestions.side_effect = lambda *_a: (
         seen.append([c["id"] for c in store.get_past_cycles()]) or {}
@@ -304,9 +283,9 @@ def test_a_correction_is_not_held_back_by_the_cooldown() -> None:
 
     lm._apply_suggestions_and_notify({
         CONF_STOP_THRESHOLD_W: {"value": 2.75, "reason": "x", "corrective": True},
-        CONF_OFF_DELAY: {"value": 600, "reason": "y"},
+        CONF_WATCHDOG_INTERVAL: {"value": 600, "reason": "y"},
     })
 
     applied = lm.suggestion_engine.apply_suggestions.call_args.args[0]
     assert CONF_STOP_THRESHOLD_W in applied
-    assert CONF_OFF_DELAY not in applied
+    assert CONF_WATCHDOG_INTERVAL not in applied

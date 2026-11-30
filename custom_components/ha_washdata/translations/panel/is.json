@@ -270,11 +270,15 @@
     "review_something_else": "Eitthvað annað…",
     "review_not_sure": "Veit ekki",
     "review_prev": "Fyrri lota",
-    "review_next": "Næsta lota"
+    "review_next": "Næsta lota",
+    "apply_fix": "Notaðu leiðréttingu"
   },
   "note": {
     "off_delay": {
       "effective": "Lota sem er lokið bíður í raun {eff} s, ekki {delay} s: Lágm. slökkubil ({gap} s) er lengra og gengur fyrir."
+    },
+    "end_setting": {
+      "default": "Sjálfgefið: {value}"
     }
   },
   "conflict": {
@@ -720,7 +724,8 @@
     "chg_src_suggestions": "beitt úr tillögum",
     "chg_src_store": "úr samfélagsversluninni",
     "chg_src_undo_import": "endurheimt með „Afturkalla innflutning“",
-    "chg_src_import": "úr innflutningi"
+    "chg_src_import": "úr innflutningi",
+    "sug_safety_fix": "Leiðrétting"
   },
   "log": {
     "all_levels": "Öll stig",
@@ -1101,9 +1106,8 @@
     "hist_warn_naive_time_other": "{n} tímastimplar hafa ekkert tímabelti og voru lesnir sem UTC. Ef skráin notar staðartíma hliðrast lotur um UTC-frávikið þitt, og mælingar í kringum skipti yfir í sumartíma geta glatast.",
     "hist_tail_trimmed": "{min} mín. bið eftir lok lotunnar var klippt af, eins og samþættingin gerir í rauntíma",
     "invalid_threshold_pair": "Stöðvunarþröskuldur ({stop} W) verður að vera undir Ræsingarþröskuldi ({start} W). Ekkert var vistað; breyttu báðum saman.",
-    "end_gate_check_failed": "Ekki var hægt að bera tímastillingarnar sem lagðar voru til saman við hlé þessa tækis. Ekkert var vistað; reyndu aftur.",
+    "end_gate_check_failed": "Ekki var hægt að bera leiðréttinguna saman við lotur þessa tækis. Ekkert var vistað; reyndu aftur.",
     "analysis_superseded": "Stillingar eða gögn lotna breyttust meðan á greiningunni stóð. Keyrðu hana aftur.",
-    "analysis_check_failed": "Ekki var hægt að bera tímastillingarnar sem lagðar voru til saman við hlé þessa tækis. Keyrðu hana aftur.",
     "apply_cycles_changed": "Lota var vistuð á meðan verið var að nota tillögurnar. Engri stillingu var breytt og tillögurnar voru hreinsaðar. Keyrðu tillögugreininguna aftur.",
     "import_undo_hint": "Endurheimtarpunktur frá því fyrir síðasta innflutning ({when}) er geymdur með {profiles} prófíl(um) og {cycles} lotu(m).",
     "replace_undo_hint": "Endurheimtarpunktur er vistaður fyrst, svo þú getur afturkallað þennan innflutning undir Útflutningur / Innflutningur.",
@@ -1454,7 +1458,7 @@
       "label": "Endurtaka þar til losað"
     },
     "off_delay": {
-      "doc": "Hversu lengi aflið þarf að haldast lágt áður en lotunni er lokið. Ef aflið kemur aftur innan þessa tíma heldur lotan áfram. Uppþvottavélar geta verið kyrrar í 20-60 mín. við þurrkun, svo stilltu þetta lengur.",
+      "doc": "Stysti tími sem aflið þarf að haldast lágt áður en lotunni er lokið. Ef aflið kemur aftur innan þessa tíma heldur lotan áfram. Löng hlé, eins og þurrkun í uppþvottavél, falla undir Lágm. slökkubil, svo þessi tími þarf ekki að endast lengur en þau.",
       "label": "Slökkvitöf"
     },
     "pause_cuts_power": {
@@ -1734,21 +1738,9 @@
         "higher": "Merkir færri lotur sjálfkrafa – fleiri fara í yfirferð",
         "lower": "Merkir fleiri lotur sjálfkrafa – sumar kunna að vera rangar"
       },
-      "end_energy_threshold": {
-        "higher": "Lokar aðeins lotum með umtalsverðan orkuNotkun",
-        "lower": "Lokar einnig styttri eða orkuminni lotum"
-      },
       "learning_confidence": {
         "higher": "Lærir aðeins af nánum samsvörunum; hægar en áreiðanlegra",
         "lower": "Lærir af fleiri lotum – líkan kann að verða ónákvæmara"
-      },
-      "min_off_gap": {
-        "higher": "Lengra hlé þarf áður en ný lota byrjar",
-        "lower": "Stutt hlé nægir – lotur á eftir hverri annarri kunna að skiptast"
-      },
-      "min_power": {
-        "higher": "Minna næmt fyrir biðstöðuafli; mjög hljóðlát kerfi kunna að gleymast",
-        "lower": "Næmara – biðstöðuafl gæti skráðst sem virkni"
       },
       "no_update_active_timeout": {
         "higher": "Meiri tími áður en föst lota er þvinguð stöðvuð",
@@ -1782,17 +1774,12 @@
       "match_interval_capped": "Takmarkað þannig að {persistence} samfelldar samsvaranir rúmist innan {pct}% af stysta kerfinu ({shortest}s); uppfærslutíðnin ein og sér (miðgildi={median}s) hefði stungið upp á lengra bili.",
       "match_interval_floored": "Stysta kerfið ({shortest}s) myndi takmarka þetta við {cap}s, undir {minimum}s lágmarkinu, svo lágmarkið er notað: {persistence} samfelldar samsvaranir taka {budget}s, yfir {pct}% af því kerfi. Samsvörun keyrir aðeins þegar mæling berst (miðgildi={median}s), svo þetta kostar ekkert.",
       "max_duration_ratio": "Byggt á lengd merktra lota (p95={p95}).",
-      "min_off_gap": "Byggt á {gaps} mældum millibilum milli lota (p05={p05}s). Lágmark tækis: {floor}s.",
-      "min_off_gap_bridge": "Stærðin valin til að brúa lengsta kyrrðartímabilið innan lotu: {span}s + 60s biðminni, úr {spans} brúuðum bilum yfir {cycles} hreinar lotur (helst undir stysta bilinu þínu, {ceiling}s, milli tveggja keyrslna).",
-      "min_power": "40% af lægsta virka afli við p05 ({p05}W) yfir {cycles} hreinar lotur, sem heldur slökkviþröskuldinum undir raunverulegri notkun.{excl}",
       "no_update_timeout": "Byggt á mældri uppfærslutíðni (p95={p95}s) * 20 (lágm. 60s).",
       "off_delay_device_floor": "Notaði tækjasértækt öruggt lágmark fyrir {device} ({floor}s).",
       "off_delay_generic_floor": "Notaði almennt öruggt lágmark ({floor}s).",
       "off_delay_pauses": "Stærðin valin til að endast lengur en raunveruleg hlé: p95 fyrir hlé innan lotu {p95}s + 60s biðminni, úr {pauses} hléum yfir {cycles} hreinar lotur (lágmark {floor}s).",
       "standby_floor": "Sérhver nýleg lota dró enn {idle}W þegar henni lauk, þannig að þröskuldur undir því getur aldrei séð að tækið slökkni. Haldið yfir því; {cycles} hreinar lotur í yfirlitinu hafa aldrei gert hlé undir því í meira en {pause}s.",
-      "thr_batch": "Rétt yfir lægsta virka afli (p05) yfir {cycles} lotur ({p05}W), svo ræsingar náist snemma og stöðvunarþröskuldurinn haldist undir lægsta gangafli.",
       "watchdog": "Haldið eins lágu og óhætt er (rétt yfir p95-uppfærslubilinu {p95}s og að minnsta kosti 2x sýnatökubilinu {median}s, lágm. 30s) svo að stöðnun greinist fljótt án falskra stöðvana.",
-      "end_energy_floor": "Hækkað upp í lágmarkið sem Stöðvunarþröskuldur ({stop} W) yfir Slökkvitöf ({off_delay} s) felur í sér; fyrir neðan það getur lotan aðeins endað eftir varaleið.",
       "max_duration_ratio_default": "Aftur í sjálfgefið gildi: lægra hámark hafnar réttu kerfi í hvert sinn sem keyrsla er lengri en venjulega.",
       "min_duration_ratio_default": "Aftur í sjálfgefið gildi: hærra lágmark kemur í veg fyrir að lota í gangi þekkist fyrr en hún er vel á veg komin.",
       "start_above_running": "Dæmigert lágt gangafl þessa tækis er {low} W, en ræsingarþröskuldurinn er {start} W, svo keyrsla á því stigi greinist aldrei. Ræsing stillt á helming þess stigs, stöðvun undir því."
@@ -2111,7 +2098,8 @@
   "tip": {
     "add_brand": "Vörumerki ekki á listanum? Bættu því við samfélagsskrána",
     "add_appliance": "Gerð ekki á listanum? Bættu tækinu þínu við samfélagsskrána",
-    "add_profile": "Bættu við prófíl fyrir þetta tæki á samfélagssíðunni"
+    "add_profile": "Bættu við prófíl fyrir þetta tæki á samfélagssíðunni",
+    "sug_safety_fix": "Lagar stillingu sem kemur í veg fyrir að lotur þessa tækis ljúki eða hefjist. Ekki er hægt að þagga hana."
   },
   "task": {
     "cancelling": "Hætti við...",

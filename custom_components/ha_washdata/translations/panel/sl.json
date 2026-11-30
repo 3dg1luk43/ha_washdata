@@ -278,11 +278,15 @@
     "review_something_else": "Nekaj drugega…",
     "review_not_sure": "Ne vem",
     "review_prev": "Prejšnji cikel",
-    "review_next": "Naslednji cikel"
+    "review_next": "Naslednji cikel",
+    "apply_fix": "Uporabi popravek"
   },
   "note": {
     "off_delay": {
       "effective": "Končan cikel v resnici čaka {eff} s in ne {delay} s: Min. presledek izklopa ({gap} s) je daljši in ima prednost."
+    },
+    "end_setting": {
+      "default": "Privzeto: {value}"
     }
   },
   "conflict": {
@@ -734,7 +738,8 @@
     "chg_src_suggestions": "uporabljeno iz predlogov",
     "chg_src_store": "iz Skupnostne trgovine",
     "chg_src_undo_import": "obnovljeno z »Razveljavi uvoz«",
-    "chg_src_import": "iz uvoza"
+    "chg_src_import": "iz uvoza",
+    "sug_safety_fix": "Nujen popravek"
   },
   "log": {
     "all_levels": "Vse ravni",
@@ -1138,9 +1143,8 @@
     "cycle_context_none": "Recorder okoli tega cikla ne hrani nobenih odčitkov (Home Assistant privzeto hrani zgodovino 10 dni).",
     "cycle_context_tip": "Samo za prikaz: pokaže zgodovino senzorja moči iz recorderja okoli tega cikla, če je še shranjena. Če želite neuspele poskuse zagona dodati prihodnjim ciklom, uporabite Uvodne sekunde krivulje (Nastavitve > Zaznavanje > Začetek cikla), kar spremeni shranjena trajanja.",
     "invalid_threshold_pair": "Prag zaustavitve ({stop} W) mora biti pod Pragom zagona ({start} W). Nič ni bilo shranjeno; spremenite obe vrednosti hkrati.",
-    "end_gate_check_failed": "Predlaganih nastavitev časovanja ni bilo mogoče preveriti glede na premore te naprave. Nič ni bilo shranjeno; poskusite znova.",
+    "end_gate_check_failed": "Nujnega popravka ni bilo mogoče preveriti glede na cikle te naprave. Nič ni bilo shranjeno; poskusite znova.",
     "analysis_superseded": "Med analizo so se spremenile nastavitve ali podatki ciklov. Zaženite jo znova.",
-    "analysis_check_failed": "Predlaganih nastavitev časovanja ni bilo mogoče preveriti glede na premore te naprave. Zaženite jo znova.",
     "apply_cycles_changed": "Med uporabo predlogov je bil shranjen cikel. Nobena nastavitev ni bila spremenjena, predlogi pa so bili počiščeni. Znova zaženite analizo predlogov.",
     "bp_admin_only": "Predloge namesti skrbnik.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1471,7 +1475,7 @@
       "label": "Ponavljaj do raztovarjanja"
     },
     "off_delay": {
-      "doc": "Kako dolgo mora moč ostati nizka, preden je cikel končan. Če se moč v tem času vrne, se cikel nadaljuje. Pomivalni stroji lahko med sušenjem mirujejo 20-60 min, zato nastavite dlje.",
+      "doc": "Najkrajši čas, ko mora moč ostati nizka, preden je cikel končan. Če se moč v tem času vrne, se cikel nadaljuje. Dolge premore, kot je sušenje pomivalnega stroja, pokriva Min. presledek izklopa, zato tega časa ni treba nastaviti dlje od njih.",
       "label": "Zamuda izklopa"
     },
     "pause_cuts_power": {
@@ -1751,21 +1755,9 @@
         "higher": "Manj ciklov je samodejno označenih; več gre v pregled",
         "lower": "Več ciklov je samodejno označenih; nekateri so lahko napačno prepoznani"
       },
-      "end_energy_threshold": {
-        "higher": "Zaključi samo cikle z znatno porabo energije",
-        "lower": "Zaključi tudi krajše ali manj energijsko zahtevne cikle"
-      },
       "learning_confidence": {
         "higher": "Uči se le iz tesnih ujemanj; počasneje, a zanesljiveje",
         "lower": "Uči se iz več ciklov; model je lahko manj natančen"
-      },
-      "min_off_gap": {
-        "higher": "Pred začetkom novega cikla je potreben daljši mir",
-        "lower": "Kratek mir sproži nov cikel – zaporedni zagoni se lahko razdelijo"
-      },
-      "min_power": {
-        "higher": "Manj občutljiv na porabo moči v mirovanju; lahko spregleda zelo tihe programe",
-        "lower": "Bolj občutljiv; poraba v stanju pripravljenosti se lahko zabeleži kot aktivnost"
       },
       "no_update_active_timeout": {
         "higher": "Več časa preden se cikel razglasi za zataknjnega",
@@ -1799,17 +1791,12 @@
       "match_interval_capped": "Omejeno tako, da {persistence} zaporednih ujemanj sodi v {pct}% najkrajšega programa ({shortest}s); sama frekvenca posodobitev (mediana={median}s) bi predlagala daljši interval.",
       "match_interval_floored": "Najkrajši program ({shortest}s) bi to omejil na {cap}s, pod minimum {minimum}s, zato se uporabi minimum: {persistence} zaporednih ujemanj traja {budget}s, več kot {pct}% tega programa. Ujemanje teče le ob prihodu odčitka (mediana={median}s), zato to nič ne stane.",
       "max_duration_ratio": "Na podlagi trajanj označenih ciklov (p95={p95}).",
-      "min_off_gap": "Na podlagi {gaps} opaženih vrzeli med cikli (p05={p05}s). Spodnja meja naprave: {floor}s.",
-      "min_off_gap_bridge": "Nastavljeno tako, da premosti najdaljši tihi odsek znotraj cikla: {span}s + 60s rezerve, iz {spans} premoščenih vrzeli čez {cycles} čistih ciklov (ostane pod vašo najkrajšo vrzeljo med zaporednima zagonoma, ki znaša {ceiling}s).",
-      "min_power": "40 % najnižje delovne moči p05 ({p05}W) čez {cycles} čistih ciklov, da prag izklopa ostane pod dejansko porabo.{excl}",
       "no_update_timeout": "Na podlagi opažene frekvence posodobitev (p95={p95}s) * 20 (najmanj 60s).",
       "off_delay_device_floor": "Uporabljen varni minimum, značilen za napravo {device} ({floor}s).",
       "off_delay_generic_floor": "Uporabljen splošni varni minimum ({floor}s).",
       "off_delay_pauses": "Nastavljeno tako, da preseže resnične premore: premor znotraj cikla p95 {p95}s + 60s rezerve, iz {pauses} premorov čez {cycles} čistih ciklov (spodnja meja {floor}s).",
       "standby_floor": "Vsak nedavni cikel je ob koncu še vedno porabil {idle}W, zato prag pod to vrednostjo ne more zaznati izklopa naprave. Ohranjen je nad njo; {cycles} čistih ciklov v evidenci ni nikoli padlo pod njega za več kot {pause}s.",
-      "thr_batch": "Tik nad najnižjo delovno močjo (p05) čez {cycles} ciklov ({p05}W), da se zagoni zaznajo zgodaj, prag zaustavitve pa ostane pod najnižjo delovno močjo.",
       "watchdog": "Ohranjeno tako nizko, kot je varno (tik nad vrzeljo posodobitve p95 {p95}s in vsaj 2× interval vzorčenja {median}s, najmanj 30s), da se zastoji hitro zaznajo brez lažnih ustavitev.",
-      "end_energy_floor": "Zvišano na minimum, ki izhaja iz praga zaustavitve ({stop} W) v času zamude izklopa ({off_delay} s); pod njim se cikel lahko konča le po nadomestni poti.",
       "max_duration_ratio_default": "Vrnjeno na privzeto vrednost: nižja zgornja meja zavrne pravi program vsakič, ko cikel traja dlje kot običajno.",
       "min_duration_ratio_default": "Vrnjeno na privzeto vrednost: višja spodnja meja prepreči prepoznavanje cikla, ki teče, dokler ne napreduje precej daleč.",
       "start_above_running": "Tipična nizka delovna moč te naprave je {low} W, vendar je prag zagona {start} W, zato se cikel na tej ravni nikoli ne zažene. Prag zagona je nastavljen na polovico te ravni, prag zaustavitve pod njo."
@@ -2151,7 +2138,8 @@
   "tip": {
     "add_brand": "Znamke ni na seznamu? Dodajte jo v katalog skupnosti",
     "add_appliance": "Modela ni na seznamu? Dodajte svojo napravo v katalog skupnosti",
-    "add_profile": "Dodajte profil za to napravo na spletnem mestu skupnosti"
+    "add_profile": "Dodajte profil za to napravo na spletnem mestu skupnosti",
+    "sug_safety_fix": "Popravi nastavitev, zaradi katere se cikli te naprave ne končajo ali ne začnejo. Ni ga mogoče utišati."
   },
   "task": {
     "reprocess": {

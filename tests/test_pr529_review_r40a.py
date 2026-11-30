@@ -248,11 +248,10 @@ PASSES = [
     "generate_start_threshold_suggestions",
     "generate_model_suggestions",
     "generate_detection_suggestions",
-    "run_batch_simulation",
 ]
 
 
-@pytest.mark.parametrize("failing", PASSES[:-1])
+@pytest.mark.parametrize("failing", PASSES)
 async def test_a_failed_pass_does_not_end_the_refresh(
     hass: HomeAssistant, setup_washdata_entry: Any, failing: str
 ) -> None:

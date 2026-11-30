@@ -97,7 +97,6 @@ from custom_components.ha_washdata.const import (  # noqa: E402
 )
 from custom_components.ha_washdata.profile_store import _parse_start_dt  # noqa: E402
 from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
-    OWNER_BATCH,
     OWNER_DETECTION,
     OWNER_MODEL,
     OWNER_OPERATIONAL,
@@ -309,9 +308,6 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
 
             def gate(sug: dict[str, Any], owner: str) -> None:
                 lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
-                stored = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                          if isinstance(v, dict)}
-                lm._withdraw_joint_drops(stored, eng.for_job().joint_end_gate_drops(stored))  # noqa: SLF001
 
             if cad is not None:
                 ends += 1
@@ -327,9 +323,8 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
                 last_evidence = evidence
                 gate(eng.for_job().generate_model_suggestions(), OWNER_MODEL)
                 gate(eng.for_job().generate_detection_suggestions(), OWNER_DETECTION)
-            if run_batch:
+            if run_batch:  # the batch pass is retired (register item 720)
                 last_batch = labelled
-                gate(eng.for_job().run_batch_simulation(lm._batch_cycles()), OWNER_BATCH)  # noqa: SLF001
             # Apply all, as the handler writes it (every visible key, its own
             # end-gate check and threshold-pair refusal): what is judged is what is
             # carried forward. Only the counted keys are reported.

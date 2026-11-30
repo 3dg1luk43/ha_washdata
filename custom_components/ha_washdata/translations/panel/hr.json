@@ -274,11 +274,15 @@
     "review_something_else": "Nešto drugo…",
     "review_not_sure": "Ne znam sigurno",
     "review_prev": "Prethodni ciklus",
-    "review_next": "Sljedeći ciklus"
+    "review_next": "Sljedeći ciklus",
+    "apply_fix": "Primijeni ispravak"
   },
   "note": {
     "off_delay": {
       "effective": "Završen ciklus zapravo čeka {eff} s, a ne {delay} s: Min. razmak isključivanja ({gap} s) dulji je i ima prednost."
+    },
+    "end_setting": {
+      "default": "Zadano: {value}"
     }
   },
   "conflict": {
@@ -727,7 +731,8 @@
     "chg_src_suggestions": "primijenjeno iz prijedloga",
     "chg_src_store": "iz Zajedničke trgovine",
     "chg_src_undo_import": "vraćeno putem „Poništi uvoz”",
-    "chg_src_import": "iz uvoza"
+    "chg_src_import": "iz uvoza",
+    "sug_safety_fix": "Nužan ispravak"
   },
   "log": {
     "all_levels": "Sve razine",
@@ -1121,9 +1126,8 @@
     "cycle_context_none": "Recorder nema očitanja oko ovog ciklusa (Home Assistant standardno čuva povijest 10 dana).",
     "cycle_context_tip": "Samo za prikaz: pokazuje povijest senzora snage iz recordera oko ovog ciklusa, ako je još spremljena. Da biste neuspjele pokušaje pokretanja dodali budućim ciklusima, koristite Uvodne sekunde krivulje (Postavke > Otkrivanje > Početak ciklusa), što mijenja spremljena trajanja.",
     "invalid_threshold_pair": "Prag zaustavljanja ({stop} W) mora biti ispod Praga pokretanja ({start} W). Ništa nije spremljeno; promijenite obje vrijednosti zajedno.",
-    "end_gate_check_failed": "Predložene postavke vremena nije bilo moguće provjeriti u odnosu na pauze ovog uređaja. Ništa nije spremljeno; pokušajte ponovno.",
+    "end_gate_check_failed": "Nužni ispravak nije bilo moguće provjeriti u odnosu na cikluse ovog uređaja. Ništa nije spremljeno; pokušajte ponovno.",
     "analysis_superseded": "Postavke ili podaci o ciklusima promijenili su se tijekom analize. Pokrenite je ponovno.",
-    "analysis_check_failed": "Predložene postavke vremena nije bilo moguće provjeriti u odnosu na pauze ovog uređaja. Pokrenite je ponovno.",
     "apply_cycles_changed": "Ciklus je spremljen dok su se prijedlozi primjenjivali. Nijedna postavka nije promijenjena, a prijedlozi su obrisani. Ponovno pokrenite analizu prijedloga.",
     "bp_admin_only": "Predloške instalira administrator.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1453,7 +1457,7 @@
       "label": "Ponavljaj do istovara"
     },
     "off_delay": {
-      "doc": "Koliko dugo snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Perilice posuđa mogu mirovati 20-60 min tijekom sušenja, pa postavite dulje od toga.",
+      "doc": "Najkraće vrijeme tijekom kojeg snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Duge pauze, poput sušenja perilice posuđa, pokriva Min. razmak isključivanja, pa ovo vrijeme ne mora biti dulje od njih.",
       "label": "Odgoda isključivanja"
     },
     "pause_cuts_power": {
@@ -1733,21 +1737,9 @@
         "higher": "Manje ciklusa se automatski označava; više ih ide na pregled",
         "lower": "Više ciklusa se automatski označava; neki mogu biti pogrešno identificirani"
       },
-      "end_energy_threshold": {
-        "higher": "Zatvara samo cikluse sa značajnom potrošnjom energije",
-        "lower": "Zatvara i kraće ili manje energetske cikluse"
-      },
       "learning_confidence": {
         "higher": "Uči samo iz bliskih podudaranja; sporije, ali pouzdanije",
         "lower": "Uči iz više ciklusa; model može biti manje precizan"
-      },
-      "min_off_gap": {
-        "higher": "Potreban je duži odmor prije početka novog ciklusa",
-        "lower": "Kratki odmor pokreće novi ciklus – uzastopni ciklusi se mogu razdijeliti"
-      },
-      "min_power": {
-        "higher": "Manje osjetljiv na potrošnju u mirovanju; može propustiti tihe programe",
-        "lower": "Osjetljiviji; može bilježiti potrošnju u pripravnosti kao aktivnost"
       },
       "no_update_active_timeout": {
         "higher": "Više vremena prije proglašavanja ciklusa zaglavljenim",
@@ -1781,17 +1773,12 @@
       "match_interval_capped": "Ograničeno tako da {persistence} uzastopnih podudaranja stane u {pct}% najkraćeg programa ({shortest}s); sama učestalost ažuriranja (medijan={median}s) predložila bi dulji interval.",
       "match_interval_floored": "Najkraći program ({shortest}s) ograničio bi ovo na {cap}s, ispod minimuma od {minimum}s, pa se koristi minimum: {persistence} uzastopnih podudaranja traje {budget}s, više od {pct}% tog programa. Podudaranje se izvodi samo kad stigne očitanje (medijan={median}s), pa to ništa ne košta.",
       "max_duration_ratio": "Na temelju trajanja označenih ciklusa (p95={p95}).",
-      "min_off_gap": "Na temelju {gaps} uočenih razmaka između ciklusa (p05={p05}s). Donja granica uređaja: {floor}s.",
-      "min_off_gap_bridge": "Postavljeno tako da premosti najdulji tihi odsječak unutar ciklusa: {span}s + 60s rezerve, iz {spans} premoštenih razmaka kroz {cycles} čistih ciklusa (ostaje ispod vašeg najkraćeg razmaka između dva uzastopna pokretanja, koji iznosi {ceiling}s).",
-      "min_power": "40 % najniže radne snage p05 ({p05}W) kroz {cycles} čistih ciklusa, čime prag isključenja ostaje ispod stvarne potrošnje.{excl}",
       "no_update_timeout": "Na temelju uočene učestalosti ažuriranja (p95={p95}s) * 20 (najmanje 60s).",
       "off_delay_device_floor": "Korišten sigurni minimum specifičan za uređaj {device} ({floor}s).",
       "off_delay_generic_floor": "Korišten opći sigurni minimum ({floor}s).",
       "off_delay_pauses": "Postavljeno tako da nadmaši stvarne pauze: pauza unutar ciklusa p95 {p95}s + 60s rezerve, iz {pauses} pauza kroz {cycles} čistih ciklusa (donja granica {floor}s).",
       "standby_floor": "Svaki nedavni ciklus je i dalje trošio {idle}W u trenutku završetka, pa prag ispod te vrijednosti nikad ne može registrirati isključivanje uređaja. Zadržan je iznad nje; {cycles} čistih ciklusa u evidenciji nikada nije palo ispod njega dulje od {pause}s.",
-      "thr_batch": "Malo iznad najniže aktivne snage (p05) u {cycles} ciklusa ({p05}W), kako bi se počeci rano uhvatili, a prag zaustavljanja ostao ispod najniže radne snage.",
       "watchdog": "Zadržano što nižim uz sigurnost (tik iznad razmaka ažuriranja p95 od {p95}s i najmanje 2× intervala uzorkovanja od {median}s, najmanje 30s) kako bi se zastoji brzo uhvatili bez lažnih zaustavljanja.",
-      "end_energy_floor": "Povećano na minimum koji proizlazi iz praga zaustavljanja ({stop} W) tijekom odgode isključivanja ({off_delay} s); ispod toga ciklus može završiti samo rezervnim putem.",
       "max_duration_ratio_default": "Vraćeno na zadanu vrijednost: niža gornja granica odbacuje ispravan program kad god ciklus traje dulje nego obično.",
       "min_duration_ratio_default": "Vraćeno na zadanu vrijednost: viša donja granica sprječava prepoznavanje ciklusa u tijeku sve dok dobro ne odmakne.",
       "start_above_running": "Tipična niska radna snaga ovog uređaja je {low} W, ali prag pokretanja je {start} W, pa se ciklus na toj razini nikad ne pokrene. Prag pokretanja postavljen je na polovicu te razine, prag zaustavljanja ispod toga."
@@ -2131,7 +2118,8 @@
   "tip": {
     "add_brand": "Marke nema na popisu? Dodajte je u katalog zajednice",
     "add_appliance": "Modela nema na popisu? Dodajte svoj uređaj u katalog zajednice",
-    "add_profile": "Dodajte profil za ovaj uređaj na web-mjestu zajednice"
+    "add_profile": "Dodajte profil za ovaj uređaj na web-mjestu zajednice",
+    "sug_safety_fix": "Ispravlja postavku zbog koje ciklusi ovog uređaja ne završavaju ili ne počinju. Ne može se utišati."
   },
   "task": {
     "reprocess": {

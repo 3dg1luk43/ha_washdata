@@ -225,7 +225,8 @@
     "review_something_else": "Autre chose…",
     "review_not_sure": "Je ne sais pas",
     "review_prev": "Cycle précédent",
-    "review_next": "Cycle suivant"
+    "review_next": "Cycle suivant",
+    "apply_fix": "Appliquer la correction"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -673,7 +674,8 @@
     "chg_src_suggestions": "appliqué depuis les suggestions",
     "chg_src_store": "depuis la boutique communautaire",
     "chg_src_undo_import": "restauré par « Annuler l'importation »",
-    "chg_src_import": "depuis une importation"
+    "chg_src_import": "depuis une importation",
+    "sug_safety_fix": "Correction nécessaire"
   },
   "log": {
     "all_levels": "Tous niveaux",
@@ -1052,9 +1054,8 @@
     "pg_in_sample_note": "Ces cycles ont servi à construire les profils auxquels ils sont comparés, les résultats sont donc optimistes : attendez-vous à un peu moins de correspondances justes sur de nouveaux cycles.",
     "hist_tail_trimmed": "{min} min d'attente après la fin du cycle ont été supprimées, comme le fait l'intégration en direct",
     "invalid_threshold_pair": "Le Seuil d'arrêt ({stop} W) doit être inférieur au Seuil de démarrage ({start} W). Rien n'a été enregistré ; modifiez les deux ensemble.",
-    "end_gate_check_failed": "Les réglages de temporisation suggérés n'ont pas pu être vérifiés au regard des pauses de cet appareil. Rien n'a été enregistré ; réessayez.",
+    "end_gate_check_failed": "La correction nécessaire n'a pas pu être vérifiée au regard des cycles de cet appareil. Rien n'a été enregistré ; réessayez.",
     "analysis_superseded": "Les réglages ou les données des cycles ont changé pendant l'analyse. Relancez-la.",
-    "analysis_check_failed": "Les réglages de temporisation suggérés n'ont pas pu être vérifiés au regard des pauses de cet appareil. Relancez-la.",
     "apply_cycles_changed": "Un cycle a été enregistré pendant l'application des suggestions. Aucun réglage n'a été modifié et les suggestions ont été effacées. Relancez l'analyse des suggestions.",
     "hist_truncated": "arrêté à la limite de {n} mesures, le reste de l'historique n'a donc pas été analysé",
     "hist_warn_kw": "La mesure la plus élevée n'est que de {w}. Ce capteur semble indiquer des kilowatts ; WashData a besoin de watts, donc aucun cycle ne peut être détecté.",
@@ -1418,7 +1419,7 @@
       "label": "Répéter jusqu'au déchargement"
     },
     "off_delay": {
-      "doc": "Durée pendant laquelle la puissance doit rester basse avant que le cycle soit terminé. Si la puissance revient dans ce délai, le cycle continue. Les lave-vaisselle peuvent rester au repos 20 à 60 min pendant le séchage, réglez-le donc plus long que cela.",
+      "doc": "Durée minimale pendant laquelle la puissance doit rester basse avant que le cycle soit terminé. Si la puissance revient dans ce délai, le cycle continue. Les longues pauses, comme le séchage d'un lave-vaisselle, sont couvertes par l'Intervalle d'arrêt minimal : ce délai n'a donc pas besoin de les dépasser.",
       "label": "Délai d'arrêt"
     },
     "pause_cuts_power": {
@@ -1897,21 +1898,9 @@
         "higher": "Étiquette moins de cycles automatiquement ; davantage sont envoyés en révision",
         "lower": "Étiquette plus de cycles automatiquement ; certains peuvent être mal identifiés"
       },
-      "end_energy_threshold": {
-        "higher": "Clôture uniquement les cycles ayant consommé une énergie significative",
-        "lower": "Clôture aussi les cycles courts ou à faible consommation"
-      },
       "learning_confidence": {
         "higher": "N'apprend que des correspondances proches ; plus lent mais plus fiable",
         "lower": "Apprend à partir de plus de cycles ; le modèle peut être moins précis"
-      },
-      "min_off_gap": {
-        "higher": "Repos plus long requis avant le démarrage d'un nouveau cycle",
-        "lower": "Un bref repos déclenche un nouveau cycle – des cycles successifs peuvent être scindés"
-      },
-      "min_power": {
-        "higher": "Moins sensible à la consommation au repos ; peut manquer des programmes très silencieux",
-        "lower": "Plus sensible ; peut enregistrer la consommation en veille comme activité"
       },
       "no_update_active_timeout": {
         "higher": "Plus de temps avant de déclarer un cycle bloqué",
@@ -1945,17 +1934,12 @@
       "match_interval_capped": "Plafonné pour que {persistence} correspondances consécutives tiennent dans {pct} % du programme le plus court ({shortest}s) ; la cadence de mise à jour seule (médiane={median}s) aurait suggéré un intervalle plus long.",
       "match_interval_floored": "Le programme le plus court ({shortest}s) limiterait cette valeur à {cap}s, sous le minimum de {minimum}s, donc le minimum est utilisé : {persistence} correspondances consécutives prennent {budget}s, plus de {pct}% de ce programme. La correspondance ne tourne qu'à l'arrivée d'une mesure (médiane={median}s), cela ne coûte donc rien.",
       "max_duration_ratio": "D'après les durées des cycles étiquetés (p95={p95}).",
-      "min_off_gap": "D'après {gaps} intervalles entre cycles observés (p05={p05}s). Plancher de l'appareil : {floor}s.",
-      "min_off_gap_bridge": "Dimensionné pour couvrir la plus longue période calme au sein d'un cycle : {span}s + 60s de marge, à partir de {spans} intervalles couverts sur {cycles} cycles propres (reste sous votre intervalle minimal de {ceiling}s entre deux charges consécutives).",
-      "min_power": "40% de la puissance active la plus basse au p05 ({p05}W) sur {cycles} cycles propres, pour garder le seuil d'arrêt sous la consommation réelle.{excl}",
       "no_update_timeout": "D'après la cadence de mise à jour observée (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Minimum de sécurité spécifique à l'appareil utilisé pour {device} ({floor}s).",
       "off_delay_generic_floor": "Minimum de sécurité générique utilisé ({floor}s).",
       "off_delay_pauses": "Dimensionné pour dépasser les vraies pauses : pause intra-cycle p95 {p95}s + 60s de marge, à partir de {pauses} pauses sur {cycles} cycles propres (plancher {floor}s).",
       "standby_floor": "Chaque cycle récent consommait encore {idle}W à sa fin, donc un seuil en dessous ne pourra jamais détecter que l'appareil s'éteint. Maintenu au-dessus ; les {cycles} cycles propres enregistrés n'ont jamais chuté en dessous pendant plus de {pause}s.",
-      "thr_batch": "Juste au-dessus de la puissance active la plus basse (p05) sur {cycles} cycles ({p05}W), pour détecter les démarrages tôt et garder le seuil d'arrêt sous la puissance de fonctionnement la plus basse.",
       "watchdog": "Maintenu aussi bas que possible en toute sécurité (juste au-dessus de l'écart de mise à jour p95 de {p95}s et au moins 2x l'intervalle d'échantillonnage de {median}s, min 30s) pour détecter rapidement les blocages sans faux arrêts.",
-      "end_energy_floor": "Relevé au plancher qu'impliquent le seuil d'arrêt ({stop} W) sur le délai d'arrêt ({off_delay} s) ; en dessous, le cycle ne peut se terminer que par une voie de secours.",
       "max_duration_ratio_default": "Retour à la valeur par défaut : un plafond plus bas rejette le bon programme chaque fois qu'un cycle dure plus longtemps que d'habitude.",
       "min_duration_ratio_default": "Retour à la valeur par défaut : un plancher plus haut empêche de reconnaître un cycle en cours tant qu'il n'est pas bien avancé.",
       "start_above_running": "La puissance de fonctionnement basse typique de cet appareil est de {low} W, mais le seuil de démarrage est de {start} W : un cycle à ce niveau ne démarre donc jamais. Seuil de démarrage réglé à la moitié de ce niveau, seuil d'arrêt en dessous."
@@ -2077,7 +2061,8 @@
   "tip": {
     "add_brand": "Marque absente de la liste ? Ajoutez-la au catalogue de la communauté",
     "add_appliance": "Modèle absent de la liste ? Ajoutez votre appareil au catalogue de la communauté",
-    "add_profile": "Ajoutez un profil pour cet appareil sur le site de la communauté"
+    "add_profile": "Ajoutez un profil pour cet appareil sur le site de la communauté",
+    "sug_safety_fix": "Corrige un paramètre qui empêche les cycles de cet appareil de se terminer ou de démarrer. Cette suggestion ne peut pas être masquée."
   },
   "task": {
     "reprocess": {
@@ -2209,6 +2194,9 @@
   "note": {
     "off_delay": {
       "effective": "Un cycle terminé attend en réalité {eff} s, et non {delay} s : l'Intervalle d'arrêt minimal ({gap} s) est plus long et prime."
+    },
+    "end_setting": {
+      "default": "Par défaut : {value}"
     }
   },
   "access": {

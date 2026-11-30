@@ -270,11 +270,15 @@
         "review_something_else": "Valami más…",
         "review_not_sure": "Nem vagyok biztos",
         "review_prev": "Előző ciklus",
-        "review_next": "Következő ciklus"
+        "review_next": "Következő ciklus",
+        "apply_fix": "Javítás alkalmazása"
     },
     "note": {
         "off_delay": {
             "effective": "A befejezett ciklus valójában {eff} s-ot vár, nem {delay} s-ot: a Min. kikapcsolási rés ({gap} s) hosszabb, és az élvez elsőbbséget."
+        },
+        "end_setting": {
+            "default": "Alapértelmezett: {value}"
         }
     },
     "conflict": {
@@ -720,7 +724,8 @@
         "chg_src_suggestions": "javaslatokból alkalmazva",
         "chg_src_store": "a Közösségi boltból",
         "chg_src_undo_import": "visszaállítva az Importálás visszavonása művelettel",
-        "chg_src_import": "importálásból"
+        "chg_src_import": "importálásból",
+        "sug_safety_fix": "Szükséges javítás"
     },
     "log": {
         "all_levels": "Minden szinten",
@@ -1104,9 +1109,8 @@
         "cycle_context_none": "A rögzítő nem tárol leolvasásokat a ciklus körül (a Home Assistant alapértelmezés szerint 10 napnyi előzményt őriz meg).",
         "cycle_context_tip": "Csak megjelenítés: a teljesítményérzékelő rögzítő-előzményeit mutatja a ciklus körül, ha még megvannak. Ha a megszakadt indítási kísérleteket a jövőbeli ciklusokhoz szeretné adni, használja a Görbe előfutama beállítást (Beállítások > Érzékelés > Ciklus indítása), amely megváltoztatja a tárolt időtartamokat.",
         "invalid_threshold_pair": "A Leállítási küszöbnek ({stop} W) kisebbnek kell lennie az Indítási küszöbnél ({start} W). Semmi sem lett mentve; a kettőt együtt módosítsa.",
-        "end_gate_check_failed": "A javasolt időzítési beállításokat nem sikerült ellenőrizni a készülék szüneteihez képest. Semmi sem lett mentve; próbálja újra.",
+        "end_gate_check_failed": "A szükséges javítást nem sikerült ellenőrizni a készülék ciklusaihoz képest. Semmi sem lett mentve; próbálja újra.",
         "analysis_superseded": "A beállítások vagy a ciklusadatok megváltoztak az elemzés közben. Futtassa újra.",
-        "analysis_check_failed": "A javasolt időzítési beállításokat nem sikerült ellenőrizni a készülék szüneteihez képest. Futtassa újra.",
         "apply_cycles_changed": "A javaslatok alkalmazása közben egy ciklus mentésre került. Egyetlen beállítás sem változott, és a javaslatok törlődtek. Futtassa újra a javaslatelemzést.",
         "bp_admin_only": "A sablonokat egy rendszergazda telepíti.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1427,7 +1431,7 @@
             "label": "Ismétlés kirakodásig"
         },
         "off_delay": {
-            "doc": "Mennyi ideig kell a teljesítménynek alacsonyan maradnia, mielőtt a ciklus befejeződik. Ha ezalatt visszatér, a ciklus folytatódik. A mosogatógépek szárításkor 20-60 percig tétlenek lehetnek, ezért ennél hosszabbra állítsa.",
+            "doc": "A legrövidebb idő, ameddig a teljesítménynek alacsonyan kell maradnia, mielőtt a ciklus befejeződik. Ha a teljesítmény ezen időn belül visszatér, a ciklus folytatódik. A hosszú szüneteket, például a mosogatógép szárítását, a Min. kikapcsolási rés kezeli, ezért ennek a beállításnak nem kell hosszabbnak lennie náluk.",
             "label": "Kikapcsolási késleltetés"
         },
         "pause_cuts_power": {
@@ -1912,21 +1916,9 @@
                 "higher": "Automatikusan kevesebb ciklust jelöl; több kerül áttekintésre",
                 "lower": "Automatikusan több ciklust jelöl; néhány félre lehet azonosítva"
             },
-            "end_energy_threshold": {
-                "higher": "Csak jelentős energiát felhasználó ciklusokat zár be",
-                "lower": "Rövidebb vagy alacsony energiájú ciklusokat is bezár"
-            },
             "learning_confidence": {
                 "higher": "Csak szoros egyezésekből tanul; lassabb, de megbízhatóbb",
                 "lower": "Több ciklusból tanul; a modell zajosabb lehet"
-            },
-            "min_off_gap": {
-                "higher": "Hosszabb tétlenség szükséges az új ciklus indulása előtt",
-                "lower": "Rövid tétlenség új ciklust indít – egymást követő futások szétválhatnak"
-            },
-            "min_power": {
-                "higher": "Kevésbé érzékeny a tétlenségi fogyasztásra; nagyon csendes programokat elszalaszthat",
-                "lower": "Érzékenyebb; a készenléti fogyasztást aktivitásként naplózhatja"
             },
             "no_update_active_timeout": {
                 "higher": "Több idő a ciklus elakadtnak nyilvánítása előtt",
@@ -1958,19 +1950,14 @@
             "completion_min_seconds_capped": "{cap} értékre korlátozva, hogy a legrövidebb programok is számítsanak; a p05 tiszta ciklus időtartamának fele ({minutes} perc, {cycles} ciklus) hosszabb lenne.{excl}",
             "match_interval": "A megfigyelt frissítési ütem alapján (médián={median}s) * 10.",
             "max_duration_ratio": "A címkézett ciklusok időtartama alapján (p95={p95}).",
-            "min_off_gap": "{gaps} megfigyelt ciklusközi szünet alapján (p05={p05}s). Készülék alsó korlátja: {floor}s.",
-            "min_off_gap_bridge": "Úgy méretezve, hogy áthidalja a cikluson belüli leghosszabb csendes szakaszt: {span}s + 60s ráhagyás, {spans} áthidalt szünetből {cycles} tiszta cikluson át ({ceiling}s alatt marad, ami a két egymást követő indítás között hagyott legrövidebb szüneted).",
-            "min_power": "A(z) {cycles} tiszta ciklus p05 legkisebb aktív teljesítményének ({p05}W) 40%-a, hogy a kikapcsolási küszöb a valós fogyasztás alatt maradjon.{excl}",
             "no_update_timeout": "A megfigyelt frissítési ütem alapján (p95={p95}s) * 20 (min. 60s).",
             "off_delay_device_floor": "A(z) {device} eszközre jellemző biztonságos minimum használva ({floor}s).",
             "off_delay_generic_floor": "Általános biztonságos minimum használva ({floor}s).",
             "off_delay_pauses": "Úgy méretezve, hogy túlélje a valódi szüneteket: p95 cikluson belüli szünet {p95}s + 60s ráhagyás, {pauses} szünetből {cycles} tiszta cikluson át (alsó korlát {floor}s).",
             "standby_floor": "Minden legutóbbi ciklus még {idle} W-ot fogyasztott, amikor befejezte, így az ez alatti küszöb soha nem látja, ahogy a készülék kikapcsol. Az érték ez felett marad; a rögzített {cycles} tiszta ciklus egyike sem szünetelt alatta {pause} másodpercnél tovább.",
-            "thr_batch": "Épp a legkisebb aktív teljesítmény (p05) fölött {cycles} cikluson át ({p05}W), így az indítások korán észlelhetők, a leállítási küszöb pedig a legkisebb üzemi teljesítmény alatt marad.",
             "watchdog": "A biztonságosan lehető legalacsonyabbra állítva (épp a p95 frissítési szünet, azaz {p95}s felett, és legalább a mintavételezési intervallum ({median}s) kétszerese, min. 30s), hogy az elakadások gyorsan észlelhetők legyenek téves leállítások nélkül.",
             "match_interval_capped": "Korlátozva, hogy {persistence} egymást követő egyezés beleférjen a legrövidebb program ({shortest}s) {pct}%-ába; önmagában a frissítési ütem (médián={median}s) hosszabb intervallumot javasolt volna.",
             "match_interval_floored": "A legrövidebb program ({shortest} mp) {cap} mp-re korlátozná ezt, ami a(z) {minimum} mp-es minimum alatt van, ezért a minimum érvényes: {persistence} egymást követő egyezés {budget} mp, ami a program {pct}%-ánál több. Az egyeztetés csak leolvasás érkezésekor fut (medián={median} mp), így ez semmibe sem kerül.",
-            "end_energy_floor": "Megemelve arra az alsó határra, amelyet a Leállítási küszöb ({stop} W) a Kikapcsolási késleltetés ({off_delay} s) alatt megkövetel; ez alatt a ciklus csak tartalék úton érhet véget.",
             "max_duration_ratio_default": "Vissza az alapértékre: egy alacsonyabb felső határ elveti a helyes programot, ha egy futás a szokásosnál tovább tart.",
             "min_duration_ratio_default": "Vissza az alapértékre: egy magasabb alsó határ miatt a futó ciklus csak akkor ismerhető fel, amikor már jócskán előrehaladt.",
             "start_above_running": "A készülék jellemző alacsony üzemi teljesítménye {low} W, de az indítási küszöb {start} W, így az ezen a szinten futó ciklus soha nem indul el. Az indítási küszöb ennek a szintnek a felére, a leállítási küszöb ez alá kerül."
@@ -2111,7 +2098,8 @@
     "tip": {
         "add_brand": "A márka nem szerepel a listában? Adja hozzá a közösségi katalógushoz",
         "add_appliance": "A modell nem szerepel a listában? Adja hozzá készülékét a közösségi katalógushoz",
-        "add_profile": "Adjon hozzá profilt ehhez a készülékhez a közösségi oldalon"
+        "add_profile": "Adjon hozzá profilt ehhez a készülékhez a közösségi oldalon",
+        "sug_safety_fix": "Kijavít egy beállítást, amely miatt a készülék ciklusai nem érnek véget vagy nem indulnak el. Nem lehet elhallgattatni."
     },
     "task": {
         "reprocess": {

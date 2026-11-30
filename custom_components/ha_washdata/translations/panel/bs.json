@@ -274,11 +274,15 @@
         "review_something_else": "Nešto drugo…",
         "review_not_sure": "Ne znam sigurno",
         "review_prev": "Prethodni ciklus",
-        "review_next": "Sljedeći ciklus"
+        "review_next": "Sljedeći ciklus",
+        "apply_fix": "Primijeni ispravku"
     },
     "note": {
         "off_delay": {
             "effective": "Završen ciklus zapravo čeka {eff} s, a ne {delay} s: Min razmak isključivanja ({gap} s) je duži i ima prednost."
+        },
+        "end_setting": {
+            "default": "Zadano: {value}"
         }
     },
     "conflict": {
@@ -727,7 +731,8 @@
         "chg_src_suggestions": "primijenjeno iz prijedloga",
         "chg_src_store": "iz Zajedničke trgovine",
         "chg_src_undo_import": "vraćeno putem „Poništi uvoz”",
-        "chg_src_import": "iz uvoza"
+        "chg_src_import": "iz uvoza",
+        "sug_safety_fix": "Neophodna ispravka"
     },
     "log": {
         "all_levels": "Svi nivoi",
@@ -1121,9 +1126,8 @@
         "cycle_context_none": "Recorder nema očitanja oko ovog ciklusa (Home Assistant standardno čuva historiju 10 dana).",
         "cycle_context_tip": "Samo za prikaz: pokazuje historiju senzora snage iz recordera oko ovog ciklusa, ako je još sačuvana. Da biste neuspjele pokušaje pokretanja dodali budućim ciklusima, koristite Uvodne sekunde krivulje (Postavke > Detekcija > Početak ciklusa), što mijenja sačuvana trajanja.",
         "invalid_threshold_pair": "Prag zaustavljanja ({stop} W) mora biti ispod Praga pokretanja ({start} W). Ništa nije sačuvano; promijenite obje vrijednosti zajedno.",
-        "end_gate_check_failed": "Predložene postavke vremena nije bilo moguće provjeriti u odnosu na pauze ovog uređaja. Ništa nije sačuvano; pokušajte ponovo.",
+        "end_gate_check_failed": "Neophodnu ispravku nije bilo moguće provjeriti u odnosu na cikluse ovog uređaja. Ništa nije sačuvano; pokušajte ponovo.",
         "analysis_superseded": "Postavke ili podaci o ciklusima promijenili su se tokom analize. Pokrenite je ponovo.",
-        "analysis_check_failed": "Predložene postavke vremena nije bilo moguće provjeriti u odnosu na pauze ovog uređaja. Pokrenite je ponovo.",
         "apply_cycles_changed": "Ciklus je sačuvan dok su se prijedlozi primjenjivali. Nijedna postavka nije promijenjena, a prijedlozi su obrisani. Ponovo pokrenite analizu prijedloga.",
         "bp_admin_only": "Predloške instalira administrator.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1453,7 +1457,7 @@
             "label": "Ponavljaj do istovara"
         },
         "off_delay": {
-            "doc": "Koliko dugo snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Mašine za suđe mogu mirovati 20-60 min tokom sušenja, pa postavite duže od toga.",
+            "doc": "Najkraće vrijeme tokom kojeg snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Duge pauze, poput sušenja mašine za suđe, pokriva Min razmak isključivanja, pa ovo vrijeme ne mora biti duže od njih.",
             "label": "Kašnjenje isključivanja"
         },
         "pause_cuts_power": {
@@ -1733,21 +1737,9 @@
                 "higher": "Manje ciklusa se automatski označava; više ih odlazi na pregled",
                 "lower": "Više ciklusa se automatski označava; neki mogu biti pogrešno identificirani"
             },
-            "end_energy_threshold": {
-                "higher": "Zatvara samo cikluse sa značajnom potrošnjom energije",
-                "lower": "Zatvara i kraće ili manje energetske cikluse"
-            },
             "learning_confidence": {
                 "higher": "Uči samo iz bliskih podudaranja; sporije, ali pouzdanije",
                 "lower": "Uči iz više ciklusa; model može biti manje precizan"
-            },
-            "min_off_gap": {
-                "higher": "Potreban je duži odmor prije početka novog ciklusa",
-                "lower": "Kratak odmor pokreće novi ciklus – uzastopni ciklusi se mogu razdijeliti"
-            },
-            "min_power": {
-                "higher": "Manje osjetljiv na potrošnju u mirovanju; može propustiti tihe programe",
-                "lower": "Osjetljiviji; može bilježiti potrošnju u stanju pripravnosti kao aktivnost"
             },
             "no_update_active_timeout": {
                 "higher": "Više vremena prije proglašenja ciklusa zaglavljenim",
@@ -1781,17 +1773,12 @@
             "match_interval_capped": "Ograničeno tako da {persistence} uzastopnih podudaranja stane u {pct}% najkraćeg programa ({shortest}s); sama učestalost ažuriranja (medijana={median}s) predložila bi duži interval.",
             "match_interval_floored": "Najkraći program ({shortest}s) ograničio bi ovo na {cap}s, ispod minimuma od {minimum}s, pa se koristi minimum: {persistence} uzastopnih podudaranja traje {budget}s, više od {pct}% tog programa. Podudaranje se izvodi samo kad stigne očitanje (medijan={median}s), pa to ništa ne košta.",
             "max_duration_ratio": "Na osnovu trajanja označenih ciklusa (p95={p95}).",
-            "min_off_gap": "Na osnovu {gaps} uočenih razmaka između ciklusa (p05={p05}s). Donja granica uređaja: {floor}s.",
-            "min_off_gap_bridge": "Postavljeno tako da premosti najduži tihi odsječak unutar ciklusa: {span}s + 60s rezerve, iz {spans} premoštenih razmaka kroz {cycles} čistih ciklusa (ostaje ispod vašeg najkraćeg razmaka između dva uzastopna pokretanja, koji iznosi {ceiling}s).",
-            "min_power": "40 % najniže radne snage p05 ({p05}W) kroz {cycles} čistih ciklusa, čime prag isključenja ostaje ispod stvarne potrošnje.{excl}",
             "no_update_timeout": "Na osnovu uočene učestalosti ažuriranja (p95={p95}s) * 20 (najmanje 60s).",
             "off_delay_device_floor": "Korišten siguran minimum specifičan za uređaj {device} ({floor}s).",
             "off_delay_generic_floor": "Korišten opći siguran minimum ({floor}s).",
             "off_delay_pauses": "Postavljeno tako da nadmaši stvarne pauze: pauza unutar ciklusa p95 {p95}s + 60s rezerve, iz {pauses} pauza kroz {cycles} čistih ciklusa (donja granica {floor}s).",
             "standby_floor": "Svaki nedavni ciklus je i dalje trošio {idle}W kada je završio, pa prag ispod toga nikada ne može registrirati isključivanje uređaja. Zadržan je iznad te vrijednosti; {cycles} čistih ciklusa u evidenciji nikada nije palo ispod njega na duže od {pause}s.",
-            "thr_batch": "Malo iznad najniže aktivne snage (p05) u {cycles} ciklusa ({p05}W), kako bi se počeci rano uhvatili, a prag zaustavljanja ostao ispod najniže radne snage.",
             "watchdog": "Zadržano što nižim uz sigurnost (tik iznad razmaka ažuriranja p95 od {p95}s i najmanje 2× intervala uzorkovanja od {median}s, najmanje 30s) kako bi se zastoji brzo uhvatili bez lažnih zaustavljanja.",
-            "end_energy_floor": "Povećano na minimum koji proizlazi iz praga zaustavljanja ({stop} W) tokom kašnjenja isključivanja ({off_delay} s); ispod toga ciklus se može završiti samo rezervnim putem.",
             "max_duration_ratio_default": "Vraćeno na zadanu vrijednost: niža gornja granica odbacuje pravi program kad god ciklus traje duže nego obično.",
             "min_duration_ratio_default": "Vraćeno na zadanu vrijednost: viša donja granica sprečava da se ciklus u toku prepozna sve dok dobro ne odmakne.",
             "start_above_running": "Tipična niska radna snaga ovog uređaja je {low} W, ali prag pokretanja je {start} W, pa se ciklus na tom nivou nikada ne pokrene. Prag pokretanja je postavljen na polovinu tog nivoa, prag zaustavljanja ispod toga."
@@ -2131,7 +2118,8 @@
     "tip": {
         "add_brand": "Marke nema na spisku? Dodajte je u katalog zajednice",
         "add_appliance": "Modela nema na spisku? Dodajte svoj uređaj u katalog zajednice",
-        "add_profile": "Dodajte profil za ovaj uređaj na web-stranici zajednice"
+        "add_profile": "Dodajte profil za ovaj uređaj na web-stranici zajednice",
+        "sug_safety_fix": "Ispravlja postavku zbog koje ciklusi ovog uređaja ne završavaju ili ne počinju. Ne može se utišati."
     },
     "task": {
         "cancelling": "Otkazivanje...",

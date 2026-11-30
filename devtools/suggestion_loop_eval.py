@@ -183,7 +183,6 @@ from custom_components.ha_washdata.const import (  # noqa: E402
     resolve_sampling_interval_default,
 )
 from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
-    OWNER_BATCH,
     OWNER_DETECTION,
     OWNER_MODEL,
     OWNER_OPERATIONAL,
@@ -874,11 +873,8 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
     eng.apply_suggestions = _capture
 
     def gate(sug: dict[str, Any], owner: str) -> None:
-        # As LearningManager._run_pass: apply, then judge the stored set as a whole.
+        # As LearningManager._run_pass (register item 720: no joint check any more).
         lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
-        stored = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                  if isinstance(v, dict)}
-        lm._withdraw_joint_drops(stored, eng.for_job().joint_end_gate_drops(stored))  # noqa: SLF001
 
     try:
         if cad is not None:
@@ -887,9 +883,6 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
         gate(eng.for_job().generate_start_threshold_suggestions(), owner=OWNER_START_THRESHOLD)
         gate(eng.for_job().generate_model_suggestions(), owner=OWNER_MODEL)
         gate(eng.for_job().generate_detection_suggestions(), owner=OWNER_DETECTION)
-        # The batch's own input (PR #529 review): untraced labelled cycles too, whose
-        # start and end bound the Min Off Gap merge ceiling.
-        gate(eng.for_job().run_batch_simulation(lm._batch_cycles()), owner=OWNER_BATCH)  # noqa: SLF001
     finally:
         eng.apply_suggestions = orig_apply
     return passed

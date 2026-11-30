@@ -512,45 +512,6 @@ def test_an_unmatched_force_end_is_a_failed_completion(monkeypatch):
     assert loop.failures([res]) == []
 
 
-def test_apply_all_judges_the_end_gate_on_the_values_as_written(monkeypatch):
-    """PR #529 review: Apply all wrote what the pass-time check judged on the stored
-    set. The handler re-judges what it writes: here the off delay that made the
-    stored Min Off Gap safe is muted, so only the gap is written, and on its own it
-    ends this dishwasher's 50 min drying pause (below the stop, then the pump-out)."""
-    # 1 kW for 20 min, 0.5 W for 50 min, a 20 W pump-out, off: one 60 s trace.
-    trace = ([[t * 60.0, 1000.0] for t in range(20)]
-             + [[(20 + t) * 60.0, 0.5] for t in range(50)]
-             + [[(70 + t) * 60.0, 20.0] for t in range(3)]
-             + [[(73 + t) * 60.0, 0.0] for t in range(3)])
-    cycle = {"id": "dw", "start_time": "2026-10-01T08:00:00+00:00", "status": "completed",
-             "termination_reason": "smart", "duration": trace[-1][0], "power_data": trace}
-    data = {
-        "profiles": {}, "past_cycles": [cycle], "locked_suggestions": ["off_delay"],
-        "suggestions": {
-            # Judged together the 3300 s wait holds the pause; the stored gap is a
-            # fractional cascade, judged as the int the handler writes.
-            "off_delay": {"value": 3300, "reason": "r", "owner": "operational"},
-            "min_off_gap": {"value": 600.7, "reason": "r", "owner": "model", "cascade": True},
-        },
-    }
-    entry_data = {"device_type": "dishwasher", "name": "dw", "power_sensor": "sensor.dw"}
-    options = {"stop_threshold_w": 2.0, "start_threshold_w": 5.0, "off_delay": 180}
-    mgr = loop._manager(entry_data, options, "dw", data)  # noqa: SLF001
-    judged: list[dict] = []
-    real = SuggestionEngine.joint_end_gate_drops
-
-    def _spy(self, stored, *, strict=False):
-        judged.append({k: dict(v) for k, v in stored.items()})
-        return real(self, stored, strict=strict)
-
-    monkeypatch.setattr(SuggestionEngine, "joint_end_gate_drops", _spy)
-    updates, refused = loop.apply_all(mgr, {**entry_data, **options}, "dishwasher")
-    assert refused is None
-    assert "min_off_gap" not in updates
-    assert judged and judged[-1]["min_off_gap"]["value"] == 600
-    assert judged[-1]["min_off_gap"]["cascade"] is False
-
-
 # --------------------------------------------- unmatched arm: measured or skipped
 
 def _kept_alive(real: int, keepalives: int, work_w: float = 1500.0) -> dict:
@@ -613,41 +574,4 @@ def test_an_unmeasurable_cycle_is_listed_as_skipped_not_dropped(monkeypatch):
     assert [s["id"] for s in um["skipped"]] == ["flat"]
     assert "above the recorded stop threshold" in um["skipped"][0]["reason"]
     assert um["splits_added"] == [] and um["interrupted_added"] == []
-
-
-def test_the_batch_reads_the_cycles_production_hands_it(monkeypatch):
-    """PR #529 review: the loop dropped labelled cycles without a trace before the
-    batch pass. ``LearningManager._batch_cycles`` keeps them: their start and end
-    bound the Min Off Gap merge ceiling (a run ending 100 s before the next load)."""
-    past = []
-    for j in range(6):
-        pts = _trace(j, 8, 20)
-        past.append({
-            "id": f"c{j}", "profile_name": "Quick", "label_source": "manual",
-            "status": "completed", "termination_reason": "timeout",
-            "start_time": f"2026-01-{j + 1:02d}T08:00:00+00:00",
-            "end_time": f"2026-01-{j + 1:02d}T09:30:00+00:00",
-            "duration": pts[-1][0], "power_data": pts,
-        })
-    past.insert(3, {
-        "id": "untraced", "profile_name": "Quick", "label_source": "manual",
-        "status": "completed", "termination_reason": "timeout", "duration": 3600.0,
-        "start_time": "2026-01-04T06:58:20+00:00", "end_time": "2026-01-04T07:58:20+00:00",
-        "power_data": [],
-    })
-    data = {"profiles": {}, "past_cycles": past, "envelopes": {}}
-    entry_data = {"device_type": "washing_machine", "name": "Synth"}
-    options = {"min_power": 2.0, "off_delay": 180}
-    mgr = loop._manager(entry_data, options, "Synth", data)  # noqa: SLF001
-    batched: list[list[str]] = []
-
-    def _spy(self, cycles):
-        batched.append([c.get("id") for c in cycles])
-        return {}
-
-    monkeypatch.setattr(SuggestionEngine, "run_batch_simulation", _spy)
-    loop.run_passes(mgr, None)
-    expected = [c["id"] for c in mgr.learning_manager._batch_cycles()]  # noqa: SLF001
-    assert batched == [expected]
-    assert "untraced" in batched[0]
 

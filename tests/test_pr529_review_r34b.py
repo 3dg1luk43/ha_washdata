@@ -5,8 +5,8 @@
 * A non-numeric Min Power dropped the stored override and moved an unset Stop
   with no settings-history row, so the standby advisory read the wrong Stop.
 * A selective import replacing the real history kept the labelled-cycle counts
-  of the history it replaced, so the model and batch passes waited for the new
-  one to outgrow the old.
+  of the history it replaced, so the model and detection passes waited for the
+  new one to outgrow the old.
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ async def test_a_selective_real_history_replace_forgets_the_counts_from_before_i
 ) -> None:
     """Eight labelled cycles counted, replaced by two from a file: the model and
     detection passes run only past the count they last ran at, so they stayed off
-    until the new history outgrew the old (the batch likewise). The plug's stored
+    until the new history outgrew the old. The plug's stored
     cadence describes the plug, not the history, and stays."""
     entry = await setup_washdata_entry(power_sensor=POWER)
     manager = hass.data[DOMAIN][entry.entry_id]
@@ -146,7 +146,6 @@ async def test_a_selective_real_history_replace_forgets_the_counts_from_before_i
     for day in range(8):
         store._add_cycle_data(_cycle(day))  # noqa: SLF001
     lm._last_suggestions_labeled_count = 8  # noqa: SLF001
-    lm._last_batch_simulation_count = 8  # noqa: SLF001
 
     payload = {
         "version": 19, "entry_id": "another", "device_fingerprint": {"device_type": "washing_machine"},
@@ -163,7 +162,6 @@ async def test_a_selective_real_history_replace_forgets_the_counts_from_before_i
     assert res["success"], res
     await hass.async_block_till_done()
     assert len(store.get_past_cycles()) == 2
-    assert lm._last_batch_simulation_count == 0  # noqa: SLF001
     assert lm.cadence() == (90.0, 90.0)
 
     with (

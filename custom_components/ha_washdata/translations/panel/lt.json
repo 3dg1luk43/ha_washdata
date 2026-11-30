@@ -278,11 +278,15 @@
     "review_something_else": "Kažkas kita…",
     "review_not_sure": "Nežinau",
     "review_prev": "Ankstesnis ciklas",
-    "review_next": "Kitas ciklas"
+    "review_next": "Kitas ciklas",
+    "apply_fix": "Taikyti pataisymą"
   },
   "note": {
     "off_delay": {
       "effective": "Pasibaigęs ciklas iš tikrųjų laukia {eff} s, o ne {delay} s: Min. išjungimo tarpas ({gap} s) yra ilgesnis ir turi pirmenybę."
+    },
+    "end_setting": {
+      "default": "Numatytoji reikšmė: {value}"
     }
   },
   "conflict": {
@@ -734,7 +738,8 @@
     "chg_src_suggestions": "pritaikyta iš pasiūlymų",
     "chg_src_store": "iš Bendruomenės parduotuvės",
     "chg_src_undo_import": "atkurta per „Anuliuoti importą“",
-    "chg_src_import": "iš importo"
+    "chg_src_import": "iš importo",
+    "sug_safety_fix": "Būtinas pataisymas"
   },
   "log": {
     "all_levels": "Visi lygiai",
@@ -1138,9 +1143,8 @@
     "cycle_context_none": "Recorder neturi rodmenų prieš šį ciklą ir po jo (Home Assistant pagal numatytuosius nustatymus saugo 10 dienų istoriją).",
     "cycle_context_tip": "Tik rodymui: rodo galios jutiklio recorder istoriją aplink šį ciklą, jei ji dar saugoma. Norėdami nepavykusius paleidimo bandymus pridėti prie būsimų ciklų, naudokite „Kreivės įžanginės sekundės“ (Nustatymai > Aptikimas > Ciklo pradžia); tai pakeičia išsaugotas trukmes.",
     "invalid_threshold_pair": "Sustabdymo slenkstis ({stop} W) turi būti mažesnis už Paleidimo slenkstį ({start} W). Niekas neišsaugota; keiskite abu kartu.",
-    "end_gate_check_failed": "Nepavyko patikrinti siūlomų laiko nustatymų pagal šio prietaiso pauzes. Niekas neišsaugota; bandykite dar kartą.",
+    "end_gate_check_failed": "Nepavyko patikrinti būtino pataisymo pagal šio prietaiso ciklus. Niekas neišsaugota; bandykite dar kartą.",
     "analysis_superseded": "Analizės metu pasikeitė nustatymai arba ciklų duomenys. Paleiskite ją dar kartą.",
-    "analysis_check_failed": "Nepavyko patikrinti siūlomų laiko nustatymų pagal šio prietaiso pauzes. Paleiskite ją dar kartą.",
     "apply_cycles_changed": "Taikant pasiūlymus buvo išsaugotas ciklas. Joks nustatymas nepakeistas, o pasiūlymai išvalyti. Paleiskite pasiūlymų analizę dar kartą.",
     "bp_admin_only": "Šablonus diegia administratorius.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1471,7 +1475,7 @@
       "label": "Kartoti, kol bus iškrauta"
     },
     "off_delay": {
-      "doc": "Kiek laiko galia turi išlikti žema, kol ciklas laikomas baigtu. Jei per tą laiką galia grįžta, ciklas tęsiasi. Indaplovės džiovindamos gali būti neaktyvios 20-60 min, todėl nustatykite ilgiau.",
+      "doc": "Trumpiausias laikas, kurį galia turi išlikti žema, kol ciklas laikomas baigtu. Jei per tą laiką galia grįžta, ciklas tęsiasi. Ilgas pauzes, pavyzdžiui, indaplovės džiovinimą, apima Min. išjungimo tarpas, todėl šis nustatymas neturi būti ilgesnis už jas.",
       "label": "Išjungimo delsimas"
     },
     "pause_cuts_power": {
@@ -1952,21 +1956,9 @@
         "higher": "Automatiškai pažymi mažiau ciklų; daugiau siunčiama peržiūrėti",
         "lower": "Automatiškai pažymi daugiau ciklų; kai kurie gali būti neteisingai identifikuoti"
       },
-      "end_energy_threshold": {
-        "higher": "Uždaro tik ciklus, kurie sunaudojo daug energijos",
-        "lower": "Uždaro ir trumpesnius arba mažiau energijos naudojančius ciklus"
-      },
       "learning_confidence": {
         "higher": "Mokosi tik iš artimų atitikčių; lėčiau, bet patikimiau",
         "lower": "Mokosi iš daugiau ciklų; modelis gali būti triukšmingesnis"
-      },
-      "min_off_gap": {
-        "higher": "Prieš naują ciklą reikia ilgesnio neveiklumo laikotarpio",
-        "lower": "Trumpas neveiklumas paleidžia naują ciklą – vienas po kito einantys paleidimai gali išsiskirti"
-      },
-      "min_power": {
-        "higher": "Mažiau jautrus budėjimo galiai; gali praleisti labai tylias programas",
-        "lower": "Jautresnė; gali registruoti budėjimo galios sąnaudas kaip veiklą"
       },
       "no_update_active_timeout": {
         "higher": "Daugiau laiko prieš paskelbiant ciklą įstrigusiu",
@@ -2000,17 +1992,12 @@
       "match_interval_capped": "Apribota taip, kad {persistence} iš eilės einančios atitiktys tilptų į {pct}% trumpiausios programos ({shortest}s); vien atnaujinimo dažnis (mediana={median}s) būtų pasiūlęs ilgesnį intervalą.",
       "match_interval_floored": "Trumpiausia programa ({shortest}s) apribotų šią reikšmę iki {cap}s, o tai mažiau nei {minimum}s minimumas, todėl naudojamas minimumas: {persistence} atitiktys iš eilės užtrunka {budget}s, daugiau nei {pct}% tos programos. Atitikimas vykdomas tik gavus rodmenį (mediana={median}s), todėl tai nieko nekainuoja.",
       "max_duration_ratio": "Pagrįsta pažymėtų ciklų trukmėmis (p95={p95}).",
-      "min_off_gap": "Pagrįsta {gaps} stebimais tarpcikliniais tarpais (p05={p05}s). Prietaiso apatinė riba: {floor}s.",
-      "min_off_gap_bridge": "Nustatyta taip, kad perdengtų ilgiausią tylos tarpsnį ciklo viduje: {span}s + 60s buferis, iš {spans} perdengtų tarpų per {cycles} švarius ciklus (lieka žemiau trumpiausio jūsų tarpo tarp dviejų paleidimų iš eilės, kuris yra {ceiling}s).",
-      "min_power": "40% p05 mažiausios aktyvios galios ({p05}W) per {cycles} švarius ciklus, išlaikant išjungimo slenkstį žemiau realaus suvartojimo.{excl}",
       "no_update_timeout": "Pagrįsta stebimu atnaujinimo dažniu (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Naudotas prietaisui {device} būdingas saugus minimumas ({floor}s).",
       "off_delay_generic_floor": "Naudotas bendrinis saugus minimumas ({floor}s).",
       "off_delay_pauses": "Nustatyta taip, kad viršytų realias pauzes: p95 ciklo vidinė pauzė {p95}s + 60s buferis, iš {pauses} pauzių per {cycles} švarius ciklus (apatinė riba {floor}s).",
       "standby_floor": "Kiekvienas pastarasis ciklas vis dar naudojo {idle}W, kai baigėsi, todėl slenkstis žemiau šios vertės niekada nepastebės prietaiso išsijungimo. Paliktas aukščiau šios vertės; {cycles} švarūs ciklai įrašuose niekada nenukrito žemiau jo daugiau nei {pause}s.",
-      "thr_batch": "Šiek tiek virš mažiausios aktyvios galios (p05) per {cycles} ciklus ({p05}W), kad pradžia būtų aptikta anksti, o sustabdymo slenkstis liktų žemiau mažiausios veikimo galios.",
       "watchdog": "Paliktas kuo mažesnis, kiek saugu (vos didesnis nei p95 atnaujinimo tarpas {p95}s ir bent 2x mėginių ėmimo intervalas {median}s, min. 30s), kad strigtys būtų aptiktos greitai be klaidingų sustabdymų.",
-      "end_energy_floor": "Padidinta iki minimumo, kurį lemia sustabdymo slenkstis ({stop} W) per išjungimo delsimą ({off_delay} s); žemiau jo ciklas gali baigtis tik atsarginiu būdu.",
       "max_duration_ratio_default": "Grąžinta numatytoji reikšmė: žemesnė viršutinė riba atmeta teisingą programą kiekvieną kartą, kai ciklas trunka ilgiau nei įprastai.",
       "min_duration_ratio_default": "Grąžinta numatytoji reikšmė: aukštesnė apatinė riba neleidžia atpažinti vykstančio ciklo, kol jis gerokai neįsibėgėja.",
       "start_above_running": "Įprasta žema šio prietaiso veikimo galia yra {low} W, bet paleidimo slenkstis yra {start} W, todėl tokiu lygiu veikiantis ciklas niekada neprasideda. Paleidimo slenkstis nustatomas ties puse šio lygio, sustabdymo slenkstis žemiau jo."
@@ -2151,7 +2138,8 @@
   "tip": {
     "add_brand": "Prekės ženklo nėra sąraše? Pridėkite jį į bendruomenės katalogą",
     "add_appliance": "Modelio nėra sąraše? Pridėkite savo prietaisą į bendruomenės katalogą",
-    "add_profile": "Pridėkite šio prietaiso profilį bendruomenės svetainėje"
+    "add_profile": "Pridėkite šio prietaiso profilį bendruomenės svetainėje",
+    "sug_safety_fix": "Ištaiso nustatymą, dėl kurio šio prietaiso ciklai nesibaigia arba neprasideda. Jo negalima nutildyti."
   },
   "task": {
     "reprocess": {

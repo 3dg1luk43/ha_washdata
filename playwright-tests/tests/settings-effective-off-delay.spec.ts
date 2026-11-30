@@ -66,7 +66,11 @@ test('no note when off_delay already governs the wait', async ({ page }) => {
   await expect(page.locator('input[data-opt="off_delay"]').first()).toHaveValue('600', {
     timeout: 8_000,
   });
-  await expect(page.locator('[data-cnote="off_delay"]:visible')).toHaveCount(0);
+  // Off Delay 600 differs from its default, so the item-720 default note shows; the
+  // effective-wait note does not.
+  const note = page.locator('[data-cnote="off_delay"]');
+  await expect(note).toContainText('Default: 180', { timeout: 5_000 });
+  await expect(note).not.toContainText('actually waits');
 });
 
 test('the note clears live once off_delay is raised past the gap', async ({ page }) => {
@@ -84,5 +88,7 @@ test('the note clears live once off_delay is raised past the gap', async ({ page
   const offDelay = page.locator('input[data-opt="off_delay"]').first();
   await offDelay.fill('900');
   await offDelay.dispatchEvent('input');
-  await expect(note).toBeHidden({ timeout: 3_000 });
+  // The effective-wait note clears; the default note (900 differs from 180) stays.
+  await expect(note).not.toContainText('actually waits', { timeout: 3_000 });
+  await expect(note).toContainText('Default: 180');
 });

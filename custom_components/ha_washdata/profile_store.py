@@ -47,6 +47,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CADENCE_RECENT_CYCLES,
+    CORRECTION_KEYS,
     CONF_STOP_THRESHOLD_W,
     TERMINAL_BLIP_MIN_W,
     TERMINAL_BLIP_RATIO,
@@ -3678,6 +3679,12 @@ class ProfileStore:
         repeatedly proposing a value the user has rejected (e.g. a stop/start
         threshold that breaks an anti-crease-tuned device). Never raises.
         """
+        # The keys a correction writes cannot be muted (register item 720): a lock
+        # stored on one by an older version is ignored by every reader, and kept in
+        # the raw list so a downgrade finds it again.
+        return [k for k in self._raw_locked_suggestions() if k not in CORRECTION_KEYS]
+
+    def _raw_locked_suggestions(self) -> list[str]:
         raw = self._data.get("locked_suggestions")
         return [str(k) for k in raw] if isinstance(raw, list) else []
 
@@ -3686,8 +3693,11 @@ class ProfileStore:
 
         Locking also drops any currently-pending suggestion for the key so it
         disappears immediately; unlocking lets the auto-tuner surface it again.
+        Reads and writes the raw list, so a hidden lock on a correction key
+        survives any other mute or unmute (``ws_set_suggestion_lock`` refuses new
+        ones).
         """
-        cur = set(self.get_locked_suggestions())
+        cur = set(self._raw_locked_suggestions())
         if locked:
             cur.add(key)
             self.delete_suggestion(key)
@@ -3696,9 +3706,23 @@ class ProfileStore:
         self._data["locked_suggestions"] = sorted(cur)
         await self.async_save()
 
-    async def clear_suggestions(self) -> None:
-        """Clear all pending suggestions and persist."""
-        self._data["suggestions"] = {}
+    async def clear_suggestions(
+        self,
+        *,
+        keys: Any = None,
+        keep: Callable[[str, Any], bool] | None = None,
+    ) -> None:
+        """Clear pending suggestions and persist: all of them, only ``keys`` (what
+        an Apply wrote), or all but the entries ``keep`` accepts (Dismiss keeps the
+        corrections, register item 720)."""
+        current = self._data.get("suggestions") or {}
+        if keys is not None:
+            drop = set(keys)
+            self._data["suggestions"] = {k: v for k, v in current.items() if k not in drop}
+        elif keep is not None:
+            self._data["suggestions"] = {k: v for k, v in current.items() if keep(k, v)}
+        else:
+            self._data["suggestions"] = {}
         await self.async_save()
 
     def get_cadence_summaries(self, sensor: str | None = None) -> list[list[float]]:

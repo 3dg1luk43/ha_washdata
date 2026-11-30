@@ -68,18 +68,23 @@ def _call_get_devices(suggestions, options, locked=()):
     return connection.send_result.call_args[0][1]["devices"][0]
 
 
+# Timing entries of the operational pass: shown on every device type (an Off
+# Delay is only on pumps and Threshold Devices since register item 720).
+_OP = "operational"
+
+
 def test_pending_suggestion_is_reported_as_a_key():
     dev = _call_get_devices(
-        {"off_delay": {"value": 300}}, {"off_delay": 120}
+        {"watchdog_interval": {"value": 60, "owner": _OP}}, {"watchdog_interval": 30}
     )
-    assert dev["suggestion_keys"] == ["off_delay"]
+    assert dev["suggestion_keys"] == ["watchdog_interval"]
     assert dev["suggestions_count"] == 1
 
 
 def test_suggestion_equal_to_current_value_is_not_counted():
-    # Numeric-tolerant, like ws_get_suggestions: 120.0 == 120 -> nothing to change.
+    # Numeric-tolerant, like ws_get_suggestions: 30.0 == 30 -> nothing to change.
     dev = _call_get_devices(
-        {"off_delay": {"value": 120.0}}, {"off_delay": 120}
+        {"watchdog_interval": {"value": 30.0, "owner": _OP}}, {"watchdog_interval": 30}
     )
     assert dev["suggestion_keys"] == []
     assert dev["suggestions_count"] == 0
@@ -88,17 +93,24 @@ def test_suggestion_equal_to_current_value_is_not_counted():
 def test_muted_suggestion_is_not_counted():
     # #343: a muted key has no card in Settings, so it must not badge the pill.
     dev = _call_get_devices(
-        {"off_delay": {"value": 300}, "stop_threshold_w": {"value": 4}},
-        {"off_delay": 120, "stop_threshold_w": 3},
-        locked=("off_delay",),
+        {
+            "watchdog_interval": {"value": 60, "owner": _OP},
+            "no_update_active_timeout": {"value": 1200, "owner": _OP},
+        },
+        {"watchdog_interval": 30, "no_update_active_timeout": 600},
+        locked=("watchdog_interval",),
     )
-    assert dev["suggestion_keys"] == ["stop_threshold_w"]
+    assert dev["suggestion_keys"] == ["no_update_active_timeout"]
     assert dev["suggestions_count"] == 1
 
 
 def test_valueless_suggestion_entry_is_ignored():
     dev = _call_get_devices(
-        {"off_delay": {"value": None}, "min_power": "not-a-dict"}, {"off_delay": 120}
+        {
+            "watchdog_interval": {"value": None, "owner": _OP},
+            "no_update_active_timeout": "not-a-dict",
+        },
+        {"watchdog_interval": 30},
     )
     assert dev["suggestion_keys"] == []
 
