@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
+## 0.6.3 - unreleased
+
+[![Donate](https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/3dg1luk43) [![Docs](https://img.shields.io/badge/Docs-Wiki-0969DA?logo=github)](https://github.com/3dg1luk43/ha_washdata/wiki) [![Matrix](https://img.shields.io/badge/Chat-Matrix-0DBD8B?logo=matrix&logoColor=white)](https://matrix.to/#/#washdata:matrix.org) [![Translate](https://img.shields.io/badge/Translate-GitLocalize-5A67D8)](https://gitlocalize.com/repo/10819) [![WashData Store](https://img.shields.io/badge/Programs-WashData%20Store-F28C28)](https://3dg1luk43.github.io/washdata-store/)
+
+### TL;DR
+
+- Apply all no longer splits cycles by lowering Off Delay below what a recognised program needs.
+- The match score is shown as a similarity (0-1), not a "confidence" percentage.
+- The Playground's verdict is the real auto-label decision.
+- Settings history says whether a change came from suggestions, an import or the Community Store.
+
+### Fixes
+
+- **Apply all could split cycles, and an Off Delay suggestion came back every time** ([#541](https://github.com/3dg1luk43/ha_washdata/issues/541)): the check that holds back suggestions which would split a cycle assumed the longest wait the end detection uses, but once a program is recognised it can end a cycle after Off Delay alone. On the reporter's washer a suggested Off Delay of 359 s (from 2001 s) split 9 named cycles, and the next analysis, fed by the pieces, suggested 434 s, then 363 s, and so on. Suggestions are now checked against the shorter wait too: on that washer Off Delay is no longer suggested and nothing splits. Replaying the recorded histories in order, an Off Delay change is applied 9 times instead of 15 over 572 cycle ends, no device splits more than before, and three devices that could lower Off Delay to 180 s keep their longer one. Thanks to @louishollmann.
+
+### Changes
+
+- **The match score is shown as a similarity, not a confidence**: the Cycles table, a cycle's details, a program's average and the Playground showed it as "N% match confidence", which reads as the chance the program is right. It is a resemblance score (power curve, length and energy), and on real installs it tells a right program from a wrong one barely better than chance mid-cycle (AUC 0.52; the gap to the runner-up reaches 0.71). It is now "Similarity", from 0 to 1. The Status card's "~N% sure" is unchanged; it is calibrated. The Match Confidence sensor and its attributes are unchanged, so automations keep working.
+- **The Playground's verdict is the auto-label decision**: its analysis called a match "Strong", "Weak" or "Poor" from the score alone (0.7 / 0.4), so a close call between two programs could read "Strong match". It now shows what the integration does at the cycle end: would label the cycle, or ask for review and why (for example, too close to the runner-up).
+- **Settings history says where a change came from**: a change written by Apply all, an import, Undo import or a Community Store download is marked as such; a change you saved yourself is not. Changes from before 0.6.3 have no source. Exports also carry which source set each setting's current value, kept even after its history row is dropped (the history keeps the newest 50).
+
+### Developer
+
+- `end_gate_eval.py --new-entry` / `--no-programs` / `--as-type TYPE` replay the corpus as a newly added entry, a new install or another device type, scored on each export's own Stop Threshold like the shipped replay; `--per-appliance` drops duplicate exports and reports early ends (a false "done") apart from cuts; `--compare` adds paired early ends with an exact sign test.
+
 ## 0.6.2 - 2026-11-27
 
 [![Donate](https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/3dg1luk43) [![Docs](https://img.shields.io/badge/Docs-Wiki-0969DA?logo=github)](https://github.com/3dg1luk43/ha_washdata/wiki) [![Matrix](https://img.shields.io/badge/Chat-Matrix-0DBD8B?logo=matrix&logoColor=white)](https://matrix.to/#/#washdata:matrix.org) [![Translate](https://img.shields.io/badge/Translate-GitLocalize-5A67D8)](https://gitlocalize.com/repo/10819) [![WashData Store](https://img.shields.io/badge/Programs-WashData%20Store-F28C28)](https://3dg1luk43.github.io/washdata-store/)
