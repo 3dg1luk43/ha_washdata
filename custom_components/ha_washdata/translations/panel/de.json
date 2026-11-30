@@ -115,7 +115,7 @@
     "apply_trim": "Zuschnitt anwenden",
     "auto_detect_split": "Automatische Erkennung",
     "auto_label_cycles": "Auto-Label-Zyklen",
-    "auto_label_cycles_tip": "Unbeschriftete Zyklen benennen, deren Übereinstimmungskonfidenz den Schwellenwert erreicht.",
+    "auto_label_cycles_tip": "Unbeschriftete Zyklen benennen, deren Ähnlichkeit den Schwellenwert erreicht.",
     "cancel": "Abbrechen",
     "clear_debug": "Debug-Daten löschen",
     "clear_splits": "Leeren",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Muss beim oder über dem Übereinstimmungsschwellenwert ({match}) liegen",
       "learning": "Muss beim oder über dem Übereinstimmungsschwellenwert ({match}) liegen",
-      "match_for_auto": "Muss beim oder unter der Auto-Label-Konfidenz ({alc}) liegen",
-      "match_for_learning": "Muss beim oder unter der Lernkonfidenz ({lc}) liegen"
+      "match_for_auto": "Muss bei oder unter „Ähnlichkeit für automatische Beschriftung“ ({alc}) liegen",
+      "match_for_learning": "Muss bei oder unter „Ähnlichkeit fürs Lernen“ ({lc}) liegen"
     },
     "duration_ratio": {
       "max": "Muss größer als das minimale Dauerverhältnis ({min}) sein",
@@ -431,7 +431,7 @@
     "cohesion_low": "⚠ niedrige Kohäsion {pct} %",
     "compare_profiles": "Mit Profilen vergleichen",
     "confidence": "Vertrauen",
-    "confidence_threshold": "Vertrauensschwelle",
+    "confidence_threshold": "Ähnlichkeitsschwelle",
     "correct_duration": "Richtige Dauer (Min., optional)",
     "correct_profile": "Richtiges Profil",
     "cost": "Kosten",
@@ -843,7 +843,7 @@
     "artifact_header_other": "{n} Anomalien wurden während dieses Zyklus erkannt",
     "artifact_pause_detail": "Die Leistung fiel für ~{n}s fast auf null und stieg dann wieder an. Wahrscheinlich wurde die Tür geöffnet oder der Zyklus angehalten.",
     "artifact_spike_detail": "Überstieg das übliche Leistungsband für ~{n}s.",
-    "auto_label_intro": "Weisen Sie Profile unbeschrifteten Zyklen zu, deren Übereinstimmungskonfidenz den Schwellenwert überschreitet.",
+    "auto_label_intro": "Weisen Sie Profile unbeschrifteten Zyklen zu, deren Ähnlichkeit den Schwellenwert überschreitet.",
     "cleanup_intro": "Alle beschrifteten Zyklen überlagert. Markieren Sie Ausreißer und entfernen Sie dann ihre Beschriftung (sie bleiben im Verlauf, prägen dieses Profil aber nicht mehr) oder löschen Sie sie.",
     "clear_debug_hint": "Entfernen Sie gespeicherte Debug-Daten, um Speicherplatz freizugeben.",
     "collecting_data": "Daten werden gesammelt. Noch benötigte Zyklen bis zum Start der Feinabstimmung: {need} ({current}/{min}).",
@@ -1267,8 +1267,8 @@
       "label": "Max. Knitterschutzleistung"
     },
     "auto_label_confidence": {
-      "doc": "Übereinstimmungswert am Zyklusende, ab dem das Programm ohne Rückfrage beschriftet wird. Erhöhen für mehr Sicherheit; senken, um mehr Zyklen automatisch zu beschriften. Über der Lernkonfidenz halten.",
-      "label": "Automatische Beschriftungskonfidenz"
+      "doc": "Ähnlichkeit am Zyklusende, ab der das Programm ohne Rückfrage beschriftet wird. Erhöhen für mehr Sicherheit; senken, um mehr Zyklen automatisch zu beschriften. Über „Ähnlichkeit fürs Lernen“ halten.",
+      "label": "Ähnlichkeit für automatische Beschriftung"
     },
     "auto_maintenance": {
       "doc": "Nächtliche Bereinigung: alte Zyklen beschriften, die jetzt eindeutig zu einem Programm passen, Programmkurven neu erstellen, Anomalie-Markierungen und Zyklusgesundheit aktualisieren und Debug-Traces entfernen, wenn „Debug-Traces speichern“ aus ist. Zyklen und ihre Leistungsverläufe bleiben immer erhalten.",
@@ -1338,8 +1338,8 @@
       "label": "Mindestdauer (Unterbrochen)"
     },
     "learning_confidence": {
-      "doc": "Niedrigster Übereinstimmungswert, um einen abgeschlossenen Zyklus zu beschriften. Ein klarer Sieger wird beschriftet; ein knapper Fall kommt in die Bewertungswarteschlange unter Zyklen. Darunter wird nichts beschriftet oder nachgefragt. Unter der Automatischen Beschriftungskonfidenz halten.",
-      "label": "Lernkonfidenz"
+      "doc": "Niedrigste Ähnlichkeit, um einen abgeschlossenen Zyklus zu beschriften. Ein klarer Sieger wird beschriftet; ein knapper Fall kommt in die Bewertungswarteschlange unter Zyklen. Darunter wird nichts beschriftet oder nachgefragt. Unter „Ähnlichkeit für automatische Beschriftung“ halten.",
+      "label": "Ähnlichkeit fürs Lernen"
     },
     "linked_device": {
       "doc": "Optional. Dieses WashData-Gerät in Home Assistant unter einem anderen Gerät (z. B. dem Smart Plug) anzeigen, als „Verbunden über ...“.",
@@ -1482,7 +1482,7 @@
       "label": "Mindestdauerverhältnis"
     },
     "profile_match_threshold": {
-      "doc": "Live-Übereinstimmungswert, den ein Zyklus braucht, bevor die intelligente Beendigung oder der Knitterschutz-Abschluss ihn vorzeitig beenden darf. Ändert nicht das angezeigte Programm. Erhöhen, wenn schwache Zuordnungen Zyklen zu früh beenden; senken, wenn eindeutige Zuordnungen die Abschaltverzögerung abwarten.",
+      "doc": "Ähnlichkeit, die eine Live-Zuordnung braucht, bevor die intelligente Beendigung oder der Knitterschutz-Abschluss den Zyklus vorzeitig beenden darf. Ändert nicht das angezeigte Programm. Erhöhen, wenn schwache Zuordnungen Zyklen zu früh beenden; senken, wenn eindeutige Zuordnungen die Abschaltverzögerung abwarten.",
       "label": "Abgleichschwellenwert"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Beendet auch kürzere oder energieärmere Zyklen"
       },
       "learning_confidence": {
-        "higher": "Lernt nur aus sehr sicheren Übereinstimmungen – langsamer, aber zuverlässiger",
+        "higher": "Lernt nur aus sehr ähnlichen Übereinstimmungen; langsamer, aber zuverlässiger",
         "lower": "Lernt aus mehr Zyklen – Modell kann ungenauer werden"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Schnellere Enderkennung – ideal für Geräte mit sauberem Ein/Aus-Verhalten"
       },
       "profile_match_threshold": {
-        "higher": "Nur sehr sichere Übereinstimmungen werden bestätigt – mehr Zyklen bleiben unbeschriftet",
+        "higher": "Nur ähnlichere Übereinstimmungen werden bestätigt; mehr Zyklen bleiben unbeschriftet",
         "lower": "Mehr Zyklen werden zugeordnet – einzelne könnten leicht falsch sein"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Kein Programm passte",
-    "below_floor": "Unter der Lernkonfidenz",
+    "below_floor": "Unter „Ähnlichkeit fürs Lernen“",
     "ambiguous": "Als mehrdeutig markiert",
     "margin": "Zu nah am Zweitplatzierten",
     "unknown_profile": "Programm existiert nicht mehr",

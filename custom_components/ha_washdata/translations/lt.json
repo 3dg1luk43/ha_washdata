@@ -167,8 +167,8 @@
           "description": "WashData įrenginys."
         },
         "confidence_threshold": {
-          "name": "Patikimumo slenkstis",
-          "description": "Minimalus atitikties patikimumas (0,50-0,95) etiketėms taikyti. Palikite tuščią, kad būtų naudojamas įrenginio nustatymas „Automatinio žymėjimo pasitikėjimas“."
+          "name": "Panašumo slenkstis",
+          "description": "Minimalus panašumas (0,50-0,95) etiketėms taikyti. Palikite tuščią, kad būtų naudojamas įrenginio nustatymas „Automatinio žymėjimo panašumas“."
         }
       }
     },

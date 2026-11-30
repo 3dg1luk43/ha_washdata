@@ -167,8 +167,8 @@
           "description": "Das WashData-Gerät."
         },
         "confidence_threshold": {
-          "name": "Vertrauensschwellwert",
-          "description": "Mindestübereinstimmungskonfidenz (0,50–0,95) zum Anwenden von Zuordnungen. Lassen Sie das Feld leer, um die Geräteeinstellung „Automatische Beschriftungskonfidenz“ zu verwenden."
+          "name": "Ähnlichkeitsschwelle",
+          "description": "Mindestähnlichkeit (0,50–0,95) zum Anwenden von Zuordnungen. Lassen Sie das Feld leer, um die Geräteeinstellung „Ähnlichkeit für automatische Beschriftung“ zu verwenden."
         }
       }
     },

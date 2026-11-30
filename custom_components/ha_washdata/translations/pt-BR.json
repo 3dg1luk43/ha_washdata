@@ -167,8 +167,8 @@
           "description": "O dispositivo da máquina de lavar."
         },
         "confidence_threshold": {
-          "name": "Limite de confiança",
-          "description": "Confiança mínima de correspondência (0,50–0,95) para aplicar rótulos. Deixe vazio para usar a configuração Confiança de Rotulagem Automática do dispositivo."
+          "name": "Limite de semelhança",
+          "description": "Semelhança mínima (0,50–0,95) para aplicar rótulos. Deixe vazio para usar a configuração Semelhança de Rotulagem Automática do dispositivo."
         }
       }
     },

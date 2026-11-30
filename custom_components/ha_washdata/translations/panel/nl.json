@@ -115,7 +115,7 @@
     "apply_trim": "Bijsnijden toepassen",
     "auto_detect_split": "Automatische detectie",
     "auto_label_cycles": "Cycli automatisch labelen",
-    "auto_label_cycles_tip": "Geef ongelabelde cycli een naam als hun matchbetrouwbaarheid de drempel haalt.",
+    "auto_label_cycles_tip": "Geef ongelabelde cycli een naam als hun gelijkenis de drempel haalt.",
     "cancel": "Annuleren",
     "clear_debug": "Wis foutopsporingsgegevens",
     "clear_splits": "Wissen",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Moet op of boven de overeenkomstdrempel ({match}) liggen",
       "learning": "Moet op of boven de overeenkomstdrempel ({match}) liggen",
-      "match_for_auto": "Moet op of onder het automatisch-label-betrouwbaarheidsniveau ({alc}) liggen",
-      "match_for_learning": "Moet op of onder het leerbetrouwbaarheidsniveau ({lc}) liggen"
+      "match_for_auto": "Moet op of onder \"Gelijkenis voor automatisch labelen\" ({alc}) liggen",
+      "match_for_learning": "Moet op of onder \"Gelijkenis voor leren\" ({lc}) liggen"
     },
     "duration_ratio": {
       "max": "Moet groter zijn dan de minimale duurverhouding ({min})",
@@ -431,7 +431,7 @@
     "cohesion_low": "⚠ lage cohesie {pct}%",
     "compare_profiles": "Vergelijk met profielen",
     "confidence": "Vertrouwen",
-    "confidence_threshold": "Vertrouwensdrempel",
+    "confidence_threshold": "Gelijkenisdrempel",
     "correct_duration": "Correcte duur (min, optioneel)",
     "correct_profile": "Correct profiel",
     "cost": "Kosten",
@@ -843,7 +843,7 @@
     "artifact_header_other": "{n} afwijkingen gedetecteerd tijdens deze cyclus",
     "artifact_pause_detail": "Het vermogen zakte ~{n}s tot bijna nul en kwam daarna terug. Waarschijnlijk is de deur geopend of de cyclus gepauzeerd.",
     "artifact_spike_detail": "Trad boven de gebruikelijke vermogensband voor ~{n}s.",
-    "auto_label_intro": "Wijs profielen toe aan niet-gelabelde cycli waarvan het matchvertrouwen de drempel overschrijdt.",
+    "auto_label_intro": "Wijs profielen toe aan niet-gelabelde cycli waarvan de gelijkenis de drempel overschrijdt.",
     "cleanup_intro": "Alle gelabelde cycli over elkaar heen. Vink uitschieters aan en verwijder dan hun label (ze blijven in de geschiedenis, maar vormen dit profiel niet meer) of verwijder ze.",
     "clear_debug_hint": "Verwijder opgeslagen foutopsporingsgegevens om ruimte vrij te maken.",
     "collecting_data": "Gegevens worden verzameld. Nog benodigde cycli voordat verfijning kan beginnen: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Max. anti-kreuk vermogen"
     },
     "auto_label_confidence": {
-      "doc": "Matchscore aan het einde van de cyclus vanaf waar het programma zonder vragen wordt gelabeld. Verhoog voor meer zekerheid; verlaag om meer cycli automatisch te labelen. Houd het boven Leerbetrouwbaarheid.",
-      "label": "Auto-label betrouwbaarheid"
+      "doc": "Gelijkenis aan het einde van de cyclus vanaf waar het programma zonder vragen wordt gelabeld. Verhoog voor meer zekerheid; verlaag om meer cycli automatisch te labelen. Houd het boven \"Gelijkenis voor leren\".",
+      "label": "Gelijkenis voor automatisch labelen"
     },
     "auto_maintenance": {
       "doc": "Nachtelijke opruiming: label oude cycli die nu duidelijk bij een programma passen, bouw programmacurves opnieuw op, vernieuw afwijkingsmarkeringen en cyclusgezondheid, en verwijder foutopsporingssporen als Foutopsporingssporen opslaan uit staat. Cycli en hun vermogensverloop blijven altijd bewaard.",
@@ -1342,8 +1342,8 @@
       "label": "Min. duur (Onderbroken)"
     },
     "learning_confidence": {
-      "doc": "Laagste matchscore om een voltooide cyclus te labelen. Een duidelijke winnaar wordt gelabeld; een nipte uitslag gaat naar de beoordelingswachtrij in Cycli. Daaronder wordt niets gelabeld of gevraagd. Houd het onder Auto-label betrouwbaarheid.",
-      "label": "Leerbetrouwbaarheid"
+      "doc": "Laagste gelijkenis om een voltooide cyclus te labelen. Een duidelijke winnaar wordt gelabeld; een nipte uitslag gaat naar de beoordelingswachtrij in Cycli. Daaronder wordt niets gelabeld of gevraagd. Houd het onder \"Gelijkenis voor automatisch labelen\".",
+      "label": "Gelijkenis voor leren"
     },
     "linked_device": {
       "doc": "Optioneel. Toon dit WashData-apparaat in Home Assistant onder een ander apparaat (bijv. de slimme stekker), als \"Verbonden via ...\".",
@@ -1486,7 +1486,7 @@
       "label": "Min. duurverhouding"
     },
     "profile_match_threshold": {
-      "doc": "Live matchscore die een cyclus nodig heeft voordat de slimme beëindiging of de anti-kreukafronding hem vroeg mag beëindigen. Verandert het getoonde programma niet. Verhoog als zwakke matches cycli te vroeg beëindigen; verlaag als duidelijke matches de uitschakelvertraging afwachten.",
+      "doc": "Gelijkenis die een live match nodig heeft voordat de slimme beëindiging of de anti-kreukafronding de cyclus vroeg mag beëindigen. Verandert het getoonde programma niet. Verhoog als zwakke matches cycli te vroeg beëindigen; verlaag als duidelijke matches de uitschakelvertraging afwachten.",
       "label": "Afstemmingsdrempel"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Sluit ook kortere of energiearme cycli af"
       },
       "learning_confidence": {
-        "higher": "Leert alleen van zeer zekere overeenkomsten – langzamer maar betrouwbaarder",
+        "higher": "Leert alleen van nauwe overeenkomsten; langzamer maar betrouwbaarder",
         "lower": "Leert van meer cycli – model kan minder nauwkeurig worden"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Snellere einddetectie – ideaal voor apparaten met duidelijk aan/uit-gedrag"
       },
       "profile_match_threshold": {
-        "higher": "Alleen zeer zekere overeenkomsten worden bevestigd – meer cycli blijven ongelabeld",
+        "higher": "Alleen nauwere overeenkomsten worden bevestigd; meer cycli blijven ongelabeld",
         "lower": "Meer cycli worden gekoppeld – sommige kunnen licht onjuist zijn"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Geen programma paste",
-    "below_floor": "Onder de leerbetrouwbaarheid",
+    "below_floor": "Onder \"Gelijkenis voor leren\"",
     "ambiguous": "Als dubbelzinnig gemarkeerd",
     "margin": "Te dicht bij de nummer twee",
     "unknown_profile": "Programma bestaat niet meer",

@@ -116,7 +116,7 @@
     "apply_trim": "Primijeni obrezivanje",
     "auto_detect_split": "Automatsko otkrivanje",
     "auto_label_cycles": "Ciklusi automatskog označavanja",
-    "auto_label_cycles_tip": "Imenujte neoznačene cikluse čija pouzdanost podudaranja prelazi prag.",
+    "auto_label_cycles_tip": "Imenujte neoznačene cikluse čija sličnost prelazi prag.",
     "cancel": "Otkaži",
     "clear_debug": "Očisti podatke o otklanjanju pogrešaka",
     "clear_splits": "Očisti",
@@ -291,8 +291,8 @@
     "confidence": {
       "auto": "Mora biti jednak ili iznad Praga podudaranja ({match})",
       "learning": "Mora biti jednak ili iznad Praga podudaranja ({match})",
-      "match_for_auto": "Mora biti jednak ili ispod Pouzdanosti za automatsko označavanje ({alc})",
-      "match_for_learning": "Mora biti jednak ili ispod Pouzdanosti učenja ({lc})"
+      "match_for_auto": "Ne smije biti iznad Sličnosti za automatsko označavanje ({alc})",
+      "match_for_learning": "Ne smije biti iznad Sličnosti za učenje ({lc})"
     },
     "duration_ratio": {
       "max": "Mora biti veći od Min. omjera trajanja ({min})",
@@ -435,7 +435,7 @@
     "cohesion_low": "⚠ niska kohezija {pct}%",
     "compare_profiles": "Usporedi s profilima",
     "confidence": "Povjerenje",
-    "confidence_threshold": "Prag povjerenja",
+    "confidence_threshold": "Prag sličnosti",
     "correct_duration": "Točno trajanje (min, izborno)",
     "correct_profile": "Ispravan profil",
     "cost": "trošak",
@@ -849,7 +849,7 @@
     "artifact_header_other": "Tijekom ovog ciklusa otkriveno je {n} anomalija",
     "artifact_pause_detail": "Snaga je pala gotovo na nulu na ~{n}s, a zatim se vratila. Vjerojatno su vrata otvorena ili je ciklus pauziran.",
     "artifact_spike_detail": "Poraslo iznad uobičajenog pojasa snage ~{n}s.",
-    "auto_label_intro": "Dodijelite profile neoznačenim ciklusima čija pouzdanost podudaranja prelazi prag.",
+    "auto_label_intro": "Dodijelite profile neoznačenim ciklusima čija sličnost prelazi prag.",
     "cleanup_intro": "Svi označeni ciklusi jedan preko drugoga. Označite odstupajuće, zatim im uklonite oznaku (ostaju u povijesti, ali više ne oblikuju ovaj profil) ili ih izbrišite.",
     "clear_debug_hint": "Uklonite pohranjene podatke o otklanjanju pogrešaka da biste oslobodili prostor.",
     "collecting_data": "Prikupljanje podataka. Još potrebnih ciklusa prije početka finog podešavanja: {need} ({current}/{min}).",
@@ -1270,8 +1270,8 @@
       "label": "Maks. snaga anti-bora"
     },
     "auto_label_confidence": {
-      "doc": "Rezultat podudaranja na kraju ciklusa od kojeg se program označava bez pitanja. Povećajte za veću sigurnost; smanjite da se automatski označi više ciklusa. Držite iznad Pouzdanosti učenja.",
-      "label": "Pouzdanost za automatsko označavanje"
+      "doc": "Sličnost na kraju ciklusa od koje se program označava bez pitanja. Povećajte za veću sigurnost; smanjite da se automatski označi više ciklusa. Držite iznad Sličnosti za učenje.",
+      "label": "Sličnost za automatsko označavanje"
     },
     "auto_maintenance": {
       "doc": "Noćno čišćenje: označava starije cikluse koji sada jasno odgovaraju programu, ponovno gradi krivulje programa, osvježava oznake anomalija i zdravlje ciklusa te uklanja tragove za otklanjanje pogrešaka ako je Spremi tragove za otklanjanje pogrešaka isključeno. Ciklusi i njihovi zapisi snage uvijek se čuvaju.",
@@ -1341,8 +1341,8 @@
       "label": "Min. trajanje (Prekinut)"
     },
     "learning_confidence": {
-      "doc": "Najniži rezultat podudaranja za označavanje završenog ciklusa. Jasan pobjednik se označava; tijesan rezultat ide u red za pregled u Ciklusima. Ispod ove vrijednosti ništa se ne označava niti pita. Držite je ispod Pouzdanosti za automatsko označavanje.",
-      "label": "Pouzdanost učenja"
+      "doc": "Najniža sličnost za označavanje završenog ciklusa. Jasan pobjednik se označava; tijesan rezultat ide u red za pregled u Ciklusima. Ispod ove vrijednosti ništa se ne označava niti pita. Držite je ispod Sličnosti za automatsko označavanje.",
+      "label": "Sličnost za učenje"
     },
     "linked_device": {
       "doc": "Neobavezno. Prikažite ovaj WashData uređaj ispod drugog uređaja (npr. pametnog utikača) u Home Assistantu, kao \"Povezano putem ...\".",
@@ -1485,7 +1485,7 @@
       "label": "Min. omjer trajanja"
     },
     "profile_match_threshold": {
-      "doc": "Rezultat podudaranja uživo koji ciklus treba prije nego što ga Pametni završetak ili završetak anti-bore smije ranije završiti. Ne mijenja prikazani program. Povećajte ako slaba podudaranja prerano završavaju cikluse; smanjite ako jasna podudaranja čekaju odgodu isključivanja.",
+      "doc": "Sličnost koju podudaranje uživo treba prije nego što Pametni završetak ili završetak anti-bore smije ranije završiti ciklus. Ne mijenja prikazani program. Povećajte ako slaba podudaranja prerano završavaju cikluse; smanjite ako jasna podudaranja čekaju odgodu isključivanja.",
       "label": "Prag podudaranja"
     },
     "progress_reset_delay": {
@@ -1738,7 +1738,7 @@
         "lower": "Zatvara i kraće ili manje energetske cikluse"
       },
       "learning_confidence": {
-        "higher": "Uči samo iz visoko pouzdanih podudaranja – sporije, ali pouzdanije",
+        "higher": "Uči samo iz bliskih podudaranja; sporije, ali pouzdanije",
         "lower": "Uči iz više ciklusa; model može biti manje precizan"
       },
       "min_off_gap": {
@@ -1758,7 +1758,7 @@
         "lower": "Brže otkrivanje kraja – dobro za uređaje s čistim uključivanjem/isključivanjem"
       },
       "profile_match_threshold": {
-        "higher": "Potvrđuje samo visoko pouzdana podudaranja; više ciklusa ostaje neoznačeno",
+        "higher": "Potvrđuje samo bliža podudaranja; više ciklusa ostaje neoznačeno",
         "lower": "Podudara više ciklusa; neki mogu biti blago pogrešni"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Nijedan program ne odgovara",
-    "below_floor": "Ispod praga \"Pouzdanost učenja\"",
+    "below_floor": "Ispod praga \"Sličnost za učenje\"",
     "ambiguous": "Označeno kao nejasno",
     "margin": "Preblizu drugom najboljem programu",
     "unknown_profile": "Program više ne postoji",

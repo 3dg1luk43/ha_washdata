@@ -119,7 +119,7 @@
     "apply_trim": "Zastosuj przycięcie",
     "auto_detect_split": "Automatyczne wykrywanie",
     "auto_label_cycles": "Cykle automatycznego etykietowania",
-    "auto_label_cycles_tip": "Nadaj nazwy nieoznaczonym cyklom, których pewność dopasowania przekracza próg.",
+    "auto_label_cycles_tip": "Nadaj nazwy nieoznaczonym cyklom, których podobieństwo przekracza próg.",
     "cancel": "Anuluj",
     "clear_debug": "Wyczyść dane debugowania",
     "clear_splits": "Wyczyść",
@@ -295,8 +295,8 @@
     "confidence": {
       "auto": "Musi być równy lub wyższy niż Próg Dopasowania ({match})",
       "learning": "Musi być równy lub wyższy niż Próg Dopasowania ({match})",
-      "match_for_auto": "Musi być równy lub niższy niż Pewność Automatycznego Etykietowania ({alc})",
-      "match_for_learning": "Musi być równy lub niższy niż Pewność Uczenia ({lc})"
+      "match_for_auto": "Musi być równy lub niższy niż Podobieństwo Automatycznego Etykietowania ({alc})",
+      "match_for_learning": "Musi być równy lub niższy niż Podobieństwo Uczenia ({lc})"
     },
     "duration_ratio": {
       "max": "Musi być większy niż Minimalna Proporcja Czasu Trwania ({min})",
@@ -439,7 +439,7 @@
     "cohesion_low": "⚠ niska spójność {pct}%",
     "compare_profiles": "Porównaj z profilami",
     "confidence": "Zaufanie",
-    "confidence_threshold": "Próg ufności",
+    "confidence_threshold": "Próg podobieństwa",
     "correct_duration": "Prawidłowy czas trwania (min, opcjonalnie)",
     "correct_profile": "Prawidłowy profil",
     "cost": "Koszt",
@@ -859,7 +859,7 @@
     "artifact_header_other": "W tym cyklu wykryto {n} anomalii",
     "artifact_pause_detail": "Moc spadła prawie do zera na ~{n}s, a potem wróciła. Prawdopodobnie otwarto drzwi lub wstrzymano cykl.",
     "artifact_spike_detail": "Moc przekroczyła normalny zakres przez ~{n}s.",
-    "auto_label_intro": "Przypisz profile do nieoznakowanych cykli, których pewność dopasowania przekracza próg.",
+    "auto_label_intro": "Przypisz profile do nieoznakowanych cykli, których podobieństwo przekracza próg.",
     "cleanup_intro": "Wszystkie oznaczone cykle nałożone na siebie. Zaznacz odstające, a potem usuń im etykietę (zostaną w historii, ale przestaną kształtować ten profil) lub je usuń.",
     "clear_debug_hint": "Usuń zapisane dane debugowania, aby zwolnić miejsce.",
     "collecting_data": "Zbieranie danych. Brakujące cykle do rozpoczęcia dostrajania: {need} ({current}/{min}).",
@@ -1288,8 +1288,8 @@
       "label": "Maks. Moc Antygniotowa"
     },
     "auto_label_confidence": {
-      "doc": "Wynik dopasowania na koniec cyklu, od którego program jest oznaczany bez pytania. Podnieś dla większej pewności; obniż, aby automatycznie oznaczać więcej cykli. Utrzymuj powyżej Pewności Uczenia.",
-      "label": "Pewność Automatycznego Etykietowania"
+      "doc": "Podobieństwo na koniec cyklu, od którego program jest oznaczany bez pytania. Podnieś dla większej pewności; obniż, aby automatycznie oznaczać więcej cykli. Utrzymuj powyżej Podobieństwa Uczenia.",
+      "label": "Podobieństwo Automatycznego Etykietowania"
     },
     "auto_maintenance": {
       "doc": "Nocne porządki: oznacz starsze cykle, które teraz wyraźnie pasują do programu, odbuduj krzywe programów, odśwież oznaczenia anomalii i kondycję cykli oraz usuń ślady debugowania, jeśli Zapisuj Ślady Debugowania jest wyłączone. Cykle i ich przebiegi mocy są zawsze zachowywane.",
@@ -1355,8 +1355,8 @@
       "label": "Minimalny Czas Trwania (Przerwano)"
     },
     "learning_confidence": {
-      "doc": "Najniższy wynik dopasowania, przy którym zakończony cykl dostaje etykietę. Wyraźny zwycięzca jest etykietowany; wynik na styk trafia do kolejki przeglądu w Cyklach. Poniżej tej wartości nic nie jest etykietowane ani nie ma pytania. Utrzymuj poniżej Pewności Automatycznego Etykietowania.",
-      "label": "Pewność Uczenia"
+      "doc": "Najniższe podobieństwo, przy którym zakończony cykl dostaje etykietę. Wyraźny zwycięzca jest etykietowany; wynik na styk trafia do kolejki przeglądu w Cyklach. Poniżej tej wartości nic nie jest etykietowane ani nie ma pytania. Utrzymuj poniżej Podobieństwa Automatycznego Etykietowania.",
+      "label": "Podobieństwo Uczenia"
     },
     "linked_device": {
       "doc": "Opcjonalnie. Pokaż to urządzenie WashData pod innym urządzeniem (np. inteligentną wtyczką) w Home Assistant jako „Połączono przez…”.",
@@ -1499,7 +1499,7 @@
       "label": "Minimalna Proporcja Czasu Trwania"
     },
     "profile_match_threshold": {
-      "doc": "Wynik dopasowania na żywo, którego cykl potrzebuje, zanim Inteligentne zakończenie lub zakończenie antygniotowe może go zakończyć wcześniej. Nie zmienia wyświetlanego programu. Podnieś, jeśli słabe dopasowania kończą cykle za wcześnie; obniż, jeśli wyraźne dopasowania czekają przez opóźnienie wyłączenia.",
+      "doc": "Podobieństwo, którego dopasowanie na żywo potrzebuje, zanim Inteligentne zakończenie lub zakończenie antygniotowe może wcześniej zakończyć cykl. Nie zmienia wyświetlanego programu. Podnieś, jeśli słabe dopasowania kończą cykle za wcześnie; obniż, jeśli wyraźne dopasowania czekają przez opóźnienie wyłączenia.",
       "label": "Próg Dopasowania"
     },
     "progress_reset_delay": {
@@ -1756,7 +1756,7 @@
         "lower": "Zamyka również krótsze lub mniej energochłonne cykle"
       },
       "learning_confidence": {
-        "higher": "Uczy się tylko z bardzo pewnych dopasowań – wolniejsze, ale bardziej niezawodne",
+        "higher": "Uczy się tylko z bliskich dopasowań; wolniejsze, ale bardziej niezawodne",
         "lower": "Uczy się z większej liczby cykli; model może być mniej precyzyjny"
       },
       "min_off_gap": {
@@ -1776,7 +1776,7 @@
         "lower": "Szybsze wykrywanie końca – działa dobrze dla urządzeń z czystym włączaniem/wyłączaniem"
       },
       "profile_match_threshold": {
-        "higher": "Zatwierdza tylko dopasowania o wysokiej pewności; więcej cykli pozostaje nieoznakowanych",
+        "higher": "Zatwierdza tylko bliższe dopasowania; więcej cykli pozostaje nieoznakowanych",
         "lower": "Dopasowuje więcej cykli; niektóre mogą być lekko błędne"
       },
       "start_threshold_w": {
@@ -2240,7 +2240,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Żaden program nie pasuje",
-    "below_floor": "Poniżej progu \"Pewność Uczenia\"",
+    "below_floor": "Poniżej progu \"Podobieństwo Uczenia\"",
     "ambiguous": "Oznaczone jako niejednoznaczne",
     "margin": "Zbyt blisko drugiego najlepszego programu",
     "unknown_profile": "Program już nie istnieje",

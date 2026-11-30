@@ -167,8 +167,8 @@
           "description": "Uređaj perilice rublja."
         },
         "confidence_threshold": {
-          "name": "Prag povjerenja",
-          "description": "Minimalna pouzdanost podudaranja (0,50-0,95) za primjenu oznaka. Ostavite prazno za korištenje postavke uređaja „Pouzdanost za automatsko označavanje”."
+          "name": "Prag sličnosti",
+          "description": "Minimalna sličnost (0,50-0,95) za primjenu oznaka. Ostavite prazno za korištenje postavke uređaja „Sličnost za automatsko označavanje”."
         }
       }
     },

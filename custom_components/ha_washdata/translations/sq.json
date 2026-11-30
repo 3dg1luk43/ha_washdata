@@ -167,8 +167,8 @@
           "description": "Pajisja WashData."
         },
         "confidence_threshold": {
-          "name": "Pragu i besueshmërisë",
-          "description": "Besueshmëria minimale e përputhjes (0,50-0,95) për të aplikuar etiketat. Lëreni bosh për të përdorur cilësimin Besueshmëria e etiketimit automatik të pajisjes."
+          "name": "Pragu i ngjashmërisë",
+          "description": "Ngjashmëria minimale (0,50-0,95) për të aplikuar etiketat. Lëreni bosh për të përdorur cilësimin Ngjashmëria e etiketimit automatik të pajisjes."
         }
       }
     },

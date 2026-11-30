@@ -212,8 +212,8 @@
           "description": "The WashData device."
         },
         "confidence_threshold": {
-          "name": "Confidence Threshold",
-          "description": "Minimum match confidence (0.50-0.95) to apply labels. Leave empty to use the device's Auto-Label Confidence setting."
+          "name": "Similarity Threshold",
+          "description": "Minimum similarity (0.50-0.95) to apply labels. Leave empty to use the device's Auto-Label Similarity setting."
         }
       }
     },

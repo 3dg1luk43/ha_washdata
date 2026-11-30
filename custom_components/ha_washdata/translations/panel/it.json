@@ -69,7 +69,7 @@
     "apply_trim": "Applica ritaglio",
     "auto_detect_split": "Rilevamento automatico",
     "auto_label_cycles": "Cicli di etichettatura automatica",
-    "auto_label_cycles_tip": "Dai un nome ai cicli senza etichetta la cui confidenza di corrispondenza supera la soglia.",
+    "auto_label_cycles_tip": "Dai un nome ai cicli senza etichetta la cui somiglianza supera la soglia.",
     "cancel": "Cancellare",
     "clear_debug": "Cancella dati di debug",
     "clear_splits": "Cancella",
@@ -245,8 +245,8 @@
     "confidence": {
       "auto": "Deve essere maggiore o uguale alla Soglia di corrispondenza ({match})",
       "learning": "Deve essere maggiore o uguale alla Soglia di corrispondenza ({match})",
-      "match_for_auto": "Deve essere minore o uguale alla Confidenza di etichettatura automatica ({alc})",
-      "match_for_learning": "Deve essere minore o uguale alla Confidenza di apprendimento ({lc})"
+      "match_for_auto": "Deve essere minore o uguale alla Somiglianza per l'etichettatura automatica ({alc})",
+      "match_for_learning": "Deve essere minore o uguale alla Somiglianza per l'apprendimento ({lc})"
     },
     "duration_ratio": {
       "max": "Deve essere superiore al Rapporto di durata minimo ({min})",
@@ -381,7 +381,7 @@
     "cohesion_low": "⚠ coesione bassa {pct}%",
     "compare_profiles": "Confronta con i profili",
     "confidence": "Fiducia",
-    "confidence_threshold": "Soglia di fiducia",
+    "confidence_threshold": "Soglia di somiglianza",
     "correct_duration": "Durata corretta (min, facoltativo)",
     "correct_profile": "Profilo corretto",
     "cost": "Costo",
@@ -799,7 +799,7 @@
     "artifact_header_other": "{n} anomalie rilevate durante questo ciclo",
     "artifact_pause_detail": "La potenza è scesa quasi a zero per ~{n}s, poi è tornata. Probabilmente è stata aperta la porta o il ciclo è stato messo in pausa.",
     "artifact_spike_detail": "Ha superato la banda di potenza normale per ~{n}s.",
-    "auto_label_intro": "Assegnare profili a cicli senza etichetta la cui confidenza di corrispondenza supera la soglia.",
+    "auto_label_intro": "Assegnare profili a cicli senza etichetta la cui somiglianza supera la soglia.",
     "cleanup_intro": "Tutti i cicli etichettati sovrapposti. Spunta i valori anomali, poi rimuovi la loro etichetta (restano nella cronologia, ma smettono di plasmare questo profilo) o eliminali.",
     "clear_debug_hint": "Rimuovi i dati di debug archiviati per liberare spazio.",
     "collecting_data": "Raccolta dati. Cicli ancora necessari prima che l'ottimizzazione possa iniziare: {need} ({current}/{min}).",
@@ -1235,8 +1235,8 @@
       "label": "Potenza massima antirughe"
     },
     "auto_label_confidence": {
-      "doc": "Punteggio di corrispondenza a fine ciclo oltre il quale il programma viene etichettato senza chiedere. Alzalo per avere più certezza; abbassalo per etichettare più cicli in automatico. Tienilo sopra la Confidenza apprendimento.",
-      "label": "Confidenza etichettatura automatica"
+      "doc": "Somiglianza a fine ciclo oltre la quale il programma viene etichettato senza chiedere. Alzala per avere più certezza; abbassala per etichettare più cicli in automatico. Tienila sopra la Somiglianza per l'apprendimento.",
+      "label": "Somiglianza per l'etichettatura automatica"
     },
     "auto_maintenance": {
       "doc": "Pulizia notturna: etichetta i vecchi cicli che ora corrispondono chiaramente a un programma, ricostruisce le curve dei programmi, aggiorna i segni di anomalia e la salute dei cicli, e rimuove le tracce di debug se Salva tracce di debug è disattivato. I cicli e le loro tracce di potenza vengono sempre conservati.",
@@ -1306,8 +1306,8 @@
       "label": "Durata minima (Interrotto)"
     },
     "learning_confidence": {
-      "doc": "Punteggio di corrispondenza minimo per etichettare un ciclo terminato. Un vincitore netto viene etichettato; un caso incerto va nella coda di revisione in Cicli. Sotto questo valore non si etichetta né si chiede nulla. Tienilo sotto la Confidenza etichettatura automatica.",
-      "label": "Confidenza apprendimento"
+      "doc": "Somiglianza minima per etichettare un ciclo terminato. Un vincitore netto viene etichettato; un caso incerto va nella coda di revisione in Cicli. Sotto questo valore non si etichetta né si chiede nulla. Tienila sotto la Somiglianza per l'etichettatura automatica.",
+      "label": "Somiglianza per l'apprendimento"
     },
     "linked_device": {
       "doc": "Facoltativo. Mostra questo dispositivo WashData sotto un altro dispositivo (es. la presa intelligente) in Home Assistant, come \"Connesso tramite ...\".",
@@ -1450,7 +1450,7 @@
       "label": "Rapporto durata minima"
     },
     "profile_match_threshold": {
-      "doc": "Punteggio di corrispondenza in tempo reale che serve a un ciclo prima che la Terminazione intelligente o la chiusura antirughe possano terminarlo in anticipo. Non cambia il programma mostrato. Alzalo se corrispondenze deboli chiudono i cicli troppo presto; abbassalo se corrispondenze chiare aspettano tutto il ritardo spegnimento.",
+      "doc": "Somiglianza che serve a una corrispondenza in tempo reale prima che la Terminazione intelligente o la chiusura antirughe possano terminare il ciclo in anticipo. Non cambia il programma mostrato. Alzala se corrispondenze deboli chiudono i cicli troppo presto; abbassala se corrispondenze chiare aspettano tutto il ritardo spegnimento.",
       "label": "Soglia di corrispondenza"
     },
     "progress_reset_delay": {
@@ -1902,7 +1902,7 @@
         "lower": "Chiude anche cicli brevi o a basso consumo energetico"
       },
       "learning_confidence": {
-        "higher": "Impara solo da corrispondenze molto affidabili – più lento ma più preciso",
+        "higher": "Impara solo da corrispondenze molto simili; più lento ma più preciso",
         "lower": "Impara da più cicli; il modello potrebbe essere meno preciso"
       },
       "min_off_gap": {
@@ -1922,7 +1922,7 @@
         "lower": "Rilevamento della fine più rapido – ideale per elettrodomestici con on/off netto"
       },
       "profile_match_threshold": {
-        "higher": "Conferma solo le corrispondenze ad alta affidabilità; più cicli rimangono senza etichetta",
+        "higher": "Conferma solo le corrispondenze più simili; più cicli rimangono senza etichetta",
         "lower": "Corrisponde a più cicli; alcuni potrebbero essere leggermente errati"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Nessun programma corrisponde",
-    "below_floor": "Sotto la Confidenza apprendimento",
+    "below_floor": "Sotto la Somiglianza per l'apprendimento",
     "ambiguous": "Abbinamento segnalato come ambiguo",
     "margin": "Troppo vicino al secondo candidato",
     "unknown_profile": "Il programma non esiste più",

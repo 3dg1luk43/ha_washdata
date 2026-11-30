@@ -167,8 +167,8 @@
           "description": "Uređaj veš mašine."
         },
         "confidence_threshold": {
-          "name": "Prag pouzdanosti",
-          "description": "Minimalna pouzdanost podudaranja (0,50–0,95) za primenu oznaka. Ostavite prazno da bi se koristilo podešavanje uređaja „Pouzdanost automatskog označavanja“."
+          "name": "Prag sličnosti",
+          "description": "Minimalna sličnost (0,50–0,95) za primenu oznaka. Ostavite prazno da bi se koristilo podešavanje uređaja „Sličnost za automatsko označavanje“."
         }
       }
     },

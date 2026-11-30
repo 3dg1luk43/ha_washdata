@@ -167,8 +167,8 @@
           "description": "Dispozitivul mașinii de spălat."
         },
         "confidence_threshold": {
-          "name": "Pragul de încredere",
-          "description": "Încrederea minimă de potrivire (0,50-0,95) pentru aplicarea etichetelor. Lăsați gol pentru a folosi setarea Încredere Etichetare Automată a dispozitivului."
+          "name": "Pragul de asemănare",
+          "description": "Asemănarea minimă (0,50-0,95) pentru aplicarea etichetelor. Lăsați gol pentru a folosi setarea „Asemănare pentru etichetare automată” a dispozitivului."
         }
       }
     },

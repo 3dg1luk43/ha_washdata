@@ -116,7 +116,7 @@
     "apply_trim": "Lietot apgriešanu",
     "auto_detect_split": "Automātiska noteikšana",
     "auto_label_cycles": "Automātiskās marķēšanas cikli",
-    "auto_label_cycles_tip": "Piešķirt nosaukumu nemarķētiem cikliem, kuru atbilstības ticamība sasniedz slieksni.",
+    "auto_label_cycles_tip": "Piešķirt nosaukumu nemarķētiem cikliem, kuru līdzība sasniedz slieksni.",
     "cancel": "Atcelt",
     "clear_debug": "Notīrīt atkļūdošanas datus",
     "clear_splits": "Notīrīt",
@@ -299,8 +299,8 @@
     "confidence": {
       "auto": "Jābūt vienādam vai virs atbilstības sliekšņa ({match})",
       "learning": "Jābūt vienādam vai virs atbilstības sliekšņa ({match})",
-      "match_for_auto": "Jābūt vienādam vai zem automātiskās marķēšanas pārliecības ({alc})",
-      "match_for_learning": "Jābūt vienādam vai zem mācīšanās pārliecības ({lc})"
+      "match_for_auto": "Nedrīkst pārsniegt Automātiskās marķēšanas līdzību ({alc})",
+      "match_for_learning": "Nedrīkst pārsniegt Mācīšanās līdzību ({lc})"
     },
     "duration_ratio": {
       "max": "Jābūt lielākam par minimālo ilguma attiecību ({min})",
@@ -436,7 +436,7 @@
     "cohesion_low": "⚠ zema kohēzija {pct}%",
     "compare_profiles": "Salīdziniet ar profiliem",
     "confidence": "Pārliecība",
-    "confidence_threshold": "Pārliecības slieksnis",
+    "confidence_threshold": "Līdzības slieksnis",
     "correct_duration": "Pareizais ilgums (min, pēc izvēles)",
     "correct_profile": "Pareizs profils",
     "cost": "Izmaksas",
@@ -849,7 +849,7 @@
     "artifact_header_other": "Šajā ciklā konstatētas {n} anomālijas",
     "artifact_pause_detail": "Jauda ~{n}s krita gandrīz līdz nullei, pēc tam atjaunojās. Visticamāk, tika atvērtas durvis vai cikls tika pauzēts.",
     "artifact_spike_detail": "Pārsniedza parasto jaudas joslu ~{n}s.",
-    "auto_label_intro": "Piešķiriet profilus nemarķētiem cikliem, kuru atbilstības pārliecība notīra slieksni.",
+    "auto_label_intro": "Piešķiriet profilus nemarķētiem cikliem, kuru līdzība sasniedz slieksni.",
     "cleanup_intro": "Visi marķētie cikli pārklāti viens uz otra. Atzīmējiet novirzes un noņemiet tiem marķējumu (paliek vēsturē, bet vairs neveido šo profilu) vai izdzēsiet tos.",
     "clear_debug_hint": "Noņemiet saglabātos atkļūdošanas datus, lai atbrīvotu vietu.",
     "collecting_data": "Notiek datu vākšana. Vēl nepieciešamie cikli, lai varētu sākt precizēšanu: {need} ({current}/{min}).",
@@ -1270,8 +1270,8 @@
       "label": "Maks. pretgrumbu jauda"
     },
     "auto_label_confidence": {
-      "doc": "Atbilstības rezultāts cikla beigās, no kura programma tiek marķēta bez jautāšanas. Paaugstiniet to lielākai noteiktībai; samaziniet, lai automātiski marķētu vairāk ciklu. Turiet to virs Mācīšanās pārliecības.",
-      "label": "Automātiskās marķēšanas pārliecība"
+      "doc": "Līdzība cikla beigās, no kuras programma tiek marķēta bez jautāšanas. Paaugstiniet to lielākai noteiktībai; samaziniet, lai automātiski marķētu vairāk ciklu. Turiet to virs Mācīšanās līdzības.",
+      "label": "Automātiskās marķēšanas līdzība"
     },
     "auto_maintenance": {
       "doc": "Nakts uzkopšana: marķē vecus ciklus, kas tagad skaidri atbilst kādai programmai, pārbūvē programmu līknes, atsvaidzina anomāliju atzīmes un ciklu veselību un noņem atkļūdošanas pēdas, ja \"Saglabāt atkļūdošanas pēdas\" ir izslēgts. Cikli un to jaudas trases vienmēr tiek saglabāti.",
@@ -1341,8 +1341,8 @@
       "label": "Min. ilgums (Pārtrauca)"
     },
     "learning_confidence": {
-      "doc": "Zemākais atbilstības rezultāts pabeigta cikla marķēšanai. Skaidrs uzvarētājs tiek marķēts; ja rezultāti ir tuvi, cikls nonāk pārskatīšanas rindā sadaļā Cikli. Zem šīs vērtības nekas netiek marķēts un nekas netiek jautāts. Turiet to zem Automātiskās marķēšanas pārliecības.",
-      "label": "Mācīšanās pārliecība"
+      "doc": "Zemākā līdzība pabeigta cikla marķēšanai. Skaidrs uzvarētājs tiek marķēts; ja rezultāti ir tuvi, cikls nonāk pārskatīšanas rindā sadaļā Cikli. Zem šīs vērtības nekas netiek marķēts un nekas netiek jautāts. Turiet to zem Automātiskās marķēšanas līdzības.",
+      "label": "Mācīšanās līdzība"
     },
     "linked_device": {
       "doc": "Neobligāti. Rādīt šo WashData ierīci zem citas ierīces (piem., viedā spraudņa) Home Assistant, kā “Savienots, izmantojot ...”.",
@@ -1485,7 +1485,7 @@
       "label": "Min. ilguma attiecība"
     },
     "profile_match_threshold": {
-      "doc": "Reāllaika atbilstības rezultāts, kas ciklam vajadzīgs, pirms Viedā pabeigšana vai pretgrumbu pabeigšana drīkst to beigt agrāk. Tas nemaina rādīto programmu. Paaugstiniet to, ja vājas atbilstības beidz ciklus agri; samaziniet, ja skaidras atbilstības gaida izslēgšanas aizkavi.",
+      "doc": "Līdzība, kas reāllaika atbilstībai vajadzīga, pirms Viedā pabeigšana vai pretgrumbu pabeigšana drīkst ciklu beigt agrāk. Tā nemaina rādīto programmu. Paaugstiniet to, ja vājas atbilstības beidz ciklus agri; samaziniet, ja skaidras atbilstības gaida izslēgšanas aizkavi.",
       "label": "Atbilstības slieksnis"
     },
     "progress_reset_delay": {
@@ -1937,7 +1937,7 @@
         "lower": "Aizver arī īsākus vai zemas enerģijas ciklus"
       },
       "learning_confidence": {
-        "higher": "Mācās tikai no ļoti pārliecinošām atbilstībām – lēnāks, bet uzticamāks",
+        "higher": "Mācās tikai no tuvām atbilstībām; lēnāks, bet uzticamāks",
         "lower": "Mācās no vairākiem cikliem; modelis var būt trokšņaināks"
       },
       "min_off_gap": {
@@ -1957,7 +1957,7 @@
         "lower": "Ātrāka beigu atklāšana – labi darbojas skaidrām ieslēgt/izslēgt ierīcēm"
       },
       "profile_match_threshold": {
-        "higher": "Apstiprina tikai augstas pārliecības atbilstības; vairāk ciklu paliek bez iezīmes",
+        "higher": "Apstiprina tikai tuvākas atbilstības; vairāk ciklu paliek bez iezīmes",
         "lower": "Atbilst vairākiem cikliem; daži var būt nedaudz nepareizi"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Neviena programma neatbilda",
-    "below_floor": "Zem mācīšanās pārliecības",
+    "below_floor": "Zem Mācīšanās līdzības",
     "ambiguous": "Atzīmēta kā neskaidra",
     "margin": "Pārāk tuvu otrajai vietai",
     "unknown_profile": "Programma vairs nepastāv",

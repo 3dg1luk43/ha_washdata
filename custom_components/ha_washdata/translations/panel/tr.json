@@ -113,7 +113,7 @@
         "apply_trim": "Kırpmayı Uygula",
         "auto_detect_split": "Otomatik algıla",
         "auto_label_cycles": "Döngüleri otomatik etiketle",
-        "auto_label_cycles_tip": "Eşleşme güveni eşiği geçen etiketsiz döngüleri adlandırın.",
+        "auto_label_cycles_tip": "Benzerliği eşiği geçen etiketsiz döngüleri adlandırın.",
         "cancel": "İptal",
         "clear_debug": "Hata Ayıklama Verilerini Temizle",
         "clear_splits": "Temizle",
@@ -295,8 +295,8 @@
         "confidence": {
             "auto": "Eşleşme Eşiğinde veya üzerinde olmalıdır ({match})",
             "learning": "Eşleşme Eşiğinde veya üzerinde olmalıdır ({match})",
-            "match_for_auto": "Otomatik Etiket Güveni'nde veya altında olmalıdır ({alc})",
-            "match_for_learning": "Öğrenme Güveni'nde veya altında olmalıdır ({lc})"
+            "match_for_auto": "Otomatik Etiket Benzerliği'nde veya altında olmalıdır ({alc})",
+            "match_for_learning": "Öğrenme Benzerliği'nde veya altında olmalıdır ({lc})"
         },
         "duration_ratio": {
             "max": "Min. Süre Oranından büyük olmalıdır ({min})",
@@ -431,7 +431,7 @@
         "cohesion_low": "⚠ düşük uyum {pct}%",
         "compare_profiles": "Profillerle karşılaştır",
         "confidence": "Güven",
-        "confidence_threshold": "Güven eşiği",
+        "confidence_threshold": "Benzerlik eşiği",
         "correct_duration": "Doğru Süre (dk, isteğe bağlı)",
         "correct_profile": "Doğru Profil",
         "cost": "Maliyet",
@@ -839,7 +839,7 @@
         "artifact_header_other": "Bu döngü sırasında {n} anormallik algılandı",
         "artifact_pause_detail": "Güç ~{n} sn boyunca sıfıra yakın düştü, sonra devam etti. Muhtemelen kapı açıldı veya döngü duraklatıldı.",
         "artifact_spike_detail": "Normal güç bandının üzerinde yaklaşık ~{n} saniye sürdü.",
-        "auto_label_intro": "Eşleşme güveni eşiği geçen etiketsiz döngülere profil atayın.",
+        "auto_label_intro": "Benzerliği eşiği geçen etiketsiz döngülere profil atayın.",
         "cleanup_intro": "Tüm etiketli döngüler üst üste. Aykırı olanları işaretleyin, sonra etiketlerini kaldırın (geçmişte kalırlar, artık bu profili şekillendirmezler) veya silin.",
         "clear_debug_hint": "Saklanan hata ayıklama verilerini kaldırarak boş alan açın.",
         "collecting_data": "Veri toplanıyor. İnce ayarın başlaması için gereken döngü sayısı: {need} ({current}/{min}).",
@@ -1263,8 +1263,8 @@
             "label": "Maks. Kırışıklık Önleme Gücü"
         },
         "auto_label_confidence": {
-            "doc": "Döngü sonunda eşleşme puanı bu değerde veya üzerindeyse program sormadan etiketlenir. Daha fazla kesinlik için yükseltin; daha çok döngüyü otomatik etiketlemek için düşürün. Öğrenme Güveni'nin üzerinde tutun.",
-            "label": "Otomatik Etiket Güveni"
+            "doc": "Döngü sonunda benzerlik bu değerde veya üzerindeyse program sormadan etiketlenir. Daha fazla kesinlik için yükseltin; daha çok döngüyü otomatik etiketlemek için düşürün. Öğrenme Benzerliği'nin üzerinde tutun.",
+            "label": "Otomatik Etiket Benzerliği"
         },
         "auto_maintenance": {
             "doc": "Gece temizliği: artık bir programla açıkça eşleşen eski döngüleri etiketler, program eğrilerini yeniden oluşturur, anomali işaretlerini ve döngü sağlığını yeniler, Hata Ayıklama İzlerini Kaydet kapalıysa hata ayıklama izlerini kaldırır. Döngüler ve güç izleri her zaman saklanır.",
@@ -1330,8 +1330,8 @@
             "label": "Min. Süre (Kesintiye uğradı)"
         },
         "learning_confidence": {
-            "doc": "Biten bir döngüyü etiketlemek için en düşük eşleşme puanı. Açık bir kazanan etiketlenir; kıl payı durumlar Döngüler'deki inceleme kuyruğuna gider. Bunun altında hiçbir şey etiketlenmez veya sorulmaz. Otomatik Etiket Güveni'nin altında tutun.",
-            "label": "Öğrenme Güveni"
+            "doc": "Biten bir döngüyü etiketlemek için en düşük benzerlik. Açık bir kazanan etiketlenir; kıl payı durumlar Döngüler'deki inceleme kuyruğuna gider. Bunun altında hiçbir şey etiketlenmez veya sorulmaz. Otomatik Etiket Benzerliği'nin altında tutun.",
+            "label": "Öğrenme Benzerliği"
         },
         "linked_device": {
             "doc": "İsteğe bağlı. Bu WashData cihazını Home Assistant'ta başka bir cihazın (örn. akıllı priz) altında \"Bağlandı ...\" olarak gösterin.",
@@ -1474,7 +1474,7 @@
             "label": "Min. Süre Oranı"
         },
         "profile_match_threshold": {
-            "doc": "Akıllı Sonlandırma veya kırışıklık önleme bitişinin döngüyü erken bitirebilmesi için gereken canlı eşleşme puanı. Gösterilen programı değiştirmez. Zayıf eşleşmeler döngüleri erken bitiriyorsa yükseltin; net eşleşmeler kapatma gecikmesini bekliyorsa düşürün.",
+            "doc": "Akıllı Sonlandırma veya kırışıklık önleme bitişinin döngüyü erken bitirebilmesi için canlı bir eşleşmenin ulaşması gereken benzerlik. Gösterilen programı değiştirmez. Zayıf eşleşmeler döngüleri erken bitiriyorsa yükseltin; net eşleşmeler kapatma gecikmesini bekliyorsa düşürün.",
             "label": "Eşleşme Eşiği"
         },
         "progress_reset_delay": {
@@ -1936,7 +1936,7 @@
                 "lower": "Daha kısa veya düşük enerjili döngüleri de kapatır"
             },
             "learning_confidence": {
-                "higher": "Yalnızca çok güvenli eşleşmelerden öğrenir – daha yavaş ama daha güvenilir",
+                "higher": "Yalnızca yakın eşleşmelerden öğrenir; daha yavaş ama daha güvenilir",
                 "lower": "Daha fazla döngüden öğrenir; model daha gürültülü olabilir"
             },
             "min_off_gap": {
@@ -1956,7 +1956,7 @@
                 "lower": "Daha hızlı bitiş algılama – net açık/kapalı cihazlar için iyi çalışır"
             },
             "profile_match_threshold": {
-                "higher": "Yalnızca yüksek güvenli eşleşmeleri onaylar; daha fazla döngü etiketsiz kalır",
+                "higher": "Yalnızca daha yakın eşleşmeleri onaylar; daha fazla döngü etiketsiz kalır",
                 "lower": "Daha fazla döngüyle eşleşir; bazıları hafif hatalı olabilir"
             },
             "start_threshold_w": {
@@ -2200,7 +2200,7 @@
     },
     "pg_label_reason": {
         "no_winner": "Uyan program yok",
-        "below_floor": "Öğrenme Güveni'nin altında",
+        "below_floor": "Öğrenme Benzerliği'nin altında",
         "ambiguous": "Belirsiz olarak işaretlendi",
         "margin": "İkinciye çok yakın",
         "unknown_profile": "Program artık mevcut değil",

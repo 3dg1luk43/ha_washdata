@@ -113,7 +113,7 @@
         "apply_trim": "Vágás alkalmazása",
         "auto_detect_split": "Automatikus felismerés",
         "auto_label_cycles": "Automatikus címkézési ciklusok",
-        "auto_label_cycles_tip": "Nevezze el azokat a címkézetlen ciklusokat, amelyek egyezési megbízhatósága eléri a küszöböt.",
+        "auto_label_cycles_tip": "Nevezze el azokat a címkézetlen ciklusokat, amelyek hasonlósága eléri a küszöböt.",
         "cancel": "Mégsem",
         "clear_debug": "Törölje a hibakeresési adatokat",
         "clear_splits": "Törlés",
@@ -295,8 +295,8 @@
         "confidence": {
             "auto": "Legalább az Egyezési küszöb értékén kell lennie ({match})",
             "learning": "Legalább az Egyezési küszöb értékén kell lennie ({match})",
-            "match_for_auto": "Legfeljebb az Automatikus jelölési megbízhatóság értékén lehet ({alc})",
-            "match_for_learning": "Legfeljebb a Tanulási megbízhatóság értékén lehet ({lc})"
+            "match_for_auto": "Legfeljebb az Automatikus jelölési hasonlóság értékén lehet ({alc})",
+            "match_for_learning": "Legfeljebb a Tanulási hasonlóság értékén lehet ({lc})"
         },
         "duration_ratio": {
             "max": "Nagyobb kell lennie a Min. időtartam aránynál ({min})",
@@ -432,7 +432,7 @@
         "cohesion_low": "⚠ alacsony kohézió {pct}%",
         "compare_profiles": "Hasonlítsa össze a profilokkal",
         "confidence": "Bizalom",
-        "confidence_threshold": "Bizalmi küszöb",
+        "confidence_threshold": "Hasonlósági küszöb",
         "correct_duration": "Helyes időtartam (perc, opcionális)",
         "correct_profile": "Helyes profil",
         "cost": "Költség",
@@ -839,7 +839,7 @@
         "artifact_header_other": "{n} rendellenesség észlelve ebben a ciklusban",
         "artifact_pause_detail": "A teljesítmény ~{n} mp-re közel nullára esett, majd visszatért. Valószínűleg kinyitották az ajtót, vagy a ciklus szünetelt.",
         "artifact_spike_detail": "~{n}s-re a szokásos energiasáv felett volt.",
-        "auto_label_intro": "Rendeljen hozzá profilokat címkézetlen ciklusokhoz, amelyek egyezési megbízhatósága törli a küszöböt.",
+        "auto_label_intro": "Rendeljen hozzá profilokat azokhoz a címkézetlen ciklusokhoz, amelyek hasonlósága eléri a küszöböt.",
         "cleanup_intro": "Minden címkézett ciklus egymásra vetítve. Jelölje be a kiugrókat, majd vegye le a címkéjüket (az előzményekben maradnak, de már nem alakítják ezt a profilt), vagy törölje őket.",
         "clear_debug_hint": "Távolítsa el a tárolt hibakeresési adatokat, hogy helyet szabadítson fel.",
         "collecting_data": "Adatgyűjtés folyamatban. A finomhangolás megkezdéséhez még szükséges ciklusok: {need} ({current}/{min}).",
@@ -1248,8 +1248,8 @@
             "label": "Max. ránctalanítási teljesítmény"
         },
         "auto_label_confidence": {
-            "doc": "Az a ciklusvégi egyezési pontszám, amelytől a program kérdés nélkül címkét kap. Emelje a nagyobb biztonságért; csökkentse, hogy több ciklus kapjon automatikusan címkét. Tartsa a Tanulási megbízhatóság felett.",
-            "label": "Automatikus jelölési megbízhatóság"
+            "doc": "Az a ciklusvégi hasonlóság, amelytől a program kérdés nélkül címkét kap. Emelje a nagyobb biztonságért; csökkentse, hogy több ciklus kapjon automatikusan címkét. Tartsa a Tanulási hasonlóság felett.",
+            "label": "Automatikus jelölési hasonlóság"
         },
         "auto_maintenance": {
             "doc": "Éjszakai karbantartás: felcímkézi a régi ciklusokat, amelyek már egyértelműen egy programhoz illenek, újraépíti a programgörbéket, frissíti a rendellenesség-jelöléseket és a ciklusok egészségét, és törli a hibakeresési nyomokat, ha a \"Hibakeresési nyomok mentése\" ki van kapcsolva. A ciklusok és teljesítménygörbéik mindig megmaradnak.",
@@ -1315,8 +1315,8 @@
             "label": "Min. időtartam (Megszakított)"
         },
         "learning_confidence": {
-            "doc": "A legkisebb egyezési pontszám egy befejezett ciklus megjelöléséhez. Egyértelmű győztest megjelöl; szoros eredménynél a ciklus a Ciklusok lap felülvizsgálati sorába kerül. Ez alatt semmit nem jelöl meg és nem kérdez. Tartsa az Automatikus jelölési megbízhatóság alatt.",
-            "label": "Tanulási megbízhatóság"
+            "doc": "A legkisebb hasonlóság egy befejezett ciklus megjelöléséhez. Egyértelmű győztest megjelöl; szoros eredménynél a ciklus a Ciklusok lap felülvizsgálati sorába kerül. Ez alatt semmit nem jelöl meg és nem kérdez. Tartsa az Automatikus jelölési hasonlóság alatt.",
+            "label": "Tanulási hasonlóság"
         },
         "linked_device": {
             "doc": "Opcionális. Ez a WashData-eszköz egy másik eszköz (pl. az okoskonnektor) alatt jelenik meg a Home Assistantban, „Csatlakozva ...” jelzéssel.",
@@ -1459,7 +1459,7 @@
             "label": "Min. időtartam arány"
         },
         "profile_match_threshold": {
-            "doc": "Az élő egyezési pontszám, amely ahhoz kell, hogy az intelligens leállítás vagy a ránctalanítási lezárás korán befejezze a ciklust. A megjelenített programot nem változtatja. Emelje, ha gyenge egyezések korán zárják a ciklusokat; csökkentse, ha az egyértelmű egyezések kivárják a kikapcsolási késleltetést.",
+            "doc": "Az a hasonlóság, amelyet egy élő egyezésnek el kell érnie ahhoz, hogy az intelligens leállítás vagy a ránctalanítási lezárás korán befejezze a ciklust. A megjelenített programot nem változtatja. Emelje, ha gyenge egyezések korán zárják a ciklusokat; csökkentse, ha az egyértelmű egyezések kivárják a kikapcsolási késleltetést.",
             "label": "Egyezési küszöb"
         },
         "progress_reset_delay": {
@@ -1917,7 +1917,7 @@
                 "lower": "Rövidebb vagy alacsony energiájú ciklusokat is bezár"
             },
             "learning_confidence": {
-                "higher": "Csak nagyon magabiztos egyezésekből tanul – lassabb, de megbízhatóbb",
+                "higher": "Csak szoros egyezésekből tanul; lassabb, de megbízhatóbb",
                 "lower": "Több ciklusból tanul; a modell zajosabb lehet"
             },
             "min_off_gap": {
@@ -1937,7 +1937,7 @@
                 "lower": "Gyorsabb vége érzékelés – egyértelmű be/ki készülékekhez jól működik"
             },
             "profile_match_threshold": {
-                "higher": "Csak nagy magabiztosságú egyezéseket erősít meg; több ciklus marad jelöletlen",
+                "higher": "Csak a közelebbi egyezéseket erősíti meg; több ciklus marad jelöletlen",
                 "lower": "Több ciklust egyeztet; néhány kissé helytelen lehet"
             },
             "start_threshold_w": {
@@ -2200,7 +2200,7 @@
     },
     "pg_label_reason": {
         "no_winner": "Egyik program sem illett",
-        "below_floor": "A Tanulási megbízhatóság alatt",
+        "below_floor": "A Tanulási hasonlóság alatt",
         "ambiguous": "Bizonytalannak jelölve",
         "margin": "Túl közel a második helyezetthez",
         "unknown_profile": "A program már nem létezik",

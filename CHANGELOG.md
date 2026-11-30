@@ -14,7 +14,7 @@ Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 ### TL;DR
 
 - Apply all no longer splits cycles by lowering Off Delay below what a recognised program needs.
-- The match score is shown as a similarity (0-1), not a "confidence" percentage.
+- The match score and the thresholds set in it are called similarity (0-1), not "confidence"; values unchanged.
 - The Playground's verdict is the real auto-label decision.
 - Settings history says whether a change came from suggestions, an import or the Community Store.
 
@@ -24,13 +24,13 @@ Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
 ### Changes
 
-- **The match score is shown as a similarity, not a confidence**: the Cycles table, a cycle's details, a program's average and the Playground showed it as "N% match confidence", which reads as the chance the program is right. It is a resemblance score (power curve, length and energy), and on real installs it tells a right program from a wrong one barely better than chance mid-cycle (AUC 0.52; the gap to the runner-up reaches 0.71). It is now "Similarity", from 0 to 1. The Status card's "~N% sure" is unchanged; it is calibrated. The Match Confidence sensor and its attributes are unchanged, so automations keep working.
+- **The match score is shown as a similarity, not a confidence**: the Cycles table, a cycle's details, a program's average and the Playground showed it as "N% match confidence", which reads as the chance the program is right. It is a resemblance score (power curve, length and energy), and on real installs it tells a right program from a wrong one barely better than chance mid-cycle (AUC 0.52; the gap to the runner-up reaches 0.71). It is now "Similarity", from 0 to 1, and the settings expressed in it say so too: Auto-Label Similarity and Learning Similarity (were Auto-Label Confidence and Learning Confidence), the Auto-label cycles threshold and its service field. Their values and meaning are unchanged. The Status card's "~N% sure" is unchanged; it is calibrated. The Match Confidence sensor and its attributes, the option keys and the service field key are unchanged, so automations keep working.
 - **The Playground's verdict is the auto-label decision**: its analysis called a match "Strong", "Weak" or "Poor" from the score alone (0.7 / 0.4), so a close call between two programs could read "Strong match". It now shows what the integration does at the cycle end: would label the cycle, or ask for review and why (for example, too close to the runner-up).
 - **Settings history says where a change came from**: a change written by Apply all, an import, Undo import or a Community Store download is marked as such; a change you saved yourself is not. Changes from before 0.6.3 have no source. Exports also carry which source set each setting's current value, kept even after its history row is dropped (the history keeps the newest 50).
 
 ### Developer
 
-- `end_gate_eval.py --new-entry` / `--no-programs` / `--as-type TYPE` replay the corpus as a newly added entry, a new install or another device type, scored on each export's own Stop Threshold like the shipped replay; `--per-appliance` drops duplicate exports and reports early ends (a false "done") apart from cuts; `--compare` adds paired early ends with an exact sign test.
+- `end_gate_eval.py --new-entry` / `--no-programs` / `--as-type TYPE` replay the corpus as a newly added entry, a new install or another device type, scored on each export's own Stop Threshold like the shipped replay; `--per-appliance` drops duplicate exports, merges one appliance's exports, reports early ends (a false "done") apart from cuts and leaves dishwasher rows whose programme end power cannot show out of the lag (a run that ends in silence while other runs of the same programme end with a pump-out an hour or more later); `--compare` adds paired early ends and cuts with an exact sign test.
 
 ## 0.6.2 - 2026-11-27
 

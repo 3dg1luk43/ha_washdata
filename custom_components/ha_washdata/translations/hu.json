@@ -167,8 +167,8 @@
           "description": "A mosógép készülék."
         },
         "confidence_threshold": {
-          "name": "Magabiztossági küszöb",
-          "description": "Minimális egyezési megbízhatóság (0,50-0,95) a címkék alkalmazásához. Hagyja üresen az eszköz Automatikus jelölési megbízhatóság beállításának használatához."
+          "name": "Hasonlósági küszöb",
+          "description": "Minimális hasonlóság (0,50-0,95) a címkék alkalmazásához. Hagyja üresen az eszköz Automatikus jelölési hasonlóság beállításának használatához."
         }
       }
     },

@@ -115,7 +115,7 @@
     "apply_trim": "Bruk beskjæring",
     "auto_detect_split": "Automatisk gjenkjenning",
     "auto_label_cycles": "Automatiske etikettsykluser",
-    "auto_label_cycles_tip": "Navngi umerkede sykluser der matchkonfidensen når terskelen.",
+    "auto_label_cycles_tip": "Navngi umerkede sykluser der likheten når terskelen.",
     "cancel": "Avbryt",
     "clear_debug": "Fjern feilsøkingsdata",
     "clear_splits": "Tøm",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Må være ved eller over matchingsterskelen ({match})",
       "learning": "Må være ved eller over matchingsterskelen ({match})",
-      "match_for_auto": "Må være ved eller under auto-merke-konfidensen ({alc})",
-      "match_for_learning": "Må være ved eller under læringskonfidensen ({lc})"
+      "match_for_auto": "Må være ved eller under «Likhet for auto-merking» ({alc})",
+      "match_for_learning": "Må være ved eller under «Likhet for læring» ({lc})"
     },
     "duration_ratio": {
       "max": "Må være større enn min varighetsforhold ({min})",
@@ -431,7 +431,7 @@
     "cohesion_low": "⚠ lav kohesjon {pct} %",
     "compare_profiles": "Sammenlign med profiler",
     "confidence": "Konfidens",
-    "confidence_threshold": "Konfidensgrense",
+    "confidence_threshold": "Likhetsterskel",
     "correct_duration": "Riktig varighet (min, valgfritt)",
     "correct_profile": "Riktig profil",
     "cost": "Kostnad",
@@ -843,7 +843,7 @@
     "artifact_header_other": "{n} uregelmessigheter oppdaget i løpet av denne syklusen",
     "artifact_pause_detail": "Effekten falt til nær null i ~{n}s og kom deretter tilbake. Døren ble sannsynligvis åpnet, eller syklusen ble satt på pause.",
     "artifact_spike_detail": "Gikk over det vanlige effektbåndet i ~{n}s.",
-    "auto_label_intro": "Tilordne profiler til umerkede sykluser hvis matchkonfidens klarerer terskelen.",
+    "auto_label_intro": "Tilordne profiler til umerkede sykluser der likheten når terskelen.",
     "cleanup_intro": "Alle merkede sykluser lagt over hverandre. Kryss av for uteliggere, og fjern deretter merkingen (de blir i historikken, men former ikke lenger denne profilen), eller slett dem.",
     "clear_debug_hint": "Fjern lagrede feilsøkingsdata for å frigjøre plass.",
     "collecting_data": "Samler inn data. Sykluser som mangler før finjustering kan starte: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Maks. anti-rynke effekt"
     },
     "auto_label_confidence": {
-      "doc": "Matchpoeng ved syklusslutt der programmet merkes uten å spørre, hvis poengene er på eller over denne. Hev den for mer sikkerhet; senk den for å merke flere sykluser automatisk. Hold den over Lærings-konfidensgrad.",
-      "label": "Auto-merking konfidensgrad"
+      "doc": "Likhet ved syklusslutt der programmet merkes uten å spørre, hvis likheten er på eller over denne. Hev den for mer sikkerhet; senk den for å merke flere sykluser automatisk. Hold den over «Likhet for læring».",
+      "label": "Likhet for auto-merking"
     },
     "auto_maintenance": {
       "doc": "Nattlig opprydding: merk gamle sykluser som nå tydelig matcher et program, bygg opp programkurver på nytt, oppdater avviksmarkeringer og syklushelse, og fjern feilsøkingsspor hvis Lagre feilsøkingsspor er av. Sykluser og effektsporene deres beholdes alltid.",
@@ -1342,8 +1342,8 @@
       "label": "Min. varighet (Avbrutt)"
     },
     "learning_confidence": {
-      "doc": "Laveste matchpoeng for å merke en ferdig syklus. En klar vinner merkes; et jevnt tilfelle går til vurderingskøen under Sykluser. Under dette merkes eller spørres ingenting. Hold den under Auto-merking konfidensgrad.",
-      "label": "Lærings-konfidensgrad"
+      "doc": "Laveste likhet for å merke en ferdig syklus. En klar vinner merkes; et jevnt tilfelle går til vurderingskøen under Sykluser. Under dette merkes eller spørres ingenting. Hold den under «Likhet for auto-merking».",
+      "label": "Likhet for læring"
     },
     "linked_device": {
       "doc": "Valgfritt. Vis denne WashData-enheten under en annen enhet (f.eks. smartpluggen) i Home Assistant, som \"Tilkoblet via ...\".",
@@ -1486,7 +1486,7 @@
       "label": "Min. varighetsforhold"
     },
     "profile_match_threshold": {
-      "doc": "Live-matchpoeng en syklus trenger før smart avslutning eller anti-rynke-avslutningen kan avslutte den tidlig. Endrer ikke det viste programmet. Hev den hvis svake match avslutter sykluser for tidlig; senk den hvis tydelige match venter hele av-forsinkelsen.",
+      "doc": "Likhet en live-match trenger før smart avslutning eller anti-rynke-avslutningen kan avslutte syklusen tidlig. Endrer ikke det viste programmet. Hev den hvis svake match avslutter sykluser for tidlig; senk den hvis tydelige match venter hele av-forsinkelsen.",
       "label": "Samsvarsterskel"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Avslutter også kortere eller energisvake sykluser"
       },
       "learning_confidence": {
-        "higher": "Lærer bare fra svært sikre treff – langsommere men mer pålitelig",
+        "higher": "Lærer bare fra nære treff; langsommere men mer pålitelig",
         "lower": "Lærer fra flere sykluser – modellen kan bli mer unøyaktig"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Raskere sluttdeteksjon – passer apparater med tydelig på/av-atferd"
       },
       "profile_match_threshold": {
-        "higher": "Bare svært sikre treff bekreftes – flere sykluser forblir umerket",
+        "higher": "Bare nærmere treff bekreftes; flere sykluser forblir umerket",
         "lower": "Flere sykluser matches – noen kan være litt feil"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ingen programmer passet",
-    "below_floor": "Under lærings-konfidensgraden",
+    "below_floor": "Under «Likhet for læring»",
     "ambiguous": "Merket som tvetydig",
     "margin": "For nær nummer to",
     "unknown_profile": "Programmet finnes ikke lenger",

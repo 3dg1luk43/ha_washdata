@@ -69,7 +69,7 @@
     "apply_trim": "Aplicar recorte",
     "auto_detect_split": "Detectar automaticamente",
     "auto_label_cycles": "Rotular ciclos automaticamente",
-    "auto_label_cycles_tip": "Dar nome aos ciclos sem rótulo cuja confiança de correspondência supere o limite.",
+    "auto_label_cycles_tip": "Dar nome aos ciclos sem rótulo cuja semelhança supere o limite.",
     "cancel": "Cancelar",
     "clear_debug": "Limpar dados de depuração",
     "clear_splits": "Limpar",
@@ -245,8 +245,8 @@
     "confidence": {
       "auto": "Deve ser maior ou igual ao Limiar de correspondência ({match})",
       "learning": "Deve ser maior ou igual ao Limiar de correspondência ({match})",
-      "match_for_auto": "Deve ser menor ou igual à Confiança de rotulagem automática ({alc})",
-      "match_for_learning": "Deve ser menor ou igual à Confiança de aprendizado ({lc})"
+      "match_for_auto": "Deve ser menor ou igual à Semelhança de Rotulagem Automática ({alc})",
+      "match_for_learning": "Deve ser menor ou igual à Semelhança de Aprendizado ({lc})"
     },
     "duration_ratio": {
       "max": "Deve ser maior que a Proporção de duração mínima ({min})",
@@ -381,7 +381,7 @@
     "cohesion_low": "⚠ coesão baixa {pct}%",
     "compare_profiles": "Comparar com perfis",
     "confidence": "Confiança",
-    "confidence_threshold": "Limite de confiança",
+    "confidence_threshold": "Limite de semelhança",
     "correct_duration": "Duração corrigida (min, opcional)",
     "correct_profile": "Perfil correto",
     "cost": "Custo",
@@ -799,7 +799,7 @@
     "artifact_header_other": "{n} anomalias detectadas durante este ciclo",
     "artifact_pause_detail": "A potência caiu quase a zero por ~{n}s e depois voltou. Provavelmente a porta foi aberta ou o ciclo foi pausado.",
     "artifact_spike_detail": "Ultrapassou a banda de potência habitual por ~{n}s.",
-    "auto_label_intro": "Atribua perfis a ciclos sem rótulo cuja confiança de correspondência supere o limite.",
+    "auto_label_intro": "Atribua perfis a ciclos sem rótulo cuja semelhança supere o limite.",
     "cleanup_intro": "Todos os ciclos rotulados sobrepostos. Marque os valores discrepantes e depois remova o rótulo deles (continuam no histórico, mas deixam de moldar este perfil) ou exclua-os.",
     "clear_debug_hint": "Remova os dados de depuração armazenados para liberar espaço.",
     "collecting_data": "Coletando dados. Ciclos ainda necessários para que o ajuste fino possa começar: {need} ({current}/{min}).",
@@ -1216,8 +1216,8 @@
       "label": "Potência Máxima Antiamasso"
     },
     "auto_label_confidence": {
-      "doc": "Pontuação de correspondência no fim do ciclo a partir da qual o programa é rotulado sem perguntar. Aumente para ter mais certeza; reduza para rotular mais ciclos automaticamente. Mantenha acima da Confiança de Aprendizado.",
-      "label": "Confiança de Rotulagem Automática"
+      "doc": "Semelhança no fim do ciclo a partir da qual o programa é rotulado sem perguntar. Aumente para ter mais certeza; reduza para rotular mais ciclos automaticamente. Mantenha acima da Semelhança de Aprendizado.",
+      "label": "Semelhança de Rotulagem Automática"
     },
     "auto_maintenance": {
       "doc": "Limpeza noturna: rotula ciclos antigos que agora correspondem claramente a um programa, reconstrói as curvas dos programas, atualiza as marcas de anomalia e a saúde dos ciclos, e remove os rastros de depuração se Salvar Rastros de Depuração estiver desligado. Os ciclos e seus rastros de potência são sempre mantidos.",
@@ -1287,8 +1287,8 @@
       "label": "Duração Mínima (Interrompido)"
     },
     "learning_confidence": {
-      "doc": "Pontuação de correspondência mínima para rotular um ciclo concluído. Um vencedor claro é rotulado; um caso apertado vai para a fila de revisão em Ciclos. Abaixo disso, nada é rotulado nem perguntado. Mantenha abaixo da Confiança de Rotulagem Automática.",
-      "label": "Confiança de Aprendizado"
+      "doc": "Semelhança mínima para rotular um ciclo concluído. Um vencedor claro é rotulado; um caso apertado vai para a fila de revisão em Ciclos. Abaixo disso, nada é rotulado nem perguntado. Mantenha abaixo da Semelhança de Rotulagem Automática.",
+      "label": "Semelhança de Aprendizado"
     },
     "linked_device": {
       "doc": "Opcional. Mostrar este dispositivo WashData sob outro dispositivo (ex.: o plugue inteligente) no Home Assistant, como \"Conectado via ...\".",
@@ -1431,7 +1431,7 @@
       "label": "Proporção de Duração Mínima"
     },
     "profile_match_threshold": {
-      "doc": "Pontuação de correspondência ao vivo de que um ciclo precisa antes de o Encerramento inteligente ou o fim antiamasso poderem finalizá-lo mais cedo. Não altera o programa exibido. Aumente se correspondências fracas finalizam ciclos cedo demais; reduza se correspondências claras esperam todo o atraso de desligamento.",
+      "doc": "Semelhança de que uma correspondência ao vivo precisa antes de o Encerramento inteligente ou o fim antiamasso poderem finalizar o ciclo mais cedo. Não altera o programa exibido. Aumente se correspondências fracas finalizam ciclos cedo demais; reduza se correspondências claras esperam todo o atraso de desligamento.",
       "label": "Limite de Correspondência"
     },
     "progress_reset_delay": {
@@ -1883,7 +1883,7 @@
         "lower": "Encerra também ciclos curtos ou de baixa energia"
       },
       "learning_confidence": {
-        "higher": "Aprende apenas com correspondências muito confiantes – mais lento mas mais confiável",
+        "higher": "Aprende apenas com correspondências próximas; mais lento mas mais confiável",
         "lower": "Aprende com mais ciclos; o modelo pode ser menos preciso"
       },
       "min_off_gap": {
@@ -1903,7 +1903,7 @@
         "lower": "Detecção de fim mais rápida – ideal para eletrodomésticos com liga/desliga limpo"
       },
       "profile_match_threshold": {
-        "higher": "Confirma apenas correspondências de alta confiança; mais ciclos ficam sem rótulo",
+        "higher": "Confirma apenas correspondências mais próximas; mais ciclos ficam sem rótulo",
         "lower": "Corresponde a mais ciclos; alguns podem estar ligeiramente errados"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Nenhum programa corresponde",
-    "below_floor": "Abaixo da Confiança de Aprendizado",
+    "below_floor": "Abaixo da Semelhança de Aprendizado",
     "ambiguous": "Correspondência marcada como ambígua",
     "margin": "Muito próximo do segundo candidato",
     "unknown_profile": "O programa não existe mais",

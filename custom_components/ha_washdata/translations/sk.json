@@ -167,8 +167,8 @@
           "description": "Zariadenie práčky."
         },
         "confidence_threshold": {
-          "name": "Prah spoľahlivosti",
-          "description": "Minimálna spoľahlivosť zhody (0,50–0,95) na použitie štítkov. Ak ju necháte prázdnu, použije sa nastavenie zariadenia „Spoľahlivosť autooznačovania“."
+          "name": "Prah podobnosti",
+          "description": "Minimálna podobnosť (0,50–0,95) na použitie štítkov. Ak ju necháte prázdnu, použije sa nastavenie zariadenia „Podobnosť pre autooznačovanie“."
         }
       }
     },

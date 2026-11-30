@@ -167,8 +167,8 @@
           "description": "Þvottavélabúnaðurinn."
         },
         "confidence_threshold": {
-          "name": "Sjálfstraustsþröskuldur",
-          "description": "Lágmarksöryggi samsvörunar (0,50-0,95) til að setja á merki. Skildu reitinn eftir auðan til að nota stillingu tækisins „Sjálfvirk merkingaöryggi“."
+          "name": "Svipmótsþröskuldur",
+          "description": "Lágmarkssvipmót (0,50-0,95) til að setja á merki. Skildu reitinn eftir auðan til að nota stillingu tækisins „Svipmót fyrir sjálfvirka merkingu“."
         }
       }
     },

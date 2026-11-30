@@ -119,7 +119,7 @@
     "apply_trim": "Uporabi obrezovanje",
     "auto_detect_split": "Samodejno zaznaj",
     "auto_label_cycles": "Samodejno označi cikle",
-    "auto_label_cycles_tip": "Poimenujte neoznačene cikle, katerih zaupanje ujemanja preseže prag.",
+    "auto_label_cycles_tip": "Poimenujte neoznačene cikle, katerih podobnost preseže prag.",
     "cancel": "Prekliči",
     "clear_debug": "Počisti podatke za odpravljanje napak",
     "clear_splits": "Počisti",
@@ -295,8 +295,8 @@
     "confidence": {
       "auto": "Mora biti enak ali nad Pragom ujemanja ({match})",
       "learning": "Mora biti enak ali nad Pragom ujemanja ({match})",
-      "match_for_auto": "Mora biti enak ali pod Zaupanjem samodejnega označevanja ({alc})",
-      "match_for_learning": "Mora biti enak ali pod Zaupanjem učenja ({lc})"
+      "match_for_auto": "Ne sme presegati Podobnosti za samodejno označevanje ({alc})",
+      "match_for_learning": "Ne sme presegati Podobnosti za učenje ({lc})"
     },
     "duration_ratio": {
       "max": "Mora biti večje od Min. razmerja trajanja ({min})",
@@ -439,7 +439,7 @@
     "cohesion_low": "⚠ nizka kohezija {pct}%",
     "compare_profiles": "Primerjaj s profili",
     "confidence": "Zaupanje",
-    "confidence_threshold": "Prag zaupanja",
+    "confidence_threshold": "Prag podobnosti",
     "correct_duration": "Popravi trajanje (min, izbirno)",
     "correct_profile": "Popravi profil",
     "cost": "Stroški",
@@ -859,7 +859,7 @@
     "artifact_header_other": "{n} nepravilnosti, odkritih v tem ciklu",
     "artifact_pause_detail": "Moč je za ~{n}s padla skoraj na nič in se nato vrnila. Verjetno so bila odprta vrata ali je bil cikel zaustavljen.",
     "artifact_spike_detail": "Presegl normalni pas moči za ~{n} s.",
-    "auto_label_intro": "Dodelite profile neoznačenim ciklom, katerih ujemanje presega prag.",
+    "auto_label_intro": "Dodelite profile neoznačenim ciklom, katerih podobnost presega prag.",
     "cleanup_intro": "Vsi označeni cikli drug čez drugega. Obkljukajte odstopajoče, nato jim odstranite oznako (ostanejo v zgodovini, a ne oblikujejo več tega profila) ali jih izbrišite.",
     "clear_debug_hint": "Odstranite shranjene podatke za odpravljanje napak, da sprostite prostor.",
     "collecting_data": "Zbiranje podatkov. Še potrebnih ciklov pred začetkom natančnega prilagajanja: {need} ({current}/{min}).",
@@ -1288,8 +1288,8 @@
       "label": "Maks. moč zaščite pred gubami"
     },
     "auto_label_confidence": {
-      "doc": "Ocena ujemanja ob koncu cikla, pri kateri ali nad katero se program označi brez vprašanja. Zvišajte za večjo gotovost; znižajte, da se samodejno označi več ciklov. Držite nad Zaupanjem učenja.",
-      "label": "Zaupanje samodejnega označevanja"
+      "doc": "Podobnost ob koncu cikla, pri kateri ali nad katero se program označi brez vprašanja. Zvišajte za večjo gotovost; znižajte, da se samodejno označi več ciklov. Držite nad Podobnostjo za učenje.",
+      "label": "Podobnost za samodejno označevanje"
     },
     "auto_maintenance": {
       "doc": "Nočno čiščenje: označi starejše cikle, ki zdaj jasno ustrezajo programu, znova zgradi krivulje programov, osveži oznake anomalij in zdravje ciklov ter odstrani sledove za odpravljanje napak, če je Shrani sledove za odpravljanje napak izklopljeno. Cikli in njihovi zapisi moči se vedno ohranijo.",
@@ -1359,8 +1359,8 @@
       "label": "Min. trajanje (Prekinjeno)"
     },
     "learning_confidence": {
-      "doc": "Najnižja ocena ujemanja za označitev končanega cikla. Jasen zmagovalec se označi; tesen izid gre v čakalno vrsto za pregled v Ciklih. Pod to vrednostjo se nič ne označi in nič ne vpraša. Držite jo pod Zaupanjem samodejnega označevanja.",
-      "label": "Zaupanje učenja"
+      "doc": "Najnižja podobnost za označitev končanega cikla. Jasen zmagovalec se označi; tesen izid gre v čakalno vrsto za pregled v Ciklih. Pod to vrednostjo se nič ne označi in nič ne vpraša. Držite jo pod Podobnostjo za samodejno označevanje.",
+      "label": "Podobnost za učenje"
     },
     "linked_device": {
       "doc": "Neobvezno. Prikažite to napravo WashData pod drugo napravo (npr. pametnim vtičem) v Home Assistant kot »Povezano prek ...«.",
@@ -1503,7 +1503,7 @@
       "label": "Min. razmerje trajanja"
     },
     "profile_match_threshold": {
-      "doc": "Ocena ujemanja v živo, ki jo cikel potrebuje, preden ga Pametni zaključek ali zaključek zaščite pred gubami sme predčasno končati. Ne spremeni prikazanega programa. Zvišajte, če šibka ujemanja prezgodaj končajo cikle; znižajte, če jasna ujemanja čakajo zamudo izklopa.",
+      "doc": "Podobnost, ki jo ujemanje v živo potrebuje, preden Pametni zaključek ali zaključek zaščite pred gubami sme cikel predčasno končati. Ne spremeni prikazanega programa. Zvišajte, če šibka ujemanja prezgodaj končajo cikle; znižajte, če jasna ujemanja čakajo zamudo izklopa.",
       "label": "Prag ujemanja"
     },
     "progress_reset_delay": {
@@ -1756,7 +1756,7 @@
         "lower": "Zaključi tudi krajše ali manj energijsko zahtevne cikle"
       },
       "learning_confidence": {
-        "higher": "Uči se le iz zelo zanesljivih ujemanj – počasneje, a zanesljiveje",
+        "higher": "Uči se le iz tesnih ujemanj; počasneje, a zanesljiveje",
         "lower": "Uči se iz več ciklov; model je lahko manj natančen"
       },
       "min_off_gap": {
@@ -1776,7 +1776,7 @@
         "lower": "Hitrejše zaznavanje konca – primerno za naprave z jasnim vklopom/izklopom"
       },
       "profile_match_threshold": {
-        "higher": "Potrdi le visoko zanesljiva ujemanja; več ciklov ostane neoznačenih",
+        "higher": "Potrdi le tesnejša ujemanja; več ciklov ostane neoznačenih",
         "lower": "Ujema več ciklov; nekateri so lahko rahlo napačni"
       },
       "start_threshold_w": {
@@ -2240,7 +2240,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Noben program ne ustreza",
-    "below_floor": "Pod pragom \"Zaupanje učenja\"",
+    "below_floor": "Pod pragom \"Podobnost za učenje\"",
     "ambiguous": "Označeno kot dvoumno",
     "margin": "Preblizu drugemu najboljšemu programu",
     "unknown_profile": "Program ne obstaja več",

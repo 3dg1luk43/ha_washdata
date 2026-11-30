@@ -110,7 +110,7 @@
     "apply_trim": "Apply Trim",
     "auto_detect_split": "Auto-detect",
     "auto_label_cycles": "Auto-label cycles",
-    "auto_label_cycles_tip": "Name unlabelled cycles whose match confidence clears the threshold.",
+    "auto_label_cycles_tip": "Name unlabelled cycles whose similarity clears the threshold.",
     "back": "Back",
     "browse_community_setups": "Browse community setups",
     "cancel": "Cancel",
@@ -295,8 +295,8 @@
     "confidence": {
       "auto": "Must be at or above Match Threshold ({match})",
       "learning": "Must be at or above Match Threshold ({match})",
-      "match_for_auto": "Must be at or below Auto-Label Confidence ({alc})",
-      "match_for_learning": "Must be at or below Learning Confidence ({lc})"
+      "match_for_auto": "Must be at or below Auto-Label Similarity ({alc})",
+      "match_for_learning": "Must be at or below Learning Similarity ({lc})"
     },
     "duration_ratio": {
       "max": "Must be greater than Min Duration Ratio ({min})",
@@ -444,7 +444,7 @@
     "cohesion_low": "⚠ low cohesion {pct}%",
     "compare_profiles": "Compare with profiles",
     "confidence": "Confidence",
-    "confidence_threshold": "Confidence threshold",
+    "confidence_threshold": "Similarity threshold",
     "conflict_import_copy": "Import as copy",
     "conflict_keep_mine": "Keep mine",
     "conflict_overwrite": "Overwrite",
@@ -854,7 +854,7 @@
     "artifact_header_other": "{n} anomalies detected during this cycle",
     "artifact_pause_detail": "Power dropped to near zero for ~{n}s, then resumed. The door was probably opened or the cycle paused.",
     "artifact_spike_detail": "Drew above the usual power band for ~{n}s.",
-    "auto_label_intro": "Assign profiles to unlabelled cycles whose match confidence clears the threshold.",
+    "auto_label_intro": "Assign profiles to unlabelled cycles whose similarity clears the threshold.",
     "cleanup_intro": "All labelled cycles overlaid. Tick outliers, then unlabel them (kept in history, no longer shaping this profile) or delete them.",
     "clear_debug_hint": "Remove stored debug data to free space.",
     "collecting_data": "Collecting data. Cycles still needed before fine-tuning can start: {need} ({current}/{min}).",
@@ -1278,8 +1278,8 @@
       "label": "Max Anti-Wrinkle Power"
     },
     "auto_label_confidence": {
-      "doc": "Match score at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Confidence.",
-      "label": "Auto-Label Confidence"
+      "doc": "Similarity at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Similarity.",
+      "label": "Auto-Label Similarity"
     },
     "auto_maintenance": {
       "doc": "Nightly cleanup: label old cycles that now clearly match a program, rebuild program curves, refresh anomaly marks and cycle health, and remove debug traces if Save Debug Traces is off. Cycles and their power traces are always kept.",
@@ -1365,8 +1365,8 @@
       "label": "Interrupted Min"
     },
     "learning_confidence": {
-      "doc": "Lowest match score for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Confidence.",
-      "label": "Learning Confidence"
+      "doc": "Lowest similarity for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Similarity.",
+      "label": "Learning Similarity"
     },
     "linked_device": {
       "doc": "Optional. Show this WashData device under another device (e.g. the smart plug) in Home Assistant, as \"Connected via ...\".",
@@ -1557,7 +1557,7 @@
       "label": "Min Duration Ratio"
     },
     "profile_match_threshold": {
-      "doc": "Live match score a cycle needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.",
+      "doc": "Similarity a live match needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.",
       "label": "Match Threshold"
     },
     "progress_reset_delay": {
@@ -1750,7 +1750,7 @@
         "lower": "Closes shorter or lower-energy cycles too"
       },
       "learning_confidence": {
-        "higher": "Learns only from very confident matches – slower but more reliable",
+        "higher": "Learns only from close matches; slower but more reliable",
         "lower": "Learns from more cycles; model may be noisier"
       },
       "min_off_gap": {
@@ -1770,7 +1770,7 @@
         "lower": "Faster end detection – works well for clean on/off appliances"
       },
       "profile_match_threshold": {
-        "higher": "Commits only high-confidence matches; more cycles stay unlabelled",
+        "higher": "Commits only closer matches; more cycles stay unlabelled",
         "lower": "Matches more cycles; some may be slightly wrong"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "No program fit",
-    "below_floor": "Below the learning confidence",
+    "below_floor": "Below the Learning Similarity",
     "ambiguous": "Flagged ambiguous",
     "margin": "Too close to the runner-up",
     "unknown_profile": "Program no longer exists",

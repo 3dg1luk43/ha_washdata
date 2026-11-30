@@ -167,8 +167,8 @@
           "description": "Vaskemaskinenheden."
         },
         "confidence_threshold": {
-          "name": "Tillidsgrænse",
-          "description": "Mindste matchkonfidens (0,50-0,95) for at anvende etiketter. Lad feltet stå tomt for at bruge enhedens indstilling \"Auto-mærkning konfidens\"."
+          "name": "Lighedstærskel",
+          "description": "Mindste lighed (0,50-0,95) for at anvende etiketter. Lad feltet stå tomt for at bruge enhedens indstilling \"Lighed for auto-mærkning\"."
         }
       }
     },

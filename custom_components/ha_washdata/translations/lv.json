@@ -167,8 +167,8 @@
           "description": "Veļas mašīnas ierīce."
         },
         "confidence_threshold": {
-          "name": "Pārliecības slieksnis",
-          "description": "Minimālā atbilstības ticamība (0,50-0,95), lai lietotu etiķetes. Atstājiet tukšu, lai izmantotu ierīces iestatījumu Automātiskās marķēšanas pārliecība."
+          "name": "Līdzības slieksnis",
+          "description": "Minimālā līdzība (0,50-0,95), lai lietotu etiķetes. Atstājiet tukšu, lai izmantotu ierīces iestatījumu Automātiskās marķēšanas līdzība."
         }
       }
     },

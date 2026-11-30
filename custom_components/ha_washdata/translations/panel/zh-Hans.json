@@ -110,7 +110,7 @@
         "apply_trim": "应用裁剪",
         "auto_detect_split": "自动检测",
         "auto_label_cycles": "自动标记周期",
-        "auto_label_cycles_tip": "为匹配置信度达到阈值的未标记周期命名。",
+        "auto_label_cycles_tip": "为相似度达到阈值的未标记周期命名。",
         "cancel": "取消",
         "clear_debug": "清除调试数据",
         "clear_splits": "清除",
@@ -283,8 +283,8 @@
         "confidence": {
             "auto": "必须不低于匹配阈值 ({match})",
             "learning": "必须不低于匹配阈值 ({match})",
-            "match_for_auto": "必须不超过自动标记置信度 ({alc})",
-            "match_for_learning": "必须不超过学习置信度 ({lc})"
+            "match_for_auto": "必须不超过自动标记相似度 ({alc})",
+            "match_for_learning": "必须不超过学习相似度 ({lc})"
         },
         "duration_ratio": {
             "max": "必须大于最小时长比例 ({min})",
@@ -427,7 +427,7 @@
         "cohesion_low": "⚠ 低凝聚力 {pct}%",
         "compare_profiles": "与配置文件比较",
         "confidence": "置信度",
-        "confidence_threshold": "置信度阈值",
+        "confidence_threshold": "相似度阈值",
         "correct_duration": "修正时长（分钟，可选）",
         "correct_profile": "修正配置文件",
         "cost": "费用",
@@ -829,7 +829,7 @@
         "artifact_header_other": "此周期中检测到 {n} 个异常",
         "artifact_pause_detail": "功率降至接近零约 {n} 秒后恢复。可能是开了门或周期被暂停。",
         "artifact_spike_detail": "超出通常功率范围约 {n} 秒。",
-        "auto_label_intro": "为置信度达到阈值的未标记周期分配配置文件。",
+        "auto_label_intro": "为相似度达到阈值的未标记周期分配配置文件。",
         "cleanup_intro": "叠加显示所有已标记的周期。勾选离群值，然后取消其标记（保留在历史中，不再用于构建此配置文件）或将其删除。",
         "clear_debug_hint": "删除存储的调试数据以释放空间。",
         "collecting_data": "正在收集数据。开始微调前还需要的周期数：{need}（{current}/{min}）。",
@@ -1245,8 +1245,8 @@
             "label": "最大防皱功率"
         },
         "auto_label_confidence": {
-            "doc": "周期结束时匹配分数达到或高于此值，将不经询问直接标记程序。提高可要求更高的确定性；降低可自动标记更多周期。请保持高于学习置信度。",
-            "label": "自动标记置信度"
+            "doc": "周期结束时相似度达到或高于此值，将不经询问直接标记程序。提高可要求更高的确定性；降低可自动标记更多周期。请保持高于学习相似度。",
+            "label": "自动标记相似度"
         },
         "auto_maintenance": {
             "doc": "夜间清理：为现已明确匹配某个程序的旧周期添加标记，重建程序曲线，刷新异常标注和周期健康，并在「保存调试追踪」关闭时删除调试追踪。周期及其功率记录始终保留。",
@@ -1312,8 +1312,8 @@
             "label": "最短时长（已中断）"
         },
         "learning_confidence": {
-            "doc": "为已完成周期打标签所需的最低匹配分数。明确的胜出者会被标记；难分高下时进入“周期”中的审查队列。低于此值时既不标记也不询问。请保持低于自动标记置信度。",
-            "label": "学习置信度"
+            "doc": "为已完成周期打标签所需的最低相似度。明确的胜出者会被标记；难分高下时进入“周期”中的审查队列。低于此值时既不标记也不询问。请保持低于自动标记相似度。",
+            "label": "学习相似度"
         },
         "linked_device": {
             "doc": "可选。在 Home Assistant 中将此 WashData 设备显示在另一个设备（例如智能插座）下，显示为“通过...连接”。",
@@ -1456,7 +1456,7 @@
             "label": "最小时长比例"
         },
         "profile_match_threshold": {
-            "doc": "智能终止或防皱收尾提前结束周期所需的实时匹配分数。不会改变显示的程序。如果弱匹配导致周期过早结束，请调高；如果明确的匹配仍要等待关闭延迟，请调低。",
+            "doc": "智能终止或防皱收尾提前结束周期之前，实时匹配所需的相似度。不会改变显示的程序。如果弱匹配导致周期过早结束，请调高；如果明确的匹配仍要等待关闭延迟，请调低。",
             "label": "匹配阈值"
         },
         "progress_reset_delay": {
@@ -1916,7 +1916,7 @@
                 "lower": "也关闭较短或低能耗的循环"
             },
             "learning_confidence": {
-                "higher": "仅从高置信度匹配中学习––较慢但更可靠",
+                "higher": "仅从接近的匹配中学习，较慢但更可靠",
                 "lower": "从更多循环中学习，模型可能更嘈杂"
             },
             "min_off_gap": {
@@ -1936,7 +1936,7 @@
                 "lower": "更快检测结束––适合干净的开关设备"
             },
             "profile_match_threshold": {
-                "higher": "仅提交高置信度匹配，更多循环保持未标记",
+                "higher": "仅提交更接近的匹配，更多循环保持未标记",
                 "lower": "匹配更多循环，部分可能略有偏差"
             },
             "start_threshold_w": {
@@ -2180,7 +2180,7 @@
     },
     "pg_label_reason": {
         "no_winner": "没有合适的程序",
-        "below_floor": "低于学习置信度",
+        "below_floor": "低于学习相似度",
         "ambiguous": "被判定为不明确",
         "margin": "与第二名过于接近",
         "unknown_profile": "程序已不存在",

@@ -270,7 +270,7 @@ const _SETTINGS_SECTIONS = [
   { id: 'matching', label: 'Matching', intro: 'How finished cycles are matched to learned profiles and labelled.', notDeviceTypes: ['other'], groups: [
     { sub: 'Match Scoring', fields: [
       { key: 'profile_match_threshold', label: 'Match Threshold', type: 'number', step: 0.01, min: 0, max: 1, def: 0.4,
-        doc: 'Live match score a cycle needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.' },
+        doc: 'Similarity a live match needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.' },
       { key: 'profile_match_interval', label: 'Match Interval', internal: true, unit: 's', type: 'number', min: 0,
         doc: 'How often to match a running cycle against profiles. Default 300 s (5 min).' },
     ] },
@@ -286,10 +286,10 @@ const _SETTINGS_SECTIONS = [
         doc: 'Which kinds of cycles shape each program\'s curve and matching. Unticking a kind deletes nothing; useful if you do not trust imported data. Statistics always count only this machine\'s cycles. Unticking all is ignored.' },
     ] },
     { sub: 'Auto-Labeling', fields: [
-      { key: 'auto_label_confidence', label: 'Auto-Label Confidence', type: 'number', step: 0.01, min: 0, max: 1, def: 0.9,
-        doc: 'Match score at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Confidence.' },
-      { key: 'learning_confidence', label: 'Learning Confidence', internal: true, type: 'number', step: 0.01, min: 0, max: 1, def: 0.6,
-        doc: 'Lowest match score for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Confidence.' },
+      { key: 'auto_label_confidence', label: 'Auto-Label Similarity', type: 'number', step: 0.01, min: 0, max: 1, def: 0.9,
+        doc: 'Similarity at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Similarity.' },
+      { key: 'learning_confidence', label: 'Learning Similarity', internal: true, type: 'number', step: 0.01, min: 0, max: 1, def: 0.6,
+        doc: 'Lowest similarity for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Similarity.' },
     ] },
   ] },
   { id: 'timing', label: 'Timing & Watchdog', intro: 'Background cadence, the offline watchdog and housekeeping.', groups: [
@@ -632,7 +632,7 @@ const _SETTING_CONFLICTS = [
     check: v => v.learning_confidence != null && v.profile_match_threshold != null && v.learning_confidence < v.profile_match_threshold,
     fieldErrors: v => ({
       learning_confidence:    { msgKey: 'conflict.confidence.learning',  msgVars: {match: v.profile_match_threshold}, msgFb: `Must be at or above Match Threshold (${v.profile_match_threshold})`, fixVal: +(v.profile_match_threshold).toFixed(2) },
-      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_learning', msgVars: {lc: v.learning_confidence}, msgFb: `Must be at or below Learning Confidence (${v.learning_confidence})`, fixVal: +(v.learning_confidence).toFixed(2) },
+      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_learning', msgVars: {lc: v.learning_confidence}, msgFb: `Must be at or below Learning Similarity (${v.learning_confidence})`, fixVal: +(v.learning_confidence).toFixed(2) },
     }),
   },
   {
@@ -640,7 +640,7 @@ const _SETTING_CONFLICTS = [
     keys: ['profile_match_threshold', 'auto_label_confidence'],
     check: v => v.profile_match_threshold != null && v.auto_label_confidence != null && v.profile_match_threshold > v.auto_label_confidence,
     fieldErrors: v => ({
-      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_auto', msgVars: {alc: v.auto_label_confidence}, msgFb: `Must be at or below Auto-Label Confidence (${v.auto_label_confidence})`, fixVal: +(v.auto_label_confidence).toFixed(2) },
+      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_auto', msgVars: {alc: v.auto_label_confidence}, msgFb: `Must be at or below Auto-Label Similarity (${v.auto_label_confidence})`, fixVal: +(v.auto_label_confidence).toFixed(2) },
       auto_label_confidence:   { msgKey: 'conflict.confidence.auto',           msgVars: {match: v.profile_match_threshold}, msgFb: `Must be at or above Match Threshold (${v.profile_match_threshold})`, fixVal: +(v.profile_match_threshold).toFixed(2) },
     }),
   },
@@ -6211,7 +6211,7 @@ class HaWashdataPanel extends HTMLElement {
     const title = this._t('lbl.cycles_title', {n: `${realCycles.length}${impNote}${shown}`}, `Cycles (${realCycles.length}${impNote}${shown})`);
 
     const toolbar = canEdit ? `<div class="wd-card-actions" style="margin:0 0 4px;justify-content:flex-end">
-      <button class="wd-btn wd-btn-secondary wd-btn-sm" data-action="cyc-auto-open" title="${_esc(this._t('btn.auto_label_cycles_tip', {}, 'Name unlabelled cycles whose match confidence clears the threshold.'))}">${this._t('btn.auto_label_cycles', {}, 'Auto-label cycles')}</button>
+      <button class="wd-btn wd-btn-secondary wd-btn-sm" data-action="cyc-auto-open" title="${_esc(this._t('btn.auto_label_cycles_tip', {}, 'Name unlabelled cycles whose similarity clears the threshold.'))}">${this._t('btn.auto_label_cycles', {}, 'Auto-label cycles')}</button>
       <button class="wd-btn ${selMode ? 'wd-btn-primary' : 'wd-btn-secondary'} wd-btn-sm" data-action="cyc-select-toggle">${selMode ? this._t('btn.done', {}, 'Done') : this._t('btn.select', {}, 'Select')}</button>
     </div>` : '';
 
@@ -8800,7 +8800,7 @@ class HaWashdataPanel extends HTMLElement {
     }
     const reasons = {
       no_winner: this._tText('pg_label_reason.no_winner', {}, 'No program fit'),
-      below_floor: this._tText('pg_label_reason.below_floor', {}, 'Below the learning confidence'),
+      below_floor: this._tText('pg_label_reason.below_floor', {}, 'Below the Learning Similarity'),
       ambiguous: this._tText('pg_label_reason.ambiguous', {}, 'Flagged ambiguous'),
       margin: this._tText('pg_label_reason.margin', {}, 'Too close to the runner-up'),
       unknown_profile: this._tText('pg_label_reason.unknown_profile', {}, 'Program no longer exists'),
@@ -11711,8 +11711,8 @@ class HaWashdataPanel extends HTMLElement {
         <button class="wd-btn wd-btn-primary" data-maction="correct-fb-ok">${this._t('btn.submit_correction', {}, 'Submit Correction')}</button></div>`;
     } else if (m.type === 'auto-label') {
       body = `<h2>${this._t('modal.auto_label', {}, 'Auto-Label Cycles')}</h2>
-        <p class="wd-info" style="margin-bottom:12px">${this._t('msg.auto_label_intro', {}, 'Assign profiles to unlabelled cycles whose match confidence clears the threshold.')}</p>
-        <div class="wd-field"><label>${this._t('lbl.confidence_threshold', {}, 'Confidence threshold')}</label><input type="number" id="wd-al-thr" value="${_esc(String(m.threshold != null ? m.threshold : 0.9))}" min="0.5" max="0.95" step="0.01"></div>
+        <p class="wd-info" style="margin-bottom:12px">${this._t('msg.auto_label_intro', {}, 'Assign profiles to unlabelled cycles whose similarity clears the threshold.')}</p>
+        <div class="wd-field"><label>${this._t('lbl.confidence_threshold', {}, 'Similarity threshold')}</label><input type="number" id="wd-al-thr" value="${_esc(String(m.threshold != null ? m.threshold : 0.9))}" min="0.5" max="0.95" step="0.01"></div>
         <div class="wd-modal-actions"><button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.cancel', {}, 'Cancel')}</button>
         <button class="wd-btn wd-btn-primary" data-maction="auto-run">${this._t('btn.run_auto_label', {}, 'Run Auto-Label')}</button></div>`;
     } else if (m.type === 'merge-cycles') {

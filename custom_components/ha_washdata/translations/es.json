@@ -167,8 +167,8 @@
           "description": "El dispositivo WashData."
         },
         "confidence_threshold": {
-          "name": "Umbral de confianza",
-          "description": "Confianza mínima de coincidencia (0,50-0,95) para aplicar etiquetas. Déjelo vacío para usar el ajuste Confianza de etiquetado automático del dispositivo."
+          "name": "Umbral de similitud",
+          "description": "Similitud mínima (0,50-0,95) para aplicar etiquetas. Déjelo vacío para usar el ajuste Similitud de etiquetado automático del dispositivo."
         }
       }
     },

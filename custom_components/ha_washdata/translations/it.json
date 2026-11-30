@@ -167,8 +167,8 @@
           "description": "Il dispositivo WashData."
         },
         "confidence_threshold": {
-          "name": "Soglia di confidenza",
-          "description": "Confidenza di corrispondenza minima (0,50-0,95) per applicare le etichette. Lascia vuoto per usare l'impostazione Confidenza etichettatura automatica del dispositivo."
+          "name": "Soglia di somiglianza",
+          "description": "Somiglianza minima (0,50-0,95) per applicare le etichette. Lascia vuoto per usare l'impostazione Somiglianza per l'etichettatura automatica del dispositivo."
         }
       }
     },

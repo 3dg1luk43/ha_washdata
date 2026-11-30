@@ -119,7 +119,7 @@
     "apply_trim": "Použít oříznutí",
     "auto_detect_split": "Automatická detekce",
     "auto_label_cycles": "Cykly automatického označování",
-    "auto_label_cycles_tip": "Pojmenovat neoznačené cykly, jejichž spolehlivost shody překračuje práh.",
+    "auto_label_cycles_tip": "Pojmenovat neoznačené cykly, jejichž podobnost překračuje práh.",
     "cancel": "Zrušit",
     "clear_debug": "Vymazat data ladění",
     "clear_splits": "Smazat body",
@@ -295,8 +295,8 @@
     "confidence": {
       "auto": "Musí být na nebo nad Prahem shody ({match})",
       "learning": "Musí být na nebo nad Prahem shody ({match})",
-      "match_for_auto": "Musí být na nebo pod Důvěrou auto-označení ({alc})",
-      "match_for_learning": "Musí být na nebo pod Důvěrou učení ({lc})"
+      "match_for_auto": "Nesmí překročit Podobnost pro auto-označení ({alc})",
+      "match_for_learning": "Nesmí překročit Podobnost pro učení ({lc})"
     },
     "duration_ratio": {
       "max": "Musí být větší než Min. poměr délky ({min})",
@@ -439,7 +439,7 @@
     "cohesion_low": "⚠ nízká soudržnost {pct} %",
     "compare_profiles": "Porovnejte s profily",
     "confidence": "Spolehlivost",
-    "confidence_threshold": "Práh důvěry",
+    "confidence_threshold": "Práh podobnosti",
     "correct_duration": "Správné trvání (min, volitelné)",
     "correct_profile": "Správný profil",
     "cost": "Náklady",
@@ -859,7 +859,7 @@
     "artifact_header_other": "Během tohoto cyklu bylo zjištěno {n} anomálií",
     "artifact_pause_detail": "Výkon klesl téměř na nulu na ~{n}s a pak se obnovil. Nejspíš byla otevřena dvířka nebo byl cyklus pozastaven.",
     "artifact_spike_detail": "Překročil obvyklé pásmo výkonu po dobu ~{n} s.",
-    "auto_label_intro": "Přiřaďte profily neoznačeným cyklům, jejichž spolehlivost shody překročí prahovou hodnotu.",
+    "auto_label_intro": "Přiřaďte profily neoznačeným cyklům, jejichž podobnost překročí prahovou hodnotu.",
     "cleanup_intro": "Všechny označené cykly přes sebe. Zaškrtněte odlehlé a pak jim odeberte štítek (zůstanou v historii, ale přestanou tvořit tento profil) nebo je smažte.",
     "clear_debug_hint": "Odstraňte uložená ladicí data, abyste uvolnili místo.",
     "collecting_data": "Shromažďování dat. Zbývající cykly do zahájení doladění: {need} ({current}/{min}).",
@@ -1288,8 +1288,8 @@
       "label": "Max. výkon ochrany před zmačkáním"
     },
     "auto_label_confidence": {
-      "doc": "Skóre shody na konci cyklu, od kterého se program označí bez dotazu. Zvyšte pro větší jistotu; snižte, aby se automaticky označovalo více cyklů. Držte nad Důvěrou učení.",
-      "label": "Důvěra auto-označení"
+      "doc": "Podobnost na konci cyklu, od které se program označí bez dotazu. Zvyšte pro větší jistotu; snižte, aby se automaticky označovalo více cyklů. Držte nad Podobností pro učení.",
+      "label": "Podobnost pro auto-označení"
     },
     "auto_maintenance": {
       "doc": "Noční úklid: označí starší cykly, které nyní jasně odpovídají programu, přepočítá křivky programů, obnoví značky anomálií a zdraví cyklů a odstraní ladicí stopy, pokud je vypnuto Uložit ladící stopy. Cykly a jejich záznamy výkonu se vždy zachovají.",
@@ -1355,8 +1355,8 @@
       "label": "Min. délka (Přerušeno)"
     },
     "learning_confidence": {
-      "doc": "Nejnižší skóre shody pro označení dokončeného cyklu. Jasný vítěz se označí; těsný výsledek jde do fronty kontroly v Cyklech. Pod touto hodnotou se nic neoznačí ani se neptá. Držte ji pod Důvěrou auto-označení.",
-      "label": "Důvěra učení"
+      "doc": "Nejnižší podobnost pro označení dokončeného cyklu. Jasný vítěz se označí; těsný výsledek jde do fronty kontroly v Cyklech. Pod touto hodnotou se nic neoznačí ani se neptá. Držte ji pod Podobností pro auto-označení.",
+      "label": "Podobnost pro učení"
     },
     "linked_device": {
       "doc": "Volitelné. Zobrazit toto zařízení WashData pod jiným zařízením (např. chytrou zásuvkou) v Home Assistant jako „Připojeno přes ...“.",
@@ -1499,7 +1499,7 @@
       "label": "Min. poměr délky"
     },
     "profile_match_threshold": {
-      "doc": "Živé skóre shody, které cyklus potřebuje, než jej Chytré ukončení nebo dokončení ochrany před zmačkáním smí ukončit dříve. Nemění zobrazený program. Zvyšte, pokud slabé shody ukončují cykly předčasně; snižte, pokud jasné shody čekají celé zpoždění vypnutí.",
+      "doc": "Podobnost, kterou živá shoda potřebuje, než Chytré ukončení nebo dokončení ochrany před zmačkáním smí cyklus ukončit dříve. Nemění zobrazený program. Zvyšte, pokud slabé shody ukončují cykly předčasně; snižte, pokud jasné shody čekají celé zpoždění vypnutí.",
       "label": "Práh shody"
     },
     "progress_reset_delay": {
@@ -1756,7 +1756,7 @@
         "lower": "Uzavírá i kratší nebo méně energetické cykly"
       },
       "learning_confidence": {
-        "higher": "Učí se pouze z velmi jistých shod – pomalejší, ale spolehlivější",
+        "higher": "Učí se pouze z blízkých shod; pomalejší, ale spolehlivější",
         "lower": "Učí se z více cyklů; model může být méně přesný"
       },
       "min_off_gap": {
@@ -1776,7 +1776,7 @@
         "lower": "Rychlejší detekce konce – vhodné pro spotřebiče s čistým zapínáním/vypínáním"
       },
       "profile_match_threshold": {
-        "higher": "Potvrzuje pouze vysoce jisté shody; více cyklů zůstane neoznačených",
+        "higher": "Potvrzuje pouze bližší shody; více cyklů zůstane neoznačených",
         "lower": "Páruje více cyklů; některé mohou být mírně nesprávné"
       },
       "start_threshold_w": {
@@ -2240,7 +2240,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Žádný program neodpovídá",
-    "below_floor": "Pod prahem \"Důvěra učení\"",
+    "below_floor": "Pod prahem \"Podobnost pro učení\"",
     "ambiguous": "Označeno jako nejednoznačné",
     "margin": "Příliš blízko druhému nejlepšímu programu",
     "unknown_profile": "Program již neexistuje",

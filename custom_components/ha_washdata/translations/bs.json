@@ -167,8 +167,8 @@
           "description": "Uređaj za pranje veša."
         },
         "confidence_threshold": {
-          "name": "Prag povjerenja",
-          "description": "Minimalna pouzdanost podudaranja (0,50-0,95) za primjenu oznaka. Ostavite prazno da se koristi postavka uređaja „Pouzdanost automatskog označavanja“."
+          "name": "Prag sličnosti",
+          "description": "Minimalna sličnost (0,50-0,95) za primjenu oznaka. Ostavite prazno da se koristi postavka uređaja „Sličnost za automatsko označavanje“."
         }
       }
     },

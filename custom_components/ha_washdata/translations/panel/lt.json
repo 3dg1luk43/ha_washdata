@@ -119,7 +119,7 @@
     "apply_trim": "Taikyti apkarpymą",
     "auto_detect_split": "Automatinis aptikimas",
     "auto_label_cycles": "Automatinio ženklinimo ciklai",
-    "auto_label_cycles_tip": "Priskirti programą nepažymėtiems ciklams, kurių atitikties patikimumas viršija slenkstį.",
+    "auto_label_cycles_tip": "Priskirti programą nepažymėtiems ciklams, kurių panašumas viršija slenkstį.",
     "cancel": "Atšaukti",
     "clear_debug": "Išvalyti derinimo duomenis",
     "clear_splits": "Išvalyti",
@@ -303,8 +303,8 @@
     "confidence": {
       "auto": "Turi būti lygus arba aukščiau atitikimo slenksčio ({match})",
       "learning": "Turi būti lygus arba aukščiau atitikimo slenksčio ({match})",
-      "match_for_auto": "Turi būti lygus arba žemiau automatinio žymėjimo pasitikėjimo ({alc})",
-      "match_for_learning": "Turi būti lygus arba žemiau mokymosi pasitikėjimo ({lc})"
+      "match_for_auto": "Negali viršyti Automatinio žymėjimo panašumo ({alc})",
+      "match_for_learning": "Negali viršyti Mokymosi panašumo ({lc})"
     },
     "duration_ratio": {
       "max": "Turi būti daugiau nei minimalaus trukmės santykio ({min})",
@@ -440,7 +440,7 @@
     "cohesion_low": "⚠ maža sanglauda {pct}%",
     "compare_profiles": "Palyginkite su profiliais",
     "confidence": "Pasitikėjimas",
-    "confidence_threshold": "Pasitikėjimo slenkstis",
+    "confidence_threshold": "Panašumo slenkstis",
     "correct_duration": "Tinkama trukmė (min., neprivaloma)",
     "correct_profile": "Teisingas profilis",
     "cost": "Kaina",
@@ -859,7 +859,7 @@
     "artifact_header_other": "Per šį ciklą aptikta {n} anomalijų",
     "artifact_pause_detail": "Galia maždaug {n}s krito beveik iki nulio, tada atsinaujino. Greičiausiai buvo atidarytos durys arba ciklas pristabdytas.",
     "artifact_spike_detail": "Viršijo įprastą galios juostą maždaug {n}s.",
-    "auto_label_intro": "Priskirkite profilius nepažymėtiems ciklams, kurių atitikties patikimumas pašalina slenkstį.",
+    "auto_label_intro": "Priskirkite profilius nepažymėtiems ciklams, kurių panašumas viršija slenkstį.",
     "cleanup_intro": "Visi pažymėti ciklai rodomi vienas ant kito. Pasirinkite nuokrypius ir panaikinkite jų žymėjimą (liks istorijoje, bet nebeformuos šio profilio) arba ištrinkite juos.",
     "clear_debug_hint": "Pašalinkite saugomus derinimo duomenis, kad atlaisvintumėte vietos.",
     "collecting_data": "Renkami duomenys. Dar reikia ciklų, kad galėtų prasidėti tikslus derinimas: {need} ({current}/{min}).",
@@ -1288,8 +1288,8 @@
       "label": "Maks. apsaugos nuo raukšlių galia"
     },
     "auto_label_confidence": {
-      "doc": "Atitikties balas ciklo pabaigoje, nuo kurio programa pažymima neklausiant. Padidinkite, jei norite daugiau tikrumo; sumažinkite, kad daugiau ciklų būtų pažymima automatiškai. Laikykite jį virš Mokymosi pasitikėjimo.",
-      "label": "Automatinio žymėjimo pasitikėjimas"
+      "doc": "Panašumas ciklo pabaigoje, nuo kurio programa pažymima neklausiant. Padidinkite, jei norite daugiau tikrumo; sumažinkite, kad daugiau ciklų būtų pažymima automatiškai. Laikykite jį virš Mokymosi panašumo.",
+      "label": "Automatinio žymėjimo panašumas"
     },
     "auto_maintenance": {
       "doc": "Naktinis valymas: pažymi senus ciklus, kurie dabar aiškiai atitinka programą, iš naujo sudaro programų kreives, atnaujina anomalijų žymes ir ciklų sveikatą, o išjungus \"Įrašyti derinimo pėdsakus\" pašalina derinimo pėdsakus. Ciklai ir jų galios įrašai visada išsaugomi.",
@@ -1359,8 +1359,8 @@
       "label": "Min. trukmė (Pertraukė)"
     },
     "learning_confidence": {
-      "doc": "Mažiausias atitikties balas baigtam ciklui pažymėti. Aiškus nugalėtojas pažymimas; jei rezultatai artimi, ciklas patenka į peržiūros eilę skiltyje Ciklai. Žemiau šios reikšmės niekas nežymima ir neklausiama. Laikykite ją mažesnę už Automatinio žymėjimo pasitikėjimą.",
-      "label": "Mokymosi pasitikėjimas"
+      "doc": "Mažiausias panašumas baigtam ciklui pažymėti. Aiškus nugalėtojas pažymimas; jei rezultatai artimi, ciklas patenka į peržiūros eilę skiltyje Ciklai. Žemiau šios reikšmės niekas nežymima ir neklausiama. Laikykite jį mažesnį už Automatinio žymėjimo panašumą.",
+      "label": "Mokymosi panašumas"
     },
     "linked_device": {
       "doc": "Nebūtina. Rodyti šį WashData įrenginį po kitu įrenginiu (pvz., išmaniuoju kištuku) Home Assistant, kaip „Prisijungta per ...“.",
@@ -1503,7 +1503,7 @@
       "label": "Min. trukmės santykis"
     },
     "profile_match_threshold": {
-      "doc": "Tiesioginės atitikties balas, kurio ciklui reikia, kad išmanusis užbaigimas ar apsaugos nuo raukšlių užbaigimas galėtų jį užbaigti anksčiau. Rodomos programos jis nekeičia. Padidinkite, jei silpnos atitiktys per anksti užbaigia ciklus; sumažinkite, jei aiškios atitiktys laukia išjungimo delsimo.",
+      "doc": "Panašumas, kurio reikia tiesioginei atitikčiai, kad išmanusis užbaigimas ar apsaugos nuo raukšlių užbaigimas galėtų ciklą užbaigti anksčiau. Rodomos programos jis nekeičia. Padidinkite, jei silpnos atitiktys per anksti užbaigia ciklus; sumažinkite, jei aiškios atitiktys laukia išjungimo delsimo.",
       "label": "Atitikimo slenkstis"
     },
     "progress_reset_delay": {
@@ -1957,7 +1957,7 @@
         "lower": "Uždaro ir trumpesnius arba mažiau energijos naudojančius ciklus"
       },
       "learning_confidence": {
-        "higher": "Mokosi tik iš labai tikrų atitikimų – lėčiau, bet patikimiau",
+        "higher": "Mokosi tik iš artimų atitikčių; lėčiau, bet patikimiau",
         "lower": "Mokosi iš daugiau ciklų; modelis gali būti triukšmingesnis"
       },
       "min_off_gap": {
@@ -1977,7 +1977,7 @@
         "lower": "Greitesnis pabaigos aptikimas – tinka aiškiems įjungimo/išjungimo prietaisams"
       },
       "profile_match_threshold": {
-        "higher": "Patvirtina tik aukšto pasitikėjimo atitikimus; daugiau ciklų lieka nepažymėtų",
+        "higher": "Patvirtina tik artimesnes atitiktis; daugiau ciklų lieka nepažymėtų",
         "lower": "Atitinka daugiau ciklų; kai kurie gali būti šiek tiek neteisingi"
       },
       "start_threshold_w": {
@@ -2240,7 +2240,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Netiko jokia programa",
-    "below_floor": "Žemiau mokymosi pasitikėjimo",
+    "below_floor": "Žemiau Mokymosi panašumo",
     "ambiguous": "Pažymėta kaip neaiški",
     "margin": "Per arti antrosios vietos",
     "unknown_profile": "Programa nebeegzistuoja",

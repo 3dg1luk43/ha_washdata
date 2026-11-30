@@ -69,7 +69,7 @@
     "apply_trim": "Appliquer le rognage",
     "auto_detect_split": "Détection automatique",
     "auto_label_cycles": "Cycles d'étiquetage automatique",
-    "auto_label_cycles_tip": "Nommer les cycles sans étiquette dont la confiance de correspondance dépasse le seuil.",
+    "auto_label_cycles_tip": "Nommer les cycles sans étiquette dont la ressemblance dépasse le seuil.",
     "cancel": "Annuler",
     "clear_debug": "Effacer les données de débogage",
     "clear_splits": "Effacer",
@@ -245,8 +245,8 @@
     "confidence": {
       "auto": "Doit être supérieur ou égal au Seuil de correspondance ({match})",
       "learning": "Doit être supérieur ou égal au Seuil de correspondance ({match})",
-      "match_for_auto": "Doit être inférieur ou égal à la Confiance d'étiquetage automatique ({alc})",
-      "match_for_learning": "Doit être inférieur ou égal à la Confiance d'apprentissage ({lc})"
+      "match_for_auto": "Doit être inférieur ou égal à « Ressemblance pour l'étiquetage automatique » ({alc})",
+      "match_for_learning": "Doit être inférieur ou égal à « Ressemblance pour l'apprentissage » ({lc})"
     },
     "duration_ratio": {
       "max": "Doit être supérieur au Ratio de durée min ({min})",
@@ -381,7 +381,7 @@
     "cohesion_low": "⚠ cohésion faible {pct}%",
     "compare_profiles": "Comparez avec les profils",
     "confidence": "Confiance",
-    "confidence_threshold": "Seuil de confiance",
+    "confidence_threshold": "Seuil de ressemblance",
     "correct_duration": "Durée correcte (min, facultatif)",
     "correct_profile": "Profil correct",
     "cost": "Coût",
@@ -799,7 +799,7 @@
     "artifact_header_other": "{n} anomalies détectées au cours de ce cycle",
     "artifact_pause_detail": "La puissance est tombée presque à zéro pendant ~{n}s, puis est revenue. La porte a probablement été ouverte ou le cycle mis en pause.",
     "artifact_spike_detail": "A dépassé la bande de puissance habituelle pendant environ {n} s.",
-    "auto_label_intro": "Attribuez des profils à des cycles non étiquetés dont la confiance de correspondance efface le seuil.",
+    "auto_label_intro": "Attribuez des profils à des cycles non étiquetés dont la ressemblance atteint le seuil.",
     "cleanup_intro": "Tous les cycles étiquetés superposés. Cochez les valeurs aberrantes, puis retirez-leur l'étiquette (conservés dans l'historique, mais ne façonnant plus ce profil) ou supprimez-les.",
     "clear_debug_hint": "Supprimez les données de débogage stockées pour libérer de l'espace.",
     "collecting_data": "Collecte de données. Cycles encore nécessaires avant que l'affinage puisse commencer : {need} ({current}/{min}).",
@@ -1235,8 +1235,8 @@
       "label": "Puissance maximale anti-froissement"
     },
     "auto_label_confidence": {
-      "doc": "Score de correspondance en fin de cycle à partir duquel le programme est étiqueté sans demander. Augmentez-le pour plus de certitude ; baissez-le pour étiqueter plus de cycles automatiquement. Gardez-le au-dessus de la Confiance d'apprentissage.",
-      "label": "Confiance d'étiquetage automatique"
+      "doc": "Ressemblance en fin de cycle à partir de laquelle le programme est étiqueté sans demander. Augmentez-la pour plus de certitude ; baissez-la pour étiqueter plus de cycles automatiquement. Gardez-la au-dessus de « Ressemblance pour l'apprentissage ».",
+      "label": "Ressemblance pour l'étiquetage automatique"
     },
     "auto_maintenance": {
       "doc": "Nettoyage nocturne : étiquette les anciens cycles qui correspondent désormais clairement à un programme, reconstruit les courbes des programmes, actualise les marques d'anomalie et la santé des cycles, et supprime les traces de débogage si Enregistrer les traces de débogage est désactivé. Les cycles et leurs traces de puissance sont toujours conservés.",
@@ -1306,8 +1306,8 @@
       "label": "Durée minimale (Interrompu)"
     },
     "learning_confidence": {
-      "doc": "Score de correspondance minimal pour étiqueter un cycle terminé. Un gagnant net est étiqueté ; un cas serré va dans la file de vérification de Cycles. En dessous, rien n'est étiqueté ni demandé. Gardez-le sous la Confiance d'étiquetage automatique.",
-      "label": "Confiance d'apprentissage"
+      "doc": "Ressemblance minimale pour étiqueter un cycle terminé. Un gagnant net est étiqueté ; un cas serré va dans la file de vérification de Cycles. En dessous, rien n'est étiqueté ni demandé. Gardez-la sous « Ressemblance pour l'étiquetage automatique ».",
+      "label": "Ressemblance pour l'apprentissage"
     },
     "linked_device": {
       "doc": "Facultatif. Afficher cet appareil WashData sous un autre appareil (p. ex. la prise connectée) dans Home Assistant, comme « Connecté via ... ».",
@@ -1450,7 +1450,7 @@
       "label": "Ratio de durée minimale"
     },
     "profile_match_threshold": {
-      "doc": "Score de correspondance en direct dont un cycle a besoin avant que la Terminaison intelligente ou la fin anti-froissement puisse l'arrêter plus tôt. Ne change pas le programme affiché. Augmentez-le si des correspondances faibles arrêtent des cycles trop tôt ; baissez-le si des correspondances nettes attendent tout le délai d'arrêt.",
+      "doc": "Ressemblance dont une correspondance en direct a besoin avant que la Terminaison intelligente ou la fin anti-froissement puisse arrêter le cycle plus tôt. Ne change pas le programme affiché. Augmentez-la si des correspondances faibles arrêtent des cycles trop tôt ; baissez-la si des correspondances nettes attendent tout le délai d'arrêt.",
       "label": "Seuil de correspondance"
     },
     "progress_reset_delay": {
@@ -1902,7 +1902,7 @@
         "lower": "Clôture aussi les cycles courts ou à faible consommation"
       },
       "learning_confidence": {
-        "higher": "N'apprend que des correspondances très confiantes – plus lent mais plus fiable",
+        "higher": "N'apprend que des correspondances proches ; plus lent mais plus fiable",
         "lower": "Apprend à partir de plus de cycles ; le modèle peut être moins précis"
       },
       "min_off_gap": {
@@ -1922,7 +1922,7 @@
         "lower": "Détection de fin plus rapide – adapté aux appareils marche/arrêt nets"
       },
       "profile_match_threshold": {
-        "higher": "Ne valide que les correspondances très confiantes ; plus de cycles restent non étiquetés",
+        "higher": "Ne valide que les correspondances plus proches ; plus de cycles restent non étiquetés",
         "lower": "Fait correspondre plus de cycles ; certains peuvent être légèrement erronés"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Aucun programme ne correspond",
-    "below_floor": "Sous la Confiance d'apprentissage",
+    "below_floor": "Sous « Ressemblance pour l'apprentissage »",
     "ambiguous": "Correspondance signalée comme ambiguë",
     "margin": "Trop proche du deuxième candidat",
     "unknown_profile": "Le programme n'existe plus",

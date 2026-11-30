@@ -115,7 +115,7 @@
     "apply_trim": "Tillämpa beskärning",
     "auto_detect_split": "Autoidentifiera",
     "auto_label_cycles": "Automatisk märkning av cykler",
-    "auto_label_cycles_tip": "Namnge omärkta cykler vars matchningskonfidens klarar tröskeln.",
+    "auto_label_cycles_tip": "Namnge omärkta cykler vars likhet klarar tröskeln.",
     "cancel": "Avbryt",
     "clear_debug": "Rensa felsökningsdata",
     "clear_splits": "Rensa",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Måste vara vid eller över matchningströskel ({match})",
       "learning": "Måste vara vid eller över matchningströskel ({match})",
-      "match_for_auto": "Måste vara vid eller under automatisk-märknings-konfidensen ({alc})",
-      "match_for_learning": "Måste vara vid eller under inlärningskonfidensen ({lc})"
+      "match_for_auto": "Måste vara vid eller under \"Likhet för automärkning\" ({alc})",
+      "match_for_learning": "Måste vara vid eller under \"Likhet för inlärning\" ({lc})"
     },
     "duration_ratio": {
       "max": "Måste vara större än minimal varaktighetskvot ({min})",
@@ -431,7 +431,7 @@
     "cohesion_low": "⚠ låg samhörighet {pct} %",
     "compare_profiles": "Jämför med profiler",
     "confidence": "Konfidens",
-    "confidence_threshold": "Konfidenströskel",
+    "confidence_threshold": "Likhetströskel",
     "correct_duration": "Korrigera varaktighet (min, valfritt)",
     "correct_profile": "Korrigerad profil",
     "cost": "Kostnad",
@@ -843,7 +843,7 @@
     "artifact_header_other": "{n} anomalier upptäcktes under denna cykel",
     "artifact_pause_detail": "Effekten föll till nära noll i ~{n}s och kom sedan tillbaka. Dörren öppnades troligen eller så pausades cykeln.",
     "artifact_spike_detail": "Drog över det normala effektbandet i ~{n} s.",
-    "auto_label_intro": "Tilldela profiler till omärkta cykler vars matchningskonfidens överstiger tröskeln.",
+    "auto_label_intro": "Tilldela profiler till omärkta cykler vars likhet överstiger tröskeln.",
     "cleanup_intro": "Alla märkta cykler överlagrade. Kryssa i avvikare och ta sedan bort deras märkning (de ligger kvar i historiken men formar inte längre den här profilen) eller radera dem.",
     "clear_debug_hint": "Ta bort lagrad felsökningsdata för att frigöra utrymme.",
     "collecting_data": "Samlar in data. Cykler som återstår innan finjustering kan starta: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Maks. skrynkelskyddseffekt"
     },
     "auto_label_confidence": {
-      "doc": "Matchningspoäng vid cykelslut vid eller över vilken programmet märks utan att fråga. Höj den för mer säkerhet; sänk den för att märka fler cykler automatiskt. Håll den över Inlärningskonfidens.",
-      "label": "Automärkningskonfidens"
+      "doc": "Likhet vid cykelslut vid eller över vilken programmet märks utan att fråga. Höj den för mer säkerhet; sänk den för att märka fler cykler automatiskt. Håll den över \"Likhet för inlärning\".",
+      "label": "Likhet för automärkning"
     },
     "auto_maintenance": {
       "doc": "Nattlig städning: märk gamla cykler som nu tydligt matchar ett program, bygg om programkurvor, uppdatera avvikelsemarkeringar och cykelhälsa, och ta bort felsökningsspår om Spara felsökningsspår är av. Cykler och deras effektspår behålls alltid.",
@@ -1342,8 +1342,8 @@
       "label": "Min. varaktighet (Avbruten)"
     },
     "learning_confidence": {
-      "doc": "Lägsta matchningspoäng för att märka en avslutad cykel. En klar vinnare märks; ett jämnt fall hamnar i granskningskön under Cykler. Under detta märks eller frågas ingenting. Håll den under Automärkningskonfidens.",
-      "label": "Inlärningskonfidens"
+      "doc": "Lägsta likhet för att märka en avslutad cykel. En klar vinnare märks; ett jämnt fall hamnar i granskningskön under Cykler. Under detta märks eller frågas ingenting. Håll den under \"Likhet för automärkning\".",
+      "label": "Likhet för inlärning"
     },
     "linked_device": {
       "doc": "Valfritt. Visa den här WashData-enheten under en annan enhet (t.ex. den smarta kontakten) i Home Assistant, som \"Ansluten via ...\".",
@@ -1486,7 +1486,7 @@
       "label": "Min. varaktighetsförhållande"
     },
     "profile_match_threshold": {
-      "doc": "Live-matchningspoäng som en cykel behöver innan smart avslutning eller skrynkelskyddsavslutet får avsluta den i förtid. Ändrar inte det visade programmet. Höj den om svaga matchningar avslutar cykler för tidigt; sänk den om tydliga matchningar väntar ut avfördröjningen.",
+      "doc": "Likhet som en live-matchning behöver innan smart avslutning eller skrynkelskyddsavslutet får avsluta cykeln i förtid. Ändrar inte det visade programmet. Höj den om svaga matchningar avslutar cykler för tidigt; sänk den om tydliga matchningar väntar ut avfördröjningen.",
       "label": "Matchningströskel"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Avslutar även kortare eller energisnålare cykler"
       },
       "learning_confidence": {
-        "higher": "Lär sig bara från mycket säkra matchningar – långsammare men mer tillförlitligt",
+        "higher": "Lär sig bara från nära matchningar; långsammare men mer tillförlitligt",
         "lower": "Lär sig från fler cykler – modellen kan bli mer oprecis"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Snabbare slutdetektering – passar apparater med tydligt på/av-beteende"
       },
       "profile_match_threshold": {
-        "higher": "Bara mycket säkra matchningar bekräftas – fler cykler förblir omärkta",
+        "higher": "Bara närmare matchningar bekräftas; fler cykler förblir omärkta",
         "lower": "Fler cykler matchas – vissa kan vara något felaktiga"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Inget program passade",
-    "below_floor": "Under inlärningskonfidensen",
+    "below_floor": "Under \"Likhet för inlärning\"",
     "ambiguous": "Flaggad som tvetydig",
     "margin": "För nära tvåan",
     "unknown_profile": "Programmet finns inte längre",

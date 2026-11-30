@@ -167,8 +167,8 @@
           "description": "Urządzenie WashData."
         },
         "confidence_threshold": {
-          "name": "Próg pewności",
-          "description": "Minimalna pewność dopasowania (0,50–0,95), aby zastosować etykiety. Pozostaw puste, aby użyć ustawienia urządzenia „Pewność Automatycznego Etykietowania”."
+          "name": "Próg podobieństwa",
+          "description": "Minimalne podobieństwo (0,50–0,95), aby zastosować etykiety. Pozostaw puste, aby użyć ustawienia urządzenia „Podobieństwo Automatycznego Etykietowania”."
         }
       }
     },

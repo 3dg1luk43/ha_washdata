@@ -167,8 +167,8 @@
           "description": "Pesukone laite."
         },
         "confidence_threshold": {
-          "name": "Luottamuskynnys",
-          "description": "Vähimmäisosumavarmuus (0,50-0,95) tunnisteiden lisäämistä varten. Jätä tyhjäksi käyttääksesi laitteen Automaattimerkinnän varmuus -asetusta."
+          "name": "Samankaltaisuuskynnys",
+          "description": "Vähimmäissamankaltaisuus (0,50-0,95) tunnisteiden lisäämistä varten. Jätä tyhjäksi käyttääksesi laitteen Automaattimerkinnän samankaltaisuus -asetusta."
         }
       }
     },

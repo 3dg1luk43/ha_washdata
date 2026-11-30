@@ -69,7 +69,7 @@
     "apply_trim": "Aplicați tăierea",
     "auto_detect_split": "Detectare automată",
     "auto_label_cycles": "Etichetați ciclurile automat",
-    "auto_label_cycles_tip": "Denumiți ciclurile neetichetate a căror încredere de potrivire depășește pragul.",
+    "auto_label_cycles_tip": "Denumiți ciclurile neetichetate a căror asemănare depășește pragul.",
     "cancel": "Anulați",
     "clear_debug": "Curățați datele de depanare",
     "clear_splits": "Ștergeți",
@@ -245,8 +245,8 @@
     "confidence": {
       "auto": "Trebuie să fie cel puțin egal cu Pragul de potrivire ({match})",
       "learning": "Trebuie să fie cel puțin egal cu Pragul de potrivire ({match})",
-      "match_for_auto": "Trebuie să fie cel mult egal cu Încrederea de etichetare automată ({alc})",
-      "match_for_learning": "Trebuie să fie cel mult egal cu Încrederea de învățare ({lc})"
+      "match_for_auto": "Trebuie să fie cel mult egal cu „Asemănare pentru etichetare automată” ({alc})",
+      "match_for_learning": "Trebuie să fie cel mult egal cu „Asemănare pentru învățare” ({lc})"
     },
     "duration_ratio": {
       "max": "Trebuie să fie mai mare decât Raportul de durată minim ({min})",
@@ -381,7 +381,7 @@
     "cohesion_low": "⚠ coeziune scăzută {pct}%",
     "compare_profiles": "Comparați cu profiluri",
     "confidence": "Încredere",
-    "confidence_threshold": "Pragul de încredere",
+    "confidence_threshold": "Pragul de asemănare",
     "correct_duration": "Durată corectată (min, opțional)",
     "correct_profile": "Profil corectat",
     "cost": "Cost",
@@ -799,7 +799,7 @@
     "artifact_header_other": "{n} de anomalii detectate în timpul acestui ciclu",
     "artifact_pause_detail": "Puterea a scăzut aproape la zero timp de ~{n}s, apoi a revenit. Probabil ușa a fost deschisă sau ciclul a fost pus pe pauză.",
     "artifact_spike_detail": "A depășit banda de putere obișnuită timp de ~{n}s.",
-    "auto_label_intro": "Atribuiți profiluri ciclurilor neetichetate a căror încredere de potrivire depășește pragul.",
+    "auto_label_intro": "Atribuiți profiluri ciclurilor neetichetate a căror asemănare depășește pragul.",
     "cleanup_intro": "Toate ciclurile etichetate suprapuse. Bifați valorile aberante, apoi eliminați-le eticheta (rămân în istoric, dar nu mai modelează acest profil) sau ștergeți-le.",
     "clear_debug_hint": "Eliminați datele de depanare stocate pentru a elibera spațiu.",
     "collecting_data": "Se colectează date. Cicluri încă necesare înainte ca reglajul fin să poată începe: {need} ({current}/{min}).",
@@ -1216,8 +1216,8 @@
       "label": "Putere Maximă Anti-Șifonare"
     },
     "auto_label_confidence": {
-      "doc": "Scorul de potrivire la finalul ciclului de la care programul este etichetat fără întrebare. Creșteți-l pentru mai multă certitudine; scădeți-l pentru a eticheta automat mai multe cicluri. Păstrați-l peste Încredere Învățare.",
-      "label": "Încredere Etichetare Automată"
+      "doc": "Asemănarea la finalul ciclului de la care programul este etichetat fără întrebare. Creșteți-o pentru mai multă certitudine; scădeți-o pentru a eticheta automat mai multe cicluri. Păstrați-o peste „Asemănare pentru învățare”.",
+      "label": "Asemănare pentru etichetare automată"
     },
     "auto_maintenance": {
       "doc": "Curățare de noapte: etichetează ciclurile vechi care acum se potrivesc clar unui program, reconstruiește curbele programelor, actualizează marcajele de anomalie și sănătatea ciclurilor și elimină urmele de depanare dacă Salvați Urmele de Depanare este oprit. Ciclurile și urmele lor de putere sunt păstrate mereu.",
@@ -1287,8 +1287,8 @@
       "label": "Durata Minimă (Întrerupt)"
     },
     "learning_confidence": {
-      "doc": "Scorul minim de potrivire pentru a eticheta un ciclu încheiat. Un câștigător clar este etichetat; un caz strâns ajunge în coada de revizuire din Cicluri. Sub acest prag nu se etichetează și nu se întreabă nimic. Păstrați-l sub Încredere Etichetare Automată.",
-      "label": "Încredere Învățare"
+      "doc": "Asemănarea minimă pentru a eticheta un ciclu încheiat. Un câștigător clar este etichetat; un caz strâns ajunge în coada de revizuire din Cicluri. Sub acest prag nu se etichetează și nu se întreabă nimic. Păstrați-o sub „Asemănare pentru etichetare automată”.",
+      "label": "Asemănare pentru învățare"
     },
     "linked_device": {
       "doc": "Opțional. Afișați acest dispozitiv WashData sub alt dispozitiv (de ex. priza inteligentă) în Home Assistant, ca „Conectat prin ...”.",
@@ -1431,7 +1431,7 @@
       "label": "Raport Durată Minimă"
     },
     "profile_match_threshold": {
-      "doc": "Scorul de potrivire în timp real de care are nevoie un ciclu înainte ca Terminarea inteligentă sau finalul anti-șifonare să îl poată încheia mai devreme. Nu schimbă programul afișat. Creșteți-l dacă potrivirile slabe încheie ciclurile prea devreme; scădeți-l dacă potrivirile clare așteaptă întreaga întârziere la oprire.",
+      "doc": "Asemănarea de care are nevoie o potrivire în timp real înainte ca Terminarea inteligentă sau finalul anti-șifonare să poată încheia ciclul mai devreme. Nu schimbă programul afișat. Creșteți-o dacă potrivirile slabe încheie ciclurile prea devreme; scădeți-o dacă potrivirile clare așteaptă întreaga întârziere la oprire.",
       "label": "Prag de Potrivire"
     },
     "progress_reset_delay": {
@@ -1883,7 +1883,7 @@
         "lower": "Închide și cicluri scurte sau cu consum redus de energie"
       },
       "learning_confidence": {
-        "higher": "Învață doar din potriviri foarte sigure – mai lent dar mai fiabil",
+        "higher": "Învață doar din potriviri apropiate; mai lent dar mai fiabil",
         "lower": "Învață din mai multe cicluri; modelul poate fi mai puțin precis"
       },
       "min_off_gap": {
@@ -1903,7 +1903,7 @@
         "lower": "Detectare mai rapidă a finalului – funcționează bine pentru aparate cu pornire/oprire clară"
       },
       "profile_match_threshold": {
-        "higher": "Confirmă doar potriviri de înaltă încredere; mai multe cicluri rămân neetichetate",
+        "higher": "Confirmă doar potrivirile mai apropiate; mai multe cicluri rămân neetichetate",
         "lower": "Potrivește mai multe cicluri; unele pot fi ușor greșite"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Niciun program nu se potrivește",
-    "below_floor": "Sub Încredere Învățare",
+    "below_floor": "Sub „Asemănare pentru învățare”",
     "ambiguous": "Potrivire marcată ca ambiguă",
     "margin": "Prea aproape de al doilea candidat",
     "unknown_profile": "Programul nu mai există",

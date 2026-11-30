@@ -167,8 +167,8 @@
           "description": "Vaskemaskinen."
         },
         "confidence_threshold": {
-          "name": "Konfidensgrense",
-          "description": "Minste matchkonfidens (0,50–0,95) for å bruke etiketter. La feltet stå tomt for å bruke enhetens innstilling \"Auto-merking konfidensgrad\"."
+          "name": "Likhetsterskel",
+          "description": "Minste likhet (0,50–0,95) for å bruke etiketter. La feltet stå tomt for å bruke enhetens innstilling \"Likhet for auto-merking\"."
         }
       }
     },

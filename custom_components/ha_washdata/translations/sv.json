@@ -167,8 +167,8 @@
           "description": "WashData-enheten."
         },
         "confidence_threshold": {
-          "name": "Konfidenströskel",
-          "description": "Minsta matchningskonfidens (0,50–0,95) för att applicera etiketter. Lämna tomt för att använda enhetens inställning \"Automärkningskonfidens\"."
+          "name": "Likhetströskel",
+          "description": "Minsta likhet (0,50–0,95) för att applicera etiketter. Lämna tomt för att använda enhetens inställning \"Likhet för automärkning\"."
         }
       }
     },

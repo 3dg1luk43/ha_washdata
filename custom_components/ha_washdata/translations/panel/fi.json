@@ -113,7 +113,7 @@
     "apply_trim": "Käytä leikkausta",
     "auto_detect_split": "Automaattinen tunnistus",
     "auto_label_cycles": "Automaattinen merkintäjaksot",
-    "auto_label_cycles_tip": "Nimeä merkitsemättömät syklit, joiden täsmäytysvarmuus ylittää kynnyksen.",
+    "auto_label_cycles_tip": "Nimeä merkitsemättömät syklit, joiden samankaltaisuus ylittää kynnyksen.",
     "cancel": "Peruuta",
     "clear_debug": "Tyhjennä virheenkorjaustiedot",
     "clear_splits": "Tyhjennä",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Täytyy olla vähintään täsmäytyskynnys ({match})",
       "learning": "Täytyy olla vähintään täsmäytyskynnys ({match})",
-      "match_for_auto": "Täytyy olla enintään automaattimerkinnän varmuus ({alc})",
-      "match_for_learning": "Täytyy olla enintään oppimisen varmuus ({lc})"
+      "match_for_auto": "Täytyy olla enintään Automaattimerkinnän samankaltaisuus ({alc})",
+      "match_for_learning": "Täytyy olla enintään Oppimisen samankaltaisuus ({lc})"
     },
     "duration_ratio": {
       "max": "Täytyy olla yli vähimmäiskestosuhteen ({min})",
@@ -432,7 +432,7 @@
     "cohesion_low": "⚠ matala koheesio {pct} %",
     "compare_profiles": "Vertaa profiileihin",
     "confidence": "Luottamus",
-    "confidence_threshold": "Luottamusraja",
+    "confidence_threshold": "Samankaltaisuusraja",
     "correct_duration": "Oikea kesto (min, valinnainen)",
     "correct_profile": "Oikea profiili",
     "cost": "Maksaa",
@@ -839,7 +839,7 @@
     "artifact_header_other": "{n} poikkeamaa havaittu tämän syklin aikana",
     "artifact_pause_detail": "Teho laski lähes nollaan noin {n} sekunniksi ja palasi sitten. Ovi avattiin todennäköisesti tai sykli keskeytettiin.",
     "artifact_spike_detail": "Ylitti tavallisen tehon ylärajan noin {n} sekunnin ajan.",
-    "auto_label_intro": "Määritä profiilit nimeämättömille sykleille, joiden osuvuusvarmuus tyhjentää kynnyksen.",
+    "auto_label_intro": "Määritä profiilit nimeämättömille sykleille, joiden samankaltaisuus ylittää kynnyksen.",
     "cleanup_intro": "Kaikki merkityt syklit päällekkäin. Valitse poikkeamat ja poista niiden merkintä (ne jäävät historiaan, mutta eivät enää muovaa tätä profiilia) tai poista ne kokonaan.",
     "clear_debug_hint": "Poista tallennetut virheenkorjaustiedot vapauttaaksesi tilaa.",
     "collecting_data": "Kerätään tietoja. Syklejä tarvitaan vielä ennen hienosäädön aloittamista: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Ryppyjeneston enimmäisteho"
     },
     "auto_label_confidence": {
-      "doc": "Jos täsmäytyspisteet syklin lopussa ovat tämä tai enemmän, ohjelma merkitään kysymättä. Nosta sitä suuremman varmuuden saamiseksi; laske sitä, jos haluat merkitä useampia syklejä automaattisesti. Pidä se suurempana kuin Oppimisen varmuus.",
-      "label": "Automaattimerkinnän varmuus"
+      "doc": "Jos samankaltaisuus syklin lopussa on tämä tai enemmän, ohjelma merkitään kysymättä. Nosta sitä suuremman varmuuden saamiseksi; laske sitä, jos haluat merkitä useampia syklejä automaattisesti. Pidä se suurempana kuin Oppimisen samankaltaisuus.",
+      "label": "Automaattimerkinnän samankaltaisuus"
     },
     "auto_maintenance": {
       "doc": "Yöllinen siivous: merkitse vanhat syklit, jotka nyt selvästi täsmäävät ohjelmaan, rakenna ohjelmien käyrät uudelleen, päivitä poikkeamamerkinnät ja syklien kunto sekä poista virheenkorjausjäljet, jos \"Tallenna virheenkorjausjäljet\" on pois päältä. Syklit ja niiden tehokäyrät säilytetään aina.",
@@ -1342,8 +1342,8 @@
       "label": "Vähimmäiskesto (Keskeytetty)"
     },
     "learning_confidence": {
-      "doc": "Pienin täsmäytyspistemäärä valmiin syklin merkitsemiseen. Selvä voittaja merkitään; tiukka tapaus menee Syklit-välilehden tarkistusjonoon. Tämän alapuolella mitään ei merkitä eikä kysytä. Pidä se pienempänä kuin Automaattimerkinnän varmuus.",
-      "label": "Oppimisen varmuus"
+      "doc": "Pienin samankaltaisuus valmiin syklin merkitsemiseen. Selvä voittaja merkitään; tiukka tapaus menee Syklit-välilehden tarkistusjonoon. Tämän alapuolella mitään ei merkitä eikä kysytä. Pidä se pienempänä kuin Automaattimerkinnän samankaltaisuus.",
+      "label": "Oppimisen samankaltaisuus"
     },
     "linked_device": {
       "doc": "Valinnainen. Näytä tämä WashData-laite Home Assistantissa toisen laitteen (esim. älypistokkeen) alla muodossa \"Yhdistetty ...\".",
@@ -1486,7 +1486,7 @@
       "label": "Vähimmäiskestosuhde"
     },
     "profile_match_threshold": {
-      "doc": "Reaaliaikaiset täsmäytyspisteet, jotka sykli tarvitsee, ennen kuin älykäs lopetus tai ryppyjeneston lopetus voi päättää sen aikaisin. Ei muuta näytettävää ohjelmaa. Nosta sitä, jos heikot täsmäytykset päättävät syklejä liian aikaisin; laske sitä, jos selvät täsmäytykset odottavat sammutusviiveen.",
+      "doc": "Samankaltaisuus, jonka reaaliaikainen täsmäytys tarvitsee, ennen kuin älykäs lopetus tai ryppyjeneston lopetus voi päättää syklin aikaisin. Ei muuta näytettävää ohjelmaa. Nosta sitä, jos heikot täsmäytykset päättävät syklejä liian aikaisin; laske sitä, jos selvät täsmäytykset odottavat sammutusviiveen.",
       "label": "Täsmäytyskynnys"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Sulkee myös lyhyemmät tai vähän energiaa kuluttavat syklit"
       },
       "learning_confidence": {
-        "higher": "Oppii vain erittäin varmoista osumista – hitaampi mutta luotettavampi",
+        "higher": "Oppii vain läheisistä osumista; hitaampi mutta luotettavampi",
         "lower": "Oppii useammista sykleistä – malli voi olla epätarkempi"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Nopeampi lopetuksen tunnistus – sopii laitteille, joilla on selkeä päällä/pois-käyttäytyminen"
       },
       "profile_match_threshold": {
-        "higher": "Vain erittäin varmat osumat vahvistetaan – useammat syklit jäävät merkitsemättä",
+        "higher": "Vahvistaa vain läheisemmät osumat; useammat syklit jäävät merkitsemättä",
         "lower": "Useammat syklit täsmäytetään – osa voi olla hieman väärin"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Mikään ohjelma ei sopinut",
-    "below_floor": "Oppimisen varmuuden alapuolella",
+    "below_floor": "Oppimisen samankaltaisuuden alapuolella",
     "ambiguous": "Merkitty epäselväksi",
     "margin": "Liian lähellä toiseksi parasta",
     "unknown_profile": "Ohjelmaa ei ole enää olemassa",

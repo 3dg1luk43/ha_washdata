@@ -167,8 +167,8 @@
           "description": "O dispositivo WashData."
         },
         "confidence_threshold": {
-          "name": "Limiar de confiança",
-          "description": "Confiança mínima de correspondência (0,50-0,95) para aplicar rótulos. Deixe vazio para usar a definição Confiança de Rotulagem Automática do dispositivo."
+          "name": "Limiar de semelhança",
+          "description": "Semelhança mínima (0,50-0,95) para aplicar rótulos. Deixe vazio para usar a definição Semelhança de Rotulagem Automática do dispositivo."
         }
       }
     },

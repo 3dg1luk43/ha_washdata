@@ -115,7 +115,7 @@
     "apply_trim": "Anvend beskæring",
     "auto_detect_split": "Automatisk registrering",
     "auto_label_cycles": "Auto-label cyklusser",
-    "auto_label_cycles_tip": "Navngiv umærkede cyklusser, hvis matchkonfidens når tærsklen.",
+    "auto_label_cycles_tip": "Navngiv umærkede cyklusser, hvis lighed når tærsklen.",
     "cancel": "Annuller",
     "clear_debug": "Ryd fejlretningsdata",
     "clear_splits": "Ryd",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Skal være på eller over matchningstærsklen ({match})",
       "learning": "Skal være på eller over matchningstærsklen ({match})",
-      "match_for_auto": "Skal være på eller under auto-label-konfidensniveauet ({alc})",
-      "match_for_learning": "Skal være på eller under læringskonfidensniveauet ({lc})"
+      "match_for_auto": "Skal være på eller under \"Lighed for auto-mærkning\" ({alc})",
+      "match_for_learning": "Skal være på eller under \"Lighed for læring\" ({lc})"
     },
     "duration_ratio": {
       "max": "Skal være større end den minimale varighedsratio ({min})",
@@ -431,7 +431,7 @@
     "cohesion_low": "⚠ lav sammenhæng {pct} %",
     "compare_profiles": "Sammenlign med profiler",
     "confidence": "Tillid",
-    "confidence_threshold": "Tillidsgrænse",
+    "confidence_threshold": "Lighedstærskel",
     "correct_duration": "Korrekt varighed (min, valgfrit)",
     "correct_profile": "Korrekt profil",
     "cost": "Omkostning",
@@ -843,7 +843,7 @@
     "artifact_header_other": "{n} uregelmæssigheder opdaget i denne cyklus",
     "artifact_pause_detail": "Effekten faldt til næsten nul i ~{n}s og vendte derefter tilbage. Døren blev sandsynligvis åbnet, eller cyklussen blev sat på pause.",
     "artifact_spike_detail": "Steg over det normale effektbånd i ~{n}s.",
-    "auto_label_intro": "Tildel profiler til umærkede cyklusser, hvis matchkonfidens rydder tærsklen.",
+    "auto_label_intro": "Tildel profiler til umærkede cyklusser, hvis lighed når tærsklen.",
     "cleanup_intro": "Alle mærkede cyklusser overlejret. Sæt kryds ved afvigere, og fjern derefter deres mærkning (de bliver i historikken, men former ikke længere denne profil), eller slet dem.",
     "clear_debug_hint": "Fjern gemte fejlretningsdata for at frigøre plads.",
     "collecting_data": "Indsamler data. Cyklusser der stadig mangler, før finjustering kan starte: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Maks. anti-rynkeeffekt"
     },
     "auto_label_confidence": {
-      "doc": "Matchscore ved cyklusslut, ved eller over hvilken programmet mærkes uden at spørge. Hæv den for mere sikkerhed; sænk den for at mærke flere cyklusser automatisk. Hold den over Læringskonfidens.",
-      "label": "Auto-mærkning konfidens"
+      "doc": "Lighed ved cyklusslut, ved eller over hvilken programmet mærkes uden at spørge. Hæv den for mere sikkerhed; sænk den for at mærke flere cyklusser automatisk. Hold den over \"Lighed for læring\".",
+      "label": "Lighed for auto-mærkning"
     },
     "auto_maintenance": {
       "doc": "Natlig oprydning: mærk gamle cyklusser, der nu tydeligt matcher et program, genopbyg programkurver, opdater anomalimarkeringer og cyklussundhed, og fjern fejlretningsspor, hvis Gem fejlretningsspor er slået fra. Cyklusser og deres effektspor beholdes altid.",
@@ -1342,8 +1342,8 @@
       "label": "Minimum varighed (Afbrudt)"
     },
     "learning_confidence": {
-      "doc": "Laveste matchscore for at mærke en færdig cyklus. En klar vinder mærkes; et tæt løb går til gennemgangskøen under Cykler. Under denne værdi mærkes eller spørges der ikke. Hold den under Auto-mærkning konfidens.",
-      "label": "Læringskonfidens"
+      "doc": "Laveste lighed for at mærke en færdig cyklus. En klar vinder mærkes; et tæt løb går til gennemgangskøen under Cykler. Under denne værdi mærkes eller spørges der ikke. Hold den under \"Lighed for auto-mærkning\".",
+      "label": "Lighed for læring"
     },
     "linked_device": {
       "doc": "Valgfri. Vis denne WashData-enhed under en anden enhed (f.eks. smartstikket) i Home Assistant som \"Forbundet via ...\".",
@@ -1486,7 +1486,7 @@
       "label": "Minimum varighed ratio"
     },
     "profile_match_threshold": {
-      "doc": "Live-matchscore, en cyklus skal have, før smart afslutning eller anti-rynke-afslutningen må afslutte den tidligt. Ændrer ikke det viste program. Hæv den, hvis svage match afslutter cyklusser for tidligt; sænk den, hvis klare match venter hele slukkeforsinkelsen.",
+      "doc": "Lighed, et live-match skal have, før smart afslutning eller anti-rynke-afslutningen må afslutte cyklussen tidligt. Ændrer ikke det viste program. Hæv den, hvis svage match afslutter cyklusser for tidligt; sænk den, hvis klare match venter hele slukkeforsinkelsen.",
       "label": "Matchtærskel"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Afslutter også kortere eller lavenergi-cyklusser"
       },
       "learning_confidence": {
-        "higher": "Lærer kun fra meget sikre matches – langsommere men mere pålidelig",
+        "higher": "Lærer kun fra tætte match; langsommere men mere pålidelig",
         "lower": "Lærer fra flere cyklusser – modellen kan blive mere upræcis"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Hurtigere slutdetektering – velegnet til apparater med klart til/fra-adfærd"
       },
       "profile_match_threshold": {
-        "higher": "Kun meget sikre matches bekræftes – flere cyklusser forbliver umærkede",
+        "higher": "Kun tættere match bekræftes; flere cyklusser forbliver umærkede",
         "lower": "Flere cyklusser matches – nogle kan være lidt forkerte"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Intet program passede",
-    "below_floor": "Under læringskonfidensen",
+    "below_floor": "Under \"Lighed for læring\"",
     "ambiguous": "Markeret som tvetydig",
     "margin": "For tæt på nummer to",
     "unknown_profile": "Programmet findes ikke længere",

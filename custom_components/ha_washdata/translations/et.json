@@ -167,8 +167,8 @@
           "description": "Pesumasina seade."
         },
         "confidence_threshold": {
-          "name": "Usalduse lävi",
-          "description": "Minimaalne vaste usaldusväärsus (0,50-0,95) siltide rakendamiseks. Jätke tühjaks, et kasutada seadme sätet Automaatse Sildi Usaldus."
+          "name": "Sarnasuse lävi",
+          "description": "Minimaalne sarnasus (0,50-0,95) siltide rakendamiseks. Jätke tühjaks, et kasutada seadme sätet Automaatse Sildi Sarnasus."
         }
       }
     },

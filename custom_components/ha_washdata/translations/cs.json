@@ -167,8 +167,8 @@
           "description": "Zařízení pračky."
         },
         "confidence_threshold": {
-          "name": "Práh důvěry",
-          "description": "Minimální spolehlivost shody (0,50–0,95) pro použití štítků. Ponechte prázdné, chcete-li použít nastavení zařízení „Důvěra auto-označení“."
+          "name": "Práh podobnosti",
+          "description": "Minimální podobnost (0,50–0,95) pro použití štítků. Ponechte prázdné, chcete-li použít nastavení zařízení „Podobnost pro auto-označení“."
         }
       }
     },

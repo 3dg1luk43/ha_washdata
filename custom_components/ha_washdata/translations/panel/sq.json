@@ -113,7 +113,7 @@
         "apply_trim": "Apliko prerjen",
         "auto_detect_split": "Zbulo automatikisht",
         "auto_label_cycles": "Etiketim automatik i cikleve",
-        "auto_label_cycles_tip": "Emërto ciklet e paetiketuara kur besueshmëria e përputhjes tejkalon pragun.",
+        "auto_label_cycles_tip": "Emërto ciklet e paetiketuara, ngjashmëria e të cilave tejkalon pragun.",
         "cancel": "Anulo",
         "clear_debug": "Pastro të dhënat e korrigjimit",
         "clear_splits": "Pastro",
@@ -282,8 +282,8 @@
         "confidence": {
             "auto": "Duhet të jetë në ose mbi Pragun e Përputhjes ({match})",
             "learning": "Duhet të jetë në ose mbi Pragun e Përputhjes ({match})",
-            "match_for_auto": "Duhet të jetë në ose nën Besueshmërinë e Etiketimit Automatik ({alc})",
-            "match_for_learning": "Duhet të jetë në ose nën Besueshmërinë e të Mësuarit ({lc})"
+            "match_for_auto": "Duhet të jetë në ose nën Ngjashmërinë e etiketimit automatik ({alc})",
+            "match_for_learning": "Duhet të jetë në ose nën Ngjashmërinë e të mësuarit ({lc})"
         },
         "duration_ratio": {
             "max": "Duhet të jetë më i madh se Raporti Min. i Kohëzgjatjes ({min})",
@@ -426,7 +426,7 @@
         "cohesion_low": "⚠ kohezion i ulët {pct}%",
         "compare_profiles": "Krahaso me profilet",
         "confidence": "Besueshmëria",
-        "confidence_threshold": "Pragu i besueshmërisë",
+        "confidence_threshold": "Pragu i ngjashmërisë",
         "correct_duration": "Korrigjo kohëzgjatjen (min, opsionale)",
         "correct_profile": "Profili i korrigjuar",
         "cost": "Kosto",
@@ -834,7 +834,7 @@
         "artifact_header_other": "{n} anomali të zbuluara gjatë këtij cikli",
         "artifact_pause_detail": "Fuqia ra pothuajse në zero për ~{n} s, pastaj u rikthye. Ndoshta dera u hap ose cikli u vu në pauzë.",
         "artifact_spike_detail": "Shkoi mbi brezin e zakonshëm të fuqisë për ~{n} s.",
-        "auto_label_intro": "Cakto profile te ciklet e paetiketuara që besueshmëria e tyre e përputhjes tejkalon pragun.",
+        "auto_label_intro": "Cakto profile te ciklet e paetiketuara, ngjashmëria e të cilave tejkalon pragun.",
         "cleanup_intro": "Të gjitha ciklet e etiketuara, të mbivendosura. Shëno ciklet jashtë norme, pastaj hiq etiketën e tyre (mbeten në historik, nuk e formësojnë më këtë profil) ose fshiji.",
         "clear_debug_hint": "Hiqni të dhënat e ruajtura të korrigjimit për të liruar hapësirën.",
         "collecting_data": "Duke mbledhur të dhëna. Cikle që nevojiten para se të fillojë rregullimi i hollë: {need} ({current}/{min}).",
@@ -1243,8 +1243,8 @@
             "label": "Fuqia maks. kundër rrudhave"
         },
         "auto_label_confidence": {
-            "doc": "Rezultati i përputhjes në fund të ciklit, në ose mbi të cilin programi etiketohet pa pyetur. Rriteni për më shumë siguri; uleni për të etiketuar automatikisht më shumë cikle. Mbajeni më të lartë se Besueshmëria e të mësuarit.",
-            "label": "Besueshmëria e etiketimit automatik"
+            "doc": "Ngjashmëria në fund të ciklit, në ose mbi të cilën programi etiketohet pa pyetur. Rriteni për më shumë siguri; uleni për të etiketuar automatikisht më shumë cikle. Mbajeni më të lartë se Ngjashmëria e të mësuarit.",
+            "label": "Ngjashmëria e etiketimit automatik"
         },
         "auto_maintenance": {
             "doc": "Pastrim i natës: etiketon ciklet e vjetra që tani përputhen qartë me një program, rindërton kurbat e programeve, rifreskon shenjat e anomalive dhe shëndetin e cikleve, dhe heq gjurmët e korrigjimit nëse \"Ruaj gjurmët e korrigjimit\" është joaktive. Ciklet dhe gjurmët e tyre të fuqisë ruhen gjithmonë.",
@@ -1314,8 +1314,8 @@
             "label": "Kohëzgjatja min. (I ndërprerë)"
         },
         "learning_confidence": {
-            "doc": "Rezultati më i ulët i përputhjes për të etiketuar një cikël të përfunduar. Një fitues i qartë etiketohet; një rast i ngushtë shkon në radhën e rishikimit te Cikle. Nën këtë vlerë nuk etiketohet dhe nuk pyetet asgjë. Mbajeni më të ulët se Besueshmëria e etiketimit automatik.",
-            "label": "Besueshmëria e të mësuarit"
+            "doc": "Ngjashmëria më e ulët për të etiketuar një cikël të përfunduar. Një fitues i qartë etiketohet; një rast i ngushtë shkon në radhën e rishikimit te Cikle. Nën këtë vlerë nuk etiketohet dhe nuk pyetet asgjë. Mbajeni më të ulët se Ngjashmëria e etiketimit automatik.",
+            "label": "Ngjashmëria e të mësuarit"
         },
         "linked_device": {
             "doc": "Opsionale. Shfaq këtë pajisje WashData nën një pajisje tjetër (p.sh. spinën inteligjente) në Home Assistant, si \"Connected via ...\".",
@@ -1458,7 +1458,7 @@
             "label": "Raporti min. i kohëzgjatjes"
         },
         "profile_match_threshold": {
-            "doc": "Rezultati i përputhjes në kohë reale që i duhet një cikli përpara se Përfundimi i Zgjuar ose finalizimi kundër rrudhave ta mbyllin herët. Nuk ndryshon programin e shfaqur. Rriteni nëse përputhjet e dobëta i mbyllin ciklet herët; uleni nëse përputhjet e qarta presin vonesën e fikjes.",
+            "doc": "Ngjashmëria që i duhet një përputhjeje në kohë reale përpara se Përfundimi i Zgjuar ose finalizimi kundër rrudhave ta mbyllin ciklin herët. Nuk ndryshon programin e shfaqur. Rriteni nëse përputhjet e dobëta i mbyllin ciklet herët; uleni nëse përputhjet e qarta presin vonesën e fikjes.",
             "label": "Pragu i përputhjes"
         },
         "progress_reset_delay": {
@@ -1912,7 +1912,7 @@
                 "lower": "Mbyll edhe ciklet e shkurtra ose me konsum të ulët energjie"
             },
             "learning_confidence": {
-                "higher": "Mëson vetëm nga përputhjet me besueshmëri shumë të lartë – më e ngadaltë por më e besueshme",
+                "higher": "Mëson vetëm nga përputhjet e afërta; më e ngadaltë por më e besueshme",
                 "lower": "Mëson nga më shumë cikle; modeli mund të jetë më i zhurmshëm"
             },
             "min_off_gap": {
@@ -1932,7 +1932,7 @@
                 "lower": "Detektim më i shpejtë i fundit – i përshtatshëm për pajisje me ndezje/shuarje të qarta"
             },
             "profile_match_threshold": {
-                "higher": "Konfirmon vetëm përputhjet me besueshmëri të lartë; më shumë cikle mbeten pa etiketë",
+                "higher": "Konfirmon vetëm përputhjet më të afërta; më shumë cikle mbeten pa etiketë",
                 "lower": "Përputhet me më shumë cikle; disa mund të jenë paksa të gabuara"
             },
             "start_threshold_w": {
@@ -2200,7 +2200,7 @@
     },
     "pg_label_reason": {
         "no_winner": "Asnjë program nuk u përshtat",
-        "below_floor": "Nën Besueshmërinë e të Mësuarit",
+        "below_floor": "Nën Ngjashmërinë e të mësuarit",
         "ambiguous": "Shënuar si e paqartë",
         "margin": "Shumë afër vendit të dytë",
         "unknown_profile": "Programi nuk ekziston më",

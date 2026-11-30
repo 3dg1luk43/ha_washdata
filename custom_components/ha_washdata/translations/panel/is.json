@@ -115,7 +115,7 @@
     "apply_trim": "Beita klippingu",
     "auto_detect_split": "Sjálfvirk skynjun",
     "auto_label_cycles": "Sjálfvirk merkingarlotur",
-    "auto_label_cycles_tip": "Gefðu ómerktum lotum heiti þegar samsvörunaröryggi þeirra nær þröskuldinum.",
+    "auto_label_cycles_tip": "Gefðu ómerktum lotum heiti þegar svipmót þeirra nær þröskuldinum.",
     "cancel": "Hætta við",
     "clear_debug": "Hreinsaðu villuleitargögn",
     "clear_splits": "Hreinsa",
@@ -287,8 +287,8 @@
     "confidence": {
       "auto": "Verður að vera við eða yfir Samsvarþröskuldi ({match})",
       "learning": "Verður að vera við eða yfir Samsvarþröskuldi ({match})",
-      "match_for_auto": "Verður að vera við eða undir Sjálfvirkri merkingaöryggi ({alc})",
-      "match_for_learning": "Verður að vera við eða undir Námsöryggi ({lc})"
+      "match_for_auto": "Verður að vera við eða undir stillingunni „Svipmót fyrir sjálfvirka merkingu“ ({alc})",
+      "match_for_learning": "Verður að vera við eða undir stillingunni „Svipmót fyrir nám“ ({lc})"
     },
     "duration_ratio": {
       "max": "Verður að vera meira en Lágm. lengdarhlutfall ({min})",
@@ -431,7 +431,7 @@
     "cohesion_low": "⚠ lág samheldni {pct}%",
     "compare_profiles": "Bera saman við snið",
     "confidence": "Öryggi",
-    "confidence_threshold": "Öryggisþröskuldur",
+    "confidence_threshold": "Svipmótsþröskuldur",
     "correct_duration": "Rétt lengd (mín., valfrjálst)",
     "correct_profile": "Rétt prófíl",
     "cost": "Kostnaður",
@@ -843,7 +843,7 @@
     "artifact_header_other": "{n} frávik fundust í þessari lotu",
     "artifact_pause_detail": "Aflið féll nærri núlli í ~{n}s og kom svo aftur. Líklega var hurðin opnuð eða gert hlé á lotunni.",
     "artifact_spike_detail": "Fór yfir venjulegt aflband í ~{n}s.",
-    "auto_label_intro": "Úthlutaðu sniðum á ómerktar lotur þar sem samsvörun þeirra hreinsar þröskuldinn.",
+    "auto_label_intro": "Úthlutaðu sniðum á ómerktar lotur þar sem svipmót þeirra nær þröskuldinum.",
     "cleanup_intro": "Allar merktar lotur lagðar hver yfir aðra. Hakaðu við frávik og fjarlægðu svo merkingu þeirra (þær haldast í sögunni en móta ekki lengur þetta snið) eða eyddu þeim.",
     "clear_debug_hint": "Fjarlægðu vistuð villuleitargögn til að losa um pláss.",
     "collecting_data": "Safnar gögnum. Lotur sem vantar áður en fínstilling getur hafist: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Hám. hrukkuleys-afl"
     },
     "auto_label_confidence": {
-      "doc": "Samsvörunarskor í lok lotu sem kerfið er merkt við eða yfir án þess að spyrja. Hækkaðu það fyrir meiri vissu; lækkaðu það til að merkja fleiri lotur sjálfkrafa. Hafðu það yfir Námsöryggi.",
-      "label": "Sjálfvirk merkingaöryggi"
+      "doc": "Svipmót í lok lotu sem kerfið er merkt við eða yfir án þess að spyrja. Hækkaðu það fyrir meiri vissu; lækkaðu það til að merkja fleiri lotur sjálfkrafa. Hafðu það yfir stillingunni „Svipmót fyrir nám“.",
+      "label": "Svipmót fyrir sjálfvirka merkingu"
     },
     "auto_maintenance": {
       "doc": "Næturhreinsun: merkir gamlar lotur sem passa nú greinilega við kerfi, endurbyggir ferla kerfa, uppfærir fráviksmerkingar og heilsu lotna, og fjarlægir villuleitarspor ef slökkt er á Vista villuleitarspor. Lotum og aflsporum þeirra er alltaf haldið.",
@@ -1342,8 +1342,8 @@
       "label": "Lágm. lengd (Truflað)"
     },
     "learning_confidence": {
-      "doc": "Lægsta samsvörunarskor til að merkja lotu sem er lokið. Skýr sigurvegari er merktur; tvísýnt tilvik fer í yfirferðarbiðröðina í Lotum. Fyrir neðan þetta er ekkert merkt eða spurt. Hafðu það undir Sjálfvirku merkingaöryggi.",
-      "label": "Námsöryggi"
+      "doc": "Lægsta svipmót til að merkja lotu sem er lokið. Skýr sigurvegari er merktur; tvísýnt tilvik fer í yfirferðarbiðröðina í Lotum. Fyrir neðan þetta er ekkert merkt eða spurt. Hafðu það undir stillingunni „Svipmót fyrir sjálfvirka merkingu“.",
+      "label": "Svipmót fyrir nám"
     },
     "linked_device": {
       "doc": "Valfrjálst. Sýndu þetta WashData-tæki undir öðru tæki (t.d. snjalltenglinum) í Home Assistant, sem „Tengt í gegnum ...“.",
@@ -1486,7 +1486,7 @@
       "label": "Lágm. lengdarhlutfall"
     },
     "profile_match_threshold": {
-      "doc": "Samsvörunarskor í beinni sem lota þarf áður en snjöll lokun eða hrukkuvarnarlok mega ljúka henni snemma. Breytir ekki kerfinu sem birtist. Hækkaðu það ef veikar samsvaranir ljúka lotum of snemma; lækkaðu það ef skýrar samsvaranir bíða út slökkvitöfina.",
+      "doc": "Svipmót sem samsvörun í beinni þarf áður en snjöll lokun eða hrukkuvarnarlok mega ljúka lotunni snemma. Breytir ekki kerfinu sem birtist. Hækkaðu það ef veikar samsvaranir ljúka lotum of snemma; lækkaðu það ef skýrar samsvaranir bíða út slökkvitöfina.",
       "label": "Samsvarþröskuldur"
     },
     "progress_reset_delay": {
@@ -1739,7 +1739,7 @@
         "lower": "Lokar einnig styttri eða orkuminni lotum"
       },
       "learning_confidence": {
-        "higher": "Lærir aðeins af mjög öruggum samsvörunum – hægar en áreiðanlegra",
+        "higher": "Lærir aðeins af nánum samsvörunum; hægar en áreiðanlegra",
         "lower": "Lærir af fleiri lotum – líkan kann að verða ónákvæmara"
       },
       "min_off_gap": {
@@ -1759,7 +1759,7 @@
         "lower": "Hraðari lokagreining – hentar tækjum með skýra kveikt/slökkt-hegðun"
       },
       "profile_match_threshold": {
-        "higher": "Aðeins mjög öruggar samsvörunir staðfestar – fleiri lotur vera ómerktar",
+        "higher": "Aðeins nánari samsvaranir staðfestar; fleiri lotur verða ómerktar",
         "lower": "Fleiri lotur samsvara – sumar kunna að vera lítið eitt rangar"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ekkert kerfi passaði",
-    "below_floor": "Undir Námsöryggi",
+    "below_floor": "Undir stillingunni „Svipmót fyrir nám“",
     "ambiguous": "Merkt sem óljós samsvörun",
     "margin": "Of nálægt næstbesta kerfinu",
     "unknown_profile": "Kerfið er ekki lengur til",

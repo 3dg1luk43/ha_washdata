@@ -167,8 +167,8 @@
           "description": "Çamaşır makinesi cihazı."
         },
         "confidence_threshold": {
-          "name": "Güven Eşiği",
-          "description": "Etiketleri uygulamak için minimum eşleşme güvenirliği (0,50-0,95). Cihazın Otomatik Etiket Güveni ayarını kullanmak için boş bırakın."
+          "name": "Benzerlik Eşiği",
+          "description": "Etiketleri uygulamak için minimum benzerlik (0,50-0,95). Cihazın Otomatik Etiket Benzerliği ayarını kullanmak için boş bırakın."
         }
       }
     },

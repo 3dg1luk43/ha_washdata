@@ -167,8 +167,8 @@
           "description": "Het WashData-apparaat."
         },
         "confidence_threshold": {
-          "name": "Betrouwbaarheidsdrempel",
-          "description": "Minimale matchbetrouwbaarheid (0,50-0,95) om labels toe te passen. Laat leeg om de instelling \"Auto-label betrouwbaarheid\" van het apparaat te gebruiken."
+          "name": "Gelijkenisdrempel",
+          "description": "Minimale gelijkenis (0,50-0,95) om labels toe te passen. Laat leeg om de instelling \"Gelijkenis voor automatisch labelen\" van het apparaat te gebruiken."
         }
       }
     },

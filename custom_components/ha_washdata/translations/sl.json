@@ -167,8 +167,8 @@
           "description": "Naprava pralnega stroja."
         },
         "confidence_threshold": {
-          "name": "Prag zaupanja",
-          "description": "Najmanjše zaupanje ujemanja (0,50–0,95) za uporabo oznak. Pustite prazno, da se uporabi nastavitev naprave „Zaupanje samodejnega označevanja“."
+          "name": "Prag podobnosti",
+          "description": "Najmanjša podobnost (0,50–0,95) za uporabo oznak. Pustite prazno, da se uporabi nastavitev naprave „Podobnost za samodejno označevanje“."
         }
       }
     },

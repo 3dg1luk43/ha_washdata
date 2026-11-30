@@ -113,7 +113,7 @@
     "apply_trim": "Rakenda kärpimine",
     "auto_detect_split": "Automaatne tuvastamine",
     "auto_label_cycles": "Automaatsed märgistamise tsüklid",
-    "auto_label_cycles_tip": "Anna nimi märgistamata tsüklitele, mille vaste usaldus ületab läve.",
+    "auto_label_cycles_tip": "Anna nimi märgistamata tsüklitele, mille sarnasus ületab läve.",
     "cancel": "Tühista",
     "clear_debug": "Silumisandmete kustutamine",
     "clear_splits": "Tühjenda",
@@ -295,8 +295,8 @@
     "confidence": {
       "auto": "Peab olema vähemalt vaste läve tasemel ({match})",
       "learning": "Peab olema vähemalt vaste läve tasemel ({match})",
-      "match_for_auto": "Peab olema kuni automaatse sildi usalduse ({alc})",
-      "match_for_learning": "Peab olema kuni õppimise usalduse tasemel ({lc})"
+      "match_for_auto": "Peab olema kuni Automaatse Sildi Sarnasuse tasemel ({alc})",
+      "match_for_learning": "Peab olema kuni Õppimise Sarnasuse tasemel ({lc})"
     },
     "duration_ratio": {
       "max": "Peab olema suurem kui minimaalse kestuse suhe ({min})",
@@ -432,7 +432,7 @@
     "cohesion_low": "⚠ madal ühtesus {pct}%",
     "compare_profiles": "Võrrelge profiilidega",
     "confidence": "Usaldus",
-    "confidence_threshold": "Usalduse lävi",
+    "confidence_threshold": "Sarnasuse lävi",
     "correct_duration": "Õige kestus (min, valikuline)",
     "correct_profile": "Õige profiil",
     "cost": "Maksumus",
@@ -839,7 +839,7 @@
     "artifact_header_other": "Selle tsükli jooksul tuvastati {n} anomaaliat",
     "artifact_pause_detail": "Võimsus langes umbes {n}s ajaks peaaegu nulli ja taastus siis. Tõenäoliselt avati uks või tsükkel peatati.",
     "artifact_spike_detail": "Ületas tavapärase võimsusriba umbes {n}s jooksul.",
-    "auto_label_intro": "Määrake profiilid märgistamata tsüklitele, mille sobivuse usaldus eemaldab läve.",
+    "auto_label_intro": "Määrake profiilid märgistamata tsüklitele, mille sarnasus ületab läve.",
     "cleanup_intro": "Kõik märgistatud tsüklid on kohakuti. Märgi kõrvalekalded ja eemalda nende märgistus (jäävad ajalukku, kuid ei kujunda enam seda profiili) või kustuta need.",
     "clear_debug_hint": "Ruumi vabastamiseks eemaldage salvestatud silumisandmed.",
     "collecting_data": "Andmete kogumine. Tsükleid on enne peenhäälestuse algust veel vaja: {need} ({current}/{min}).",
@@ -1271,8 +1271,8 @@
       "label": "Maks Kortsudevastane Võimsus"
     },
     "auto_label_confidence": {
-      "doc": "Vaste skoor tsükli lõpus, millest alates programm märgistatakse küsimata. Suurendage seda suurema kindluse jaoks; vähendage, et rohkem tsükleid automaatselt märgistada. Hoidke see suurem kui Õppimise Usaldus.",
-      "label": "Automaatse Sildi Usaldus"
+      "doc": "Sarnasus tsükli lõpus, millest alates programm märgistatakse küsimata. Suurendage seda suurema kindluse jaoks; vähendage, et rohkem tsükleid automaatselt märgistada. Hoidke see suurem kui Õppimise Sarnasus.",
+      "label": "Automaatse Sildi Sarnasus"
     },
     "auto_maintenance": {
       "doc": "Öine puhastus: märgistab vanad tsüklid, mis nüüd selgelt sobivad mõne programmiga, ehitab programmide kõverad uuesti, värskendab anomaaliate tähiseid ja tsüklite tervist ning eemaldab silumisjäljed, kui \"Salvesta Silumise Jäljed\" on väljas. Tsüklid ja nende võimsusjäljed säilitatakse alati.",
@@ -1342,8 +1342,8 @@
       "label": "Min Kestus (Katkestatud)"
     },
     "learning_confidence": {
-      "doc": "Väikseim vasteskoor lõppenud tsükli sildistamiseks. Selge võitja saab sildi; napp tulemus läheb vahekaardi Tsüklid ülevaatusjärjekorda. Sellest allpool ei sildistata ega küsita midagi. Hoidke see väiksem kui Automaatse Sildi Usaldus.",
-      "label": "Õppimise Usaldus"
+      "doc": "Väikseim sarnasus lõppenud tsükli sildistamiseks. Selge võitja saab sildi; napp tulemus läheb vahekaardi Tsüklid ülevaatusjärjekorda. Sellest allpool ei sildistata ega küsita midagi. Hoidke see väiksem kui Automaatse Sildi Sarnasus.",
+      "label": "Õppimise Sarnasus"
     },
     "linked_device": {
       "doc": "Valikuline. Kuvage see WashData seade Home Assistantis teise seadme (nt nutipistiku) all kui \"Ühendatud ... kaudu\".",
@@ -1486,7 +1486,7 @@
       "label": "Min Kestuse Suhe"
     },
     "profile_match_threshold": {
-      "doc": "Reaalajas vaste skoor, mida tsükkel vajab, enne kui nutikas lõpetamine või kortsudevastane lõpetamine tohib selle varem lõpetada. Kuvatavat programmi see ei muuda. Tõstke seda, kui nõrgad vasted lõpetavad tsükleid liiga vara; langetage, kui selged vasted ootavad väljalülitumise viivituse ära.",
+      "doc": "Sarnasus, mida reaalajas vaste vajab, enne kui nutikas lõpetamine või kortsudevastane lõpetamine tohib tsükli varem lõpetada. Kuvatavat programmi see ei muuda. Tõstke seda, kui nõrgad vasted lõpetavad tsükleid liiga vara; langetage, kui selged vasted ootavad väljalülitumise viivituse ära.",
       "label": "Vaste Lävi"
     },
     "progress_reset_delay": {
@@ -1936,7 +1936,7 @@
         "lower": "Sulgeb ka lühemad või madalama energiatarbe tsüklid"
       },
       "learning_confidence": {
-        "higher": "Õpib ainult väga kindlatest vastetest – aeglasem, kuid usaldusväärsem",
+        "higher": "Õpib ainult lähedastest vastetest; aeglasem, kuid usaldusväärsem",
         "lower": "Õpib rohkematest tsüklitest; mudel võib olla müraram"
       },
       "min_off_gap": {
@@ -1956,7 +1956,7 @@
         "lower": "Kiirem lõpu tuvastamine – sobib hästi selge sisse/välja seadmetele"
       },
       "profile_match_threshold": {
-        "higher": "Kinnitab ainult suure kindlusega vasteid; rohkem tsükleid jääb märgistamata",
+        "higher": "Kinnitab ainult lähedasemaid vasteid; rohkem tsükleid jääb märgistamata",
         "lower": "Sobib rohkema tsükliga; mõnda võib olla veidi vale"
       },
       "start_threshold_w": {
@@ -2200,7 +2200,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ükski programm ei sobinud",
-    "below_floor": "Madalam kui Õppimise Usaldus",
+    "below_floor": "Madalam kui Õppimise Sarnasus",
     "ambiguous": "Märgitud ebaselgeks",
     "margin": "Liiga lähedal teisele kandidaadile",
     "unknown_profile": "Programmi pole enam olemas",

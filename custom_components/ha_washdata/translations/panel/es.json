@@ -69,7 +69,7 @@
     "apply_trim": "Aplicar recorte",
     "auto_detect_split": "Detección automática",
     "auto_label_cycles": "Ciclos de etiquetado automático",
-    "auto_label_cycles_tip": "Poner nombre a los ciclos sin etiquetar cuya confianza de coincidencia supera el umbral.",
+    "auto_label_cycles_tip": "Poner nombre a los ciclos sin etiquetar cuya similitud supera el umbral.",
     "cancel": "Cancelar",
     "clear_debug": "Borrar datos de depuración",
     "clear_splits": "Borrar",
@@ -245,8 +245,8 @@
     "confidence": {
       "auto": "Debe ser mayor o igual al Umbral de coincidencia ({match})",
       "learning": "Debe ser mayor o igual al Umbral de coincidencia ({match})",
-      "match_for_auto": "Debe ser menor o igual a la Confianza de etiquetado automático ({alc})",
-      "match_for_learning": "Debe ser menor o igual a la Confianza de aprendizaje ({lc})"
+      "match_for_auto": "Debe ser menor o igual a la Similitud de etiquetado automático ({alc})",
+      "match_for_learning": "Debe ser menor o igual a la Similitud de aprendizaje ({lc})"
     },
     "duration_ratio": {
       "max": "Debe ser mayor que el Ratio de duración mínimo ({min})",
@@ -381,7 +381,7 @@
     "cohesion_low": "⚠ cohesión baja {pct}%",
     "compare_profiles": "Comparar con perfiles",
     "confidence": "Confianza",
-    "confidence_threshold": "Umbral de confianza",
+    "confidence_threshold": "Umbral de similitud",
     "correct_duration": "Duración correcta (min, opcional)",
     "correct_profile": "Perfil correcto",
     "cost": "Costo",
@@ -799,7 +799,7 @@
     "artifact_header_other": "{n} anomalías detectadas durante este ciclo",
     "artifact_pause_detail": "La potencia cayó casi a cero durante ~{n}s y luego volvió. Probablemente se abrió la puerta o se pausó el ciclo.",
     "artifact_spike_detail": "Superó la banda de potencia habitual durante ~{n}s.",
-    "auto_label_intro": "Asigne perfiles a ciclos sin etiquetar cuya confianza de coincidencia supere el umbral.",
+    "auto_label_intro": "Asigne perfiles a ciclos sin etiquetar cuya similitud supere el umbral.",
     "cleanup_intro": "Todos los ciclos etiquetados superpuestos. Marque los atípicos y luego quíteles la etiqueta (se quedan en el historial, pero dejan de dar forma a este perfil) o elimínelos.",
     "clear_debug_hint": "Elimine los datos de depuración almacenados para liberar espacio.",
     "collecting_data": "Recopilando datos. Ciclos que faltan para que pueda comenzar el ajuste fino: {need} ({current}/{min}).",
@@ -1235,8 +1235,8 @@
       "label": "Potencia máxima antiarrugas"
     },
     "auto_label_confidence": {
-      "doc": "Puntuación de coincidencia al final del ciclo a partir de la cual el programa se etiqueta sin preguntar. Súbala para tener más certeza; bájela para etiquetar más ciclos automáticamente. Manténgala por encima de la Confianza de aprendizaje.",
-      "label": "Confianza de etiquetado automático"
+      "doc": "Similitud al final del ciclo a partir de la cual el programa se etiqueta sin preguntar. Súbala para tener más certeza; bájela para etiquetar más ciclos automáticamente. Manténgala por encima de la Similitud de aprendizaje.",
+      "label": "Similitud de etiquetado automático"
     },
     "auto_maintenance": {
       "doc": "Limpieza nocturna: etiqueta ciclos antiguos que ahora coinciden claramente con un programa, reconstruye las curvas de los programas, actualiza las marcas de anomalía y la salud de los ciclos, y elimina las trazas de depuración si Guardar trazas de depuración está desactivado. Los ciclos y sus trazas de potencia se conservan siempre.",
@@ -1306,8 +1306,8 @@
       "label": "Duración mínima (interrumpido)"
     },
     "learning_confidence": {
-      "doc": "Puntuación de coincidencia mínima para etiquetar un ciclo terminado. Un ganador claro se etiqueta; un caso dudoso va a la cola de revisión de Ciclos. Por debajo, no se etiqueta ni se pregunta nada. Manténgala por debajo de la Confianza de etiquetado automático.",
-      "label": "Confianza de aprendizaje"
+      "doc": "Similitud mínima para etiquetar un ciclo terminado. Un ganador claro se etiqueta; un caso dudoso va a la cola de revisión de Ciclos. Por debajo, no se etiqueta ni se pregunta nada. Manténgala por debajo de la Similitud de etiquetado automático.",
+      "label": "Similitud de aprendizaje"
     },
     "linked_device": {
       "doc": "Opcional. Mostrar este dispositivo WashData bajo otro dispositivo (p. ej. el enchufe inteligente) en Home Assistant, como \"Conectado a través de ...\".",
@@ -1450,7 +1450,7 @@
       "label": "Proporción mínima de duración"
     },
     "profile_match_threshold": {
-      "doc": "Puntuación de coincidencia en vivo que necesita un ciclo antes de que la Terminación inteligente o el final antiarrugas puedan terminarlo antes de tiempo. No cambia el programa mostrado. Súbala si coincidencias débiles terminan ciclos demasiado pronto; bájela si coincidencias claras esperan todo el retardo de apagado.",
+      "doc": "Similitud que necesita una coincidencia en vivo antes de que la Terminación inteligente o el final antiarrugas puedan terminar el ciclo antes de tiempo. No cambia el programa mostrado. Súbala si coincidencias débiles terminan ciclos demasiado pronto; bájela si coincidencias claras esperan todo el retardo de apagado.",
       "label": "Umbral de coincidencia"
     },
     "progress_reset_delay": {
@@ -1902,7 +1902,7 @@
         "lower": "También cierra ciclos cortos o de baja energía"
       },
       "learning_confidence": {
-        "higher": "Aprende solo de coincidencias muy confiables – más lento pero más fiable",
+        "higher": "Aprende solo de coincidencias cercanas; más lento pero más fiable",
         "lower": "Aprende de más ciclos; el modelo puede ser menos preciso"
       },
       "min_off_gap": {
@@ -1922,7 +1922,7 @@
         "lower": "Detección de fin más rápida – ideal para electrodomésticos con encendido/apagado limpio"
       },
       "profile_match_threshold": {
-        "higher": "Solo confirma coincidencias de alta confianza; más ciclos quedan sin etiquetar",
+        "higher": "Solo confirma coincidencias más cercanas; más ciclos quedan sin etiquetar",
         "lower": "Coincide con más ciclos; algunos pueden ser ligeramente incorrectos"
       },
       "start_threshold_w": {
@@ -2220,7 +2220,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ningún programa coincide",
-    "below_floor": "Por debajo de la Confianza de aprendizaje",
+    "below_floor": "Por debajo de la Similitud de aprendizaje",
     "ambiguous": "Coincidencia marcada como ambigua",
     "margin": "Demasiado cerca del segundo candidato",
     "unknown_profile": "El programa ya no existe",
