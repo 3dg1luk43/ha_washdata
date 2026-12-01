@@ -15,12 +15,14 @@ Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
 - End-setting suggestions are retired: they never prevented a false "done" on the recordings; values you applied stay.
 - The two suggestions that repair a broken device stay, marked Required fix; they cannot be muted.
+- A dishwasher no longer shows running for hours after a short program WashData did not recognise.
 - The match score and the thresholds set in it are called similarity (0-1); values unchanged.
 - The Playground's verdict is the real auto-label decision.
 - Settings history says whether a change came from suggestions, an import or the Community Store.
 
 ### Fixes
 
+- **A dishwasher could show running long after a short program**: when WashData had not recognised the program, the dishwasher's drying-phase hold still waited for 85% of the length of whatever longer program the cycle looked most like, however weakly, and then for its pump-out. On a recorded dishwasher a 7 min Rinse that looked a little like its 3 h Eco (similarity 0.22) showed running for about 2.4 h after it finished; it now ends after the usual 60 min wait. The hold now needs a program WashData has committed to, or a match at the match threshold (0.4); a program you pick counts once it is applied. Replayed on 213 dishwasher cycles: three short cycles end 8 to 12 min sooner, no cycle ends early or is split.
 - **Apply all could split cycles, and an Off Delay suggestion came back every time** ([#541](https://github.com/3dg1luk43/ha_washdata/issues/541)): on the reporter's washer a suggested Off Delay of 359 s (from 2001 s) split 9 named cycles, and each analysis, fed by the pieces, suggested another. The check that held suggestions back assumed the longest end wait, but a recognised program can end a cycle after Off Delay alone. Washers no longer get an Off Delay suggestion (below); where it stays, on pumps and Threshold Devices, it is checked against that shorter wait. Thanks to @louishollmann.
 
 ### Changes

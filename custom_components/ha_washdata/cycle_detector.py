@@ -163,6 +163,12 @@ ML_END_GUARD_MAX_DEFER_SECONDS = 1800.0  # cap the extra wait the guard may add 
 # (data-clock seconds). Safe to cache: the guard only ever *defers* and terminal
 # drop only ever *shortens*, so both tolerate a value up to this window stale.
 ML_PROVIDER_THROTTLE_SECONDS = 30.0
+
+#: Half ``match_interval`` until the first commit (audit LIVE-17, register item 404).
+#: A module flag so ``devtools/eta_eval.py --pre-404`` can replay the old cadence
+#: without touching ``_match_committed``, which the dishwasher end holds read
+#: (register item 722).
+HALVE_UNCOMMITTED_MATCH_INTERVAL = True
 # ENDING energy gate vs a flat standby (audit DETECT-08, item 95 residual). The
 # gate's bar is end_energy_threshold x 3600 / off_delay as a MEAN power (1.0 W at
 # 180 s, 0.1 W at 1800 s), so a standby sitting between that bar and the stop
@@ -1971,7 +1977,7 @@ class CycleDetector:
         if not force and self._last_match_time:
             elapsed = (timestamp - self._last_match_time).total_seconds()
             interval = float(self._config.match_interval)
-            if not getattr(self, "_match_committed", True):
+            if HALVE_UNCOMMITTED_MATCH_INTERVAL and not getattr(self, "_match_committed", True):
                 interval /= 2.0
             if elapsed < interval:
                 return
@@ -2726,7 +2732,10 @@ class CycleDetector:
         300 s try was empty too and the first commit came a median 25 min in.
         Measured: right programme shown 56.2 -> 61.0% of cycle time, never
         committed 8 -> 4 of 247, +19% matcher CPU. Persistence stays a match
-        count, as in the measured arm.
+        count, as in the measured arm. The dishwasher drying and pump-out holds
+        read it too (register item 722): an uncommitted guess holds only at the
+        match threshold. A hand-picked program is not flagged committed; its match
+        carries similarity 1.0 once it lands.
         """
         self._match_committed = bool(committed)
 
@@ -6179,11 +6188,26 @@ class CycleDetector:
         # same one used by the end-spike arm gate, so both move together) so that
         # smart termination can catch the true end (~99% of expected) instead.
         # Confidence may be low this early, so the normal confidence gate is
-        # bypassed here.
-        if (
+        # bypassed here for a committed program; an uncommitted guess needs the
+        # match threshold (register item 722). The detector holds the matcher's
+        # per-check best guess whether or not the caller committed it: ungated, a
+        # 6.7 min Rinse guessed at similarity 0.22 to be a 178 min Eco was held to
+        # 85% of the Eco (~96 min late), and the pump-out wait below then to its end
+        # + 30 min. Commit alone cut a real, not yet committed Eco held at 0.658 (an
+        # early end 42 min before its programme end and a split, end_gate_eval).
+        # No ambiguity test, unlike the floor above: dropping this hold is the risky
+        # direction, and an Eco torn between two long variants still needs it.
+        dw_hold = (
             self._config.device_type == "dishwasher"
             and self._matched_profile
             and self._expected_duration > 0
+            and (
+                getattr(self, "_match_committed", True)
+                or self._last_match_confidence >= self._config.match_confidence_threshold
+            )
+        )
+        if (
+            dw_hold
             and duration
             < (self._expected_duration * DISHWASHER_END_SPIKE_MIN_PROGRESS)
         ):
@@ -6209,7 +6233,9 @@ class CycleDetector:
         # past_wait_period kicks in and finalises; below it, the fallback
         # timeout's energy gate is the safety net for cycles whose pump-out
         # never arrives.
-        # Mirrors the STATE_ENDING pump-out wait so both paths release together.
+        # Mirrors the STATE_ENDING pump-out wait so both paths release together
+        # (that one needs a confident match past 99% of expected; this one also the
+        # item-722 gate above).
         # Keep deferring while we are still inside the wait window, UNLESS the cycle
         # has already reached its expected duration and has since been sustained-quiet
         # for DISHWASHER_END_SPIKE_QUIET_RELEASE_SECONDS - in which case any terminal
@@ -6223,9 +6249,7 @@ class CycleDetector:
             >= self._dishwasher_quiet_release_s()
         )
         if (
-            self._config.device_type == "dishwasher"
-            and self._matched_profile
-            and self._expected_duration > 0
+            dw_hold
             and not self._end_spike_seen
             and duration
             < (self._expected_duration + self._dishwasher_end_spike_wait_s())

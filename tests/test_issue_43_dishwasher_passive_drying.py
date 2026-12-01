@@ -114,6 +114,8 @@ class TestDishwasherDeferralProtection:
         # Manually set up state as if we're mid-cycle in ENDING
         det._state = STATE_ENDING
         det._matched_profile = "ECO"
+        # The manager has committed the program (register item 722).
+        det.set_match_committed(True)
         det._expected_duration = expected_duration
         det._last_match_confidence = confidence
         det._current_cycle_start = _ts(0)
@@ -357,6 +359,7 @@ class TestDishwasherPassiveDryingIntegration:
 
         # Inject profile match at 118 min so _expected_duration is known
         EXPECTED_DURATION = 14112.0  # ~235 min (cycle 0 from user data)
+        det.set_match_committed(True)  # committed by the manager (item 722)
         det.update_match(("ECO", 0.45, EXPECTED_DURATION, None, False))
 
         # Active wash phase: 0 → 111 min (6660s)
@@ -418,6 +421,7 @@ class TestDishwasherPassiveDryingIntegration:
         det, completed = _make_detector(cfg)
 
         EXPECTED_DURATION = 14112.0  # ~235 min
+        det.set_match_committed(True)  # committed by the manager (item 722)
         det.update_match(("ECO", 0.45, EXPECTED_DURATION, None, False))
 
         # Wash phase
@@ -460,6 +464,7 @@ class TestDishwasherPassiveDryingIntegration:
         det, completed = _make_detector(cfg)
 
         EXPECTED_DURATION = 14112.0
+        det.set_match_committed(True)  # committed by the manager (item 722)
         det.update_match(("ECO", 0.45, EXPECTED_DURATION, None, False))
 
         # Wash phase
@@ -564,6 +569,7 @@ class TestEndSpikeProgressGate:
     def test_mid_cycle_spike_does_not_arm_smart_termination(self) -> None:
         """A spike at ~50% of expected duration must not set _end_spike_seen."""
         det, _ = self._make_det()
+        det.set_match_committed(True)  # committed by the manager (item 722)
         det.update_match(("ECO", 0.65, self.EXPECTED_DURATION, None, False))
 
         # Wash phase 0–110 min
@@ -584,6 +590,7 @@ class TestEndSpikeProgressGate:
     def test_real_end_spike_at_pump_out_arms_smart_termination(self) -> None:
         """A spike at ~99% of expected duration must set _end_spike_seen."""
         det, _ = self._make_det()
+        det.set_match_committed(True)  # committed by the manager (item 722)
         det.update_match(("ECO", 0.65, self.EXPECTED_DURATION, None, False))
 
         # Wash 0–110 min, drop, ENDING
@@ -613,6 +620,7 @@ class TestEndSpikeProgressGate:
         """Smoke-test: full April 27 timeline produces exactly one cycle of
         ~234 min, NOT a 222-min cycle followed by a 3-min ghost cycle."""
         det, completed = self._make_det()
+        det.set_match_committed(True)  # committed by the manager (item 722)
         det.update_match(("ECO", 0.65, self.EXPECTED_DURATION, None, False))
 
         # Wash phase

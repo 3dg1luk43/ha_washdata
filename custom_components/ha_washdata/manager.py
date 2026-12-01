@@ -1585,9 +1585,7 @@ class WashDataManager:
             # Built by name (audit DETECT-15); see CycleDetector.MatchContext.
             terminal_high = self._terminal_high_for_guards(profile_name)
             # Half-interval matching until the first commit (audit LIVE-17).
-            self.detector.set_match_committed(
-                match_rules.program_is_committed(self._current_program)
-            )
+            self._sync_detector_commit()
             self.detector.update_match(MatchContext(
                 profile_name=profile_name,
                 confidence=gate.confidence,
@@ -2543,6 +2541,11 @@ class WashDataManager:
                                 "reverting to auto-detect",
                                 manual_name,
                             )
+
+                    # The commit flag is not in the detector snapshot: without this the
+                    # dishwasher drying hold stayed off until the next match tick
+                    # (register item 722).
+                    self._sync_detector_commit()
 
                     # Restore persisted start-notification/event flags from snapshot.
                     self._notified_start = bool(
@@ -11378,6 +11381,21 @@ class WashDataManager:
         """
         return match_rules.profile_duration(value)
 
+    def _sync_detector_commit(self) -> None:
+        """Tell the detector whether the matcher committed a program (item 722).
+
+        The dishwasher drying and pump-out holds read it, and a restart restores
+        the program but not the flag, so the restore path calls this too. A program
+        picked by hand is not committed, as in the snapshot: until the pick lands,
+        the detector still holds the old guess, and the holds must judge that guess
+        by its own similarity (the pick's match carries 1.0 once it lands). Clearing
+        the flag on a pick also halves the match interval, so the pick lands sooner.
+        """
+        self.detector.set_match_committed(
+            not getattr(self, "_manual_program_active", False)
+            and match_rules.program_is_committed(getattr(self, "_current_program", None))
+        )
+
     def _apply_manual_program(
         self, profile_name: str, profile: dict[str, Any] | None
     ) -> None:
@@ -11391,6 +11409,7 @@ class WashDataManager:
             self._program_pick_generation = getattr(self, "_program_pick_generation", 0) + 1
         self._current_program = profile_name
         self._manual_program_active = True
+        self._sync_detector_commit()
 
         # Update expected duration immediately. A profile with nothing learned yet
         # (hand-created, or imported before its first cycle) must CLEAR the duration
@@ -11722,6 +11741,7 @@ class WashDataManager:
         self._matched_profile_duration = None
         if state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
             self._current_program = "detecting..."
+            self._sync_detector_commit()
             self._last_phase_estimate_time = None
             if state == STATE_RUNNING:
                 self._update_estimates()  # Trigger immediate re-detection attempt
