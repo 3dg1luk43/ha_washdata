@@ -103,6 +103,7 @@ from .const import (
     DEVICE_TYPE_PUMP,
     SIGNAL_WASHER_UPDATE,
     NOTIFY_EVENT_START,
+    START_CARD_MIN_VISIBLE_S,
     NOTIFY_EVENT_FINISH,
     NOTIFY_ACTIONS_MAX_QUEUED,
     NOTIFY_EVENT_LIVE,
@@ -840,6 +841,11 @@ class WashDataManager:
         # iOS Live Activity: whether the "start" lifecycle marker has been emitted on
         # the first live notification of the current cycle. Reset per cycle.
         self._live_activity_started = False
+        # #553: when the start card reached the lifecycle tag (None: another card
+        # replaced it, or none was sent this cycle), and whether the #446 handover
+        # clear is waiting for it to have been on the phone START_CARD_MIN_VISIBLE_S.
+        self._start_card_sent_at: datetime | None = None
+        self._lifecycle_handover_pending = False
         # Single per-device identity shared by start/live/reminder/finished so each
         # replaces the previous on the mobile app (and collapses to one entry on the
         # persistent-notification fallback). The clean-laundry nag uses its own tag
@@ -8960,6 +8966,8 @@ class WashDataManager:
             event_type=event_type,
             extra_vars=extra_vars,
         )
+        if service_sent and (extra_vars or {}).get("tag") == self._lifecycle_tag:
+            self._note_lifecycle_card(event_type)
 
         if actions_sent or service_sent:
             targets: list[str] = []
@@ -9396,7 +9404,8 @@ class WashDataManager:
             pending = [
                 e for e in _head if e.get("event_type") == NOTIFY_EVENT_LIVE
             ] + pending[_last_start + 1 :]
-            self._hand_over_lifecycle_to_live_activity()
+            # A start card delivered just above makes this wait (#553).
+            self._request_lifecycle_handover()
             handover_done = True
 
         for entry in pending:
@@ -9535,6 +9544,10 @@ class WashDataManager:
         self._live_chronometer_overrun_sent = False
         if not keep_activity_started:
             self._live_activity_started = False
+            # A cycle boundary: a waiting handover belongs to the cycle that ended,
+            # and must never clear the finished card that follows (#553).
+            self._lifecycle_handover_pending = False
+            self._start_card_sent_at = None
 
     @staticmethod
     def _is_mobile_notify_service(notify_service: str | None) -> bool:
@@ -9639,6 +9652,7 @@ class WashDataManager:
             return
         if self.detector.state not in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
             return
+        self._maybe_finish_lifecycle_handover()
 
         # #437: a match landing is not the same as an ETA existing.
         # _update_remaining_only() is throttled to one estimate per 5 s, so the tick
@@ -9841,8 +9855,55 @@ class WashDataManager:
         frozen on the phone: #446's own bug, reached from the other side.
         """
         if not self._live_activity_started:
-            self._hand_over_lifecycle_to_live_activity()
+            self._request_lifecycle_handover()
         self._live_activity_started = True
+
+    def _note_lifecycle_card(self, event_type: str | None) -> None:
+        """Record which card a delivered notification left on the lifecycle tag (#553).
+
+        A start card arms the handover's wait; any other (the pre-completion
+        reminder, the finished notification) replaced the start card in place, so a
+        handover still waiting would now delete THAT card: it is dropped.
+        """
+        if event_type == NOTIFY_EVENT_START:
+            self._start_card_sent_at = utc_now()
+            return
+        self._start_card_sent_at = None
+        self._lifecycle_handover_pending = False
+
+    def _request_lifecycle_handover(self) -> None:
+        """The #446 handover, or, while the start card is younger than
+        ``START_CARD_MIN_VISIBLE_S``, a note to run it once it is (#553).
+
+        The first live update leaves on the first running tick, in the same second
+        as the start card, and the companion's pushes are not delivered in order: a
+        clear landing second removed the start card from an iPhone as it arrived.
+        ``_maybe_finish_lifecycle_handover`` runs the waiting clear.
+        """
+        sent = self._start_card_sent_at
+        if sent is not None and (
+            utc_now() - sent
+        ).total_seconds() < START_CARD_MIN_VISIBLE_S:
+            self._lifecycle_handover_pending = True
+            return
+        self._lifecycle_handover_pending = False
+        self._hand_over_lifecycle_to_live_activity()
+
+    def _maybe_finish_lifecycle_handover(self) -> None:
+        """Run a handover ``_request_lifecycle_handover`` deferred, once the start
+        card has been on the phone ``START_CARD_MIN_VISIBLE_S`` (#553). Called from
+        the live-progress check, which runs only while a cycle is in progress, so it
+        never fires after the cycle ended; a card that replaced the start card, or a
+        cycle boundary, has already dropped it."""
+        if not self._lifecycle_handover_pending:
+            return
+        sent = self._start_card_sent_at
+        if sent is not None and (
+            utc_now() - sent
+        ).total_seconds() < START_CARD_MIN_VISIBLE_S:
+            return
+        self._lifecycle_handover_pending = False
+        self._hand_over_lifecycle_to_live_activity()
 
     def _hand_over_lifecycle_to_live_activity(self) -> None:
         """Drop the lifecycle-tagged card as the live activity takes over (#446).

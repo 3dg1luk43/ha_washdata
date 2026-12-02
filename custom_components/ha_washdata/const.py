@@ -327,6 +327,11 @@ DEFAULT_NOTIFY_REMINDER_MESSAGE = "{device}: about {minutes} minutes left."
 DEFAULT_NOTIFY_LIVE_WAITING_MESSAGE = "{device}: No profile matched yet."
 DEFAULT_NOTIFY_ONLY_WHEN_HOME = False
 DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS = 300
+# #553: the start card stays at least this long before the live activity's handover
+# clears it (#446). The first live update leaves on the first running tick, in the
+# same second as the start card, and push delivery does not keep the two in order:
+# when the clear landed second, an iPhone removed the start card as it arrived.
+START_CARD_MIN_VISIBLE_S = 60.0
 DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT = 20
 DEFAULT_NOTIFY_LIVE_CHRONOMETER = False
 DEFAULT_NOTIFY_LIVE_STICKY = False  # #347: off = today's behaviour (tap dismisses)

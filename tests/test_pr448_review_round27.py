@@ -519,6 +519,10 @@ def _flush_mgr(pending):
     m._live_notification_sent_count = 0
     m._last_live_notification_time = None
     m._lifecycle_tag = "tag_lifecycle"
+    # #553: the stub's dispatch records no start card, so the handover is immediate
+    # and these tests keep checking the queue order (test_issue_553_* the wait).
+    m._start_card_sent_at = None
+    m._lifecycle_handover_pending = False
     m.log: list = []
 
     def _dispatch(message, **kw):
