@@ -303,8 +303,8 @@ def _parse_phase_envelope(
 
 
 def _window_values(
-    power_data: Any, window_s: float
-) -> np.ndarray[Any, np.dtype[np.float64]] | None:
+    power_data: Any, window_s: float, with_offsets: bool = False
+) -> Any:
     """Powers of the trailing ``window_s`` of a ``(datetime, power)`` trace.
 
     Exactly what ``power_data_to_offsets`` + the ``offsets >= last - window``
@@ -347,9 +347,11 @@ def _window_values(
                 anchor = kept[0].timestamp()
                 break
         if anchor is None:
-            return np.array([], dtype=float)
+            empty = np.array([], dtype=float)
+            return (empty, empty.copy()) if with_offsets else empty
         window_start: float | None = None
         tail: list[float] = []
+        tail_t: list[float] = []
         for row in reversed(power_data):
             kept = _row(row)
             if kept is None:
@@ -360,8 +362,10 @@ def _window_values(
             if offset < window_start:
                 break
             tail.append(kept[1])
+            tail_t.append(offset)
         tail.reverse()
-        return np.array(tail)
+        tail_t.reverse()
+        return (np.array(tail), np.array(tail_t)) if with_offsets else np.array(tail)
     except Exception:  # pylint: disable=broad-exception-caught
         return None
 
@@ -433,7 +437,7 @@ def estimate_phase_progress(
     # only those (audit PROGRESS-17: the whole trace was converted on every 5 s
     # estimate, on the event loop). `_window_values` returns exactly what the
     # full conversion + time mask selects, or None to take that full path.
-    _windowed = _window_values(current_power_data, window_duration)
+    _windowed = _window_values(current_power_data, window_duration, True)
     if _windowed is None:
         # Extract power offsets from current cycle (any format -> [offset, power])
         current_offsets_list = power_data_to_offsets(
@@ -449,11 +453,12 @@ def estimate_phase_progress(
 
         window_mask = current_offsets >= window_start_time
         current_window_values = current_values[window_mask]
-    elif _windowed.size == 0:
+        current_window_offsets = current_offsets[window_mask]
+    elif _windowed[0].size == 0:
         logger.debug("No valid current power offsets, cannot estimate phase")
         return None
     else:
-        current_window_values = _windowed
+        current_window_values, current_window_offsets = _windowed
 
     if len(current_window_values) < 3:
         logger.debug("Insufficient data in current window for phase estimation")
@@ -504,7 +509,25 @@ def estimate_phase_progress(
         len(envelope_arrays["min"]),
         len(envelope_arrays["max"]),
     )
+    active_len = min(active_len, len(time_grid))
     scan_n = min(len(time_grid) - 1, active_len)
+    rel_t = np.asarray(current_window_offsets, dtype=float)
+    rel_t = rel_t - rel_t[0]
+    active_t = np.asarray(time_grid[:active_len], dtype=float)
+    t_last = float(active_t[-1]) if active_t.size else 0.0
+
+    # #551: the envelope is read at the live window's own reading times from each
+    # candidate start, so both sides cover the same span. It used to take as many
+    # grid POINTS as the window had readings: 12 readings 5 s apart (55 s) were
+    # scored against ~300 s of a 30.9 s grid (an envelope learned from a 30 s plug),
+    # which at the true position spanned the next heater block, so a dryer's heater
+    # pause matched the flat cool-down and its remaining time fell to ~10 min.
+    def _bands_at(starts: Any) -> tuple[Any, Any, Any, Any]:
+        x = np.minimum(np.asarray(starts, dtype=float)[..., None] + rel_t, t_last)
+        return tuple(
+            np.interp(x, active_t, envelope_arrays[k][:active_len])
+            for k in ('avg', 'min', 'max', 'std')
+        )
     if scan_n <= 0:
         logger.debug("Envelope has no active offsets, cannot estimate phase")
         return None
@@ -522,19 +545,7 @@ def estimate_phase_progress(
         b_tws: float | None = None
         for i in range(scan_n):
             time_window_start = float(time_grid[i])
-            envelope_window_start = i
-            envelope_window_end = min(i + len(current_window_values), active_len)
-            if envelope_window_end <= envelope_window_start:
-                continue
-            avg_window = envelope_arrays["avg"][envelope_window_start:envelope_window_end]
-            min_window = envelope_arrays["min"][envelope_window_start:envelope_window_end]
-            max_window = envelope_arrays["max"][envelope_window_start:envelope_window_end]
-            if len(avg_window) != len(current_window_values):
-                x_old = np.linspace(0, 1, len(avg_window))
-                x_new = np.linspace(0, 1, len(current_window_values))
-                avg_window = np.interp(x_new, x_old, avg_window)
-                min_window = np.interp(x_new, x_old, min_window)
-                max_window = np.interp(x_new, x_old, max_window)
+            avg_window, min_window, max_window, _s = _bands_at(time_window_start)
             within_bounds = np.all(
                 (current_window_values >= min_window * 0.8)
                 & (current_window_values <= max_window * 1.2)
@@ -569,14 +580,8 @@ def estimate_phase_progress(
         return b_progress, b_score, b_in_bounds, b_tws
 
     def _scan_vectorized() -> tuple[float | None, float, bool, float | None]:
-        from numpy.lib.stride_tricks import sliding_window_view
-
         cur = np.asarray(current_window_values, dtype=float)
         w = len(cur)
-        avg_arr = envelope_arrays["avg"]
-        min_arr = envelope_arrays["min"]
-        max_arr = envelope_arrays["max"]
-        length = active_len
         n = scan_n
         if n <= 0 or w == 0:
             return _scan_scalar()
@@ -592,54 +597,25 @@ def estimate_phase_progress(
         tg = np.asarray(time_grid[:n], dtype=float)
         time_penalty = np.minimum(1.0, np.abs(tg - current_duration) / (target_duration * 0.3))
 
-        # Interior: full-width windows (no interpolation). i in [0, hi].
-        hi = min(length - w, n - 1)
-        if hi >= 0 and length >= w:
-            rows = hi + 1
-            A = sliding_window_view(avg_arr, w)[:rows]
-            Mn = sliding_window_view(min_arr, w)[:rows]
-            Mx = sliding_window_view(max_arr, w)[:rows]
-            row_mean = A.mean(axis=1)
-            A_c = A - row_mean[:, None]
-            row_ss = np.einsum("ij,ij->i", A_c, A_c)
-            dot = A_c @ cur_c
-            corr = np.zeros(rows, dtype=float)
-            good = (row_ss > 0.0) & cur_std_pos
-            corr[good] = dot[good] / np.sqrt(row_ss[good] * cur_ss)
-            mae = np.mean(np.abs(A - cur[None, :]), axis=1)
-            row_max = A.max(axis=1)
-            max_power = np.maximum(np.maximum(row_max, cur_max), 1.0)
-            mae_norm = 1.0 - np.minimum(mae / max_power, 1.0)
-            bounds_score = np.mean((cur[None, :] >= Mn) & (cur[None, :] <= Mx), axis=1)
-            within[:rows] = np.all(
-                (cur[None, :] >= Mn * 0.8) & (cur[None, :] <= Mx * 1.2), axis=1
-            )
-            sc = 0.4 * np.maximum(corr, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
-            scores[:rows] = sc * (1.0 - 0.4 * time_penalty[:rows])
-
-        # Tail: partial windows (i + w > length) need the same interp as the scalar
-        # path; there are at most w-1 of these, so a small loop is fine.
-        for i in range(max(hi + 1, 0), min(length, n)):
-            avg_window = np.interp(
-                np.linspace(0, 1, w), np.linspace(0, 1, length - i), avg_arr[i:length]
-            )
-            min_window = np.interp(
-                np.linspace(0, 1, w), np.linspace(0, 1, length - i), min_arr[i:length]
-            )
-            max_window = np.interp(
-                np.linspace(0, 1, w), np.linspace(0, 1, length - i), max_arr[i:length]
-            )
-            within[i] = bool(np.all((cur >= min_window * 0.8) & (cur <= max_window * 1.2)))
-            bounds_score = float(np.mean((cur >= min_window) & (cur <= max_window)))
-            if cur_std_pos and np.std(avg_window) > 0:
-                correlation = float(np.corrcoef(cur, avg_window)[0, 1])
-            else:
-                correlation = 0.0
-            mae = float(np.mean(np.abs(cur - avg_window)))
-            max_power = max(float(np.max(avg_window)), cur_max, 1.0)
-            mae_norm = 1.0 - min(mae / max_power, 1.0)
-            score = 0.4 * max(correlation, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
-            scores[i] = score * (1.0 - 0.4 * float(time_penalty[i]))
+        rows = n
+        A, Mn, Mx, _S = _bands_at(tg)
+        row_mean = A.mean(axis=1)
+        A_c = A - row_mean[:, None]
+        row_ss = np.einsum("ij,ij->i", A_c, A_c)
+        dot = A_c @ cur_c
+        corr = np.zeros(rows, dtype=float)
+        good = (row_ss > 0.0) & cur_std_pos
+        corr[good] = dot[good] / np.sqrt(row_ss[good] * cur_ss)
+        mae = np.mean(np.abs(A - cur[None, :]), axis=1)
+        row_max = A.max(axis=1)
+        max_power = np.maximum(np.maximum(row_max, cur_max), 1.0)
+        mae_norm = 1.0 - np.minimum(mae / max_power, 1.0)
+        bounds_score = np.mean((cur[None, :] >= Mn) & (cur[None, :] <= Mx), axis=1)
+        within[:rows] = np.all(
+            (cur[None, :] >= Mn * 0.8) & (cur[None, :] <= Mx * 1.2), axis=1
+        )
+        sc = 0.4 * np.maximum(corr, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
+        scores[:rows] = sc * (1.0 - 0.4 * time_penalty[:rows])
 
         best_i = int(np.argmax(scores))          # first max -> matches scalar `>` tie-break
         b_score = float(scores[best_i])
@@ -660,14 +636,7 @@ def estimate_phase_progress(
 
     best_variance = 0.0
     if best_time_window_start is not None:
-        idx_start = int((best_time_window_start / target_duration) * len(time_grid))
-        idx_end = min(
-            idx_start + len(current_window_values), len(envelope_arrays["std"])
-        )
-        if idx_end > idx_start:
-            window_std = envelope_arrays["std"][idx_start:idx_end]
-            if len(window_std) > 0:
-                best_variance = float(np.mean(window_std))
+        best_variance = float(np.mean(_bands_at(best_time_window_start)[3]))
 
     best_progress = max(0.0, min(best_progress, 99.0))
 
