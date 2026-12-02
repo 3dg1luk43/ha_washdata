@@ -48,6 +48,19 @@ def automation_termination_reason(reason: Any) -> Any:
     return TerminationReason.USER.value if reason in AUTOMATION_USER_REASONS else reason
 
 
+#: Register item 725: a cycle the Completion Minimum alone filed as interrupted ends
+#: as a programme when its cycle-end label (or a hand pick) names one it ran at least
+#: this share of: a dishwasher's 6.7 min Rinse is not a false start. Stored corpus:
+#: 9 Rinse runs (4-11 min) promoted; a cancelled 10.8 min Quick wash (23% of its
+#: 48 min) kept. Real completed cycles run as short as 0.13-0.49 of their
+#: programme's median, so a short run is never demoted the other way.
+COMPLETION_BY_PROGRAMME_MIN_FRACTION = 0.5
+#: ...and only after a natural end (not a user or watchdog stop, not a plug pull).
+COMPLETION_BY_PROGRAMME_REASONS = frozenset({
+    TerminationReason.TIMEOUT, TerminationReason.SMART,
+    TerminationReason.DOOR, TerminationReason.EXTERNAL,
+})
+
 # Completed cycles stay eligible for anti-wrinkle handling only for these
 # reasons (a user-stopped cycle is intentionally excluded).
 ANTI_WRINKLE_ELIGIBLE_REASONS = frozenset(

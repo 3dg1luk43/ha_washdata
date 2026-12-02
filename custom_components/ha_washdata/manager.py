@@ -7618,6 +7618,30 @@ class WashDataManager:
                     "Not labeling cycle as '%s': that profile no longer exists.", best
                 )
 
+        # Register item 725: the Completion Minimum filed it as interrupted, but it
+        # is a short programme run to its length (a 6.7 min Rinse), so it finished:
+        # stored, announced and counted as such. Before the add and the announce.
+        if label_gate_ok:
+            _label = cycle_data.get("profile_name")
+            _prof = profiles.get(_label) if isinstance(profiles, dict) else None
+            if match_rules.completed_by_programme(
+                cycle_data,
+                (_prof or {}).get("avg_duration"),
+                interrupted_min_s=self.detector.config.interrupted_min_seconds,
+                completion_min_s=self.detector.config.completion_min_seconds,
+            ):
+                cycle_data["status"] = "completed"
+                self._logger.info(
+                    "Cycle of %.0fs is under the Completion Minimum (%ss) but ran "
+                    "program '%s' to its length: counted as finished.",
+                    float(cycle_data.get("duration") or 0.0),
+                    self.detector.config.completion_min_seconds,
+                    _label,
+                )
+                # The detector already shows Interrupted; this cycle's, not a newer one's.
+                if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+                    self.detector.count_end_as_finished(utc_now())
+
         # Attach extensive debug data if available (and configured). From the
         # complete match, so the stored ranking describes the finished cycle.
         if match_result:

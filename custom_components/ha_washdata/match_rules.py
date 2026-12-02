@@ -53,6 +53,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .const import (
+    COMPLETION_BY_PROGRAMME_MIN_FRACTION,
+    COMPLETION_BY_PROGRAMME_REASONS,
     CYCLE_DURATION_CAP_BASE_BY_DEVICE,
     CYCLE_DURATION_CAP_BASE_S,
     CYCLE_DURATION_CAP_LEGACY_SLACK_S,
@@ -1080,6 +1082,34 @@ def cycle_end_label_verdict(
     if verdict and verdict not in profiles:
         verdict, reason = None, "unknown_profile"
     return verdict, reason
+
+
+def completed_by_programme(
+    cycle: Any, programme_s: Any, *, interrupted_min_s: Any, completion_min_s: Any
+) -> bool:
+    """Whether an interrupted cycle ended as its labelled programme (register item 725).
+
+    ``cycle`` is the finished cycle's data with its cycle-end label applied;
+    ``programme_s`` the labelled programme's usual length. True only when the
+    Completion Minimum alone made it interrupted (at least the false-start floor,
+    under the minimum, after a natural end) and it ran at least
+    ``COMPLETION_BY_PROGRAMME_MIN_FRACTION`` of that length. Pure, never raises.
+    """
+    try:
+        if cycle.get("status") != "interrupted" or not cycle.get("profile_name"):
+            return False
+        if cycle.get("termination_reason") not in COMPLETION_BY_PROGRAMME_REASONS:
+            return False
+        duration = profile_duration(cycle.get("duration"))
+        programme = profile_duration(programme_s)
+        if duration is None or programme is None:
+            return False
+        return (
+            float(interrupted_min_s) <= duration < float(completion_min_s)
+            and duration >= COMPLETION_BY_PROGRAMME_MIN_FRACTION * programme
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
 
 
 def display_sure_pct(margin: float | None) -> int:

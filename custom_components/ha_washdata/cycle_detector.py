@@ -6950,6 +6950,18 @@ class CycleDetector:
         self.reset(target_state=target, timestamp=timestamp)
 
     # Stub methods for compatibility or simpler logic
+    def count_end_as_finished(self, timestamp: datetime) -> bool:
+        """Show the cycle that just ended as Finished, not Interrupted (item 725).
+
+        The manager's cycle-end label found that the Completion Minimum alone filed
+        it as interrupted (``match_rules.completed_by_programme``), after this
+        detector had already moved on. Only while still in that terminal state.
+        """
+        if self._state != STATE_INTERRUPTED:
+            return False
+        self._transition_to(STATE_FINISHED, timestamp)
+        return True
+
     def force_end(self, timestamp: datetime) -> None:
         """Force the cycle to end immediately."""
         if self._state != STATE_OFF:

@@ -1752,6 +1752,14 @@ class _DetailSim:
                 outcome["would_label"] = label is not None
                 outcome["label_profile"] = label
                 outcome["label_reason"] = reason
+                # Register item 725, as the manager at the cycle end.
+                if label is not None and match_rules.completed_by_programme(
+                    {**primary, "profile_name": label},
+                    (self.store.get_profiles().get(label) or {}).get("avg_duration"),
+                    interrupted_min_s=self.config.interrupted_min_seconds,
+                    completion_min_s=self.config.completion_min_seconds,
+                ):
+                    outcome["status"] = "completed"
         outcome["matched_profile"] = last_match["name"]
         outcome["confidence"] = (
             round(float(last_match["conf"]), 3) if last_match["name"] else None
