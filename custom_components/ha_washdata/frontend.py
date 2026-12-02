@@ -724,6 +724,63 @@ async def _do_register_panel(hass: HomeAssistant, src: Path) -> bool:
         return False
 
 
+# #548 / GHSA-6c4x-j74c-7523: WashData 0.4.x wrote SVG charts into the config's
+# ``www/ha_washdata/`` folder, which Home Assistant serves at ``/local/`` WITHOUT
+# authentication; 0.5.0 stopped writing them but never removed them, so a profile
+# chart (``profile_<program>.svg``, a guessable name) stayed downloadable by anyone
+# who can reach the instance. Only these generated names, in these folders.
+LEGACY_SVG_PATTERNS: dict[str, tuple[str, ...]] = {
+    "feedback": ("comparison_",),
+    "preview": ("preview_",),
+    "profiles": ("cleanup_", "profile_"),
+}
+
+
+def remove_legacy_svgs(config_dir: str) -> int:
+    """Delete the 0.4.x SVG charts under ``<config>/www/ha_washdata``; return how many.
+
+    Regular files only, never through a link; a folder is removed once empty, and
+    ``www/ha_washdata`` too. Anything else (a user's own file) is left alone.
+    Blocking: run in the executor. Never raises.
+    """
+    removed = 0
+    base = os.path.join(config_dir, "www", "ha_washdata")
+    try:
+        if os.path.islink(base) or not os.path.isdir(base):
+            return 0
+        for sub, prefixes in LEGACY_SVG_PATTERNS.items():
+            folder = os.path.join(base, sub)
+            if os.path.islink(folder) or not os.path.isdir(folder):
+                continue
+            for name in os.listdir(folder):
+                path = os.path.join(folder, name)
+                if (
+                    name.endswith(".svg")
+                    and name.startswith(prefixes)
+                    and os.path.isfile(path)
+                    and not os.path.islink(path)
+                ):
+                    try:
+                        os.remove(path)
+                        removed += 1
+                    except OSError as err:
+                        _LOGGER.warning(
+                            "Could not delete %s, an old WashData chart Home Assistant "
+                            "serves without a login (#548); delete it by hand: %s", path, err,
+                        )
+            try:
+                os.rmdir(folder)  # only succeeds when empty
+            except OSError:
+                pass
+        try:
+            os.rmdir(base)
+        except OSError:
+            pass
+    except OSError:
+        pass
+    return removed
+
+
 async def async_register_panel(hass: HomeAssistant) -> bool:
     """Serve ha-washdata-panel.js and register a sidebar panel with Home Assistant.
 

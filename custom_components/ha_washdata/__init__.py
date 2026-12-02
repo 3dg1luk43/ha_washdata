@@ -1019,6 +1019,10 @@ async def _async_setup_shared(
         hass.async_create_background_task(
             _async_sweep_orphaned_stores(hass), "ha_washdata orphaned store sweep"
         )
+        # #548: the 0.4.x charts Home Assistant still served without a login.
+        hass.async_create_background_task(
+            _async_remove_legacy_svgs(hass), "ha_washdata legacy svg cleanup"
+        )
 
     # Register custom card via frontend.py - once per HA instance only.
     if not hass.data.get("ha_washdata_card_registered") and not hass.data.get(
@@ -2028,6 +2032,21 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             await Store(hass, 1, key).async_remove()
         except Exception:  # noqa: BLE001 - a leftover file must not block the delete
             _LOGGER.warning("Could not delete WashData store %s", key, exc_info=True)
+
+
+async def _async_remove_legacy_svgs(hass: HomeAssistant) -> None:
+    """#548: delete the 0.4.x SVG charts left under ``www/ha_washdata``. Never raises."""
+    try:
+        from .frontend import remove_legacy_svgs  # pylint: disable=import-outside-toplevel
+
+        removed = await hass.async_add_executor_job(remove_legacy_svgs, hass.config.config_dir)
+        if removed:
+            _LOGGER.info(
+                "Removed %d chart file(s) an older WashData left in www/ha_washdata, "
+                "which Home Assistant served without a login (#548)", removed,
+            )
+    except Exception:  # noqa: BLE001 - a cleanup must never affect setup
+        _LOGGER.debug("Legacy SVG cleanup failed", exc_info=True)
 
 
 async def _async_sweep_orphaned_stores(hass: HomeAssistant) -> None:
