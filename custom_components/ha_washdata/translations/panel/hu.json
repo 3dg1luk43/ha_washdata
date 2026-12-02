@@ -1260,7 +1260,7 @@
             "label": "Automatikus karbantartás (éjszakai tisztítás)"
         },
         "completion_min_seconds": {
-            "doc": "Az ennél rövidebb ciklusok (próbafutások, ajtónyitás egy zokni hozzáadásához) Megszakítottként mentődnek, befejezési értesítés nélkül.",
+            "doc": "Az ennél rövidebb ciklusok (próbafutások, ajtónyitás egy zokni hozzáadásához) Megszakítottként mentődnek, befejezési értesítés nélkül. A WashData által megtanult rövid program azonban befejezettnek számít.",
             "label": "Min. ciklusidőtartam"
         },
         "delay_confirm_seconds": {

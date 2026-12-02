@@ -1244,7 +1244,7 @@
       "label": "Mantenimiento automático (limpieza nocturna)"
     },
     "completion_min_seconds": {
-      "doc": "Los ciclos más cortos que esto (pruebas, abrir la puerta para añadir un calcetín) se guardan como Interrumpido y no reciben notificación de fin.",
+      "doc": "Los ciclos más cortos que esto (pruebas, abrir la puerta para añadir un calcetín) se guardan como Interrumpido y no reciben notificación de fin. Un programa corto que WashData ha aprendido sigue contando como terminado.",
       "label": "Duración mínima del ciclo"
     },
     "curve_preroll_seconds": {

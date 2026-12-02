@@ -1282,7 +1282,7 @@
       "label": "Automātiskā apkope (nakts tīrīšana)"
     },
     "completion_min_seconds": {
-      "doc": "Cikli, kas ir īsāki par šo (testa palaišanas, durvju atvēršana, lai ieliktu zeķi), tiek saglabāti kā pārtraukti un nesaņem beigu paziņojumu.",
+      "doc": "Cikli, kas ir īsāki par šo (testa palaišanas, durvju atvēršana, lai ieliktu zeķi), tiek saglabāti kā pārtraukti un nesaņem beigu paziņojumu. Īsa programma, ko WashData ir iemācījies, tomēr tiek uzskatīta par pabeigtu.",
       "label": "Min. cikla ilgums"
     },
     "curve_preroll_seconds": {

@@ -1300,7 +1300,7 @@
       "label": "Automatyczna Konserwacja (nocne czyszczenie)"
     },
     "completion_min_seconds": {
-      "doc": "Cykle krótsze niż ten czas (przebiegi próbne, otwarcie drzwi, by dorzucić skarpetkę) są zapisywane jako przerwane i nie dostają powiadomienia o zakończeniu.",
+      "doc": "Cykle krótsze niż ten czas (przebiegi próbne, otwarcie drzwi, by dorzucić skarpetkę) są zapisywane jako przerwane i nie dostają powiadomienia o zakończeniu. Krótki program, którego WashData się nauczył, i tak liczy się jako zakończony.",
       "label": "Minimalny Czas Trwania Cyklu"
     },
     "delay_confirm_seconds": {

@@ -1300,7 +1300,7 @@
       "label": "Automatinė priežiūra (naktinis valymas)"
     },
     "completion_min_seconds": {
-      "doc": "Trumpesni ciklai (bandomieji paleidimai, durelių atidarymas įdėti kojinę) išsaugomi kaip nutraukti ir pabaigos pranešimo negauna.",
+      "doc": "Trumpesni ciklai (bandomieji paleidimai, durelių atidarymas įdėti kojinę) išsaugomi kaip nutraukti ir pabaigos pranešimo negauna. Trumpa programa, kurią WashData išmoko, vis tiek laikoma užbaigta.",
       "label": "Min. ciklo trukmė"
     },
     "curve_preroll_seconds": {

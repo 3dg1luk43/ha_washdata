@@ -1244,7 +1244,7 @@
       "label": "Manutenzione automatica (pulizia notturna)"
     },
     "completion_min_seconds": {
-      "doc": "I cicli più brevi di così (prove, porta aperta per aggiungere un calzino) vengono salvati come Interrotto e non ricevono la notifica di fine.",
+      "doc": "I cicli più brevi di così (prove, porta aperta per aggiungere un calzino) vengono salvati come Interrotto e non ricevono la notifica di fine. Un programma breve che WashData ha imparato conta comunque come terminato.",
       "label": "Durata minima ciclo"
     },
     "curve_preroll_seconds": {

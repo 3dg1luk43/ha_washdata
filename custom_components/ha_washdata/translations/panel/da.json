@@ -1283,7 +1283,7 @@
       "label": "Automatisk vedligeholdelse (natlig oprydning)"
     },
     "completion_min_seconds": {
-      "doc": "Cyklusser, der er kortere end dette (testkørsler, åbning af døren for at lægge en sok i), gemmes som Afbrudt og får ingen underretning om afslutning.",
+      "doc": "Cyklusser, der er kortere end dette (testkørsler, åbning af døren for at lægge en sok i), gemmes som Afbrudt og får ingen underretning om afslutning. Et kort program, som WashData har lært, tæller stadig som afsluttet.",
       "label": "Minimum cyklusvarighed"
     },
     "curve_preroll_seconds": {

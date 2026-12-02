@@ -53,8 +53,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .const import (
-    COMPLETION_BY_PROGRAMME_MIN_FRACTION,
     COMPLETION_BY_PROGRAMME_REASONS,
+    CYCLE_UNDERRUN_ANOMALY_RATIO,
     CYCLE_DURATION_CAP_BASE_BY_DEVICE,
     CYCLE_DURATION_CAP_BASE_S,
     CYCLE_DURATION_CAP_LEGACY_SLACK_S,
@@ -1084,32 +1084,69 @@ def cycle_end_label_verdict(
     return verdict, reason
 
 
+def interrupted_by_minimum_only(
+    cycle: Any, *, interrupted_min_s: Any, completion_min_s: Any
+) -> bool:
+    """Whether only the Completion Minimum made this end interrupted (register item 725).
+
+    Interrupted after a natural end (``COMPLETION_BY_PROGRAMME_REASONS``), at least
+    the false-start floor and under the minimum. Pure, never raises.
+    """
+    try:
+        if cycle.get("status") != "interrupted":
+            return False
+        if cycle.get("termination_reason") not in COMPLETION_BY_PROGRAMME_REASONS:
+            return False
+        duration = profile_duration(cycle.get("duration"))
+        return duration is not None and (
+            float(interrupted_min_s) <= duration < float(completion_min_s)
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def completed_by_programme(
     cycle: Any, programme_s: Any, *, interrupted_min_s: Any, completion_min_s: Any
 ) -> bool:
     """Whether an interrupted cycle ended as its labelled programme (register item 725).
 
     ``cycle`` is the finished cycle's data with its cycle-end label applied;
-    ``programme_s`` the labelled programme's usual length. True only when the
-    Completion Minimum alone made it interrupted (at least the false-start floor,
-    under the minimum, after a natural end) and it ran at least
-    ``COMPLETION_BY_PROGRAMME_MIN_FRACTION`` of that length. Pure, never raises.
+    ``programme_s`` the labelled programme's median length (its ``avg_duration``
+    without two labelled cycles). True when only the Completion Minimum made it
+    interrupted (:func:`interrupted_by_minimum_only`) and it is no underrun of that
+    programme (``CYCLE_UNDERRUN_ANOMALY_RATIO``, the underrun badge's test). Pure,
+    never raises.
     """
     try:
-        if cycle.get("status") != "interrupted" or not cycle.get("profile_name"):
-            return False
-        if cycle.get("termination_reason") not in COMPLETION_BY_PROGRAMME_REASONS:
+        if not cycle.get("profile_name") or not interrupted_by_minimum_only(
+            cycle, interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s
+        ):
             return False
         duration = profile_duration(cycle.get("duration"))
         programme = profile_duration(programme_s)
         if duration is None or programme is None:
             return False
-        return (
-            float(interrupted_min_s) <= duration < float(completion_min_s)
-            and duration >= COMPLETION_BY_PROGRAMME_MIN_FRACTION * programme
-        )
+        return duration >= CYCLE_UNDERRUN_ANOMALY_RATIO * programme
     except (AttributeError, TypeError, ValueError, OverflowError):
         return False
+
+
+def programme_length_s(store: Any, profile: str, profiles: Any) -> float | None:
+    """The labelled programme's length :func:`completed_by_programme` compares to.
+
+    The median over its labelled cycles (``get_profile_median_duration``, the
+    underrun badge's basis), else its ``avg_duration``. Never raises.
+    """
+    try:
+        median = store.get_profile_median_duration(profile)
+        if isinstance(median, (int, float)) and not isinstance(median, bool):
+            got = profile_duration(median)
+            if got is not None:
+                return got
+        prof = profiles.get(profile) if isinstance(profiles, dict) else None
+        return profile_duration((prof or {}).get("avg_duration"))
+    except Exception:  # noqa: BLE001 - a length lookup must never break the cycle end
+        return None
 
 
 def display_sure_pct(margin: float | None) -> int:

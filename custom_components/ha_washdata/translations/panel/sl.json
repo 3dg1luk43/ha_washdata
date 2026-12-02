@@ -1300,7 +1300,7 @@
       "label": "Samodejno vzdrževanje (nočno čiščenje)"
     },
     "completion_min_seconds": {
-      "doc": "Cikli, krajši od tega (poskusni teki, odpiranje vrat za dodajanje nogavice), se shranijo kot prekinjeni in ne dobijo obvestila o koncu.",
+      "doc": "Cikli, krajši od tega (poskusni teki, odpiranje vrat za dodajanje nogavice), se shranijo kot prekinjeni in ne dobijo obvestila o koncu. Kratek program, ki se ga je WashData naučil, vseeno šteje kot končan.",
       "label": "Min. trajanje cikla"
     },
     "curve_preroll_seconds": {

@@ -6676,6 +6676,14 @@ class WashDataManager:
         # cycle that starts during them holds its tumbles (_release_held_tumble).
         if notif_rules.cycle_end_is_finish(cycle_data.get("status")):
             self._arm_tumble_tracker(cycle_data)
+        # Register item 725: an end only the Completion Minimum made interrupted is
+        # shown as ending until the cycle-end label below decides it.
+        if not self._is_shutdown and match_rules.interrupted_by_minimum_only(
+            cycle_data,
+            interrupted_min_s=self.detector.config.interrupted_min_seconds,
+            completion_min_s=self.detector.config.completion_min_seconds,
+        ):
+            self.detector.hold_end_for_label()
         if not self._is_shutdown:
             self._cycle_end_task = self._spawn_tracked(
                 self._async_process_cycle_end(
@@ -7461,6 +7469,7 @@ class WashDataManager:
                     program=ended_program,
                 )
         finally:
+            self._settle_end_hold(cycle_token)  # item 725: never left held
             if not self._is_shutdown:
                 await self._async_close_cycle_end(
                     cycle_token, failed, cycle_status=cycle_data.get("status"),
@@ -7621,15 +7630,16 @@ class WashDataManager:
         # Register item 725: the Completion Minimum filed it as interrupted, but it
         # is a short programme run to its length (a 6.7 min Rinse), so it finished:
         # stored, announced and counted as such. Before the add and the announce.
+        _promoted = False
         if label_gate_ok:
             _label = cycle_data.get("profile_name")
-            _prof = profiles.get(_label) if isinstance(profiles, dict) else None
             if match_rules.completed_by_programme(
                 cycle_data,
-                (_prof or {}).get("avg_duration"),
+                match_rules.programme_length_s(self.profile_store, _label, profiles),
                 interrupted_min_s=self.detector.config.interrupted_min_seconds,
                 completion_min_s=self.detector.config.completion_min_seconds,
             ):
+                _promoted = True
                 cycle_data["status"] = "completed"
                 self._logger.info(
                     "Cycle of %.0fs is under the Completion Minimum (%ss) but ran "
@@ -7638,9 +7648,13 @@ class WashDataManager:
                     self.detector.config.completion_min_seconds,
                     _label,
                 )
-                # The detector already shows Interrupted; this cycle's, not a newer one's.
+                # The detector holds this end as ending (or has not set it yet);
+                # this cycle's, not a newer one's.
                 if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
                     self.detector.count_end_as_finished(utc_now())
+                    self._notify_update()
+        if not _promoted:
+            self._settle_end_hold(cycle_token)
 
         # Attach extensive debug data if available (and configured). From the
         # complete match, so the stored ranking describes the finished cycle.
@@ -11404,6 +11418,16 @@ class WashDataManager:
         shared with the switching rules and the Playground replay.
         """
         return match_rules.profile_duration(value)
+
+    def _settle_end_hold(self, cycle_token: str | None) -> None:
+        """Item 725: release the ending display of this cycle's interrupted end."""
+        if cycle_token is not None and self._ranking_snapshot_cycle_id != cycle_token:
+            return
+        if getattr(self.detector, "_end_label_pending", False) is True or getattr(
+            self.detector, "_end_hold_requested", False
+        ) is True:
+            self.detector.settle_end_label()
+            self._notify_update()
 
     def _sync_detector_commit(self) -> None:
         """Tell the detector whether the matcher committed a program (item 722).

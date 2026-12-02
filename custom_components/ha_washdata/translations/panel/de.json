@@ -1279,7 +1279,7 @@
       "label": "Automatische Wartung (nächtliche Bereinigung)"
     },
     "completion_min_seconds": {
-      "doc": "Zyklen, die kürzer sind als dieser Wert (Testläufe, Tür öffnen, um eine Socke nachzulegen), werden als Unterbrochen gespeichert und erhalten keine Fertig-Benachrichtigung.",
+      "doc": "Zyklen, die kürzer sind als dieser Wert (Testläufe, Tür öffnen, um eine Socke nachzulegen), werden als Unterbrochen gespeichert und erhalten keine Fertig-Benachrichtigung. Ein kurzes Programm, das WashData gelernt hat, zählt trotzdem als abgeschlossen.",
       "label": "Mindestzyklusdauer"
     },
     "curve_preroll_seconds": {

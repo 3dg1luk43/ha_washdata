@@ -174,3 +174,108 @@ async def test_an_unlabelled_short_run_stays_interrupted(
     assert not cycle.get("profile_name")
     assert cycle["status"] == "interrupted"
     manager.detector.count_end_as_finished.assert_not_called()
+
+
+# ------------------------------------------- the detector's display (review of 725)
+
+def _short_run(det: CycleDetector, seconds: float = 400.0) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    base = datetime(2026, 12, 2, 8, 0, tzinfo=timezone.utc)
+    for t in range(0, int(seconds) + 1, 10):
+        det.process_reading(1500.0, base + timedelta(seconds=t))
+    for t in range(int(seconds) + 10, int(seconds) + 1200, 10):
+        det.process_reading(0.0, base + timedelta(seconds=t))
+
+
+def _detector(on_end: Any) -> CycleDetector:
+    det = CycleDetector(
+        config=CycleDetectorConfig(
+            min_power=2.0, off_delay=120, min_off_gap=120, stop_threshold_w=1.0,
+            start_threshold_w=3.0, completion_min_seconds=900, interrupted_min_seconds=150,
+            device_type="washing_machine", start_energy_threshold=0.01, end_energy_threshold=0.05,
+            start_duration_threshold=1.0,
+        ),
+        on_state_change=lambda _o, _n: None, on_cycle_end=on_end,
+    )
+    return det
+
+
+def test_a_decision_inside_the_end_callback_sets_the_terminal_state() -> None:
+    """A final match that returns without awaiting labels inside the callback, before
+    the detector has moved to Interrupted: the end must still land on Finished."""
+    from datetime import datetime, timezone
+
+    holder: dict[str, Any] = {}
+
+    def on_end(cycle: dict[str, Any]) -> None:
+        holder["status"] = cycle["status"]
+        det.hold_end_for_label()
+        det.count_end_as_finished(datetime.now(timezone.utc))
+
+    det = _detector(on_end)
+    _short_run(det)
+    assert holder["status"] == "interrupted"
+    assert det.state == STATE_FINISHED and det.exposed_state == STATE_FINISHED
+
+
+def test_a_held_end_shows_ending_until_settled() -> None:
+    """No automation sees Interrupted before the label decided it."""
+    from custom_components.ha_washdata.cycle_detector import STATE_ENDING
+
+    def on_end(_cycle: dict[str, Any]) -> None:
+        det.hold_end_for_label()
+
+    det = _detector(on_end)
+    _short_run(det)
+    assert det.state == STATE_INTERRUPTED
+    assert det.exposed_state == STATE_ENDING
+    det.settle_end_label()
+    assert det.exposed_state == STATE_INTERRUPTED
+
+
+def test_a_held_end_counted_later_shows_finished() -> None:
+    from datetime import datetime, timezone
+
+    def on_end(_cycle: dict[str, Any]) -> None:
+        det.hold_end_for_label()
+
+    det = _detector(on_end)
+    _short_run(det)
+    assert det.count_end_as_finished(datetime.now(timezone.utc)) is True
+    assert det.exposed_state == STATE_FINISHED
+
+
+def test_without_a_hold_the_end_is_shown_as_before() -> None:
+    det = _detector(lambda _c: None)
+    _short_run(det)
+    assert det.exposed_state == STATE_INTERRUPTED
+
+
+def test_a_start_probe_out_of_the_held_end_returns_to_finished() -> None:
+    """A reading at the start threshold during the final match opens a probe that
+    would return to Interrupted (item 515) after the cycle was counted finished."""
+    from datetime import datetime, timezone
+
+    from custom_components.ha_washdata.cycle_detector import STATE_STARTING
+
+    det = _detector(lambda _c: None)
+    now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+    det._state = STATE_STARTING
+    det._probe_terminal_from = (STATE_INTERRUPTED, now, "Interrupted")
+    det._probe_hidden_state = STATE_INTERRUPTED
+    assert det.count_end_as_finished(now) is True
+    assert det._probe_terminal_from[0] == STATE_FINISHED
+    assert det._probe_hidden_state == STATE_FINISHED
+
+
+def test_the_length_is_the_underrun_badges_median() -> None:
+    """A run counted finished is never badged underrun by the same cycle end."""
+    store = MagicMock()
+    store.get_profile_median_duration = MagicMock(return_value=550.0)
+    assert match_rules.programme_length_s(store, "Rinse", {"Rinse": {"avg_duration": 400.0}}) == 550.0
+    store.get_profile_median_duration = MagicMock(return_value=None)
+    assert match_rules.programme_length_s(store, "Rinse", {"Rinse": {"avg_duration": 400.0}}) == 400.0
+    cyc = _ended(300.0, "Rinse")
+    assert match_rules.completed_by_programme(cyc, 550.0, **LIMITS) is False  # 0.545 < 0.55
+    assert match_rules.completed_by_programme(cyc, 540.0, **LIMITS) is True

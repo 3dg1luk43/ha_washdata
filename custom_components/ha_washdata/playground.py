@@ -1755,7 +1755,9 @@ class _DetailSim:
                 # Register item 725, as the manager at the cycle end.
                 if label is not None and match_rules.completed_by_programme(
                     {**primary, "profile_name": label},
-                    (self.store.get_profiles().get(label) or {}).get("avg_duration"),
+                    match_rules.programme_length_s(
+                        self.store, label, self.store.get_profiles()
+                    ),
                     interrupted_min_s=self.config.interrupted_min_seconds,
                     completion_min_s=self.config.completion_min_seconds,
                 ):

@@ -1252,7 +1252,7 @@
             "label": "Mirëmbajtje automatike (pastrimi nate)"
         },
         "completion_min_seconds": {
-            "doc": "Ciklet më të shkurtra se kjo (nisje provë, hapja e derës për të shtuar një çorape) ruhen si I ndërprerë dhe nuk dërgojnë njoftim përfundimi.",
+            "doc": "Ciklet më të shkurtra se kjo (nisje provë, hapja e derës për të shtuar një çorape) ruhen si I ndërprerë dhe nuk dërgojnë njoftim përfundimi. Megjithatë, një program i shkurtër që WashData e ka mësuar llogaritet si i përfunduar.",
             "label": "Kohëzgjatja min. e ciklit"
         },
         "curve_preroll_seconds": {

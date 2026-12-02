@@ -1275,7 +1275,7 @@
             "label": "Otomatik Bakım (gece temizliği)"
         },
         "completion_min_seconds": {
-            "doc": "Bundan kısa döngüler (test çalıştırmaları, çorap eklemek için kapıyı açmak) Kesintiye uğradı olarak kaydedilir ve bitiş bildirimi gönderilmez.",
+            "doc": "Bundan kısa döngüler (test çalıştırmaları, çorap eklemek için kapıyı açmak) Kesintiye uğradı olarak kaydedilir ve bitiş bildirimi gönderilmez. WashData'nın öğrendiği kısa bir program yine de tamamlanmış sayılır.",
             "label": "Min. Döngü Süresi"
         },
         "delay_confirm_seconds": {

@@ -1283,7 +1283,7 @@
       "label": "Sjálfvirkt viðhald (næturþrif)"
     },
     "completion_min_seconds": {
-      "doc": "Lotur sem eru styttri en þetta (prufukeyrslur, hurð opnuð til að bæta við sokki) eru vistaðar sem Truflað og fá enga lokatilkynningu.",
+      "doc": "Lotur sem eru styttri en þetta (prufukeyrslur, hurð opnuð til að bæta við sokki) eru vistaðar sem Truflað og fá enga lokatilkynningu. Stutt kerfi sem WashData hefur lært fær samt stöðuna Lokið.",
       "label": "Lágm. lotulengd"
     },
     "curve_preroll_seconds": {

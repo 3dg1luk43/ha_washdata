@@ -1025,6 +1025,13 @@ class CycleDetector:
         self._last_match_time: datetime | None = None
         # Whether the manager has committed a program this cycle (set_match_committed).
         self._match_committed: bool = False
+        # Register item 725: an end the Completion Minimum alone filed as interrupted
+        # waits on the manager's cycle-end label (``hold_end_for_label``): shown as
+        # ending until it is counted as finished or settled as interrupted.
+        self._end_cb_active: bool = False
+        self._end_cb_finish: bool = False
+        self._end_hold_requested: bool = False
+        self._end_label_pending: bool = False
         self._expected_duration: float = 0.0
         self._last_match_confidence: float = 0.0
         # Element 12: the longest expected duration among the candidates the
@@ -1242,6 +1249,8 @@ class CycleDetector:
         state = self._state
         if self._probe_hidden and state == STATE_STARTING:
             state = self._probe_hidden_state
+        if state == STATE_INTERRUPTED and self._end_label_pending:
+            return STATE_ENDING  # item 725: the cycle-end label has not decided yet
         if state == STATE_OFF and self._idle_shown and self._idle_bounds() is not None:
             return STATE_IDLE
         if self._stall_active and state in (STATE_RUNNING, STATE_ENDING):
@@ -1254,6 +1263,8 @@ class CycleDetector:
         exposed = self.exposed_state
         if exposed == STATE_IDLE:
             return STATE_IDLE.capitalize()
+        if exposed == STATE_ENDING and self._end_label_pending:
+            return STATE_ENDING.capitalize()
         if self._stall_active and exposed == STATE_PAUSED:
             return STALL_SUB_STATE
         if self._probe_hidden and self._state == STATE_STARTING:
@@ -4918,6 +4929,8 @@ class CycleDetector:
         old_state = self._state
         self._state = new_state
         self._state_enter_time = timestamp
+        if new_state not in (STATE_INTERRUPTED, STATE_STARTING):
+            self._end_label_pending = False  # item 725: that end is no longer shown
         self._time_in_state = 0.0
         self._sub_state = new_state.capitalize()  # Default substate
 
@@ -6928,10 +6941,18 @@ class CycleDetector:
             cycle_data["finish_stop_threshold_w"] = stop_w
 
         self._logger.info("Cycle Finished: %s, %.1f min", status, duration / 60)
-        self._on_cycle_end(cycle_data)
+        # Register item 725: the manager may decide during this call (its final
+        # match can return without awaiting), before the terminal state is set.
+        self._end_cb_active = True
+        self._end_cb_finish = False
+        self._end_hold_requested = False
+        try:
+            self._on_cycle_end(cycle_data)
+        finally:
+            self._end_cb_active = False
 
         target = STATE_FINISHED
-        if status == "interrupted":
+        if status == "interrupted" and not self._end_cb_finish:
             target = STATE_INTERRUPTED
         elif status == "force_stopped":
             target = STATE_FORCE_STOPPED
@@ -6947,20 +6968,49 @@ class CycleDetector:
         ):
             target = STATE_ANTI_WRINKLE
 
+        # Set before the transition, whose callback refreshes the entities.
+        self._end_label_pending = target == STATE_INTERRUPTED and self._end_hold_requested
+        self._end_hold_requested = False
         self.reset(target_state=target, timestamp=timestamp)
 
     # Stub methods for compatibility or simpler logic
+    def hold_end_for_label(self) -> None:
+        """Item 725: show the interrupted end being finished as ending until the
+        manager's cycle-end label settles it (``count_end_as_finished`` or
+        ``settle_end_label``). Only from inside the cycle-end callback."""
+        if self._end_cb_active:
+            self._end_hold_requested = True
+
+    def settle_end_label(self) -> None:
+        """Item 725: the cycle-end label kept the end interrupted; show it so."""
+        self._end_hold_requested = False
+        self._end_label_pending = False
+
     def count_end_as_finished(self, timestamp: datetime) -> bool:
         """Show the cycle that just ended as Finished, not Interrupted (item 725).
 
         The manager's cycle-end label found that the Completion Minimum alone filed
-        it as interrupted (``match_rules.completed_by_programme``), after this
-        detector had already moved on. Only while still in that terminal state.
+        it as interrupted (``match_rules.completed_by_programme``). Inside the
+        cycle-end callback it sets the terminal state about to be entered; after
+        it, while still in that state, or in a start probe that would return to it
+        (item 515). False when the detector has moved on.
         """
-        if self._state != STATE_INTERRUPTED:
-            return False
-        self._transition_to(STATE_FINISHED, timestamp)
-        return True
+        self._end_hold_requested = False
+        self._end_label_pending = False
+        if self._end_cb_active:
+            self._end_cb_finish = True
+            return True
+        if self._state == STATE_INTERRUPTED:
+            self._transition_to(STATE_FINISHED, timestamp)
+            return True
+        back = self._probe_terminal_from
+        if self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED:
+            self._probe_terminal_from = (STATE_FINISHED, back[1], STATE_FINISHED.capitalize())
+            if self._probe_hidden_state == STATE_INTERRUPTED:
+                self._probe_hidden_state = STATE_FINISHED
+                self._probe_hidden_sub_state = STATE_FINISHED.capitalize()
+            return True
+        return False
 
     def force_end(self, timestamp: datetime) -> None:
         """Force the cycle to end immediately."""

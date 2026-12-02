@@ -1244,7 +1244,7 @@
       "label": "Manutenção Automática (limpeza nocturna)"
     },
     "completion_min_seconds": {
-      "doc": "Os ciclos mais curtos do que isto (testes, abrir a porta para juntar uma meia) são guardados como Interrompido e não recebem notificação de fim.",
+      "doc": "Os ciclos mais curtos do que isto (testes, abrir a porta para juntar uma meia) são guardados como Interrompido e não recebem notificação de fim. Um programa curto que o WashData aprendeu continua a contar como terminado.",
       "label": "Duração Mínima do Ciclo"
     },
     "curve_preroll_seconds": {

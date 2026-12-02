@@ -1283,7 +1283,7 @@
       "label": "Automaattinen huolto (yösiivous)"
     },
     "completion_min_seconds": {
-      "doc": "Tätä lyhyemmät syklit (koeajot, oven avaaminen sukan lisäämiseksi) tallennetaan tilaan Keskeytetty, eikä niistä lähetetä valmistumisilmoitusta.",
+      "doc": "Tätä lyhyemmät syklit (koeajot, oven avaaminen sukan lisäämiseksi) tallennetaan tilaan Keskeytetty, eikä niistä lähetetä valmistumisilmoitusta. WashDatan oppima lyhyt ohjelma lasketaan silti valmistuneeksi.",
       "label": "Syklin vähimmäiskesto"
     },
     "curve_preroll_seconds": {

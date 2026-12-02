@@ -1290,7 +1290,7 @@
       "label": "Auto Maintenance (nightly cleanup)"
     },
     "completion_min_seconds": {
-      "doc": "Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification.",
+      "doc": "Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished.",
       "label": "Min Cycle Duration"
     },
     "curve_preroll_seconds": {
