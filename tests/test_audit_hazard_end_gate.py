@@ -317,7 +317,7 @@ def test_both_producers_send_element_16() -> None:
         assert "hazard_catalogue=(" in src, module
         assert "hazard_pause_catalogue" in src, module
         assert "gate.contenders" in src, module
-    assert len(MatchContext("A", 0.5, 60.0)) == 18
+    assert len(MatchContext("A", 0.5, 60.0)) == 19
 
 
 def test_a_lazy_element_16_is_read_only_where_element_14_cannot_serve() -> None:

@@ -38,6 +38,11 @@ async def test_a_pinned_programme_supplies_its_anticrease_tail(hass, setup_washd
 
     want = progress_mod.anticrease_programme_tail(store, "Cotton", "washing_machine")
     assert want == 900.0
-    assert len(result) == 18 and result[17] == want
+    assert len(result) == 19 and result[17] == want
+    # Element 19 (#541) rides along: an envelope from before it holds only the
+    # heater-relative figures, so item 9 arms the device by itself.
+    assert result[18] == progress_mod.anticrease_tail_evidence(store, "washing_machine")
+    assert result[18] == (False, True)
     mgr.detector.update_match(result)
     assert mgr.detector._matched_programme_tail_s == want  # noqa: SLF001
+    assert mgr.detector._matched_tail_evidence == (False, True)  # noqa: SLF001

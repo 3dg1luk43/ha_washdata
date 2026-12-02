@@ -122,6 +122,10 @@ from .const import (
     ANTI_CREASE_PROGRAMME_END_HEAD_FACTOR,
     ANTI_CREASE_PROGRAMME_END_HOLD_S,
     ANTI_CREASE_PROGRAMME_END_EVAL_S,
+    ANTI_CREASE_PROGRAMME_END_PULSE_SPIN_FRAC,
+    ANTI_CREASE_PROGRAMME_END_NO_PULSE_QUIET_S,
+    ANTI_CREASE_PROGRAMME_END_DENSE_INTERVAL_S,
+    ANTI_CREASE_PROGRAMME_END_DENSE_SHARE,
     QUIET_PULSE_DEVICE_TYPES,
     QUIET_PULSE_MAX_S,
     RUN_EXPECT_FLOOR_RATIO,
@@ -570,12 +574,18 @@ class MatchContext:
     # (`progress.anticrease_programme_tail`). Set, the anti-crease finalise opens
     # only on the programme-end event. None: not armed.
     programme_tail_s: Any = None
+    # 19 (#541): the device's tail evidence, ``(pulsed, item9_armed)``
+    # (`progress.anticrease_tail_evidence`): whether its stored tails show drum
+    # pulses, and whether the heater-relative tails arm this match by themselves (the
+    # matched program's own tail or the device's habit). None: no
+    # evidence, which reads as item 9 alone (no pulse rule, no clock fallback).
+    tail_evidence: Any = None
 
     def __getitem__(self, index: Any) -> Any:
         return self.as_sequence()[index]
 
     def __len__(self) -> int:
-        return 18
+        return 19
 
     def as_sequence(self) -> tuple[Any, ...]:
         return (
@@ -586,6 +596,7 @@ class MatchContext:
             self.pause_catalogue, self.stall_catalogue, self.hazard_catalogue,
             self.run_expected_s,
             self.programme_tail_s,
+            self.tail_evidence,
         )
 
 
@@ -1101,6 +1112,10 @@ class CycleDetector:
         # last read the trace at, the programme end it found or None, whether that
         # read opened the gate).
         self._programme_end_memo: tuple[Any, datetime, datetime | None, bool] | None = None
+        # Element 19 (#541): (pulsed, item9_armed), or None (item 9 alone).
+        self._matched_tail_evidence: tuple[bool, bool] | None = None
+        # `_anticrease_shape_clock`'s throttle: (cycle start, last read, verdict).
+        self._shape_clock_memo: tuple[Any, datetime, bool] | None = None
         # Register item 498: the longest pause in the catalogue of every match
         # revoked this cycle, which bounds a verified pause the revoke orphaned
         # (`_release_orphaned_pause`). 0.0: no evidence, the floor applies.
@@ -2097,6 +2112,15 @@ class CycleDetector:
         return value if math.isfinite(value) and value >= 0 else None
 
     @staticmethod
+    def _sanitize_tail_evidence(raw: Any) -> tuple[bool, bool] | None:
+        """Element 19 as ``(pulsed, item9_armed)`` booleans, else None."""
+        if isinstance(raw, (tuple, list)) and len(raw) == 2 and all(
+            isinstance(x, bool) for x in raw
+        ):
+            return (raw[0], raw[1])
+        return None
+
+    @staticmethod
     def _sanitize_positive(raw: Any) -> float | None:
         """A finite positive float from a snapshot, else None."""
         if raw is None or isinstance(raw, bool):
@@ -2644,6 +2668,10 @@ class CycleDetector:
             self._matched_programme_tail_s = self._sanitize_programme_tail(
                 result_seq[17] if len(result_seq) >= 18 else None
             )
+            # Element 19 (#541): likewise.
+            self._matched_tail_evidence = self._sanitize_tail_evidence(
+                result_seq[18] if len(result_seq) >= 19 else None
+            )
             self._stall_now = None  # the current match is re-read for a run in progress
         else:
             # Assume MatchResult object or similar (future proofing)
@@ -2670,6 +2698,7 @@ class CycleDetector:
             self._matched_hazard_catalogue = None
             self._matched_run_expected_s = None
             self._matched_programme_tail_s = None
+            self._matched_tail_evidence = None
 
         elif match_name:
             # If sanitization rejected the expected_duration, treat the match
@@ -2868,7 +2897,9 @@ class CycleDetector:
         self._matched_hazard_catalogue = None
         self._matched_run_expected_s = None
         self._matched_programme_tail_s = None
+        self._matched_tail_evidence = None
         self._programme_end_memo = None
+        self._shape_clock_memo = None
         self._orphaned_pause_evidence_s = 0.0
         # Element 12 belongs with them: its own comment claims a stale value can
         # never license a shortening for a different match, and that was only
@@ -5583,10 +5614,82 @@ class CycleDetector:
     def _anticrease_programme_ended(
         self, timestamp: datetime, current_duration: float
     ) -> bool:
+        """The clock half of ``_anticrease_gate_open`` when armed: the programme-end
+        event (``_anticrease_programme_event``), or, on a device the shape rule
+        alone arms, the quiet-trace clock (``_anticrease_shape_clock``, #541)."""
+        if self._anticrease_programme_event(timestamp, current_duration):
+            return True
+        return self._anticrease_shape_clock(timestamp, current_duration)
+
+    def _anticrease_shape_clock(self, timestamp: datetime, current_duration: float) -> bool:
+        """#541: on a device armed by the tail's shape alone (element 19: item 9
+        does not arm it), the 0.98 x expected clock the arming replaced, where the
+        event cannot read the trace at all and only on a quiet one.
+
+        A Miele W1's final spin reads under 8% of its heater, so the heater-relative
+        live end (``spin_rhythm.active_end_s``) is None on most of its runs and the
+        event never fires; without this, arming by the shape's ``tail_ref`` lost the
+        finalise HEAD's clock made on time (three runs on the reporter's
+        change-reporting plug, 2-9 min later). Opens past ``finalize ratio`` x
+        expected, on an unambiguous match, when the trace's heater-relative end is
+        None and its last ``ANTI_CREASE_PROGRAMME_END_QUIET_S`` read at a
+        time-weighted median at or under ``ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR``
+        x the Stop Threshold: no drum running, so not mid-rinse, where that clock
+        closed three soak runs 18.5-20.8 min early. A match item 9 arms (its
+        program's or the device's heater-relative tails) keeps its event-only rule
+        (on the #486 Miele the clock opened in a rinse hold, item 9).
+        Read at most every ``ANTI_CREASE_PROGRAMME_END_EVAL_S``; a reading above
+        ``anti_wrinkle_max_power`` ends a held verdict.
+        """
+        evidence = self._matched_tail_evidence
+        if evidence is None or evidence[1]:
+            return False
+        ratio = effective_anticrease_finalize_ratio(self._config.anti_crease_finalize_ratio)
+        if self._expected_duration <= 0 or current_duration < self._expected_duration * ratio:
+            return False
+        if self._match_ambiguous or self._match_prefix_ambiguous_full_shape:
+            return False
+        readings = self._power_readings
+        if len(readings) < 3:
+            return False
+        if float(readings[-1][1]) > float(self._config.anti_wrinkle_max_power):
+            self._shape_clock_memo = None
+            return False
+        start = self._current_cycle_start
+        memo = self._shape_clock_memo
+        if (
+            memo is not None and memo[0] == start
+            and timestamp < memo[1] + timedelta(seconds=ANTI_CREASE_PROGRAMME_END_EVAL_S)
+        ):
+            return memo[2]
+        t0 = readings[0][0]
+        offsets = np.array([(ts - t0).total_seconds() for ts, _p in readings], dtype=float)
+        watts = np.array([float(p) for _ts, p in readings], dtype=float)
+        last = float(offsets[-1])
+        ok = False
+        if last >= ANTI_CREASE_PROGRAMME_END_QUIET_S and spin_rhythm.active_end_s(
+            offsets, watts
+        ) is None:
+            median = spin_rhythm.tw_median(
+                offsets, watts, last - ANTI_CREASE_PROGRAMME_END_QUIET_S, last
+            )
+            ok = median is not None and median <= (
+                ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * float(self._config.stop_threshold_w)
+            )
+        self._shape_clock_memo = (start, timestamp, ok)
+        if ok:
+            self._logger.debug(
+                "Anti-crease clock on a quiet trace: '%s' (expected %.0fs, elapsed %.0fs).",
+                self._matched_profile, self._expected_duration, current_duration,
+            )
+        return ok
+
+    def _anticrease_programme_event(
+        self, timestamp: datetime, current_duration: float
+    ) -> bool:
         """Whether the programme ended at least ``ANTI_CREASE_PROGRAMME_END_QUIET_S``
         ago and the run has been in its anti-crease tail since (audit 2026-11-03
-        item 9): the clock half of ``_anticrease_gate_open`` when armed
-        (``_anticrease_programme_end_armed``).
+        item 9): the event half of ``_anticrease_programme_ended``.
 
         Element 18 (``progress.anticrease_programme_tail``) is the matched
         profile's tail, 0.0 when only the device has the habit. Not before
@@ -5647,14 +5750,26 @@ class CycleDetector:
         src = self._cut_readings(spans) if spans else readings
         t0 = src[0][0]
         stop = float(self._config.stop_threshold_w)
+        offsets = [(ts - t0).total_seconds() for ts, _p in src]
+        # #541: on a device whose stored tails pulse (element 19), read by a plug too
+        # sparse to resolve a pulse, a quiet stretch without pulses may be a rinse
+        # whose drum the plug cannot see: it waits for NO_PULSE_QUIET_S. On a dense
+        # plug the drum would show, and an absent pulse is no evidence.
+        pulsed = bool(self._matched_tail_evidence and self._matched_tail_evidence[0])
+        sparse = pulsed and len(offsets) > 1 and float(np.mean(
+            np.diff(np.asarray(offsets, dtype=float)) <= ANTI_CREASE_PROGRAMME_END_DENSE_INTERVAL_S
+        )) < ANTI_CREASE_PROGRAMME_END_DENSE_SHARE
         found = spin_rhythm.programme_end_quiet(
-            [(ts - t0).total_seconds() for ts, _p in src],
+            offsets,
             [float(p) for _ts, p in src],
             stop * ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR,
             ceiling,
             ANTI_CREASE_PROGRAMME_END_SPIN_GAP_S,
             head_s=ANTI_CREASE_PROGRAMME_END_QUIET_S,
             head_w=stop * ANTI_CREASE_PROGRAMME_END_HEAD_FACTOR,
+            pulse_spin_frac=ANTI_CREASE_PROGRAMME_END_PULSE_SPIN_FRAC,
+            need_pulses=pulsed and sparse,
+            no_pulse_quiet_s=ANTI_CREASE_PROGRAMME_END_NO_PULSE_QUIET_S,
         )
         end_ts = None
         if found is not None:
@@ -7199,6 +7314,11 @@ class CycleDetector:
             "matched_run_expected_s": self._matched_run_expected_s,
             # Element 18: a run restored into its match freeze never re-matches.
             "matched_programme_tail_s": self._matched_programme_tail_s,
+            # Element 19 (#541); an older snapshot restores None (item 9 alone).
+            "matched_tail_evidence": (
+                list(self._matched_tail_evidence)
+                if self._matched_tail_evidence is not None else None
+            ),
             "longest_candidate_duration": self._longest_candidate_duration,
             "ml_defer_start_duration": self._ml_defer_start_duration,
             # Without it a restart dropped the confidence to 0.0: Smart Termination
@@ -7618,7 +7738,11 @@ class CycleDetector:
             self._matched_programme_tail_s = self._sanitize_programme_tail(
                 snapshot.get("matched_programme_tail_s")
             )
+            self._matched_tail_evidence = self._sanitize_tail_evidence(
+                snapshot.get("matched_tail_evidence")
+            )
             self._programme_end_memo = None
+            self._shape_clock_memo = None
             # Unconditionally, because the hazard is the value already on the
             # object, not the one in the snapshot: this restores the ambiguity
             # flags the ENDING gate reads, so leaving the bound untouched pairs

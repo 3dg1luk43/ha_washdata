@@ -1627,6 +1627,73 @@ ANTI_CREASE_PROGRAMME_END_HOLD_S = 2700.0
 # The event is re-read at most this often (it walks the whole trace).
 ANTI_CREASE_PROGRAMME_END_EVAL_S = 30.0
 
+# Issue #541: the tail found by its own shape. A Miele W1 runs its drum at 100-180 W
+# and its final spin at 150-230 W after a 2.3 kW heater, so the heater-relative rule
+# (spin_rhythm.active_end_s: the end is the last 60 s window at >= 8% of the heater,
+# nothing later above 4%) put the end inside the heater or before the final spin:
+# a tail in 19 of the reporter's 83 stored runs, KB30 tail_ref 4/22 with a 0 s
+# median, one profile of 16 with a tail, so element 18 stayed unarmed and the
+# anti-crease finalise fell back to 0.98 x expected, which closed three soak runs
+# 18.5-20.8 min before their programme end (a match to a shorter soak profile,
+# mid-rinse). On a washing machine, where the heater-relative rule finds no tail,
+# the programme ends with the last stretch above the Stop Threshold lasting
+# SHAPE_TAIL_SUSTAIN_S (readings closer than SHAPE_TAIL_BRIDGE_S join; each reading
+# holds at most SHAPE_TAIL_HOLD_CAP_S, so a lone report on a change-only plug is no
+# stretch), and what follows must read at a time-weighted median at or under it.
+# Only tail_ref reads it (the ETA and element 18); the programme ends of element 17
+# and the end-gate harness truth stay heater-relative. On the export: 53 of 83 runs
+# with a tail, 10 of 22 envelopes with one of their own (120-536 s).
+# With the live checks below, end_gate_eval --loo --all-formats --anti-wrinkle force
+# against 63538532: the export's anti-crease EARLY 3 -> 0, cut 8 -> 5, prog_early
+# 12 -> 9, prog_split 13 -> 10, the soak runs +5.0 / +5.0 / +10.5 min after their
+# programme end (were -20.2 / -18.5 / -20.8), dense KB30 / KB60 +27.4 -> +5.0 and
+# +63.6 -> +5.1, one run 27.5 min later (8adff5367c2f, its match switched to a
+# longer soak profile during the no-pulse wait); the corpus's washers and
+# washer-dryers identical (0 of 350 ends moved), and with anti-wrinkle off the
+# export identical too. eta_eval: corpus washers within 0.1 min MAE, the export's
+# programme MAE at 25-90% 37.1/26.7/24.3/16.5 -> 36.9/26.4/23.6/15.8 min.
+SHAPE_TAIL_SUSTAIN_S = 60.0
+SHAPE_TAIL_BRIDGE_S = 10.0
+SHAPE_TAIL_HOLD_CAP_S = 30.0
+# Issue #541, the live event (spin_rhythm.programme_end_quiet). A drum pulse is a
+# burst above QUIET_FACTOR x the Stop Threshold that ended within PULSE_MAX_S
+# (readings closer than SHAPE_TAIL_BRIDGE_S join), counted from PULSE_SKIP_S after
+# the programme end (the spin's run-down is not one). Every dense tail of both Miele
+# exports shows MIN_PULSES in its first 5 min (81 of 81), the first ~31-37 s in.
+ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S = 30.0
+ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S = 30.0
+ANTI_CREASE_PROGRAMME_END_MIN_PULSES = 2
+# No reading of the tail (from PULSE_SKIP_S on) above this x the closing spin's
+# time-weighted median: an anti-crease turn moves spun laundry, a rinse turn moves
+# water. Tails reach 0.47 x at most (#486, p90 0.36; #541 0.33); the rinse turns
+# a change-reporting plug saw after an intermediate spin on the #541 washer reached
+# 0.69-0.78 x, and armed, those runs finalised 12-26 min early.
+ANTI_CREASE_PROGRAMME_END_PULSE_SPIN_FRAC = 0.5
+# On a device whose stored tails pulse and a plug too sparse to resolve a pulse, a
+# rinse after an intermediate spin reads as quiet as a tail (the #541 washer's
+# pre-November plug: 2 W for 5-12 min, late in the programme), so a tail without
+# MIN_PULSES is accepted only after this long. The longest such late gap on the
+# export is 12.3 min. Not on a device whose tails never pulse (0 of 71 tails on the
+# corpus's other washers): required there, it withheld 20 finalises, 0.5-27.5 min.
+ANTI_CREASE_PROGRAMME_END_NO_PULSE_QUIET_S = 900.0
+# A plug resolves a pulse when at least DENSE_SHARE of the trace's reading
+# intervals are at most DENSE_INTERVAL_S. Corpus devices sit at 0.00-0.08 (15-40 s
+# plugs) or 0.70-0.98 (3-7 s plugs). On a dense plug an absent pulse is no evidence
+# of a rinse (the drum shows), and required there it delayed two single-run #486
+# programmes (Feinwaesche 40, Wolle kalt) by 4.5-5 min.
+ANTI_CREASE_PROGRAMME_END_DENSE_INTERVAL_S = 10.0
+ANTI_CREASE_PROGRAMME_END_DENSE_SHARE = 0.5
+# The device's tail pulse habit (tail_ref "tails5" / "pulsed", summed over its
+# envelopes, progress.anticrease_tail_evidence): a member tail at least
+# TAIL_PULSE_MIN_TAIL_S long counts, pulsed when it shows MIN_PULSES in the
+# TAIL_PULSE_WINDOW_S after PULSE_SKIP_S; a habit when HABIT_SHARE of at least
+# HABIT_MIN_TAILS such tails pulse. #486 75/76, #541 9/21, #445 Miele 2/2, every
+# other corpus washer 0.
+TAIL_PULSE_MIN_TAIL_S = 330.0
+TAIL_PULSE_WINDOW_S = 300.0
+TAIL_PULSE_HABIT_SHARE = 0.25
+TAIL_PULSE_HABIT_MIN_TAILS = 2
+
 # Issue #474: a dryer's anti-crease tumble pulses (Miele T220A: ~125 W for 5-10 s
 # every ~70 s; #478 AEG TR719A4B: 130-300 W for 6-12 s every ~120 s) are above
 # stop_threshold_w, and since DETECT-04 every reading there restarted the quiet

@@ -22,10 +22,19 @@ from typing import Any
 import numpy as np
 
 from .const import (
+    ANTI_CREASE_PROGRAMME_END_MIN_PULSES,
+    ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S,
+    ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S,
+    ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR,
+    SHAPE_TAIL_BRIDGE_S,
+    SHAPE_TAIL_HOLD_CAP_S,
+    SHAPE_TAIL_SUSTAIN_S,
     SPIN_FEATURE_SCALES,
     SPIN_HEAT_FRAC,
     SPIN_LEVEL_K,
     SPIN_MIN_MEMBERS_TOP2,
+    TAIL_PULSE_MIN_TAIL_S,
+    TAIL_PULSE_WINDOW_S,
 )
 
 _ZOH_CAP_S = 300.0
@@ -212,10 +221,94 @@ def rhythm_agreement(
 
 
 
-def active_end_s(offsets: Any, watts: Any) -> float | None:
+def active_end_s(offsets: Any, watts: Any, quiet_w: float | None = None) -> float | None:
     """Seconds from the first reading to the programme's end when the trace carries
-    a QUIET tail after it (a Miele anti-crease phase: base ~3 W, 50-80 W pulses
-    until the door opens), else None (issue #486).
+    a QUIET tail after it, else None: :func:`_heater_relative_end_s` (#486), or,
+    when that finds none and ``quiet_w`` (the Stop Threshold) is given,
+    :func:`quiet_tail_end_s` (#541). A tail the first finds is never moved by the
+    second. Never raises.
+    """
+    end = _heater_relative_end_s(offsets, watts)
+    if end is None and quiet_w is not None:
+        end = quiet_tail_end_s(offsets, watts, quiet_w)
+    return end
+
+
+def quiet_tail_end_s(offsets: Any, watts: Any, quiet_w: float) -> float | None:
+    """Seconds to the programme's end by the tail's own shape (#541), else None.
+
+    The end is the end of the last stretch above ``quiet_w`` lasting at least
+    ``SHAPE_TAIL_SUSTAIN_S`` (a spin, a rinse, a drain): each reading above it
+    covers the time to the next one, at most ``SHAPE_TAIL_HOLD_CAP_S``, and covers
+    closer than ``SHAPE_TAIL_BRIDGE_S`` join. What follows must be a tail: its
+    time-weighted median at or below ``quiet_w``, at least ``_TAIL_MIN_S`` long and
+    at most ``_TAIL_MAX_TRIM`` of the span, as for the heater-relative rule. In
+    watts, so a drum at 100-180 W after a 2.3 kW heater still ends the programme
+    where it stops. Never raises.
+    """
+    try:
+        q = float(quiet_w)
+        t = np.asarray(offsets, dtype=float)
+        p = np.asarray(watts, dtype=float)
+        if not (q > 0 and math.isfinite(q)) or t.ndim != 1 or t.shape != p.shape or t.size < 3:
+            return None
+        ok = np.isfinite(t) & np.isfinite(p)
+        t, p = t[ok], p[ok]
+        if t.size < 3:
+            return None
+        order = np.argsort(t, kind="mergesort")
+        t, p = t[order] - t[order][0], p[order]
+        span = float(t[-1])
+        if not (span > 0 and math.isfinite(span)):
+            return None
+        hold = np.minimum(np.append(np.diff(t), 0.0), SHAPE_TAIL_HOLD_CAP_S)
+        stretches: list[list[float]] = []
+        for i in np.flatnonzero(p > q):
+            s0, s1 = float(t[i]), float(t[i] + hold[i])
+            if stretches and s0 - stretches[-1][1] <= SHAPE_TAIL_BRIDGE_S:
+                stretches[-1][1] = max(stretches[-1][1], s1)
+            else:
+                stretches.append([s0, s1])
+        sustained = [x for x in stretches if x[1] - x[0] >= SHAPE_TAIL_SUSTAIN_S]
+        if not sustained:
+            return None
+        end = float(sustained[-1][1])
+        if span - end < _TAIL_MIN_S or end < (1.0 - _TAIL_MAX_TRIM) * span:
+            return None
+        median = tw_median(t, p, end, span)
+        if median is None or median > q:
+            return None
+        return end if end > 0 else None
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+
+
+def short_pulses(t: Any, p: Any, quiet_w: float, max_s: float) -> int:
+    """Drum pulses in a step-hold trace (#541): bursts above ``quiet_w`` that ended
+    (a later reading at or below it) and lasted at most ``max_s``, readings above it
+    within ``SHAPE_TAIL_BRIDGE_S`` of each other joined into one burst. Never raises."""
+    try:
+        count = 0
+        start: float | None = None
+        last_hi = 0.0
+        for x, w in zip(np.asarray(t, dtype=float).tolist(), np.asarray(p, dtype=float).tolist()):
+            if w > quiet_w:
+                if start is None or x - last_hi > SHAPE_TAIL_BRIDGE_S:
+                    start = x
+                last_hi = x
+            elif start is not None:
+                if x - start <= max_s:
+                    count += 1
+                start = None
+        return count
+    except Exception:  # pylint: disable=broad-exception-caught
+        return 0
+
+
+def _heater_relative_end_s(offsets: Any, watts: Any) -> float | None:
+    """The #486 programme end: seconds from the first reading to it when the trace
+    carries a QUIET tail after it (a Miele anti-crease phase: base ~3 W, 50-80 W
+    pulses until the door opens), else None.
 
     The end is the end of the last ``_ACTIVE_SUSTAIN_S`` window whose median is at
     least ``_ACTIVE_HI_FRAC`` x the trace's sustained peak (its highest rolling
@@ -290,12 +383,17 @@ def programme_end_quiet(
     spin_gap_s: float,
     head_s: float = 0.0,
     head_w: float = math.inf,
+    pulse_spin_frac: float = math.inf,
+    need_pulses: bool = False,
+    no_pulse_quiet_s: float = 0.0,
 ) -> tuple[float, float] | None:
     """``(end_s, quiet_s)``: where a LIVE trace's programme ended and how long the
     anti-crease tail after it has run, else None (audit 2026-11-03 item 9).
 
-    The end is :func:`active_end_s` of the trace so far, the definition every stored
-    cycle's ``tail_ref`` and the end-gate harness's programme truth use. Accepted
+    The end is the heater-relative :func:`active_end_s` of the trace so far, the
+    definition the end-gate harness's programme truth uses (``tail_ref`` also reads
+    a washing machine's tail by its shape, #541; live, any pause after a spin would
+    read as one, so the event does not). Accepted
     only when the stretch after it looks like a tail and the programme closed on
     its final spin:
 
@@ -309,7 +407,14 @@ def programme_end_quiet(
     * no reading in it exceeds ``ceiling_w`` (``anti_wrinkle_max_power``);
     * a sustained mechanical event (:func:`rhythm_events`, >= 30 s) ends within
       ``spin_gap_s`` before the end (60 s after it at most): the final spin. A
-      rinse hold, a soak or a pause has none.
+      rinse hold, a soak or a pause has none;
+    * no reading from ``ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S`` after the end on
+      exceeds ``pulse_spin_frac`` x that spin's time-weighted median (#541: an
+      anti-crease turn is far gentler than a rinse turn);
+    * with ``need_pulses`` (a device whose tails pulse, read by a plug too sparse
+      to show a rinse drum), at least ``ANTI_CREASE_PROGRAMME_END_MIN_PULSES`` drum
+      pulses (:func:`short_pulses`) from that point on, or a tail of
+      ``no_pulse_quiet_s`` without them (#541).
 
     ``quiet_s`` is measured from the end to the last reading. Pure, never raises.
     """
@@ -349,6 +454,18 @@ def programme_end_quiet(
         ]
         if not spins or end - float(spins[-1][1]) > float(spin_gap_s):
             return None
+        seg = t > end + ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S
+        if math.isfinite(float(pulse_spin_frac)) and seg.any():
+            level = tw_median(t, p, float(spins[-1][0]), float(spins[-1][1]))
+            if level is not None and float(np.max(p[seg])) > float(pulse_spin_frac) * level:
+                return None
+        if (
+            need_pulses
+            and quiet < float(no_pulse_quiet_s)
+            and short_pulses(t[seg], p[seg], float(quiet_w), ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S)
+            < ANTI_CREASE_PROGRAMME_END_MIN_PULSES
+        ):
+            return None
         return end, quiet
     except Exception:  # pylint: disable=broad-exception-caught
         return None
@@ -356,17 +473,29 @@ def programme_end_quiet(
 
 def member_tail_reference(
     members: list[tuple[list[float], list[float], float]],
+    quiet_w: float | None = None,
 ) -> dict[str, Any] | None:
     """A profile's quiet tail after its programme end, from its own cycles (#486):
-    ``{"n", "with_tail", "median_s"}``, stored on the envelope as ``tail_ref``.
+    ``{"n", "with_tail", "median_s", "hr_with_tail", "hr_median_s", "tails5",
+    "pulsed"}``, stored on the envelope as ``tail_ref``.
 
     ``members`` are the envelope build's ``(offsets, watts, duration)`` triples. A
     member's tail is its duration after :func:`active_end_s` (0 without one), so
     ``median_s`` is the time the programme usually runs on after it finished and
-    ``with_tail`` how many members had a tail at all. Never raises.
+    ``with_tail`` how many members had a tail at all. With ``quiet_w`` (the Stop
+    Threshold, washing machines only) a member the heater-relative rule leaves
+    without a tail is read by the tail's shape (#541); ``hr_with_tail`` /
+    ``hr_median_s`` keep the heater-relative figures, which decide whether item 9
+    arms the device by itself (``progress.anticrease_tail_evidence``). ``tails5``
+    counts the members whose trace runs ``TAIL_PULSE_MIN_TAIL_S`` past the end and
+    ``pulsed`` those of them showing ``ANTI_CREASE_PROGRAMME_END_MIN_PULSES`` drum
+    pulses in the ``TAIL_PULSE_WINDOW_S`` after the run-down (0 without
+    ``quiet_w``). Never raises.
     """
     try:
         tails: list[float] = []
+        hr_tails: list[float] = []
+        tails5 = pulsed = 0
         for offsets, watts, duration in members:
             try:
                 dur = float(duration)
@@ -374,18 +503,42 @@ def member_tail_reference(
                 continue
             if not (math.isfinite(dur) and dur > 0) or len(offsets) < 3:
                 continue
-            end = active_end_s(offsets, watts)
+            hr_end = _heater_relative_end_s(offsets, watts)
+            end = hr_end
+            if end is None and quiet_w is not None:
+                end = quiet_tail_end_s(offsets, watts, quiet_w)
+            # Both measured from the first reading (member offsets start at it).
+            hr_tails.append(0.0 if hr_end is None else max(0.0, dur - hr_end))
             if end is None:
                 tails.append(0.0)
                 continue
-            # Both measured from the first reading (member offsets start at it).
             tails.append(max(0.0, dur - end))
+            if quiet_w is None:
+                continue
+            t = np.asarray(offsets, dtype=float)
+            p = np.asarray(watts, dtype=float)
+            if t.shape != p.shape:
+                continue
+            t = t - t[0]
+            if float(t[-1]) - end < TAIL_PULSE_MIN_TAIL_S:
+                continue
+            tails5 += 1
+            a = end + ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S
+            seg = (t > a) & (t <= a + TAIL_PULSE_WINDOW_S)
+            pulsed += short_pulses(
+                t[seg], p[seg], ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * float(quiet_w),
+                ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S,
+            ) >= ANTI_CREASE_PROGRAMME_END_MIN_PULSES
         if not tails:
             return None
         return {
             "n": len(tails),
             "with_tail": sum(1 for x in tails if x >= _TAIL_MIN_S),
             "median_s": round(float(np.median(tails)), 1),
+            "hr_with_tail": sum(1 for x in hr_tails if x >= _TAIL_MIN_S),
+            "hr_median_s": round(float(np.median(hr_tails)), 1),
+            "tails5": int(tails5),
+            "pulsed": int(pulsed),
         }
     except Exception:  # pylint: disable=broad-exception-caught
         return None

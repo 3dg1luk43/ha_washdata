@@ -1341,6 +1341,11 @@ class _DetailSim:
             programme_tail_s=progress_mod.anticrease_programme_tail(
                 store, name, self.device_type
             ),
+            # Element 19 (#541), as the manager sends it.
+            tail_evidence=(
+                progress_mod.anticrease_tail_evidence(store, self.device_type, name)
+                if name else None
+            ),
         )
 
     def _label_decision(self, cycle_data: dict[str, Any], live_result: Any) -> tuple[str | None, str]:

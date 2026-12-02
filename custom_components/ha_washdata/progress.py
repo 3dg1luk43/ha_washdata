@@ -50,6 +50,8 @@ from .const import (
     STATE_ENDING,
     STATE_PAUSED,
     STATE_RUNNING,
+    TAIL_PULSE_HABIT_MIN_TAILS,
+    TAIL_PULSE_HABIT_SHARE,
 )
 from .profile_store import _envelope_y, decompress_power_data
 from .time_utils import power_data_to_offsets
@@ -191,6 +193,73 @@ def anticrease_programme_tail(
             rated += 1
             habit += programme_tail_s(store, name, device_type) > 0
         return 0.0 if habit and habit >= ETA_TAIL_MIN_SHARE * rated else None
+    except Exception:  # noqa: BLE001 - a guard input must never break matching
+        return None
+
+
+def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
+    """:func:`programme_tail_s`'s habit test on one ``tail_ref``'s figures."""
+    n = int(ref.get("n") or 0)
+    if n < ETA_TAIL_MIN_MEMBERS or int(ref.get(with_key) or 0) < ETA_TAIL_MIN_SHARE * n:
+        return False
+    tail = float(ref.get(median_key) or 0.0)
+    return math.isfinite(tail) and tail >= ETA_TAIL_MIN_S
+
+
+def _hr_tail_habit(ref: Any) -> bool:
+    """Whether one ``tail_ref``'s heater-relative tails (``hr_with_tail`` /
+    ``hr_median_s``; an envelope built before #541 holds only those, as
+    ``with_tail`` / ``median_s``) make a habit, as :func:`programme_tail_s` reads it."""
+    if not isinstance(ref, dict):
+        return False
+    return _tail_habit(
+        ref,
+        "hr_with_tail" if "hr_with_tail" in ref else "with_tail",
+        "hr_median_s" if "hr_median_s" in ref else "median_s",
+    )
+
+
+def anticrease_tail_evidence(
+    store: Any, device_type: str | None, program: str | None = None
+) -> tuple[bool, bool] | None:
+    """MatchContext element 19 (#541): ``(pulsed, item9_armed)`` for the match.
+
+    ``pulsed``: the device's stored tails carry the anti-crease rhythm, at least
+    ``TAIL_PULSE_HABIT_SHARE`` of at least ``TAIL_PULSE_HABIT_MIN_TAILS`` member
+    tails (``tail_ref`` "tails5" / "pulsed", summed over its envelopes) showing drum
+    pulses; the detector then asks a sparse plug's tail for them. ``item9_armed``:
+    the heater-relative tails alone arm element 18 for this match, by either of its
+    halves: the matched ``program``'s own tail, or the device's habit. The shape
+    rule then adds nothing to how item 9 finalises it (no quiet-trace clock). None
+    off, for other device types, or on any error. Shared by the manager and the
+    Playground; never raises.
+    """
+    try:
+        if not ETA_PROGRAMME_END or device_type not in ETA_TAIL_DEVICE_TYPES:
+            return None
+        rated = habit = tails5 = pulsed = 0
+        for name in store.get_profiles() or {}:
+            env = store.get_envelope(name)
+            ref = env.get("tail_ref") if isinstance(env, dict) else None
+            if not isinstance(ref, dict):
+                continue
+            tails5 += int(ref.get("tails5") or 0)
+            pulsed += int(ref.get("pulsed") or 0)
+            if int(ref.get("n") or 0) < ETA_TAIL_MIN_MEMBERS:
+                continue
+            rated += 1
+            habit += _hr_tail_habit(ref)
+        has_pulses = (
+            tails5 >= TAIL_PULSE_HABIT_MIN_TAILS and pulsed >= TAIL_PULSE_HABIT_SHARE * tails5
+        )
+        armed = bool(habit and habit >= ETA_TAIL_MIN_SHARE * rated)
+        if not armed and program:
+            try:
+                env = store.get_envelope(program)
+            except Exception:  # noqa: BLE001 - an unknown program arms nothing
+                env = None
+            armed = _hr_tail_habit(env.get("tail_ref") if isinstance(env, dict) else None)
+        return (bool(has_pulses), armed)
     except Exception:  # noqa: BLE001 - a guard input must never break matching
         return None
 

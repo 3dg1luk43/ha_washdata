@@ -46,6 +46,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    DEVICE_TYPE_WASHING_MACHINE,
     CADENCE_RECENT_CYCLES,
     CORRECTION_KEYS,
     CONF_STOP_THRESHOLD_W,
@@ -8368,9 +8369,25 @@ class ProfileStore:
         built.energy_ref = analysis.member_energy_reference(raw_cycles_data)
         if self.energy_mode == "integrated":
             built.spin_ref = spin_rhythm.member_rhythm_reference(raw_cycles_data)
-            # The quiet anti-crease tail after the programme end, for the ETA (#486).
-            built.tail_ref = spin_rhythm.member_tail_reference(raw_cycles_data)
+            # The quiet anti-crease tail after the programme end, for the ETA (#486)
+            # and element 18; on a washing machine also by the tail's shape (#541).
+            built.tail_ref = spin_rhythm.member_tail_reference(
+                raw_cycles_data, self._shape_tail_w()
+            )
         return built
+
+    def _shape_tail_w(self) -> float | None:
+        """The Stop Threshold a washing machine's quiet tail is also found by (by its
+        shape, #541), else None: a dryer's or a washer-dryer's quiet stretch after
+        heating is cool-down or anti-wrinkle, and read as the programme end it would
+        shorten the countdown and arm element 18 there."""
+        if self.device_type != DEVICE_TYPE_WASHING_MACHINE:
+            return None
+        try:
+            stop = float(self.stop_threshold_w) if self.stop_threshold_w is not None else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return stop if stop is not None and math.isfinite(stop) and stop > 0 else None
 
     def _cycle_peak(self, cycle: CycleDict) -> float:
         """Peak power of a cycle's trace (0.0 if it has none).

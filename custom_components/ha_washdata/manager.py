@@ -1184,6 +1184,10 @@ class WashDataManager:
                     progress_mod.anticrease_programme_tail(
                         self.profile_store, self._current_program, self.device_type
                     ),
+                    # Element 19 (#541): the device's tail evidence, as below.
+                    progress_mod.anticrease_tail_evidence(
+                        self.profile_store, self.device_type, self._current_program
+                    ),
                 )
                 # #530: rank the trace in the background against the pick. It
                 # changes nothing above: the tuple stays the pin's.
@@ -1648,6 +1652,16 @@ class WashDataManager:
                 # (element 18). The Playground calls the same function.
                 programme_tail_s=progress_mod.anticrease_programme_tail(
                     self.profile_store, profile_name, self.device_type
+                ),
+                # #541: the device's tail evidence (pulsed, item9_armed), element
+                # 19: the pulse rule for a sparse plug and the quiet-trace clock on
+                # a device the tail's shape alone arms. The Playground calls the
+                # same function.
+                tail_evidence=(
+                    progress_mod.anticrease_tail_evidence(
+                        self.profile_store, self.device_type, profile_name
+                    )
+                    if profile_name else None
                 ),
             ))
             # The wait a cleared pick set ends only once the detector holds what
