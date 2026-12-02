@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Cilësimet WashData",
-        "description": "Riemërtoni pajisjen ose ndryshoni cilësimet e saj bazë. Gjithçka tjetër është në [panelin WashData](/ha-washdata) në shiritin anësor.",
+        "description": "Riemërtoni pajisjen ose ndryshoni cilësimet e saj bazë. Gjithçka tjetër është në [panelin WashData](/ha-washdata).",
         "data": {
           "name": "Emri i pajisjes",
           "device_type": "Lloji i pajisjes",
           "power_sensor": "Sensori i fuqisë",
-          "min_power": "Pragu minimal i fuqisë (W)"
+          "min_power": "Pragu minimal i fuqisë (W)",
+          "show_in_sidebar": "Shfaq WashData në shiritin anësor"
+        },
+        "data_description": {
+          "show_in_sidebar": "Vlen për të gjitha pajisjet WashData dhe për të gjithë përdoruesit. Kur është i çaktivizuar, hapeni WashData nga faqja e një pajisjeje WashData (Vizitë) ose te /ha-washdata dhe aktivizojeni sërish këtu."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID-të e detyrave të nevojshme"
+          },
+          "tasks": {
+            "name": "Të gjitha detyrat"
           },
           "due_tasks": {
             "name": "Detyrat e nevojshme",

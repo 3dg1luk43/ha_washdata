@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Nastavenia WashData",
-        "description": "Premenujte zariadenie alebo zmeňte jeho základné nastavenia. Všetko ostatné je v [paneli WashData](/ha-washdata) v bočnom paneli.",
+        "description": "Premenujte zariadenie alebo zmeňte jeho základné nastavenia. Všetko ostatné je v [paneli WashData](/ha-washdata).",
         "data": {
           "name": "Názov zariadenia",
           "device_type": "Typ zariadenia",
           "power_sensor": "Snímač výkonu",
-          "min_power": "Minimálny prah výkonu (W)"
+          "min_power": "Minimálny prah výkonu (W)",
+          "show_in_sidebar": "Zobraziť WashData v bočnom paneli"
+        },
+        "data_description": {
+          "show_in_sidebar": "Platí pre všetky zariadenia WashData a všetkých používateľov. Keď je vypnuté, otvorte WashData zo stránky zariadenia WashData (Navštíviť) alebo na adrese /ha-washdata a znova to tu zapnite."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID úloh na rade"
+          },
+          "tasks": {
+            "name": "Všetky úlohy"
           },
           "due_tasks": {
             "name": "Úlohy na rade",

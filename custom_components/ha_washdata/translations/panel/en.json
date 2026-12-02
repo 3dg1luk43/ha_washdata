@@ -8,10 +8,21 @@
     "progress": "progress",
     "show_time_remaining": "Show time remaining",
     "show_percentage": "Show percentage",
+    "maintenance": {
+      "show_due": "Due tasks only",
+      "show_all": "All tasks with progress",
+      "none_due": "No maintenance due.",
+      "no_reminders": "No reminders set.",
+      "not_found": "No maintenance reminders found for this appliance.",
+      "setup": "Set them up in WashData",
+      "mark_done": "Mark done",
+      "confirm": "Tap again to confirm"
+    },
     "layout": {
       "tile": "Tile (compact)",
       "detail": "Detail (rich)",
-      "glance": "Glance (multiple devices)"
+      "glance": "Glance (multiple devices)",
+      "maintenance": "Maintenance"
     },
     "btn": {
       "pause": "Pause",
@@ -23,6 +34,8 @@
       "open_panel": "Open WashData"
     },
     "editor": {
+      "maintenance_show": "Tasks to show",
+      "maintenance_mark_done": "Show Mark done button",
       "layout": "Layout",
       "entity": "Appliance entity",
       "entities": "Appliances",
@@ -402,6 +415,11 @@
     "poor": "⚠ Poor profile quality"
   },
   "lbl": {
+    "usage_range": "Period",
+    "usage_range_30": "last 30 days",
+    "usage_range_90": "last 90 days",
+    "usage_range_365": "last year",
+    "usage_range_all": "all history",
     "task_name": "Task",
     "every_cycles": "Every (cycles)",
     "every_days": "Every (days)",
@@ -838,6 +856,12 @@
     "bp_replace_library_msg": "Home Assistant has a different version of \"{name}\". Replace it with the one from the template library? Automations that use it change with it."
   },
   "msg": {
+    "usage_too_short": "Not enough history yet to show how often it runs.",
+    "usage_rate": "About {per_week} cycles a week ({per_month} a month)",
+    "usage_gap": ", typically every {days} days",
+    "usage_gap_one": ", typically every {days} day",
+    "usage_gap_other": ", typically every {days} days",
+    "usage_none": "No cycles in this period.",
     "custom_task_limit": "You have reached the limit of {max} tasks.",
     "custom_tasks_intro": "Add anything else you want to be reminded of. A task is due when either interval is reached; leave one blank or 0 to use only the other.",
     "maintenance_due_sensor_hint": "The Maintenance due binary sensor is on while any task is due, for your own notification automations.",

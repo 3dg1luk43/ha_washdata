@@ -8,10 +8,21 @@
         "progress": "ilerleme",
         "show_time_remaining": "Kalan süreyi göster",
         "show_percentage": "Yüzdeyi göster",
+        "maintenance": {
+            "show_due": "Yalnızca zamanı gelen görevler",
+            "show_all": "İlerlemesiyle birlikte tüm görevler",
+            "none_due": "Zamanı gelen bakım yok.",
+            "no_reminders": "Hatırlatıcı ayarlanmadı.",
+            "not_found": "Bu cihaz için bakım hatırlatıcısı bulunamadı.",
+            "setup": "WashData'da ayarlayın",
+            "mark_done": "Yapıldı olarak kaydet",
+            "confirm": "Onaylamak için tekrar dokunun"
+        },
         "layout": {
             "tile": "Döşeme (kompakt)",
             "detail": "Ayrıntı (zengin)",
-            "glance": "Bakış (birden çok cihaz)"
+            "glance": "Bakış (birden çok cihaz)",
+            "maintenance": "Bakım"
         },
         "btn": {
             "pause": "Duraklat",
@@ -23,6 +34,8 @@
             "open_panel": "WashData'yı aç"
         },
         "editor": {
+            "maintenance_show": "Gösterilecek görevler",
+            "maintenance_mark_done": "\"Yapıldı olarak kaydet\" düğmesini göster",
             "layout": "Düzen",
             "entity": "Cihaz varlığı",
             "entities": "Cihazlar",
@@ -402,6 +415,11 @@
         "poor": "⚠ Düşük profil kalitesi"
     },
     "lbl": {
+        "usage_range": "Dönem",
+        "usage_range_30": "son 30 gün",
+        "usage_range_90": "son 90 gün",
+        "usage_range_365": "son bir yıl",
+        "usage_range_all": "tüm geçmiş",
         "envelope_position_tip": "Eşleşen programın kayıtlı eğrisi üzerindeki konum: %{pct}. Döngü profile hizalanarak bulunur, bu yüzden çalışma uzun ya da kısa sürse de doğru kalır. Cihaz sessizken güncellenir, bu yüzden geride kalabilir.",
         "envelope_position": "eğri %{pct}",
         "aria_playground_chart3": "Etkileşimli döngü güç grafiği: zamanı/gücü okumak için üzerine gelin, yakınlaştırmak için kaydırın veya iki parmak kullanın, kaydırmak için sürükleyin",
@@ -827,6 +845,12 @@
         "bp_replace_library_msg": "Home Assistant'ta \"{name}\" için farklı bir sürüm var. Şablon kitaplığındakiyle değiştirilsin mi? Bunu kullanan otomasyonlar da değişir."
     },
     "msg": {
+        "usage_too_short": "Ne sıklıkla çalıştığını göstermek için henüz yeterli geçmiş yok.",
+        "usage_rate": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
+        "usage_gap": ", genellikle {days} günde bir",
+        "usage_gap_one": ", genellikle {days} günde bir",
+        "usage_gap_other": ", genellikle {days} günde bir",
+        "usage_none": "Bu dönemde döngü yok.",
         "pg_canvas_empty3": "Yukarıdan bir döngü seçin ve simüle etmek için Çalıştır'a basın. Ardından değerleri okumak için üzerine gelin, yakınlaştırmak için kaydırın veya iki parmak kullanın ve kaydırmak için sürükleyin.",
         "pg_preset_delete_confirm": "\"{name}\" ön ayarı silinsin mi?",
         "pg_preset_limit": "Ön ayar sınırına ulaşıldı ({n})",

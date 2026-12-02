@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Stillingar WashData",
-        "description": "Endurnefndu tækið eða breyttu grunnstillingum þess. Allt annað er í [WashData-spjaldinu](/ha-washdata) á hliðarstikunni.",
+        "description": "Endurnefndu tækið eða breyttu grunnstillingum þess. Allt annað er í [WashData-spjaldinu](/ha-washdata).",
         "data": {
           "name": "Nafn tækis",
           "device_type": "Tegund tækis",
           "power_sensor": "Aflskynjari",
-          "min_power": "Lágmarksaflsþröskuldur (W)"
+          "min_power": "Lágmarksaflsþröskuldur (W)",
+          "show_in_sidebar": "Sýna WashData á hliðarstikunni"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gildir fyrir öll WashData-tæki og alla notendur. Þegar slökkt er á þessu skaltu opna WashData af WashData-tækjasíðu (Visit) eða á /ha-washdata og kveikja aftur á því hér."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Auðkenni tímabærra verka"
+          },
+          "tasks": {
+            "name": "Öll verk"
           },
           "due_tasks": {
             "name": "Tímabær verk",

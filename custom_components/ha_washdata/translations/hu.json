@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData beállításai",
-        "description": "Nevezze át az eszközt, vagy módosítsa az alapbeállításait. Minden más az oldalsáv [WashData paneljén](/ha-washdata) található.",
+        "description": "Nevezze át az eszközt, vagy módosítsa az alapbeállításait. Minden más a [WashData panelen](/ha-washdata) található.",
         "data": {
           "name": "Eszköz neve",
           "device_type": "Eszköz típusa",
           "power_sensor": "Teljesítmény érzékelő",
-          "min_power": "Minimális teljesítmény küszöb (W)"
+          "min_power": "Minimális teljesítmény küszöb (W)",
+          "show_in_sidebar": "WashData megjelenítése az oldalsávon"
+        },
+        "data_description": {
+          "show_in_sidebar": "Minden WashData-eszközre és minden felhasználóra vonatkozik. Kikapcsolt állapotban a WashData egy WashData-eszköz oldaláról (Eszköz kezelőfelülete) vagy a /ha-washdata címen nyitható meg, és itt kapcsolható vissza."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Esedékes feladatok azonosítói"
+          },
+          "tasks": {
+            "name": "Összes feladat"
           },
           "due_tasks": {
             "name": "Esedékes feladatok",

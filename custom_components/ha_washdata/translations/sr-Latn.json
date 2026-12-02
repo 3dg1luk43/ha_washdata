@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData podešavanja",
-        "description": "Preimenuj uređaj ili promeni njegova osnovna podešavanja. Sve ostalo je u [WashData panelu](/ha-washdata) u bočnoj traci.",
+        "description": "Preimenuj uređaj ili promeni njegova osnovna podešavanja. Sve ostalo je u [WashData panelu](/ha-washdata).",
         "data": {
           "name": "Naziv uređaja",
           "device_type": "Tip uređaja",
           "power_sensor": "Senzor snage",
-          "min_power": "Minimalni prag snage (W)"
+          "min_power": "Minimalni prag snage (W)",
+          "show_in_sidebar": "Prikaži WashData u bočnoj traci"
+        },
+        "data_description": {
+          "show_in_sidebar": "Važi za sve WashData uređaje i sve korisnike. Kad je isključeno, otvori WashData sa stranice WashData uređaja (Otvori) ili na /ha-washdata i ovde ponovo uključi ovu opciju."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID-jevi dospelih zadataka"
+          },
+          "tasks": {
+            "name": "Svi zadaci"
           },
           "due_tasks": {
             "name": "Dospeli zadaci",

@@ -427,6 +427,7 @@ _None._
 | `programs_available` | yes | list[str] |
 | `programs` | yes | dict[str, list[str]] |
 | `lifetime_cycle_count` | yes | number |
+| `usage` | yes | dict[str, UsageWindow] |
 | `limits` | yes | MaintenanceLimits |
 
 ## `ha_washdata/add_maintenance_event`

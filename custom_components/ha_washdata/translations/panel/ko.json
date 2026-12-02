@@ -8,10 +8,21 @@
         "progress": "진행률",
         "show_time_remaining": "남은 시간 표시",
         "show_percentage": "백분율 표시",
+        "maintenance": {
+            "show_due": "예정된 작업만",
+            "show_all": "모든 작업 (진행률 포함)",
+            "none_due": "예정된 유지보수가 없습니다.",
+            "no_reminders": "설정된 알림이 없습니다.",
+            "not_found": "이 가전에 대한 유지보수 알림을 찾을 수 없습니다.",
+            "setup": "WashData에서 설정하기",
+            "mark_done": "완료 기록",
+            "confirm": "확인하려면 다시 탭하세요"
+        },
         "layout": {
             "tile": "타일 (간단히)",
             "detail": "상세 (풍부하게)",
-            "glance": "한눈에 보기 (여러 기기)"
+            "glance": "한눈에 보기 (여러 기기)",
+            "maintenance": "유지보수"
         },
         "btn": {
             "pause": "일시정지",
@@ -23,6 +34,8 @@
             "open_panel": "WashData 열기"
         },
         "editor": {
+            "maintenance_show": "표시할 작업",
+            "maintenance_mark_done": "\"완료 기록\" 버튼 표시",
             "layout": "레이아웃",
             "entity": "기기 엔티티",
             "entities": "기기",
@@ -398,6 +411,11 @@
         "poor": "⚠ 프로파일 품질: 불량"
     },
     "lbl": {
+        "usage_range": "기간",
+        "usage_range_30": "최근 30일",
+        "usage_range_90": "최근 90일",
+        "usage_range_365": "최근 1년",
+        "usage_range_all": "전체 기록",
         "envelope_position_tip": "매칭된 프로그램의 기록 곡선상 위치: {pct}%. 사이클을 프로필에 정렬해 구하므로 운전이 길거나 짧아도 정확합니다. 기기가 조용할 때 갱신되므로 늦을 수 있습니다.",
         "envelope_position": "곡선 {pct}%",
         "aria_playground_chart3": "대화형 사이클 전력 그래프: 마우스를 올리면 시간/전력 표시, 스크롤 또는 두 손가락으로 확대/축소, 드래그하여 이동",
@@ -818,6 +836,11 @@
         "bp_replace_library_msg": "Home Assistant에 다른 버전의 \"{name}\"이(가) 있습니다. 템플릿 라이브러리의 버전으로 교체하시겠습니까? 이를 사용하는 자동화도 함께 바뀝니다."
     },
     "msg": {
+        "usage_too_short": "사용 빈도를 표시할 만큼 기록이 아직 충분하지 않습니다.",
+        "usage_rate": "사이클 주당 약 {per_week}회 (월 {per_month}회)",
+        "usage_gap": ", 보통 {days}일마다",
+        "usage_gap_other": ", 보통 {days}일마다",
+        "usage_none": "이 기간에는 사이클이 없습니다.",
         "pg_canvas_empty3": "위에서 사이클을 선택하고 실행을 눌러 시뮬레이션하세요. 그런 다음 마우스를 올려 값을 확인하고, 스크롤 또는 두 손가락으로 확대/축소하고, 드래그하여 이동할 수 있습니다.",
         "pg_preset_delete_confirm": "프리셋 \"{name}\"을(를) 삭제하시겠습니까?",
         "pg_preset_limit": "프리셋 개수 제한에 도달했습니다({n})",

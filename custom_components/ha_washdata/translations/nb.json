@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData-innstillinger",
-        "description": "Gi enheten nytt navn eller endre grunninnstillingene. Alt annet finnes i [WashData-panelet](/ha-washdata) i sidefeltet.",
+        "description": "Gi enheten nytt navn eller endre grunninnstillingene. Alt annet finnes i [WashData-panelet](/ha-washdata).",
         "data": {
           "name": "Enhetsnavn",
           "device_type": "Enhetstype",
           "power_sensor": "Strømsensor",
-          "min_power": "Minimum effektterskel (W)"
+          "min_power": "Minimum effektterskel (W)",
+          "show_in_sidebar": "Vis WashData i sidefeltet"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gjelder alle WashData-enheter og alle brukere. Når den er av, åpner du WashData fra en WashData-enhetsside (Besøk) eller på /ha-washdata, og slår den på igjen her."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID-er for forfalte oppgaver"
+          },
+          "tasks": {
+            "name": "Alle oppgaver"
           },
           "due_tasks": {
             "name": "Forfalte oppgaver",

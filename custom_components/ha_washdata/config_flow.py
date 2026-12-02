@@ -280,12 +280,20 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         entry = self._config_entry
         errors: dict[str, str] = {}
 
+        # pylint: disable-next=import-outside-toplevel
+        from .ws_api import async_load_panel_config, async_set_panel_in_sidebar, panel_in_sidebar
+
         if user_input is not None:
             if user_input.get(CONF_MIN_POWER, 0) <= 0:
                 errors[CONF_MIN_POWER] = "invalid_power"
             if sensor_error := _power_sensor_error(self.hass, user_input.get(CONF_POWER_SENSOR)):
                 errors[CONF_POWER_SENSOR] = sensor_error
             if not errors:
+                # #547: one setting for all WashData devices, kept with the panel's
+                # own config, never in this entry's options.
+                shown = user_input.get("show_in_sidebar")
+                if isinstance(shown, bool) and shown != panel_in_sidebar(self.hass):
+                    await async_set_panel_in_sidebar(self.hass, shown)
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 new_options = _merge_structural_options(entry, user_input)
                 if new_name and new_name != entry.title:
@@ -294,6 +302,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     self.hass.config_entries.async_update_entry(entry, title=new_name)
                 return self.async_create_entry(title="", data=new_options)
 
-        schema = _structural_schema(entry)
+        await async_load_panel_config(self.hass)
+        schema = _structural_schema(entry).extend({
+            vol.Required("show_in_sidebar", default=panel_in_sidebar(self.hass)): bool,
+        })
 
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

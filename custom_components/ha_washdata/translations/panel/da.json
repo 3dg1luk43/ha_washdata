@@ -8,10 +8,21 @@
     "progress": "fremgang",
     "show_time_remaining": "Vis resterende tid",
     "show_percentage": "Vis procent",
+    "maintenance": {
+      "show_due": "Kun forfaldne opgaver",
+      "show_all": "Alle opgaver med fremskridt",
+      "none_due": "Ingen vedligeholdelse forfalder.",
+      "no_reminders": "Ingen påmindelser angivet.",
+      "not_found": "Ingen vedligeholdelsespåmindelser fundet for dette apparat.",
+      "setup": "Opsæt dem i WashData",
+      "mark_done": "Markér som udført",
+      "confirm": "Tryk igen for at bekræfte"
+    },
     "layout": {
       "tile": "Felt (kompakt)",
       "detail": "Detalje (detaljeret)",
-      "glance": "Overblik (flere enheder)"
+      "glance": "Overblik (flere enheder)",
+      "maintenance": "Vedligeholdelse"
     },
     "btn": {
       "pause": "Pause",
@@ -23,6 +34,8 @@
       "open_panel": "Åbn WashData"
     },
     "editor": {
+      "maintenance_show": "Opgaver, der vises",
+      "maintenance_mark_done": "Vis knappen \"Markér som udført\"",
       "layout": "Layout",
       "entity": "Apparatentitet",
       "entities": "Apparater",
@@ -402,6 +415,11 @@
     "poor": "⚠ Dårlig matchkvalitet"
   },
   "lbl": {
+    "usage_range": "Periode",
+    "usage_range_30": "seneste 30 dage",
+    "usage_range_90": "seneste 90 dage",
+    "usage_range_365": "seneste år",
+    "usage_range_all": "hele historikken",
     "task_name": "Opgave",
     "every_cycles": "Hver (cyklusser)",
     "every_days": "Hver (dage)",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistant har en anden version af \"{name}\". Erstat den med den fra skabelonbiblioteket? Automatiseringer, der bruger den, ændres med den."
   },
   "msg": {
+    "usage_too_short": "Der er endnu ikke nok historik til at vise, hvor ofte apparatet kører.",
+    "usage_rate": "Omkring {per_week} cyklusser om ugen ({per_month} om måneden)",
+    "usage_gap": ", typisk med {days} dages mellemrum",
+    "usage_gap_one": ", typisk med {days} dags mellemrum",
+    "usage_gap_other": ", typisk med {days} dages mellemrum",
+    "usage_none": "Ingen cyklusser i denne periode.",
     "custom_task_limit": "Du har nået grænsen på {max} opgaver.",
     "custom_tasks_intro": "Tilføj alt andet, du vil mindes om. En opgave forfalder, når et af intervallerne er nået; lad det ene være tomt eller 0 for kun at bruge det andet.",
     "maintenance_due_sensor_hint": "Den binære sensor Vedligeholdelse forfalder er tændt, mens en opgave er forfalden, til dine egne notifikationsautomatiseringer.",

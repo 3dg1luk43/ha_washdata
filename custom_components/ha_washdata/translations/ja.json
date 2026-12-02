@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData 設定",
-        "description": "デバイス名や主要な設定を変更します。その他の設定はすべて、サイドバーの [WashData パネル](/ha-washdata) にあります。",
+        "description": "デバイス名や主要な設定を変更します。その他の設定はすべて、[WashData パネル](/ha-washdata) にあります。",
         "data": {
           "name": "デバイス名",
           "device_type": "デバイスの種類",
           "power_sensor": "電力センサー",
-          "min_power": "最小電力しきい値 (W)"
+          "min_power": "最小電力しきい値 (W)",
+          "show_in_sidebar": "サイドバーに WashData を表示"
+        },
+        "data_description": {
+          "show_in_sidebar": "すべての WashData デバイスとすべてのユーザーに適用されます。オフの場合は、WashData デバイスのページ（「開く」）または /ha-washdata から WashData を開き、ここで再びオンにしてください。"
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "要対応タスク ID"
+          },
+          "tasks": {
+            "name": "すべてのタスク"
           },
           "due_tasks": {
             "name": "要対応タスク",

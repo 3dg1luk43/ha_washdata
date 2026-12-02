@@ -1958,6 +1958,15 @@ def _apply_device_link(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
         linked_device_id = None
 
+    # #547: the device page's "Visit" link opens the panel on this device, a way in
+    # that does not depend on the sidebar entry.
+    panel_url = f"homeassistant://ha-washdata?device={entry.entry_id}"
+    if washdata_device.configuration_url != panel_url:
+        try:
+            registry.async_update_device(washdata_device.id, configuration_url=panel_url)
+        except (HomeAssistantError, ValueError) as err:
+            _log.debug("Could not set the device's panel link: %s", err)
+
     if washdata_device.via_device_id != linked_device_id:
         try:
             registry.async_update_device(

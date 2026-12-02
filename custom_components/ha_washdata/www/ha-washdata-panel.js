@@ -2740,6 +2740,16 @@ class HaWashdataPanel extends HTMLElement {
       if (this._unsavedSettingsCount()) { e.preventDefault(); e.returnValue = ''; }
     };
     window.addEventListener('beforeunload', this._onBeforeUnload);
+    // A reload or a closed tab never reaches disconnectedCallback, so a delete still
+    // in its Undo window was dropped and the row came back (#552). Only the
+    // synchronous part of a commit runs here, so each commit sends its requests
+    // before its first await.
+    this._onPageHide = () => { this._flushPendingDeletes(); };
+    window.addEventListener('pagehide', this._onPageHide);
+    // The Companion app can be killed without a pagehide; a hidden page commits too
+    // (Undo is lost only when the page is hidden inside its 10 s window).
+    this._onVisibilityHidden = () => { if (document.visibilityState === 'hidden') this._flushPendingDeletes(); };
+    document.addEventListener('visibilitychange', this._onVisibilityHidden);
     // Rotating a phone or opening the on-screen keyboard changes the usable height
     // without always firing a window resize.
     if (window.visualViewport) window.visualViewport.addEventListener('resize', this._onResize);
@@ -2784,6 +2794,8 @@ class HaWashdataPanel extends HTMLElement {
     }
     if (this._onOutboundClick) { window.removeEventListener('click', this._onOutboundClick, true); this._onOutboundClick = null; }
     if (this._onBeforeUnload) { window.removeEventListener('beforeunload', this._onBeforeUnload); this._onBeforeUnload = null; }
+    if (this._onPageHide) { window.removeEventListener('pagehide', this._onPageHide); this._onPageHide = null; }
+    if (this._onVisibilityHidden) { document.removeEventListener('visibilitychange', this._onVisibilityHidden); this._onVisibilityHidden = null; }
     this._stopPoll();
     if (this._hassUpdateThrottle) { clearTimeout(this._hassUpdateThrottle); this._hassUpdateThrottle = null; }
     if (this._pgRestartRetryTimer) { clearTimeout(this._pgRestartRetryTimer); this._pgRestartRetryTimer = null; }
@@ -3693,6 +3705,13 @@ class HaWashdataPanel extends HTMLElement {
     if (!e) return;
     this._undoBuffer.delete(token);
     if (e.timer) clearTimeout(e.timer);
+    // Committed early (the page was hidden, #552): its Undo can no longer work, so
+    // the toast offering it goes too.
+    if (this._toast && this._toast.actionToken === token) {
+      if (this._toastTimer) { clearTimeout(this._toastTimer); this._toastTimer = null; }
+      this._toast = null;
+      this._render();
+    }
     // Only mutate the visible list when we are still on the device the delete
     // belonged to — a stale outgoing-device response must never splice records
     // back into a different (newly selected) device's list.
@@ -3770,20 +3789,23 @@ class HaWashdataPanel extends HTMLElement {
       this._cycles = real; this._refCycles = ref;
     };
     // commit(): delete each record, tracking only the ones that actually failed
-    // so a mid-batch failure never resurrects successfully-deleted cycles.
+    // so a mid-batch failure never resurrects successfully-deleted cycles. Every
+    // request is sent before the first await: on pagehide nothing after it runs,
+    // and a sequential loop sent only the first of a bulk delete (#552).
     const commit = async () => {
       const failed = [];
-      for (const item of removed) {
-        try {
-          await this._ws({ type: `${_DOMAIN}/delete_cycle`, entry_id: eid, cycle_id: item.rec.id });
-          // A deleted row was inside the loaded window, so everything after it moved
-          // up one place server-side; step the cursor back or "Load more" skips a row.
-          if (this._isActiveEntry(eid)) {
-            if (item.ref) this._importedOffset = Math.max(0, this._importedOffset - 1);
-            else this._cycleOffset = Math.max(0, this._cycleOffset - 1);
-          }
-        } catch (_) { failed.push(item); }
-      }
+      const results = await Promise.allSettled(removed.map(item =>
+        this._ws({ type: `${_DOMAIN}/delete_cycle`, entry_id: eid, cycle_id: item.rec.id })));
+      results.forEach((r, i) => {
+        const item = removed[i];
+        if (r.status === 'rejected') { failed.push(item); return; }
+        // A deleted row was inside the loaded window, so everything after it moved
+        // up one place server-side; step the cursor back or "Load more" skips a row.
+        if (this._isActiveEntry(eid)) {
+          if (item.ref) this._importedOffset = Math.max(0, this._importedOffset - 1);
+          else this._cycleOffset = Math.max(0, this._cycleOffset - 1);
+        }
+      });
       // The server rebuilt affected envelopes on delete; refresh the profile list
       // so the card power-signature curve reflects the removed cycle(s).
       if (failed.length < removed.length && this._isActiveEntry(eid)) {
@@ -4014,6 +4036,45 @@ class HaWashdataPanel extends HTMLElement {
       this._profileGroups = { groups: r.groups || [], min_cohesion: r.min_cohesion || 0.85 };
     } catch (_) { this._profileGroupsError = true; this._profileGroups = { groups: [], min_cohesion: 0.85 }; }
     return this._profileGroups;
+  }
+
+  // #542: how often the appliance runs, one quiet line under the lifetime total.
+  _usageLine(mt) {
+    const usage = mt && mt.usage;
+    if (!usage || typeof usage !== 'object') return '';
+    const keys = ['30', '90', '365', 'all'];
+    let range = '90';
+    try { const r = localStorage.getItem('wd-usage-range'); if (keys.includes(r)) range = r; } catch (_) { /* private mode */ }
+    const u = usage[range] || {};
+    // One decimal, none when it is a whole number ("every 2 days", not "2.0"). The
+    // plural form is chosen from the same rounded value the text shows.
+    const shown = (v) => { const n = Number(v); return Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n) : Math.round(n * 10) / 10; };
+    const num = (v) => _fmtNum(shown(v), Number.isInteger(shown(v)) ? 0 : 1);
+    let text;
+    if (u.per_week == null) {
+      text = this._t('msg.usage_too_short', {}, 'Not enough history yet to show how often it runs.');
+    } else if (!u.count) {
+      text = this._t('msg.usage_none', {}, 'No cycles in this period.');
+    } else {
+      text = this._t('msg.usage_rate', { per_week: num(u.per_week), per_month: num(u.per_month) },
+        `About ${num(u.per_week)} cycles a week (${num(u.per_month)} a month)`);
+      if (u.median_gap_days != null) {
+        // The gap is a median, so "typically", not "on average".
+        text += this._t('msg.usage_gap', { count: shown(u.median_gap_days), days: num(u.median_gap_days) },
+          `, typically every ${num(u.median_gap_days)} days`);
+      }
+    }
+    const labels = {
+      '30': this._t('lbl.usage_range_30', {}, 'last 30 days'),
+      '90': this._t('lbl.usage_range_90', {}, 'last 90 days'),
+      '365': this._t('lbl.usage_range_365', {}, 'last year'),
+      all: this._t('lbl.usage_range_all', {}, 'all history'),
+    };
+    const opts = keys.map(k => `<option value="${k}" ${k === range ? 'selected' : ''}>${labels[k]}</option>`).join('');
+    return `<div class="wd-usage-line" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">
+      <span class="wd-info">${text}</span>
+      <select id="wd-usage-range" class="wd-filter-select" aria-label="${_esc(this._tText('lbl.usage_range', {}, 'Period'))}">${opts}</select>
+    </div>`;
   }
 
   // ── Device deep linking (#428) ────────────────────────────────────────────
@@ -10222,6 +10283,7 @@ class HaWashdataPanel extends HTMLElement {
         <span style="font-size:26px;font-weight:700">${odometer}</span>
         <span class="wd-info">${this._t('lbl.total_cycles_run', {}, 'cycles run in total')}</span>
       </div>
+      ${this._usageLine(mt)}
       <p class="wd-info" style="margin-top:6px">${this._t('msg.odometer_intro', {}, 'This total only goes up. Deleting a cycle does not lower it, so service reminders stay correct.')}</p>
       ${progressRows || `<p class="wd-info" style="margin-top:10px">${this._t('msg.no_reminders_set', {}, 'No service reminders are set yet.')}</p>`}
       ${odometerEditor}
@@ -13458,6 +13520,13 @@ class HaWashdataPanel extends HTMLElement {
         }
         requestAnimationFrame(() => this._pgDrawCanvas());
       });
+    });
+
+    // #542: the usage line's period, remembered per browser.
+    const usageSel = sr.getElementById('wd-usage-range');
+    if (usageSel) usageSel.addEventListener('change', () => {
+      try { localStorage.setItem('wd-usage-range', usageSel.value); } catch (_) { /* private mode */ }
+      this._render();
     });
 
     // F3: Cycle selector

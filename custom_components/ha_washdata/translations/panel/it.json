@@ -349,6 +349,11 @@
     "poor": "⚠ Qualità profilo scarsa"
   },
   "lbl": {
+    "usage_range": "Periodo",
+    "usage_range_30": "ultimi 30 giorni",
+    "usage_range_90": "ultimi 90 giorni",
+    "usage_range_365": "ultimo anno",
+    "usage_range_all": "tutto lo storico",
     "task_name": "Attività",
     "every_cycles": "Ogni (cicli)",
     "every_days": "Ogni (giorni)",
@@ -779,6 +784,13 @@
     "bp_replace_library_msg": "Home Assistant ha una versione diversa di \"{name}\". Sostituirla con quella della libreria di modelli? Le automazioni che la usano cambiano con essa."
   },
   "msg": {
+    "usage_too_short": "Storico ancora insufficiente per mostrare quanto spesso viene usato.",
+    "usage_rate": "Circa {per_week} cicli a settimana ({per_month} al mese)",
+    "usage_gap": ", di solito ogni {days} giorni",
+    "usage_gap_one": ", di solito ogni {days} giorno",
+    "usage_gap_many": ", di solito ogni {days} giorni",
+    "usage_gap_other": ", di solito ogni {days} giorni",
+    "usage_none": "Nessun ciclo in questo periodo.",
     "custom_task_limit": "Hai raggiunto il limite di {max} attività.",
     "custom_tasks_intro": "Aggiungi qualsiasi altra cosa di cui vuoi un promemoria. Un'attività è in scadenza quando viene raggiunto uno dei due intervalli; lasciane uno vuoto o a 0 per usare solo l'altro.",
     "maintenance_due_sensor_hint": "Il sensore binario Manutenzione in scadenza è attivo finché c'è un'attività in scadenza, per le tue automazioni di notifica.",
@@ -2151,10 +2163,21 @@
     "progress": "avanzamento",
     "show_time_remaining": "Mostra tempo rimanente",
     "show_percentage": "Mostra percentuale",
+    "maintenance": {
+      "show_due": "Solo attività in scadenza",
+      "show_all": "Tutte le attività con avanzamento",
+      "none_due": "Nessuna manutenzione in scadenza.",
+      "no_reminders": "Nessun promemoria impostato.",
+      "not_found": "Nessun promemoria di manutenzione trovato per questo elettrodomestico.",
+      "setup": "Impostali in WashData",
+      "mark_done": "Segna come fatto",
+      "confirm": "Tocca di nuovo per confermare"
+    },
     "layout": {
       "tile": "Riquadro (compatto)",
       "detail": "Dettaglio (completo)",
-      "glance": "Panoramica (più dispositivi)"
+      "glance": "Panoramica (più dispositivi)",
+      "maintenance": "Manutenzione"
     },
     "btn": {
       "pause": "Pausa",
@@ -2166,6 +2189,8 @@
       "open_panel": "Apri WashData"
     },
     "editor": {
+      "maintenance_show": "Attività da mostrare",
+      "maintenance_mark_done": "Mostra il pulsante Segna come fatto",
       "layout": "Layout",
       "entity": "Entità dell'elettrodomestico",
       "entities": "Elettrodomestici",

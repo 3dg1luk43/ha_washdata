@@ -8,10 +8,21 @@
     "progress": "förlopp",
     "show_time_remaining": "Visa återstående tid",
     "show_percentage": "Visa procent",
+    "maintenance": {
+      "show_due": "Endast uppgifter att göra",
+      "show_all": "Alla uppgifter med förlopp",
+      "none_due": "Inget underhåll att göra.",
+      "no_reminders": "Inga påminnelser inställda.",
+      "not_found": "Inga underhållspåminnelser hittades för den här apparaten.",
+      "setup": "Konfigurera dem i WashData",
+      "mark_done": "Markera som klar",
+      "confirm": "Tryck igen för att bekräfta"
+    },
     "layout": {
       "tile": "Bricka (kompakt)",
       "detail": "Detalj (utförlig)",
-      "glance": "Överblick (flera enheter)"
+      "glance": "Överblick (flera enheter)",
+      "maintenance": "Underhåll"
     },
     "btn": {
       "pause": "Pausa",
@@ -23,6 +34,8 @@
       "open_panel": "Öppna WashData"
     },
     "editor": {
+      "maintenance_show": "Uppgifter att visa",
+      "maintenance_mark_done": "Visa knappen \"Markera som klar\"",
       "layout": "Layout",
       "entity": "Apparatentitet",
       "entities": "Apparater",
@@ -402,6 +415,11 @@
     "poor": "⚠ Dålig profilkvalitet"
   },
   "lbl": {
+    "usage_range": "Period",
+    "usage_range_30": "senaste 30 dagarna",
+    "usage_range_90": "senaste 90 dagarna",
+    "usage_range_365": "senaste året",
+    "usage_range_all": "hela historiken",
     "task_name": "Uppgift",
     "every_cycles": "Intervall (cykler)",
     "every_days": "Intervall (dagar)",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistant har en annan version av \"{name}\". Ersätta den med den från mallbiblioteket? Automatiseringar som använder den ändras med den."
   },
   "msg": {
+    "usage_too_short": "Inte tillräckligt med historik än för att visa hur ofta apparaten körs.",
+    "usage_rate": "Cirka {per_week} cykler i veckan ({per_month} i månaden)",
+    "usage_gap": ", vanligtvis med {days} dagars mellanrum",
+    "usage_gap_one": ", vanligtvis med {days} dags mellanrum",
+    "usage_gap_other": ", vanligtvis med {days} dagars mellanrum",
+    "usage_none": "Inga cykler under den här perioden.",
     "custom_task_limit": "Du har nått gränsen på {max} uppgifter.",
     "custom_tasks_intro": "Lägg till allt annat du vill bli påmind om. En uppgift behöver göras när något av intervallen nås; lämna det ena tomt eller 0 för att bara använda det andra.",
     "maintenance_due_sensor_hint": "Den binära sensorn Dags för underhåll är på så länge någon uppgift behöver göras, för dina egna aviseringsautomationer.",

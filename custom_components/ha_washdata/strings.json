@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData Settings",
-        "description": "Rename the device or change its core settings. Everything else is in the [WashData panel](/ha-washdata) in the sidebar.",
+        "description": "Rename the device or change its core settings. Everything else is in the [WashData panel](/ha-washdata).",
         "data": {
           "name": "Device Name",
           "device_type": "Device Type",
           "power_sensor": "Power Sensor",
-          "min_power": "Minimum Power Threshold (W)"
+          "min_power": "Minimum Power Threshold (W)",
+          "show_in_sidebar": "Show WashData in the sidebar"
+        },
+        "data_description": {
+          "show_in_sidebar": "Applies to all WashData devices and all users. When off, open WashData from a WashData device page (Visit) or at /ha-washdata, and turn it back on here."
         }
       }
     },
@@ -565,6 +569,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Due task IDs"
+          },
+          "tasks": {
+            "name": "All tasks"
           },
           "due_tasks": {
             "name": "Due tasks",

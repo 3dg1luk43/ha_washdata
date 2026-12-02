@@ -8,10 +8,21 @@
     "progress": "framvinda",
     "show_time_remaining": "Sýna tíma sem eftir er",
     "show_percentage": "Sýna prósentu",
+    "maintenance": {
+      "show_due": "Aðeins tímabær verk",
+      "show_all": "Öll verk með framvindu",
+      "none_due": "Ekkert viðhald tímabært.",
+      "no_reminders": "Engar áminningar stilltar.",
+      "not_found": "Engar viðhaldsáminningar fundust fyrir þetta tæki.",
+      "setup": "Settu þær upp í WashData",
+      "mark_done": "Merkja sem lokið",
+      "confirm": "Pikkaðu aftur til að staðfesta"
+    },
     "layout": {
       "tile": "Reitur (þjappað)",
       "detail": "Nánar (ítarlegt)",
-      "glance": "Yfirlit (mörg tæki)"
+      "glance": "Yfirlit (mörg tæki)",
+      "maintenance": "Viðhald"
     },
     "btn": {
       "pause": "Gera hlé",
@@ -23,6 +34,8 @@
       "open_panel": "Opna WashData"
     },
     "editor": {
+      "maintenance_show": "Verk sem á að sýna",
+      "maintenance_mark_done": "Sýna hnappinn „Merkja sem lokið“",
       "layout": "Útlit",
       "entity": "Tækjaeining",
       "entities": "Tæki",
@@ -402,6 +415,11 @@
     "poor": "⚠ Léleg samsvörun"
   },
   "lbl": {
+    "usage_range": "Tímabil",
+    "usage_range_30": "síðustu 30 dagar",
+    "usage_range_90": "síðustu 90 dagar",
+    "usage_range_365": "síðasta ár",
+    "usage_range_all": "öll sagan",
     "task_name": "Verk",
     "every_cycles": "Millibil (lotur)",
     "every_days": "Millibil (dagar)",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistant er með aðra útgáfu af \"{name}\". Skipta henni út fyrir þá úr sniðmátasafninu? Sjálfvirkni sem notar hana breytist með henni."
   },
   "msg": {
+    "usage_too_short": "Ekki næg saga enn til að sýna hversu oft tækið er í gangi.",
+    "usage_rate": "Um {per_week} lotur á viku ({per_month} á mánuði)",
+    "usage_gap": ", yfirleitt á {days} daga fresti",
+    "usage_gap_one": ", yfirleitt á {days} dags fresti",
+    "usage_gap_other": ", yfirleitt á {days} daga fresti",
+    "usage_none": "Engar lotur á þessu tímabili.",
     "custom_task_limit": "Þú hefur náð hámarki upp á {max} verk.",
     "custom_tasks_intro": "Bættu við öllu öðru sem þú vilt fá áminningu um. Verk er tímabært þegar annað hvort millibilið næst; hafðu annað autt eða 0 til að nota aðeins hitt.",
     "maintenance_due_sensor_hint": "Tvíundarskynjarinn Viðhald tímabært er á meðan eitthvert verk er tímabært, fyrir þína eigin tilkynningasjálfvirkni.",

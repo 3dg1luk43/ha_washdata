@@ -349,6 +349,11 @@
     "poor": "⚠ Qualité de profil médiocre"
   },
   "lbl": {
+    "usage_range": "Période",
+    "usage_range_30": "30 derniers jours",
+    "usage_range_90": "90 derniers jours",
+    "usage_range_365": "12 derniers mois",
+    "usage_range_all": "tout l'historique",
     "task_name": "Tâche",
     "every_cycles": "Tous les (cycles)",
     "every_days": "Tous les (jours)",
@@ -779,6 +784,13 @@
     "bp_replace_library_msg": "Home Assistant a une autre version de « {name} ». La remplacer par celle de la bibliothèque de modèles ? Les automatisations qui l'utilisent changent avec elle."
   },
   "msg": {
+    "usage_too_short": "Pas encore assez d'historique pour indiquer la fréquence d'utilisation.",
+    "usage_rate": "Environ {per_week} cycles par semaine ({per_month} par mois)",
+    "usage_gap": ", en général tous les {days} jours",
+    "usage_gap_one": ", en général à {days} jour d'intervalle",
+    "usage_gap_many": ", en général tous les {days} jours",
+    "usage_gap_other": ", en général tous les {days} jours",
+    "usage_none": "Aucun cycle sur cette période.",
     "custom_task_limit": "Vous avez atteint la limite de {max} tâches.",
     "custom_tasks_intro": "Ajoutez tout ce dont vous souhaitez qu'on vous rappelle. Une tâche est à effectuer dès que l'un des deux intervalles est atteint ; laissez-en un vide ou à 0 pour n'utiliser que l'autre.",
     "maintenance_due_sensor_hint": "Le capteur binaire Entretien à effectuer est activé tant qu'une tâche est due, pour vos propres automatisations de notification.",
@@ -2151,10 +2163,21 @@
     "progress": "progression",
     "show_time_remaining": "Afficher le temps restant",
     "show_percentage": "Afficher le pourcentage",
+    "maintenance": {
+      "show_due": "Tâches à effectuer uniquement",
+      "show_all": "Toutes les tâches avec leur progression",
+      "none_due": "Aucun entretien à effectuer.",
+      "no_reminders": "Aucun rappel configuré.",
+      "not_found": "Aucun rappel d'entretien trouvé pour cet appareil.",
+      "setup": "Configurez-les dans WashData",
+      "mark_done": "Marquer comme fait",
+      "confirm": "Touchez à nouveau pour confirmer"
+    },
     "layout": {
       "tile": "Tuile (compact)",
       "detail": "Détail (complet)",
-      "glance": "Aperçu (plusieurs appareils)"
+      "glance": "Aperçu (plusieurs appareils)",
+      "maintenance": "Entretien"
     },
     "btn": {
       "pause": "Pause",
@@ -2166,6 +2189,8 @@
       "open_panel": "Ouvrir WashData"
     },
     "editor": {
+      "maintenance_show": "Tâches à afficher",
+      "maintenance_mark_done": "Afficher le bouton Marquer comme fait",
       "layout": "Disposition",
       "entity": "Entité de l'appareil",
       "entities": "Appareils",

@@ -8,10 +8,21 @@
     "progress": "progress",
     "show_time_remaining": "Rādīt atlikušo laiku",
     "show_percentage": "Rādīt procentus",
+    "maintenance": {
+      "show_due": "Tikai jāveicamie uzdevumi",
+      "show_all": "Visi uzdevumi ar progresu",
+      "none_due": "Apkope nav jāveic.",
+      "no_reminders": "Nav iestatītu atgādinājumu.",
+      "not_found": "Šai ierīcei nav atrasts neviens apkopes atgādinājums.",
+      "setup": "Iestatiet tos WashData panelī",
+      "mark_done": "Atzīmēt kā izpildītu",
+      "confirm": "Pieskarieties vēlreiz, lai apstiprinātu"
+    },
     "layout": {
       "tile": "Elements (kompakts)",
       "detail": "Detalizēts (bagātīgs)",
-      "glance": "Pārskats (vairākas ierīces)"
+      "glance": "Pārskats (vairākas ierīces)",
+      "maintenance": "Apkope"
     },
     "btn": {
       "pause": "Pauzēt",
@@ -23,6 +34,8 @@
       "open_panel": "Atvērt WashData"
     },
     "editor": {
+      "maintenance_show": "Rādāmie uzdevumi",
+      "maintenance_mark_done": "Rādīt pogu \"Atzīmēt kā izpildītu\"",
       "layout": "Izkārtojums",
       "entity": "Ierīces entītija",
       "entities": "Ierīces",
@@ -406,6 +419,11 @@
     "poor": "⚠ Slikta profila kvalitāte"
   },
   "lbl": {
+    "usage_range": "Periods",
+    "usage_range_30": "pēdējās 30 dienas",
+    "usage_range_90": "pēdējās 90 dienas",
+    "usage_range_365": "pēdējais gads",
+    "usage_range_all": "visa vēsture",
     "envelope_position_tip": "Pozīcija atbilstošās programmas ierakstītajā līknē: {pct}%. To nosaka, salīdzinot ciklu ar profilu, tāpēc tā paliek pareiza, ja cikls ir garāks vai īsāks. Atjaunojas, kamēr ierīce ir klusa, tāpēc var atpalikt.",
     "envelope_position": "līkne {pct}%",
     "aria_playground_chart3": "Interaktīva cikla jaudas diagramma: turiet kursoru virs, lai nolasītu laiku/jaudu, ritiniet vai tuviniet ar diviem pirkstiem, velciet, lai pārvietotu",
@@ -836,6 +854,13 @@
     "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to."
   },
   "msg": {
+    "usage_too_short": "Vēl nav pietiekami daudz vēstures, lai parādītu, cik bieži ierīce darbojas.",
+    "usage_rate": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_gap": ", parasti ik pēc {days} dienām",
+    "usage_gap_zero": ", parasti ik pēc {days} dienām",
+    "usage_gap_one": ", parasti ik pēc {days} dienas",
+    "usage_gap_other": ", parasti ik pēc {days} dienām",
+    "usage_none": "Šajā periodā nav ciklu.",
     "pg_canvas_empty3": "Izvēlieties ciklu augšā un nospiediet Palaist, lai to simulētu. Pēc tam turiet kursoru virs, lai nolasītu vērtības, ritiniet vai tuviniet ar diviem pirkstiem un velciet, lai pārvietotu.",
     "pg_preset_delete_confirm": "Vai dzēst priekšiestatījumu \"{name}\"?",
     "pg_preset_limit": "Sasniegts priekšiestatījumu ierobežojums ({n})",

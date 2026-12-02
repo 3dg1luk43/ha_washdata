@@ -8,10 +8,21 @@
     "progress": "napredek",
     "show_time_remaining": "Pokaži preostali čas",
     "show_percentage": "Pokaži odstotek",
+    "maintenance": {
+      "show_due": "Samo naloge na vrsti",
+      "show_all": "Vse naloge z napredkom",
+      "none_due": "Nobeno vzdrževanje ni na vrsti.",
+      "no_reminders": "Ni nastavljenih opomnikov.",
+      "not_found": "Za to napravo ni najdenih opomnikov za vzdrževanje.",
+      "setup": "Nastavite jih v WashData",
+      "mark_done": "Označi kot opravljeno",
+      "confirm": "Tapnite znova za potrditev"
+    },
     "layout": {
       "tile": "Ploščica (kompaktno)",
       "detail": "Podrobno (bogato)",
-      "glance": "Pregled (več naprav)"
+      "glance": "Pregled (več naprav)",
+      "maintenance": "Vzdrževanje"
     },
     "btn": {
       "pause": "Premor",
@@ -23,6 +34,8 @@
       "open_panel": "Odpri WashData"
     },
     "editor": {
+      "maintenance_show": "Prikazane naloge",
+      "maintenance_mark_done": "Pokaži gumb »Označi kot opravljeno«",
       "layout": "Postavitev",
       "entity": "Entiteta naprave",
       "entities": "Naprave",
@@ -410,6 +423,11 @@
     "poor": "⚠ Slaba kakovost profila"
   },
   "lbl": {
+    "usage_range": "Obdobje",
+    "usage_range_30": "zadnjih 30 dni",
+    "usage_range_90": "zadnjih 90 dni",
+    "usage_range_365": "zadnje leto",
+    "usage_range_all": "vsa zgodovina",
     "envelope_position_tip": "Položaj na posneti krivulji ujemajočega programa: {pct}%. Določen s poravnavo cikla s profilom, zato ostane pravilen, ko je delovanje daljše ali krajše. Osveži se, ko je naprava tiha, zato lahko zaostaja.",
     "envelope_position": "krivulja {pct}%",
     "aria_playground_chart3": "Interaktivni graf moči cikla: pomaknite kazalec za prikaz časa/moči, drsajte ali uporabite dva prsta za povečavo, povlecite za premikanje",
@@ -845,6 +863,14 @@
     "bp_replace_library_msg": "Home Assistant ima drugo različico \"{name}\". Zamenjati jo z različico iz knjižnice predlog? Avtomatizacije, ki jo uporabljajo, se bodo spremenile skupaj z njo."
   },
   "msg": {
+    "usage_too_short": "Zgodovine je še premalo za prikaz, kako pogosto naprava deluje.",
+    "usage_rate": "Ciklov na teden: približno {per_week} (na mesec: {per_month})",
+    "usage_gap": ", običajno enkrat na {days} dni",
+    "usage_gap_one": ", običajno enkrat na {days} dan",
+    "usage_gap_two": ", običajno enkrat na {days} dneva",
+    "usage_gap_few": ", običajno enkrat na {days} dni",
+    "usage_gap_other": ", običajno enkrat na {days} dni",
+    "usage_none": "V tem obdobju ni ciklov.",
     "pg_canvas_empty3": "Izberite cikel zgoraj in pritisnite Zaženi za simulacijo. Nato pomaknite kazalec za prikaz vrednosti, drsajte ali uporabite dva prsta za povečavo in povlecite za premikanje.",
     "pg_preset_delete_confirm": "Izbrišem prednastavitev \"{name}\"?",
     "pg_preset_limit": "Dosežena omejitev prednastavitev ({n})",

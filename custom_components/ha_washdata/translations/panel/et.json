@@ -8,10 +8,21 @@
     "progress": "edenemine",
     "show_time_remaining": "Näita järelejäänud aega",
     "show_percentage": "Näita protsenti",
+    "maintenance": {
+      "show_due": "Ainult vajalikud ülesanded",
+      "show_all": "Kõik ülesanded koos edenemisega",
+      "none_due": "Hooldus pole vajalik.",
+      "no_reminders": "Meeldetuletusi pole määratud.",
+      "not_found": "Selle seadme jaoks ei leitud hoolduse meeldetuletusi.",
+      "setup": "Seadista need WashDatas",
+      "mark_done": "Märgi tehtuks",
+      "confirm": "Kinnitamiseks puuduta uuesti"
+    },
     "layout": {
       "tile": "Paan (kompaktne)",
       "detail": "Detailne (rikkalik)",
-      "glance": "Pilguheit (mitu seadet)"
+      "glance": "Pilguheit (mitu seadet)",
+      "maintenance": "Hooldus"
     },
     "btn": {
       "pause": "Peata",
@@ -23,6 +34,8 @@
       "open_panel": "Ava WashData"
     },
     "editor": {
+      "maintenance_show": "Näidatavad ülesanded",
+      "maintenance_mark_done": "Näita nuppu \"Märgi tehtuks\"",
       "layout": "Paigutus",
       "entity": "Seadme olem",
       "entities": "Seadmed",
@@ -402,6 +415,11 @@
     "poor": "⚠ Kehv profiili kvaliteet"
   },
   "lbl": {
+    "usage_range": "Periood",
+    "usage_range_30": "viimased 30 päeva",
+    "usage_range_90": "viimased 90 päeva",
+    "usage_range_365": "viimane aasta",
+    "usage_range_all": "kogu ajalugu",
     "envelope_position_tip": "Asukoht sobitatud programmi salvestatud kõveral: {pct}%. Leitakse tsükli joondamisel profiiliga, seega püsib õige ka pikema või lühema käivituse korral. Värskeneb, kui seade on vaikne, seega võib maha jääda.",
     "envelope_position": "kõver {pct}%",
     "aria_playground_chart3": "Interaktiivne tsükli võimsusgraafik: hõljuta aja/võimsuse lugemiseks, keri või näpista suumimiseks, lohista liigutamiseks",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistantil on \"{name}\" teistsugune versioon. Kas asendada see mallide kogu versiooniga? Seda kasutavad automatiseerimised muutuvad koos sellega."
   },
   "msg": {
+    "usage_too_short": "Ajalugu pole veel piisavalt, et näidata, kui sageli see töötab.",
+    "usage_rate": "Umbes {per_week} tsüklit nädalas ({per_month} kuus)",
+    "usage_gap": ", tavaliselt iga {days} päeva järel",
+    "usage_gap_one": ", tavaliselt iga {days} päeva järel",
+    "usage_gap_other": ", tavaliselt iga {days} päeva järel",
+    "usage_none": "Sellel perioodil pole tsükleid.",
     "pg_canvas_empty3": "Vali ülalt tsükkel ja vajuta Käivita, et seda simuleerida. Seejärel hõljuta väärtuste lugemiseks, keri või näpista suumimiseks ja lohista liigutamiseks.",
     "pg_preset_delete_confirm": "Kas kustutada eelseadistus \"{name}\"?",
     "pg_preset_limit": "Eelseadistuste piir on täis ({n})",

@@ -8,10 +8,21 @@
     "progress": "Fortschritt",
     "show_time_remaining": "Verbleibende Zeit anzeigen",
     "show_percentage": "Prozentsatz anzeigen",
+    "maintenance": {
+      "show_due": "Nur fällige Aufgaben",
+      "show_all": "Alle Aufgaben mit Fortschritt",
+      "none_due": "Keine Wartung fällig.",
+      "no_reminders": "Keine Erinnerungen eingerichtet.",
+      "not_found": "Für dieses Gerät wurden keine Wartungserinnerungen gefunden.",
+      "setup": "In WashData einrichten",
+      "mark_done": "Als erledigt markieren",
+      "confirm": "Zum Bestätigen erneut tippen"
+    },
     "layout": {
       "tile": "Kachel (kompakt)",
       "detail": "Detail (ausführlich)",
-      "glance": "Überblick (mehrere Geräte)"
+      "glance": "Überblick (mehrere Geräte)",
+      "maintenance": "Wartung"
     },
     "btn": {
       "pause": "Pausieren",
@@ -23,6 +34,8 @@
       "open_panel": "WashData öffnen"
     },
     "editor": {
+      "maintenance_show": "Anzuzeigende Aufgaben",
+      "maintenance_mark_done": "Schaltfläche „Als erledigt markieren“ anzeigen",
       "layout": "Layout",
       "entity": "Geräteentität",
       "entities": "Geräte",
@@ -402,6 +415,11 @@
     "poor": "⚠ Schlechte Übereinstimmungsqualität"
   },
   "lbl": {
+    "usage_range": "Zeitraum",
+    "usage_range_30": "letzte 30 Tage",
+    "usage_range_90": "letzte 90 Tage",
+    "usage_range_365": "letzte 12 Monate",
+    "usage_range_all": "gesamter Verlauf",
     "task_name": "Aufgabe",
     "every_cycles": "Alle (Zyklen)",
     "every_days": "Alle (Tage)",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistant hat eine andere Version von \"{name}\". Durch die Version aus der Vorlagenbibliothek ersetzen? Automatisierungen, die sie verwenden, ändern sich mit ihr."
   },
   "msg": {
+    "usage_too_short": "Noch zu wenig Verlauf, um zu zeigen, wie oft das Gerät läuft.",
+    "usage_rate": "Etwa {per_week} Zyklen pro Woche ({per_month} pro Monat)",
+    "usage_gap": ", meist im Abstand von {days} Tagen",
+    "usage_gap_one": ", meist im Abstand von {days} Tag",
+    "usage_gap_other": ", meist im Abstand von {days} Tagen",
+    "usage_none": "Keine Zyklen in diesem Zeitraum.",
     "custom_task_limit": "Sie haben das Limit von {max} Aufgaben erreicht.",
     "custom_tasks_intro": "Fügen Sie alles hinzu, woran Sie sonst noch erinnert werden möchten. Eine Aufgabe ist fällig, sobald eines der beiden Intervalle erreicht ist; lassen Sie eines leer oder auf 0, um nur das andere zu verwenden.",
     "maintenance_due_sensor_hint": "Der binäre Sensor „Wartung fällig“ ist eingeschaltet, solange eine Aufgabe fällig ist, für Ihre eigenen Benachrichtigungsautomatisierungen.",

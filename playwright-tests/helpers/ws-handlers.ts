@@ -52,6 +52,13 @@ const EMPTY_MAINTENANCE = {
   // #480: the programs a task can be marked done by, and what each task has.
   programs_available: ['Cotton 40', 'Cotton 90', 'Eco'],
   programs: {},
+  // #542: how often it runs, per window the Maintenance tab offers.
+  usage: {
+    '30': { window_days: 30, count: 12, span_days: 30, per_week: 2.8, per_month: 12.2, median_gap_days: 2.4 },
+    '90': { window_days: 90, count: 35, span_days: 90, per_week: 2.7, per_month: 11.8, median_gap_days: 2.5 },
+    '365': { window_days: 365, count: 140, span_days: 365, per_week: 2.7, per_month: 11.7, median_gap_days: 2.5 },
+    all: { window_days: null, count: 250, span_days: 640, per_week: 2.7, per_month: 11.9, median_gap_days: 2.5 },
+  },
   lifetime_cycle_count: 212,
   limits: { tasks_max: 20, name_max: 60, cycles_max: 100000, days_max: 3650 },
 };

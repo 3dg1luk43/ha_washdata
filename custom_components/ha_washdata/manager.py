@@ -1316,6 +1316,7 @@ class WashDataManager:
         self._match_persistence_counter: dict[str, int] = {}  # Tracks consecutive matches
         self._unmatch_persistence_counter: int = 0  # Tracks consecutive low-confidence matches
         self._current_match_candidate: str | None = None  # Pending profile name
+        self._usage_attr_cache: Any = None  # #542: (key, sensor attributes)
 
     _MATCH_ACTIVE_STATES = (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
 
@@ -11294,6 +11295,27 @@ class WashDataManager:
     def lifetime_cost(self) -> float | None:
         """What every stored run has cost, for the Total Cost sensor (#501)."""
         return self.profile_store.get_lifetime_cost()
+
+    def usage_attributes(self) -> dict[str, Any]:
+        """The cycle-count sensor's usage attributes (#542), cached per history and day.
+
+        Recomputed only when a cycle is added or removed or the local date changes
+        (the rolling windows move at midnight), not on every power event's refresh.
+        """
+        from .usage_stats import usage_attributes  # pylint: disable=import-outside-toplevel
+
+        cycles = self.profile_store.get_past_cycles()
+        last = cycles[-1].get("id") if cycles and isinstance(cycles[-1], dict) else None
+        # The store's generation moves on an edit of a start (trim, split), too.
+        key = (
+            len(cycles), last, dt_util.now().date(),
+            getattr(self.profile_store, "_data_generation", None),
+        )
+        cache = getattr(self, "_usage_attr_cache", None)
+        if cache is None or cache[0] != key:
+            cache = (key, usage_attributes(cycles, dt_util.now()))
+            self._usage_attr_cache = cache
+        return dict(cache[1])
 
     @property
     def lifetime_cycle_count(self) -> int:

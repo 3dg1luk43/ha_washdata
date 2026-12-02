@@ -8,10 +8,21 @@
     "progress": "napredak",
     "show_time_remaining": "Prikaži preostalo vreme",
     "show_percentage": "Prikaži procenat",
+    "maintenance": {
+      "show_due": "Samo dospeli zadaci",
+      "show_all": "Svi zadaci sa napretkom",
+      "none_due": "Nema dospelog održavanja.",
+      "no_reminders": "Nema postavljenih podsetnika.",
+      "not_found": "Za ovaj uređaj nisu pronađeni podsetnici za održavanje.",
+      "setup": "Podesite ih u WashData",
+      "mark_done": "Označi kao obavljeno",
+      "confirm": "Dodirnite ponovo za potvrdu"
+    },
     "layout": {
       "tile": "Pločica (kompaktno)",
       "detail": "Detaljno (bogato)",
-      "glance": "Pregled (više uređaja)"
+      "glance": "Pregled (više uređaja)",
+      "maintenance": "Održavanje"
     },
     "btn": {
       "pause": "Pauziraj",
@@ -23,6 +34,8 @@
       "open_panel": "Otvori WashData"
     },
     "editor": {
+      "maintenance_show": "Prikazani zadaci",
+      "maintenance_mark_done": "Prikaži dugme „Označi kao obavljeno“",
       "layout": "Izgled",
       "entity": "Entitet uređaja",
       "entities": "Uređaji",
@@ -406,6 +419,11 @@
     "poor": "⚠ Loša kvaliteta profila"
   },
   "lbl": {
+    "usage_range": "Period",
+    "usage_range_30": "poslednjih 30 dana",
+    "usage_range_90": "poslednjih 90 dana",
+    "usage_range_365": "poslednja godina",
+    "usage_range_all": "cela istorija",
     "envelope_position_tip": "Položaj na snimljenoj krivoj podudarenog programa: {pct}%. Određuje se poravnanjem ciklusa sa profilom, pa ostaje tačan kad je rad duži ili kraći. Osvežava se dok je uređaj tih, pa može da kasni.",
     "envelope_position": "kriva {pct}%",
     "aria_playground_chart3": "Interaktivni grafikon snage ciklusa: pređite mišem za prikaz vremena/snage, pomerajte točkić ili koristite dva prsta za zumiranje, prevucite za pomeranje",
@@ -836,6 +854,13 @@
     "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zameniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste menjaju se sa njim."
   },
   "msg": {
+    "usage_too_short": "Još nema dovoljno istorije za prikaz koliko često uređaj radi.",
+    "usage_rate": "Oko {per_week} ciklusa nedeljno ({per_month} mesečno)",
+    "usage_gap": ", obično svakih {days} dana",
+    "usage_gap_one": ", obično svaki {days} dan",
+    "usage_gap_few": ", obično svaka {days} dana",
+    "usage_gap_other": ", obično svakih {days} dana",
+    "usage_none": "Nema ciklusa u ovom periodu.",
     "pg_canvas_empty3": "Izaberite ciklus iznad i pritisnite Pokreni da ga simulirate. Zatim pređite mišem za prikaz vrednosti, pomerajte točkić ili koristite dva prsta za zumiranje i prevucite za pomeranje.",
     "pg_preset_delete_confirm": "Izbrisati konfiguraciju \"{name}\"?",
     "pg_preset_limit": "Dostignut limit konfiguracija ({n})",

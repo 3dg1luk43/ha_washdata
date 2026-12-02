@@ -83,6 +83,7 @@ Everything lives under `devtools/testbox/`:
 | `check_clean_restart.sh` | the Clean state across a graceful restart and a SIGKILL crash (#500): original start kept, reminder not resent, door and Mark Unloaded still clear it, ~8 min, standalone |
 | `check_review_actions.sh` | the finish notification's review answers (audit item 1): two actions on the mobile target only, a tap resolves the request, a second tap does nothing, and the listener survives a restart, ~10 min, standalone |
 | `check_safety_fix.sh` | the item 720 suggestion wiring on a Threshold Device and a pump: an import purges a retired pass's entries, the `correction` flag, a lock on Stop refused (`not_mutable`), Dismiss keeps the fix, Apply all withdraws a fix whose fault is gone, ~1 min, standalone |
+| `check_sidebar_toggle.sh` | #547 / #548: "Show WashData in the sidebar" through the real options flow (no sidebar title when hidden, still registered at `/ha-washdata`, kept across a restart, shown again), the device page's `configuration_url`, and the 0.4.x charts under `www/ha_washdata` deleted at startup (a user's own file kept), ~2 min, standalone |
 | `support/configuration.yaml` | baseline HA config, copied into `config/` on first start |
 | `config/.compressed_export.json` | the time-rescaled export `smoke.sh` seeds from |
 | `support/custom_components/testbox_notify/` | notify platform that records every payload |

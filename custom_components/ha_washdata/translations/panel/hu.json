@@ -8,10 +8,21 @@
         "progress": "haladás",
         "show_time_remaining": "Hátralévő idő megjelenítése",
         "show_percentage": "Százalék megjelenítése",
+        "maintenance": {
+            "show_due": "Csak esedékes feladatok",
+            "show_all": "Minden feladat haladással",
+            "none_due": "Nincs esedékes karbantartás.",
+            "no_reminders": "Nincs beállított emlékeztető.",
+            "not_found": "Ehhez a készülékhez nem található karbantartási emlékeztető.",
+            "setup": "Állítsa be őket a WashData panelen",
+            "mark_done": "Elvégzés rögzítése",
+            "confirm": "Koppintson újra a megerősítéshez"
+        },
         "layout": {
             "tile": "Csempe (kompakt)",
             "detail": "Részletes (gazdag)",
-            "glance": "Pillantás (több eszköz)"
+            "glance": "Pillantás (több eszköz)",
+            "maintenance": "Karbantartás"
         },
         "btn": {
             "pause": "Szüneteltetés",
@@ -23,6 +34,8 @@
             "open_panel": "WashData megnyitása"
         },
         "editor": {
+            "maintenance_show": "Megjelenítendő feladatok",
+            "maintenance_mark_done": "\"Elvégzés rögzítése\" gomb megjelenítése",
             "layout": "Elrendezés",
             "entity": "Készülék entitás",
             "entities": "Készülékek",
@@ -402,6 +415,11 @@
         "poor": "⚠ Gyenge profilminőség"
     },
     "lbl": {
+        "usage_range": "Időszak",
+        "usage_range_30": "utolsó 30 nap",
+        "usage_range_90": "utolsó 90 nap",
+        "usage_range_365": "utolsó év",
+        "usage_range_all": "teljes előzmények",
         "envelope_position_tip": "Pozíció az egyező program rögzített görbéjén: {pct}%. A ciklus és a profil összeillesztéséből adódik, ezért hosszabb vagy rövidebb futásnál is helyes marad. Akkor frissül, amikor a készülék csendes, ezért késhet.",
         "envelope_position": "görbe {pct}%",
         "aria_playground_chart3": "Interaktív ciklusteljesítmény-grafikon: vigye rá a mutatót az idő/teljesítmény leolvasásához, görgessen vagy csippentsen a nagyításhoz, húzza az eltoláshoz",
@@ -827,6 +845,12 @@
         "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak."
     },
     "msg": {
+        "usage_too_short": "Még nincs elég előzmény ahhoz, hogy látszódjon, milyen gyakran fut.",
+        "usage_rate": "Hetente kb. {per_week} ciklus (havonta {per_month})",
+        "usage_gap": ", általában {days} naponta",
+        "usage_gap_one": ", általában {days} naponta",
+        "usage_gap_other": ", általában {days} naponta",
+        "usage_none": "Ebben az időszakban nincs ciklus.",
         "pg_canvas_empty3": "Válassz ki egy ciklust fent, és nyomd meg a Futtatás gombot a szimulációhoz. Ezután vidd rá a mutatót az értékek leolvasásához, görgess vagy csippents a nagyításhoz, és húzd az eltoláshoz.",
         "pg_preset_delete_confirm": "Törli a(z) \"{name}\" előbeállítást?",
         "pg_preset_limit": "Elérte az előbeállítások korlátját ({n})",

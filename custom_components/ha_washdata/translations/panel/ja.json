@@ -8,10 +8,21 @@
         "progress": "進捗",
         "show_time_remaining": "残り時間を表示",
         "show_percentage": "パーセンテージを表示",
+        "maintenance": {
+            "show_due": "要対応のタスクのみ",
+            "show_all": "すべてのタスクと進捗",
+            "none_due": "要対応のメンテナンスはありません。",
+            "no_reminders": "リマインダーが設定されていません。",
+            "not_found": "この家電のメンテナンスリマインダーが見つかりません。",
+            "setup": "WashData で設定する",
+            "mark_done": "完了を記録",
+            "confirm": "もう一度タップして確認"
+        },
         "layout": {
             "tile": "タイル（コンパクト）",
             "detail": "詳細（リッチ）",
-            "glance": "一覧（複数デバイス）"
+            "glance": "一覧（複数デバイス）",
+            "maintenance": "メンテナンス"
         },
         "btn": {
             "pause": "一時停止",
@@ -23,6 +34,8 @@
             "open_panel": "WashData を開く"
         },
         "editor": {
+            "maintenance_show": "表示するタスク",
+            "maintenance_mark_done": "「完了を記録」ボタンを表示",
             "layout": "レイアウト",
             "entity": "家電エンティティ",
             "entities": "家電",
@@ -398,6 +411,11 @@
         "poor": "⚠ プロファイル品質: 低"
     },
     "lbl": {
+        "usage_range": "期間",
+        "usage_range_30": "過去30日間",
+        "usage_range_90": "過去90日間",
+        "usage_range_365": "過去1年間",
+        "usage_range_all": "全履歴",
         "envelope_position_tip": "マッチしたプログラムの記録曲線上の位置: {pct}%。サイクルをプロファイルに重ね合わせて求めるため、運転が長くても短くても正確です。機器が静かなときに更新されるため、遅れることがあります。",
         "envelope_position": "曲線 {pct}%",
         "aria_playground_chart3": "インタラクティブなサイクル電力グラフ: ホバーで時刻/電力を表示、スクロールまたはピンチでズーム、ドラッグで移動",
@@ -818,6 +836,11 @@
         "bp_replace_library_msg": "Home Assistant には別のバージョンの「{name}」があります。テンプレートライブラリのものに置換しますか？これを使うオートメーションも一緒に変わります。"
     },
     "msg": {
+        "usage_too_short": "使用頻度を表示するのに十分な履歴がまだありません。",
+        "usage_rate": "週に約 {per_week} サイクル（月に {per_month} サイクル）",
+        "usage_gap": "、通常は {days} 日ごと",
+        "usage_gap_other": "、通常は {days} 日ごと",
+        "usage_none": "この期間のサイクルはありません。",
         "pg_canvas_empty3": "上でサイクルを選び、「実行」を押してシミュレーションします。その後、ホバーで値を表示、スクロールまたはピンチでズーム、ドラッグで移動できます。",
         "pg_preset_delete_confirm": "プリセット「{name}」を削除しますか？",
         "pg_preset_limit": "プリセットの上限に達しました（{n}）",

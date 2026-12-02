@@ -8,10 +8,21 @@
     "progress": "postup",
     "show_time_remaining": "Zobrazit zbývající čas",
     "show_percentage": "Zobrazit procenta",
+    "maintenance": {
+      "show_due": "Jen úkoly na řadě",
+      "show_all": "Všechny úkoly s postupem",
+      "none_due": "Žádná údržba není na řadě.",
+      "no_reminders": "Nejsou nastaveny žádné připomínky.",
+      "not_found": "Pro tento spotřebič nebyly nalezeny žádné připomínky údržby.",
+      "setup": "Nastavte je ve WashData",
+      "mark_done": "Označit jako hotové",
+      "confirm": "Klepněte znovu pro potvrzení"
+    },
     "layout": {
       "tile": "Dlaždice (kompaktní)",
       "detail": "Detail (podrobný)",
-      "glance": "Přehled (více zařízení)"
+      "glance": "Přehled (více zařízení)",
+      "maintenance": "Údržba"
     },
     "btn": {
       "pause": "Pozastavit",
@@ -23,6 +34,8 @@
       "open_panel": "Otevřít WashData"
     },
     "editor": {
+      "maintenance_show": "Zobrazené úkoly",
+      "maintenance_mark_done": "Zobrazit tlačítko „Označit jako hotové“",
       "layout": "Rozvržení",
       "entity": "Entita spotřebiče",
       "entities": "Spotřebiče",
@@ -410,6 +423,11 @@
     "poor": "⚠ Špatná shoda"
   },
   "lbl": {
+    "usage_range": "Období",
+    "usage_range_30": "posledních 30 dní",
+    "usage_range_90": "posledních 90 dní",
+    "usage_range_365": "poslední rok",
+    "usage_range_all": "celá historie",
     "envelope_position_tip": "Pozice na zaznamenané křivce přiřazeného programu: {pct}%. Určuje se zarovnáním cyklu s profilem, takže sedí i při delším nebo kratším běhu. Obnovuje se, když je spotřebič v klidu, takže může zaostávat.",
     "envelope_position": "křivka {pct}%",
     "aria_playground_chart3": "Interaktivní graf výkonu cyklu: najetím zobrazíte čas/výkon, kolečkem nebo dvěma prsty přiblížíte, tažením posunete",
@@ -845,6 +863,14 @@
     "bp_replace_library_msg": "Home Assistant má jinou verzi \"{name}\". Nahradit ji verzí z knihovny šablon? Automatizace, které ji používají, se změní s ní."
   },
   "msg": {
+    "usage_too_short": "Zatím není dost historie pro zobrazení, jak často spotřebič běží.",
+    "usage_rate": "Cyklů týdně: přibližně {per_week} (měsíčně: {per_month})",
+    "usage_gap": ", obvykle jednou za {days} dní",
+    "usage_gap_one": ", obvykle jednou za {days} den",
+    "usage_gap_few": ", obvykle jednou za {days} dny",
+    "usage_gap_many": ", obvykle jednou za {days} dne",
+    "usage_gap_other": ", obvykle jednou za {days} dní",
+    "usage_none": "V tomto období nejsou žádné cykly.",
     "pg_canvas_empty3": "Vyberte cyklus výše a stisknutím Spustit jej nasimulujte. Poté najetím zobrazíte hodnoty, kolečkem nebo dvěma prsty přiblížíte a tažením posunete.",
     "pg_preset_delete_confirm": "Smazat přednastavení \"{name}\"?",
     "pg_preset_limit": "Dosažen limit přednastavení ({n})",

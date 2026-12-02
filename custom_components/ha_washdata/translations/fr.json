@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Paramètres WashData",
-        "description": "Renommez l'appareil ou modifiez ses réglages de base. Tout le reste se trouve dans le [panneau WashData](/ha-washdata) de la barre latérale.",
+        "description": "Renommez l'appareil ou modifiez ses réglages de base. Tout le reste se trouve dans le [panneau WashData](/ha-washdata).",
         "data": {
           "name": "Nom du périphérique",
           "device_type": "Type d'appareil",
           "power_sensor": "Capteur de puissance",
-          "min_power": "Seuil de puissance minimum (W)"
+          "min_power": "Seuil de puissance minimum (W)",
+          "show_in_sidebar": "Afficher WashData dans la barre latérale"
+        },
+        "data_description": {
+          "show_in_sidebar": "S'applique à tous les appareils WashData et à tous les utilisateurs. Si cette option est désactivée, ouvrez WashData depuis la page d'un appareil WashData (Visiter) ou à l'adresse /ha-washdata, puis réactivez-la ici."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID des tâches à effectuer"
+          },
+          "tasks": {
+            "name": "Toutes les tâches"
           },
           "due_tasks": {
             "name": "Tâches à effectuer",

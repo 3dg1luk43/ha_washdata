@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Setări WashData",
-        "description": "Redenumiți dispozitivul sau modificați setările sale de bază. Tot restul se află în [panoul WashData](/ha-washdata) din bara laterală.",
+        "description": "Redenumiți dispozitivul sau modificați setările sale de bază. Tot restul se află în [panoul WashData](/ha-washdata).",
         "data": {
           "name": "Numele dispozitivului",
           "device_type": "Tip de dispozitiv",
           "power_sensor": "Senzor de putere",
-          "min_power": "Pragul minim de putere (W)"
+          "min_power": "Pragul minim de putere (W)",
+          "show_in_sidebar": "Afișează WashData în bara laterală"
+        },
+        "data_description": {
+          "show_in_sidebar": "Se aplică tuturor dispozitivelor WashData și tuturor utilizatorilor. Când este dezactivat, deschideți WashData de pe pagina unui dispozitiv WashData (Vizitează) sau la /ha-washdata și reactivați-l aici."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID-uri sarcini scadente"
+          },
+          "tasks": {
+            "name": "Toate sarcinile"
           },
           "due_tasks": {
             "name": "Sarcini scadente",

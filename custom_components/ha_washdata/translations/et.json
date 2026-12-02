@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData seadistused",
-        "description": "Nimetage seade ümber või muutke selle põhiseadeid. Kõik muu on külgribal olevas [WashData paneelis](/ha-washdata).",
+        "description": "Nimetage seade ümber või muutke selle põhiseadeid. Kõik muu on [WashData paneelis](/ha-washdata).",
         "data": {
           "name": "Seadme nimi",
           "device_type": "Seadme tüüp",
           "power_sensor": "Võimsusandur",
-          "min_power": "Minimaalne võimsuslävi (W)"
+          "min_power": "Minimaalne võimsuslävi (W)",
+          "show_in_sidebar": "Näita WashDatat külgribal"
+        },
+        "data_description": {
+          "show_in_sidebar": "Kehtib kõigile WashData seadmetele ja kõigile kasutajatele. Kui see on väljas, avage WashData mõne WashData seadme lehelt (Külasta) või aadressil /ha-washdata ja lülitage see siin uuesti sisse."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Vajalike ülesannete ID-d"
+          },
+          "tasks": {
+            "name": "Kõik ülesanded"
           },
           "due_tasks": {
             "name": "Vajalikud ülesanded",

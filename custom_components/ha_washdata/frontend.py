@@ -48,6 +48,8 @@ PANEL_JS_NAME = "ha-washdata-panel.js"
 PANEL_JS_URL = f"/{LOCAL_SUBDIR}/{PANEL_JS_NAME}"
 PANEL_ELEMENT = "ha-washdata-panel"
 PANEL_URL_PATH = "ha-washdata"
+# #547: the registration arguments, kept to show / hide the sidebar entry live.
+PANEL_KWARGS_KEY = "ha_washdata_panel_kwargs"
 PANEL_REGISTERED_KEY = "ha_washdata_panel_registered"
 # Per-language panel translations are served straight from the integration's
 # translations/panel/ directory (one {lang}.json per language). The panel fetches
@@ -700,13 +702,22 @@ async def _do_register_panel(hass: HomeAssistant, src: Path) -> bool:
         # loading parameters (name, module_url, etc.).  Flat config keys at the
         # top level are NOT read by the frontend — only _panel_custom is.
         # This matches what panel_custom.async_register_panel() produces.
-        frontend.async_register_built_in_panel(
-            hass,
-            component_name="custom",
-            sidebar_title="WashData",
-            sidebar_icon="mdi:washing-machine",
-            frontend_url_path=PANEL_URL_PATH,
-            config={
+        # #547: shown in the sidebar unless turned off in a WashData device's
+        # options flow. Hidden, it is registered without a sidebar title: the route
+        # keeps working (/ha-washdata, every WashData device page's Visit link) and
+        # the options flow brings it back. Not `sidebar_default_visible=False`: HA
+        # still shows such a panel to anyone whose saved sidebar order lists it,
+        # i.e. everyone who ever rearranged the sidebar.
+        from .ws_api import (  # pylint: disable=import-outside-toplevel
+            async_load_panel_config,
+            panel_in_sidebar,
+        )
+
+        await async_load_panel_config(hass)
+        hass.data[PANEL_KWARGS_KEY] = {
+            "component_name": "custom",
+            "frontend_url_path": PANEL_URL_PATH,
+            "config": {
                 "_panel_custom": {
                     "name": PANEL_ELEMENT,
                     "module_url": f"{PANEL_JS_URL}?v={panel_version}",
@@ -714,7 +725,10 @@ async def _do_register_panel(hass: HomeAssistant, src: Path) -> bool:
                     "trust_external": False,
                 }
             },
-            require_admin=False,
+            "require_admin": False,
+        }
+        frontend.async_register_built_in_panel(
+            hass, **_sidebar_kwargs(panel_in_sidebar(hass)), **hass.data[PANEL_KWARGS_KEY]
         )
         hass.data[PANEL_REGISTERED_KEY] = True
         _LOGGER.debug("WashData sidebar panel registered at /%s", PANEL_URL_PATH)
@@ -779,6 +793,35 @@ def remove_legacy_svgs(config_dir: str) -> int:
     except OSError:
         pass
     return removed
+
+
+def _sidebar_kwargs(shown: bool) -> dict[str, Any]:
+    """#547: the sidebar entry, or none (the panel stays routable without one)."""
+    if shown:
+        return {"sidebar_title": "WashData", "sidebar_icon": "mdi:washing-machine"}
+    return {"sidebar_title": None, "sidebar_icon": None}
+
+
+def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool:
+    """#547: show or hide the registered panel in the sidebar, without a restart.
+
+    Re-registers the same panel with ``update=True``; HA fires ``panels_updated``
+    so open browsers redraw the sidebar. False when no panel is registered (the
+    choice is stored and applied at the next registration). Never raises.
+    """
+    kwargs = hass.data.get(PANEL_KWARGS_KEY)
+    if not hass.data.get(PANEL_REGISTERED_KEY) or not isinstance(kwargs, dict):
+        return False
+    try:
+        from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
+
+        frontend.async_register_built_in_panel(
+            hass, **_sidebar_kwargs(bool(shown)), update=True, **kwargs
+        )
+        return True
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _LOGGER.warning("Could not change the WashData sidebar entry: %s", exc)
+        return False
 
 
 async def async_register_panel(hass: HomeAssistant) -> bool:
@@ -871,3 +914,4 @@ async def async_unregister_panel(hass: HomeAssistant) -> None:
     # setup is handled by _async_register_path) rather than leaving stale flags.
     hass.data.pop(PANEL_REGISTERED_KEY, None)
     hass.data.pop(BRAND_ICON_REGISTERED_KEY, None)
+    hass.data.pop(PANEL_KWARGS_KEY, None)

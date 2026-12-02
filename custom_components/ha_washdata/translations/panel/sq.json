@@ -8,10 +8,21 @@
         "progress": "përparimi",
         "show_time_remaining": "Shfaq kohën e mbetur",
         "show_percentage": "Shfaq përqindjen",
+        "maintenance": {
+            "show_due": "Vetëm detyrat e nevojshme",
+            "show_all": "Të gjitha detyrat me përparimin",
+            "none_due": "Nuk ka mirëmbajtje të nevojshme.",
+            "no_reminders": "Nuk është caktuar asnjë kujtesë.",
+            "not_found": "Nuk u gjet asnjë kujtesë mirëmbajtjeje për këtë pajisje.",
+            "setup": "Caktojini në WashData",
+            "mark_done": "Shëno si të kryer",
+            "confirm": "Prekni sërish për të konfirmuar"
+        },
         "layout": {
             "tile": "Pllakëz (kompakte)",
             "detail": "Detaje (i pasur)",
-            "glance": "Vështrim (pajisje të shumta)"
+            "glance": "Vështrim (pajisje të shumta)",
+            "maintenance": "Mirëmbajtja"
         },
         "btn": {
             "pause": "Pauzë",
@@ -23,6 +34,8 @@
             "open_panel": "Hap WashData"
         },
         "editor": {
+            "maintenance_show": "Detyrat që shfaqen",
+            "maintenance_mark_done": "Shfaq butonin \"Shëno si të kryer\"",
             "layout": "Paraqitja",
             "entity": "Entiteti i pajisjes",
             "entities": "Pajisjet",
@@ -394,6 +407,11 @@
         "poor": "⚠ Cilësi e keqe e profilit"
     },
     "lbl": {
+        "usage_range": "Periudha",
+        "usage_range_30": "30 ditët e fundit",
+        "usage_range_90": "90 ditët e fundit",
+        "usage_range_365": "viti i fundit",
+        "usage_range_all": "i gjithë historiku",
         "envelope_position_tip": "Pozicioni në kurbën e regjistruar të programit të përputhur: {pct}%. Gjendet duke përputhur ciklin me profilin, ndaj mbetet i saktë kur cikli zgjat më shumë ose më pak. Përditësohet kur pajisja është e qetë, ndaj mund të vonohet.",
         "envelope_position": "kurba {pct}%",
         "aria_playground_chart3": "Grafik interaktiv i fuqisë së ciklit: kaloni kursorin për të lexuar kohën/fuqinë, rrëshqitni ose zmadhoni me dy gishta, tërhiqni për të lëvizur",
@@ -819,6 +837,12 @@
         "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të."
     },
     "msg": {
+        "usage_too_short": "Ende nuk ka historik të mjaftueshëm për të treguar sa shpesh punon.",
+        "usage_rate": "Rreth {per_week} cikle në javë ({per_month} në muaj)",
+        "usage_gap": ", zakonisht çdo {days} ditë",
+        "usage_gap_one": ", zakonisht çdo {days} ditë",
+        "usage_gap_other": ", zakonisht çdo {days} ditë",
+        "usage_none": "Asnjë cikël në këtë periudhë.",
         "pg_canvas_empty3": "Zgjidhni një cikël më sipër dhe shtypni Ekzekuto për ta simuluar. Pastaj kaloni kursorin për të lexuar vlerat, rrëshqitni ose zmadhoni me dy gishta dhe tërhiqni për të lëvizur.",
         "pg_preset_delete_confirm": "Të fshihet konfigurimi \"{name}\"?",
         "pg_preset_limit": "U arrit kufiri i konfigurimeve ({n})",

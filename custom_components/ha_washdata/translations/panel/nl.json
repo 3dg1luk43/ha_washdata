@@ -8,10 +8,21 @@
     "progress": "voortgang",
     "show_time_remaining": "Resterende tijd tonen",
     "show_percentage": "Percentage tonen",
+    "maintenance": {
+      "show_due": "Alleen openstaande taken",
+      "show_all": "Alle taken met voortgang",
+      "none_due": "Geen onderhoud nodig.",
+      "no_reminders": "Geen herinneringen ingesteld.",
+      "not_found": "Geen onderhoudsherinneringen gevonden voor dit apparaat.",
+      "setup": "Instellen in WashData",
+      "mark_done": "Als gedaan markeren",
+      "confirm": "Tik nogmaals om te bevestigen"
+    },
     "layout": {
       "tile": "Tegel (compact)",
       "detail": "Detail (uitgebreid)",
-      "glance": "Overzicht (meerdere apparaten)"
+      "glance": "Overzicht (meerdere apparaten)",
+      "maintenance": "Onderhoud"
     },
     "btn": {
       "pause": "Pauzeren",
@@ -23,6 +34,8 @@
       "open_panel": "WashData openen"
     },
     "editor": {
+      "maintenance_show": "Te tonen taken",
+      "maintenance_mark_done": "Knop \"Als gedaan markeren\" tonen",
       "layout": "Lay-out",
       "entity": "Apparaatentiteit",
       "entities": "Apparaten",
@@ -402,6 +415,11 @@
     "poor": "⚠ Slechte profielkwaliteit"
   },
   "lbl": {
+    "usage_range": "Periode",
+    "usage_range_30": "afgelopen 30 dagen",
+    "usage_range_90": "afgelopen 90 dagen",
+    "usage_range_365": "afgelopen jaar",
+    "usage_range_all": "hele geschiedenis",
     "task_name": "Taak",
     "every_cycles": "Om de (cycli)",
     "every_days": "Om de (dagen)",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistant heeft een andere versie van \"{name}\". Vervangen door de versie uit de sjabloonbibliotheek? Automatiseringen die het gebruiken, veranderen mee."
   },
   "msg": {
+    "usage_too_short": "Nog niet genoeg geschiedenis om te tonen hoe vaak het apparaat draait.",
+    "usage_rate": "Ongeveer {per_week} cycli per week ({per_month} per maand)",
+    "usage_gap": ", meestal om de {days} dagen",
+    "usage_gap_one": ", meestal om de {days} dag",
+    "usage_gap_other": ", meestal om de {days} dagen",
+    "usage_none": "Geen cycli in deze periode.",
     "custom_task_limit": "Je hebt de limiet van {max} taken bereikt.",
     "custom_tasks_intro": "Voeg alles toe waaraan je nog herinnerd wilt worden. Een taak is aan de beurt zodra een van beide intervallen is bereikt; laat er een leeg of op 0 om alleen de andere te gebruiken.",
     "maintenance_due_sensor_hint": "De binaire sensor Onderhoud nodig staat aan zolang er een taak aan de beurt is, voor uw eigen meldingsautomatiseringen.",

@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData 설정",
-        "description": "장치 이름이나 핵심 설정을 변경합니다. 그 밖의 모든 설정은 사이드바의 [WashData 패널](/ha-washdata)에 있습니다.",
+        "description": "장치 이름이나 핵심 설정을 변경합니다. 그 밖의 모든 설정은 [WashData 패널](/ha-washdata)에 있습니다.",
         "data": {
           "name": "장치 이름",
           "device_type": "장치 유형",
           "power_sensor": "전력 센서",
-          "min_power": "최소 전력 임계값 (W)"
+          "min_power": "최소 전력 임계값 (W)",
+          "show_in_sidebar": "사이드바에 WashData 표시"
+        },
+        "data_description": {
+          "show_in_sidebar": "모든 WashData 장치와 모든 사용자에게 적용됩니다. 꺼져 있으면 WashData 장치 페이지(방문) 또는 /ha-washdata에서 WashData를 열고 여기에서 다시 켜세요."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "예정 작업 ID"
+          },
+          "tasks": {
+            "name": "모든 작업"
           },
           "due_tasks": {
             "name": "예정 작업",

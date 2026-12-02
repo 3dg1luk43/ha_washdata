@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Impostazioni WashData",
-        "description": "Rinomina il dispositivo o modifica le sue impostazioni principali. Tutto il resto è nel [pannello WashData](/ha-washdata) nella barra laterale.",
+        "description": "Rinomina il dispositivo o modifica le sue impostazioni principali. Tutto il resto è nel [pannello WashData](/ha-washdata).",
         "data": {
           "name": "Nome del dispositivo",
           "device_type": "Tipo di dispositivo",
           "power_sensor": "Sensore di potenza",
-          "min_power": "Soglia di potenza minima (W)"
+          "min_power": "Soglia di potenza minima (W)",
+          "show_in_sidebar": "Mostra WashData nella barra laterale"
+        },
+        "data_description": {
+          "show_in_sidebar": "Vale per tutti i dispositivi WashData e per tutti gli utenti. Se disattivato, apri WashData dalla pagina di un dispositivo WashData (Visita) o da /ha-washdata, e riattivalo qui."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID attività in scadenza"
+          },
+          "tasks": {
+            "name": "Tutte le attività"
           },
           "due_tasks": {
             "name": "Attività in scadenza",

@@ -349,6 +349,11 @@
     "poor": "⚠ Calitate slabă a profilului"
   },
   "lbl": {
+    "usage_range": "Perioadă",
+    "usage_range_30": "ultimele 30 de zile",
+    "usage_range_90": "ultimele 90 de zile",
+    "usage_range_365": "ultimul an",
+    "usage_range_all": "tot istoricul",
     "task_name": "Sarcină",
     "every_cycles": "La fiecare (cicluri)",
     "every_days": "La fiecare (zile)",
@@ -779,6 +784,13 @@
     "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el."
   },
   "msg": {
+    "usage_too_short": "Nu există încă suficient istoric pentru a arăta cât de des funcționează.",
+    "usage_rate": "Aproximativ {per_week} cicluri pe săptămână ({per_month} pe lună)",
+    "usage_gap": ", de obicei o dată la {days} de zile",
+    "usage_gap_one": ", de obicei o dată la {days} zi",
+    "usage_gap_few": ", de obicei o dată la {days} zile",
+    "usage_gap_other": ", de obicei o dată la {days} de zile",
+    "usage_none": "Niciun ciclu în această perioadă.",
     "custom_task_limit": "Ați atins limita de {max} sarcini.",
     "custom_tasks_intro": "Adăugați orice altceva doriți să vi se amintească. O sarcină devine scadentă când este atins oricare dintre intervale; lăsați unul gol sau 0 pentru a-l folosi doar pe celălalt.",
     "maintenance_due_sensor_hint": "Senzorul binar Întreținere scadentă este activ cât timp există o sarcină scadentă, pentru propriile automatizări de notificare.",
@@ -2151,10 +2163,21 @@
     "progress": "progres",
     "show_time_remaining": "Afișează timpul rămas",
     "show_percentage": "Afișează procentajul",
+    "maintenance": {
+      "show_due": "Doar sarcinile scadente",
+      "show_all": "Toate sarcinile, cu progresul lor",
+      "none_due": "Nicio întreținere scadentă.",
+      "no_reminders": "Niciun memento setat.",
+      "not_found": "Nu s-au găsit mementouri de întreținere pentru acest aparat.",
+      "setup": "Configurați-le în WashData",
+      "mark_done": "Marcați ca efectuat",
+      "confirm": "Atingeți din nou pentru a confirma"
+    },
     "layout": {
       "tile": "Dală (compact)",
       "detail": "Detaliat (complet)",
-      "glance": "Sumar (mai multe dispozitive)"
+      "glance": "Sumar (mai multe dispozitive)",
+      "maintenance": "Întreținere"
     },
     "btn": {
       "pause": "Pauză",
@@ -2166,6 +2189,8 @@
       "open_panel": "Deschide WashData"
     },
     "editor": {
+      "maintenance_show": "Sarcini de afișat",
+      "maintenance_mark_done": "Afișează butonul Marcați ca efectuat",
       "layout": "Aspect",
       "entity": "Entitatea aparatului",
       "entities": "Aparate",

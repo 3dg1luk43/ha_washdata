@@ -199,6 +199,7 @@ class WashDataCard extends HTMLElement {
       f.showSparkline ? "spark" : "",
       f.buttons.join("+"),
       layout === "glance" ? String(this._glanceEntities().length) : "",
+      layout === "maintenance" ? "maint:" + (c.maintenance_mark_done === false ? "ro" : "rw") : "",
       // _attachGestures makes the card focusable only when it has a tap action.
       c.tap_action && c.tap_action.action === "none" ? "notap" : "",
     ].join("|");
@@ -221,8 +222,14 @@ class WashDataCard extends HTMLElement {
     return rows;
   }
 
+  // #544: header plus one row per listed task (or the empty message).
+  _maintRows() {
+    return 1 + Math.max(1, this._maintTasks().length);
+  }
+
   getCardSize() {
     const layout = this._cfg && this._cfg.layout;
+    if (layout === "maintenance") return this._maintRows();
     if (layout === "detail") return this._detailRows();
     if (layout === "glance") return this._glanceEntities().length || 1;
     return 1;
@@ -237,6 +244,10 @@ class WashDataCard extends HTMLElement {
     if (layout === "glance") {
       const n = Math.max(1, this._glanceEntities().length);
       return { rows: n, min_rows: 1, columns: 12, min_columns: 6 };
+    }
+    if (layout === "maintenance") {
+      const n = this._maintRows();
+      return { rows: n, min_rows: 2, columns: 12, min_columns: 6 };
     }
     return { rows: 1, min_rows: 1, columns: 6, min_columns: 3 };
   }
@@ -349,6 +360,10 @@ class WashDataCard extends HTMLElement {
           if (tk === want && !buttons[btn]) buttons[btn] = eid;
         }
         if (!selectEntity && eid.startsWith("select.")) selectEntity = eid;
+        // #544: the device's maintenance reminders, for the Maintenance layout.
+        if (!roles.maintenance && eid.startsWith("binary_sensor.") && tk === "maintenance_due") {
+          roles.maintenance = eid;
+        }
       }
     }
 
@@ -642,6 +657,7 @@ class WashDataCard extends HTMLElement {
   }
 
   _build(layout) {
+    if (layout === "maintenance") return this._buildMaintenance();
     if (layout === "detail") return this._buildDetail();
     if (layout === "glance") return this._buildGlance();
     return this._buildTile();
@@ -798,6 +814,138 @@ class WashDataCard extends HTMLElement {
     });
   }
 
+  // ── Maintenance layout (#544) ─────────────────────────────────────────────
+  // The device's reminders from its maintenance-due binary sensor: the due ones
+  // (default) or every task with its progress, each with a "Mark done" that asks
+  // for a second tap before it calls ha_washdata.mark_maintenance_done.
+  _maintTasks() {
+    const hass = this._hass;
+    if (!hass) return [];
+    const roles = this._resolveRoles();
+    const st = roles.maintenance ? hass.states[roles.maintenance] : null;
+    const a = (st && st.attributes) || {};
+    const all = (this._cfg && this._cfg.maintenance_show) === "all";
+    const list = all ? a.tasks : a.due_tasks;
+    return Array.isArray(list) ? list.filter((t) => t && t.id) : [];
+  }
+
+  _buildMaintenance() {
+    const style = this._baseStyle() +
+      "ha-card{cursor:default}" +
+      ".mhead{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}" +
+      ".mhead ha-icon{color:var(--secondary-text-color)}" +
+      ".mhead .primary{font-size:15px;flex:1;min-width:0}" +
+      ".mlist{display:flex;flex-direction:column;padding:0 0 8px}" +
+      ".mrow{display:flex;align-items:center;gap:10px;padding:6px 14px}" +
+      ".mrow .info{flex:1;min-width:0}.mrow .primary{font-size:14px}.mrow .secondary{font-size:12px;margin-top:1px}" +
+      ".mrow.due .primary{color:var(--warning-color,#ff9800)}" +
+      ".mempty{padding:4px 14px 12px;color:var(--secondary-text-color);font-size:13px}" +
+      ".mdone{border:none;border-radius:10px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;flex-shrink:0;" +
+      "background:rgba(128,128,128,.12);color:var(--primary-text-color)}" +
+      ".mdone:hover{background:rgba(128,128,128,.22)}" +
+      ".mdone.confirm{background:var(--warning-color,#ff9800);color:var(--text-primary-color,#fff)}" +
+      ".mdone[disabled]{opacity:.5;pointer-events:none}" +
+      ".mlink{border:none;background:none;padding:0;color:var(--primary-color);font:inherit;cursor:pointer}";
+    this.shadowRoot.innerHTML = "<style>" + style + "</style>" +
+      '<ha-card><div class="mhead"><ha-icon icon="mdi:wrench-clock"></ha-icon>' +
+      '<div class="primary" id="mtitle"></div></div>' +
+      '<div class="mlist" id="mlist"></div><div class="mempty" id="mempty" hidden></div></ha-card>';
+    this._maintSig = null;
+    this._maintArmed = null;
+    this.shadowRoot.getElementById("mlist").addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("button[data-task]") : null;
+      if (btn) this._onMarkDone(btn.dataset.task);
+    });
+    this.shadowRoot.getElementById("mempty").addEventListener("click", (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest("[data-open-panel]")) {
+        this._navigate("/ha-washdata" + this._deepLinkQuery());
+      }
+    });
+  }
+
+  _maintProgress(t) {
+    const parts = [];
+    if (t.cycles_interval) {
+      parts.push(this._t("lbl.cycles_since_service", { since: t.cycles_since ?? 0, total: t.cycles_interval },
+        `${t.cycles_since ?? 0} / ${t.cycles_interval} cycles`));
+    }
+    if (t.days_interval) {
+      parts.push(this._t("lbl.days_since_service", { since: t.days_since ?? 0, total: t.days_interval },
+        `${t.days_since ?? 0} / ${t.days_interval} days`));
+    }
+    return parts.join(" · ");
+  }
+
+  _updateMaintenance() {
+    const sr = this.shadowRoot;
+    const list = sr.getElementById("mlist");
+    const empty = sr.getElementById("mempty");
+    if (!list || !empty) return;
+    const hass = this._hass;
+    const cfg = this._cfg || {};
+    const roles = this._resolveRoles();
+    const titleEl = sr.getElementById("mtitle");
+    if (titleEl) titleEl.textContent = cfg.title || this._deviceNameFor(cfg.entity) || this._t("card.layout.maintenance", null, "Maintenance");
+    const st = roles.maintenance ? hass.states[roles.maintenance] : null;
+    const tasks = this._maintTasks();
+    const allTasks = (st && st.attributes && Array.isArray(st.attributes.tasks)) ? st.attributes.tasks : [];
+    const markDone = cfg.maintenance_mark_done !== false;
+    const sig = JSON.stringify([!!st, tasks, allTasks.length, markDone, this._maintArmed, this._maintBusy || null, this._lang()]);
+    if (sig === this._maintSig) return;
+    this._maintSig = sig;
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    if (!st || !tasks.length) {
+      list.innerHTML = "";
+      empty.hidden = false;
+      if (!st) {
+        empty.textContent = this._t("card.maintenance.not_found", null, "No maintenance reminders found for this appliance.");
+      } else if (!allTasks.length) {
+        const admin = !!(hass.user && hass.user.is_admin);
+        empty.innerHTML = esc(this._t("card.maintenance.no_reminders", null, "No reminders set.")) +
+          (admin ? ' <button class="mlink" data-open-panel>' + esc(this._t("card.maintenance.setup", null, "Set them up in WashData")) + "</button>" : "");
+      } else {
+        empty.textContent = this._t("card.maintenance.none_due", null, "No maintenance due.");
+      }
+      return;
+    }
+    empty.hidden = true;
+    list.innerHTML = tasks.map((t) => {
+      const due = t.due === undefined ? true : !!t.due;
+      const armed = this._maintArmed === t.id;
+      const busy = this._maintBusy === t.id;
+      const btn = markDone
+        ? '<button class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '"' + (busy ? " disabled" : "") + ">" +
+          esc(armed ? this._t("card.maintenance.confirm", null, "Tap again to confirm") : this._t("card.maintenance.mark_done", null, "Mark done")) + "</button>"
+        : "";
+      return '<div class="mrow' + (due ? " due" : "") + '"><div class="info">' +
+        '<div class="primary">' + esc(t.name || t.id) + "</div>" +
+        '<div class="secondary">' + esc(this._maintProgress(t)) + "</div></div>" + btn + "</div>";
+    }).join("");
+  }
+
+  _onMarkDone(taskId) {
+    if (!taskId || this._maintBusy) return;
+    if (this._maintArmed !== taskId) {
+      // First tap arms the button; a second within 4 s confirms (a stray tap resets
+      // a counter, so it is never one tap).
+      this._maintArmed = taskId;
+      if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
+      this._maintArmTimer = setTimeout(() => { this._maintArmed = null; this._render(); }, 4000);
+      this._render();
+      return;
+    }
+    if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
+    this._maintArmed = null;
+    const roles = this._resolveRoles();
+    const deviceId = roles._deviceId;
+    if (!deviceId || !this._hass) return;
+    this._maintBusy = taskId;
+    this._render();
+    Promise.resolve(this._hass.callService("ha_washdata", "mark_maintenance_done", { device_id: deviceId, task_id: taskId }))
+      .catch(() => {})
+      .finally(() => { this._maintBusy = null; this._render(); });
+  }
+
   _glanceEntities() {
     const cfg = this._cfg || {};
     if (Array.isArray(cfg.entities) && cfg.entities.length) {
@@ -810,6 +958,7 @@ class WashDataCard extends HTMLElement {
     if (!this.shadowRoot || !this._hass || !this._cfg) return;
     const layout = this._cfg.layout || "tile";
     if (layout === "glance") return this._updateGlance();
+    if (layout === "maintenance") return this._updateMaintenance();
     const roles = this._resolveRoles();
     const vm = this._vm(roles);
     if (layout === "detail") return this._updateDetail(vm);
@@ -1306,7 +1455,10 @@ class WashDataCardEditor extends HTMLElement {
       this._form.computeLabel = (schema) => this._t("card.editor." + schema.name, this._humanize(schema.name));
     }
     this._form.schema = this._schema();
-    this._form.data = this._cfg;
+    // #544: show the Maintenance layout's defaults instead of blank fields.
+    this._form.data = (this._cfg && this._cfg.layout === "maintenance")
+      ? { maintenance_show: "due", maintenance_mark_done: true, ...this._cfg }
+      : this._cfg;
     if (this._hass) this._form.hass = this._hass;
   }
 
@@ -1327,6 +1479,7 @@ class WashDataCardEditor extends HTMLElement {
             { value: "tile", label: this._t("card.layout.tile", "Tile (compact)") },
             { value: "detail", label: this._t("card.layout.detail", "Detail (rich)") },
             { value: "glance", label: this._t("card.layout.glance", "Glance (multiple devices)") },
+            { value: "maintenance", label: this._t("card.layout.maintenance", "Maintenance") },
           ],
         },
       },
@@ -1336,6 +1489,28 @@ class WashDataCardEditor extends HTMLElement {
         layoutSel,
         { name: "entities", selector: { entity: { domain: "sensor", multiple: true } } },
         { name: "title", selector: { text: {} } },
+      ];
+    }
+    if (layout === "maintenance") {
+      // #544: the appliance's state sensor names the device; its reminders are found
+      // from there.
+      return [
+        layoutSel,
+        { name: "entity", selector: { entity: { domain: "sensor" } } },
+        { name: "title", selector: { text: {} } },
+        {
+          name: "maintenance_show",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "due", label: this._t("card.maintenance.show_due", "Due tasks only") },
+                { value: "all", label: this._t("card.maintenance.show_all", "All tasks with progress") },
+              ],
+            },
+          },
+        },
+        { name: "maintenance_mark_done", selector: { boolean: {} } },
       ];
     }
     const schema = [

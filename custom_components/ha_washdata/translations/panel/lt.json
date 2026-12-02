@@ -8,10 +8,21 @@
     "progress": "eiga",
     "show_time_remaining": "Rodyti likusį laiką",
     "show_percentage": "Rodyti procentus",
+    "maintenance": {
+      "show_due": "Tik reikalingos užduotys",
+      "show_all": "Visos užduotys su eiga",
+      "none_due": "Priežiūros atlikti nereikia.",
+      "no_reminders": "Priminimų nenustatyta.",
+      "not_found": "Šiam prietaisui nerasta priežiūros priminimų.",
+      "setup": "Nustatykite juos WashData skydelyje",
+      "mark_done": "Pažymėti kaip atliktą",
+      "confirm": "Bakstelėkite dar kartą, kad patvirtintumėte"
+    },
     "layout": {
       "tile": "Plytelė (kompaktiška)",
       "detail": "Detali (išsami)",
-      "glance": "Apžvalga (keli įrenginiai)"
+      "glance": "Apžvalga (keli įrenginiai)",
+      "maintenance": "Priežiūra"
     },
     "btn": {
       "pause": "Pristabdyti",
@@ -23,6 +34,8 @@
       "open_panel": "Atidaryti WashData"
     },
     "editor": {
+      "maintenance_show": "Rodomos užduotys",
+      "maintenance_mark_done": "Rodyti mygtuką „Pažymėti kaip atliktą“",
       "layout": "Išdėstymas",
       "entity": "Prietaiso objektas",
       "entities": "Prietaisai",
@@ -410,6 +423,11 @@
     "poor": "⚠ Prasta profilio kokybė"
   },
   "lbl": {
+    "usage_range": "Laikotarpis",
+    "usage_range_30": "pastarosios 30 dienų",
+    "usage_range_90": "pastarosios 90 dienų",
+    "usage_range_365": "pastarieji metai",
+    "usage_range_all": "visa istorija",
     "envelope_position_tip": "Padėtis atpažintos programos įrašytoje kreivėje: {pct}%. Nustatoma lyginant ciklą su profiliu, todėl lieka teisinga, kai ciklas ilgesnis ar trumpesnis. Atnaujinama, kai prietaisas tyli, todėl gali vėluoti.",
     "envelope_position": "kreivė {pct}%",
     "aria_playground_chart3": "Interaktyvus ciklo galios grafikas: užveskite žymeklį, kad nuskaitytumėte laiką/galią, slinkite arba priartinkite dviem pirštais, vilkite, kad pastumtumėte",
@@ -845,6 +863,14 @@
     "bp_replace_library_msg": "Home Assistant turi kitą \"{name}\" versiją. Pakeisti ją versija iš šablonų bibliotekos? Ją naudojančios automatikos pasikeis kartu."
   },
   "msg": {
+    "usage_too_short": "Dar per mažai istorijos, kad būtų galima parodyti, kaip dažnai prietaisas veikia.",
+    "usage_rate": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_gap": ", paprastai kas {days} dienų",
+    "usage_gap_one": ", paprastai kas {days} dieną",
+    "usage_gap_few": ", paprastai kas {days} dienas",
+    "usage_gap_many": ", paprastai kas {days} dienos",
+    "usage_gap_other": ", paprastai kas {days} dienų",
+    "usage_none": "Šiuo laikotarpiu ciklų nėra.",
     "pg_canvas_empty3": "Pasirinkite ciklą aukščiau ir paspauskite Vykdyti, kad jį simuliuotumėte. Tada užveskite žymeklį, kad nuskaitytumėte reikšmes, slinkite arba priartinkite dviem pirštais ir vilkite, kad pastumtumėte.",
     "pg_preset_delete_confirm": "Ištrinti rinkinį „{name}“?",
     "pg_preset_limit": "Pasiekta rinkinių riba ({n})",

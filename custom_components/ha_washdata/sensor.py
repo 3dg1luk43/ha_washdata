@@ -1145,8 +1145,23 @@ class WasherCycleCountSensor(WasherBaseSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:  # type: ignore[override]
-        """Expose the retained-history count the state used to report."""
-        return {"stored_cycles": self._manager.cycle_count}
+        """The retained-history count the state used to report, and how often the
+        appliance runs (#542): ``cycles_last_30_days``, ``cycles_last_365_days``,
+        ``cycles_per_week_90d``, ``median_days_between_cycles_90d``."""
+        return {"stored_cycles": self._manager.cycle_count, **self._manager.usage_attributes()}
+
+    async def async_added_to_hass(self) -> None:
+        """Also refresh after midnight: the rolling windows move without a cycle."""
+        await super().async_added_to_hass()
+        from homeassistant.helpers.event import async_track_time_change  # pylint: disable=import-outside-toplevel
+
+        self.async_on_remove(async_track_time_change(
+            self.hass, self._midnight_refresh, hour=0, minute=0, second=30
+        ))
+
+    @callback
+    def _midnight_refresh(self, _now: Any) -> None:
+        self.async_write_ha_state()
 
 
 class WasherEnergyTotalSensor(WasherBaseSensor):

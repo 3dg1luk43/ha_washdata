@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData-instellingen",
-        "description": "Geef het apparaat een nieuwe naam of wijzig de basisinstellingen. Al het andere staat in het [WashData-paneel](/ha-washdata) in de zijbalk.",
+        "description": "Geef het apparaat een nieuwe naam of wijzig de basisinstellingen. Al het andere staat in het [WashData-paneel](/ha-washdata).",
         "data": {
           "name": "Apparaatnaam",
           "device_type": "Apparaattype",
           "power_sensor": "Vermogenssensor",
-          "min_power": "Minimale vermogensdrempel (W)"
+          "min_power": "Minimale vermogensdrempel (W)",
+          "show_in_sidebar": "WashData tonen in de zijbalk"
+        },
+        "data_description": {
+          "show_in_sidebar": "Geldt voor alle WashData-apparaten en alle gebruikers. Staat dit uit, open WashData dan via een WashData-apparaatpagina (Bezoeken) of via /ha-washdata en zet het hier weer aan."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID's van openstaande taken"
+          },
+          "tasks": {
+            "name": "Alle taken"
           },
           "due_tasks": {
             "name": "Openstaande taken",

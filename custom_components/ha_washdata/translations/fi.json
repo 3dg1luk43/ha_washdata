@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData-asetukset",
-        "description": "Nimeä laite uudelleen tai muuta sen perusasetuksia. Kaikki muu on sivupalkin [WashData-paneelissa](/ha-washdata).",
+        "description": "Nimeä laite uudelleen tai muuta sen perusasetuksia. Kaikki muu on [WashData-paneelissa](/ha-washdata).",
         "data": {
           "name": "Laitteen nimi",
           "device_type": "Laitteen tyyppi",
           "power_sensor": "Tehon anturi",
-          "min_power": "Minimitehokynnys (W)"
+          "min_power": "Minimitehokynnys (W)",
+          "show_in_sidebar": "Näytä WashData sivupalkissa"
+        },
+        "data_description": {
+          "show_in_sidebar": "Koskee kaikkia WashData-laitteita ja kaikkia käyttäjiä. Kun asetus on pois päältä, avaa WashData jonkin WashData-laitteen sivulta (Vieraile) tai osoitteesta /ha-washdata ja ota se takaisin käyttöön täällä."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Ajankohtaisten tehtävien tunnukset"
+          },
+          "tasks": {
+            "name": "Kaikki tehtävät"
           },
           "due_tasks": {
             "name": "Ajankohtaiset tehtävät",

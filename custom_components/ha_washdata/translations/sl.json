@@ -45,10 +45,14 @@
           "name": "Ime naprave",
           "device_type": "Vrsta naprave",
           "power_sensor": "Senzor moči",
-          "min_power": "Najmanjši prag moči (W)"
+          "min_power": "Najmanjši prag moči (W)",
+          "show_in_sidebar": "Pokaži WashData v stranski vrstici"
+        },
+        "data_description": {
+          "show_in_sidebar": "Velja za vse naprave WashData in vse uporabnike. Ko je izklopljeno, odprite WashData s strani naprave WashData (Obišči) ali na /ha-washdata in to možnost tukaj znova vklopite."
         },
         "title": "Nastavitve WashData",
-        "description": "Preimenujte napravo ali spremenite njene osnovne nastavitve. Vse drugo je v [plošči WashData](/ha-washdata) v stranski vrstici."
+        "description": "Preimenujte napravo ali spremenite njene osnovne nastavitve. Vse drugo je v [plošči WashData](/ha-washdata)."
       }
     },
     "error": {
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID-ji nalog na vrsti"
+          },
+          "tasks": {
+            "name": "Vse naloge"
           },
           "due_tasks": {
             "name": "Naloge na vrsti",

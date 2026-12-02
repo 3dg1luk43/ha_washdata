@@ -8,10 +8,21 @@
     "progress": "edistyminen",
     "show_time_remaining": "Näytä jäljellä oleva aika",
     "show_percentage": "Näytä prosentti",
+    "maintenance": {
+      "show_due": "Vain ajankohtaiset tehtävät",
+      "show_all": "Kaikki tehtävät edistymisineen",
+      "none_due": "Ei ajankohtaisia huoltoja.",
+      "no_reminders": "Muistutuksia ei ole asetettu.",
+      "not_found": "Tälle laitteelle ei löytynyt huoltomuistutuksia.",
+      "setup": "Määritä ne WashDatassa",
+      "mark_done": "Kirjaa tehdyksi",
+      "confirm": "Vahvista napauttamalla uudelleen"
+    },
     "layout": {
       "tile": "Ruutu (kompakti)",
       "detail": "Yksityiskohtainen (rikas)",
-      "glance": "Silmäys (useita laitteita)"
+      "glance": "Silmäys (useita laitteita)",
+      "maintenance": "Huolto"
     },
     "btn": {
       "pause": "Keskeytä",
@@ -23,6 +34,8 @@
       "open_panel": "Avaa WashData"
     },
     "editor": {
+      "maintenance_show": "Näytettävät tehtävät",
+      "maintenance_mark_done": "Näytä \"Kirjaa tehdyksi\" -painike",
       "layout": "Asettelu",
       "entity": "Laitteen entiteetti",
       "entities": "Laitteet",
@@ -402,6 +415,11 @@
     "poor": "⚠ Heikko profiililaatu"
   },
   "lbl": {
+    "usage_range": "Jakso",
+    "usage_range_30": "viimeiset 30 päivää",
+    "usage_range_90": "viimeiset 90 päivää",
+    "usage_range_365": "viimeinen vuosi",
+    "usage_range_all": "koko historia",
     "envelope_position_tip": "Sijainti täsmätyn ohjelman tallennetulla käyrällä: {pct} %. Löydetään kohdistamalla sykli profiiliin, joten se pysyy oikeana, vaikka ajo olisi pidempi tai lyhyempi. Päivittyy laitteen ollessa hiljaa, joten se voi jäädä jälkeen.",
     "envelope_position": "käyrä {pct} %",
     "aria_playground_chart3": "Interaktiivinen jakson tehokaavio: vie osoitin päälle lukeaksesi ajan/tehon, vieritä tai nipistä zoomataksesi, vedä panoroidaksesi",
@@ -827,6 +845,12 @@
     "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana."
   },
   "msg": {
+    "usage_too_short": "Historiaa ei ole vielä tarpeeksi käyttötiheyden näyttämiseen.",
+    "usage_rate": "Noin {per_week} sykliä viikossa ({per_month} kuukaudessa)",
+    "usage_gap": ", yleensä {days} päivän välein",
+    "usage_gap_one": ", yleensä {days} päivän välein",
+    "usage_gap_other": ", yleensä {days} päivän välein",
+    "usage_none": "Tällä jaksolla ei ole syklejä.",
     "pg_canvas_empty3": "Valitse jakso yltä ja paina Suorita simuloidaksesi sen. Vie sitten osoitin päälle lukeaksesi arvoja, vieritä tai nipistä zoomataksesi ja vedä panoroidaksesi.",
     "pg_preset_delete_confirm": "Poistetaanko esiasetus \"{name}\"?",
     "pg_preset_limit": "Esiasetusten enimmäismäärä täynnä ({n})",

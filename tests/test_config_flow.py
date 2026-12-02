@@ -76,8 +76,9 @@ def _make_entry(device_type="washing_machine", power_sensor="sensor.power", min_
 
 
 @pytest.mark.asyncio
-async def test_options_flow_shows_form_on_none():
+async def test_options_flow_shows_form_on_none(hass):
     handler = OptionsFlowHandler(_make_entry())
+    handler.hass = hass  # the form reads the global sidebar setting (#547)
     handler.async_show_form = MagicMock(return_value={"type": "form"})
     result = await handler.async_step_init(None)
     assert handler.async_show_form.called
@@ -118,7 +119,7 @@ def _schema_default(schema, key):
 
 
 @pytest.mark.asyncio
-async def test_options_flow_uses_options_over_data_for_defaults():
+async def test_options_flow_uses_options_over_data_for_defaults(hass):
     # data (creation-time) says washing_machine; options (a later edit) says
     # dishwasher. The manager reads options-first, so the form default MUST too,
     # otherwise a later device-type change silently appears reverted (and, after
@@ -126,6 +127,7 @@ async def test_options_flow_uses_options_over_data_for_defaults():
     entry = _make_entry()  # data device_type == "washing_machine"
     entry.options = {CONF_DEVICE_TYPE: "dishwasher", CONF_MIN_POWER: 10.0}
     handler = OptionsFlowHandler(entry)
+    handler.hass = hass  # the form reads the global sidebar setting (#547)
     handler.async_show_form = MagicMock(return_value={"type": "form"})
     await handler.async_step_init(None)
     schema = handler.async_show_form.call_args[1]["data_schema"]

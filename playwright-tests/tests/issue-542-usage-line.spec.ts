@@ -1,0 +1,55 @@
+import { test, expect } from '@playwright/test';
+import { bootPanel, clickTab } from '../helpers/panel';
+
+// #542: one quiet line under the lifetime total on the Maintenance tab says how
+// often the appliance runs; the period is chosen there and remembered per browser.
+const win = (per_week: number | null, per_month: number | null, gap: number | null, days: number | null) =>
+  ({ window_days: days, count: 10, span_days: 90, per_week, per_month, median_gap_days: gap });
+
+const LOG = {
+  log: [], due: [], event_types: ['descale', 'other'], reminders: {}, cycles_since: {},
+  custom_tasks: [], status: [], programs_available: [], programs: {},
+  lifetime_cycle_count: 212,
+  usage: { '30': win(4.4, 19.1, 1.5, 30), '90': win(4.1, 17.7, 1.7, 90), '365': win(3.9, 17.0, 1.8, 365), all: win(null, null, 2.0, null) },
+  limits: { tasks_max: 20, name_max: 60, cycles_max: 100000, days_max: 3650 },
+};
+
+async function openMaintenance(page: any) {
+  await clickTab(page, 'history');
+  const sub = page.locator('[data-hsub="maintenance"]').first();
+  await expect(sub).toBeVisible({ timeout: 8_000 });
+  await sub.click();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await bootPanel(page, { 'ha_washdata/get_maintenance_log': LOG });
+});
+
+test('the usage line shows the last 90 days by default', async ({ page }) => {
+  await openMaintenance(page);
+  const line = page.locator('.wd-usage-line');
+  await expect(line).toContainText('About 4.1 cycles a week (17.7 a month), typically every 1.7 days', { timeout: 8_000 });
+  await expect(page.locator('#wd-usage-range')).toHaveValue('90');
+});
+
+test('the period choice changes the line and is remembered', async ({ page }) => {
+  await openMaintenance(page);
+  await page.locator('#wd-usage-range').selectOption('30');
+  await expect(page.locator('.wd-usage-line')).toContainText('About 4.4 cycles a week (19.1 a month)');
+  expect(await page.evaluate(() => localStorage.getItem('wd-usage-range'))).toBe('30');
+});
+
+test('too little history says so instead of a rate', async ({ page }) => {
+  await openMaintenance(page);
+  await page.locator('#wd-usage-range').selectOption('all');
+  await expect(page.locator('.wd-usage-line')).toContainText('Not enough history yet');
+});
+
+test('an empty period says so', async ({ page }) => {
+  await page.goto('/');
+  await bootPanel(page, { 'ha_washdata/get_maintenance_log': { ...LOG, usage: { ...LOG.usage, '30': { ...win(0, 0, null, 30), count: 0 } } } });
+  await openMaintenance(page);
+  await page.locator('#wd-usage-range').selectOption('30');
+  await expect(page.locator('.wd-usage-line')).toContainText('No cycles in this period.');
+});

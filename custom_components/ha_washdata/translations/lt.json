@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData nustatymai",
-        "description": "Pervadinkite įrenginį arba pakeiskite pagrindinius nustatymus. Visa kita yra [WashData skydelyje](/ha-washdata) šoninėje juostoje.",
+        "description": "Pervadinkite įrenginį arba pakeiskite pagrindinius nustatymus. Visa kita yra [WashData skydelyje](/ha-washdata).",
         "data": {
           "name": "Įrenginio pavadinimas",
           "device_type": "Įrenginio tipas",
           "power_sensor": "Galios jutiklis",
-          "min_power": "Minimalios galios slenkstis (W)"
+          "min_power": "Minimalios galios slenkstis (W)",
+          "show_in_sidebar": "Rodyti WashData šoninėje juostoje"
+        },
+        "data_description": {
+          "show_in_sidebar": "Taikoma visiems WashData įrenginiams ir visiems naudotojams. Kai išjungta, atidarykite WashData iš WashData įrenginio puslapio (Apsilankykite) arba adresu /ha-washdata ir vėl įjunkite čia."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Reikalingų užduočių ID"
+          },
+          "tasks": {
+            "name": "Visos užduotys"
           },
           "due_tasks": {
             "name": "Reikalingos užduotys",

@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData-Einstellungen",
-        "description": "Benennen Sie das Gerät um oder ändern Sie seine Grundeinstellungen. Alles andere finden Sie im [WashData-Panel](/ha-washdata) in der Seitenleiste.",
+        "description": "Benennen Sie das Gerät um oder ändern Sie seine Grundeinstellungen. Alles andere finden Sie im [WashData-Panel](/ha-washdata).",
         "data": {
           "name": "Name des Geräts",
           "device_type": "Gerätetyp",
           "power_sensor": "Leistungssensor",
-          "min_power": "Mindestleistungsschwelle (W)"
+          "min_power": "Mindestleistungsschwelle (W)",
+          "show_in_sidebar": "WashData in der Seitenleiste anzeigen"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gilt für alle WashData-Geräte und alle Benutzer. Wenn ausgeschaltet, öffnen Sie WashData über eine WashData-Geräteseite (Besuchen) oder unter /ha-washdata und schalten es hier wieder ein."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "IDs fälliger Aufgaben"
+          },
+          "tasks": {
+            "name": "Alle Aufgaben"
           },
           "due_tasks": {
             "name": "Fällige Aufgaben",

@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Ajustes de WashData",
-        "description": "Cambia el nombre del dispositivo o sus ajustes principales. Todo lo demás está en el [panel de WashData](/ha-washdata) de la barra lateral.",
+        "description": "Cambia el nombre del dispositivo o sus ajustes principales. Todo lo demás está en el [panel de WashData](/ha-washdata).",
         "data": {
           "name": "Nombre del dispositivo",
           "device_type": "Tipo de dispositivo",
           "power_sensor": "Sensor de potencia",
-          "min_power": "Umbral mínimo de potencia (W)"
+          "min_power": "Umbral mínimo de potencia (W)",
+          "show_in_sidebar": "Mostrar WashData en la barra lateral"
+        },
+        "data_description": {
+          "show_in_sidebar": "Se aplica a todos los dispositivos WashData y a todos los usuarios. Si está desactivado, abre WashData desde la página de un dispositivo WashData (Visitar) o en /ha-washdata, y vuelve a activarlo aquí."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID de tareas pendientes"
+          },
+          "tasks": {
+            "name": "Todas las tareas"
           },
           "due_tasks": {
             "name": "Tareas pendientes",

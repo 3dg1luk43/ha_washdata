@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData-indstillinger",
-        "description": "Omdøb enheden eller skift dens grundindstillinger. Alt andet findes i [WashData-panelet](/ha-washdata) i sidebjælken.",
+        "description": "Omdøb enheden eller skift dens grundindstillinger. Alt andet findes i [WashData-panelet](/ha-washdata).",
         "data": {
           "name": "Enhedsnavn",
           "device_type": "Enhedstype",
           "power_sensor": "Strømsensor",
-          "min_power": "Minimum effekttærskel (W)"
+          "min_power": "Minimum effekttærskel (W)",
+          "show_in_sidebar": "Vis WashData i sidebjælken"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gælder for alle WashData-enheder og alle brugere. Når den er slået fra, kan du åbne WashData fra en WashData-enhedsside (Besøg) eller på /ha-washdata og slå den til igen her."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Id'er for forfaldne opgaver"
+          },
+          "tasks": {
+            "name": "Alle opgaver"
           },
           "due_tasks": {
             "name": "Forfaldne opgaver",

@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "Ustawienia WashData",
-        "description": "Zmień nazwę urządzenia lub jego podstawowe ustawienia. Wszystko inne znajdziesz w [panelu WashData](/ha-washdata) na pasku bocznym.",
+        "description": "Zmień nazwę urządzenia lub jego podstawowe ustawienia. Wszystko inne znajdziesz w [panelu WashData](/ha-washdata).",
         "data": {
           "name": "Nazwa urządzenia",
           "device_type": "Typ urządzenia",
           "power_sensor": "Czujnik mocy",
-          "min_power": "Minimalny próg mocy (W)"
+          "min_power": "Minimalny próg mocy (W)",
+          "show_in_sidebar": "Pokaż WashData na pasku bocznym"
+        },
+        "data_description": {
+          "show_in_sidebar": "Dotyczy wszystkich urządzeń WashData i wszystkich użytkowników. Gdy jest wyłączone, otwórz WashData ze strony urządzenia WashData (Odwiedź) lub pod adresem /ha-washdata i włącz to ponownie tutaj."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID wymaganych zadań"
+          },
+          "tasks": {
+            "name": "Wszystkie zadania"
           },
           "due_tasks": {
             "name": "Wymagane zadania",

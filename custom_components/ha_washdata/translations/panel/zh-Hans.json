@@ -8,10 +8,21 @@
         "progress": "进度",
         "show_time_remaining": "显示剩余时间",
         "show_percentage": "显示百分比",
+        "maintenance": {
+            "show_due": "仅到期任务",
+            "show_all": "所有任务及进度",
+            "none_due": "没有到期的维护。",
+            "no_reminders": "未设置提醒。",
+            "not_found": "未找到此设备的维护提醒。",
+            "setup": "在 WashData 中设置",
+            "mark_done": "记录完成",
+            "confirm": "再次点按以确认"
+        },
         "layout": {
             "tile": "磁贴（紧凑）",
             "detail": "详情（丰富）",
-            "glance": "概览（多个设备）"
+            "glance": "概览（多个设备）",
+            "maintenance": "维护"
         },
         "btn": {
             "pause": "暂停",
@@ -23,6 +34,8 @@
             "open_panel": "打开 WashData"
         },
         "editor": {
+            "maintenance_show": "显示的任务",
+            "maintenance_mark_done": "显示“记录完成”按钮",
             "layout": "布局",
             "entity": "电器实体",
             "entities": "电器",
@@ -398,6 +411,11 @@
         "poor": "⚠ 配置文件质量差"
     },
     "lbl": {
+        "usage_range": "时间范围",
+        "usage_range_30": "最近 30 天",
+        "usage_range_90": "最近 90 天",
+        "usage_range_365": "最近一年",
+        "usage_range_all": "全部历史",
         "envelope_position_tip": "在匹配程序记录曲线上的位置：{pct}%。通过将周期与配置文件对齐得出，因此运行偏长或偏短时仍然准确。在设备静默时更新，因此可能滞后。",
         "envelope_position": "曲线 {pct}%",
         "aria_playground_chart3": "交互式周期功率图：悬停查看时间/功率，滚动或双指缩放，拖动平移",
@@ -818,6 +836,11 @@
         "bp_replace_library_msg": "Home Assistant 中已有另一个版本的“{name}”。要用模板库中的版本替换吗？使用它的自动化也会随之改变。"
     },
     "msg": {
+        "usage_too_short": "历史记录尚不足以显示其使用频率。",
+        "usage_rate": "每周约 {per_week} 个周期（每月 {per_month} 个）",
+        "usage_gap": "，通常每 {days} 天一次",
+        "usage_gap_other": "，通常每 {days} 天一次",
+        "usage_none": "此期间没有周期。",
         "pg_canvas_empty3": "在上方选择一个周期并按“运行”进行模拟。然后悬停查看数值，滚动或双指缩放，拖动平移。",
         "pg_preset_delete_confirm": "删除预设“{name}”吗？",
         "pg_preset_limit": "已达预设数量上限（{n}）",

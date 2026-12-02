@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData 设置",
-        "description": "重命名设备或更改其核心设置。其他所有设置都在侧边栏的 [WashData 面板](/ha-washdata) 中。",
+        "description": "重命名设备或更改其核心设置。其他所有设置都在 [WashData 面板](/ha-washdata) 中。",
         "data": {
           "name": "设备名称",
           "device_type": "设备类型",
           "power_sensor": "功率传感器",
-          "min_power": "最小功率阈值（W）"
+          "min_power": "最小功率阈值（W）",
+          "show_in_sidebar": "在侧边栏中显示 WashData"
+        },
+        "data_description": {
+          "show_in_sidebar": "适用于所有 WashData 设备和所有用户。关闭后，可从 WashData 设备页面（访问）或 /ha-washdata 打开 WashData，并在此处重新开启。"
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "到期任务 ID"
+          },
+          "tasks": {
+            "name": "所有任务"
           },
           "due_tasks": {
             "name": "到期任务",

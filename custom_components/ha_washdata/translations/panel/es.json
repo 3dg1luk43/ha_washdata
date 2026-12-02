@@ -349,6 +349,11 @@
     "poor": "⚠ Calidad de perfil deficiente"
   },
   "lbl": {
+    "usage_range": "Período",
+    "usage_range_30": "últimos 30 días",
+    "usage_range_90": "últimos 90 días",
+    "usage_range_365": "último año",
+    "usage_range_all": "todo el historial",
     "task_name": "Tarea",
     "every_cycles": "Cada (ciclos)",
     "every_days": "Cada (días)",
@@ -779,6 +784,13 @@
     "bp_replace_library_msg": "Home Assistant tiene otra versión de «{name}». ¿Reemplazarla por la de la biblioteca de plantillas? Las automatizaciones que la usan cambian con ella."
   },
   "msg": {
+    "usage_too_short": "Aún no hay suficiente historial para mostrar con qué frecuencia se usa.",
+    "usage_rate": "Unos {per_week} ciclos por semana ({per_month} al mes)",
+    "usage_gap": ", normalmente cada {days} días",
+    "usage_gap_one": ", normalmente cada {days} día",
+    "usage_gap_many": ", normalmente cada {days} días",
+    "usage_gap_other": ", normalmente cada {days} días",
+    "usage_none": "No hay ciclos en este período.",
     "custom_task_limit": "Ha alcanzado el límite de {max} tareas.",
     "custom_tasks_intro": "Agregue cualquier otra cosa que quiera que se le recuerde. Una tarea queda pendiente cuando se alcanza cualquiera de los dos intervalos; deje uno vacío o en 0 para usar solo el otro.",
     "maintenance_due_sensor_hint": "El sensor binario Mantenimiento pendiente está activado mientras haya alguna tarea pendiente, para sus propias automatizaciones de notificación.",
@@ -2151,10 +2163,21 @@
     "progress": "progreso",
     "show_time_remaining": "Mostrar tiempo restante",
     "show_percentage": "Mostrar porcentaje",
+    "maintenance": {
+      "show_due": "Solo tareas pendientes",
+      "show_all": "Todas las tareas con su progreso",
+      "none_due": "No hay mantenimiento pendiente.",
+      "no_reminders": "No hay recordatorios configurados.",
+      "not_found": "No se encontraron recordatorios de mantenimiento para este electrodoméstico.",
+      "setup": "Configúrelos en WashData",
+      "mark_done": "Registrar como hecho",
+      "confirm": "Toque de nuevo para confirmar"
+    },
     "layout": {
       "tile": "Mosaico (compacto)",
       "detail": "Detalle (completo)",
-      "glance": "Vistazo (varios dispositivos)"
+      "glance": "Vistazo (varios dispositivos)",
+      "maintenance": "Mantenimiento"
     },
     "btn": {
       "pause": "Pausa",
@@ -2166,6 +2189,8 @@
       "open_panel": "Abrir WashData"
     },
     "editor": {
+      "maintenance_show": "Tareas a mostrar",
+      "maintenance_mark_done": "Mostrar el botón Registrar como hecho",
       "layout": "Diseño",
       "entity": "Entidad del electrodoméstico",
       "entities": "Electrodomésticos",

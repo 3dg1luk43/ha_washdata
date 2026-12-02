@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData iestatījumi",
-        "description": "Pārdēvējiet ierīci vai mainiet tās galvenos iestatījumus. Viss pārējais ir [WashData panelī](/ha-washdata) sānjoslā.",
+        "description": "Pārdēvējiet ierīci vai mainiet tās galvenos iestatījumus. Viss pārējais ir [WashData panelī](/ha-washdata).",
         "data": {
           "name": "Ierīces nosaukums",
           "device_type": "Ierīces veids",
           "power_sensor": "Jaudas sensors",
-          "min_power": "Minimālās jaudas slieksnis (W)"
+          "min_power": "Minimālās jaudas slieksnis (W)",
+          "show_in_sidebar": "Rādīt WashData sānjoslā"
+        },
+        "data_description": {
+          "show_in_sidebar": "Attiecas uz visām WashData ierīcēm un visiem lietotājiem. Ja izslēgts, atveriet WashData no WashData ierīces lapas (Pāriet) vai adresē /ha-washdata un ieslēdziet to atkal šeit."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Jāveicamo uzdevumu ID"
+          },
+          "tasks": {
+            "name": "Visi uzdevumi"
           },
           "due_tasks": {
             "name": "Jāveicamie uzdevumi",

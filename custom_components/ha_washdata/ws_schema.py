@@ -253,6 +253,17 @@ class MaintenanceLimits(TypedDict):
     days_max: int
 
 
+class UsageWindow(TypedDict):
+    """How often the appliance ran over one window (#542, ``usage_stats``)."""
+
+    window_days: int | None
+    count: int
+    span_days: float
+    per_week: float | None
+    per_month: float | None
+    median_gap_days: float | None
+
+
 class GetMaintenanceLogResponse(TypedDict):
     log: list[dict[str, Any]]
     due: list[str]
@@ -264,6 +275,7 @@ class GetMaintenanceLogResponse(TypedDict):
     programs_available: list[str]
     programs: dict[str, list[str]]
     lifetime_cycle_count: int
+    usage: dict[str, UsageWindow]
     limits: MaintenanceLimits
 
 

@@ -42,12 +42,16 @@
     "step": {
       "init": {
         "title": "WashData Ayarları",
-        "description": "Cihazı yeniden adlandırın veya temel ayarlarını değiştirin. Diğer her şey kenar çubuğundaki [WashData panelinde](/ha-washdata) bulunur.",
+        "description": "Cihazı yeniden adlandırın veya temel ayarlarını değiştirin. Diğer her şey [WashData panelinde](/ha-washdata) bulunur.",
         "data": {
           "name": "Cihaz Adı",
           "device_type": "Cihaz Türü",
           "power_sensor": "Güç Sensörü",
-          "min_power": "Minimum Güç Eşiği (W)"
+          "min_power": "Minimum Güç Eşiği (W)",
+          "show_in_sidebar": "WashData'yı kenar çubuğunda göster"
+        },
+        "data_description": {
+          "show_in_sidebar": "Tüm WashData cihazları ve tüm kullanıcılar için geçerlidir. Kapalıyken WashData'yı bir WashData cihazının sayfasından (Ziyaret) veya /ha-washdata adresinden açın ve buradan yeniden etkinleştirin."
         }
       }
     },
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "Zamanı gelen görev kimlikleri"
+          },
+          "tasks": {
+            "name": "Tüm görevler"
           },
           "due_tasks": {
             "name": "Zamanı gelen görevler",

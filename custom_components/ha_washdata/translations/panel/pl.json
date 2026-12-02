@@ -8,10 +8,21 @@
     "progress": "postęp",
     "show_time_remaining": "Pokaż pozostały czas",
     "show_percentage": "Pokaż procenty",
+    "maintenance": {
+      "show_due": "Tylko wymagane zadania",
+      "show_all": "Wszystkie zadania z postępem",
+      "none_due": "Brak wymaganej konserwacji.",
+      "no_reminders": "Nie ustawiono przypomnień.",
+      "not_found": "Nie znaleziono przypomnień o konserwacji dla tego urządzenia.",
+      "setup": "Ustaw je w WashData",
+      "mark_done": "Oznacz jako wykonane",
+      "confirm": "Dotknij ponownie, aby potwierdzić"
+    },
     "layout": {
       "tile": "Kafelek (kompaktowy)",
       "detail": "Szczegóły (rozbudowany)",
-      "glance": "Podgląd (wiele urządzeń)"
+      "glance": "Podgląd (wiele urządzeń)",
+      "maintenance": "Konserwacja"
     },
     "btn": {
       "pause": "Wstrzymaj",
@@ -23,6 +34,8 @@
       "open_panel": "Otwórz WashData"
     },
     "editor": {
+      "maintenance_show": "Wyświetlane zadania",
+      "maintenance_mark_done": "Pokaż przycisk „Oznacz jako wykonane”",
       "layout": "Układ",
       "entity": "Encja urządzenia",
       "entities": "Urządzenia",
@@ -410,6 +423,11 @@
     "poor": "⚠ Słaba jakość profilu"
   },
   "lbl": {
+    "usage_range": "Okres",
+    "usage_range_30": "ostatnie 30 dni",
+    "usage_range_90": "ostatnie 90 dni",
+    "usage_range_365": "ostatni rok",
+    "usage_range_all": "cała historia",
     "envelope_position_tip": "Pozycja na zarejestrowanej krzywej dopasowanego programu: {pct}%. Wyznaczana przez dopasowanie cyklu do profilu, więc pozostaje poprawna, gdy przebieg jest dłuższy lub krótszy. Odświeża się, gdy urządzenie jest ciche, więc może się opóźniać.",
     "envelope_position": "krzywa {pct}%",
     "aria_playground_chart3": "Interaktywny wykres mocy cyklu: najedź, aby odczytać czas/moc, przewiń lub użyj dwóch palców, aby powiększyć, przeciągnij, aby przesunąć",
@@ -845,6 +863,14 @@
     "bp_replace_library_msg": "Home Assistant ma inną wersję \"{name}\". Zastąpić ją wersją z biblioteki szablonów? Automatyzacje, które go używają, zmienią się razem z nim."
   },
   "msg": {
+    "usage_too_short": "Historia jest jeszcze za krótka, by pokazać, jak często urządzenie pracuje.",
+    "usage_rate": "Cykle w tygodniu: ok. {per_week} (w miesiącu: {per_month})",
+    "usage_gap": ", zwykle co {days} dni",
+    "usage_gap_one": ", zwykle co {days} dzień",
+    "usage_gap_few": ", zwykle co {days} dni",
+    "usage_gap_many": ", zwykle co {days} dni",
+    "usage_gap_other": ", zwykle co {days} dnia",
+    "usage_none": "Brak cykli w tym okresie.",
     "pg_canvas_empty3": "Wybierz cykl powyżej i naciśnij Uruchom, aby go zasymulować. Następnie najedź, aby odczytać wartości, przewiń lub użyj dwóch palców, aby powiększyć, i przeciągnij, aby przesunąć.",
     "pg_preset_delete_confirm": "Usunąć preset \"{name}\"?",
     "pg_preset_limit": "Osiągnięto limit presetów ({n})",

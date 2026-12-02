@@ -45,10 +45,14 @@
           "name": "Enhetsnamn",
           "device_type": "Enhetstyp",
           "power_sensor": "Effektsensor",
-          "min_power": "Minsta effekttröskel (W)"
+          "min_power": "Minsta effekttröskel (W)",
+          "show_in_sidebar": "Visa WashData i sidofältet"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gäller alla WashData-enheter och alla användare. När det är avstängt öppnar du WashData från en WashData-enhetssida (Besök) eller på /ha-washdata och slår på det igen här."
         },
         "title": "WashData-inställningar",
-        "description": "Byt namn på enheten eller ändra dess grundinställningar. Allt annat finns i [WashData-panelen](/ha-washdata) i sidofältet."
+        "description": "Byt namn på enheten eller ändra dess grundinställningar. Allt annat finns i [WashData-panelen](/ha-washdata)."
       }
     },
     "error": {
@@ -366,6 +370,9 @@
         "state_attributes": {
           "due_task_ids": {
             "name": "ID för uppgifter att göra"
+          },
+          "tasks": {
+            "name": "Alla uppgifter"
           },
           "due_tasks": {
             "name": "Uppgifter att göra",

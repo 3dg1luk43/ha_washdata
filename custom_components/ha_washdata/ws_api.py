@@ -39,6 +39,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .usage_stats import usage_summary
 from .const import (
     CORRECTION_KEYS,
     BACKFILL_TAIL_TRACE_KEY,
@@ -1151,7 +1152,12 @@ class _RingLogHandler(logging.Handler):
 
 def _default_panel_cfg() -> dict[str, Any]:
     return {
-        "panel": {"poll_interval_s": 5, "default_tab": "status", "hidden_tabs": []},
+        # show_in_sidebar (#547): set only from the options flow, never from the
+        # panel itself, so the panel can never hide the way back to itself.
+        "panel": {
+            "poll_interval_s": 5, "default_tab": "status", "hidden_tabs": [],
+            "show_in_sidebar": True,
+        },
         "rbac": {"enabled": False, "default_level": "none", "users": {}},
         "prefs": {},
     }
@@ -1196,6 +1202,21 @@ async def async_load_panel_config(hass: HomeAssistant) -> None:
 def _panel_data(hass: HomeAssistant) -> dict[str, Any]:
     holder = hass.data.get(_PANEL_DATA_KEY)
     return holder["data"] if holder else _default_panel_cfg()
+
+
+def panel_in_sidebar(hass: HomeAssistant) -> bool:
+    """#547: whether the WashData panel is shown in the sidebar (default yes)."""
+    return _panel_data(hass).get("panel", {}).get("show_in_sidebar", True) is not False
+
+
+async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> None:
+    """#547: store the sidebar choice and apply it to the registered panel now."""
+    await async_load_panel_config(hass)
+    _panel_data(hass).setdefault("panel", {})["show_in_sidebar"] = bool(shown)
+    await _save_panel_data(hass)
+    from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel
+
+    async_update_panel_sidebar(hass, bool(shown))
 
 
 async def _save_panel_data(hass: HomeAssistant) -> None:
@@ -3330,6 +3351,8 @@ async def ws_get_maintenance_log(
         "programs_available": sorted(store.get_profiles()),
         "programs": store.get_maintenance_programs(),
         "lifetime_cycle_count": manager.lifetime_cycle_count,
+        # How often it runs (#542), every window the Maintenance tab offers.
+        "usage": usage_summary(store.get_past_cycles(), dt_util.now()),
         "limits": {
             "tasks_max": MAINTENANCE_CUSTOM_TASK_MAX,
             "name_max": MAINTENANCE_TASK_NAME_MAX,

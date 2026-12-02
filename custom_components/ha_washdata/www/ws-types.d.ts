@@ -209,6 +209,7 @@ export interface GetMaintenanceLogResponse {
   programs_available: string[];
   programs: Record<string, string[]>;
   lifetime_cycle_count: number;
+  usage: Record<string, UsageWindow>;
   limits: MaintenanceLimits;
 }
 
@@ -606,6 +607,15 @@ export interface TaskSnapshot {
 export interface UndoImportResponse {
   success: boolean;
   summary: Record<string, unknown>;
+}
+
+export interface UsageWindow {
+  window_days: number | null;
+  count: number;
+  span_days: number;
+  per_week: number | null;
+  per_month: number | null;
+  median_gap_days: number | null;
 }
 
 // ── Request parameters ─────────────────────────────────────────────────────
