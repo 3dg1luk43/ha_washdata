@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Liðið {time}",
+    "finish_at": "Lýkur kl. {time}",
+    "last_cycle": "Síðasta lota: {program}",
+    "last_cycle_plain": "Síðasta lota",
+    "cycles_total": "Lotur: {count}",
+    "per_week": "Um {per_week} lotur á viku",
+    "ended": "Lauk {when}",
     "min": "mín.",
     "entity_not_found": "Eining fannst ekki",
     "running_long": "Keyrir lengur",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Sýna tíma sem eftir er",
     "show_percentage": "Sýna prósentu",
     "maintenance": {
+      "off": "Af",
       "show_due": "Aðeins tímabær verk",
       "show_all": "Öll verk með framvindu",
-      "none_due": "Ekkert viðhald tímabært.",
       "no_reminders": "Engar áminningar stilltar.",
       "not_found": "Engar viðhaldsáminningar fundust fyrir þetta tæki.",
       "setup": "Settu þær upp í WashData",
       "mark_done": "Merkja sem lokið",
-      "confirm": "Pikkaðu aftur til að staðfesta"
+      "confirm": "Pikkaðu aftur til að staðfesta",
+      "position_top": "Efst",
+      "position_bottom": "Neðst"
     },
     "layout": {
       "tile": "Reitur (þjappað)",
       "detail": "Nánar (ítarlegt)",
-      "glance": "Yfirlit (mörg tæki)",
-      "maintenance": "Viðhald"
+      "glance": "Yfirlit (mörg tæki)"
     },
     "btn": {
       "pause": "Gera hlé",
@@ -34,7 +42,13 @@
       "open_panel": "Opna WashData"
     },
     "editor": {
-      "maintenance_show": "Verk sem á að sýna",
+      "show_power": "Sýna núverandi afl",
+      "show_elapsed": "Sýna liðinn tíma",
+      "show_finish_time": "Sýna lokatíma",
+      "show_last_cycle": "Sýna síðustu lotu í aðgerðaleysi",
+      "show_usage": "Sýna fjölda lotna og hversu oft tækið gengur",
+      "maintenance": "Viðhaldsverk",
+      "maintenance_position": "Staðsetning viðhaldsverka",
       "maintenance_mark_done": "Sýna hnappinn „Merkja sem lokið“",
       "layout": "Útlit",
       "entity": "Tækjaeining",

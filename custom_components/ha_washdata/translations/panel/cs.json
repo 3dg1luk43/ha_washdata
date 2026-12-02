@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Uplynulo {time}",
+    "finish_at": "Hotovo v {time}",
+    "last_cycle": "Poslední cyklus: {program}",
+    "last_cycle_plain": "Poslední cyklus",
+    "cycles_total": "Cykly: {count}",
+    "per_week": "Cyklů týdně: přibližně {per_week}",
+    "ended": "Dokončeno {when}",
     "min": "min",
     "entity_not_found": "Entita nenalezena",
     "running_long": "Běží dlouho",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Zobrazit zbývající čas",
     "show_percentage": "Zobrazit procenta",
     "maintenance": {
+      "off": "Vypnuto",
       "show_due": "Jen úkoly na řadě",
       "show_all": "Všechny úkoly s postupem",
-      "none_due": "Žádná údržba není na řadě.",
       "no_reminders": "Nejsou nastaveny žádné připomínky.",
       "not_found": "Pro tento spotřebič nebyly nalezeny žádné připomínky údržby.",
       "setup": "Nastavte je ve WashData",
       "mark_done": "Označit jako hotové",
-      "confirm": "Klepněte znovu pro potvrzení"
+      "confirm": "Klepněte znovu pro potvrzení",
+      "position_top": "Nahoře",
+      "position_bottom": "Dole"
     },
     "layout": {
       "tile": "Dlaždice (kompaktní)",
       "detail": "Detail (podrobný)",
-      "glance": "Přehled (více zařízení)",
-      "maintenance": "Údržba"
+      "glance": "Přehled (více zařízení)"
     },
     "btn": {
       "pause": "Pozastavit",
@@ -34,7 +42,13 @@
       "open_panel": "Otevřít WashData"
     },
     "editor": {
-      "maintenance_show": "Zobrazené úkoly",
+      "show_power": "Zobrazit aktuální výkon",
+      "show_elapsed": "Zobrazit uplynulý čas",
+      "show_finish_time": "Zobrazit čas dokončení",
+      "show_last_cycle": "Zobrazit poslední cyklus při nečinnosti",
+      "show_usage": "Zobrazit počet cyklů a jak často spotřebič běží",
+      "maintenance": "Úkoly údržby",
+      "maintenance_position": "Umístění úkolů údržby",
       "maintenance_mark_done": "Zobrazit tlačítko „Označit jako hotové“",
       "layout": "Rozvržení",
       "entity": "Entita spotřebiče",

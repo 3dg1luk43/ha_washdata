@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Läuft seit {time}",
+    "finish_at": "Fertig um {time}",
+    "last_cycle": "Letzter Zyklus: {program}",
+    "last_cycle_plain": "Letzter Zyklus",
+    "cycles_total": "Zyklen: {count}",
+    "per_week": "Etwa {per_week} Zyklen pro Woche",
+    "ended": "Beendet {when}",
     "min": "Min.",
     "entity_not_found": "Entität nicht gefunden",
     "running_long": "Läuft länger",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Verbleibende Zeit anzeigen",
     "show_percentage": "Prozentsatz anzeigen",
     "maintenance": {
+      "off": "Aus",
       "show_due": "Nur fällige Aufgaben",
       "show_all": "Alle Aufgaben mit Fortschritt",
-      "none_due": "Keine Wartung fällig.",
       "no_reminders": "Keine Erinnerungen eingerichtet.",
       "not_found": "Für dieses Gerät wurden keine Wartungserinnerungen gefunden.",
       "setup": "In WashData einrichten",
       "mark_done": "Als erledigt markieren",
-      "confirm": "Zum Bestätigen erneut tippen"
+      "confirm": "Zum Bestätigen erneut tippen",
+      "position_top": "Oben",
+      "position_bottom": "Unten"
     },
     "layout": {
       "tile": "Kachel (kompakt)",
       "detail": "Detail (ausführlich)",
-      "glance": "Überblick (mehrere Geräte)",
-      "maintenance": "Wartung"
+      "glance": "Überblick (mehrere Geräte)"
     },
     "btn": {
       "pause": "Pausieren",
@@ -34,7 +42,13 @@
       "open_panel": "WashData öffnen"
     },
     "editor": {
-      "maintenance_show": "Anzuzeigende Aufgaben",
+      "show_power": "Aktuelle Leistung anzeigen",
+      "show_elapsed": "Verstrichene Zeit anzeigen",
+      "show_finish_time": "Endzeit anzeigen",
+      "show_last_cycle": "Letzten Zyklus im Leerlauf anzeigen",
+      "show_usage": "Zyklenanzahl und Nutzungshäufigkeit anzeigen",
+      "maintenance": "Wartungsaufgaben",
+      "maintenance_position": "Position der Wartungsaufgaben",
       "maintenance_mark_done": "Schaltfläche „Als erledigt markieren“ anzeigen",
       "layout": "Layout",
       "entity": "Geräteentität",

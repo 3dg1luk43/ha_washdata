@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Forløbet {time}",
+    "finish_at": "Færdig kl. {time}",
+    "last_cycle": "Seneste cyklus: {program}",
+    "last_cycle_plain": "Seneste cyklus",
+    "cycles_total": "Cykler: {count}",
+    "per_week": "Omkring {per_week} cyklusser om ugen",
+    "ended": "Afsluttet {when}",
     "min": "min",
     "entity_not_found": "Entitet ikke fundet",
     "running_long": "Kører længere",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Vis resterende tid",
     "show_percentage": "Vis procent",
     "maintenance": {
+      "off": "Fra",
       "show_due": "Kun forfaldne opgaver",
       "show_all": "Alle opgaver med fremskridt",
-      "none_due": "Ingen vedligeholdelse forfalder.",
       "no_reminders": "Ingen påmindelser angivet.",
       "not_found": "Ingen vedligeholdelsespåmindelser fundet for dette apparat.",
       "setup": "Opsæt dem i WashData",
       "mark_done": "Markér som udført",
-      "confirm": "Tryk igen for at bekræfte"
+      "confirm": "Tryk igen for at bekræfte",
+      "position_top": "Øverst",
+      "position_bottom": "Nederst"
     },
     "layout": {
       "tile": "Felt (kompakt)",
       "detail": "Detalje (detaljeret)",
-      "glance": "Overblik (flere enheder)",
-      "maintenance": "Vedligeholdelse"
+      "glance": "Overblik (flere enheder)"
     },
     "btn": {
       "pause": "Pause",
@@ -34,7 +42,13 @@
       "open_panel": "Åbn WashData"
     },
     "editor": {
-      "maintenance_show": "Opgaver, der vises",
+      "show_power": "Vis aktuel effekt",
+      "show_elapsed": "Vis forløbet tid",
+      "show_finish_time": "Vis sluttidspunkt",
+      "show_last_cycle": "Vis seneste cyklus i ledig tilstand",
+      "show_usage": "Vis antal cyklusser og hvor ofte den kører",
+      "maintenance": "Vedligeholdelsesopgaver",
+      "maintenance_position": "Placering af vedligeholdelsesopgaver",
       "maintenance_mark_done": "Vis knappen \"Markér som udført\"",
       "layout": "Layout",
       "entity": "Apparatentitet",

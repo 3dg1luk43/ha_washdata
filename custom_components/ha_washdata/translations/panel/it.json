@@ -2155,6 +2155,13 @@
     }
   },
   "card": {
+    "elapsed": "Trascorso: {time}",
+    "finish_at": "Fine alle {time}",
+    "last_cycle": "Ultimo ciclo: {program}",
+    "last_cycle_plain": "Ultimo ciclo",
+    "cycles_total": "Cicli: {count}",
+    "per_week": "Circa {per_week} cicli a settimana",
+    "ended": "Terminato {when}",
     "min": "min",
     "entity_not_found": "Entità non trovata",
     "running_long": "In ritardo",
@@ -2164,20 +2171,21 @@
     "show_time_remaining": "Mostra tempo rimanente",
     "show_percentage": "Mostra percentuale",
     "maintenance": {
+      "off": "Disattivato",
       "show_due": "Solo attività in scadenza",
       "show_all": "Tutte le attività con avanzamento",
-      "none_due": "Nessuna manutenzione in scadenza.",
       "no_reminders": "Nessun promemoria impostato.",
       "not_found": "Nessun promemoria di manutenzione trovato per questo elettrodomestico.",
       "setup": "Impostali in WashData",
       "mark_done": "Segna come fatto",
-      "confirm": "Tocca di nuovo per confermare"
+      "confirm": "Tocca di nuovo per confermare",
+      "position_top": "In alto",
+      "position_bottom": "In basso"
     },
     "layout": {
       "tile": "Riquadro (compatto)",
       "detail": "Dettaglio (completo)",
-      "glance": "Panoramica (più dispositivi)",
-      "maintenance": "Manutenzione"
+      "glance": "Panoramica (più dispositivi)"
     },
     "btn": {
       "pause": "Pausa",
@@ -2189,7 +2197,13 @@
       "open_panel": "Apri WashData"
     },
     "editor": {
-      "maintenance_show": "Attività da mostrare",
+      "show_power": "Mostra potenza attuale",
+      "show_elapsed": "Mostra tempo trascorso",
+      "show_finish_time": "Mostra orario di fine",
+      "show_last_cycle": "Mostra ultimo ciclo quando inattivo",
+      "show_usage": "Mostra numero di cicli e frequenza di utilizzo",
+      "maintenance": "Attività di manutenzione",
+      "maintenance_position": "Posizione della manutenzione",
       "maintenance_mark_done": "Mostra il pulsante Segna come fatto",
       "layout": "Layout",
       "entity": "Entità dell'elettrodomestico",

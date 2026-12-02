@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Pagājis {time}",
+    "finish_at": "Beigsies {time}",
+    "last_cycle": "Pēdējais cikls: {program}",
+    "last_cycle_plain": "Pēdējais cikls",
+    "cycles_total": "Cikli: {count}",
+    "per_week": "Cikli nedēļā: aptuveni {per_week}",
+    "ended": "Beidzās {when}",
     "min": "min",
     "entity_not_found": "Entītija nav atrasta",
     "running_long": "Darbojas ilgi",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Rādīt atlikušo laiku",
     "show_percentage": "Rādīt procentus",
     "maintenance": {
+      "off": "Izslēgts",
       "show_due": "Tikai jāveicamie uzdevumi",
       "show_all": "Visi uzdevumi ar progresu",
-      "none_due": "Apkope nav jāveic.",
       "no_reminders": "Nav iestatītu atgādinājumu.",
       "not_found": "Šai ierīcei nav atrasts neviens apkopes atgādinājums.",
       "setup": "Iestatiet tos WashData panelī",
       "mark_done": "Atzīmēt kā izpildītu",
-      "confirm": "Pieskarieties vēlreiz, lai apstiprinātu"
+      "confirm": "Pieskarieties vēlreiz, lai apstiprinātu",
+      "position_top": "Augšā",
+      "position_bottom": "Apakšā"
     },
     "layout": {
       "tile": "Elements (kompakts)",
       "detail": "Detalizēts (bagātīgs)",
-      "glance": "Pārskats (vairākas ierīces)",
-      "maintenance": "Apkope"
+      "glance": "Pārskats (vairākas ierīces)"
     },
     "btn": {
       "pause": "Pauzēt",
@@ -34,7 +42,13 @@
       "open_panel": "Atvērt WashData"
     },
     "editor": {
-      "maintenance_show": "Rādāmie uzdevumi",
+      "show_power": "Rādīt pašreizējo jaudu",
+      "show_elapsed": "Rādīt pagājušo laiku",
+      "show_finish_time": "Rādīt beigu laiku",
+      "show_last_cycle": "Rādīt pēdējo ciklu dīkstāvē",
+      "show_usage": "Rādīt ciklu skaitu un darbības biežumu",
+      "maintenance": "Apkopes uzdevumi",
+      "maintenance_position": "Apkopes novietojums",
       "maintenance_mark_done": "Rādīt pogu \"Atzīmēt kā izpildītu\"",
       "layout": "Izkārtojums",
       "entity": "Ierīces entītija",

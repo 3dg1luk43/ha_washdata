@@ -1,5 +1,12 @@
 {
     "card": {
+        "elapsed": "Eltelt {time}",
+        "finish_at": "Kész: {time}",
+        "last_cycle": "Utolsó ciklus: {program}",
+        "last_cycle_plain": "Utolsó ciklus",
+        "cycles_total": "Ciklusok: {count}",
+        "per_week": "Hetente kb. {per_week} ciklus",
+        "ended": "Befejeződött {when}",
         "min": "perc",
         "entity_not_found": "Entitás nem található",
         "running_long": "Sokáig fut",
@@ -9,20 +16,21 @@
         "show_time_remaining": "Hátralévő idő megjelenítése",
         "show_percentage": "Százalék megjelenítése",
         "maintenance": {
+            "off": "Ki",
             "show_due": "Csak esedékes feladatok",
             "show_all": "Minden feladat haladással",
-            "none_due": "Nincs esedékes karbantartás.",
             "no_reminders": "Nincs beállított emlékeztető.",
             "not_found": "Ehhez a készülékhez nem található karbantartási emlékeztető.",
             "setup": "Állítsa be őket a WashData panelen",
             "mark_done": "Elvégzés rögzítése",
-            "confirm": "Koppintson újra a megerősítéshez"
+            "confirm": "Koppintson újra a megerősítéshez",
+            "position_top": "Fent",
+            "position_bottom": "Lent"
         },
         "layout": {
             "tile": "Csempe (kompakt)",
             "detail": "Részletes (gazdag)",
-            "glance": "Pillantás (több eszköz)",
-            "maintenance": "Karbantartás"
+            "glance": "Pillantás (több eszköz)"
         },
         "btn": {
             "pause": "Szüneteltetés",
@@ -34,7 +42,13 @@
             "open_panel": "WashData megnyitása"
         },
         "editor": {
-            "maintenance_show": "Megjelenítendő feladatok",
+            "show_power": "Aktuális teljesítmény megjelenítése",
+            "show_elapsed": "Eltelt idő megjelenítése",
+            "show_finish_time": "Befejezési idő megjelenítése",
+            "show_last_cycle": "Utolsó ciklus megjelenítése tétlen állapotban",
+            "show_usage": "Ciklusszám és futási gyakoriság megjelenítése",
+            "maintenance": "Karbantartási feladatok",
+            "maintenance_position": "Karbantartás helye",
             "maintenance_mark_done": "\"Elvégzés rögzítése\" gomb megjelenítése",
             "layout": "Elrendezés",
             "entity": "Készülék entitás",

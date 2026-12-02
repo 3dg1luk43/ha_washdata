@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Elapsed {time}",
+    "finish_at": "Done at {time}",
+    "last_cycle": "Last cycle: {program}",
+    "last_cycle_plain": "Last cycle",
+    "cycles_total": "Cycles: {count}",
+    "per_week": "About {per_week} cycles a week",
+    "ended": "Ended {when}",
     "min": "min",
     "entity_not_found": "Entity not found",
     "running_long": "Running long",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Show time remaining",
     "show_percentage": "Show percentage",
     "maintenance": {
+      "off": "Off",
       "show_due": "Due tasks only",
       "show_all": "All tasks with progress",
-      "none_due": "No maintenance due.",
       "no_reminders": "No reminders set.",
       "not_found": "No maintenance reminders found for this appliance.",
       "setup": "Set them up in WashData",
       "mark_done": "Mark done",
-      "confirm": "Tap again to confirm"
+      "confirm": "Tap again to confirm",
+      "position_top": "Top",
+      "position_bottom": "Bottom"
     },
     "layout": {
       "tile": "Tile (compact)",
       "detail": "Detail (rich)",
-      "glance": "Glance (multiple devices)",
-      "maintenance": "Maintenance"
+      "glance": "Glance (multiple devices)"
     },
     "btn": {
       "pause": "Pause",
@@ -34,7 +42,13 @@
       "open_panel": "Open WashData"
     },
     "editor": {
-      "maintenance_show": "Tasks to show",
+      "show_power": "Show current power",
+      "show_elapsed": "Show elapsed time",
+      "show_finish_time": "Show finish time",
+      "show_last_cycle": "Show last cycle when idle",
+      "show_usage": "Show cycle count and how often it runs",
+      "maintenance": "Maintenance tasks",
+      "maintenance_position": "Maintenance position",
       "maintenance_mark_done": "Show Mark done button",
       "layout": "Layout",
       "entity": "Appliance entity",

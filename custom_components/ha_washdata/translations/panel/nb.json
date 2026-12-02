@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Forløpt {time}",
+    "finish_at": "Ferdig kl. {time}",
+    "last_cycle": "Siste syklus: {program}",
+    "last_cycle_plain": "Siste syklus",
+    "cycles_total": "Sykluser: {count}",
+    "per_week": "Omtrent {per_week} sykluser i uken",
+    "ended": "Avsluttet {when}",
     "min": "min",
     "entity_not_found": "Entitet ikke funnet",
     "running_long": "Kjører lenger",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Vis gjenstående tid",
     "show_percentage": "Vis prosent",
     "maintenance": {
+      "off": "Av",
       "show_due": "Bare forfalte oppgaver",
       "show_all": "Alle oppgaver med fremdrift",
-      "none_due": "Ikke noe vedlikehold forfaller.",
       "no_reminders": "Ingen påminnelser satt opp.",
       "not_found": "Fant ingen vedlikeholdspåminnelser for dette apparatet.",
       "setup": "Sett dem opp i WashData",
       "mark_done": "Merk som utført",
-      "confirm": "Trykk igjen for å bekrefte"
+      "confirm": "Trykk igjen for å bekrefte",
+      "position_top": "Øverst",
+      "position_bottom": "Nederst"
     },
     "layout": {
       "tile": "Flis (kompakt)",
       "detail": "Detalj (fyldig)",
-      "glance": "Oversikt (flere enheter)",
-      "maintenance": "Vedlikehold"
+      "glance": "Oversikt (flere enheter)"
     },
     "btn": {
       "pause": "Pause",
@@ -34,7 +42,13 @@
       "open_panel": "Åpne WashData"
     },
     "editor": {
-      "maintenance_show": "Oppgaver som vises",
+      "show_power": "Vis nåværende effekt",
+      "show_elapsed": "Vis forløpt tid",
+      "show_finish_time": "Vis sluttid",
+      "show_last_cycle": "Vis siste syklus i uvirksom tilstand",
+      "show_usage": "Vis antall sykluser og hvor ofte den kjører",
+      "maintenance": "Vedlikeholdsoppgaver",
+      "maintenance_position": "Plassering av vedlikeholdsoppgaver",
       "maintenance_mark_done": "Vis knappen \"Merk som utført\"",
       "layout": "Oppsett",
       "entity": "Apparatentitet",

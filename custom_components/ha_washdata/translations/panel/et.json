@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Kulunud {time}",
+    "finish_at": "Valmis kell {time}",
+    "last_cycle": "Viimane tsükkel: {program}",
+    "last_cycle_plain": "Viimane tsükkel",
+    "cycles_total": "Tsükleid: {count}",
+    "per_week": "Umbes {per_week} tsüklit nädalas",
+    "ended": "Lõppes {when}",
     "min": "min",
     "entity_not_found": "Olemit ei leitud",
     "running_long": "Töötab kaua",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Näita järelejäänud aega",
     "show_percentage": "Näita protsenti",
     "maintenance": {
+      "off": "Väljas",
       "show_due": "Ainult vajalikud ülesanded",
       "show_all": "Kõik ülesanded koos edenemisega",
-      "none_due": "Hooldus pole vajalik.",
       "no_reminders": "Meeldetuletusi pole määratud.",
       "not_found": "Selle seadme jaoks ei leitud hoolduse meeldetuletusi.",
       "setup": "Seadista need WashDatas",
       "mark_done": "Märgi tehtuks",
-      "confirm": "Kinnitamiseks puuduta uuesti"
+      "confirm": "Kinnitamiseks puuduta uuesti",
+      "position_top": "Üleval",
+      "position_bottom": "All"
     },
     "layout": {
       "tile": "Paan (kompaktne)",
       "detail": "Detailne (rikkalik)",
-      "glance": "Pilguheit (mitu seadet)",
-      "maintenance": "Hooldus"
+      "glance": "Pilguheit (mitu seadet)"
     },
     "btn": {
       "pause": "Peata",
@@ -34,7 +42,13 @@
       "open_panel": "Ava WashData"
     },
     "editor": {
-      "maintenance_show": "Näidatavad ülesanded",
+      "show_power": "Näita praegust võimsust",
+      "show_elapsed": "Näita kulunud aega",
+      "show_finish_time": "Näita lõpuaega",
+      "show_last_cycle": "Näita viimast tsüklit, kui seade on jõude",
+      "show_usage": "Näita tsüklite arvu ja kui sageli seade töötab",
+      "maintenance": "Hooldusülesanded",
+      "maintenance_position": "Hoolduse asukoht",
       "maintenance_mark_done": "Näita nuppu \"Märgi tehtuks\"",
       "layout": "Paigutus",
       "entity": "Seadme olem",

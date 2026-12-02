@@ -2155,6 +2155,13 @@
     }
   },
   "card": {
+    "elapsed": "Écoulé : {time}",
+    "finish_at": "Fin à {time}",
+    "last_cycle": "Dernier cycle : {program}",
+    "last_cycle_plain": "Dernier cycle",
+    "cycles_total": "Cycles : {count}",
+    "per_week": "Environ {per_week} cycles par semaine",
+    "ended": "Terminé {when}",
     "min": "min",
     "entity_not_found": "Entité introuvable",
     "running_long": "Dépassement",
@@ -2164,20 +2171,21 @@
     "show_time_remaining": "Afficher le temps restant",
     "show_percentage": "Afficher le pourcentage",
     "maintenance": {
+      "off": "Désactivé",
       "show_due": "Tâches à effectuer uniquement",
       "show_all": "Toutes les tâches avec leur progression",
-      "none_due": "Aucun entretien à effectuer.",
       "no_reminders": "Aucun rappel configuré.",
       "not_found": "Aucun rappel d'entretien trouvé pour cet appareil.",
       "setup": "Configurez-les dans WashData",
       "mark_done": "Marquer comme fait",
-      "confirm": "Touchez à nouveau pour confirmer"
+      "confirm": "Touchez à nouveau pour confirmer",
+      "position_top": "En haut",
+      "position_bottom": "En bas"
     },
     "layout": {
       "tile": "Tuile (compact)",
       "detail": "Détail (complet)",
-      "glance": "Aperçu (plusieurs appareils)",
-      "maintenance": "Entretien"
+      "glance": "Aperçu (plusieurs appareils)"
     },
     "btn": {
       "pause": "Pause",
@@ -2189,7 +2197,13 @@
       "open_panel": "Ouvrir WashData"
     },
     "editor": {
-      "maintenance_show": "Tâches à afficher",
+      "show_power": "Afficher la puissance actuelle",
+      "show_elapsed": "Afficher le temps écoulé",
+      "show_finish_time": "Afficher l'heure de fin",
+      "show_last_cycle": "Afficher le dernier cycle à l'état inactif",
+      "show_usage": "Afficher le nombre de cycles et la fréquence d'utilisation",
+      "maintenance": "Tâches d'entretien",
+      "maintenance_position": "Position de l'entretien",
       "maintenance_mark_done": "Afficher le bouton Marquer comme fait",
       "layout": "Disposition",
       "entity": "Entité de l'appareil",

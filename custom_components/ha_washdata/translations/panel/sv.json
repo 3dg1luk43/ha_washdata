@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Pågått {time}",
+    "finish_at": "Klar kl. {time}",
+    "last_cycle": "Senaste cykel: {program}",
+    "last_cycle_plain": "Senaste cykel",
+    "cycles_total": "Cykler: {count}",
+    "per_week": "Cirka {per_week} cykler i veckan",
+    "ended": "Avslutad {when}",
     "min": "min",
     "entity_not_found": "Entitet hittades inte",
     "running_long": "Kör längre",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Visa återstående tid",
     "show_percentage": "Visa procent",
     "maintenance": {
+      "off": "Av",
       "show_due": "Endast uppgifter att göra",
       "show_all": "Alla uppgifter med förlopp",
-      "none_due": "Inget underhåll att göra.",
       "no_reminders": "Inga påminnelser inställda.",
       "not_found": "Inga underhållspåminnelser hittades för den här apparaten.",
       "setup": "Konfigurera dem i WashData",
       "mark_done": "Markera som klar",
-      "confirm": "Tryck igen för att bekräfta"
+      "confirm": "Tryck igen för att bekräfta",
+      "position_top": "Överst",
+      "position_bottom": "Nederst"
     },
     "layout": {
       "tile": "Bricka (kompakt)",
       "detail": "Detalj (utförlig)",
-      "glance": "Överblick (flera enheter)",
-      "maintenance": "Underhåll"
+      "glance": "Överblick (flera enheter)"
     },
     "btn": {
       "pause": "Pausa",
@@ -34,7 +42,13 @@
       "open_panel": "Öppna WashData"
     },
     "editor": {
-      "maintenance_show": "Uppgifter att visa",
+      "show_power": "Visa aktuell effekt",
+      "show_elapsed": "Visa förfluten tid",
+      "show_finish_time": "Visa sluttid",
+      "show_last_cycle": "Visa senaste cykel när inaktiv",
+      "show_usage": "Visa antal cykler och hur ofta den körs",
+      "maintenance": "Underhållsuppgifter",
+      "maintenance_position": "Placering av underhållsuppgifter",
       "maintenance_mark_done": "Visa knappen \"Markera som klar\"",
       "layout": "Layout",
       "entity": "Apparatentitet",

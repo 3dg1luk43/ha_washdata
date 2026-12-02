@@ -1,5 +1,12 @@
 {
     "card": {
+        "elapsed": "経過 {time}",
+        "finish_at": "終了予定 {time}",
+        "last_cycle": "前回のサイクル: {program}",
+        "last_cycle_plain": "前回のサイクル",
+        "cycles_total": "サイクル数: {count}",
+        "per_week": "週に約 {per_week} サイクル",
+        "ended": "{when}に終了",
         "min": "分",
         "entity_not_found": "エンティティが見つかりません",
         "running_long": "超過中",
@@ -9,20 +16,21 @@
         "show_time_remaining": "残り時間を表示",
         "show_percentage": "パーセンテージを表示",
         "maintenance": {
+            "off": "オフ",
             "show_due": "要対応のタスクのみ",
             "show_all": "すべてのタスクと進捗",
-            "none_due": "要対応のメンテナンスはありません。",
             "no_reminders": "リマインダーが設定されていません。",
             "not_found": "この家電のメンテナンスリマインダーが見つかりません。",
             "setup": "WashData で設定する",
             "mark_done": "完了を記録",
-            "confirm": "もう一度タップして確認"
+            "confirm": "もう一度タップして確認",
+            "position_top": "上",
+            "position_bottom": "下"
         },
         "layout": {
             "tile": "タイル（コンパクト）",
             "detail": "詳細（リッチ）",
-            "glance": "一覧（複数デバイス）",
-            "maintenance": "メンテナンス"
+            "glance": "一覧（複数デバイス）"
         },
         "btn": {
             "pause": "一時停止",
@@ -34,7 +42,13 @@
             "open_panel": "WashData を開く"
         },
         "editor": {
-            "maintenance_show": "表示するタスク",
+            "show_power": "現在の電力を表示",
+            "show_elapsed": "経過時間を表示",
+            "show_finish_time": "終了時刻を表示",
+            "show_last_cycle": "アイドル時に前回のサイクルを表示",
+            "show_usage": "サイクル数と稼働頻度を表示",
+            "maintenance": "メンテナンスタスク",
+            "maintenance_position": "メンテナンスの位置",
             "maintenance_mark_done": "「完了を記録」ボタンを表示",
             "layout": "レイアウト",
             "entity": "家電エンティティ",

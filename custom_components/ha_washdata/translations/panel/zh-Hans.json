@@ -1,5 +1,12 @@
 {
     "card": {
+        "elapsed": "已运行 {time}",
+        "finish_at": "预计 {time} 完成",
+        "last_cycle": "上次周期：{program}",
+        "last_cycle_plain": "上次周期",
+        "cycles_total": "周期数：{count}",
+        "per_week": "每周约 {per_week} 个周期",
+        "ended": "{when} 结束",
         "min": "分钟",
         "entity_not_found": "未找到实体",
         "running_long": "运行超时",
@@ -9,20 +16,21 @@
         "show_time_remaining": "显示剩余时间",
         "show_percentage": "显示百分比",
         "maintenance": {
+            "off": "关闭",
             "show_due": "仅到期任务",
             "show_all": "所有任务及进度",
-            "none_due": "没有到期的维护。",
             "no_reminders": "未设置提醒。",
             "not_found": "未找到此设备的维护提醒。",
             "setup": "在 WashData 中设置",
             "mark_done": "记录完成",
-            "confirm": "再次点按以确认"
+            "confirm": "再次点按以确认",
+            "position_top": "顶部",
+            "position_bottom": "底部"
         },
         "layout": {
             "tile": "磁贴（紧凑）",
             "detail": "详情（丰富）",
-            "glance": "概览（多个设备）",
-            "maintenance": "维护"
+            "glance": "概览（多个设备）"
         },
         "btn": {
             "pause": "暂停",
@@ -34,7 +42,13 @@
             "open_panel": "打开 WashData"
         },
         "editor": {
-            "maintenance_show": "显示的任务",
+            "show_power": "显示当前功率",
+            "show_elapsed": "显示已运行时间",
+            "show_finish_time": "显示完成时间",
+            "show_last_cycle": "空闲时显示上次周期",
+            "show_usage": "显示周期数和运行频率",
+            "maintenance": "维护任务",
+            "maintenance_position": "维护位置",
             "maintenance_mark_done": "显示“记录完成”按钮",
             "layout": "布局",
             "entity": "电器实体",

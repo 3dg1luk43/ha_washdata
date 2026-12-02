@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Proteklo {time}",
+    "finish_at": "Gotovo u {time}",
+    "last_cycle": "Zadnji ciklus: {program}",
+    "last_cycle_plain": "Zadnji ciklus",
+    "cycles_total": "Ciklusi: {count}",
+    "per_week": "Oko {per_week} ciklusa tjedno",
+    "ended": "Završeno {when}",
     "min": "min",
     "entity_not_found": "Entitet nije pronađen",
     "running_long": "Traje predugo",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Prikaži preostalo vrijeme",
     "show_percentage": "Prikaži postotak",
     "maintenance": {
+      "off": "Isključeno",
       "show_due": "Samo zadaci na redu",
       "show_all": "Svi zadaci s napretkom",
-      "none_due": "Nijedno održavanje nije na redu.",
       "no_reminders": "Nema postavljenih podsjetnika.",
       "not_found": "Za ovaj uređaj nisu pronađeni podsjetnici za održavanje.",
       "setup": "Postavite ih u WashData",
       "mark_done": "Označi kao obavljeno",
-      "confirm": "Dodirnite ponovno za potvrdu"
+      "confirm": "Dodirnite ponovno za potvrdu",
+      "position_top": "Gore",
+      "position_bottom": "Dolje"
     },
     "layout": {
       "tile": "Pločica (kompaktno)",
       "detail": "Detaljno (bogato)",
-      "glance": "Pregled (više uređaja)",
-      "maintenance": "Održavanje"
+      "glance": "Pregled (više uređaja)"
     },
     "btn": {
       "pause": "Pauziraj",
@@ -34,7 +42,13 @@
       "open_panel": "Otvori WashData"
     },
     "editor": {
-      "maintenance_show": "Prikazani zadaci",
+      "show_power": "Prikaži trenutnu snagu",
+      "show_elapsed": "Prikaži proteklo vrijeme",
+      "show_finish_time": "Prikaži vrijeme završetka",
+      "show_last_cycle": "Prikaži zadnji ciklus u mirovanju",
+      "show_usage": "Prikaži broj ciklusa i koliko često uređaj radi",
+      "maintenance": "Zadaci održavanja",
+      "maintenance_position": "Položaj zadataka održavanja",
       "maintenance_mark_done": "Prikaži gumb „Označi kao obavljeno”",
       "layout": "Izgled",
       "entity": "Entitet uređaja",

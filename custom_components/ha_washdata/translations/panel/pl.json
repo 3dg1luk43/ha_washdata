@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Upłynęło {time}",
+    "finish_at": "Gotowe o {time}",
+    "last_cycle": "Ostatni cykl: {program}",
+    "last_cycle_plain": "Ostatni cykl",
+    "cycles_total": "Cykle: {count}",
+    "per_week": "Cykle w tygodniu: ok. {per_week}",
+    "ended": "Zakończono {when}",
     "min": "min",
     "entity_not_found": "Nie znaleziono encji",
     "running_long": "Działa długo",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Pokaż pozostały czas",
     "show_percentage": "Pokaż procenty",
     "maintenance": {
+      "off": "Wyłączone",
       "show_due": "Tylko wymagane zadania",
       "show_all": "Wszystkie zadania z postępem",
-      "none_due": "Brak wymaganej konserwacji.",
       "no_reminders": "Nie ustawiono przypomnień.",
       "not_found": "Nie znaleziono przypomnień o konserwacji dla tego urządzenia.",
       "setup": "Ustaw je w WashData",
       "mark_done": "Oznacz jako wykonane",
-      "confirm": "Dotknij ponownie, aby potwierdzić"
+      "confirm": "Dotknij ponownie, aby potwierdzić",
+      "position_top": "Na górze",
+      "position_bottom": "Na dole"
     },
     "layout": {
       "tile": "Kafelek (kompaktowy)",
       "detail": "Szczegóły (rozbudowany)",
-      "glance": "Podgląd (wiele urządzeń)",
-      "maintenance": "Konserwacja"
+      "glance": "Podgląd (wiele urządzeń)"
     },
     "btn": {
       "pause": "Wstrzymaj",
@@ -34,7 +42,13 @@
       "open_panel": "Otwórz WashData"
     },
     "editor": {
-      "maintenance_show": "Wyświetlane zadania",
+      "show_power": "Pokaż bieżącą moc",
+      "show_elapsed": "Pokaż czas, który upłynął",
+      "show_finish_time": "Pokaż godzinę zakończenia",
+      "show_last_cycle": "Pokaż ostatni cykl w stanie bezczynności",
+      "show_usage": "Pokaż liczbę cykli i częstotliwość pracy",
+      "maintenance": "Zadania konserwacyjne",
+      "maintenance_position": "Położenie zadań konserwacyjnych",
       "maintenance_mark_done": "Pokaż przycisk „Oznacz jako wykonane”",
       "layout": "Układ",
       "entity": "Encja urządzenia",

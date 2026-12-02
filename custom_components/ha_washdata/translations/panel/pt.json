@@ -2155,6 +2155,13 @@
     }
   },
   "card": {
+    "elapsed": "Decorrido: {time}",
+    "finish_at": "Termina às {time}",
+    "last_cycle": "Último ciclo: {program}",
+    "last_cycle_plain": "Último ciclo",
+    "cycles_total": "Ciclos: {count}",
+    "per_week": "Cerca de {per_week} ciclos por semana",
+    "ended": "Terminado {when}",
     "min": "min",
     "entity_not_found": "Entidade não encontrada",
     "running_long": "Em atraso",
@@ -2164,20 +2171,21 @@
     "show_time_remaining": "Mostrar tempo restante",
     "show_percentage": "Mostrar percentagem",
     "maintenance": {
+      "off": "Desligado",
       "show_due": "Apenas tarefas pendentes",
       "show_all": "Todas as tarefas com progresso",
-      "none_due": "Nenhuma manutenção pendente.",
       "no_reminders": "Nenhum lembrete definido.",
       "not_found": "Não foram encontrados lembretes de manutenção para este eletrodoméstico.",
       "setup": "Configure-os no WashData",
       "mark_done": "Registar como feito",
-      "confirm": "Toque novamente para confirmar"
+      "confirm": "Toque novamente para confirmar",
+      "position_top": "Em cima",
+      "position_bottom": "Em baixo"
     },
     "layout": {
       "tile": "Mosaico (compacto)",
       "detail": "Detalhe (completo)",
-      "glance": "Vista rápida (vários dispositivos)",
-      "maintenance": "Manutenção"
+      "glance": "Vista rápida (vários dispositivos)"
     },
     "btn": {
       "pause": "Pausar",
@@ -2189,7 +2197,13 @@
       "open_panel": "Abrir WashData"
     },
     "editor": {
-      "maintenance_show": "Tarefas a mostrar",
+      "show_power": "Mostrar potência atual",
+      "show_elapsed": "Mostrar tempo decorrido",
+      "show_finish_time": "Mostrar hora de fim",
+      "show_last_cycle": "Mostrar o último ciclo quando inativo",
+      "show_usage": "Mostrar número de ciclos e frequência de utilização",
+      "maintenance": "Tarefas de manutenção",
+      "maintenance_position": "Posição da manutenção",
       "maintenance_mark_done": "Mostrar o botão Registar como feito",
       "layout": "Disposição",
       "entity": "Entidade do eletrodoméstico",

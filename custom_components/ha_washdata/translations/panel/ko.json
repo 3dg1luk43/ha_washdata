@@ -1,5 +1,12 @@
 {
     "card": {
+        "elapsed": "경과 {time}",
+        "finish_at": "{time} 완료 예정",
+        "last_cycle": "마지막 주기: {program}",
+        "last_cycle_plain": "마지막 주기",
+        "cycles_total": "주기 수: {count}",
+        "per_week": "주기 주당 약 {per_week}회",
+        "ended": "{when} 종료",
         "min": "분",
         "entity_not_found": "엔티티를 찾을 수 없음",
         "running_long": "지연 중",
@@ -9,20 +16,21 @@
         "show_time_remaining": "남은 시간 표시",
         "show_percentage": "백분율 표시",
         "maintenance": {
+            "off": "끄기",
             "show_due": "예정된 작업만",
             "show_all": "모든 작업 (진행률 포함)",
-            "none_due": "예정된 유지보수가 없습니다.",
             "no_reminders": "설정된 알림이 없습니다.",
             "not_found": "이 가전에 대한 유지보수 알림을 찾을 수 없습니다.",
             "setup": "WashData에서 설정하기",
             "mark_done": "완료 기록",
-            "confirm": "확인하려면 다시 탭하세요"
+            "confirm": "확인하려면 다시 탭하세요",
+            "position_top": "위",
+            "position_bottom": "아래"
         },
         "layout": {
             "tile": "타일 (간단히)",
             "detail": "상세 (풍부하게)",
-            "glance": "한눈에 보기 (여러 기기)",
-            "maintenance": "유지보수"
+            "glance": "한눈에 보기 (여러 기기)"
         },
         "btn": {
             "pause": "일시정지",
@@ -34,7 +42,13 @@
             "open_panel": "WashData 열기"
         },
         "editor": {
-            "maintenance_show": "표시할 작업",
+            "show_power": "현재 전력 표시",
+            "show_elapsed": "경과 시간 표시",
+            "show_finish_time": "완료 시각 표시",
+            "show_last_cycle": "대기 중일 때 마지막 주기 표시",
+            "show_usage": "주기 수 및 작동 빈도 표시",
+            "maintenance": "유지보수 작업",
+            "maintenance_position": "유지보수 위치",
             "maintenance_mark_done": "\"완료 기록\" 버튼 표시",
             "layout": "레이아웃",
             "entity": "기기 엔티티",

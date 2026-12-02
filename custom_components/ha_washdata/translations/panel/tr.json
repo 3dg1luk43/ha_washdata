@@ -1,5 +1,12 @@
 {
     "card": {
+        "elapsed": "Geçen {time}",
+        "finish_at": "Bitiş {time}",
+        "last_cycle": "Son döngü: {program}",
+        "last_cycle_plain": "Son döngü",
+        "cycles_total": "Döngü: {count}",
+        "per_week": "Haftada yaklaşık {per_week} döngü",
+        "ended": "{when} bitti",
         "min": "dk",
         "entity_not_found": "Varlık bulunamadı",
         "running_long": "Uzun sürüyor",
@@ -9,20 +16,21 @@
         "show_time_remaining": "Kalan süreyi göster",
         "show_percentage": "Yüzdeyi göster",
         "maintenance": {
+            "off": "Kapalı",
             "show_due": "Yalnızca zamanı gelen görevler",
             "show_all": "İlerlemesiyle birlikte tüm görevler",
-            "none_due": "Zamanı gelen bakım yok.",
             "no_reminders": "Hatırlatıcı ayarlanmadı.",
             "not_found": "Bu cihaz için bakım hatırlatıcısı bulunamadı.",
             "setup": "WashData'da ayarlayın",
             "mark_done": "Yapıldı olarak kaydet",
-            "confirm": "Onaylamak için tekrar dokunun"
+            "confirm": "Onaylamak için tekrar dokunun",
+            "position_top": "Üst",
+            "position_bottom": "Alt"
         },
         "layout": {
             "tile": "Döşeme (kompakt)",
             "detail": "Ayrıntı (zengin)",
-            "glance": "Bakış (birden çok cihaz)",
-            "maintenance": "Bakım"
+            "glance": "Bakış (birden çok cihaz)"
         },
         "btn": {
             "pause": "Duraklat",
@@ -34,7 +42,13 @@
             "open_panel": "WashData'yı aç"
         },
         "editor": {
-            "maintenance_show": "Gösterilecek görevler",
+            "show_power": "Anlık gücü göster",
+            "show_elapsed": "Geçen süreyi göster",
+            "show_finish_time": "Bitiş saatini göster",
+            "show_last_cycle": "Boştayken son döngüyü göster",
+            "show_usage": "Döngü sayısını ve ne sıklıkla çalıştığını göster",
+            "maintenance": "Bakım görevleri",
+            "maintenance_position": "Bakım konumu",
             "maintenance_mark_done": "\"Yapıldı olarak kaydet\" düğmesini göster",
             "layout": "Düzen",
             "entity": "Cihaz varlığı",

@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Uplynulo {time}",
+    "finish_at": "Hotovo o {time}",
+    "last_cycle": "Posledný cyklus: {program}",
+    "last_cycle_plain": "Posledný cyklus",
+    "cycles_total": "Cykly: {count}",
+    "per_week": "Cyklov týždenne: približne {per_week}",
+    "ended": "Dokončené {when}",
     "min": "min",
     "entity_not_found": "Entita sa nenašla",
     "running_long": "Beží dlho",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Zobraziť zostávajúci čas",
     "show_percentage": "Zobraziť percentá",
     "maintenance": {
+      "off": "Vypnuté",
       "show_due": "Len úlohy na rade",
       "show_all": "Všetky úlohy s postupom",
-      "none_due": "Žiadna údržba nie je na rade.",
       "no_reminders": "Nie sú nastavené žiadne pripomienky.",
       "not_found": "Pre tento spotrebič sa nenašli žiadne pripomienky údržby.",
       "setup": "Nastavte ich vo WashData",
       "mark_done": "Označiť ako hotové",
-      "confirm": "Ťuknite znova na potvrdenie"
+      "confirm": "Ťuknite znova na potvrdenie",
+      "position_top": "Hore",
+      "position_bottom": "Dole"
     },
     "layout": {
       "tile": "Dlaždica (kompaktná)",
       "detail": "Detail (podrobný)",
-      "glance": "Prehľad (viac zariadení)",
-      "maintenance": "Údržba"
+      "glance": "Prehľad (viac zariadení)"
     },
     "btn": {
       "pause": "Pozastaviť",
@@ -34,7 +42,13 @@
       "open_panel": "Otvoriť WashData"
     },
     "editor": {
-      "maintenance_show": "Zobrazené úlohy",
+      "show_power": "Zobraziť aktuálny výkon",
+      "show_elapsed": "Zobraziť uplynulý čas",
+      "show_finish_time": "Zobraziť čas dokončenia",
+      "show_last_cycle": "Zobraziť posledný cyklus pri nečinnosti",
+      "show_usage": "Zobraziť počet cyklov a ako často spotrebič beží",
+      "maintenance": "Úlohy údržby",
+      "maintenance_position": "Umiestnenie úloh údržby",
       "maintenance_mark_done": "Zobraziť tlačidlo „Označiť ako hotové“",
       "layout": "Rozloženie",
       "entity": "Entita spotrebiča",

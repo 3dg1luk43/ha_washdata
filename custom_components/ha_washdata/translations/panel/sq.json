@@ -1,5 +1,12 @@
 {
     "card": {
+        "elapsed": "Kaluar {time}",
+        "finish_at": "Përfundon në {time}",
+        "last_cycle": "Cikli i fundit: {program}",
+        "last_cycle_plain": "Cikli i fundit",
+        "cycles_total": "Cikle: {count}",
+        "per_week": "Rreth {per_week} cikle në javë",
+        "ended": "Përfundoi {when}",
         "min": "min",
         "entity_not_found": "Entiteti nuk u gjet",
         "running_long": "Po zgjat",
@@ -9,20 +16,21 @@
         "show_time_remaining": "Shfaq kohën e mbetur",
         "show_percentage": "Shfaq përqindjen",
         "maintenance": {
+            "off": "Joaktiv",
             "show_due": "Vetëm detyrat e nevojshme",
             "show_all": "Të gjitha detyrat me përparimin",
-            "none_due": "Nuk ka mirëmbajtje të nevojshme.",
             "no_reminders": "Nuk është caktuar asnjë kujtesë.",
             "not_found": "Nuk u gjet asnjë kujtesë mirëmbajtjeje për këtë pajisje.",
             "setup": "Caktojini në WashData",
             "mark_done": "Shëno si të kryer",
-            "confirm": "Prekni sërish për të konfirmuar"
+            "confirm": "Prekni sërish për të konfirmuar",
+            "position_top": "Lart",
+            "position_bottom": "Poshtë"
         },
         "layout": {
             "tile": "Pllakëz (kompakte)",
             "detail": "Detaje (i pasur)",
-            "glance": "Vështrim (pajisje të shumta)",
-            "maintenance": "Mirëmbajtja"
+            "glance": "Vështrim (pajisje të shumta)"
         },
         "btn": {
             "pause": "Pauzë",
@@ -34,7 +42,13 @@
             "open_panel": "Hap WashData"
         },
         "editor": {
-            "maintenance_show": "Detyrat që shfaqen",
+            "show_power": "Shfaq fuqinë aktuale",
+            "show_elapsed": "Shfaq kohën e kaluar",
+            "show_finish_time": "Shfaq orën e përfundimit",
+            "show_last_cycle": "Shfaq ciklin e fundit kur pajisja është joaktive",
+            "show_usage": "Shfaq numrin e cikleve dhe sa shpesh punon",
+            "maintenance": "Detyrat e mirëmbajtjes",
+            "maintenance_position": "Pozicioni i mirëmbajtjes",
             "maintenance_mark_done": "Shfaq butonin \"Shëno si të kryer\"",
             "layout": "Paraqitja",
             "entity": "Entiteti i pajisjes",

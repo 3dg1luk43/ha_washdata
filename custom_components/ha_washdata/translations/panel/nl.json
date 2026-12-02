@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Verstreken {time}",
+    "finish_at": "Klaar om {time}",
+    "last_cycle": "Laatste cyclus: {program}",
+    "last_cycle_plain": "Laatste cyclus",
+    "cycles_total": "Cycli: {count}",
+    "per_week": "Ongeveer {per_week} cycli per week",
+    "ended": "Beëindigd {when}",
     "min": "min",
     "entity_not_found": "Entiteit niet gevonden",
     "running_long": "Loopt langer",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Resterende tijd tonen",
     "show_percentage": "Percentage tonen",
     "maintenance": {
+      "off": "Uit",
       "show_due": "Alleen openstaande taken",
       "show_all": "Alle taken met voortgang",
-      "none_due": "Geen onderhoud nodig.",
       "no_reminders": "Geen herinneringen ingesteld.",
       "not_found": "Geen onderhoudsherinneringen gevonden voor dit apparaat.",
       "setup": "Instellen in WashData",
       "mark_done": "Als gedaan markeren",
-      "confirm": "Tik nogmaals om te bevestigen"
+      "confirm": "Tik nogmaals om te bevestigen",
+      "position_top": "Boven",
+      "position_bottom": "Onder"
     },
     "layout": {
       "tile": "Tegel (compact)",
       "detail": "Detail (uitgebreid)",
-      "glance": "Overzicht (meerdere apparaten)",
-      "maintenance": "Onderhoud"
+      "glance": "Overzicht (meerdere apparaten)"
     },
     "btn": {
       "pause": "Pauzeren",
@@ -34,7 +42,13 @@
       "open_panel": "WashData openen"
     },
     "editor": {
-      "maintenance_show": "Te tonen taken",
+      "show_power": "Huidig vermogen tonen",
+      "show_elapsed": "Verstreken tijd tonen",
+      "show_finish_time": "Eindtijd tonen",
+      "show_last_cycle": "Laatste cyclus tonen wanneer inactief",
+      "show_usage": "Aantal cycli en gebruiksfrequentie tonen",
+      "maintenance": "Onderhoudstaken",
+      "maintenance_position": "Positie van onderhoudstaken",
       "maintenance_mark_done": "Knop \"Als gedaan markeren\" tonen",
       "layout": "Lay-out",
       "entity": "Apparaatentiteit",

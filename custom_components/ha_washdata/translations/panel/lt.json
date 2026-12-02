@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Praėjo {time}",
+    "finish_at": "Baigsis {time}",
+    "last_cycle": "Paskutinis ciklas: {program}",
+    "last_cycle_plain": "Paskutinis ciklas",
+    "cycles_total": "Ciklų: {count}",
+    "per_week": "Ciklų per savaitę: apie {per_week}",
+    "ended": "Baigėsi {when}",
     "min": "min",
     "entity_not_found": "Objektas nerastas",
     "running_long": "Veikia ilgai",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Rodyti likusį laiką",
     "show_percentage": "Rodyti procentus",
     "maintenance": {
+      "off": "Išjungta",
       "show_due": "Tik reikalingos užduotys",
       "show_all": "Visos užduotys su eiga",
-      "none_due": "Priežiūros atlikti nereikia.",
       "no_reminders": "Priminimų nenustatyta.",
       "not_found": "Šiam prietaisui nerasta priežiūros priminimų.",
       "setup": "Nustatykite juos WashData skydelyje",
       "mark_done": "Pažymėti kaip atliktą",
-      "confirm": "Bakstelėkite dar kartą, kad patvirtintumėte"
+      "confirm": "Bakstelėkite dar kartą, kad patvirtintumėte",
+      "position_top": "Viršuje",
+      "position_bottom": "Apačioje"
     },
     "layout": {
       "tile": "Plytelė (kompaktiška)",
       "detail": "Detali (išsami)",
-      "glance": "Apžvalga (keli įrenginiai)",
-      "maintenance": "Priežiūra"
+      "glance": "Apžvalga (keli įrenginiai)"
     },
     "btn": {
       "pause": "Pristabdyti",
@@ -34,7 +42,13 @@
       "open_panel": "Atidaryti WashData"
     },
     "editor": {
-      "maintenance_show": "Rodomos užduotys",
+      "show_power": "Rodyti dabartinę galią",
+      "show_elapsed": "Rodyti praėjusį laiką",
+      "show_finish_time": "Rodyti pabaigos laiką",
+      "show_last_cycle": "Rodyti paskutinį ciklą, kai prietaisas neveikia",
+      "show_usage": "Rodyti ciklų skaičių ir veikimo dažnumą",
+      "maintenance": "Priežiūros užduotys",
+      "maintenance_position": "Priežiūros vieta",
       "maintenance_mark_done": "Rodyti mygtuką „Pažymėti kaip atliktą“",
       "layout": "Išdėstymas",
       "entity": "Prietaiso objektas",

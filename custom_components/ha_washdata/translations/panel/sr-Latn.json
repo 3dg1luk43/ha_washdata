@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Proteklo {time}",
+    "finish_at": "Gotovo u {time}",
+    "last_cycle": "Poslednji ciklus: {program}",
+    "last_cycle_plain": "Poslednji ciklus",
+    "cycles_total": "Ciklusi: {count}",
+    "per_week": "Oko {per_week} ciklusa nedeljno",
+    "ended": "Završeno {when}",
     "min": "min",
     "entity_not_found": "Entitet nije pronađen",
     "running_long": "Traje predugo",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Prikaži preostalo vreme",
     "show_percentage": "Prikaži procenat",
     "maintenance": {
+      "off": "Isključeno",
       "show_due": "Samo dospeli zadaci",
       "show_all": "Svi zadaci sa napretkom",
-      "none_due": "Nema dospelog održavanja.",
       "no_reminders": "Nema postavljenih podsetnika.",
       "not_found": "Za ovaj uređaj nisu pronađeni podsetnici za održavanje.",
       "setup": "Podesite ih u WashData",
       "mark_done": "Označi kao obavljeno",
-      "confirm": "Dodirnite ponovo za potvrdu"
+      "confirm": "Dodirnite ponovo za potvrdu",
+      "position_top": "Gore",
+      "position_bottom": "Dole"
     },
     "layout": {
       "tile": "Pločica (kompaktno)",
       "detail": "Detaljno (bogato)",
-      "glance": "Pregled (više uređaja)",
-      "maintenance": "Održavanje"
+      "glance": "Pregled (više uređaja)"
     },
     "btn": {
       "pause": "Pauziraj",
@@ -34,7 +42,13 @@
       "open_panel": "Otvori WashData"
     },
     "editor": {
-      "maintenance_show": "Prikazani zadaci",
+      "show_power": "Prikaži trenutnu snagu",
+      "show_elapsed": "Prikaži proteklo vreme",
+      "show_finish_time": "Prikaži vreme završetka",
+      "show_last_cycle": "Prikaži poslednji ciklus u mirovanju",
+      "show_usage": "Prikaži broj ciklusa i koliko često uređaj radi",
+      "maintenance": "Zadaci održavanja",
+      "maintenance_position": "Položaj zadataka održavanja",
       "maintenance_mark_done": "Prikaži dugme „Označi kao obavljeno“",
       "layout": "Izgled",
       "entity": "Entitet uređaja",

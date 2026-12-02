@@ -1,5 +1,12 @@
 {
   "card": {
+    "elapsed": "Kulunut {time}",
+    "finish_at": "Valmis klo {time}",
+    "last_cycle": "Viimeisin jakso: {program}",
+    "last_cycle_plain": "Viimeisin jakso",
+    "cycles_total": "Jaksoja: {count}",
+    "per_week": "Noin {per_week} jaksoa viikossa",
+    "ended": "Päättyi {when}",
     "min": "min",
     "entity_not_found": "Entiteettiä ei löytynyt",
     "running_long": "Käy pitkään",
@@ -9,20 +16,21 @@
     "show_time_remaining": "Näytä jäljellä oleva aika",
     "show_percentage": "Näytä prosentti",
     "maintenance": {
+      "off": "Pois",
       "show_due": "Vain ajankohtaiset tehtävät",
       "show_all": "Kaikki tehtävät edistymisineen",
-      "none_due": "Ei ajankohtaisia huoltoja.",
       "no_reminders": "Muistutuksia ei ole asetettu.",
       "not_found": "Tälle laitteelle ei löytynyt huoltomuistutuksia.",
       "setup": "Määritä ne WashDatassa",
       "mark_done": "Kirjaa tehdyksi",
-      "confirm": "Vahvista napauttamalla uudelleen"
+      "confirm": "Vahvista napauttamalla uudelleen",
+      "position_top": "Ylhäällä",
+      "position_bottom": "Alhaalla"
     },
     "layout": {
       "tile": "Ruutu (kompakti)",
       "detail": "Yksityiskohtainen (rikas)",
-      "glance": "Silmäys (useita laitteita)",
-      "maintenance": "Huolto"
+      "glance": "Silmäys (useita laitteita)"
     },
     "btn": {
       "pause": "Keskeytä",
@@ -34,7 +42,13 @@
       "open_panel": "Avaa WashData"
     },
     "editor": {
-      "maintenance_show": "Näytettävät tehtävät",
+      "show_power": "Näytä nykyinen teho",
+      "show_elapsed": "Näytä kulunut aika",
+      "show_finish_time": "Näytä valmistumisaika",
+      "show_last_cycle": "Näytä viimeisin jakso laitteen ollessa vapaana",
+      "show_usage": "Näytä jaksojen määrä ja kuinka usein laite käy",
+      "maintenance": "Huoltotehtävät",
+      "maintenance_position": "Huollon sijainti",
       "maintenance_mark_done": "Näytä \"Kirjaa tehdyksi\" -painike",
       "layout": "Asettelu",
       "entity": "Laitteen entiteetti",

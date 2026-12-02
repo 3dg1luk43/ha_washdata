@@ -2155,6 +2155,13 @@
     }
   },
   "card": {
+    "elapsed": "Transcurrido: {time}",
+    "finish_at": "Termina a las {time}",
+    "last_cycle": "Último ciclo: {program}",
+    "last_cycle_plain": "Último ciclo",
+    "cycles_total": "Ciclos: {count}",
+    "per_week": "Unos {per_week} ciclos por semana",
+    "ended": "Terminado {when}",
     "min": "min",
     "entity_not_found": "Entidad no encontrada",
     "running_long": "Con retraso",
@@ -2164,20 +2171,21 @@
     "show_time_remaining": "Mostrar tiempo restante",
     "show_percentage": "Mostrar porcentaje",
     "maintenance": {
+      "off": "Desactivado",
       "show_due": "Solo tareas pendientes",
       "show_all": "Todas las tareas con su progreso",
-      "none_due": "No hay mantenimiento pendiente.",
       "no_reminders": "No hay recordatorios configurados.",
       "not_found": "No se encontraron recordatorios de mantenimiento para este electrodoméstico.",
       "setup": "Configúrelos en WashData",
       "mark_done": "Registrar como hecho",
-      "confirm": "Toque de nuevo para confirmar"
+      "confirm": "Toque de nuevo para confirmar",
+      "position_top": "Arriba",
+      "position_bottom": "Abajo"
     },
     "layout": {
       "tile": "Mosaico (compacto)",
       "detail": "Detalle (completo)",
-      "glance": "Vistazo (varios dispositivos)",
-      "maintenance": "Mantenimiento"
+      "glance": "Vistazo (varios dispositivos)"
     },
     "btn": {
       "pause": "Pausa",
@@ -2189,7 +2197,13 @@
       "open_panel": "Abrir WashData"
     },
     "editor": {
-      "maintenance_show": "Tareas a mostrar",
+      "show_power": "Mostrar potencia actual",
+      "show_elapsed": "Mostrar tiempo transcurrido",
+      "show_finish_time": "Mostrar hora de finalización",
+      "show_last_cycle": "Mostrar último ciclo cuando está inactivo",
+      "show_usage": "Mostrar número de ciclos y frecuencia de uso",
+      "maintenance": "Tareas de mantenimiento",
+      "maintenance_position": "Posición del mantenimiento",
       "maintenance_mark_done": "Mostrar el botón Registrar como hecho",
       "layout": "Diseño",
       "entity": "Entidad del electrodoméstico",

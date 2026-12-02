@@ -2155,6 +2155,13 @@
     }
   },
   "card": {
+    "elapsed": "Timp scurs: {time}",
+    "finish_at": "Se termină la {time}",
+    "last_cycle": "Ultimul ciclu: {program}",
+    "last_cycle_plain": "Ultimul ciclu",
+    "cycles_total": "Cicluri: {count}",
+    "per_week": "Aproximativ {per_week} cicluri pe săptămână",
+    "ended": "Finalizat {when}",
     "min": "min",
     "entity_not_found": "Entitate negăsită",
     "running_long": "Întârziere",
@@ -2164,20 +2171,21 @@
     "show_time_remaining": "Afișează timpul rămas",
     "show_percentage": "Afișează procentajul",
     "maintenance": {
+      "off": "Oprit",
       "show_due": "Doar sarcinile scadente",
       "show_all": "Toate sarcinile, cu progresul lor",
-      "none_due": "Nicio întreținere scadentă.",
       "no_reminders": "Niciun memento setat.",
       "not_found": "Nu s-au găsit mementouri de întreținere pentru acest aparat.",
       "setup": "Configurați-le în WashData",
       "mark_done": "Marcați ca efectuat",
-      "confirm": "Atingeți din nou pentru a confirma"
+      "confirm": "Atingeți din nou pentru a confirma",
+      "position_top": "Sus",
+      "position_bottom": "Jos"
     },
     "layout": {
       "tile": "Dală (compact)",
       "detail": "Detaliat (complet)",
-      "glance": "Sumar (mai multe dispozitive)",
-      "maintenance": "Întreținere"
+      "glance": "Sumar (mai multe dispozitive)"
     },
     "btn": {
       "pause": "Pauză",
@@ -2189,7 +2197,13 @@
       "open_panel": "Deschide WashData"
     },
     "editor": {
-      "maintenance_show": "Sarcini de afișat",
+      "show_power": "Afișează puterea actuală",
+      "show_elapsed": "Afișează timpul scurs",
+      "show_finish_time": "Afișează ora de finalizare",
+      "show_last_cycle": "Afișează ultimul ciclu când este inactiv",
+      "show_usage": "Afișează numărul de cicluri și frecvența de utilizare",
+      "maintenance": "Sarcini de întreținere",
+      "maintenance_position": "Poziția întreținerii",
       "maintenance_mark_done": "Afișează butonul Marcați ca efectuat",
       "layout": "Aspect",
       "entity": "Entitatea aparatului",
