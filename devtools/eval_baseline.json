@@ -67,7 +67,7 @@
    ]
   ]
  },
- "code_sha": "5e964e95d3d4c86e",
+ "code_sha": "853802ed6cb163e0",
  "corpus_manifest": "8031528df60fb415",
  "cuts": [
   1.0,
@@ -91,7 +91,7 @@
  "mode": "fast",
  "numpy": "2.3.2",
  "override": null,
- "rev": "717e9aeb",
+ "rev": "7dec8d91",
  "twin_entries": {
   "me/washdata_export_01KDMTAA.json": {
    "kept": "me/washdata_export_01KX67PQ.json",

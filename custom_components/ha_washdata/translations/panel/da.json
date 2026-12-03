@@ -1456,12 +1456,11 @@
       "label": "Live fremdriftstjenester"
     },
     "notify_only_when_home": {
-      "doc": "Giv kun besked, når mindst én af personerne ovenfor er hjemme.",
       "label": "Underret kun når hjemme"
     },
     "notify_people": {
-      "doc": "person.*-entiteter, som \"Underret kun når hjemme\" tjekker.",
-      "label": "Personer (for kun når hjemme)"
+      "doc": "Notifikationer holdes tilbage, til mindst én af disse personer er hjemme. Lad være tomt for altid at give besked.",
+      "label": "Underret kun når en af disse personer er hjemme"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst i hver live-statusopdatering. Skabelonvariabler: {device}, {program}, {minutes} (minutter tilbage), {finish_time} (forventet sluttidspunkt, f.eks. 14:30). Med enhver anden variabel bruges standardteksten.",

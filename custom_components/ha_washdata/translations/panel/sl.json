@@ -1475,12 +1475,11 @@
       "label": "Storitve sprotnega napredka"
     },
     "notify_only_when_home": {
-      "doc": "Obveščajte samo, ko je vsaj ena od zgornjih oseb doma.",
       "label": "Obvesti samo ko doma"
     },
     "notify_people": {
-      "doc": "Entitete person.*, ki jih preverja »Obvesti samo ko doma«.",
-      "label": "Osebe (za Samo ko doma)"
+      "doc": "Obvestila počakajo, dokler ni doma vsaj ena od teh oseb. Pustite prazno, da so obvestila vedno poslana.",
+      "label": "Obvesti samo, ko je doma ena od teh oseb"
     },
     "notify_pre_complete_message": {
       "doc": "Besedilo vsake sprotne posodobitve napredka. Spremenljivke predloge: {device}, {program}, {minutes} (preostale minute), {finish_time} (ocenjeni konec, npr. 14:30). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo.",

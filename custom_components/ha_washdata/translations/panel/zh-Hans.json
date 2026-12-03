@@ -1425,12 +1425,11 @@
             "label": "实时进度服务"
         },
         "notify_only_when_home": {
-            "doc": "仅当上方至少一人在家时才发送通知。",
             "label": "仅在家时通知"
         },
         "notify_people": {
-            "doc": "“仅在家时通知”所检查的 person.* 实体。",
-            "label": "人员（仅在家时通知用）"
+            "doc": "通知将暂缓，直到所选人员中至少一人在家。留空则始终通知。",
+            "label": "仅当所选人员中有人在家时通知"
         },
         "notify_pre_complete_message": {
             "doc": "每次实时进度更新的正文。模板变量：{device}、{program}、{minutes}（剩余分钟数）、{finish_time}（预计完成时间，例如 14:30）。使用其他变量时将改用默认文本。",

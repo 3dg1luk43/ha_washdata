@@ -1456,12 +1456,11 @@
       "label": "Usluge za praćenje uživo"
     },
     "notify_only_when_home": {
-      "doc": "Obavještavajte samo kad je barem jedna od osoba iznad kod kuće.",
       "label": "Obavijesti samo kod kuće"
     },
     "notify_people": {
-      "doc": "person.* entiteti koje provjerava \"Obavijesti samo kod kuće\".",
-      "label": "Osobe (za obavijesti samo kod kuće)"
+      "doc": "Obavijesti čekaju dok barem jedna od ovih osoba ne bude kod kuće. Ostavite prazno da biste uvijek primali obavijesti.",
+      "label": "Obavijesti samo kad je jedna od ovih osoba kod kuće"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst svakog ažuriranja napretka uživo. Varijable predloška: {device}, {program}, {minutes} (preostale minute), {finish_time} (procijenjeni završetak, npr. 14:30). Za svaku drugu varijablu koristi se zadani tekst.",

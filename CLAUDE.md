@@ -437,7 +437,7 @@ offline lab may use them). `manifest.json` lists the runtime requirements; do no
 Deterministic, idempotent, never drop user data (cycles, labels, corrections); tests with
 old-schema fixtures. Two layers, tested separately:
 
-1. **Config entry migration** (`async_migrate_entry` in `__init__.py`, schema v1->3.15): the
+1. **Config entry migration** (`async_migrate_entry` in `__init__.py`, schema v1->3.16): the
    version is `CONFIG_ENTRY_VERSION` / `CONFIG_ENTRY_MINOR_VERSION` in `const.py`; a bump is that
    constant plus one migration step. `tests/test_migration_harness.py`.
 2. **Storage migration** (`WashDataStore._async_migrate_func` in `profile_store.py`, v1->19

@@ -92,9 +92,8 @@ def test_immediate_path_resets_deferred_flag(manager: WashDataManager) -> None:
 
 
 def test_presence_away_deferral_marks_deferred(manager: WashDataManager) -> None:
-    # Not in quiet hours, but nobody home + notify-only-when-home -> presence hold.
+    # Not in quiet hours, but nobody home + a people list -> presence hold.
     manager._in_quiet_hours = MagicMock(return_value=False)
-    manager._notify_only_when_home = True
     manager._notify_people = ["person.someone"]
     manager._is_any_notify_person_home = MagicMock(return_value=False)
     result = manager._dispatch_notification("Unload", event_type=NOTIFY_EVENT_CLEAN)

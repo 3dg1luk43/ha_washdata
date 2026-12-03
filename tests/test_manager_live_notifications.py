@@ -142,7 +142,6 @@ def test_live_notification_deferral_is_coalesced_when_away(
     manager: WashDataManager, mock_hass: Any
 ) -> None:
     """Deferred live updates should keep only the latest pending live payload."""
-    manager._notify_only_when_home = True
     manager._notify_people = ["person.alice"]
     mock_hass.states.get = MagicMock(return_value=MagicMock(state="not_home"))
 

@@ -79,7 +79,7 @@ from .const import (
     CONF_NOTIFY_LIVE_SERVICES,
     CONF_NOTIFY_CYCLE_TIMERS,
     CONF_NOTIFY_PEOPLE,
-    CONF_NOTIFY_ONLY_WHEN_HOME,
+    CONF_NOTIFY_ACTION_PEOPLE,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_LOW_POWER_NO_UPDATE_TIMEOUT, # Import new constant
     CONF_PROGRESS_RESET_DELAY,
@@ -209,7 +209,6 @@ from .const import (
     DEFAULT_NOTIFY_FINISH_MESSAGE,
     DEFAULT_NOTIFY_PRE_COMPLETE_MESSAGE,
     DEFAULT_NOTIFY_LIVE_WAITING_MESSAGE,
-    DEFAULT_NOTIFY_ONLY_WHEN_HOME,
     DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS,
     DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT,
     DEFAULT_NOTIFY_LIVE_CHRONOMETER,
@@ -699,14 +698,17 @@ class WashDataManager:
         self._notify_actions: list[dict[str, Any]] = []
         self._warned_notify_templates: set[str] = set()
         self._notify_script: Any = None  # cached Script; invalidated on options reload
+        # Presence gating (item 544): a set list holds notifications until one of
+        # these people is home. The hidden list only names the person in the legacy
+        # notify_actions' variables (see CONF_NOTIFY_ACTION_PEOPLE).
         self._notify_people: list[str] = []
+        self._notify_action_people: list[str] = []
         self._notify_cycle_timers: list[dict[str, Any]] = []
         self._fired_cycle_timers: set[int] = set()
         self._timer_pause_pn_id: str | None = None
         self._timer_pause_mobile_tag: str | None = None
         self._remove_timer_action_listener: Any | None = None
         self._timer_ui_strings: dict[str, str] = {}
-        self._notify_only_when_home = DEFAULT_NOTIFY_ONLY_WHEN_HOME
         self._notify_live_interval_seconds = DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS
         self._notify_live_overrun_percent = DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT
         self._notify_live_chronometer = DEFAULT_NOTIFY_LIVE_CHRONOMETER
@@ -1045,14 +1047,7 @@ class WashDataManager:
         self._notify_actions = list(
             cast(list[dict[str, Any]], config_entry.options.get(CONF_NOTIFY_ACTIONS, []) or [])
         )
-        self._notify_people = list(
-            config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or []
-        )
-        self._notify_only_when_home = bool(
-            config_entry.options.get(
-                CONF_NOTIFY_ONLY_WHEN_HOME, DEFAULT_NOTIFY_ONLY_WHEN_HOME
-            )
-        )
+        self._load_notify_people(config_entry)
         self._notify_live_interval_seconds = int(
             config_entry.options.get(
                 CONF_NOTIFY_LIVE_INTERVAL_SECONDS,
@@ -3402,14 +3397,7 @@ class WashDataManager:
             cast(list[dict[str, Any]], config_entry.options.get(CONF_NOTIFY_ACTIONS, []) or [])
         )
         self._notify_script = None
-        self._notify_people = list(
-            config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or []
-        )
-        self._notify_only_when_home = bool(
-            config_entry.options.get(
-                CONF_NOTIFY_ONLY_WHEN_HOME, DEFAULT_NOTIFY_ONLY_WHEN_HOME
-            )
-        )
+        self._load_notify_people(config_entry)
         self._notify_before_end_minutes = int(
             config_entry.options.get(
                 CONF_NOTIFY_BEFORE_END_MINUTES, DEFAULT_NOTIFY_BEFORE_END_MINUTES
@@ -4634,13 +4622,25 @@ class WashDataManager:
                 self._is_user_paused,
             )
 
+    def _load_notify_people(self, config_entry: ConfigEntry) -> None:
+        """Read the people lists; the constructor and the options reload share it."""
+        self._notify_people = list(config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or [])
+        self._notify_action_people = list(
+            config_entry.options.get(CONF_NOTIFY_ACTION_PEOPLE, []) or []
+        )
+
+    @property
+    def _presence_gating(self) -> bool:
+        """Hold notifications until someone is home: a set people list (item 544)."""
+        return bool(self._notify_people)
+
     async def _setup_notify_people_listener(self) -> None:
         """Set up listener for person presence changes used by notification gating."""
         if self._remove_notify_people_listener:
             self._remove_notify_people_listener()
             self._remove_notify_people_listener = None
 
-        if self._notify_only_when_home and self._notify_people:
+        if self._presence_gating:
             self._remove_notify_people_listener = async_track_state_change_event(
                 self.hass, self._notify_people, self._handle_notify_person_change
             )
@@ -8340,7 +8340,7 @@ class WashDataManager:
         self._quiet_pending_notifications = []
         for entry in pending:
             # Disable ONLY the quiet-hours re-hold (the window is closing), but keep
-            # presence gating on: if nobody is home and notify_only_when_home is set,
+            # presence gating on: if nobody is home and a people list is set,
             # the item must stay queued in the presence queue rather than fire into an
             # empty house. (Previously allow_deferral=False disabled both, delivering
             # to nobody.)
@@ -8877,8 +8877,10 @@ class WashDataManager:
         if not icon:
             icon = self.config_entry.options.get(CONF_NOTIFY_ICON)
 
-        if person_entity_id is None and self._notify_people:
-            for candidate in self._notify_people:
+        # The legacy notify_actions' person variables: the presence list, else the
+        # hidden list the 3.16 migration kept for them (item 544).
+        if person_entity_id is None and (self._notify_people or self._notify_action_people):
+            for candidate in self._notify_people or self._notify_action_people:
                 state = self.hass.states.get(candidate)
                 if state and state.state == STATE_HOME:
                     person_entity_id = candidate
@@ -8941,11 +8943,7 @@ class WashDataManager:
             self._log_notification(event_type, message, deferred_reason="quiet hours")
             return False
 
-        if (
-            allow_presence_deferral
-            and self._notify_only_when_home
-            and self._notify_people
-        ):
+        if allow_presence_deferral and self._presence_gating:
             if not self._is_any_notify_person_home():
                 if event_type == NOTIFY_EVENT_LIVE:
                     self._pending_notifications = [

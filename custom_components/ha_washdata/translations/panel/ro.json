@@ -1372,12 +1372,11 @@
       "label": "Servicii Progres în Timp Real"
     },
     "notify_only_when_home": {
-      "doc": "Notificați doar când cel puțin una dintre persoanele de mai sus este acasă.",
       "label": "Notificați Doar Când Acasă"
     },
     "notify_people": {
-      "doc": "Entități person.* pe care le verifică „Notificați Doar Când Acasă”.",
-      "label": "Persoane (pentru Doar Când Acasă)"
+      "doc": "Notificările așteaptă până când cel puțin una dintre aceste persoane este acasă. Lăsați gol pentru a notifica mereu.",
+      "label": "Notificați Doar Când Una Dintre Aceste Persoane Este Acasă"
     },
     "notify_pre_complete_message": {
       "doc": "Textul fiecărei actualizări de progres în timp real. Variabile de șablon: {device}, {program}, {minutes} (minute rămase), {finish_time} (ora estimată de finalizare, ex. 14:30). Cu orice altă variabilă se folosește textul implicit.",

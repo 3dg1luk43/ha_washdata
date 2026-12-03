@@ -1456,12 +1456,11 @@
       "label": "Tiešraides progresa pakalpojumi"
     },
     "notify_only_when_home": {
-      "doc": "Paziņot tikai tad, ja vismaz viena no iepriekš norādītajām personām ir mājās.",
       "label": "Paziņot tikai mājās atrodoties"
     },
     "notify_people": {
-      "doc": "person.* entītijas, ko pārbauda “Paziņot tikai mājās atrodoties”.",
-      "label": "Personas (priekš Tikai mājās)"
+      "doc": "Paziņojumi gaida, līdz vismaz viena no šīm personām būs mājās. Atstājiet tukšu, lai vienmēr paziņotu.",
+      "label": "Paziņot tikai tad, ja mājās ir kāda no šīm personām"
     },
     "notify_pre_complete_message": {
       "doc": "Katra tiešraides progresa atjauninājuma teksts. Veidnes mainīgie: {device}, {program}, {minutes} (atlikušās minūtes), {finish_time} (paredzamais beigu laiks, piem. 14:30). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",

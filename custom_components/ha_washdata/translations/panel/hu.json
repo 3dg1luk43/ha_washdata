@@ -1429,12 +1429,11 @@
             "label": "Élő folyamat szolgáltatások"
         },
         "notify_only_when_home": {
-            "doc": "Csak akkor értesít, ha a fenti személyek közül legalább egy otthon van.",
             "label": "Csak otthon értesítés"
         },
         "notify_people": {
-            "doc": "person.* entitások, amelyeket a „Csak otthon értesítés” ellenőriz.",
-            "label": "Személyek (Csak otthon értesítéshez)"
+            "doc": "Az értesítések addig várnak, amíg e személyek közül legalább egy otthon nem lesz. Hagyja üresen, ha mindig kér értesítést.",
+            "label": "Csak akkor értesít, ha e személyek közül valaki otthon van"
         },
         "notify_pre_complete_message": {
             "doc": "Minden élő folyamatfrissítés szövege. Sablonváltozók: {device}, {program}, {minutes} (hátralévő perc), {finish_time} (becsült befejezés, pl. 14:30). Más változóval az alapértelmezett szöveget küldi.",

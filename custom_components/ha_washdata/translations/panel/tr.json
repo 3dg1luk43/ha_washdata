@@ -1444,12 +1444,11 @@
             "label": "Canlı İlerleme Servisleri"
         },
         "notify_only_when_home": {
-            "doc": "Yalnızca yukarıdaki kişilerden en az biri evdeyken bildirim gönderin.",
             "label": "Yalnızca Evdeyken Bildir"
         },
         "notify_people": {
-            "doc": "\"Yalnızca Evdeyken Bildir\" ayarının kontrol ettiği person.* varlıkları.",
-            "label": "Kişiler (Evde İken için)"
+            "doc": "Bildirimler, bu kişilerden en az biri evde olana kadar bekletilir. Her zaman bildirmek için boş bırakın.",
+            "label": "Yalnızca Bu Kişilerden Biri Evdeyken Bildir"
         },
         "notify_pre_complete_message": {
             "doc": "Her canlı ilerleme güncellemesinin metni. Şablon değişkenleri: {device}, {program}, {minutes} (kalan dakika), {finish_time} (tahmini bitiş, örn. 14:30). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",

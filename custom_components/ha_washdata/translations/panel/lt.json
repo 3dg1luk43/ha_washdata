@@ -1475,12 +1475,11 @@
       "label": "Tiesioginės pažangos paslaugos"
     },
     "notify_only_when_home": {
-      "doc": "Pranešti tik tada, kai bent vienas iš aukščiau nurodytų žmonių yra namuose.",
       "label": "Pranešti tik kai namuose"
     },
     "notify_people": {
-      "doc": "person.* objektai, kuriuos tikrina „Pranešti tik kai namuose“.",
-      "label": "Žmonės (kai namuose)"
+      "doc": "Pranešimai laukia, kol bent vienas iš šių žmonių bus namuose. Palikite tuščią, kad būtų pranešama visada.",
+      "label": "Pranešti tik tada, kai namuose yra kas nors iš šių žmonių"
     },
     "notify_pre_complete_message": {
       "doc": "Kiekvieno tiesioginio eigos atnaujinimo tekstas. Šablono kintamieji: {device}, {program}, {minutes} (likusios minutės), {finish_time} (numatoma pabaiga, pvz. 14:30). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",

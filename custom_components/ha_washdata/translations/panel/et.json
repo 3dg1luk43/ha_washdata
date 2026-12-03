@@ -1456,12 +1456,11 @@
       "label": "Reaalajas Edenemise Teenused"
     },
     "notify_only_when_home": {
-      "doc": "Saatke teavitusi ainult siis, kui vähemalt üks ülalolevatest inimestest on kodus.",
       "label": "Teavita Ainult Kodus Olles"
     },
     "notify_people": {
-      "doc": "person.* olemid, mida „Teavita Ainult Kodus Olles” kontrollib.",
-      "label": "Inimesed (Ainult Kodus Olles)"
+      "doc": "Teavitused ootavad, kuni vähemalt üks neist inimestest on kodus. Jätke tühjaks, et teavitada alati.",
+      "label": "Teavita Ainult, Kui Keegi Neist Inimestest On Kodus"
     },
     "notify_pre_complete_message": {
       "doc": "Iga reaalajas edenemisuuenduse tekst. Malli muutujad: {device}, {program}, {minutes} (järelejäänud minutid), {finish_time} (eeldatav lõpp, nt 14:30). Muu muutuja korral kasutatakse vaiketeksti.",

@@ -1503,12 +1503,11 @@
       "label": "Cycle Milestones"
     },
     "notify_only_when_home": {
-      "doc": "Only notify when at least one of the people above is home.",
       "label": "Notify Only When Home"
     },
     "notify_people": {
-      "doc": "person.* entities that \"Notify Only When Home\" checks.",
-      "label": "People (for Only When Home)"
+      "doc": "Notifications wait until at least one of these people is home. Leave empty to always notify.",
+      "label": "Notify Only When One of These People Is Home"
     },
     "notify_pre_complete_message": {
       "doc": "Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30). Any other variable falls back to the default text.",

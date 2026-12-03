@@ -153,7 +153,7 @@ test('the tab follows Settings and Notifications no longer carries the automatio
 
   await clickTab(page, 'settings');
   await page.locator('button[data-sec="notifications"]').first().click();
-  await expect(page.locator('input[data-opt="notify_only_when_home"]').first()).toBeAttached({ timeout: 8_000 });
+  await expect(page.locator('[data-opt="notify_people"]').first()).toBeAttached({ timeout: 8_000 });
   await expect(page.locator('[data-action="auto-new"]')).toHaveCount(0);
   await expect(page.locator('.wd-auto-list, .wd-auto-empty')).toHaveCount(0);
 

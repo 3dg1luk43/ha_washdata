@@ -1452,12 +1452,11 @@
       "label": "Live-Fortschrittsdienste"
     },
     "notify_only_when_home": {
-      "doc": "Nur benachrichtigen, wenn mindestens eine der oben genannten Personen zu Hause ist.",
       "label": "Nur benachrichtigen wenn zu Hause"
     },
     "notify_people": {
-      "doc": "person.*-Entitäten, die „Nur benachrichtigen wenn zu Hause“ prüft.",
-      "label": "Personen (für Nur wenn zu Hause)"
+      "doc": "Benachrichtigungen werden zurückgehalten, bis mindestens eine dieser Personen zu Hause ist. Leer lassen, um immer zu benachrichtigen.",
+      "label": "Nur benachrichtigen, wenn eine dieser Personen zu Hause ist"
     },
     "notify_pre_complete_message": {
       "doc": "Text jedes Live-Fortschrittsupdates. Vorlagenvariablen: {device}, {program}, {minutes} (verbleibende Minuten), {finish_time} (voraussichtliche Endzeit, z. B. 14:30). Bei jeder anderen Variable wird der Standardtext verwendet.",

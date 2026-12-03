@@ -1471,12 +1471,11 @@
       "label": "Usługi Aktualizacji na Żywo"
     },
     "notify_only_when_home": {
-      "doc": "Powiadamiaj tylko, gdy co najmniej jedna z osób powyżej jest w domu.",
       "label": "Powiadamiaj Tylko Gdy Jestem w Domu"
     },
     "notify_people": {
-      "doc": "Encje person.*, które sprawdza „Powiadamiaj Tylko Gdy Jestem w Domu”.",
-      "label": "Osoby (dla Tylko Gdy Jestem w Domu)"
+      "doc": "Powiadomienia czekają, aż co najmniej jedna z tych osób będzie w domu. Pozostaw puste, aby zawsze powiadamiać.",
+      "label": "Powiadamiaj Tylko, Gdy Któraś z Tych Osób Jest w Domu"
     },
     "notify_pre_complete_message": {
       "doc": "Treść każdej aktualizacji postępu na żywo. Zmienne szablonu: {device}, {program}, {minutes} (pozostałe minuty), {finish_time} (szacowana godzina zakończenia, np. 14:30). Przy każdej innej zmiennej używany jest tekst domyślny.",

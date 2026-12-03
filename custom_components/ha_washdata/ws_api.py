@@ -80,6 +80,7 @@ from .const import (
     CONF_NOTIFY_LIVE_SERVICES,
     CONF_NOTIFY_START_SERVICES,
     CONF_NOTIFY_PEOPLE,
+    CONF_NOTIFY_ACTION_PEOPLE,
     RETIRED_OPTION_KEYS,
     CONF_SAMPLING_INTERVAL,
     CONF_START_DURATION_THRESHOLD,
@@ -792,6 +793,7 @@ _IMPORT_LOCAL_BINDING_KEYS = _OPTIONS_IDENTITY_KEYS | frozenset({
     CONF_EXTERNAL_END_TRIGGER,
     CONF_LINKED_DEVICE,
     CONF_NOTIFY_PEOPLE,
+    CONF_NOTIFY_ACTION_PEOPLE,  # item 544: people, like notify_people
     CONF_NOTIFY_ACTIONS,
     CONF_NOTIFY_START_SERVICES,
     CONF_NOTIFY_FINISH_SERVICES,
@@ -2340,6 +2342,8 @@ def ws_get_options(
     # resolved default the panel's cadence conflict rules read.
     for key in RETIRED_OPTION_KEYS:
         options.pop(key, None)
+    # Hidden (item 544): no field shows it, and a save ignores a submitted copy.
+    options.pop(CONF_NOTIFY_ACTION_PEOPLE, None)
     # Device-resolved defaults for the cadence settings whose defaults vary by
     # device type (#396). The panel uses these as the render/conflict-check
     # fallback for an unset field so it shows (and validates against) the value the
@@ -2573,6 +2577,14 @@ async def ws_set_options(
         # must not write it back, and a stray stored copy goes with this save.
         for key in RETIRED_OPTION_KEYS:
             new_options.pop(key, None)
+
+        # Item 544: the hidden people list of the legacy notify_actions is the 3.16
+        # migration's alone. A submitted value is ignored (the stored one stays),
+        # and it goes with the actions it serves (Convert or Remove empties them).
+        if entry.options.get(CONF_NOTIFY_ACTION_PEOPLE) and new_options.get(CONF_NOTIFY_ACTIONS):
+            new_options[CONF_NOTIFY_ACTION_PEOPLE] = entry.options[CONF_NOTIFY_ACTION_PEOPLE]
+        else:
+            new_options.pop(CONF_NOTIFY_ACTION_PEOPLE, None)
 
         # Register item 515: a save must not leave the stop threshold at or above
         # the start threshold. The panel's own conflict check holds such an edit

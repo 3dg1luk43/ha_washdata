@@ -79,7 +79,14 @@ CONF_POWER_PROFILE_INTERVAL_MIN = "power_profile_interval_min"
 CONF_NOTIFY_SERVICE = "notify_service"  # Deprecated - kept for migration only
 CONF_NOTIFY_ACTIONS = "notify_actions"
 CONF_NOTIFY_PEOPLE = "notify_people"
+# Retired in 0.6.3 (register item 544): a non-empty notify_people list turns the
+# presence check on by itself. Kept for migration only (the 3.15 -> 3.16 step).
 CONF_NOTIFY_ONLY_WHEN_HOME = "notify_only_when_home"
+# Hidden, written only by the 3.15 -> 3.16 step (item 544): the people of an entry
+# whose list fed only the person_entity_id / person_name variables of its legacy
+# notify_actions (the presence check was off). Never shown, never imported, ignored
+# when a client submits it, and dropped once notify_actions is empty.
+CONF_NOTIFY_ACTION_PEOPLE = "notify_action_people"
 # Retired by #478: the ha_washdata_* bus events always fire. Kept for migration only.
 CONF_NOTIFY_FIRE_EVENTS = "notify_fire_events"
 CONF_NOTIFY_EVENTS = "notify_events"  # Deprecated - kept for migration only
@@ -325,7 +332,6 @@ DEFAULT_NOTIFY_FINISH_MESSAGE = "{device} finished. Duration: {duration} min."
 DEFAULT_NOTIFY_PRE_COMPLETE_MESSAGE = "{device}: Less than {minutes} minutes remaining."
 DEFAULT_NOTIFY_REMINDER_MESSAGE = "{device}: about {minutes} minutes left."
 DEFAULT_NOTIFY_LIVE_WAITING_MESSAGE = "{device}: No profile matched yet."
-DEFAULT_NOTIFY_ONLY_WHEN_HOME = False
 DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS = 300
 # #553: the start card stays at least this long before the live activity's handover
 # clears it (#446). The first live update leaves on the first running tick, in the
@@ -2361,7 +2367,7 @@ FAILED_RESTORE_STORE_SUFFIX = "failed_restore"
 # leaves an entry a version short, which then re-migrates on every start - and repeating
 # the literals in three places is what made that easy to do.
 CONFIG_ENTRY_VERSION = 3
-CONFIG_ENTRY_MINOR_VERSION = 15
+CONFIG_ENTRY_MINOR_VERSION = 16
 
 # Notification events
 EVENT_CYCLE_STARTED = "ha_washdata_cycle_started"
@@ -2616,7 +2622,9 @@ ML_TRAINING_INTERVAL_DAYS = 7  # scheduled retrain at most weekly
 # from options and data (after converting the two whose value still meant
 # something: ``notify_service`` into the per-event lists, #472, and a disabled
 # ``external_end_trigger_enabled`` into a cleared entity), and an import or an
-# undo-import strips them, so a stray copy can never come back.
+# undo-import strips them, so a stray copy can never come back. Retired later:
+# ``notify_only_when_home`` (0.6.3, item 544), folded into the people list by the
+# 3.15 -> 3.16 step, which the 3.11 -> 3.12 step leaves it for.
 RETIRED_OPTION_KEYS = frozenset({
     # Notifications: the pre-0.3 single-service pair (#472), the "Fire HA
     # events" toggle (#478: the bus events always fire).
@@ -2633,6 +2641,8 @@ RETIRED_OPTION_KEYS = frozenset({
     CONF_ML_TRAINING_INTERVAL_DAYS,
     # 0.5.9: the external end trigger is on whenever its entity is set.
     CONF_EXTERNAL_END_TRIGGER_ENABLED,
+    # 0.6.3 (item 544): a non-empty notify_people means "only when one is home".
+    CONF_NOTIFY_ONLY_WHEN_HOME,
     # Leftovers of settings removed earlier that no step stripped.
     CONF_END_REPEAT_COUNT,
     CONF_SMOOTHING_WINDOW,

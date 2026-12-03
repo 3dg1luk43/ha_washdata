@@ -171,7 +171,7 @@ async def test_a_start_card_held_until_someone_is_home_also_waits(
     calls = _record(hass)
     hass.states.async_set("person.alex", "not_home")
     mgr = await boot(hass, make_entry(hass, {
-        **LIVE, "notify_people": ["person.alex"], "notify_only_when_home": True,
+        **LIVE, "notify_people": ["person.alex"],
     }))
     hass.states.async_set("person.alex", "home")
     await hass.async_block_till_done()

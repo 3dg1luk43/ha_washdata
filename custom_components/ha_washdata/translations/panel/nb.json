@@ -1456,12 +1456,11 @@
       "label": "Direktefremdriftstjenester"
     },
     "notify_only_when_home": {
-      "doc": "Varsle bare når minst én av personene ovenfor er hjemme.",
       "label": "Varsle kun når hjemme"
     },
     "notify_people": {
-      "doc": "person.*-entiteter som «Varsle kun når hjemme» sjekker.",
-      "label": "Personer (for Kun hjemme)"
+      "doc": "Varsler holdes tilbake til minst én av disse personene er hjemme. La stå tomt for å alltid varsle.",
+      "label": "Varsle kun når en av disse personene er hjemme"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst i hver live fremdriftsoppdatering. Malvariabler: {device}, {program}, {minutes} (minutter igjen), {finish_time} (beregnet sluttid, f.eks. 14:30). Med andre variabler brukes standardteksten.",

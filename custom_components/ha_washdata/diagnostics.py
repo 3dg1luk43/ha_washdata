@@ -48,6 +48,7 @@ _SENSITIVE_KEYS = {
     "notify_finish_services",
     "notify_live_services",
     "notify_people",
+    "notify_action_people",
     "notify_actions",
     "power_sensor",
     # The power sensor's id again, stored with the update-interval summaries.

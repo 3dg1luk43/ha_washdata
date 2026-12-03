@@ -379,10 +379,9 @@ const _SETTINGS_SECTIONS = [
         doc: 'notify.* services to call when a cycle finishes. Leave empty for none.' },
       { key: 'notify_live_services', label: 'Live Progress Services', basic: true, type: 'entitylist', domain: 'notify', placeholder: 'add a notify service…',
         doc: 'notify.* services for live progress updates while a cycle runs. Leave empty to turn them off.' },
-      { key: 'notify_people', label: 'People (for Only When Home)', type: 'entitylist', domain: 'person', placeholder: 'add a person…',
-        doc: 'person.* entities that "Notify Only When Home" checks.' },
-      { key: 'notify_only_when_home', label: 'Notify Only When Home', type: 'checkbox',
-        doc: 'Only notify when at least one of the people above is home.' },
+      // Item 544: a set list alone turns the presence check on (the checkbox went in 0.6.3).
+      { key: 'notify_people', label: 'Notify Only When One of These People Is Home', type: 'entitylist', domain: 'person', placeholder: 'add a person…',
+        doc: 'Notifications wait until at least one of these people is home. Leave empty to always notify.' },
     ] },
     { sub: 'Timing', fields: [
       { key: 'notify_before_end_minutes', label: 'Pre-End Alert', unit: 'min', type: 'number', min: 0, def: 0,
@@ -480,6 +479,17 @@ const _PG_MATCH_DEFAULTS = {
 // fix button, and they never contribute to the section conflict dots.
 // The keys a safety fix writes (register item 720, const.CORRECTION_KEYS): never muted.
 const _CORRECTION_KEYS = new Set(['stop_threshold_w', 'start_threshold_w', 'power_off_threshold_w', 'anti_wrinkle_max_power']);
+// const.RETIRED_OPTION_KEYS (tests/test_item_544_only_when_home_merge.py pins the copy):
+// a save drops them, so a settings-history row for one offers no Revert.
+const _RETIRED_OPTION_KEYS = new Set([
+  'notify_service', 'notify_events', 'notify_fire_events', 'duration_tolerance',
+  'anti_wrinkle_exit_power', 'profile_unmatch_threshold', 'sampling_interval',
+  'ml_training_hour', 'ml_training_min_cycles', 'ml_training_interval_days',
+  'external_end_trigger_enabled', 'notify_only_when_home', 'end_repeat_count',
+  'smoothing_window', 'profile_duration_tolerance', 'max_past_cycles',
+  'max_full_traces_per_profile', 'max_full_traces_unlabeled', 'enable_phase_matching',
+  'auto_merge_gap_seconds', 'auto_merge_lookback_hours',
+]);
 
 // Register item 720: end settings are no longer suggested, so a value changed from
 // its default (often by an earlier Apply all) shows the default under the field.
@@ -6783,7 +6793,7 @@ class HaWashdataPanel extends HTMLElement {
     const open = this._settingsHistoryOpen;
     const canEdit = this._canEdit();
     const rows = log.slice(0, 100).map(c => {
-      const revertBtn = canEdit
+      const revertBtn = canEdit && !_RETIRED_OPTION_KEYS.has(c.key)
         ? `<button class="wd-btn wd-btn-secondary wd-btn-xs" data-action="settings-revert-key" data-key="${_esc(c.key)}" data-val="${_esc(JSON.stringify(c.old))}" title="${_esc(this._t('btn.revert_to_previous', {}, 'Restore this setting to its previous value'))}">${this._t('btn.revert', {}, 'Revert')}</button>`
         : '';
       // Who wrote it (rows from 0.6.3 on): a hand edit shows nothing extra.

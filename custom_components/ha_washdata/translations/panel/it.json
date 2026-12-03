@@ -1391,12 +1391,11 @@
       "label": "Servizi avanzamento in tempo reale"
     },
     "notify_only_when_home": {
-      "doc": "Notifica solo quando almeno una delle persone qui sopra è a casa.",
       "label": "Notifica solo quando a casa"
     },
     "notify_people": {
-      "doc": "Entità person.* che \"Notifica solo quando a casa\" controlla.",
-      "label": "Persone (per Solo a Casa)"
+      "doc": "Le notifiche attendono che almeno una di queste persone sia a casa. Lascia vuoto per notificare sempre.",
+      "label": "Notifica solo quando una di queste persone è a casa"
     },
     "notify_pre_complete_message": {
       "doc": "Testo di ogni aggiornamento di avanzamento in tempo reale. Variabili di modello: {device}, {program}, {minutes} (minuti rimanenti), {finish_time} (ora di fine stimata, es. 14:30). Con qualsiasi altra variabile si usa il testo predefinito.",

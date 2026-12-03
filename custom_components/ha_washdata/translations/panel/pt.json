@@ -1391,12 +1391,11 @@
       "label": "Serviços de Progresso em Tempo Real"
     },
     "notify_only_when_home": {
-      "doc": "Notificar apenas quando pelo menos uma das pessoas acima estiver em casa.",
       "label": "Notificar Apenas Quando em Casa"
     },
     "notify_people": {
-      "doc": "Entidades person.* que \"Notificar Apenas Quando em Casa\" verifica.",
-      "label": "Pessoas (para Apenas Quando em Casa)"
+      "doc": "As notificações aguardam até que pelo menos uma destas pessoas esteja em casa. Deixe vazio para notificar sempre.",
+      "label": "Notificar Apenas Quando Uma Destas Pessoas Estiver em Casa"
     },
     "notify_pre_complete_message": {
       "doc": "Texto de cada atualização de progresso ao vivo. Variáveis de modelo: {device}, {program}, {minutes} (minutos restantes), {finish_time} (hora de fim estimada, ex. 14:30). Com qualquer outra variável é usado o texto predefinido.",

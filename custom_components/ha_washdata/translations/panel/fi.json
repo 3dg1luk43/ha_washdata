@@ -1456,12 +1456,11 @@
       "label": "Suoran edistymisen palvelut"
     },
     "notify_only_when_home": {
-      "doc": "Ilmoita vain, kun vähintään yksi yllä olevista henkilöistä on kotona.",
       "label": "Ilmoita vain kotona ollessa"
     },
     "notify_people": {
-      "doc": "person.*-entiteetit, jotka \"Ilmoita vain kotona ollessa\" tarkistaa.",
-      "label": "Henkilöt (Ilmoita vain kotona ollessa)"
+      "doc": "Ilmoitukset odottavat, kunnes vähintään yksi näistä henkilöistä on kotona. Jätä tyhjäksi, jos haluat ilmoitukset aina.",
+      "label": "Ilmoita vain, kun joku näistä henkilöistä on kotona"
     },
     "notify_pre_complete_message": {
       "doc": "Jokaisen live-edistymispäivityksen teksti. Mallin muuttujat: {device}, {program}, {minutes} (jäljellä olevat minuutit), {finish_time} (arvioitu valmistumisaika, esim. 14:30). Muulla muuttujalla käytetään oletustekstiä.",

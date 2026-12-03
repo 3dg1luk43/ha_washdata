@@ -1456,12 +1456,11 @@
       "label": "Direktframstegstjänster"
     },
     "notify_only_when_home": {
-      "doc": "Avisera bara när minst en av personerna ovan är hemma.",
       "label": "Meddela bara när hemma"
     },
     "notify_people": {
-      "doc": "person.*-entiteter som \"Meddela bara när hemma\" kontrollerar.",
-      "label": "Personer (för Bara när hemma)"
+      "doc": "Aviseringar hålls kvar tills minst en av dessa personer är hemma. Lämna tomt för att alltid avisera.",
+      "label": "Meddela bara när någon av dessa personer är hemma"
     },
     "notify_pre_complete_message": {
       "doc": "Text i varje liveuppdatering av förloppet. Mallvariabler: {device}, {program}, {minutes} (minuter kvar), {finish_time} (beräknad sluttid, t.ex. 14:30). Med någon annan variabel används standardtexten.",

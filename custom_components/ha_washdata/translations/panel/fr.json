@@ -1391,12 +1391,11 @@
       "label": "Services de progression en direct"
     },
     "notify_only_when_home": {
-      "doc": "Notifier uniquement quand au moins une des personnes ci-dessus est à la maison.",
       "label": "Notifier uniquement à la maison"
     },
     "notify_people": {
-      "doc": "Entités person.* que « Notifier uniquement à la maison » vérifie.",
-      "label": "Personnes (pour Notifier uniquement à la maison)"
+      "doc": "Les notifications attendent qu'au moins une de ces personnes soit à la maison. Laissez vide pour toujours notifier.",
+      "label": "Notifier uniquement si l'une de ces personnes est à la maison"
     },
     "notify_pre_complete_message": {
       "doc": "Texte de chaque mise à jour de progression en direct. Variables du modèle : {device}, {program}, {minutes} (minutes restantes), {finish_time} (heure de fin estimée, ex. 14:30). Avec toute autre variable, le texte par défaut est utilisé.",

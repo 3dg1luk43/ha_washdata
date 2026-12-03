@@ -1456,12 +1456,11 @@
       "label": "Beinar framfaraþjónustur"
     },
     "notify_only_when_home": {
-      "doc": "Tilkynntu aðeins þegar að minnsta kosti einn af einstaklingunum hér fyrir ofan er heima.",
       "label": "Tilkynna aðeins þegar heima"
     },
     "notify_people": {
-      "doc": "person.* einingar sem „Tilkynna aðeins þegar heima“ athugar.",
-      "label": "Fólk (fyrir Aðeins Heima)"
+      "doc": "Tilkynningar bíða þar til að minnsta kosti einn þessara einstaklinga er heima. Skildu eftir autt til að tilkynna alltaf.",
+      "label": "Tilkynna aðeins þegar einhver þessara einstaklinga er heima"
     },
     "notify_pre_complete_message": {
       "doc": "Texti hverrar framvinduuppfærslu í beinni. Sniðbreytur: {device}, {program}, {minutes} (mínútur eftir), {finish_time} (áætlaður lokatími, t.d. 14:30). Ef önnur breyta er notuð gildir sjálfgefni textinn.",

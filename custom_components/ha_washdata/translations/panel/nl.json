@@ -1456,12 +1456,11 @@
       "label": "Live voortgangsservices"
     },
     "notify_only_when_home": {
-      "doc": "Alleen melden als minstens één van de personen hierboven thuis is.",
       "label": "Alleen melden als thuis"
     },
     "notify_people": {
-      "doc": "person.*-entiteiten die \"Alleen melden als thuis\" controleert.",
-      "label": "Personen (voor Alleen thuis)"
+      "doc": "Meldingen worden vastgehouden tot minstens één van deze personen thuis is. Laat leeg om altijd te melden.",
+      "label": "Alleen melden als één van deze personen thuis is"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst van elke live voortgangsupdate. Sjabloonvariabelen: {device}, {program}, {minutes} (resterende minuten), {finish_time} (geschatte eindtijd, bijv. 14:30). Bij elke andere variabele wordt de standaardtekst gebruikt.",

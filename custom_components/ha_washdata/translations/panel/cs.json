@@ -1471,12 +1471,11 @@
       "label": "Služby živého průběhu"
     },
     "notify_only_when_home": {
-      "doc": "Oznamovat jen tehdy, když je alespoň jedna z osob výše doma.",
       "label": "Oznamovat pouze když doma"
     },
     "notify_people": {
-      "doc": "Entity person.*, které kontroluje „Oznamovat pouze když doma“.",
-      "label": "Osoby (pro Pouze když doma)"
+      "doc": "Oznámení počkají, dokud nebude doma alespoň jedna z těchto osob. Ponechte prázdné, chcete-li oznamovat vždy.",
+      "label": "Oznamovat, pouze když je doma některá z těchto osob"
     },
     "notify_pre_complete_message": {
       "doc": "Text každé živé aktualizace průběhu. Proměnné šablony: {device}, {program}, {minutes} (zbývající minuty), {finish_time} (odhadovaný konec, např. 14:30). U jakékoli jiné proměnné se použije výchozí text.",

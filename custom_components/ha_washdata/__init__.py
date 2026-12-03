@@ -74,6 +74,7 @@ from .const import (
     CONF_NOTIFY_LIVE_SERVICES,
     CONF_NOTIFY_ACTIONS,
     CONF_NOTIFY_PEOPLE,
+    CONF_NOTIFY_ACTION_PEOPLE,
     CONF_NOTIFY_ONLY_WHEN_HOME,
     CONF_NOTIFY_LIVE_INTERVAL_SECONDS,
     CONF_NOTIFY_LIVE_OVERRUN_PERCENT,
@@ -81,7 +82,6 @@ from .const import (
     CONF_NOTIFY_CHANNEL,
     CONF_NOTIFY_FINISH_CHANNEL,
     CONF_NOTIFY_REMINDER_MESSAGE,
-    DEFAULT_NOTIFY_ONLY_WHEN_HOME,
     DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS,
     DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT,
     DEFAULT_NOTIFY_TIMEOUT_SECONDS,
@@ -421,17 +421,30 @@ def _convert_legacy_notify_service(options: dict[str, Any]) -> list[str]:
     return converted
 
 
-def _retire_options(options: dict[str, Any], data: dict[str, Any]) -> list[str]:
-    """Drop every ``RETIRED_OPTION_KEYS`` key from ``options`` and ``data``, in place.
+# The retired keys as the 3.11 -> 3.12 step and the one-pass legacy path drop them:
+# without the ones a later step folds in first. Dropped at 3.12, a 3.11 entry with
+# Notify Only When Home on would reach the 3.15 -> 3.16 step with the flag gone, which
+# reads as off, and lose its presence check (item 544).
+_RETIRED_KEYS_AT_3_12 = RETIRED_OPTION_KEYS - {CONF_NOTIFY_ONLY_WHEN_HOME}
+
+
+def _retire_options(
+    options: dict[str, Any],
+    data: dict[str, Any],
+    keys: frozenset[str] = RETIRED_OPTION_KEYS,
+) -> list[str]:
+    """Drop every one of ``keys`` (all retired keys by default) from ``options`` and
+    ``data``, in place.
 
     ``notify_service`` is converted first (``_convert_legacy_notify_service``), so
     nobody's notifications change; every other retired key is read by nothing.
     Idempotent: on its own output it changes nothing and returns ``[]``. Returns
     the notification list keys filled. Shared by the 3.11 -> 3.12 step and the
-    one-pass legacy path; the import and undo-import strip the same set.
+    one-pass legacy path (both with ``_RETIRED_KEYS_AT_3_12``); the import and
+    undo-import strip the full set.
     """
     converted = _convert_legacy_notify_service(options)
-    for key in RETIRED_OPTION_KEYS:
+    for key in keys:
         options.pop(key, None)
         data.pop(key, None)
     return converted
@@ -454,6 +467,62 @@ def _merge_external_end_trigger(options: dict[str, Any], data: dict[str, Any]) -
     if options.get(CONF_EXTERNAL_END_TRIGGER_ENABLED):
         return False
     return bool(options.pop(CONF_EXTERNAL_END_TRIGGER, None))
+
+
+def _merge_only_when_home(
+    options: dict[str, Any], data: dict[str, Any]
+) -> tuple[str, list[str]] | None:
+    """Fold the retired Notify Only When Home flag into the people list (0.6.3,
+    item 544), in place.
+
+    Until 0.6.3 the presence check ran only while ``notify_only_when_home`` was on
+    (absent meant off) and ``notify_people`` was set; the list also filled the
+    ``person_entity_id`` / ``person_name`` variables of the legacy
+    ``notify_actions``, whatever the flag said. Since then a set list alone turns
+    the check on, so where the flag was off the list leaves ``notify_people``: to
+    the hidden ``notify_action_people`` when legacy actions are set (they keep
+    their variables), else nowhere (it had no effect). Coerced as the runtime read
+    them. The flag goes from options and data. Runs ONCE per entry, inside the
+    versioned migration (the 3.15 -> 3.16 step or the one-pass legacy path): on
+    its own output the absent flag reads as off and would clear a list that is on.
+    Returns ``("moved" | "cleared", people)`` when the list changed, else None.
+    """
+    flag = bool(options.pop(CONF_NOTIFY_ONLY_WHEN_HOME, False))
+    data.pop(CONF_NOTIFY_ONLY_WHEN_HOME, None)
+    people = list(options.get(CONF_NOTIFY_PEOPLE) or [])
+    if flag or not people:
+        return None
+    options[CONF_NOTIFY_PEOPLE] = []
+    if options.get(CONF_NOTIFY_ACTIONS):
+        options[CONF_NOTIFY_ACTION_PEOPLE] = people
+        return ("moved", people)
+    return ("cleared", people)
+
+
+def _log_only_when_home_merge(
+    log: Any, merged: tuple[str, list[str]] | None
+) -> None:
+    """The WARNING a cleared or moved people list leaves (item 544)."""
+    if merged is None:
+        return
+    action, people = merged
+    if action == "moved":
+        log.warning(
+            "Notify Only When Home was off, so the people %s were used only by the "
+            "old notification actions; since 0.6.3 a set people list means notify "
+            "only when one of them is home, so the list was cleared and the old "
+            "actions keep these people. Add them again in Settings > Notifications "
+            "to hold notifications until someone is home",
+            people,
+        )
+    else:
+        log.warning(
+            "Notify Only When Home was off, so the people %s had no effect; since "
+            "0.6.3 a set people list means notify only when one of them is home, so "
+            "the list was cleared. Add them again in Settings > Notifications to "
+            "hold notifications until someone is home",
+            people,
+        )
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -599,10 +668,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         new_opts = dict(entry.options)
         new_data = dict(entry.data)
         # Computed BEFORE the update, like the 3.10 -> 3.11 step.
-        removed = sorted((set(entry.options) | set(entry.data)) & RETIRED_OPTION_KEYS)
+        removed = sorted((set(entry.options) | set(entry.data)) & _RETIRED_KEYS_AT_3_12)
         old_type = new_opts.get(CONF_DEVICE_TYPE, new_data.get(CONF_DEVICE_TYPE))
         trigger_cleared = _merge_external_end_trigger(new_opts, new_data)
-        converted = _retire_options(new_opts, new_data)
+        # Not the flag Notify Only When Home: the 3.15 -> 3.16 step folds it.
+        converted = _retire_options(new_opts, new_data, _RETIRED_KEYS_AT_3_12)
         retyped = retire_device_type(new_opts, new_data)
         hass.config_entries.async_update_entry(
             entry, data=new_data, options=new_opts, minor_version=12
@@ -680,6 +750,24 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             moved or "none",
         )
 
+    # 3.15 -> 3.16: Notify Only When Home folds into the people list (0.6.3, item
+    # 544): a set list alone turns the presence check on. A list the flag left off
+    # is cleared, or kept hidden for the old notification actions' person
+    # variables, so nobody's notifications change. See _merge_only_when_home.
+    if version == 3 and minor_version == 15:
+        new_opts = dict(entry.options)
+        new_data = dict(entry.data)
+        merged = _merge_only_when_home(new_opts, new_data)
+        hass.config_entries.async_update_entry(
+            entry, data=new_data, options=new_opts, minor_version=16
+        )
+        minor_version = 16
+        _log_only_when_home_merge(_log, merged)
+        _log.debug(
+            "Migrated WashData entry from 3.15 to 3.16 (people list: %s)",
+            merged[0] if merged else "unchanged",
+        )
+
     if version == CONFIG_ENTRY_VERSION and minor_version >= CONFIG_ENTRY_MINOR_VERSION:
         return True
 
@@ -722,7 +810,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # keys, so neither path changes what anyone receives. The external end
     # trigger is folded the same way, and every other retired key dropped.
     _merge_external_end_trigger(options, data)
-    _retire_options(options, data)
+    # And the 3.15 -> 3.16 fold, once, before the strip (which leaves its flag to it).
+    only_when_home_merged = _merge_only_when_home(options, data)
+    _retire_options(options, data, _RETIRED_KEYS_AT_3_12)
 
     # (duration_tolerance, smoothing_window and profile_duration_tolerance are no
     # longer seeded: retired keys, read by nothing.)
@@ -783,7 +873,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Normalize notification options (added in 0.3.2)
     options.setdefault(CONF_NOTIFY_ACTIONS, [])
     options.setdefault(CONF_NOTIFY_PEOPLE, [])
-    options.setdefault(CONF_NOTIFY_ONLY_WHEN_HOME, DEFAULT_NOTIFY_ONLY_WHEN_HOME)
     options.setdefault(
         CONF_NOTIFY_LIVE_INTERVAL_SECONDS, DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS
     )
@@ -885,6 +974,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         version=CONFIG_ENTRY_VERSION,
         minor_version=CONFIG_ENTRY_MINOR_VERSION,
     )
+    _log_only_when_home_merge(_log, only_when_home_merged)
     _log.info(
         "Migrated WashData entry from version %s.%s to %s.%s",
         version, minor_version, CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION,

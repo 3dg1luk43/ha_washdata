@@ -1425,12 +1425,11 @@
             "label": "Shërbime progres live"
         },
         "notify_only_when_home": {
-            "doc": "Njofto vetëm kur të paktën një nga personat më sipër është në shtëpi.",
             "label": "Njofto vetëm kur në shtëpi"
         },
         "notify_people": {
-            "doc": "Entitetet person.* që kontrollon \"Njofto vetëm kur në shtëpi\".",
-            "label": "Njerëzit (për Vetëm kur në shtëpi)"
+            "doc": "Njoftimet presin derisa të paktën një nga këta persona të jetë në shtëpi. Lëreni bosh për të njoftuar gjithmonë.",
+            "label": "Njofto vetëm kur një nga këta persona është në shtëpi"
         },
         "notify_pre_complete_message": {
             "doc": "Teksti i çdo përditësimi live të progresit. Variablat shabllon: {device}, {program}, {minutes} (minutat e mbetura), {finish_time} (fundi i vlerësuar, p.sh. 14:30). Me çdo variabël tjetër përdoret teksti i paracaktuar.",

@@ -1456,12 +1456,11 @@
       "label": "Servisi živog napretka"
     },
     "notify_only_when_home": {
-      "doc": "Obaveštavajte samo kad je bar jedna od osoba iznad kod kuće.",
       "label": "Obavesti samo kad su kod kuće"
     },
     "notify_people": {
-      "doc": "person.* entiteti koje proverava „Obavesti samo kad su kod kuće“.",
-      "label": "Osobe (za Samo kad su kod kuće)"
+      "doc": "Obaveštenja čekaju dok bar jedna od ovih osoba ne bude kod kuće. Ostavite prazno da biste uvek primali obaveštenja.",
+      "label": "Obavesti samo kad je jedna od ovih osoba kod kuće"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst svakog ažuriranja napretka uživo. Promenljive šablona: {device}, {program}, {minutes} (preostali minuti), {finish_time} (procenjeni završetak, npr. 14:30). Za svaku drugu promenljivu koristi se podrazumevani tekst.",
