@@ -171,7 +171,9 @@ live watchdog injects -
 once the plug has been silent past ``off_delay`` or ``no_update_active_timeout``, on
 each ``watchdog_interval`` tick; the Playground emulates only the below-stop branch,
 so the harness writes these readings into the trace, as a 0.5.7+ recording holds
-them; nothing above Min Power), or ``silent`` (one report, nothing else).
+them, and lists them in ``synthetic_offsets`` (item 568), so they are fed as the
+watchdog's rows, not the plug's; nothing above Min Power), or ``silent`` (one
+report, nothing else).
 ``--standby-lift`` also raises every earlier reading below LEVEL to it, so the
 drying phase sits on the same flat level (the reporter's dishwasher never read below
 1.7 W while on; the stored profile cycles are not lifted). ``--no-dishwasher-band``
@@ -329,11 +331,13 @@ _AC: dict[str, Any] = {}
 
 
 def _install_anticrease_probe() -> None:
-    """Record what the #399 spin guard and the anti-crease finalise did.
+    """Record what the #399 spin guard, the #514 rest test and the anti-crease
+    finalise did.
 
-    Wraps three detector methods; the replay itself is unchanged. A hold is the
+    Wraps four detector methods; the replay itself is unchanged. A hold is the
     guard returning True on the finalise path (``_is_anticrease_tail``); the
-    standby-band path calls the same predicate and is recorded separately.
+    standby-band path calls the same predicate and is recorded separately. A rest
+    hold is the rest test returning True there, released at rest or at its cap.
     """
     from custom_components.ha_washdata import cycle_detector as cd  # noqa: PLC0415
     from custom_components.ha_washdata.const import (  # noqa: PLC0415
@@ -347,6 +351,7 @@ def _install_anticrease_probe() -> None:
     orig_tail = det_cls._is_anticrease_tail  # noqa: SLF001
     orig_pending = det_cls._anticrease_spin_pending  # noqa: SLF001
     orig_final = det_cls._maybe_finalize_anticrease_tail  # noqa: SLF001
+    orig_rest = det_cls._anticrease_rest_pending  # noqa: SLF001
 
     def is_tail(self: Any, ts: Any) -> bool:
         self._eval_ac_ctx = True
@@ -377,6 +382,24 @@ def _install_anticrease_probe() -> None:
             _AC["ac_reason"] = "event"
         return out
 
+    def rest_pending(self: Any, ts: Any, *args: Any, **kw: Any) -> bool:
+        # The #514 rest test (items 741 / 514): a hold, and what released it. The
+        # cap is the test's only clock read, so asked again with the clock at 0 a
+        # release the cap made is still pending; one the rest made is not.
+        out = orig_rest(self, ts, *args, **kw)
+        if "ac_final_ts" in _AC:
+            return out
+        if out:
+            _AC["ac_rest_held"] = True
+        elif _AC.get("ac_rest_held"):
+            self._gate_elapsed_s = lambda _ts: 0.0
+            try:
+                capped = orig_rest(self, ts, *args, **kw)
+            finally:
+                del self._gate_elapsed_s
+            _AC["ac_rest_reason"] = "cap" if capped else "rest"
+        return out
+
     def finalize(self: Any, ts: Any) -> bool:
         fired = orig_final(self, ts)
         if fired:
@@ -385,11 +408,14 @@ def _install_anticrease_probe() -> None:
             _AC["ac_final_ts"] = ts
             if _AC.get("ac_held"):
                 _AC["ac_release"] = _AC.get("ac_reason")
+            if _AC.get("ac_rest_held"):
+                _AC["ac_rest_release"] = _AC.get("ac_rest_reason")
         return fired
 
     det_cls._is_anticrease_tail = is_tail  # noqa: SLF001
     det_cls._anticrease_spin_pending = pending  # noqa: SLF001
     det_cls._maybe_finalize_anticrease_tail = finalize  # noqa: SLF001
+    det_cls._anticrease_rest_pending = rest_pending  # noqa: SLF001
     det_cls._eval_probe = True
 
 
@@ -435,6 +461,8 @@ def _install_stall_probe() -> None:
         if fired:
             _AC.setdefault("sb_finals", []).append(ts)
             _AC.setdefault("sb_why", []).append(why)
+            # Item 611: the watchdog tick (``held``) or a reading closed it.
+            _AC.setdefault("sb_via", []).append("tick" if kw.get("held") else "reading")
         return fired
 
     det_cls._set_stalled = set_stalled  # noqa: SLF001
@@ -665,16 +693,35 @@ def _with_standby_tail(
     ]
     t0 = t_end + step
     t1 = t0 + minutes * 60.0
+    injected: list[float] = []
     if cadence == "dense":
         times = [float(t) for t in np.arange(t0, t1, step)]
     elif cadence == "keepalive":
-        times = [t0, *keepalives(t0, t1)]
+        injected = [round(float(t), 1) for t in keepalives(t0, t1)]
+        times = [t0, *injected]
     else:
         times = [t0]
     tail = [[round(t, 1), level] for t in times]
     out = dict(cycle)
     out["power_data"] = head + tail + [[t1, 0.0], [t1 + 600.0, 0.0]]
-    out.pop("synthetic_offsets", None)  # rows added: provenance unknown
+    if injected:
+        # Items 742 / 744: the keepalives are the watchdog's rows, not the plug's,
+        # so they are listed as synthetic and fed as live feeds them (they never
+        # move the sensor's last report). The source's own synthetic rows in the
+        # kept head stay listed; no corpus trace carries any, so there every other
+        # row now reads as a report (a repeated value included).
+        from custom_components.ha_washdata import time_utils  # noqa: PLC0415
+
+        start = cycle.get("start_time")
+        src = time_utils.normalize_synthetic_offsets(
+            cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
+            start if isinstance(start, str) else None,
+        ) or []
+        keys = {time_utils.offset_key(t) for t in src}
+        kept = [float(t) for t, _p in head if time_utils.offset_key(t) in keys]
+        out[time_utils.SYNTHETIC_OFFSETS_KEY] = sorted(kept + injected)
+    else:
+        out.pop("synthetic_offsets", None)  # rows added: provenance unknown
     return out, t0, t1
 
 
@@ -1336,6 +1383,11 @@ def _replay_export(
             1 for ev in events
             if ev.get("type") == "state" and ev.get("detail") == "anti_wrinkle->starting"
         )
+        # Every finish's reason, for a row-by-row comparison of two arms (items 607/611).
+        finish_reasons = [
+            str(ev.get("detail") or "").partition(" ")[0].removeprefix("reason=")
+            for ev in events if ev.get("type") == "finished"
+        ]
         rows.append((ci, {
             "export": _export_key(path),
             "device_type": device_type,
@@ -1373,6 +1425,9 @@ def _replay_export(
             "ac_final_s": round(ac_final_s, 1) if ac_final_s is not None else None,
             "ac_held": bool(_AC.get("ac_held")),
             "ac_release": _AC.get("ac_release"),
+            # The #514 rest test held the finalise; released at "rest" or the "cap".
+            "ac_rest_held": bool(_AC.get("ac_rest_held")),
+            "ac_rest_release": _AC.get("ac_rest_release"),
             "ac_early": bool(
                 ac_final_s is not None and highs and ac_final_s < highs[-1]
             ),
@@ -1380,6 +1435,9 @@ def _replay_export(
             "sb_held": bool(_AC.get("sb_held")),
             "aw_entry": aw_entry,
             "aw_restarts": aw_restarts,
+            "finishes_s": [round(t, 1) for t in finishes],
+            "finish_reasons": finish_reasons,
+            "sb_via": (_AC.get("sb_via") or [None])[0],
             "user_pause": bool(user_pause and halt_s is not None),
             # The cycle-end label verdict of the longest detected piece (item 514).
             "label_profile": out.get("label_profile"),

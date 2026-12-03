@@ -27,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -290,11 +291,17 @@ def _replay(*, step: float, expected: float, tail_s: float | None,
 def test_a_soak_matched_to_a_shorter_profile_is_not_closed_mid_rinse() -> None:
     """The reporter's soak runs: the match's expected ends inside the rinse. Unarmed
     (HEAD on this washer) the 0.98 x expected clock finalised there; armed by the
-    tail's shape the event waits for the final spin."""
+    tail's shape the event waits for the final spin. Since item 741 the unarmed
+    clock asks for the tail's rest too, so it waits past the rinse as well; with the
+    rest test answering "rests" it closes mid-rinse as before."""
     expected = 3600.0          # 0.98 x expected = 58.8 min, the rinse runs to 65 min
     unarmed = _replay(step=3.0, expected=expected, tail_s=None, evidence=None,
                       until=SPIN_END + 900.0, spin_w=200.0)
-    assert unarmed is not None and unarmed < SPIN_END - 300.0
+    assert unarmed is not None and unarmed >= SPIN_END
+    with patch.object(CycleDetector, "_anticrease_rest_pending", return_value=False):
+        no_rest_test = _replay(step=3.0, expected=expected, tail_s=None, evidence=None,
+                               until=SPIN_END + 900.0, spin_w=200.0)
+    assert no_rest_test is not None and no_rest_test < SPIN_END - 300.0
     armed = _replay(step=3.0, expected=expected, tail_s=0.0, evidence=(True, False),
                     until=SPIN_END + 900.0, spin_w=200.0)
     assert armed is not None and SPIN_END + ANTI_CREASE_PROGRAMME_END_QUIET_S <= armed

@@ -11,6 +11,11 @@ reports every 37, 40, 50 or 70-90 s the oldest reading inside sits 148, 160, 150
 Fix: the reading just before the window is the level at its start (step-hold), so
 when it is under ``anti_wrinkle_max_power`` too the window shows a whole tail and is
 accepted. A window that starts on a reading above max power keeps the 90% test.
+
+Item 741: these runs used to finalise 4-5 min before the final spin, in the wash's
+100/30 W drum stretch past 0.98 x expected, and the spin then restarted a cycle; the
+bounds below were one-sided and did not see it. On the clock path the finalise now
+asks for the tail's rest as well, so it comes after the spin, once.
 """
 from __future__ import annotations
 
@@ -18,9 +23,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.ha_washdata.const import ANTI_CREASE_CONFIRM_WINDOW_S
+from custom_components.ha_washdata.const import (
+    ANTI_CREASE_CONFIRM_WINDOW_S,
+    SMART_TERM_TAIL_WINDOW_S,
+)
 from custom_components.ha_washdata.cycle_detector import (
     STATE_ANTI_WRINKLE,
+    STATE_RUNNING,
     CycleDetector,
     CycleDetectorConfig,
 )
@@ -78,22 +87,35 @@ def _run(step: float):
     return ended, states
 
 
+def _restarted(states: list[tuple[float, str]], after: float) -> bool:
+    return any(s == STATE_RUNNING and t > after for t, s in states)
+
+
 @pytest.mark.parametrize("step", [37.0, 40.0, 50.0, 70.0, 80.0])
 def test_a_steady_sparse_plug_finalises_on_the_tail(step: float) -> None:
     ended, states = _run(step)
     finalised = [t for t, s in states if s == STATE_ANTI_WRINKLE]
     assert ended and finalised, states[-5:]
-    # One window plus a reading or two after the spin, not the trace's end.
+    # After the spin (item 741), one window plus a reading or two after it, not the
+    # trace's end; one cycle.
+    assert WASH_END < finalised[0]
     assert finalised[0] - WASH_END <= ANTI_CREASE_CONFIRM_WINDOW_S + 2 * step + 1.0
     assert ended[0]["termination_reason"] == "smart"
+    assert len(ended) == 1 and not _restarted(states, finalised[0])
 
 
 @pytest.mark.parametrize("step", [10.0, 30.0])
-def test_a_dense_plug_finalises_as_before(step: float) -> None:
+def test_a_dense_plug_finalises_on_the_tail(step: float) -> None:
+    """After the spin, once both the 180 s window and the #364 trailing mean (the
+    last 5% of the run, 270 s here, at most 3.5 x the profile's 60 W tail) have
+    cleared it: 200-220 s on these plugs. One window plus a reading was the bound
+    while the run finalised before the spin (item 741)."""
     ended, states = _run(step)
     finalised = [t for t, s in states if s == STATE_ANTI_WRINKLE]
     assert finalised
-    assert finalised[0] - WASH_END <= ANTI_CREASE_CONFIRM_WINDOW_S + step + 1.0
+    assert WASH_END + ANTI_CREASE_CONFIRM_WINDOW_S <= finalised[0]
+    assert finalised[0] <= WASH_END + SMART_TERM_TAIL_WINDOW_S
+    assert len(ended) == 1 and not _restarted(states, finalised[0])
 
 
 def test_a_window_that_starts_on_the_spin_still_waits() -> None:

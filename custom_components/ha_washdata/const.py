@@ -1444,7 +1444,10 @@ BANKED_TAIL_REPAIR_MIN_S = 60.0
 # capture, a golden cycle). Shared by the banked-tail repair and the live
 # `_keep_tail_cap` (register item 384), so the two store the same duration.
 TRUSTED_LENGTH_FLOOR_FRAC = 0.9
-STANDBY_BAND_WINDOW_S = 600.0         # require a >=10 min flat plateau
+# A >= 10 min flat plateau. The watchdog tick (`check_standby_band`) also waits
+# this long after the sensor's last report (items 742 / 744), so the window it
+# judges holds no reading of the plug's.
+STANDBY_BAND_WINDOW_S = 600.0
 STANDBY_BAND_MAX_FRACTION = 0.10      # plateau level <= 10% of the cycle's peak
 STANDBY_BAND_FLATNESS_FRACTION = 0.03  # window (max-min) <= 3% of the cycle's peak
 STANDBY_BAND_FLATNESS_FLOOR_W = 2.0   # absolute flatness floor for low-peak devices
@@ -1573,6 +1576,17 @@ ANTI_CREASE_SPIN_ARM_MIN_MEMBERS = 2
 # out: no cool-down, 40 of 208 corpus washer tails never rest under the bar (a
 # low Stop Threshold under a 3 W anti-crease base would wait for the cap), and
 # the same replay gains them little (early 13 / 12 -> 11 / 11, splits 12 -> 11).
+# Item 741: these three apply as written on the programme-end path only (a
+# washer-dryer whose programmes end in a quiet tail). On the clock path (the
+# finalise ratio opened the gate) every anti-wrinkle type is tested, against
+# standby_near_stop_ceiling of the exit level (max(2 x, + 3 W), which admits that
+# 3 W base), held to ENDING_HARD_FINALIZE_RATIO x expected: with item 607's
+# boundary credit a washer's rinse, a washer-dryer drying under a short wash match
+# and a dryer still cooling at 1.25 x passed the window on a strictly periodic
+# plug. Forced-anti-wrinkle replays, early > 1 / > 5 min and cuts: exact 40 s with
+# the recorded tails 37 / 31 / 32 -> 22 / 17 / 17, native cadence 32 / 25 / 24 ->
+# 16 / 11 / 11; no run that ended on time ends more than 10 min later; the
+# shipped settings unchanged.
 ANTI_CREASE_REST_DEVICE_TYPES = (DEVICE_TYPE_DRYER, DEVICE_TYPE_WASHER_DRYER)
 ANTI_CREASE_REST_FACTOR = 2.0
 ANTI_CREASE_REST_WAIT_MAX_RATIO = 1.25

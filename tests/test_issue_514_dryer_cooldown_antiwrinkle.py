@@ -12,6 +12,12 @@ What separates the two is the rest between tumbles: on a dryer or washer-dryer
 the window must now spend at least half its time at rest (step-hold median at or
 under ``ANTI_CREASE_REST_FACTOR`` x the anti-wrinkle exit level) before the
 finalise may fire, for at most ``ANTI_CREASE_REST_WAIT_MAX_RATIO`` x expected.
+
+Item 741: on the clock path (no observed programme end, which is every dryer) the
+test covers washers too, its bar is ``standby_near_stop_ceiling`` of the exit level
+(max(2 x, + 3 W); 5 W here, so the 1.3-1.7 W rest still passes) and it holds to
+``ENDING_HARD_FINALIZE_RATIO`` x expected: a cool-down still running at 1.25 x was
+finalised into anti-wrinkle on a strictly periodic plug.
 """
 
 from __future__ import annotations
@@ -44,6 +50,8 @@ STEPS = (52.0, 41.0, 58.0, 47.0, 60.0, 44.0, 55.0, 40.0, 49.0, 57.0)
 # Programme time runs from the cycle's start, its first reading after 60 s.
 START = STEPS[0] + STEPS[1]
 CAP = EXPECTED * C.ANTI_CREASE_REST_WAIT_MAX_RATIO
+# Item 741: a dryer is always on the clock path, where the hold ends here.
+CLOCK_CAP = EXPECTED * C.ENDING_HARD_FINALIZE_RATIO
 
 
 def _reading_at_or_after(t: float) -> int:
@@ -171,28 +179,34 @@ def test_a_washer_dryer_drying_cool_down_waits_too():
 
 def test_a_tail_that_never_rests_still_closes_at_the_cap():
     """The drum turns on for good after the heating (no rest at all): released at
-    ANTI_CREASE_REST_WAIT_MAX_RATIO x expected, never before, never hung."""
+    ENDING_HARD_FINALIZE_RATIO x expected (item 741; ANTI_CREASE_REST_WAIT_MAX_RATIO
+    before, when a cool-down still running at 1.25 x was finalised), never before,
+    never hung."""
     def no_rest(k: int, t: float) -> float:
         return dryer(k, t) if t < HEAT_END else _cool(k)
 
     run = _Run(_cfg())
-    run.run(no_rest, START + CAP + 900.0)
+    run.run(no_rest, START + CLOCK_CAP + 900.0)
     fin = run.finished_into_anti_wrinkle_at()
     assert fin is not None
     # Released on the first reading after the cap whose 180 s window passes (see
     # above: some readings only on a 40-60 s plug).
-    assert START + CAP <= fin < START + CAP + 900.0, (fin, CAP)
+    assert START + CLOCK_CAP <= fin < START + CLOCK_CAP + 900.0, (fin, CLOCK_CAP)
     assert len(run.ends) == 1
 
 
 def _finalised_at(device_type: str, power_at, until: float, rule: bool) -> float | None:
-    """When the run finished into anti-wrinkle, with the #514 rest test on or off."""
-    types = C.ANTI_CREASE_REST_DEVICE_TYPES if rule else ()
-    with patch(
-        "custom_components.ha_washdata.cycle_detector.ANTI_CREASE_REST_DEVICE_TYPES", types
-    ):
-        run = _Run(_cfg(device_type))
+    """When the run finished into anti-wrinkle, with the #514 rest test on or off.
+
+    Off is the test itself answering "no hold": since item 741 the clock path
+    tests every anti-wrinkle type, so emptying ANTI_CREASE_REST_DEVICE_TYPES no
+    longer turns it off."""
+    run = _Run(_cfg(device_type))
+    if rule:
         run.run(power_at, until)
+    else:
+        with patch.object(CycleDetector, "_anticrease_rest_pending", return_value=False):
+            run.run(power_at, until)
     return run.finished_into_anti_wrinkle_at()
 
 
@@ -211,9 +225,12 @@ def test_a_rest_before_expected_is_left_to_the_clock():
     assert without <= with_rule <= without + max(STEPS)
 
 
-def test_a_washing_machine_is_unchanged():
-    """Washers keep the window as it was (no cool-down; their programme-end path
-    already reads the tail's own rest): the same finalise, inside the drum."""
+def test_a_washing_machine_on_the_clock_path_waits_for_the_rest_too():
+    """Item 741: before, washers kept the window alone and finalised inside the
+    150-230 W drum stretch past expected (a washer's rinse looks the same). On the
+    clock path a washer is tested too: it finalises on the rest after the drum
+    stops, within the window and a few readings (40-60 s plug)."""
     fin = _finalised_at("washing_machine", dryer, COOL_END + 1800.0, rule=True)
-    assert fin is not None and fin < COOL_END
-    assert fin == _finalised_at("washing_machine", dryer, COOL_END + 1800.0, rule=False)
+    assert fin is not None and COOL_END <= fin < COOL_END + 900.0
+    before = _finalised_at("washing_machine", dryer, COOL_END + 1800.0, rule=False)
+    assert before is not None and before < COOL_END

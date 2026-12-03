@@ -5304,8 +5304,11 @@ class CycleDetector:
             # Item 611, the watchdog tick on a silent plug: the last reading's level
             # holds to `timestamp` (a change-only plug says nothing while it holds a
             # flat standby) and the reading before the window holds into its start,
-            # so that reading's level is part of the window. Only the gaps between
-            # real readings are judged; the silence after the last one is what the
+            # so that reading's level is part of the window. The tick asks only
+            # after a whole window without a report (items 742 / 744), so that
+            # reading is the plug's last one and the window holds at most the
+            # watchdog's keepalives at its level. Only the gaps between real
+            # readings are judged; the silence after the last one is what the
             # tick stands in for, as the keepalives it replaces did.
             real = [_standby_boundary_ts, *window_ts] if _standby_boundary_ts else []
             if not saw_older or (len(real) >= 2 and self._window_has_outage_gap(real)):
@@ -5501,12 +5504,33 @@ class CycleDetector:
         window). The tick reads only the clock: the last reading's level, carried
         forward. Where the readings path asks (RUNNING, or ENDING on a level at or
         above the stop threshold), never in a recorded sensor outage.
+
+        Items 742 / 744: only once the sensor has sent nothing for a whole
+        ``STANDBY_BAND_WINDOW_S`` (``_last_real_reading_time``: a keepalive never
+        moves it). The window then holds no reading of the plug's, so the reading
+        before it is the plug's last one and step-hold proves the whole window at
+        its level. A plug still reporting is the readings path's (its minimum of
+        3 readings and 90% coverage): on a 120 s plug the tick ran between every
+        pair of reports and closed a 1-3 W soak 37.6 min before the programme end
+        (744), and the boundary reading of a window with readings of its own set
+        the plateau level and the trim ceiling, which stored a Quick Wash at 626
+        of 707 s (742). Costs: a plateau re-reported within the last window waits
+        for the readings path; a plug reporting every ~200-600 s gets no standby
+        close on the tick (the state before item 611); a plug slower than the
+        window still reaches the tick between two reports (no median-gap term: on
+        a change-only plug ``_recent_dts`` is long by construction and would delay
+        the silent-plug close); after a restart the manager's setup read is a real
+        reading, so a restored silent cycle waits one more window. Never set
+        (None): no close on the tick.
         """
         timestamp = dt_util.as_utc(timestamp)
         if self._last_process_time is not None and timestamp <= self._last_process_time:
             return False
         if self._sensor_outage_since is not None or not self._power_readings:
             return False
+        last_real = self._last_real_reading_time
+        if last_real is None or (timestamp - last_real).total_seconds() <= STANDBY_BAND_WINDOW_S:
+            return False  # the window keeps a reading 600 s old: strictly more
         power = float(self._power_readings[-1][1])
         if power < float(self._config.stop_threshold_w):
             return False  # below stop the keepalives reach the readings path
@@ -5921,6 +5945,9 @@ class CycleDetector:
         # ENDING_HARD_FINALIZE could then close the cycle - that is the #296 hang.
         if self._anticrease_spin_pending(timestamp):
             return False
+        # Item 741: which path opened the gate, asked once. Armed, the programme
+        # end opened it; otherwise the clock (elapsed >= finalize ratio x expected).
+        armed = self._anticrease_programme_end_armed()
         max_power = float(self._config.anti_wrinkle_max_power)
         # Walk the tail; readings are chronological so we can break once outside the
         # window (O(window), not O(n)).
@@ -5974,7 +6001,8 @@ class CycleDetector:
         if max(window) > max_power:
             return False  # a heating / high-spin reading in the window - still washing
         if self._anticrease_rest_pending(
-            timestamp, window_ts, window, _ac_boundary_ts, boundary_p
+            timestamp, window_ts, window, _ac_boundary_ts, boundary_p,
+            armed=armed, span=ANTI_CREASE_CONFIRM_WINDOW_S,
         ):
             return False
         return True
@@ -5986,9 +6014,12 @@ class CycleDetector:
         window: list[float],
         boundary_ts: datetime | None,
         boundary_p: float,
+        *,
+        armed: bool,
+        span: float,
     ) -> bool:
-        """Whether a dryer or washer-dryer past its expected duration is still in
-        its cool-down, not its anti-crease tail, so the finalise must wait (#514).
+        """Whether a run past its expected duration is still working, not in its
+        anti-crease tail, so the finalise must wait (#514, item 741).
 
         After the last heating a dryer can turn its drum for many minutes without a
         pause (120-230 W on the corpus and the reporter's), then rest near standby
@@ -5999,28 +6030,52 @@ class CycleDetector:
         two is the rest: the tail spends most of its time at its base, the
         cool-down almost none (a drum reversal a sparse plug catches is a single
         reading, which is why "any reading at rest" is not enough). So at least
-        half the window (step-hold time-weighted median) must sit at or under
-        ``ANTI_CREASE_REST_FACTOR`` x the anti-wrinkle exit level
-        (``max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, stop_threshold_w)``), the bar the
-        washer programme-end test applies to its tail.
+        half the window (step-hold time-weighted median) must sit at or under the
+        rest bar.
 
-        Delay-only and bounded like the #399 guard: never holds past
-        ``ANTI_CREASE_REST_WAIT_MAX_RATIO`` x expected (programme time, item 511),
-        so a tail whose base sits above the bar, or a drum that never rests, still
-        closes. Washers keep the window as it was (no cool-down; their
-        programme-end path already reads the tail's own rest).
+        Two paths, told apart by ``armed`` (``_anticrease_programme_end_armed``):
+
+        * Programme end (``armed``, a washer or washer-dryer whose programmes end
+          in a quiet tail): only a washer-dryer is tested (a washer's programme
+          end already reads the tail's own rest), the bar is
+          ``ANTI_CREASE_REST_FACTOR`` x the anti-wrinkle exit level
+          (``max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, stop_threshold_w)``, the bar the
+          washer programme-end test applies) and the hold ends at
+          ``ANTI_CREASE_REST_WAIT_MAX_RATIO`` x expected.
+        * Clock (the finalise ratio opened the gate, no programme end seen): every
+          anti-wrinkle type is tested, the bar is ``standby_near_stop_ceiling`` of
+          the exit level (max(2 x, + 3 W), so a 3 W anti-crease base on a sub-watt
+          Stop Threshold rests) and the hold ends at ``ENDING_HARD_FINALIZE_RATIO``
+          x expected (item 741). There the 180 s window passed a washer's
+          150-350 W rinse and spin, a washer-dryer's drying under a short wash
+          match and a dryer's cool-down still running at 1.25 x on a strictly
+          periodic plug (item 607 counts the reading before the window): 17-23 new
+          early ends per replayed 37-120 s arm with anti-wrinkle forced on. Cost:
+          a tail whose base sits above the bar, or a drum that never rests, now
+          finalises at 2 x expected instead of 1.25 x (a dryer) or 180 s after the
+          spin (a washer); no replayed real tail does.
+
+        Delay-only and bounded like the #399 guard (programme time, item 511).
+        ``span``: the window the finalise accepted, which the median is taken over.
         """
-        if self._config.device_type not in ANTI_CREASE_REST_DEVICE_TYPES:
+        if armed:
+            if self._config.device_type not in ANTI_CREASE_REST_DEVICE_TYPES:
+                return False
+        elif self._config.device_type not in (
+            DEVICE_TYPE_WASHING_MACHINE, DEVICE_TYPE_DRYER, DEVICE_TYPE_WASHER_DRYER,
+        ):
             return False
         expected = self._expected_duration
         if expected <= 0:
             return False
-        if self._gate_elapsed_s(timestamp) >= expected * ANTI_CREASE_REST_WAIT_MAX_RATIO:
+        # Item 741: the clock path holds to ENDING_HARD_FINALIZE_RATIO (above).
+        cap = ANTI_CREASE_REST_WAIT_MAX_RATIO if armed else ENDING_HARD_FINALIZE_RATIO
+        if self._gate_elapsed_s(timestamp) >= expected * cap:
             return False
-        rest_w = ANTI_CREASE_REST_FACTOR * max(
-            DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w)
+        exit_w = max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w))
+        rest_w = (
+            ANTI_CREASE_REST_FACTOR * exit_w if armed else standby_near_stop_ceiling(exit_w)
         )
-        span = ANTI_CREASE_CONFIRM_WINDOW_S
         t0 = timestamp - timedelta(seconds=span)
         ts_list = list(reversed(window_ts))
         p_list = list(reversed(window))

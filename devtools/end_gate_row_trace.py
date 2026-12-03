@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+# WashData - Home Assistant integration for appliance cycle monitoring via smart plugs.
+# Copyright (C) 2026 Lukas Bandura
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Replay one ``end_gate_eval.py`` row and print why its first finish fired.
+
+For a row ``end_gate_rowdiff.py`` lists as a new early end or cut: the replay's
+events (state changes, match commits, verified pause, finishes), the replayed
+readings around the first finish, the export's stop / anti-wrinkle settings and
+the matched profile's expected duration and terminal signature. The replay is
+``end_gate_eval._replay_export`` for that one cycle with the same flags, so the
+row it prints is the row the run wrote.
+
+    python3 devtools/end_gate_row_trace.py EXPORT_SUBSTR CYCLE_ID[,CYCLE_ID...] [end_gate_eval flags]
+        [--window S] [--events N]
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+_HERE = Path(__file__).resolve().parent
+
+
+def _harness() -> Any:
+    spec = importlib.util.spec_from_file_location("wd_end_gate_eval", _HERE / "end_gate_eval.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main(argv: list[str]) -> int:
+    export_sub, cid, rest = argv[0], argv[1], list(argv[2:])
+    window = 900.0
+    n_events = 60
+    if "--window" in rest:
+        i = rest.index("--window")
+        window = float(rest[i + 1])
+        del rest[i:i + 2]
+    if "--events" in rest:
+        i = rest.index("--events")
+        n_events = int(rest[i + 1])
+        del rest[i:i + 2]
+    eg = _harness()
+    flags = {
+        "anti_wrinkle": "export", "tumble_tail": False, "shipped_watchdog": False,
+        "cadence": None, "standby": None,
+    }
+    if "--anti-wrinkle" in rest:
+        flags["anti_wrinkle"] = rest[rest.index("--anti-wrinkle") + 1]
+    flags["tumble_tail"] = "--tumble-tail" in rest
+    flags["shipped_watchdog"] = "--shipped-watchdog" in rest
+    if "--cadence" in rest:
+        flags["cadence"] = eg._parse_cadence(rest[rest.index("--cadence") + 1])  # noqa: SLF001
+    if "--standby-tail" in rest:
+        flags["standby"] = {
+            "level": rest[rest.index("--standby-tail") + 1],
+            "cadence": rest[rest.index("--standby-cadence") + 1]
+            if "--standby-cadence" in rest else "dense",
+            "minutes": 120.0, "lift": "--standby-lift" in rest,
+            "floor": "--standby-floor" in rest,
+        }
+    eg._setup_replay(False, False)  # noqa: SLF001
+    _install_fire_probe()
+    corpus = eg.REPO / "cycle_data"
+    devices, _clones = eg._corpus_module().load_corpus(corpus)  # noqa: SLF001
+    paths = [corpus / d.path for d in devices]
+    path = next(
+        p for p in paths
+        if export_sub in str(p) or export_sub in eg._export_key(p)  # noqa: SLF001
+    )
+    found = eg._export_doc(path, True, None)  # noqa: SLF001
+    _doc, device_type, cycles = found
+    wanted = cid.split(",")
+    cis = [i for i, c in enumerate(cycles) if any(str(c.get("id")).startswith(w) for w in wanted)]
+    captured_by: dict[int, dict[str, Any]] = {}
+    real_sim = eg._simulate  # noqa: SLF001
+    current: list[int] = []
+
+    def sim(cycle: Any, cfg: Any, store: Any, opts: Any, prebuilt: Any) -> Any:
+        out = real_sim(cycle, cfg, store, opts, prebuilt)
+        captured_by[current[0]] = dict(cycle=cycle, cfg=cfg, store=store, out=out)
+        return out
+
+    eg._simulate = sim  # noqa: SLF001
+    rc = 1
+    for ci in cis:
+        current[:] = [ci]
+        rows = eg._replay_export(  # noqa: SLF001
+            path, False, True, all_formats=True, only=frozenset({ci}), memo=True, **flags,
+        )
+        if not rows:
+            print(f"cycle {cycles[ci].get('id')}: no row")
+            continue
+        rc = 0
+        _print_row(eg, path, device_type, cycles, ci, rows[0][1], captured_by[ci], window, n_events)
+        print("\n" + "=" * 100 + "\n")
+    return rc
+
+
+#: What the detector held when the anti-crease finalise fired, per replay.
+_FIRES: list[dict[str, Any]] = []
+
+
+def _install_fire_probe() -> None:
+    """Record the match, clock and gate path at every anti-crease finalise."""
+    from custom_components.ha_washdata import cycle_detector as cd  # noqa: PLC0415
+
+    orig = cd.CycleDetector._maybe_finalize_anticrease_tail  # noqa: SLF001
+
+    def fin(self: Any, ts: Any) -> bool:
+        elapsed = self._gate_elapsed_s(ts)  # noqa: SLF001
+        armed = self._anticrease_programme_end_armed()  # noqa: SLF001
+        # The window the finalise judges, as the dryer rest test reads it (#514):
+        # step-hold time-weighted median of the last ANTI_CREASE_CONFIRM_WINDOW_S,
+        # the reading before it holding into its start; and that test's rest bar.
+        import numpy as np  # noqa: PLC0415
+        from custom_components.ha_washdata import spin_rhythm  # noqa: PLC0415
+        from custom_components.ha_washdata.const import (  # noqa: PLC0415
+            ANTI_CREASE_CONFIRM_WINDOW_S, ANTI_CREASE_REST_FACTOR, DEFAULT_ANTI_WRINKLE_EXIT_POWER,
+        )
+        span = ANTI_CREASE_CONFIRM_WINDOW_S
+        rd = [(t, float(p)) for t, p in self._power_readings]  # noqa: SLF001
+        off = np.asarray([(t - ts).total_seconds() + span for t, _p in rd], dtype=float)
+        pw = np.asarray([p for _t, p in rd], dtype=float)
+        median = spin_rhythm.tw_median(off, pw, 0.0, span) if len(rd) else None
+        rest_w = ANTI_CREASE_REST_FACTOR * max(
+            DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w)  # noqa: SLF001
+        )
+        info = {
+            "window_median_w": None if median is None else round(float(median), 1),
+            "rest_w": round(float(rest_w), 2),
+            "profile": self._matched_profile,  # noqa: SLF001
+            "expected_s": round(float(self._expected_duration), 1),  # noqa: SLF001
+            "elapsed_s": round(float(elapsed), 1),
+            "conf": round(float(self._last_match_confidence), 3),  # noqa: SLF001
+            "ambiguous": bool(self._match_ambiguous),  # noqa: SLF001
+            "armed": bool(armed),
+            "terminal_high": self._matched_terminal_high,  # noqa: SLF001
+            "cycle_max_w": round(float(self._cycle_max_power), 1),  # noqa: SLF001
+        }
+        fired = orig(self, ts)
+        if fired:
+            _FIRES.append({"ts": ts, **info})
+        return fired
+
+    cd.CycleDetector._maybe_finalize_anticrease_tail = fin  # noqa: SLF001
+
+
+def _print_row(
+    eg: Any, path: Any, device_type: str, cycles: list[Any], ci: int, row: dict[str, Any],
+    captured: dict[str, Any], window: float, n_events: int,
+) -> None:
+    cfg, store = captured["cfg"], captured["store"]
+    print(f"export {eg._export_key(path)}  type {device_type}  cycle {row['id']}")  # noqa: SLF001
+    print(
+        f"stop {cfg.stop_threshold_w} W  start {cfg.start_threshold_w} W  min_power "
+        f"{cfg.min_power} W  off_delay {cfg.off_delay}  min_off_gap {cfg.min_off_gap}  "
+        f"anti_wrinkle {cfg.anti_wrinkle_enabled} (max {cfg.anti_wrinkle_max_power} W)  "
+        f"watchdog {row['watchdog_s']}"
+    )
+    keys = (
+        "label", "matched_profile", "confidence", "active_span_s", "prog_end_s",
+        "first_end_s", "end_offset_s", "finishes_s", "finish_reasons", "detected_count",
+        "final_duration_s", "ac_final_s", "ac_release", "sb_final_s", "sb_via",
+        "aw_entry", "aw_restarts", "last_high_s", "label_profile", "label_reason",
+    )
+    print(json.dumps({k: row.get(k) for k in keys}))
+    for name in {row.get("label"), row.get("matched_profile")} - {None}:
+        prof = (store.get_profiles() or {}).get(name) or {}
+        env = store.get_envelope(name) if hasattr(store, "get_envelope") else None
+        env = env or {}
+        print(
+            f"profile {name!r}: avg_duration {prof.get('avg_duration')}  "
+            f"tail_ref {bool(env.get('tail_ref'))}  spin_ref {bool(env.get('spin_ref'))}"
+        )
+    base_t = eg.playground._cycle_base_time(captured["cycle"])  # noqa: SLF001
+    for f in _FIRES:
+        off = (f["ts"] - base_t).total_seconds()
+        print("anti-crease fire at " + f"{off / 60:.2f}m: " + json.dumps(
+            {k: v for k, v in f.items() if k != "ts"}, ensure_ascii=False, default=str))
+    _FIRES.clear()
+    events = captured["out"].get("events") or []
+    first = row.get("first_end_s")
+    print("\nevents:")
+    shown = [
+        e for e in events
+        if e.get("type") not in ("match",)
+        and (first is None or abs(float(e.get("t") or 0.0) - float(first)) <= window * 4)
+    ]
+    for e in shown[-n_events:]:
+        print(f"  {float(e['t']) / 60.0:8.2f}m {e['type']:<14} {e['detail']}")
+    if first is not None:
+        pts = eg._cycle_readings(captured["cycle"])  # noqa: SLF001
+        near = [(t, p) for t, p in pts if float(first) - window <= t <= float(first) + 120.0]
+        print(f"\nreplayed readings {window / 60:.0f} min before the first finish "
+              f"({float(first) / 60:.2f}m; programme end {float(row['prog_end_s'] or 0) / 60:.2f}m):")
+        print("  " + "  ".join(f"{t / 60:.2f}m:{p:g}" for t, p in near))
+        src = eg._cycle_readings(cycles[ci])  # noqa: SLF001
+        after = [(t, p) for t, p in src if float(first) - 60.0 <= t <= float(row["prog_end_s"] or first) + 120.0]
+        print(f"\nsource trace from the first finish to the programme end (+2 min), {len(after)} readings:")
+        print("  " + "  ".join(f"{t / 60:.2f}m:{p:g}" for t, p in after[:160]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
