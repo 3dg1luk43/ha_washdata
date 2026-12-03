@@ -1960,6 +1960,7 @@
     "store_imported": "Geïmporteerd in {profile}",
     "store_no_appliance": "Stel eerst het merk en model van je apparaat in bij Instellingen.",
     "store_share_failed": "Delen mislukt: {error}",
+    "store_already_shared": "Staat al in de communitystore als \"{program}\".",
     "store_shared": "Gedeeld in de communitystore, in afwachting van beoordeling.",
     "appliance_added": "Apparaat toegevoegd, wacht op goedkeuring",
     "brand_added": "Merk toegevoegd, wacht op goedkeuring",

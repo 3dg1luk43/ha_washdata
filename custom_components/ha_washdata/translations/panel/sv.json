@@ -1960,6 +1960,7 @@
     "store_imported": "Importerad till {profile}",
     "store_no_appliance": "Ange apparatens märke och modell i Inställningar först.",
     "store_share_failed": "Delningen misslyckades: {error}",
+    "store_already_shared": "Finns redan i gemenskapsbutiken som \"{program}\".",
     "store_shared": "Delad till gemenskapsbutiken, väntar på granskning.",
     "appliance_added": "Apparat tillagd, väntar på godkännande",
     "brand_added": "Märke tillagt, väntar på godkännande",

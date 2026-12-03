@@ -1804,6 +1804,7 @@
     "store_imported": "Importat în {profile}",
     "store_no_appliance": "Stabiliți mai întâi marca și modelul aparatului dvs. în Setări.",
     "store_share_failed": "Partajarea a eșuat: {error}",
+    "store_already_shared": "Există deja în magazinul comunității ca \"{program}\".",
     "store_shared": "Partajat în magazinul comunității, în așteptarea examinării.",
     "appliance_added": "Aparat adăugat, în așteptarea aprobării",
     "contrib_device_changed": "Adăugat în magazinul comunității, dar dispozitivul selectat s-a schimbat în timp ce formularul era deschis. Selectați-l în Setări.",

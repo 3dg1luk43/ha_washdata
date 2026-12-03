@@ -439,6 +439,11 @@ class _UploadRecorder:
         self.sent.append(args)
         return {"ok": True, "cycle_ids": ["store-cycle"]}
 
+    async def cycle_exists(self, _cycle_id: str) -> bool:
+        # A fixed id is not the content hash the bridge predicts, so the second share
+        # looks like a copy elsewhere (item 746); "gone" lets it upload as this test wants.
+        return False
+
     def last_error(self) -> None:
         return None
 

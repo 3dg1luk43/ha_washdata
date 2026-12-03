@@ -1869,6 +1869,7 @@
         "store_imported": "{profile} にインポートしました",
         "store_no_appliance": "先に設定で家電のブランドとモデルを設定してください。",
         "store_share_failed": "共有に失敗しました: {error}",
+        "store_already_shared": "このサイクルは既に「{program}」としてコミュニティストアにあります。",
         "store_shared": "コミュニティストアに共有しました（審査待ち）",
         "appliance_added": "家電を追加しました（承認待ち）",
         "brand_added": "ブランドを追加しました（承認待ち）",

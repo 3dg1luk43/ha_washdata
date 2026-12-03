@@ -1960,6 +1960,7 @@
     "store_imported": "Flutt inn í {profile}",
     "store_no_appliance": "Stilltu fyrst vörumerki og gerð tækisins í Stillingum.",
     "store_share_failed": "Deiling mistókst: {error}",
+    "store_already_shared": "Er nú þegar í samfélagsversluninni sem \"{program}\".",
     "store_shared": "Deilt í samfélagsversluninni, bíður yfirferðar.",
     "appliance_added": "Tæki bætt við, bíður samþykkis",
     "brand_added": "Vörumerki bætt við, bíður samþykkis",

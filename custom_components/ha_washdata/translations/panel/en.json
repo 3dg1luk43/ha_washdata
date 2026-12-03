@@ -2026,6 +2026,7 @@
     "store_pick_profile_share": "Pick a profile to share into",
     "store_search_failed": "Search failed: {error}",
     "store_share_failed": "Share failed: {error}",
+    "store_already_shared": "Already in the community store as \"{program}\".",
     "store_shared": "Shared to the community store - pending review.",
     "store_unavailable": "The community store is not available.",
     "suggestions_applied": "Suggestions applied; integration reloading",

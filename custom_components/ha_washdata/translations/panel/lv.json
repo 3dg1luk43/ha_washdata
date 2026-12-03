@@ -1889,6 +1889,7 @@
     "store_imported": "Importēts profilā {profile}",
     "store_no_appliance": "Vispirms iestatījumos norādiet ierīces zīmolu un modeli.",
     "store_share_failed": "Kopīgošana neizdevās: {error}",
+    "store_already_shared": "Jau ir kopienas veikalā kā \"{program}\".",
     "store_shared": "Kopīgots kopienas veikalā - gaida pārskatīšanu.",
     "appliance_added": "Ierīce pievienota - gaida apstiprinājumu",
     "brand_added": "Zīmols pievienots - gaida apstiprinājumu",

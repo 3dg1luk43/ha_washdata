@@ -1804,6 +1804,7 @@
     "store_imported": "Importado para {profile}",
     "store_no_appliance": "Defina primeiro a marca e o modelo do seu eletrodoméstico em Configurações.",
     "store_share_failed": "Falha no compartilhamento: {error}",
+    "store_already_shared": "Já está na loja da comunidade como \"{program}\".",
     "store_shared": "Compartilhado na loja da comunidade, aguardando revisão.",
     "appliance_added": "Eletrodoméstico adicionado, aguardando aprovação",
     "contrib_device_changed": "Adicionado à loja da comunidade, mas o dispositivo selecionado mudou enquanto o formulário estava aberto. Selecione-o em Configurações.",

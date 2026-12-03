@@ -1960,6 +1960,7 @@
     "store_imported": "In {profile} importiert",
     "store_no_appliance": "Legen Sie zuerst Marke und Modell Ihres Geräts in den Einstellungen fest.",
     "store_share_failed": "Teilen fehlgeschlagen: {error}",
+    "store_already_shared": "Bereits als \"{program}\" im Community-Store vorhanden.",
     "store_shared": "Im Community-Store geteilt, Prüfung ausstehend.",
     "appliance_added": "Gerät hinzugefügt, Freigabe ausstehend",
     "brand_added": "Marke hinzugefügt, Freigabe ausstehend",

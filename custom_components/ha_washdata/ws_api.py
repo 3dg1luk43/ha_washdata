@@ -1645,10 +1645,13 @@ async def ws_store_upload_cycle(hass, connection, msg):
         _send_result(connection, msg["id"], "store_upload_cycle", {"error": "no_appliance_declared"})
         return
     appliance = opts.get(CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE))
-    res = await manager.store_bridge.share_cycle(
-        msg["local_cycle_id"], msg["program"], brand, model, appliance,
-        description=msg.get("description") or "",
-    )
+    # Locked like store_import_cycle: a share now records where the cycle went and
+    # saves the store (item 746), which must not interleave with an import or reprocess.
+    async with _entry_write_lock(hass, msg["entry_id"]):
+        res = await manager.store_bridge.share_cycle(
+            msg["local_cycle_id"], msg["program"], brand, model, appliance,
+            description=msg.get("description") or "",
+        )
     _send_result(connection, msg["id"], "store_upload_cycle", res)
 
 
@@ -1682,10 +1685,11 @@ async def ws_store_upload_device(hass, connection, msg):
     if msg.get("include_settings"):
         # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
         settings = sanitize_shared_settings(dict(opts))
-    res = await manager.store_bridge.share_device(
-        brand, model, appliance, msg["items"],
-        include_phases=msg.get("include_phases"), settings=settings,
-    )
+    async with _entry_write_lock(hass, msg["entry_id"]):  # see ws_store_upload_cycle
+        res = await manager.store_bridge.share_device(
+            brand, model, appliance, msg["items"],
+            include_phases=msg.get("include_phases"), settings=settings,
+        )
     _send_result(connection, msg["id"], "store_upload_device", res)
 
 

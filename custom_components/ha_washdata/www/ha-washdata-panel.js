@@ -16323,7 +16323,8 @@ class HaWashdataPanel extends HTMLElement {
               return;
             }
             this._modal = null;
-            this._showToast(this._t('toast.store_shared', {}, 'Shared to the community store - pending review.'));
+            if (r && r.already_shared) this._showToast(this._tText('toast.store_already_shared', {program: r.program || ''}, `Already in the community store as "${r.program || ''}".`), 'info');
+            else this._showToast(this._t('toast.store_shared', {}, 'Shared to the community store - pending review.'));
           } catch (e) { this._showToast(this._tText('toast.store_share_failed', {error: e.message || e}, 'Share failed: ' + (e.message || e)), 'error'); }
         });
         return;

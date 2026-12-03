@@ -1869,6 +1869,7 @@
         "store_imported": "{profile}(으)로 가져왔습니다",
         "store_no_appliance": "먼저 설정에서 가전제품 브랜드와 모델을 설정하세요.",
         "store_share_failed": "공유 실패: {error}",
+        "store_already_shared": "이 사이클은 이미 커뮤니티 스토어에 \"{program}\" 프로그램으로 공유되어 있습니다.",
         "store_shared": "커뮤니티 스토어에 공유되었습니다 (검토 대기 중)",
         "appliance_added": "가전제품이 추가되었습니다 (승인 대기 중)",
         "brand_added": "브랜드가 추가되었습니다 (승인 대기 중)",

@@ -1889,6 +1889,7 @@
     "store_imported": "Imporditud profiili {profile}",
     "store_no_appliance": "Määra kõigepealt seadetes seadme bränd ja mudel.",
     "store_share_failed": "Jagamine ebaõnnestus: {error}",
+    "store_already_shared": "See tsükkel on juba kogukonna poes programmina \"{program}\".",
     "store_shared": "Jagatud kogukonna poodi - ootab ülevaatust.",
     "appliance_added": "Seade lisatud - ootab heakskiitu",
     "brand_added": "Bränd lisatud - ootab heakskiitu",

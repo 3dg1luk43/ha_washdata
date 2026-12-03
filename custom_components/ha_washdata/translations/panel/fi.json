@@ -1961,6 +1961,7 @@
     "store_imported": "Tuotu profiiliin {profile}",
     "store_no_appliance": "Aseta ensin laitteen merkki ja malli asetuksista.",
     "store_share_failed": "Jakaminen epäonnistui: {error}",
+    "store_already_shared": "Tämä sykli on jo yhteisökaupassa ohjelmana \"{program}\".",
     "store_shared": "Jaettu yhteisökauppaan - odottaa tarkistusta.",
     "appliance_added": "Laite lisätty - odottaa hyväksyntää",
     "brand_added": "Merkki lisätty - odottaa hyväksyntää",

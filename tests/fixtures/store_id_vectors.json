@@ -1,0 +1,66 @@
+{
+  "_comment": "Store id vectors. The SAME file lives in ha_washdata tests/fixtures/ and washdata-store test/fixtures/; both normalizers must reproduce it (lib/ids.js, store_client.normalize_token). Regenerate from lib/ids.js and copy to both repos.",
+  "tokens": {
+    "Vorwäsche": "vorwasche",
+    "+Vorwäsche": "vorwasche",
+    "Spülen": "spulen",
+    "Bawełna 40° (1:02)": "bawełna-40-1-02",
+    "Хлопок 60": "хлопок-60",
+    "綿 40": "綿-40",
+    "Rengöra (2014)": "rengora-2014",
+    "Straße": "straße",
+    "Œuvre": "œuvre",
+    "ﬁne": "fine",
+    "①": "1",
+    "Lava­mat L5.5FL": "lava-mat-l5-5fl",
+    "Fisher & Paykel": "fisher-paykel",
+    "  Serie 6  WAT28660GB/01 ": "serie-6-wat28660gb-01",
+    "Coton prêt à ranger": "coton-pret-a-ranger",
+    "Délicat": "delicat",
+    "İstanbul": "istanbul",
+    "snake_case": "snake-case",
+    "Eco 50 °C": "eco-50-c",
+    "Mixed🌡️30°C🔆Iron": "mixed-30-c-iron",
+    "🌡️": "",
+    "---": "",
+    "Ç": "c",
+    "Ångström": "angstrom",
+    "ﾊﾝｶｸ": "ハンカク",
+    "Ⅻ": "xii",
+    "ǅemal": "dzemal"
+  },
+  "ids": [
+    {
+      "applianceType": "washer",
+      "brand": "Bosch",
+      "model": "WAT 28660",
+      "program": "Cotton 40",
+      "device_id": "washer__bosch__wat-28660",
+      "profile_id": "washer__bosch__wat-28660__cotton-40"
+    },
+    {
+      "applianceType": "washer_dryer",
+      "brand": "AEG",
+      "model": "L7WB86GW",
+      "program": "Katoen Kort 40°C",
+      "device_id": "washer-dryer__aeg__l7wb86gw",
+      "profile_id": "washer-dryer__aeg__l7wb86gw__katoen-kort-40-c"
+    },
+    {
+      "applianceType": "dishwasher",
+      "brand": "Siemens",
+      "model": "SN636X02CE/29",
+      "program": "Vorspülen",
+      "device_id": "dishwasher__siemens__sn636x02ce-29",
+      "profile_id": "dishwasher__siemens__sn636x02ce-29__vorspulen"
+    },
+    {
+      "applianceType": "washer",
+      "brand": "Electrolux",
+      "model": "EW6SN326SP",
+      "program": "Bawełna 40°",
+      "device_id": "washer__electrolux__ew6sn326sp",
+      "profile_id": "washer__electrolux__ew6sn326sp__bawełna-40"
+    }
+  ]
+}

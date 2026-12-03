@@ -32,7 +32,15 @@ from homeassistant.core import HomeAssistant
 
 from . import store_account
 from .const import QC_EDITED, QC_MANUAL, QC_RECORDING
-from .store_client import STORE_UNREACHABLE, device_id, get_client, profile_id, trace_hash
+from .store_client import (
+    STORE_UNREACHABLE,
+    device_id,
+    get_client,
+    legacy_profile_id,
+    profile_id,
+    store_cycle_id,
+    trace_hash,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -379,17 +387,26 @@ class StoreBridge:
             for c in (list(self._ps.get_reference_cycles()) + list(self._ps.get_past_cycles()))
         }
         cyc = by_id.get(local_cycle_id, {})
-        stats = _cycle_upload_stats(cyc, pts)
-        meta = {
-            "applianceType": store_appliance_type(appliance_type), "brand": brand, "model": model, "program": program,
-            "sampleIntervalSec": float(sample_interval_sec or cyc.get("sampling_interval") or 0.0),
-            "description": description,
-        }
+        store_type = store_appliance_type(appliance_type)
         # LTTB downsampling is O(N) pure Python; offload it so a long trace never
         # blocks the event loop while a user shares a cycle.
         downsampled = await self._hass.async_add_executor_job(
             _downsample, [[p[0], p[1]] for p in pts]
         )
+        p_id = profile_id(device_id(store_type, brand, model), program)
+        prior = await self._already_shared(
+            local_cycle_id, p_id, store_cycle_id(p_id, downsampled),
+            legacy_profile_id(store_type, brand, model, program), downsampled, program.strip(),
+        )
+        if prior:
+            return {"store_cycle_id": prior["cycle_id"], "already_shared": True,
+                    "program": str(prior.get("program") or "")}
+        stats = _cycle_upload_stats(cyc, pts)
+        meta = {
+            "applianceType": store_type, "brand": brand, "model": model, "program": program,
+            "sampleIntervalSec": float(sample_interval_sec or cyc.get("sampling_interval") or 0.0),
+            "description": description,
+        }
         # The client is shared install-wide, and last_error() is a single slot, so the
         # write and the read that interprets it have to be one critical section.
         async with self._client.write_lock:
@@ -399,7 +416,56 @@ class StoreBridge:
             )
             if not new_id:
                 return {"error": "upload_failed", "detail": self._client.last_error()}
+        await self._mark_shared([(local_cycle_id, new_id, p_id, program.strip())])
         return {"store_cycle_id": new_id}
+
+    async def _already_shared(
+        self, local_cycle_id: str, p_id: str, new_cid: str, legacy_pid: str,
+        points: list[list[float]], program: str,
+    ) -> dict[str, Any] | None:
+        """The store copy this cycle already has, when uploading would make a second
+        one (``new_cid`` is the id this upload would get); None to go ahead.
+
+        The store cycle id hashes the program id, so sharing a recording again after
+        renaming its program, or after changing the appliance's brand, model or type,
+        made a second store copy: 44 by 2026-12 (item 746). A cycle shared before 0.6.3
+        has no marker, and when its name carries accents or non-Latin letters its id
+        was made by the old rule (item 747), so that id is looked up once and recorded.
+        A known copy that is gone from the store (deleted or removed) no longer
+        blocks; when the store cannot be reached it does.
+        """
+        cyc, _origin = self._ps.find_stored_cycle(local_cycle_id)
+        share = (cyc or {}).get("store_share")
+        if isinstance(share, dict) and share.get("cycle_id"):
+            if share["cycle_id"] == new_cid:
+                return None  # same id: the upload is an idempotent no-op
+            if await self._client.cycle_exists(str(share["cycle_id"])) is False:
+                self._ps.set_cycle_store_share(local_cycle_id, None)
+                return None
+            return share
+        if legacy_pid == p_id:
+            return None  # same id rule as before: a re-upload collides on the same id
+        legacy_cid = store_cycle_id(legacy_pid, points)
+        if await self._client.cycle_exists(legacy_cid) is not True:
+            return None
+        await self._mark_shared([(local_cycle_id, legacy_cid, legacy_pid, program)])
+        return {"cycle_id": legacy_cid, "profile_id": legacy_pid, "program": program}
+
+    async def _mark_shared(self, marks: list[tuple[str, str, str, str]]) -> None:
+        """Record ``(local id, store cycle id, store program id, program)`` on each
+        shared local cycle, then save once. The share already succeeded, so a failed
+        save only costs the marker."""
+        changed = False
+        for local_id, store_id, p_id, program in marks:
+            changed |= self._ps.set_cycle_store_share(
+                local_id, {"cycle_id": store_id, "profile_id": p_id, "program": program}
+            )
+        if not changed:
+            return
+        try:
+            await self._ps.async_save()
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Could not save the store-share markers: %s", exc)
 
     async def share_device(
         self, brand: str, model: str, appliance_type: str, items: list[dict[str, Any]],
@@ -421,7 +487,10 @@ class StoreBridge:
             c.get("id"): c
             for c in (list(self._ps.get_past_cycles()) + list(self._ps.get_reference_cycles()))
         }
+        d_id = device_id(store_type, brand, model)
         bundle_items: list[dict[str, Any]] = []
+        local_refs: list[tuple[str, str, str]] = []  # (local id, store program id, program) per item
+        already_ids: list[str] = []  # store copies of cycles shared before under another name
         for it in items or []:
             cid = it.get("local_cycle_id")
             program = str(it.get("program") or "").strip()
@@ -436,6 +505,14 @@ class StoreBridge:
             downsampled = await self._hass.async_add_executor_job(
                 _downsample, [[p[0], p[1]] for p in pts]
             )
+            p_id = profile_id(d_id, program)
+            prior = await self._already_shared(
+                cid, p_id, store_cycle_id(p_id, downsampled),
+                legacy_profile_id(store_type, brand, model, program), downsampled, program,
+            )
+            if prior:
+                already_ids.append(str(prior["cycle_id"]))
+                continue
             bundle_items.append({
                 "program": program,
                 "points": downsampled,
@@ -443,12 +520,17 @@ class StoreBridge:
                 "qc": derive_qc(cyc),
                 "sampleIntervalSec": float(cyc.get("sampling_interval") or 0.0),
             })
+            local_refs.append((cid, p_id, program))
         if not bundle_items:
+            if already_ids:
+                # Everything selected is already in the store under an earlier name: the
+                # panel reports these as "already in the community store".
+                return {"ok": True, "cycle_ids": already_ids, "created": 0,
+                        "duplicates": len(already_ids), "errors": []}
             return {"error": "nothing_to_share"}
         # Stage 2: attach each requested program's phase map to its items. The store
         # cycle id is deterministic (trace_hash), so phaseSourceCycleId can point at
         # the program's first shared cycle for the Stage-4 web editor.
-        d_id = device_id(store_type, brand, model)
         for program in want_phases:
             ranges = self._ps.get_profile_phase_ranges(program)
             if not ranges:
@@ -475,6 +557,15 @@ class StoreBridge:
             # Only a pre-flight gate short-circuits with an {"error": ...} marker above.
             if not res.get("ok") and not res.get("cycle_ids"):
                 res = {**res, "detail": self._client.last_error()}
+        await self._mark_shared([
+            (local_id, store_id, p_id, program)
+            for (local_id, p_id, program), store_id in zip(local_refs, res.get("results") or [])
+            if store_id
+        ])
+        if already_ids:
+            # Counted as "already in the store", not as shared: cycle_ids is what the
+            # panel reports as uploaded when part of the bundle fails.
+            res = {**res, "duplicates": int(res.get("duplicates") or 0) + len(already_ids)}
         return res
 
     async def download_device(

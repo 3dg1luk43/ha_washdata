@@ -1862,6 +1862,7 @@
         "store_imported": "Importuar në {profile}",
         "store_no_appliance": "Vendosni së pari markën dhe modelin e pajisjes suaj te Cilësimet.",
         "store_share_failed": "Ndarja dështoi: {error}",
+        "store_already_shared": "Tashmë është në dyqanin e komunitetit si \"{program}\".",
         "store_shared": "U nda në dyqanin e komunitetit, në pritje të rishikimit.",
         "appliance_added": "Pajisja u shtua, në pritje të miratimit",
         "brand_added": "Marka u shtua, në pritje të miratimit",

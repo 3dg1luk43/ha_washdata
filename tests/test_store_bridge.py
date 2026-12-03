@@ -72,6 +72,10 @@ class FakeClient:
         return self.token_uid if rt == self.last_refresh_token else None
     async def get_cycle(self, cid):
         return self.cycle
+    async def cycle_exists(self, cid):
+        # This fake uploads under a fixed id, not the content hash the bridge predicts,
+        # so a re-share looks like a copy elsewhere (item 746); "gone" lets it proceed.
+        return False
     async def search_devices(self, brand, appliance_type, model_query=None, include_pending=False):
         self.last_search = {"brand": brand, "appliance_type": appliance_type, "model_query": model_query, "include_pending": include_pending}
         return [{"id": "d1", "brand": "Bosch", "status": "pending", "confirmCount": 2}]

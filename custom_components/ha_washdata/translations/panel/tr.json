@@ -1889,6 +1889,7 @@
         "store_imported": "{profile} içine aktarıldı",
         "store_no_appliance": "Önce cihaz markanızı ve modelinizi Ayarlar'da belirleyin.",
         "store_share_failed": "Paylaşım başarısız: {error}",
+        "store_already_shared": "Bu döngü zaten topluluk mağazasında \"{program}\" programı olarak bulunuyor.",
         "store_shared": "Topluluk mağazasında paylaşıldı, inceleme bekliyor.",
         "appliance_added": "Cihaz eklendi, onay bekliyor",
         "brand_added": "Marka eklendi, onay bekliyor",

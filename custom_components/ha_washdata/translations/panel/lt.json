@@ -1908,6 +1908,7 @@
     "store_imported": "Importuota į {profile}",
     "store_no_appliance": "Pirmiausia nustatymuose nurodykite prietaiso prekės ženklą ir modelį.",
     "store_share_failed": "Nepavyko bendrinti: {error}",
+    "store_already_shared": "Jau yra bendruomenės parduotuvėje pavadinimu „{program}“.",
     "store_shared": "Bendrinta bendruomenės parduotuvėje - laukiama peržiūros.",
     "appliance_added": "Prietaisas pridėtas - laukiama patvirtinimo",
     "brand_added": "Prekės ženklas pridėtas - laukiama patvirtinimo",

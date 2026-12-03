@@ -1960,6 +1960,7 @@
     "store_imported": "Uvezeno u {profile}",
     "store_no_appliance": "Prvo postavite marku i model uređaja u Podešavanjima.",
     "store_share_failed": "Deljenje nije uspelo: {error}",
+    "store_already_shared": "Već je u prodavnici zajednice kao \"{program}\".",
     "store_shared": "Podeljeno u prodavnicu zajednice, čeka pregled.",
     "contrib_device_changed": "Dodato u prodavnicu zajednice, ali se izabrani uređaj promenio dok je obrazac bio otvoren. Izaberite ga u Podešavanjima.",
     "appliance_added": "Uređaj dodat, čeka odobrenje",

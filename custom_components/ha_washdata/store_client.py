@@ -130,11 +130,21 @@ def _seg(value: Any) -> str:
 
 # ── deterministic ids (must match the store's lib/ids.js exactly) ──────────────
 
+_COMBINING_MARKS = re.compile("[̀-ͯ]")
+_NON_ALNUM = re.compile(r"[\W_]+")  # str patterns are Unicode: \w = letters/digits of any script
+
+
 def normalize_token(s: Any) -> str:
-    """lowercase -> NFKD -> collapse non-alphanumerics to '-' -> trim '-'."""
+    """lowercase -> NFKD -> strip combining accents -> collapse non-letters/digits to '-'.
+
+    Same steps as the store's ``normalizeToken`` (tests/fixtures/store_id_vectors.json is
+    checked in both repos). Until 0.6.3 the accents became '-' and every non-Latin letter
+    was dropped, so "Vorwäsche" was ``vorwa-sche`` here and ``vorwasche`` on the website:
+    one program, two store ids (item 747).
+    """
     text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower())
-    text = re.sub(r"[^a-z0-9]+", "-", text)
-    return text.strip("-")
+    text = _COMBINING_MARKS.sub("", text)
+    return _NON_ALNUM.sub("-", text).strip("-")
 
 
 def device_id(appliance_type: str, brand: str, model: str) -> str:
@@ -311,6 +321,23 @@ def trace_hash(profile_id_: str, pts: list[list[float]]) -> str:
     norm = [[int(round(float(p[0]))), round(float(p[1]), 1)] for p in pts if len(p) >= 2]
     payload = f"{profile_id_}|{json.dumps(norm, separators=(',', ':'))}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def store_cycle_id(profile_id_: str, points: list[list[float]]) -> str:
+    """The store cycle id :meth:`StoreClient.upload_reference_cycle` gives ``points``
+    (same truncation as the upload), so the bridge can tell an idempotent re-upload
+    from a second copy without uploading."""
+    return trace_hash(profile_id_, [p for p in (points or [])[:10000] if len(p) >= 2])
+
+
+def legacy_profile_id(appliance_type: str, brand: str, model: str, program: str) -> str:
+    """The store profile id WashData gave before 0.6.3 (accents became '-', non-Latin
+    letters were dropped; item 747). Kept only to recognise cycles shared under it, so
+    an upgrade does not share them a second time under the new id."""
+    def _tok(s: Any) -> str:
+        text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower())
+        return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return "__".join((_tok(appliance_type), _tok(brand), _tok(model), _tok(program)))
 
 
 class StoreClient:
@@ -1070,6 +1097,15 @@ class StoreClient:
         doc = await self._get_doc(f"cycles/{_seg(cycle_id)}")
         return None if doc is None else self._with_decoded_trace(doc)
 
+    async def cycle_exists(self, cycle_id: str) -> bool | None:
+        """Whether a store cycle is still public. One read of its status only (a cycle
+        doc carries the whole trace). None when the store could not answer. A removed
+        cycle reads as 403 for everyone but its uploader, so it counts as gone."""
+        doc, reached = await self._fetch_doc(f"cycles/{_seg(cycle_id)}?mask.fieldPaths=status")
+        if not reached:
+            return None
+        return bool(doc) and doc.get("status") in ("pending", "approved")
+
     @staticmethod
     def _with_decoded_trace(cycle: dict[str, Any]) -> dict[str, Any]:
         """Attach ``importable`` = trace points when the cycleSchemaVersion is supported."""
@@ -1085,21 +1121,45 @@ class StoreClient:
 
     # ── write: upload a reference cycle (authed) ────────────────────────────────
 
-    async def _commit_create(self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt") -> bool:
+    async def _commit_create(
+        self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
+        counters: list[dict[str, Any]] | None = None,
+    ) -> bool:
         """Create-if-missing. Returns True on create OR if it already exists; False on
         real failure. Thin wrapper over :meth:`_commit_create_ex` (drops the created flag).
         """
-        ok, _created = await self._commit_create_ex(id_token, path, fields, server_ts_field)
+        ok, _created = await self._commit_create_ex(id_token, path, fields, server_ts_field, counters)
         return ok
 
+    def _counter_bump(self, parent: str, field: str, link: str, child_id: str) -> dict[str, Any]:
+        """A parent's denormalized ``field`` +1, naming the child that justifies it.
+
+        The store rules accept a counter +1 only when ``link`` (lastCycleId, ...) names a
+        child created in the same commit, so this write must ride with that create. It
+        is the wire form of the website's ``update({field: increment(1), link: id})``.
+        """
+        return {
+            "update": {"name": self._doc_path(parent), "fields": {link: _encode(child_id)}},
+            "updateMask": {"fieldPaths": [link]},
+            "updateTransforms": [{"fieldPath": field, "increment": _encode(1)}],
+            "currentDocument": {"exists": True},
+        }
+
     async def _commit_create_ex(
-        self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt"
+        self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
+        counters: list[dict[str, Any]] | None = None,
     ) -> tuple[bool, bool]:
         """Create a document if it does not already exist, stamping ``server_ts_field``
         with the server request time (so the store rules' ``createdAt == request.time``
         holds). Returns ``(ok, created)``: ``created=False`` means the doc already
         existed (a benign no-op that supports idempotent re-upload); ``ok=False`` is a
         real failure.
+
+        ``counters`` (:meth:`_counter_bump` writes) go in the same commit, so the parents'
+        counts move only when the child is really created. Until 0.6.3 the integration
+        sent none, and the store showed programs with recordings as empty (item 745).
+        Counters are best-effort like the website's: if that commit is refused for any
+        reason other than "already exists", the child is created alone.
         """
         write: dict[str, Any] = {
             "update": {
@@ -1111,6 +1171,15 @@ class StoreClient:
                 {"fieldPath": server_ts_field, "setToServerValue": "REQUEST_TIME"}
             ],
         }
+        if counters:
+            ok, body = await self._commit(id_token, [write, *counters])
+            if ok:
+                if path.split("/", 1)[0] in ("brands", "devices"):
+                    self._invalidate_catalog_cache()
+                return (True, True)
+            if "ALREADY_EXISTS" in body:
+                return (True, False)
+            _LOGGER.debug("Store create %s with counters refused, retrying without: %s", path, body[:200])
         try:
             async with self._sess().post(
                 f"{self._base}:commit",
@@ -1190,6 +1259,12 @@ class StoreClient:
             self._last_error = f"unsupported appliance type {appliance!r} (only washer/dryer/dishwasher/washer_dryer)"
             return _out(None, False)
 
+        # A name with no letter or digit (only emoji or punctuation) has an empty id token,
+        # so every such program of a device would share the id "<device>__".
+        for _key, _val in (("brand", brand), ("model", model), ("program", program)):
+            if not normalize_token(_val):
+                self._last_error = f"{_key} needs at least one letter or digit"
+                return _out(None, False)
         b_id = brand_id(brand)
         d_id = device_id(appliance, brand, model)
         p_id = profile_id(d_id, program)
@@ -1225,7 +1300,10 @@ class StoreClient:
             filtered = sanitize_shared_settings(settings)
             if filtered:
                 device_fields["settings"] = filtered
-        ok = ok and await self._commit_create(token, f"devices/{d_id}", device_fields)
+        ok = ok and await self._commit_create(
+            token, f"devices/{d_id}", device_fields,
+            counters=[self._counter_bump(f"brands/{b_id}", "deviceCount", "lastDeviceId", d_id)],
+        )
         profile_fields: dict[str, Any] = {
             "deviceId": d_id, "applianceType": appliance, "program": program,
             "program_lc": program.lower(), "description": meta.get("description", ""),
@@ -1251,7 +1329,10 @@ class StoreClient:
                 profile_fields["phases"] = valid_phases
                 profile_fields["phaseSourceCycleId"] = str(meta.get("phaseSourceCycleId") or "")
                 profile_fields["phasesSchemaVersion"] = 1
-        ok = ok and await self._commit_create(token, f"profiles/{p_id}", profile_fields)
+        ok = ok and await self._commit_create(
+            token, f"profiles/{p_id}", profile_fields,
+            counters=[self._counter_bump(f"devices/{d_id}", "profileCount", "lastProfileId", p_id)],
+        )
         if not ok:
             return _out(None, False)
 
@@ -1270,13 +1351,19 @@ class StoreClient:
             "stats": stats if isinstance(stats, dict) else {},
             "cycleSchemaVersion": 1, "downloads": 0, "commentCount": 0, "confirmCount": 0, "qc": qc_code,
         }
-        cyc_ok, created = await self._commit_create_ex(token, f"cycles/{cyc_id}", cycle_fields)
+        # The program, device and brand cycle counts move in the same commit (the store
+        # rules accept a +1 only alongside the new child it names). A separate increment
+        # from here was refused by those rules and once left the counters stuck at 0.
+        cyc_ok, created = await self._commit_create_ex(
+            token, f"cycles/{cyc_id}", cycle_fields,
+            counters=[
+                self._counter_bump(f"profiles/{p_id}", "cycleCount", "lastCycleId", cyc_id),
+                self._counter_bump(f"devices/{d_id}", "cycleCount", "lastCycleId", cyc_id),
+                self._counter_bump(f"brands/{b_id}", "cycleCount", "lastCycleId", cyc_id),
+            ],
+        )
         if not cyc_ok:
             return _out(None, False)
-        # NB: the integration never maintains cycle/profile counts: the website
-        # increments them in the same batched write that creates the item (the store
-        # rules only allow +1 alongside a new child). A best-effort increment from
-        # here that a rule denied is what once left the browse counters stuck at 0.
         return _out(cyc_id, created)
 
     async def upload_device_bundle(
@@ -1289,19 +1376,22 @@ class StoreClient:
         ``{program, points, stats, qc, sampleIntervalSec}``. Reuses
         ``upload_reference_cycle`` per item, which idempotently upserts the
         brand/device/profile chain (existing ancestors are treated as success) and
-        creates the cycle. Returns ``{ok, cycle_ids, created, duplicates, errors}``:
+        creates the cycle. Returns ``{ok, cycle_ids, created, duplicates, errors, results}``:
         ``created`` counts newly-uploaded cycles, ``duplicates`` counts ones whose
-        identical trace was already in the store (both still land in ``cycle_ids``).
+        identical trace was already in the store (both still land in ``cycle_ids``);
+        ``results`` is one store cycle id (or None on failure) per item, in item order.
         Never raises.
         """
         cycle_ids: list[str] = []
+        results: list[str | None] = []
         errors: list[str] = []
         created = 0
         duplicates = 0
         token = await self.ensure_id_token(refresh_token)
         if not token:
             return {"ok": False, "cycle_ids": [], "created": 0, "duplicates": 0,
-                    "errors": [self._last_error or "not_connected"]}
+                    "errors": [self._last_error or "not_connected"],
+                    "results": [None] * len(items or [])}
         for it in items or []:
             meta = {
                 "applianceType": device_meta.get("applianceType"),
@@ -1321,6 +1411,7 @@ class StoreClient:
                 return_status=True,
             )
             cid = res.get("id") if isinstance(res, dict) else res
+            results.append(cid or None)
             if cid:
                 cycle_ids.append(cid)
                 if isinstance(res, dict) and res.get("created"):
@@ -1330,7 +1421,8 @@ class StoreClient:
             else:
                 errors.append(self._last_error or f"failed to upload {it.get('program')!r}")
         return {"ok": not errors, "cycle_ids": cycle_ids,
-                "created": created, "duplicates": duplicates, "errors": errors}
+                "created": created, "duplicates": duplicates, "errors": errors,
+                "results": results}
 
     # ── community catalog: confirm + rate a device (authed) ──────────────────────
 
@@ -1350,6 +1442,29 @@ class StoreClient:
 
     def _doc_path(self, rel: str) -> str:
         return f"projects/{self._pid}/databases/(default)/documents/{rel}"
+
+    async def _maybe_promote_brand(self, token: str, brand_lc: str) -> None:
+        """Approve a pending brand once enough of its devices are (website parity:
+        ``_maybePromoteBrand``). Best-effort; the store rule is the real guard."""
+        brand, _reached = await self._fetch_doc(f"brands/{_seg(brand_lc)}")
+        if not brand or brand.get("status") != "pending":
+            return
+        cfg = await self.get_config()
+        try:
+            threshold = int(cfg.get("brandConfirmThreshold") or cfg.get("confirmThreshold") or 5)
+        except (TypeError, ValueError, OverflowError):
+            threshold = 5
+        try:
+            approved = int(brand.get("approvedDeviceCount") or 0)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if approved < threshold:
+            return
+        await self._commit(token, [{
+            "update": {"name": self._doc_path(f"brands/{brand_lc}"), "fields": {"status": _encode("approved")}},
+            "updateMask": {"fieldPaths": ["status"]},
+            "currentDocument": {"exists": True},
+        }])
 
     async def confirm_device(self, refresh_token: str, uid: str, device_id: str) -> dict[str, Any] | None:
         """Confirm a device (one per user). Bumps the honest confirmCount in the same
@@ -1398,8 +1513,25 @@ class StoreClient:
                 "updateMask": {"fieldPaths": ["status"]},
                 "currentDocument": {"exists": True},
             }]
-            if (await self._commit(token, promote))[0]:
+            # Credit the brand in the same commit, as the website does: its approved-device
+            # count is what auto-approves the brand, and the rule checks this very device
+            # flips to approved. Missing until 0.6.3 (item 745). If the brand write is
+            # refused (e.g. no brand doc), the device is still promoted on its own.
+            b_lc = str(dev.get("brand_lc") or "")
+            credited = False
+            if b_lc and "/" not in b_lc:
+                credit = {
+                    "update": {"name": self._doc_path(f"brands/{b_lc}"),
+                               "fields": {"lastApprovedDeviceId": _encode(device_id)}},
+                    "updateMask": {"fieldPaths": ["lastApprovedDeviceId"]},
+                    "updateTransforms": [{"fieldPath": "approvedDeviceCount", "increment": _encode(1)}],
+                    "currentDocument": {"exists": True},
+                }
+                credited = (await self._commit(token, [*promote, credit]))[0]
+            if credited or (await self._commit(token, promote))[0]:
                 status = "approved"
+                if b_lc and "/" not in b_lc:
+                    await self._maybe_promote_brand(token, b_lc)
                 self._status_overrides[device_id] = (
                     status, time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
                 )

@@ -1870,6 +1870,7 @@
         "store_imported": "Importálva ide: {profile}",
         "store_no_appliance": "Először adja meg a készülék márkáját és modelljét a Beállításokban.",
         "store_share_failed": "A megosztás sikertelen: {error}",
+        "store_already_shared": "Ez a ciklus már megtalálható a közösségi boltban \"{program}\" programként.",
         "store_shared": "Megosztva a közösségi boltban - felülvizsgálatra vár.",
         "appliance_added": "Készülék hozzáadva - jóváhagyásra vár",
         "brand_added": "Márka hozzáadva - jóváhagyásra vár",

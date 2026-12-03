@@ -4424,6 +4424,20 @@ class ProfileStore:
                 return match, origin
         return None, ""
 
+    def set_cycle_store_share(self, cycle_id: str, share: dict[str, str] | None) -> bool:
+        """Record (or with None clear) where a cycle was shared in the community store:
+        ``{"cycle_id", "profile_id", "program"}``. The store bridge reads it to refuse a
+        second copy after the program or appliance is renamed (item 746). In memory
+        only; the caller saves. Returns False when no stored cycle has that id."""
+        cycle, _origin = self.find_stored_cycle(cycle_id)
+        if cycle is None:
+            return False
+        if share:
+            cycle["store_share"] = dict(share)
+        else:
+            cycle.pop("store_share", None)
+        return True
+
     def get_shareable_cycles(self) -> list[dict[str, Any]]:
         """Recorded/golden reference cycles eligible to share to the community store.
 

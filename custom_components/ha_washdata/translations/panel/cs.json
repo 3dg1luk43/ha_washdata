@@ -1979,6 +1979,7 @@
     "store_imported": "Importováno do {profile}",
     "store_no_appliance": "Nejprve nastavte značku a model spotřebiče v Nastavení.",
     "store_share_failed": "Sdílení selhalo: {error}",
+    "store_already_shared": "Už je v komunitním obchodě jako \"{program}\".",
     "store_shared": "Sdíleno do komunitního obchodu, čeká na kontrolu.",
     "contrib_device_changed": "Přidáno do komunitního obchodu, ale vybraný spotřebič se změnil, zatímco byl formulář otevřený. Vyberte jej v Nastavení.",
     "appliance_added": "Spotřebič přidán, čeká na schválení",

@@ -1960,6 +1960,7 @@
     "store_imported": "Importeret til {profile}",
     "store_no_appliance": "Angiv først dit apparats mærke og model i Indstillinger.",
     "store_share_failed": "Deling mislykkedes: {error}",
+    "store_already_shared": "Findes allerede i fællesskabsbutikken som \"{program}\".",
     "store_shared": "Delt i fællesskabsbutikken, afventer gennemgang.",
     "appliance_added": "Apparat tilføjet, afventer godkendelse",
     "brand_added": "Mærke tilføjet, afventer godkendelse",
