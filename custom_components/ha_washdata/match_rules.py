@@ -288,6 +288,28 @@ def program_is_committed(program: Any) -> bool:
     return program not in _NOT_COMMITTED_FOR_DETECTOR
 
 
+def committed_family(program: Any, groups: Any) -> frozenset[str] | None:
+    """The guesses a committed ``program`` vouches for in the detector (item 723).
+
+    The program and every sibling in a profile group that holds it: Stage 5 picks
+    a member per check, so the detector can hold a sibling of the committed member.
+    ``groups`` is the store's ``profile_groups`` mapping. None when nothing is
+    committed. Shared by the manager and the Playground sim. Never raises.
+    """
+    if not program_is_committed(program):
+        return None
+    name = str(program)
+    family = {name}
+    try:
+        for group in (groups or {}).values():
+            members = group.get("members") if isinstance(group, dict) else None
+            if isinstance(members, list) and name in members:
+                family.update(str(m) for m in members)
+    except (AttributeError, TypeError):
+        pass
+    return frozenset(family)
+
+
 def detector_gate_inputs(
     result: Any, confidence: float, expected_duration: Any
 ) -> tuple[float, Any]:
@@ -1131,14 +1153,21 @@ def completed_by_programme(
         return False
 
 
-def programme_length_s(store: Any, profile: str, profiles: Any) -> float | None:
+def programme_length_s(
+    store: Any, profile: str, profiles: Any, *, exclude_id: Any = None
+) -> float | None:
     """The labelled programme's length :func:`completed_by_programme` compares to.
 
     The median over its labelled cycles (``get_profile_median_duration``, the
-    underrun badge's basis), else its ``avg_duration``. Never raises.
+    underrun badge's basis), else its ``avg_duration``. ``exclude_id``: a stored
+    cycle left out of the median, the Playground's replayed one (the manager asks
+    before the cycle is stored, register item 727). Never raises.
     """
     try:
-        median = store.get_profile_median_duration(profile)
+        if exclude_id is None:
+            median = store.get_profile_median_duration(profile)
+        else:
+            median = store.get_profile_median_duration(profile, exclude_id=exclude_id)
         if isinstance(median, (int, float)) and not isinstance(median, bool):
             got = profile_duration(median)
             if got is not None:

@@ -872,16 +872,7 @@ class BlueprintInput(TypedDict):
     has_default: bool
 
 
-class BlueprintItem(TypedDict):
-    """A template from the automation library (#478), a Home Assistant blueprint.
-
-    ``path`` is where HA's ``blueprint/save`` puts it (under
-    ``blueprints/automation/``); ``one_click`` is true when every input but
-    ``washdata_device`` has a default, so the automation can be saved with only
-    the device filled in. ``compatible`` is false when the template needs a newer
-    WashData than this one. ``icon`` is one of the panel's template icons or empty.
-    """
-
+class _BlueprintItemBase(TypedDict):
     id: str
     name: str
     description: str
@@ -896,6 +887,22 @@ class BlueprintItem(TypedDict):
     yaml: str
     one_click: bool
     inputs: list[BlueprintInput]
+
+
+class BlueprintItem(_BlueprintItemBase, total=False):
+    """A template from the automation library (#478), a Home Assistant blueprint.
+
+    ``path`` is where HA's ``blueprint/save`` puts it (under
+    ``blueprints/automation/``); ``one_click`` is true when every input but
+    ``washdata_device`` has a default, so the automation can be saved with only
+    the device filled in. ``compatible`` is false when the template needs a newer
+    WashData than this one. ``icon`` is one of the panel's template icons or empty.
+    ``installed`` (administrators only, item 545): ``same`` when HA's copy at
+    ``path`` is exactly what saving ``yaml`` would store, ``different`` for any
+    other copy, ``none`` for no copy; left out when it could not be judged.
+    """
+
+    installed: str
 
 
 class _BlueprintsListBase(TypedDict):

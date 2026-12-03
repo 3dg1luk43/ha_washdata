@@ -183,6 +183,28 @@ def _ended_on_its_own(cycle: dict[str, Any]) -> bool:
     )
 
 
+def review_expected_duration(
+    profile: Any, program: Any, live_expected: Any, profiles: Any
+) -> float | None:
+    """The expected length handed to the cycle-end review pass. Never raises.
+
+    ``profile`` is the programme the pass asks about, ``program`` the one the
+    manager shows at the end and ``live_expected`` the live matcher's expected
+    duration for it. Shared by the manager and ``devtools/closed_loop_eval.py``.
+
+    A cycle the live matcher never committed (or reverted) shows the complete-cycle
+    winner with no live expected duration; the profile's own average stands in, as
+    for a label on another programme. Without it ``_maybe_request_feedback`` read
+    the cycle as unmatched and never asked about it (register item 581).
+    """
+    if profile == program and live_expected:
+        return live_expected
+    try:
+        return (profiles.get(profile) or {}).get("avg_duration")
+    except AttributeError:
+        return None
+
+
 def review_choices(pending: Any, profiles: Any) -> list[str]:
     """The two programmes a review request offers as one-tap answers. Never raises.
 

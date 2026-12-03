@@ -25,13 +25,15 @@ generates catalog.json from the templates after each merge (its tools/library.py
 ``describe`` is pure. ``async_get_library`` downloads, parses and caches the
 library and never raises: a failure, a single template included, comes back as
 ``{"blueprints": [...], "error": "unreachable"}`` with the last good list, if any. The caller checks that online
-features are on.
+features are on. ``async_with_installed`` adds, for an administrator, whether
+Home Assistant already has each template's exact version (item 545).
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 from typing import Any
@@ -54,6 +56,10 @@ DEVICE_INPUT = "washdata_device"
 # Where HA keeps an installed copy: blueprints/automation/<INSTALL_DIR>/<id>.yaml.
 INSTALL_DIR = "ha_washdata"
 _ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
+_PATH_RE = re.compile(rf"^{INSTALL_DIR}/[a-z0-9_]{{1,64}}\.yaml$")
+# An installed copy this large is not one of ours (the library caps a template
+# at 16 KB); it is "different" without being parsed.
+INSTALLED_MAX_BYTES = 4 * 64 * 1024
 # The icons the panel draws; anything else gets its default.
 ICONS = frozenset({"plug", "light", "bell", "dryer", "washer", "dishwasher", "timer", "power"})
 
@@ -264,3 +270,80 @@ async def async_get_library(hass: HomeAssistant, refresh: bool = False) -> dict[
         good = data["blueprints"] if ok else (cached or {}).get("good")
         hass.data[_CACHE_KEY] = {"data": data, "at": now, "ok": ok, "good": good}
         return data
+
+
+def _as_saved(data: Any) -> Any:
+    """``data`` as Home Assistant keeps a blueprint: through its blueprint schema,
+    which ``blueprint/save`` applies before writing the file (it rewrites the
+    inputs' selectors, so the file differs from the text it was given) and HA
+    applies again on every load. Idempotent, so both sides compare equal.
+    Imported here: an HA that moves it loses only the verdict, not the integration."""
+    from homeassistant.components.blueprint import (  # pylint: disable=import-outside-toplevel
+        BLUEPRINT_SCHEMA,
+    )
+
+    return BLUEPRINT_SCHEMA(data)
+
+
+def installed_state(folder: str, item: dict[str, Any]) -> str | None:
+    """Whether HA's copy of a library template is this exact version. Blocking.
+
+    ``"same"``: the file at ``item["path"]`` holds what ``blueprint/save`` stores
+    for ``item["yaml"]`` with its ``source_url``, which is how the panel installs
+    it. ``"different"``: another version, a copy edited by hand, or a file HA
+    cannot load. ``"none"``: no file. ``None``: not judged (an unreadable file, or
+    a template HA's schema refuses). HA's ``blueprint/list`` returns only a
+    blueprint's metadata, so a version that changed its triggers, actions or an
+    input's default read as installed and was never offered (item 545).
+    """
+    path = item.get("path")
+    if not isinstance(path, str) or not _PATH_RE.match(path):
+        return None
+    try:
+        want = yaml.load(item.get("yaml") or "", Loader=_TemplateLoader)  # noqa: S506 (a SafeLoader)
+        if item.get("source_url"):
+            want["blueprint"]["source_url"] = item["source_url"]
+        want = _as_saved(want)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+    try:
+        with open(os.path.join(folder, path), encoding="utf-8") as handle:
+            text = handle.read(INSTALLED_MAX_BYTES + 1)
+    except FileNotFoundError:
+        return "none"
+    except (OSError, ValueError):
+        return None
+    if len(text) > INSTALLED_MAX_BYTES:
+        return "different"
+    try:
+        have = _as_saved(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506 (a SafeLoader)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return "different"
+    return "same" if have == want else "different"
+
+
+def _with_installed(folder: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in items:
+        state = installed_state(folder, item)
+        # New dicts: the items are the cached library's, shared by every caller.
+        out.append({**item, "installed": state} if state else dict(item))
+    return out
+
+
+async def async_with_installed(
+    hass: HomeAssistant, items: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """``items`` with ``installed`` (see ``installed_state``) where it could be
+    judged. Reads Home Assistant's blueprint folder, so for administrators only,
+    like HA's own ``blueprint/list``. Never raises: on a failure, the items as given."""
+    try:
+        from homeassistant.components.blueprint.const import (  # pylint: disable=import-outside-toplevel
+            BLUEPRINT_FOLDER,
+        )
+
+        folder = hass.config.path(BLUEPRINT_FOLDER, "automation")
+        return await hass.async_add_executor_job(_with_installed, folder, items)
+    except Exception as err:  # pylint: disable=broad-exception-caught
+        _LOGGER.debug("Installed automation templates not compared: %s", err)
+        return items

@@ -40,6 +40,14 @@ envelope is rebuilt, as the manager does at cycle end):
           0.5 (``--answer-seed``, fixed per device); an unanswered one stays
           waiting and spends its programme's budget.
 
+``--live-commit`` (shipped arms): the expected duration the pass receives is the
+manager's, which depends on what the live matcher showed when the cycle ended;
+each cycle is first replayed live (``playground.simulate_cycle_detail``, the
+switching rules included) against the store built so far. Without it the pass
+gets the profile's ``avg_duration`` (else the cycle's length), as if every cycle
+had committed live (register item 581). Rows add ``live`` (the programme shown
+at the end, None if none was committed). Several times slower.
+
 Each row: ``ok`` (complete-cycle top-1 == truth), ``ok50`` (top-1 at 50%),
 ``lab`` (the label stored, None = unlabelled), ``truth``, ``reason`` (the gate's
 reason), and the complete match's ``best`` / ``lc`` (label_confidence) / ``mg``
@@ -341,11 +349,18 @@ async def _run_pending_rebuilds(lm: Any) -> None:
 
 async def _shipped_step(lm: Any, st: Any, data: dict, c2: dict, idx: int, res: Any,
                         verdict: str | None, conf: float, dur: float, truth: str,
-                        arm: str, rng: random.Random) -> tuple[str | None, bool, bool]:
+                        arm: str, rng: random.Random,
+                        live: tuple[str | None, float | None] | None = None,
+                        ) -> tuple[str | None, bool, bool]:
     """One cycle end as the manager runs it: stored with the gate's label (its
     envelope rebuilt), then ``process_cycle_end`` with the manager's arguments
-    (manager.py ``_async_process_cycle_end``), then the user's answer, if any,
-    through ``async_submit_cycle_feedback``. Returns (label, raised, answered)."""
+    (manager.py ``_async_cycle_end_steps``), then the user's answer, if any,
+    through ``async_submit_cycle_feedback``. Returns (label, raised, answered).
+
+    ``live`` (``--live-commit``) is what the live matcher showed when the cycle
+    ended, ``(programme, its expected duration)`` or ``(None, None)``; with it the
+    expected duration is the manager's own (``learning.review_expected_duration``),
+    without it the profile's ``avg_duration``, else the cycle's length."""
     if not c2.get("id"):
         c2["id"] = f"closed-loop-{idx}"
     for key in ("label_source", "auto_labeled", "original_auto_label"):
@@ -359,9 +374,24 @@ async def _shipped_step(lm: Any, st: Any, data: dict, c2: dict, idx: int, res: A
     if verdict:
         await st.async_rebuild_envelope(verdict)
     detected = verdict or res.best_profile
-    expected = (st.get_profiles().get(detected) or {}).get("avg_duration") if detected else None
+    profiles = st.get_profiles()
+    if live is None:
+        expected = (profiles.get(detected) or {}).get("avg_duration") if detected else None
+        expected = expected or dur
+    else:
+        from custom_components.ha_washdata.learning import review_expected_duration  # noqa: PLC0415
+        # manager._async_cycle_end_steps: a cycle never committed live (or reverted)
+        # shows the complete-cycle winner at the 0.15 display floor, and the pass
+        # asks about the label, else that winner, else the programme shown.
+        program, live_expected = live
+        if not program:
+            live_expected = None
+            program = (res.best_profile if res.best_profile
+                       and float(res.confidence or 0.0) >= 0.15 else "detecting...")
+        detected = detected or program
+        expected = review_expected_duration(detected, program, live_expected, profiles)
     lm.process_cycle_end(c2, detected_profile=detected, confidence=conf,
-                         predicted_duration=expected or dur, match_result=res,
+                         predicted_duration=expected, match_result=res,
                          label_allowed=bool(verdict))
     await _run_pending_rebuilds(lm)
     raised = c2["id"] in st.get_pending_feedback()
@@ -380,8 +410,23 @@ def _no_match() -> Any:
                        ambiguity_margin=0.0)
 
 
+def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None]:
+    """What the live matcher showed when ``cycle`` ended: the Playground replay (the
+    real detector, matcher and ``match_rules``) against the store built so far.
+    ``(programme, its expected duration)``, ``(None, None)`` if none was committed."""
+    from custom_components.ha_washdata import playground  # noqa: PLC0415
+
+    opts = {**mgr.config_entry.data, **mgr.config_entry.options}
+    sim = playground.simulate_cycle_detail(cycle, mgr.detector.config, None, st, opts,
+                                           price=None, compute_series=False)
+    outcome = sim.get("outcome") or {}
+    name = outcome.get("matched_profile")
+    return (name, outcome.get("expected_s")) if name else (None, None)
+
+
 async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
-                  override: dict, answer_seed: int = 0) -> tuple[str, list[dict]]:
+                  override: dict, answer_seed: int = 0,
+                  live_commit: bool = False) -> tuple[str, list[dict]]:
     from custom_components.ha_washdata import match_rules  # noqa: PLC0415
     data = E.base_data(dev)
     data["past_cycles"] = []
@@ -420,9 +465,12 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
         c2 = dict(c)
         extra: dict[str, bool] = {}
         if lm is not None:
+            live = _live_end(st, mgr, c) if live_commit else None
             lab, raised, answered = await _shipped_step(
-                lm, st, data, c2, idx, res, verdict, conf, dur, truth, arm, rng)
+                lm, st, data, c2, idx, res, verdict, conf, dur, truth, arm, rng, live=live)
             extra = {"q": raised, "ans": answered}
+            if live is not None:
+                extra["live"] = live[0]
         else:
             lab = arm_label(arm, verdict, res.best_profile, conf, floor, truth)
             if lab:
@@ -443,8 +491,10 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
 _W: dict[str, Any] = {}
 
 
-def _init(root: str, override: dict, seeds: int = 1, answer_seed: int = 0) -> None:
-    _W.update(root=Path(root), override=override, seeds=seeds, answer_seed=answer_seed)
+def _init(root: str, override: dict, seeds: int = 1, answer_seed: int = 0,
+          live_commit: bool = False) -> None:
+    _W.update(root=Path(root), override=override, seeds=seeds, answer_seed=answer_seed,
+              live_commit=live_commit)
     E._quiet_logs()  # noqa: SLF001
     if override.get("const") and not _W.get("cm"):
         cm = E.const_overrides(override["const"])
@@ -457,13 +507,14 @@ def _job(args: tuple[str, str]) -> tuple[str, str, int, str, list[dict]]:
     dev = E.load_device(_W["root"], path)
     assert dev is not None, path
     seeds, seq = split_seeds(replay_cycles(dev), per_programme=_W.get("seeds", 1))
-    dtype, rows = E.run_coro(run_arm(dev, arm, seq, seeds, _W["override"], _W.get("answer_seed", 0)))
+    dtype, rows = E.run_coro(run_arm(dev, arm, seq, seeds, _W["override"], _W.get("answer_seed", 0),
+                                     _W.get("live_commit", False)))
     return path, arm, len(seeds), dtype, rows
 
 
 def run(corpus: Path, arms: list[str], jobs: int, override: dict,
         device_types: set[str] | None, export: str | None, seeds: int = 1,
-        answer_seed: int = 0) -> dict:
+        answer_seed: int = 0, live_commit: bool = False) -> dict:
     devs, _ = E.load_corpus(corpus)
     twins = E.twin_entries([d for d in devs if not d.path.startswith("store/")])
     picked = select_devices(devs, twins, device_types, export)
@@ -471,7 +522,7 @@ def run(corpus: Path, arms: list[str], jobs: int, override: dict,
     if not work:
         return {"meta": {}, "devices": []}
     if jobs <= 1:
-        _init(str(corpus), override, seeds, answer_seed)
+        _init(str(corpus), override, seeds, answer_seed, live_commit)
         try:
             results = [_job(w) for w in work]
         finally:
@@ -480,7 +531,8 @@ def run(corpus: Path, arms: list[str], jobs: int, override: dict,
                 cm.__exit__(None, None, None)
     else:
         with ProcessPoolExecutor(jobs, initializer=_init,
-                                 initargs=(str(corpus), override, seeds, answer_seed)) as ex:
+                                 initargs=(str(corpus), override, seeds, answer_seed,
+                                           live_commit)) as ex:
             results = list(ex.map(_job, work))
     by_path: dict[str, dict] = {}
     for path, arm, nseed, dtype, rows in results:
@@ -490,6 +542,7 @@ def run(corpus: Path, arms: list[str], jobs: int, override: dict,
     return {
         "meta": {"rev": E._git_rev(), "code_sha": E.code_sha(), "arms": arms,  # noqa: SLF001
                  "override": override, "seeds_per_programme": seeds, "answer_seed": answer_seed,
+                 "live_commit": live_commit,
                  "twins_excluded": sorted(E.public_key(p) for p in twins)},
         "devices": [by_path[d.path] for d in picked if d.path in by_path],
     }
@@ -507,6 +560,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--answer-seed", type=int, default=0,
                     help="which requests shipped_p50's user answers (fixed per device)")
     ap.add_argument("--config-override", default=None, help="eval.py's override (JSON or @file)")
+    ap.add_argument("--live-commit", action="store_true",
+                    help="shipped arms: replay each cycle live (Playground) for the manager's "
+                         "expected duration (slow)")
     ap.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"))
     a = ap.parse_args(argv)
     if a.compare:
@@ -517,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error(f"unknown arm(s): {', '.join(sorted(bad))}")
     types = {x for x in a.device_types.split(",") if x} or None
     doc = run(a.corpus, arms, a.jobs, E.parse_override(a.config_override), types, a.export or None,
-              max(1, a.seeds), a.answer_seed)
+              max(1, a.seeds), a.answer_seed, a.live_commit)
     if not doc["devices"]:
         print("nothing to replay", file=sys.stderr)
         return 2

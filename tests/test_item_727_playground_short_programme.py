@@ -1,0 +1,93 @@
+# WashData - Home Assistant integration for appliance cycle monitoring via smart plugs.
+# Copyright (C) 2026 Lukas Bandura
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""Register item 727(c): the Playground's short-programme finish (item 725).
+
+The manager asks how long the labelled programme usually runs before the cycle is
+stored, so that cycle's own length is not in the median. The Playground replays a
+STORED cycle, and its own length pulled the median towards itself: a 280 s run of a
+programme whose other runs took 480 and 560 s read as 0.58 of 480 (finished) in the
+Playground and as 0.54 of 520 (interrupted) live. Its "finished" event also kept
+reading ``status=interrupted`` for a run the outcome counted as finished.
+"""
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from custom_components.ha_washdata import match_rules, playground
+from custom_components.ha_washdata.cycle_detector import CycleDetectorConfig
+from custom_components.ha_washdata.profile_store import ProfileStore
+
+START = "2026-05-01T08:00:00+00:00"
+
+
+def _cycle(cid: str, seconds: float, label: str = "Rinse") -> dict[str, Any]:
+    pts = [[float(t), 1500.0] for t in range(0, int(seconds) + 1, 10)]
+    return {
+        "id": cid, "start_time": START, "duration": seconds, "status": "interrupted",
+        "profile_name": label, "power_data": pts,
+    }
+
+
+def _store(replayed: dict[str, Any], others: list[float]) -> ProfileStore:
+    store = ProfileStore(MagicMock(), "sim")
+    store._data["profiles"] = {"Rinse": {"avg_duration": 520.0}}
+    store._data["past_cycles"] = [replayed] + [
+        _cycle(f"other-{i}", s) for i, s in enumerate(others)
+    ]
+    return store
+
+
+def _replay(replayed: dict[str, Any], store: ProfileStore) -> dict[str, Any]:
+    cfg = CycleDetectorConfig(
+        min_power=2.0, off_delay=120, min_off_gap=120, device_type="washing_machine",
+        start_threshold_w=3.0, stop_threshold_w=1.5, completion_min_seconds=900,
+        interrupted_min_seconds=150,
+    )
+    # The label itself comes from the matcher; what is under test is the length.
+    with patch.object(playground._DetailSim, "_label_decision", return_value=("Rinse", "ok")):
+        return playground.simulate_cycle_detail(replayed, cfg, None, store, {})
+
+
+def test_the_replayed_cycle_is_not_in_its_own_median() -> None:
+    replayed = _cycle("replayed", 280.0)
+    d = _replay(replayed, _store(replayed, [480.0, 560.0]))
+    assert "error" not in d
+    out = d["outcome"]
+    assert out["label_profile"] == "Rinse"
+    assert out["status"] == "interrupted"  # 280 s < 0.55 x 520 s, as live decides
+
+
+@pytest.mark.parametrize("seconds", [300.0, 400.0])
+def test_a_promoted_run_reads_completed_in_the_event_log(seconds: float) -> None:
+    replayed = _cycle("replayed", seconds)
+    d = _replay(replayed, _store(replayed, [480.0, 560.0]))
+    assert d["outcome"]["status"] == "completed"
+    finished = [e for e in d["events"] if e["type"] == "finished"]
+    assert finished and finished[-1]["detail"].endswith("status=completed")
+
+
+def test_the_median_leaves_out_one_cycle_on_request() -> None:
+    replayed = _cycle("replayed", 280.0)
+    store = _store(replayed, [480.0, 560.0])
+    assert store.get_profile_median_duration("Rinse") == 480.0
+    assert store.get_profile_median_duration("Rinse", exclude_id="replayed") == 520.0
+    assert match_rules.programme_length_s(
+        store, "Rinse", store.get_profiles(), exclude_id="replayed"
+    ) == 520.0

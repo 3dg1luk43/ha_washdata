@@ -1816,12 +1816,16 @@ async def ws_blueprints_list(hass, connection, msg):
 
     Only while online features are on (``disabled`` otherwise): the library lives
     on GitHub. Cached; ``refresh`` asks for a new download (at most once a minute).
+    An administrator's items also say whether HA has that exact version installed
+    (``installed``, item 545); HA's ``blueprint/list`` is admin-only too.
     """
     from . import store_account  # pylint: disable=import-outside-toplevel
     if not store_account.online_enabled(hass):
         _send_result(connection, msg["id"], "blueprints/list", {"blueprints": [], "disabled": True})
         return
     data = await blueprint_catalog.async_get_library(hass, refresh=bool(msg.get("refresh")))
+    if data.get("blueprints") and getattr(getattr(connection, "user", None), "is_admin", False):
+        data = {**data, "blueprints": await blueprint_catalog.async_with_installed(hass, data["blueprints"])}
     _send_result(connection, msg["id"], "blueprints/list", data)
 
 

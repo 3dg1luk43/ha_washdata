@@ -4947,13 +4947,17 @@ class ProfileStore:
     # A1: Underrun anomaly helpers
     # ------------------------------------------------------------------
 
-    def get_profile_median_duration(self, profile_name: str) -> float | None:
-        """Median cycle duration (s) for this profile across all labeled cycles. Never raises."""
+    def get_profile_median_duration(
+        self, profile_name: str, exclude_id: str | None = None
+    ) -> float | None:
+        """Median cycle duration (s) for this profile across all labeled cycles,
+        without the cycle ``exclude_id`` (the Playground's replayed one). Never raises."""
         try:
             durations = [
                 float(c["duration"])
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
+                and (exclude_id is None or c.get("id") != exclude_id)
             ]
             return float(np.median(durations)) if len(durations) >= 2 else None
         except Exception:  # noqa: BLE001

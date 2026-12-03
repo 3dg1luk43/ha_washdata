@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "devtools"))
 
@@ -245,6 +247,31 @@ async def test_shipped_step_gate_label_is_stored_and_unasked_cycles_are_not_answ
     assert kw["label_allowed"] is True and kw["predicted_duration"] == 5400.0
     assert st.rebuilt == ["A"] and (lab, raised, answered) == ("A", False, False)
     assert lm.answers == []
+
+
+class _ResA:
+    best_profile = "A"
+    confidence = 0.7
+
+
+@pytest.mark.parametrize(
+    ("live", "expected"),
+    [
+        (("A", 5000.0), 5000.0),   # committed live: the live expected duration
+        (("B", 6000.0), 5400.0),   # another programme shown: A's own average
+        ((None, None), 5400.0),    # never committed live (register item 581)
+    ],
+)
+async def test_shipped_step_live_commit_passes_the_managers_expected_duration(
+    live, expected
+) -> None:
+    st, data = _FakeStore(), {"past_cycles": []}
+    lm = _FakeLearning(st, raise_it=False)
+    await cl._shipped_step(  # noqa: SLF001
+        lm, st, data, {"id": "c1"}, 0, _ResA(), None, 0.7, 3600.0, "A", "shipped",
+        cl.answer_rng(0, "x"), live=live)
+    _stored, kw = lm.calls[0]
+    assert kw["detected_profile"] == "A" and kw["predicted_duration"] == expected
 
 
 def test_start_ts_reads_a_naive_stamp_as_utc(monkeypatch) -> None:

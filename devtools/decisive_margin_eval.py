@@ -285,16 +285,28 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             continue
         shown: list[str | None] = []
         commit_t = None
+        # Register item 531: every displayed change with the detector state it
+        # happened in and the expected length of the programme switched to
+        # (``[t_s, state, target or None, target_expected_s or None]``).
+        changes: list[list[Any]] = []
+        det_state = None
+        profiles = fold.get_profiles()
         for ev in sim.get("events") or []:
             etype, detail = ev.get("type"), str(ev.get("detail") or "")
-            if etype == "match_commit":
+            if etype == "state":
+                det_state = detail.split("->", 1)[-1]
+            elif etype == "match_commit":
                 shown.append(detail.rsplit(" (conf=", 1)[0])
                 if commit_t is None:
                     commit_t = float(ev.get("t") or 0.0)
             elif etype == "match_changed":
-                shown.append(detail.split(" -> ", 1)[1].rsplit(" (conf=", 1)[0])
+                target = detail.split(" -> ", 1)[1].rsplit(" (conf=", 1)[0]
+                shown.append(target)
+                changes.append([float(ev.get("t") or 0.0), det_state, target,
+                                _profile_expected(profiles, target)])
             elif etype == "match_reverted":
                 shown.append(None)
+                changes.append([float(ev.get("t") or 0.0), det_state, None, None])
             elif etype == "finished":
                 break
         right = [s == label for s in shown]
@@ -338,8 +350,25 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             "commit_s": commit_t,
             "notify_right": notified == label,
             "label_reason": outcome.get("label_reason"),
+            "label": label,
+            "changes": changes,
+            "ending_changes": sum(1 for ch in changes if ch[1] == "ending"),
+            # A switch to a programme already at or past its expected length: its
+            # countdown reads 0 at once (item 531a).
+            "spent_switches": sum(
+                1 for ch in changes if ch[2] and ch[3] and ch[3] <= ch[0]
+            ),
         })
     return rows
+
+
+def _profile_expected(profiles: Any, name: Any) -> float | None:
+    """A profile's ``avg_duration`` in seconds, or None."""
+    try:
+        value = float((profiles.get(name) or {}).get("avg_duration") or 0.0)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return value if value > 0 else None
 
 
 def _key(path: Path) -> str:
@@ -443,6 +472,20 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
                 f"{'-' if med is None else f'{100.0 * med:.0f}%':>9}"
                 f"{'-' if med_min is None else f'{med_min:.1f}':>6}"
             )
+    # Register item 531: displayed changes in ENDING (a) and switches to a
+    # programme already past its expected length (b), with how many were right.
+    print(f"\n{'scope':<18}{'end chg':>8}{'end sw':>7}{'end ok':>7}{'spent sw':>9}{'spent ok':>9}")
+    for scope in [None, *sorted({r["device_type"] for r in rows})]:
+        s = [r for r in rows if scope is None or r["device_type"] == scope]
+        ending = [(ch, r) for r in s for ch in r.get("changes") or [] if ch[1] == "ending"]
+        spent = [(ch, r) for r in s for ch in r.get("changes") or []
+                 if ch[2] and ch[3] and ch[3] <= ch[0]]
+        print(
+            f"{scope or 'ALL':<18}{len(ending):>8}"
+            f"{sum(1 for ch, _r in ending if ch[2] is not None):>7}"
+            f"{sum(1 for ch, r in ending if ch[2] is not None and ch[2] == r.get('label')):>7}"
+            f"{len(spent):>9}{sum(1 for ch, r in spent if ch[2] == r.get('label')):>9}"
+        )
     print(
         "\ncommit = a programme was ever displayed; 1st/end right = the first / last"
         " displayed programme is the label;\nsw = displayed programme changed,"
@@ -451,6 +494,9 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         " verdict, else the programme displayed at the end,\nelse the complete-cycle"
         " winner);"
         " commit@ / min = median first-commit time as a fraction of the replay / in minutes."
+        "\nend chg / sw / ok = displayed changes while the detector was ENDING, of them"
+        " switches, of them to the label;\nspent sw / ok = switches to a programme whose"
+        " expected length was already reached, of them to the label (item 531)."
     )
 
 

@@ -23,6 +23,7 @@ import logging
 import math
 import traceback
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, Callable, cast
@@ -1034,8 +1035,10 @@ class CycleDetector:
 
         # Profile Matching Tracker
         self._last_match_time: datetime | None = None
-        # Whether the manager has committed a program this cycle (set_match_committed).
+        # Whether the manager has committed a program this cycle (set_match_committed),
+        # and which names that program covers (None: not named, any guess counts).
         self._match_committed: bool = False
+        self._committed_family: frozenset[str] | None = None
         # Register item 725: an end the Completion Minimum alone filed as interrupted
         # waits on the manager's cycle-end label (``hold_end_for_label``): shown as
         # ending until it is counted as finished or settled as interrupted.
@@ -2764,7 +2767,9 @@ class CycleDetector:
         """Set or clear the verified pause flag."""
         self._verified_pause = verified
 
-    def set_match_committed(self, committed: bool) -> None:
+    def set_match_committed(
+        self, committed: bool, programme: Iterable[str] | None = None
+    ) -> None:
         """Mirror whether the caller has committed a program this cycle.
 
         Until it has, matches run at half ``match_interval`` (audit LIVE-17): at
@@ -2776,8 +2781,25 @@ class CycleDetector:
         read it too (register item 722): an uncommitted guess holds only at the
         match threshold. A hand-picked program is not flagged committed; its match
         carries similarity 1.0 once it lands.
+
+        ``programme`` names the committed program: it and its profile-group siblings
+        (``match_rules.committed_family``). The holds then count the commit only
+        while the guess they read is one of them (register item 723): the guess is
+        the matcher's per-check best, so a committed 60 min Quick whose tail guess
+        flipped to a 178 min Eco was held to 85% of the Eco. None (a caller that does
+        not name it): any guess, as before.
         """
         self._match_committed = bool(committed)
+        self._committed_family = (
+            frozenset(programme) if self._match_committed and programme is not None else None
+        )
+
+    def _commit_backs_guess(self) -> bool:
+        """Whether the commit vouches for the guess the detector holds (item 723)."""
+        if not getattr(self, "_match_committed", True):
+            return False
+        family = getattr(self, "_committed_family", None)
+        return family is None or self._matched_profile in family
 
     def set_user_paused(self, paused: bool, timestamp: datetime | None = None) -> None:
         """Mirror the user's Pause Cycle state (set by the manager).
@@ -2880,6 +2902,7 @@ class CycleDetector:
         self._quiet_pulse_spans = []
         self._last_match_time = None
         self._match_committed = False
+        self._committed_family = None
         self._matched_profile = None
         # Clear stale match state so the next cycle starts with clean defaults.
         # _expected_duration left at 0 tells the dishwasher end-spike gate that
@@ -5157,8 +5180,13 @@ class CycleDetector:
         )
         return energy_gap_threshold_s(all_ts)
 
-    def _standby_band_plateau(self, timestamp: datetime) -> float | None:
+    def _standby_band_plateau(
+        self, timestamp: datetime, held: bool = False
+    ) -> float | None:
         """The stuck plateau's highest reading, or None when the cycle is not stuck.
+
+        ``held``: asked on the watchdog tick (:meth:`check_standby_band`), with the
+        last reading's level carried forward to ``timestamp``.
 
         Whether a RUNNING cycle is stuck on a flat standby plateau (#296).
 
@@ -5183,7 +5211,15 @@ class CycleDetector:
         needs_event = self._config.device_type in STANDBY_BAND_TERMINAL_EVENT_DEVICE_TYPES
         if self._config.device_type not in STANDBY_BAND_FINALIZE_DEVICE_TYPES and not needs_event:
             return None
-        if getattr(self, "_verified_pause", False):
+        # Item 611: on the watchdog tick, not an envelope pause past a dishwasher's
+        # terminal event. Only a match tick releases that pause, and a silent plug
+        # gets none (live or replayed): 57 of 214 held-standby replays stayed open
+        # until the door on it. The pump-out and a whole window of standby after it
+        # are the evidence the programme ended; a user pause still holds.
+        if getattr(self, "_verified_pause", False) and not (
+            held and needs_event and not self._user_paused
+            and self._matched_profile and self._terminal_event_seen(timestamp)
+        ):
             return None
         if not (self._matched_profile and self._expected_duration > 0):
             return None
@@ -5245,6 +5281,7 @@ class CycleDetector:
         oldest_in_window: datetime | None = None
         saw_older = False  # a reading older than the window exists -> full coverage
         _standby_boundary_ts: datetime | None = None
+        boundary_p = 0.0
         for ts, p in reversed(self._power_readings):
             if (timestamp - ts).total_seconds() <= STANDBY_BAND_WINDOW_S:
                 window.append(float(p))
@@ -5253,6 +5290,7 @@ class CycleDetector:
             else:
                 saw_older = True
                 _standby_boundary_ts = ts  # boundary: last reading before the window
+                boundary_p = float(p)
                 break
         # The plateau must actually SPAN the required window (data exists from
         # before it), not just a couple of recent samples, and have enough points
@@ -5262,7 +5300,18 @@ class CycleDetector:
         # would wrongly reject.  A coverage sanity (oldest >= 90% of the window)
         # plus an adjacent-gap check (``_window_has_outage_gap``) guard against a
         # sparse burst of samples sitting next to one old reading across a dropout.
-        if (
+        if held:
+            # Item 611, the watchdog tick on a silent plug: the last reading's level
+            # holds to `timestamp` (a change-only plug says nothing while it holds a
+            # flat standby) and the reading before the window holds into its start,
+            # so that reading's level is part of the window. Only the gaps between
+            # real readings are judged; the silence after the last one is what the
+            # tick stands in for, as the keepalives it replaces did.
+            real = [_standby_boundary_ts, *window_ts] if _standby_boundary_ts else []
+            if not saw_older or (len(real) >= 2 and self._window_has_outage_gap(real)):
+                return None
+            window.append(boundary_p)
+        elif (
             oldest_in_window is None
             or not saw_older
             or len(window) < 3
@@ -5441,13 +5490,40 @@ class CycleDetector:
         self._terminal_event_memo = (start, len(spans), n, readings[-1][0], threshold, result)
         return result
 
-    def _maybe_finalize_standby_band(self, timestamp: datetime, power: float) -> bool:
+    def check_standby_band(self, timestamp: datetime) -> bool:
+        """Watchdog tick: the standby-band finalise without a reading (item 611);
+        True if it closed the cycle.
+
+        A change-only plug reports nothing while it holds a flat standby, and the
+        watchdog injects a keepalive only for a level at or below Min Power, after
+        ``off_delay`` of silence, so a standby above Min Power never closed and one
+        below waited for that silence first (#518: 10 min of it before the 10 min
+        window). The tick reads only the clock: the last reading's level, carried
+        forward. Where the readings path asks (RUNNING, or ENDING on a level at or
+        above the stop threshold), never in a recorded sensor outage.
+        """
+        timestamp = dt_util.as_utc(timestamp)
+        if self._last_process_time is not None and timestamp <= self._last_process_time:
+            return False
+        if self._sensor_outage_since is not None or not self._power_readings:
+            return False
+        power = float(self._power_readings[-1][1])
+        if power < float(self._config.stop_threshold_w):
+            return False  # below stop the keepalives reach the readings path
+        if self._state not in (STATE_RUNNING, STATE_ENDING):
+            return False
+        return self._maybe_finalize_standby_band(timestamp, power, held=True)
+
+    def _maybe_finalize_standby_band(
+        self, timestamp: datetime, power: float, held: bool = False
+    ) -> bool:
         """Finish the cycle when it is stuck on a standby plateau; True if it did.
 
         Called from RUNNING on every reading and from ENDING on every above-stop
-        reading (DETECT-03); `_standby_band_plateau` holds every gate.
+        reading (DETECT-03), and on the watchdog tick (``held``,
+        :meth:`check_standby_band`); `_standby_band_plateau` holds every gate.
         """
-        plateau_hi = self._standby_band_plateau(timestamp)
+        plateau_hi = self._standby_band_plateau(timestamp, held=held)
         if plateau_hi is None:
             return False
         near_stop = bool(getattr(self, "_standby_band_near_stop", False))
@@ -5869,12 +5945,25 @@ class CycleDetector:
         # ``saw_older`` plus a coverage sanity and an adjacent-gap check
         # (``_window_has_outage_gap``) is robust to sample phase/granularity while
         # rejecting a dropout-sized hole (mirrors _standby_band_plateau).
+        #
+        # Item 607: the window has to show a whole tail, not a sample count. The
+        # reading just before it is the level at its start (step-hold), so when that
+        # one is under max_power as well the whole window is tail at any cadence.
+        # The 90% coverage test alone never passed on a plug reporting every 37,
+        # 40, 50 or 70-90 s (its oldest reading inside the window sat 140-160 s
+        # back, under the 162 s bar), and the finalise waited for another path.
+        # Only adds windows with more tail than the 90% test accepts; the gap
+        # check below still rejects a hole between that reading and the window.
+        boundary_in_tail = _ac_boundary_ts is not None and boundary_p <= max_power
         if (
             oldest_in_window is None
             or not saw_older
-            or len(window) < 3
-            or (timestamp - oldest_in_window).total_seconds()
-            < ANTI_CREASE_CONFIRM_WINDOW_S * 0.9
+            or len(window) + int(boundary_in_tail) < 3
+            or (
+                not boundary_in_tail
+                and (timestamp - oldest_in_window).total_seconds()
+                < ANTI_CREASE_CONFIRM_WINDOW_S * 0.9
+            )
             or self._window_has_outage_gap(
                 [_ac_boundary_ts, *window_ts]
                 if _ac_boundary_ts is not None
@@ -6107,6 +6196,23 @@ class CycleDetector:
                 total += next_elapsed - max(elapsed, offset_s)
         return total
 
+    def _anticrease_tail_floor(self, timestamp: datetime) -> float:
+        """The anti-wrinkle tail floor (register item 393a): twice the lowest reading
+        of the last ``ANTI_CREASE_CONFIRM_WINDOW_S``, never under the anti-wrinkle
+        exit level. Read before ``_finish_cycle`` clears the readings."""
+        return max(
+            DEFAULT_ANTI_WRINKLE_EXIT_POWER,
+            float(self._config.stop_threshold_w),
+            2.0 * min(
+                (
+                    float(p)
+                    for ts, p in self._power_readings
+                    if (timestamp - ts).total_seconds() <= ANTI_CREASE_CONFIRM_WINDOW_S
+                ),
+                default=0.0,
+            ),
+        )
+
     def _maybe_finalize_anticrease_tail(self, timestamp: datetime) -> bool:
         """Finalise a cycle that has entered the anti-crease tail into
         STATE_ANTI_WRINKLE (#296).  Returns True if the cycle was finalised.
@@ -6122,20 +6228,8 @@ class CycleDetector:
         start_time = self._current_cycle_start or timestamp
         current_duration = (timestamp - start_time).total_seconds()
         # Register item 393a: the tail's baseline, from the window that was just
-        # accepted as tail (read before _finish_cycle clears the readings). Twice
-        # its lowest reading, never under the anti-wrinkle exit level.
-        tail_floor = max(
-            DEFAULT_ANTI_WRINKLE_EXIT_POWER,
-            float(self._config.stop_threshold_w),
-            2.0 * min(
-                (
-                    float(p)
-                    for ts, p in self._power_readings
-                    if (timestamp - ts).total_seconds() <= ANTI_CREASE_CONFIRM_WINDOW_S
-                ),
-                default=0.0,
-            ),
-        )
+        # accepted as tail (read before _finish_cycle clears the readings).
+        tail_floor = self._anticrease_tail_floor(timestamp)
         # Audit 2026-11-03 item 9: opened by the programme-end event rather than
         # the tail-inclusive expected end; the rest of the tail is still ahead.
         at_programme_end = self._anticrease_programme_end_armed()
@@ -6323,6 +6417,8 @@ class CycleDetector:
         # 85% of the Eco (~96 min late), and the pump-out wait below then to its end
         # + 30 min. Commit alone cut a real, not yet committed Eco held at 0.658 (an
         # early end 42 min before its programme end and a split, end_gate_eval).
+        # The commit counts only for the program it names (or a group sibling of
+        # it): a committed Quick does not vouch for a tail guess of Eco (item 723).
         # No ambiguity test, unlike the floor above: dropping this hold is the risky
         # direction, and an Eco torn between two long variants still needs it.
         dw_hold = (
@@ -6330,7 +6426,7 @@ class CycleDetector:
             and self._matched_profile
             and self._expected_duration > 0
             and (
-                getattr(self, "_match_committed", True)
+                self._commit_backs_guess()
                 or self._last_match_confidence >= self._config.match_confidence_threshold
             )
         )
@@ -7086,7 +7182,18 @@ class CycleDetector:
         # Set before the transition, whose callback refreshes the entities.
         self._end_label_pending = target == STATE_INTERRUPTED and self._end_hold_requested
         self._end_hold_requested = False
+        # Register item 560: every entry into anti-wrinkle gets the item-393a tail
+        # floor, not only the #296 finalise. After an ordinary end (a timeout, Smart
+        # Termination) the anti-crease tail is still ahead, and its first two
+        # readings over the exit level more than anti_wrinkle_max_duration apart (a
+        # send-on-change plug, a plug back from a dropout) opened a second cycle on
+        # the tail itself. A next wash's heating still leaves at once.
+        aw_floor = (
+            self._anticrease_tail_floor(timestamp) if target == STATE_ANTI_WRINKLE else None
+        )
         self.reset(target_state=target, timestamp=timestamp)
+        if aw_floor is not None and self._state == STATE_ANTI_WRINKLE:
+            self._anticrease_tail_floor_w = aw_floor
 
     # Stub methods for compatibility or simpler logic
     def hold_end_for_label(self) -> None:

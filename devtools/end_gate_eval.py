@@ -37,8 +37,10 @@ continued, or the kept piece under 90% of it), and ``--check`` gates on them: on
 2026-11-02 baseline 17 of 19 dryer early/split counts were tail artefacts.
 
 Replay is the real thing, not a model of it: every cycle goes through
-``playground.simulate_cycle_detail``, which drives the real ``CycleDetector``
-and the real Stage 1-5 matcher over the cycle's own trace.  So
+``playground.simulate_cycle_detail``'s replay, which drives the real ``CycleDetector``
+and the real Stage 1-5 matcher over the cycle's own trace (with a longer quiet
+tail for a cycle still held when the Playground's ends, register item 559:
+``_simulate``).  So
 ``_last_match_confidence`` is whatever the shipped matcher actually produces -
 which is the whole point, since the guard under test reads exactly that.
 Since audit F7 each match is also applied with the manager's own post-match
@@ -181,6 +183,14 @@ against the programme end (the last above-stop reading of the unmodified trace),
 a summary per device type counts the closes within 5 / 10 / 15 / 30 / 60 min, the
 ones held until the door opened, and lists every early end (> 1 min before the
 programme end) and split.
+
+**Plug cadence (register item 607).** ``--cadence S`` replays every trace as a plug
+reporting every S seconds (``S:J``: S +- J, uniform, seeded per cycle id): each report
+is the trace's value at that instant, after any tail ``--tumble-tail`` /
+``--halt-at`` / ``--standby-tail`` added. The yardsticks stay the unmodified
+trace's. Every row also records how anti-wrinkle was entered (``aw_entry``, the
+reason of the finish that went there) and how often the trace's own tail left it
+as a new cycle (``aw_restarts``, item 560).
 
 **Option overrides (register item 469).** ``--set KEY=VALUE`` layers an option onto
 every replayed export as Apply all would save it (the active-span yardstick keeps
@@ -410,7 +420,7 @@ def _install_stall_probe() -> None:
                     "eval": self._stall_eval,  # noqa: SLF001
                 }
 
-    def finalize_sb(self: Any, ts: Any, power: float) -> bool:
+    def finalize_sb(self: Any, ts: Any, power: float, **kw: Any) -> bool:
         start = self._current_cycle_start  # noqa: SLF001
         expected = float(self._expected_duration)  # noqa: SLF001
         why = {
@@ -421,7 +431,7 @@ def _install_stall_probe() -> None:
             "run_s": round((ts - self._stall_run_start).total_seconds())  # noqa: SLF001
             if self._stall_run_start is not None else None,  # noqa: SLF001
         }
-        fired = orig_sb(self, ts, power)
+        fired = orig_sb(self, ts, power, **kw)
         if fired:
             _AC.setdefault("sb_finals", []).append(ts)
             _AC.setdefault("sb_why", []).append(why)
@@ -540,6 +550,45 @@ def _with_tumble_tail(
     tailed["power_data"] = out
     tailed.pop("synthetic_offsets", None)  # rows added: provenance unknown
     return tailed
+
+
+def _parse_cadence(spec: str) -> tuple[float, float]:
+    """``--cadence``: ``S`` (a report every S seconds) or ``S:J`` (S +- J, uniform)."""
+    step, _sep, jitter = str(spec).partition(":")
+    out = (float(step), float(jitter or 0.0))
+    if out[0] <= 0 or out[1] < 0 or out[1] >= out[0]:
+        raise ValueError(f"--cadence needs S > J >= 0, got {spec!r}")
+    return out
+
+
+def _with_cadence(
+    cycle: dict[str, Any], step: float, jitter: float, seed: str
+) -> dict[str, Any]:
+    """The cycle as a plug reporting every ``step`` +- ``jitter`` seconds (item 607).
+
+    Each report is the trace's value at that instant (the last reading at or
+    before it), from the first reading to the last; the last reading is kept so
+    the trace ends where it did. The jitter is seeded by ``seed`` (the cycle id),
+    so a run is reproducible. Applied after ``--tumble-tail`` / ``--halt-at`` /
+    ``--standby-tail``, so their tails are polled at the same cadence.
+    """
+    pts = _cycle_readings(cycle)
+    if len(pts) < 2:
+        return cycle
+    rng = np.random.default_rng(int(hashlib.sha256(seed.encode()).hexdigest()[:8], 16))
+    t_end = pts[-1][0]
+    out: list[list[float]] = []
+    t, j = pts[0][0], 0
+    while t < t_end:
+        while j + 1 < len(pts) and pts[j + 1][0] <= t:
+            j += 1
+        out.append([round(t, 1), float(pts[j][1])])
+        t += step + (float(rng.uniform(-jitter, jitter)) if jitter else 0.0)
+    out.append([float(t_end), float(pts[-1][1])])
+    polled = dict(cycle)
+    polled["power_data"] = out
+    polled.pop("synthetic_offsets", None)  # rows replaced: provenance unknown
+    return polled
 
 
 def _standby_level(stop: float, spec: str) -> float:
@@ -728,31 +777,106 @@ def _fold_data(base: dict[str, Any], cycle: dict[str, Any]) -> dict[str, Any]:
 
 
 def _end_offset(events: list[dict[str, Any]]) -> float | None:
-    """Replay offset of the transition OUT of ENDING - when the cycle closed.
+    """Replay offset at which the LAST piece of the run closed, or None.
 
     This is the number the user experiences as "the wash is done" arriving late,
     and the only one the fallback end gate moves.
 
-    The anti-crease finalise can close a run straight from RUNNING or PAUSED into
-    anti-wrinkle, without ENDING; that finish is the close too. Without it those
-    rows had no offset and dropped out of every lag / early / split figure (36 of
-    the 98 #486 Miele runs once the finalise fires at the programme end, audit
-    2026-11-03 item 9), which also changed ``--check``'s per-type n.
+    A close is the run leaving its running states (``_RUN_STATES``) for a closed
+    one: out of ENDING (``ending->finished``), or straight from RUNNING or PAUSED
+    (the anti-crease finalise into anti-wrinkle: without it 36 of the 98 #486 Miele
+    runs had no offset, audit 2026-11-03 item 9; Smart Termination; a forced end).
+    ``ending->running`` is a bounce (the power came back), not a close; and a piece
+    that opened after the last close and never closed has none, rather than the
+    previous piece's. Both made a held cycle (register item 559, ``_simulate``)
+    read as ended at the bounce or at the piece before it.
 
     A run the manager discards (a ghost or a dishwasher pump-out, register item
     568) is not the close: its state events carry ``discarded``.
     """
-    for ev in reversed(events):
+    close: float | None = None
+    for ev in events:
         if ev.get("type") != "state" or ev.get("discarded"):
             continue
-        detail = str(ev.get("detail") or "")
-        if detail.startswith("ending->") or detail in _DIRECT_CLOSES:
-            return float(ev.get("t") or 0.0)
-    return None
+        old, _sep, new = str(ev.get("detail") or "").partition("->")
+        if old not in _RUN_STATES and new in _RUN_STATES:
+            close = None   # a new piece opened
+        elif old in _RUN_STATES and new not in _RUN_STATES and new != "starting":
+            close = float(ev.get("t") or 0.0)
+    return close
 
 
-#: State transitions that close a run without passing through ENDING.
-_DIRECT_CLOSES = frozenset({"running->anti_wrinkle", "paused->anti_wrinkle"})
+#: The detector states a cycle runs in (``ghost_rules.WATCHDOG_STATES`` minus
+#: STARTING, plus a user pause). Leaving them for any other state closes the run.
+_RUN_STATES = frozenset({"running", "paused", "user_paused", "ending"})
+#: Quiet-tail cadence of the held-cycle continuation (the Playground tail's own).
+HELD_TAIL_STEP_S = 30.0
+
+
+def _simulate(
+    cycle: dict[str, Any], cfg: Any, store: Any, opts: dict[str, Any], prebuilt: Any,
+) -> dict[str, Any]:
+    """``playground.simulate_cycle_detail``, with a quiet tail that closes a held cycle.
+
+    The Playground's tail is ``max(off_delay, min_off_gap) x 1.5 + 5 min`` of 0 W
+    (longer only under a verified pause); then it force-ends a cycle still open,
+    and leaves it open when an earlier piece was already kept. A confident match
+    holds a fallback end until 80% of its expected duration
+    (``DEFAULT_DEFER_FINISH_RATIO``), and live waits for it: the watchdog's
+    keepalives feed the detector until the hold releases, well inside the
+    watchdog's own silence limit (the expected end + 30 min). So a cycle held past
+    the tail read as force-stopped at the tail's end, or as never closed (register
+    item 559). Here a cycle still open after that tail gets more of it, 0 W every
+    ``HELD_TAIL_STEP_S``, until it closes or ``_TAIL_VERIFIED_PAUSE_CAP_S`` (the
+    watchdog's longest silence) after its last reading, where it is force-ended as
+    the Playground's tail does. A cycle the tail closes replays exactly as before.
+    """
+    sim = playground._DetailSim(  # noqa: SLF001
+        cycle, cfg, None, store, opts or {}, None, False, prebuilt,
+    )
+    if not sim.ready:
+        return sim.empty_payload()
+    sim.step(0, sim.n_readings)
+    det = sim.detector
+    real_force_end, real_tail_step = det.force_end, sim.tail_step
+    flush: list[datetime] = []
+    in_step = False
+
+    def tail_step(ts: datetime) -> None:
+        nonlocal in_step
+        in_step = True
+        try:
+            real_tail_step(ts)
+        finally:
+            in_step = False
+
+    def force_end(ts: datetime) -> None:
+        if in_step:
+            real_force_end(ts)   # the watchdog's ghost suppressor on a tail tick
+        else:
+            flush.append(ts)     # the tail's own flush, held back until it is known
+
+    sim.tail_step, det.force_end = tail_step, force_end
+    try:
+        sim.run_tail()
+    finally:
+        del sim.tail_step, det.force_end
+    if det.state in _RUN_STATES and not sim._aborted:  # noqa: SLF001
+        step = timedelta(seconds=HELD_TAIL_STEP_S)
+        ts = sim.base + timedelta(seconds=sim.cursor["t"])
+        cap = sim.readings[-1][0] + timedelta(
+            seconds=playground._TAIL_VERIFIED_PAUSE_CAP_S  # noqa: SLF001
+        )
+        while det.state in _RUN_STATES and ts < cap:
+            ts += step
+            sim.tail_step(ts)
+        if det.state in _RUN_STATES:
+            ts += step
+            sim.cursor["t"] = (ts - sim.base).total_seconds()
+            det.force_end(ts)
+    elif flush:
+        det.force_end(flush[0])
+    return sim.finalize()
 
 
 def _active_span(points: list[tuple[float, float]], stop: float) -> float:
@@ -1040,6 +1164,7 @@ def _replay_export(
     new_entry: bool = False,
     no_programs: bool = False,
     as_type: str | None = None,
+    cadence: tuple[float, float] | None = None,
     only: frozenset[int] | None = None,
     memo: bool = False,
 ) -> list[tuple[int, dict[str, Any]]]:
@@ -1117,15 +1242,14 @@ def _replay_export(
                 device_type,
             )
             standby_s = (s0, s1)
+        if cadence is not None:
+            replayed = _with_cadence(replayed, cadence[0], cadence[1], str(cyc.get("id")))
         _AC.clear()
         if user_pause and halt_s is not None:
             _b = playground._cycle_base_time(replayed)  # noqa: SLF001
             _AC["user_pause"] = (_b + timedelta(seconds=halt_s[0]), _b + timedelta(seconds=halt_s[1]))
         try:
-            sim = playground.simulate_cycle_detail(
-                replayed, cfg, None, fold_store, opts, price=None,
-                compute_series=False, prebuilt=fold_prebuilt,
-            )
+            sim = _simulate(replayed, cfg, fold_store, opts, fold_prebuilt)
         except Exception:
             continue
         if "error" in sim:
@@ -1196,6 +1320,22 @@ def _replay_export(
                 "standby_end_s": round(standby_s[1], 1),
                 "finishes_s": [round(t, 1) for t in finishes],
             }
+        if cadence is not None:
+            standby_fields["cadence_s"] = [cadence[0], cadence[1]]
+        # Item 560: how anti-wrinkle was entered (the reason of the finish that went
+        # there) and how often the trace's own tail left it as a new cycle.
+        aw_entry: str | None = None
+        last_reason: str | None = None
+        for ev in events:
+            detail = str(ev.get("detail") or "")
+            if ev.get("type") == "finished":
+                last_reason = detail.partition(" ")[0].removeprefix("reason=")
+            elif ev.get("type") == "state" and detail.endswith("->anti_wrinkle"):
+                aw_entry = aw_entry or last_reason
+        aw_restarts = sum(
+            1 for ev in events
+            if ev.get("type") == "state" and ev.get("detail") == "anti_wrinkle->starting"
+        )
         rows.append((ci, {
             "export": _export_key(path),
             "device_type": device_type,
@@ -1238,6 +1378,8 @@ def _replay_export(
             ),
             "ac_early_n": ac_early_n,
             "sb_held": bool(_AC.get("sb_held")),
+            "aw_entry": aw_entry,
+            "aw_restarts": aw_restarts,
             "user_pause": bool(user_pause and halt_s is not None),
             # The cycle-end label verdict of the longest detected piece (item 514).
             "label_profile": out.get("label_profile"),
@@ -1611,8 +1753,25 @@ def _print_summary(rows: list[dict[str, Any]]) -> None:
     )
     print("weak = matched cycles whose final confidence is below 0.4 (the gate's bar).")
     _print_ac_summary(rows)
+    _print_aw_restarts(rows)
     _print_stall_summary(rows)
     _print_standby_summary(rows)
+
+
+def _print_aw_restarts(rows: list[dict[str, Any]]) -> None:
+    """Item 560: rows whose own tail left anti-wrinkle as a new cycle, by entry."""
+    entered = [r for r in rows if r.get("aw_entry")]
+    if not entered:
+        return
+    by: dict[str, list[int]] = {}
+    for r in entered:
+        n = by.setdefault(str(r["aw_entry"]), [0, 0])
+        n[0] += 1
+        n[1] += int(bool(r.get("aw_restarts")))
+    print(
+        "\nanti-wrinkle re-opened by the trace's own tail (item 560): "
+        + ", ".join(f"entered by {k}: {v[1]} of {v[0]}" for k, v in sorted(by.items()))
+    )
 
 
 def _duplicate_keys() -> tuple[str, ...]:
@@ -2265,6 +2424,11 @@ def main(argv: list[str] | None = None) -> int:
         "--standby-floor", action="store_true",
         help="with --standby-tail: replay with the #458 stop floor for the level applied",
     )
+    ap.add_argument(
+        "--cadence", default=None, metavar="S[:J]",
+        help="replay each trace as a plug reporting every S seconds (S +- J, seeded "
+        "per cycle), after any tail the other arms add (item 607). Not with --check",
+    )
 
     args = ap.parse_args(argv)
     overrides: dict[str, Any] = {}
@@ -2327,6 +2491,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.check and standby is not None:
         ap.error("--check replays the baseline's corpus unmodified: drop --standby-tail")
+    try:
+        cadence = _parse_cadence(args.cadence) if args.cadence is not None else None
+    except ValueError as err:
+        ap.error(str(err))
+    if (args.check or args.write_baseline) and cadence is not None:
+        ap.error("--check / --write-baseline replay the corpus unmodified: drop --cadence")
     if standby is not None and halt is not None:
         ap.error("--standby-tail and --halt-at both replace the trace's tail: pick one")
     # A baseline records the flags --check restores, and --check replays the corpus
@@ -2351,6 +2521,7 @@ def main(argv: list[str] | None = None) -> int:
         "standby": standby,
         "new_entry": bool(args.new_entry), "no_programs": bool(args.no_programs),
         "as_type": args.as_type or None,
+        "cadence": cadence,
     }
     if (args.jobs > 1 or args.jobs_file) and paths:
         rows = _replay_parallel(

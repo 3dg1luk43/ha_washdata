@@ -198,14 +198,17 @@ def _finalised_at(device_type: str, power_at, until: float, rule: bool) -> float
 
 def test_a_rest_before_expected_is_left_to_the_clock():
     """The rest test only ever delays: a tail that rests from the heating's end
-    finalises on the clock, at the same reading as without the test."""
+    finalises on the clock, within a reading of the run without the test. Since
+    item 607 the window passes on the first reading past the clock, when more than
+    half of it is still the heating's last 190 W pause; the rest test holds that
+    one reading."""
     def rest_after_heat(k: int, t: float) -> float:
         return dryer(k, t) if t < HEAT_END else _tumbles(k, t - HEAT_END)
 
     with_rule = _finalised_at("dryer", rest_after_heat, HEAT_END + 1800.0, rule=True)
     without = _finalised_at("dryer", rest_after_heat, HEAT_END + 1800.0, rule=False)
-    assert with_rule is not None
-    assert with_rule == without
+    assert with_rule is not None and without is not None
+    assert without <= with_rule <= without + max(STEPS)
 
 
 def test_a_washing_machine_is_unchanged():

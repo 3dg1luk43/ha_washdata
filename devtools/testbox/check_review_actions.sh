@@ -75,9 +75,10 @@ echo "entry_id: $ENTRY (action prefix $PREFIX)"
 # smoke.sh's timing options, for the same reason (README, "Time compression"),
 # with the finish notification on a mobile AND a plain target. Start and live
 # notifications are off so the capture holds only what this check reads.
-# match_persistence=1: a cycle the live matcher never committed is not asked
-# about (learning._maybe_request_feedback has no expected duration then), and at
-# the default of 3 a 75 s cycle can end before its third winning tick.
+# match_persistence=1: at the default of 3 a 75 s cycle can end before its third
+# winning tick, and the check reads the question about the program it showed (a
+# cycle never committed live is asked too since item 581, with the program's
+# usual length as its expected duration).
 # learning_confidence=0.3: a synthetic square-wave cycle scores lower against
 # its own programme than a real trace; under the floor no request is raised.
 $HACTL set-options "$ENTRY" \

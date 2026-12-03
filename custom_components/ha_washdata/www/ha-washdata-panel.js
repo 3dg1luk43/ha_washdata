@@ -1848,27 +1848,6 @@ function _haErrText(e) {
   return _wsErrText(e);
 }
 
-// HA's blueprint/list returns only an installed blueprint's metadata, so "the same
-// version" is judged on what that carries: name, description, source and the
-// inputs (keys, and which have a default). A trigger- or action-only change
-// between two versions is not visible from here (#478).
-function _bpSameMetadata(md, b) {
-  const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-  if (norm(md.name) !== norm(b.name) || norm(md.description) !== norm(b.description)
-      || norm(md.source_url) !== norm(b.source_url)) return false;
-  const theirs = [];
-  const walk = inputs => {
-    for (const [k, v] of Object.entries(inputs || {})) {
-      const spec = (v && typeof v === 'object') ? v : {};
-      if (spec.input && typeof spec.input === 'object') walk(spec.input);  // a section
-      else theirs.push(k + ('default' in spec ? '=' : ''));
-    }
-  };
-  walk(md.input);
-  const ours = (b.inputs || []).map(i => i.key + (i.has_default ? '=' : ''));
-  return theirs.sort().join('|') === ours.sort().join('|');
-}
-
 function _esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
@@ -4421,7 +4400,7 @@ class HaWashdataPanel extends HTMLElement {
           this._autoLoading = false;
           if (this._tab === 'automations') this._render();
         });
-        await Promise.all([this._loadBlueprintCatalog(), this._loadInstalledBlueprints()]);
+        await this._loadBlueprintCatalog();
       } else if (this._tab === 'store') {
         try { const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid }); if (!this._isActiveEntry(eid)) return; this._opts = r.options || {}; } catch (_) {}
         if (!this._profiles.length) this._fetchProfiles(eid);  // needed for the import "merge into existing" dropdown
@@ -7466,11 +7445,12 @@ class HaWashdataPanel extends HTMLElement {
   // Its own repository (washdata-automations), downloaded by the backend only
   // while online features are on, so a template PR never touches the integration.
 
-  // Fetched once per session; `refresh` asks the backend to look again (it holds
-  // a cached copy). A failure or "online features off" is not kept, so the next
-  // visit asks again.
+  // Asked on every visit and after a save: the backend holds a cached copy, and
+  // for an administrator each template carries whether Home Assistant has this
+  // exact version installed (`installed`, item 545), which changes outside the
+  // panel. `refresh` asks the backend to download again. "Online features off"
+  // is not kept; a failed call keeps a list already shown.
   async _loadBlueprintCatalog(refresh = false) {
-    if (Array.isArray(this._bpCatalog) && !refresh && !this._bpError) return;
     if (!this._onlineEnabled()) { this._bpCatalog = null; this._bpDisabled = true; return; }
     try {
       const r = await this._ws(refresh ? { type: `${_DOMAIN}/blueprints/list`, refresh: true } : { type: `${_DOMAIN}/blueprints/list` });
@@ -7479,17 +7459,10 @@ class HaWashdataPanel extends HTMLElement {
       this._bpError = !!(r && r.error);
       this._bpCatalog = this._bpDisabled || (this._bpError && !list.length) ? null : list;
       this._bpCatalogError = this._bpError && !list.length;
-    } catch (_) { this._bpCatalog = null; this._bpCatalogError = true; this._bpError = true; }
-  }
-
-  // HA's blueprint/list (admin-only): path -> {metadata} | {error}. Null when it
-  // is unknown (non-admin, or the call failed); the cards then show no status.
-  async _loadInstalledBlueprints() {
-    if (!this._isAdmin()) { this._bpInstalled = null; return; }
-    try {
-      const r = await this._ws({ type: 'blueprint/list', domain: 'automation' });
-      this._bpInstalled = (r && typeof r === 'object') ? r : {};
-    } catch (_) { this._bpInstalled = null; }
+    } catch (_) {
+      if (Array.isArray(this._bpCatalog)) return;
+      this._bpCatalog = null; this._bpCatalogError = true; this._bpError = true;
+    }
   }
 
   _bpById(id) { return (this._bpCatalog || []).find(b => b.id === id) || null; }
@@ -7504,13 +7477,12 @@ class HaWashdataPanel extends HTMLElement {
   // The tile shows the first paragraph; Details shows all of it.
   _bpSummary(b) { return this._bpDesc(b).split(/\n\s*\n/)[0].trim(); }
 
-  // 'same' | 'different' | 'none', or null when the installed list is unknown.
+  // 'same' | 'different' | 'none', or null when it is unknown (non-admin, or the
+  // backend could not judge it). The backend compares the installed file with
+  // what saving b.yaml stores; HA's blueprint/list carries only the metadata, so
+  // a version that changed only its triggers or actions read as installed (item 545).
   _bpInstalledState(b) {
-    const all = this._bpInstalled;
-    if (!all || !b.path) return null;
-    const hit = all[b.path];
-    if (!hit) return 'none';
-    return (hit.metadata && _bpSameMetadata(hit.metadata, b)) ? 'same' : 'different';
+    return ['same', 'different', 'none'].includes(b && b.installed) ? b.installed : null;
   }
 
   // GitHub's "new file" page in the library, prefilled with a template skeleton.
@@ -7757,7 +7729,7 @@ class HaWashdataPanel extends HTMLElement {
           this._showToast(this._tText('toast.bp_install_failed', {error: _haErrText(e)}, 'Could not install the template: {error}'), 'error');
           return;
         }
-        this._loadInstalledBlueprints().then(() => { if (this._tab === 'automations') this._render(); });
+        this._loadBlueprintCatalog().then(() => { if (this._tab === 'automations') this._render(); });
       }
       // No device registry entry to fill in: hand the inputs to HA's own form.
       if (mode !== 'use' || !deviceId) {

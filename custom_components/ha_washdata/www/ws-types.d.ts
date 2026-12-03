@@ -56,6 +56,7 @@ export interface BlueprintItem {
   yaml: string;
   one_click: boolean;
   inputs: BlueprintInput[];
+  installed?: string;
 }
 
 export interface BlueprintsListResponse {

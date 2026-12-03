@@ -9,6 +9,11 @@
  * device in the same step. Every save first shows the YAML it saves, as text, to
  * confirm. Everyone may read a template's details and YAML.
  *
+ * Item 545: whether this exact version is installed comes from the backend
+ * (`installed` on an administrator's items), which compares HA's copy with what
+ * saving the template stores. HA's blueprint/list shows only the metadata, so a
+ * version that changed only its triggers or actions read as installed.
+ *
  * v2: "Start from a trigger" lists every WashData integration trigger the device
  * type offers, and everything the panel creates gets the "WashData" label and the
  * "WashData" automation category (found by name or created), without ever failing
@@ -72,12 +77,8 @@ const INDICATOR = {
 const CATALOG = { blueprints: [DRYER, INDICATOR] };
 const DRYER_OPTIONS = { 'ha_washdata/get_options': { options: { ...optionsData, device_type: 'dryer' }, defaults: {} } };
 
-/** HA's blueprint/list entry for an installed copy of `bp` (metadata only). */
-function installed(bp: typeof DRYER, change: Record<string, unknown> = {}) {
-  const input: Record<string, unknown> = {};
-  for (const i of bp.inputs) input[i.key] = i.has_default ? { name: i.name, default: 1 } : { name: i.name };
-  return { [bp.path]: { metadata: { name: bp.name, description: bp.description, source_url: bp.source_url, domain: 'automation', input, ...change } } };
-}
+/** The library as an administrator gets it: the backend's verdict on HA's copy of DRYER. */
+const withDryer = (installed?: string) => ({ blueprints: [{ ...DRYER, ...(installed ? { installed } : {}) }, INDICATOR] });
 
 async function openTab(
   page,
@@ -89,7 +90,6 @@ async function openTab(
   await bootPanel(page, {
     ...ONLINE,
     'ha_washdata/blueprints/list': CATALOG,
-    'blueprint/list': {},
     'blueprint/save': { overrides_existing: false },
     'config/label_registry/list': [],
     'config/category_registry/list': [],
@@ -147,7 +147,7 @@ const HOSTILE_YAML = 'blueprint:\n  name: "WashData: <img src=x onerror=window._
 
 test('the tab follows Settings and Notifications no longer carries the automations', async ({ page }) => {
   await page.goto('/');
-  await bootPanel(page, { 'ha_washdata/blueprints/list': CATALOG, 'blueprint/list': {} }, HASS, { settingsLevel: 'advanced' });
+  await bootPanel(page, { 'ha_washdata/blueprints/list': CATALOG }, HASS, { settingsLevel: 'advanced' });
   const ids = await page.locator('button.wd-tab').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
   expect(ids.indexOf('automations')).toBe(ids.indexOf('settings') + 1);
 
@@ -330,7 +330,7 @@ test('cancelling the review saves and creates nothing', async ({ page }) => {
 });
 
 test('an installed copy of the same version is not saved again', async ({ page }) => {
-  await openTab(page, { ...DRYER_OPTIONS, 'blueprint/list': installed(DRYER) });
+  await openTab(page, { ...DRYER_OPTIONS, 'ha_washdata/blueprints/list': withDryer('same') });
   const dryer = card(page, 'dryer_anti_crease_power_cut');
   await expect(dryer.locator('.wd-bp-status')).toHaveText('Installed');
   await dryer.locator('[data-action="auto-bp-use"]').click();
@@ -342,7 +342,9 @@ test('an installed copy of the same version is not saved again', async ({ page }
 });
 
 test('a different installed copy is replaced only after a confirm', async ({ page }) => {
-  await openTab(page, { ...DRYER_OPTIONS, 'blueprint/list': installed(DRYER, { description: 'edited by hand' }) });
+  // Item 545: "different" also for a copy whose metadata is the same (a new
+  // version that changed only its triggers or actions); the backend compares it all.
+  await openTab(page, { ...DRYER_OPTIONS, 'ha_washdata/blueprints/list': withDryer('different') });
   const dryer = card(page, 'dryer_anti_crease_power_cut');
   await expect(dryer.locator('.wd-bp-status')).toHaveText('Other version installed');
   await dryer.locator('[data-action="auto-bp-use"]').click();
@@ -355,6 +357,76 @@ test('a different installed copy is replaced only after a confirm', async ({ pag
   await expect.poll(() => apiCalls(page).then((c) => c.length)).toBe(1);
   const [save] = await assertWsCalled(page, 'blueprint/save');
   expect(save.allow_override).toBe(true);
+});
+
+test('item 545: the tab never judges a version from HA\'s metadata-only blueprint list', async ({ page }) => {
+  // HA lists an installed copy with the very same metadata, but the backend
+  // found its triggers or actions differ: the backend's verdict is the one shown.
+  await openTab(page, {
+    ...DRYER_OPTIONS,
+    'ha_washdata/blueprints/list': withDryer('different'),
+    'blueprint/list': { [DRYER.path]: { metadata: { name: DRYER.name, description: DRYER.description, source_url: DRYER.source_url, domain: 'automation', input: { washdata_device: { name: 'Dryer' }, wait_minutes: { name: 'Wait first', default: 1 } } } } },
+  });
+  await expect(card(page, 'dryer_anti_crease_power_cut').locator('.wd-bp-status')).toHaveText('Other version installed');
+  await assertWsNotCalled(page, 'blueprint/list');
+});
+
+test('item 545: every visit asks again, so a version published meanwhile is offered', async ({ page }) => {
+  await openTab(page, { ...DRYER_OPTIONS, 'ha_washdata/blueprints/list': withDryer('same') });
+  const status = card(page, 'dryer_anti_crease_power_cut').locator('.wd-bp-status');
+  await expect(status).toHaveText('Installed');
+  await page.evaluate((cat) => { (window as any).__ws_handlers['ha_washdata/blueprints/list'] = () => cat; }, withDryer('different'));
+  await clickTab(page, 'status');
+  await clickTab(page, 'automations');
+  await expect(status).toHaveText('Other version installed', { timeout: 8_000 });
+  const calls = await assertWsCalled(page, 'ha_washdata/blueprints/list', 2);
+  // A plain list (the backend's cached download), not a new download from GitHub.
+  expect(calls[calls.length - 1].refresh).toBeUndefined();
+});
+
+test('item 545: after a save the tab asks again and shows the version as installed', async ({ page }) => {
+  await openTab(page, { ...DRYER_OPTIONS, 'ha_washdata/blueprints/list': withDryer('none') });
+  await page.evaluate(({ before, after }) => {
+    const w = window as any;
+    w.__ws_handlers['blueprint/save'] = () => { w.__saved = true; return { overrides_existing: false }; };
+    w.__ws_handlers['ha_washdata/blueprints/list'] = () => (w.__saved ? after : before);
+  }, { before: withDryer('none'), after: withDryer('same') });
+  const listed = (await assertWsCalled(page, 'ha_washdata/blueprints/list')).length;
+  await card(page, 'dryer_anti_crease_power_cut').locator('[data-action="auto-bp-use"]').click();
+  await confirmReview(page, DRYER.yaml);
+  await expect(page).toHaveURL(/\/config\/automation\/edit\/washdata_[a-z0-9]+$/, { timeout: 8_000 });
+  await expect.poll(() => page.evaluate(() => (window as any).__get_calls('ha_washdata/blueprints/list').length)).toBeGreaterThan(listed);
+  await expect.poll(() => page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return el._bpInstalledState(el._bpById('dryer_anti_crease_power_cut'));
+  })).toBe('same');
+});
+
+test('item 545: with no verdict there is no status, and a save that meets a copy asks first', async ({ page }) => {
+  // The backend could not judge HA's copy (or is older than the panel).
+  await openTab(page, DRYER_OPTIONS);
+  const dryer = card(page, 'dryer_anti_crease_power_cut');
+  await expect(dryer).toBeVisible();
+  await expect(dryer.locator('.wd-bp-status')).toHaveCount(0);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__saves = [];
+    w.__ws_handlers['blueprint/save'] = (m: any) => {
+      w.__saves.push(m);
+      if (!m.allow_override) throw { code: 'already_exists', message: 'File already exists' };
+      return { overrides_existing: true };
+    };
+  });
+  await dryer.locator('[data-action="auto-bp-use"]').click();
+  await expect(review(page).locator('[data-maction="ok"]')).toHaveText('Add to Test Washer');
+  await review(page).locator('[data-maction="ok"]').click();
+  const confirm = page.locator('.wd-modal').filter({ hasText: 'Replace the installed template?' });
+  await expect(confirm).toBeVisible();
+  expect(await apiCalls(page)).toEqual([]);
+  await confirm.locator('[data-maction="ok"]').click();
+  await expect(page).toHaveURL(/\/config\/automation\/edit\/washdata_[a-z0-9]+$/, { timeout: 8_000 });
+  const saves = await page.evaluate(() => (window as any).__saves);
+  expect(saves.map((m: any) => !!m.allow_override)).toEqual([false, true]);
 });
 
 test('a failed automation step leaves the blueprint installed and says so', async ({ page }) => {
@@ -396,6 +468,7 @@ test('a non-admin reads templates but cannot install them', async ({ page }) => 
   // HA's automation list is under /config, which is admin-only.
   await expect(page.locator('a.wd-auto-all')).toHaveCount(0);
   await expect(page.locator('[data-action="auto-bp-details"]')).toHaveCount(2);
+  await expect(page.locator('.wd-bp-status')).toHaveCount(0);
   await assertWsNotCalled(page, 'blueprint/list');
 });
 

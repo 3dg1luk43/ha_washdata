@@ -261,7 +261,7 @@ from .cycle_detector import (
     standby_near_stop_ceiling,
     terminal_high_for_guards,
 )
-from .learning import LearningManager, resolve_review_answer, review_answer_choices
+from .learning import LearningManager, resolve_review_answer, review_answer_choices, review_expected_duration
 from .suggestion_engine import recorded_stop_changes
 from .profile_store import (
     MatchResult,
@@ -6004,6 +6004,18 @@ class WashDataManager:
             self._notify_update()
             return
 
+        # Item 611: the standby-band finalise on the tick, once the plug has been
+        # silent for a watchdog interval. A change-only plug says nothing while it
+        # holds a standby above the stop threshold, and the keepalives below reach
+        # one only at or below Min Power, after off_delay of silence.
+        _last_real = self._last_real_reading_time or self._last_reading_time
+        if (
+            (now - _last_real).total_seconds() > self._watchdog_interval
+            and self.detector.check_standby_band(now) is True
+        ):
+            self._notify_update()
+            return
+
         # Refresh the remaining-time / progress estimate on the watchdog cadence
         # (sampling-derived: max(30, 2*sampling+1)s), independently of incoming power
         # events. A publish-on-change plug emits nothing during a flat low-power tail
@@ -7977,10 +7989,8 @@ class WashDataManager:
                 or getattr(match_result, "best_profile", None)
                 or program
             )
-            feedback_duration = (
-                matched_profile_duration
-                if feedback_profile == program
-                else (profiles.get(feedback_profile) or {}).get("avg_duration")
+            feedback_duration = review_expected_duration(
+                feedback_profile, program, matched_profile_duration, profiles
             )
             try:
                 self.learning_manager.process_cycle_end(
@@ -11535,11 +11545,21 @@ class WashDataManager:
         the detector still holds the old guess, and the holds must judge that guess
         by its own similarity (the pick's match carries 1.0 once it lands). Clearing
         the flag on a pick also halves the match interval, so the pick lands sooner.
+        The program is named with its group siblings, so the holds count the commit
+        only for a guess that is that program (register item 723).
         """
-        self.detector.set_match_committed(
-            not getattr(self, "_manual_program_active", False)
-            and match_rules.program_is_committed(getattr(self, "_current_program", None))
-        )
+        program = getattr(self, "_current_program", None)
+        committed = not getattr(
+            self, "_manual_program_active", False
+        ) and match_rules.program_is_committed(program)
+        family = None
+        if committed:
+            try:
+                groups = self.profile_store.get_profile_groups()
+            except Exception:  # pylint: disable=broad-exception-caught
+                groups = None
+            family = match_rules.committed_family(program, groups)
+        self.detector.set_match_committed(committed, programme=family)
 
     def _apply_manual_program(
         self, profile_name: str, profile: dict[str, Any] | None

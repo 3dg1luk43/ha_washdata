@@ -870,6 +870,8 @@ class _DetailSim:
         self.events: list[dict[str, Any]] = []
         self.series: list[dict[str, Any]] = []
         self.captured: list[dict[str, Any]] = []
+        # The store's profile groups, for the committed program's family (item 723).
+        self._groups: dict[str, Any] | None = None
         self.cursor = {"t": 0.0}
         self.last_match: dict[str, Any] = {
             "name": None, "conf": 0.0, "ambiguous": False, "expected": 0.0,
@@ -1070,8 +1072,11 @@ class _DetailSim:
         self.captured.append(cycle_data)
         self.discarded.append(discard)
         reason = cycle_data.get("termination_reason")
+        finished_event = None
         if discard is None:
-            self._emit("finished", f"reason={reason} status={cycle_data.get('status')}", "info")
+            finished_event = self._emit(
+                "finished", f"reason={reason} status={cycle_data.get('status')}", "info"
+            )
         else:
             # Never stored, never announced as finished: no Finished marker, and
             # this cycle's state events are flagged so no harness reads its ENDING
@@ -1092,6 +1097,8 @@ class _DetailSim:
             "live_result": self._last_result,
             # Replay offset at which WashData said "done" (end lag, PLAYGROUND-08).
             "t": self.cursor["t"],
+            # Its "finished" event, which the cycle-end label may restate (item 727).
+            "event": finished_event,
         })
         # ...and the terminal reset at its tail: the next cycle starts from "off"
         # with no live result, as live does once the cycle has been processed.
@@ -1232,7 +1239,15 @@ class _DetailSim:
             user_paused=user_paused,
         ).verified_pause
         det.set_verified_pause(verified)
-        det.set_match_committed(match_rules.program_is_committed(st.current_program))
+        if self._groups is None:  # read once: a replay does not change them
+            try:
+                self._groups = dict(self.store.get_profile_groups() or {})
+            except Exception:  # pylint: disable=broad-exception-caught
+                self._groups = {}
+        det.set_match_committed(
+            match_rules.program_is_committed(st.current_program),
+            programme=match_rules.committed_family(st.current_program, self._groups),
+        )
         self._report_tick(prev_program, bool(prev_verified), bool(verified), result)
         return self._match_context(tick, tick.phase_name, result)
 
@@ -1512,8 +1527,16 @@ class _DetailSim:
                     ts, inject=not (synthetic is True or self._last_fed_synthetic)
                 )
                 self._watchdog_flat_tick(ts)
+                self._watchdog_standby_ticks(ts)
                 self.cursor["t"] = (ts - self.base).total_seconds()
                 if synthetic is True:
+                    # Item 611: the tick that injected this keepalive asked for the
+                    # standby-band finalise first; a close there injected nothing.
+                    if self._standby_tick(ts):
+                        self._last_real = (ts, power)
+                        self._last_fed_synthetic = True
+                        self._sample(ts)
+                        continue
                     self._feed_recorded_keepalive(power, ts)
                 else:
                     self.detector.process_reading(power, ts)
@@ -1675,6 +1698,40 @@ class _DetailSim:
         if self.detector.check_flat_power(ts):
             self._sample(ts)
 
+    def _standby_tick(self, ts: datetime) -> bool:
+        """One watchdog tick's standby-band check at ``ts`` (item 611): as
+        ``manager._watchdog_check_stuck_cycle``, once the sensor has been silent
+        for a watchdog interval. True when it closed the cycle."""
+        report = self._report
+        if report is None or (ts - report[0]).total_seconds() <= self.watchdog_s:
+            return False
+        self.cursor["t"] = (ts - self.base).total_seconds()
+        return bool(self.detector.check_standby_band(ts))
+
+    def _watchdog_standby_ticks(self, until: datetime) -> None:
+        """The watchdog ticks that ask for the standby-band finalise before ``until``.
+
+        Mirrors ``manager._watchdog_check_stuck_cycle``, which calls
+        ``CycleDetector.check_standby_band`` on every tick once the plug has been
+        silent for an interval (item 611): a change-only plug holding a standby
+        above the stop threshold reports nothing, and the keepalives reach one only
+        at or below Min Power. On the keepalives' phase (half an interval into each
+        period after the last row); stops at the first close.
+        """
+        last = self._last_real
+        step = self.watchdog_s
+        if last is None or step <= 0 or self.detector.state not in (STATE_RUNNING, STATE_ENDING):
+            return
+        k = 1
+        while k <= _MAX_KEEPALIVES_PER_GAP:
+            ts = last[0] + timedelta(seconds=step * (k + 0.5))
+            if ts >= until:
+                return
+            if self._standby_tick(ts):
+                self._sample(ts)
+                return
+            k += 1
+
     def tail_step(self, ts: datetime) -> None:
         """One 0 W reading of the synthetic quiet tail at ``ts``.
 
@@ -1757,16 +1814,23 @@ class _DetailSim:
                 outcome["would_label"] = label is not None
                 outcome["label_profile"] = label
                 outcome["label_reason"] = reason
-                # Register item 725, as the manager at the cycle end.
+                # Register item 725, as the manager at the cycle end, where the
+                # cycle is not stored yet: its own length stays out of the median
+                # (item 727). The finished event then reads the stored status.
                 if label is not None and match_rules.completed_by_programme(
                     {**primary, "profile_name": label},
                     match_rules.programme_length_s(
-                        self.store, label, self.store.get_profiles()
+                        self.store, label, self.store.get_profiles(),
+                        exclude_id=self.cycle.get("id"),
                     ),
                     interrupted_min_s=self.config.interrupted_min_seconds,
                     completion_min_s=self.config.completion_min_seconds,
                 ):
                     outcome["status"] = "completed"
+                    if isinstance(end.get("event"), dict):
+                        end["event"]["detail"] = (
+                            f"reason={primary.get('termination_reason')} status=completed"
+                        )
         outcome["matched_profile"] = last_match["name"]
         outcome["confidence"] = (
             round(float(last_match["conf"]), 3) if last_match["name"] else None
