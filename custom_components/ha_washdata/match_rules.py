@@ -1144,13 +1144,74 @@ def completed_by_programme(
             cycle, interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s
         ):
             return False
-        duration = profile_duration(cycle.get("duration"))
-        programme = profile_duration(programme_s)
-        if duration is None or programme is None:
-            return False
-        return duration >= CYCLE_UNDERRUN_ANOMALY_RATIO * programme
+        return reaches_programme_length(cycle.get("duration"), programme_s)
     except (AttributeError, TypeError, ValueError, OverflowError):
         return False
+
+
+def reaches_programme_length(duration_s: Any, programme_s: Any) -> bool:
+    """Whether a run of ``duration_s`` is no underrun of a ``programme_s`` programme.
+
+    At least ``CYCLE_UNDERRUN_ANOMALY_RATIO`` of it, the underrun badge's test
+    (register item 725). False when either length is unknown. Pure, never raises.
+    """
+    duration = profile_duration(duration_s)
+    programme = profile_duration(programme_s)
+    if duration is None or programme is None:
+        return False
+    return duration >= CYCLE_UNDERRUN_ANOMALY_RATIO * programme
+
+
+#: :func:`promotion_change`'s answers (register item 727a).
+PROMOTE = "promote"
+REVERT = "revert"
+
+
+def promotion_change(
+    cycle: Any,
+    programme_s: Any,
+    *,
+    may_promote: bool,
+    keep: bool = False,
+    interrupted_min_s: Any = None,
+    completion_min_s: Any = None,
+) -> str | None:
+    """How a stored cycle's status follows its label (register items 725, 727a).
+
+    ``cycle`` carries its current label; ``programme_s`` is that programme's
+    length without the cycle (:func:`programme_length_s` with ``exclude_id``).
+    A cycle promoted earlier (``status_promoted`` set, ``status`` completed)
+    stays completed while it is labelled with a programme it reaches the length
+    of (:func:`reaches_programme_length`; the marker already proves only the
+    Completion Minimum made it interrupted, so no minima are read), else
+    ``REVERT``. ``keep``: the label and the run are unchanged (a relabel to the
+    same programme), which never reverts, since the median moves as runs are
+    added. An unmarked interrupted cycle is ``PROMOTE`` when ``may_promote`` (a
+    label the user set) and :func:`completed_by_programme` holds with the given
+    minima (both required). None: nothing changes. Pure, never raises.
+    """
+    try:
+        if cycle.get("status_promoted") and cycle.get("status") == "completed":
+            if keep:
+                return None
+            if cycle.get("profile_name") and reaches_programme_length(
+                cycle.get("duration"), programme_s
+            ):
+                return None
+            return REVERT
+        if (
+            may_promote
+            and interrupted_min_s is not None
+            and completion_min_s is not None
+            and completed_by_programme(
+                cycle, programme_s,
+                interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
+            )
+        ):
+            return PROMOTE
+        return None
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def programme_length_s(

@@ -1629,6 +1629,15 @@ class LearningManager:
 
         # Track which profiles need envelope rebuild (issue #131)
         profiles_to_rebuild: set[str] = set()
+        # The answered run before the answer, for its status (register item 727a).
+        answered = next(
+            (c for c in self.profile_store.get_past_cycles() if c.get("id") == cycle_id),
+            None,
+        )
+        before = (
+            (answered.get("profile_name"), answered.get("duration"))
+            if answered is not None else None
+        )
 
         if dismiss:
             # Just dismiss, no action
@@ -1683,6 +1692,18 @@ class LearningManager:
                         "Duration correction skipped: cycle %s not found in past_cycles",
                         cycle_id,
                     )
+
+        # Register item 727a: a programme the user named (a confirmation or a
+        # correction; a duration-only correction under a label of theirs) promotes
+        # a short run the Completion Minimum alone filed as interrupted, as a hand
+        # label does; a promoted run it no longer supports is interrupted again.
+        # Before the rebuilds below, so the envelope learns from it.
+        if not dismiss and answered is not None and before is not None:
+            self.profile_store.settle_promotion(
+                answered,
+                may_promote=answered.get("label_source") == "manual",
+                keep=before == (answered.get("profile_name"), answered.get("duration")),
+            )
 
         # Remove from pending (add_pending_feedback was wrapper, remove is direct)
         if cycle_id in self.profile_store.get_pending_feedback():
@@ -1799,6 +1820,8 @@ class LearningManager:
                     rv.get("label") in ("uncertain", "review")
                     or rv.get("quality") in ("uncertain", "review")
                     or cycle.get("status") in ("force_stopped", "interrupted")
+                    # Interrupted until this label promoted it (register item 727a).
+                    or bool(cycle.get("status_promoted"))
                     or (cycle.get("ml_health") or {}).get("label") in ("uncertain", "review")
                 )
                 if needs_review and not already_reviewed:

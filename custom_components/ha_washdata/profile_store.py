@@ -142,7 +142,7 @@ from .signal_processing import (
     terminal_event_measure as _terminal_event_walk,
     terminal_quiet_seen as _terminal_quiet_seen,
 )
-from . import analysis, spin_rhythm
+from . import analysis, match_rules, spin_rhythm
 from .time_utils import (
     SYNTHETIC_OFFSETS_KEY,
     migrate_power_data_to_offsets,
@@ -3551,10 +3551,21 @@ class ProfileStore:
         # the lock (audit PLAYGROUND-22). Never held across an await.
         self._cached_sample_segments: dict[tuple[str, float], Segment] = {}
         self._sample_segment_lock = threading.Lock()
-        self._terminal_quiet_cache: dict[str, tuple[tuple[int, str, int], float | None]] = {}
+        self._terminal_quiet_cache: dict[
+            str, tuple[tuple[int, str, int, int], float | None]
+        ] = {}
         # Legacy (unstamped) maintenance entries: task id -> ((log time, odometer,
-        # record count), cycles since). See _maintenance_since.
-        self._legacy_maintenance_cache: dict[str, tuple[tuple[str, int, int], int]] = {}
+        # record count, status generation), cycles since). See _maintenance_since.
+        self._legacy_maintenance_cache: dict[str, tuple[tuple[str, int, int, int], int]] = {}
+        # The live detector's config (the Completion Minimum and the false-start
+        # floor), pushed in by the manager: a short run the user labels is promoted
+        # to completed against it (register item 727a). None (tests, the
+        # Playground's store): no promotion, a revert still works.
+        self.detector_config: Any = None
+        # Bumped on every status promotion or revert of a stored cycle: the caches
+        # keyed on the history's shape (count, last id) that read ``status``
+        # include it (register item 727a).
+        self._status_generation: int = 0
         # Cache for group cohesion scores to avoid re-running DTW on the event loop
         # every 5 minutes.  Keyed by sorted-members tuple; invalidated when profile_groups
         # content changes (tracked by a simple generation counter).
@@ -4180,7 +4191,7 @@ class ProfileStore:
         cycles = self.get_past_cycles()
         key = (
             id(cycles), len(cycles), id(cycles[-1]) if cycles else None,
-            getattr(self, "_start_edit_gen", 0),
+            getattr(self, "_start_edit_gen", 0), self.status_generation,
         )
         cached = getattr(self, "_last_finished_cache", None)
         if cached is not None and cached[0] == key:
@@ -4196,6 +4207,15 @@ class ProfileStore:
         )
         self._last_finished_cache = (key, best_idx, best)
         return cast("CycleDict | None", best)
+
+    @property
+    def status_generation(self) -> int:
+        """Moves on every promotion or revert of a stored cycle's status (item 727a).
+
+        For a cache keyed on the history's shape that reads ``status``: a label
+        that promotes a run in place changes neither the count nor the last id.
+        """
+        return int(getattr(self, "_status_generation", 0))
 
     # ── Legacy per-device community-store account ─────────────────────────────
     def get_store_account(self) -> dict[str, Any]:
@@ -5561,8 +5581,12 @@ class ProfileStore:
             else:
                 # The date scan reads every stored record, and the maintenance sensor
                 # asks on every power reading, so it is cached until a cycle is added
-                # (odometer), deleted (record count) or the task is logged again.
-                key = (when.isoformat(), odometer, len(self.get_past_cycles()))
+                # (odometer), deleted (record count), changes status (the scan counts
+                # completed runs, item 727a) or the task is logged again.
+                key = (
+                    when.isoformat(), odometer, len(self.get_past_cycles()),
+                    self.status_generation,
+                )
                 cached = self._legacy_maintenance_cache.get(task_id)
                 if cached is not None and cached[0] == key:
                     cycles = cached[1]
@@ -10429,12 +10453,14 @@ class ProfileStore:
                 kept[id(raw)] = hit
         self._trace_summaries = kept
 
-    def _terminal_quiet_fingerprint(self, profile_name: str) -> tuple[int, str, int]:
+    def _terminal_quiet_fingerprint(self, profile_name: str) -> tuple[int, str, int, int]:
         """Cheap stand-in for "has this profile's evidence changed?".
 
         Ids and durations only, no trace decompression, so it costs microseconds
         against the tens of milliseconds it guards. See the caller for why the
-        summed duration is in here and a bare count is not enough.
+        summed duration is in here and a bare count is not enough. The status
+        generation too: its readers keep only completed cycles, and a label can
+        promote one in place (register item 727a).
         """
         count = 0
         last_id = ""
@@ -10448,7 +10474,7 @@ class ProfileStore:
                 total += float(cycle.get("duration") or 0.0)
             except (TypeError, ValueError, OverflowError):
                 continue
-        return (count, last_id, int(total))
+        return (count, last_id, int(total), self.status_generation)
 
     def profile_terminal_high_block(
         self,
@@ -12391,19 +12417,29 @@ class ProfileStore:
         pass, so the profile is usable the moment it is created (mirroring
         :meth:`assign_profile_to_cycle`).
         """
-        cycle, _origin = self.find_stored_cycle(source_cycle_id)
+        cycle, origin = self.find_stored_cycle(source_cycle_id)
         if not cycle:
             raise ValueError("Cycle not found")
 
         # The cycle may be moving here from another profile: that profile must not
         # keep it as its sample, and its envelope loses the cycle.
         leaving = cycle.get("profile_name")
+        # The user named it, as in assign_profile_to_cycle: a later bulk Auto-label
+        # must not overwrite it (register item 727a).
+        if leaving and leaving != name and not cycle.get("original_auto_label"):
+            if cycle.get("label_source", "") in _AUTO_LABEL_SOURCES:
+                cycle["original_auto_label"] = leaving
         cycle["profile_name"] = name
+        cycle["label_source"] = "manual"
 
         self._data.setdefault("profiles", {})[name] = {
             "avg_duration": cycle["duration"],
             "sample_cycle_id": source_cycle_id,
         }
+        if origin == "past":
+            # Register item 727a, as in assign_profile_to_cycle: the new programme's
+            # only run is the one it is named after.
+            self.settle_promotion(cycle, may_promote=True, keep=leaving == name)
 
         if leaving and leaving != name:
             self.heal_profile_sample(leaving)
@@ -12633,20 +12669,22 @@ class ProfileStore:
             raise ValueError(f"Profile '{name}' already exists")
 
         profile_data: JSONDict = {}
+        labelled_past: CycleDict | None = None
         if reference_cycle_id:
-            cycle = next(
-                (c for c in self.iter_stored_cycles() if c.get("id") == reference_cycle_id),
-                None,
-            )
+            cycle, origin = self.find_stored_cycle(reference_cycle_id)
             if cycle:
                 profile_data = {
                     "avg_duration": cycle["duration"],
                     "sample_cycle_id": reference_cycle_id,
                 }
                 # Label the reference cycle with the new profile so that
-                # statistics are immediately populated after creation.
+                # statistics are immediately populated after creation. The user
+                # picked it, so the label is theirs (register item 727a).
                 if not cycle.get("profile_name"):
                     cycle["profile_name"] = name
+                    cycle["label_source"] = "manual"
+                    if origin == "past":
+                        labelled_past = cycle
         elif avg_duration is not None and avg_duration > 0:
             profile_data = {
                 "avg_duration": float(avg_duration),
@@ -12659,6 +12697,9 @@ class ProfileStore:
         # duration only: as the sample it would make this profile a copy of that
         # programme's run in the matcher (the state the setup repair clears).
         self.heal_profile_sample(name)
+        if labelled_past is not None:
+            # Register item 727a, as in assign_profile_to_cycle.
+            self.settle_promotion(labelled_past, may_promote=True)
 
         # Build the envelope from any already-labeled cycles (e.g. reference cycle above)
         await self.async_rebuild_envelope(name)
@@ -12807,10 +12848,14 @@ class ProfileStore:
         # profile_name too, so they would otherwise keep a dangling label for a
         # deleted profile.
         count = 0
+        past = {id(c) for c in self.get_past_cycles()}
         for cycle in self.iter_stored_cycles():
             if cycle.get("profile_name") == name:
                 if unlabel_cycles:
                     cycle["profile_name"] = None
+                    if id(cycle) in past:
+                        # A run its label promoted is interrupted again (item 727a).
+                        self.settle_promotion(cycle, may_promote=False)
                 count += 1
         self._rename_maintenance_program(name, None)  # #480
 
@@ -12868,6 +12913,64 @@ class ProfileStore:
         await self._async_write_active()
         self._logger.info("Cleared all WashData storage")
 
+    def settle_promotion(
+        self, cycle: CycleDict, *, may_promote: bool, keep: bool = False
+    ) -> str | None:
+        """A stored run's status after its label changed (register items 725, 727a).
+
+        ``match_rules.promotion_change`` on ``cycle`` as now labelled, against that
+        programme's length without it (``programme_length_s`` with ``exclude_id``),
+        read after the caller seeded the profile. A programme with nothing to
+        compare (fewer than two other labelled runs and no learned length) takes
+        the run as named. ``may_promote``: the label is the user's, on a cycle of
+        ``past_cycles``; the minima are the live detector's (``detector_config``,
+        pushed in by the manager), and without them nothing is promoted.
+        ``keep``: neither the label nor the run moved. A promotion marks
+        ``status_promoted = "user_label"``; a revert restores ``interrupted`` and
+        drops the marker (``cycle_end`` marks the manager's item 725 promotion).
+        Only the status and the marker change: the odometer, lifetime energy and
+        cost, the maintenance log and notifications never follow a later change.
+        Synchronous, no rebuild, no save; the caller rebuilds the label's envelope
+        afterwards. Returns ``match_rules.PROMOTE`` / ``REVERT`` or None.
+        """
+        if not isinstance(cycle, dict):
+            return None
+        if cycle.get("status_promoted") and cycle.get("status") != "completed":
+            cycle.pop("status_promoted", None)  # stale: the status moved on its own
+        label = cycle.get("profile_name")
+        programme: float | None = None
+        if label:
+            programme = match_rules.programme_length_s(
+                self, str(label), self.get_profiles(), exclude_id=cycle.get("id")
+            )
+            if programme is None:
+                programme = match_rules.profile_duration(cycle.get("duration"))
+        cfg = getattr(self, "detector_config", None)
+        change = match_rules.promotion_change(
+            cycle, programme,
+            may_promote=may_promote, keep=keep,
+            interrupted_min_s=getattr(cfg, "interrupted_min_seconds", None),
+            completion_min_s=getattr(cfg, "completion_min_seconds", None),
+        )
+        if change == match_rules.PROMOTE:
+            cycle["status"] = "completed"
+            cycle["status_promoted"] = "user_label"
+            self._logger.info(
+                "Cycle %s of %.0fs is under the Completion Minimum but ran program "
+                "'%s' to its length: counted as finished now that it is labelled.",
+                cycle.get("id"), float(cycle.get("duration") or 0.0), label,
+            )
+        elif change == match_rules.REVERT:
+            cycle["status"] = "interrupted"
+            cycle.pop("status_promoted", None)
+            self._logger.info(
+                "Cycle %s is interrupted again: its label %r no longer makes it a "
+                "finished run.", cycle.get("id"), label,
+            )
+        if change is not None:
+            self._status_generation = self.status_generation + 1
+        return change
+
     async def assign_profile_to_cycle(
         self, cycle_id: str, profile_name: str | None
     ) -> None:
@@ -12913,6 +13016,18 @@ class ProfileStore:
         # (the rebuild below re-points only a profile with cycles left to build from).
         if old_profile and old_profile != profile_name:
             self.heal_profile_sample(old_profile)
+
+        # Register item 727a: a short run the Completion Minimum alone filed as
+        # interrupted counts as finished once the user names a programme it ran to
+        # length (the same label again promotes a run labelled before 0.6.3, and
+        # never reverts one). Unlabelled, or named a programme it is an underrun
+        # of, a promoted run is interrupted again. Before the rebuilds, so the
+        # envelope learns from it.
+        self.settle_promotion(
+            cycle,
+            may_promote=bool(profile_name),
+            keep=bool(profile_name) and profile_name == old_profile,
+        )
 
         # Rebuild envelopes for affected profiles
         if old_profile and old_profile != profile_name:
@@ -13139,6 +13254,12 @@ class ProfileStore:
                         if leaving and leaving != match.best_profile:
                             self.heal_profile_sample(leaving)
                             touched.add(leaving)
+                        # A matcher guess never promotes; it can only take back a
+                        # promotion the new programme does not support (item 727a).
+                        self.settle_promotion(
+                            target, may_promote=False,
+                            keep=leaving == match.best_profile,
+                        )
                     target["match_confidence"] = float(match.label_confidence)
                     target["label_source"] = source
                     if ranking:
@@ -14677,6 +14798,9 @@ class ProfileStore:
 
         # Clear manual_duration override - trimmed duration is now authoritative
         cycle.pop("manual_duration", None)
+        # The user reshaped the run: its status stays, and no later label takes
+        # back a promotion of it (register item 727a).
+        cycle.pop("status_promoted", None)
 
         extended = extension is not None and new_end_s > old_end_s
         if extended:
@@ -15219,6 +15343,8 @@ class ProfileStore:
         c1["profile_name"] = target_profile
         # Remove manual_duration override so the freshly computed duration is shown
         c1.pop("manual_duration", None)
+        # A new run: the status stays, and no later label takes it back (item 727a).
+        c1.pop("status_promoted", None)
 
         # Generate new compressed power_data [offset, power]
         new_power_data: list[list[float]] = []

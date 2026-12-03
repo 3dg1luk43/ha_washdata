@@ -1227,19 +1227,24 @@ class WashDataManager:
             # replay can tell a plug re-reporting a value from a silent one.
             record_synthetic_offsets=True,
         )
+        # The Completion Minimum and the false-start floor a short run the user
+        # labels is promoted against (register item 727a). The same object: a
+        # reload updates it in place (apply_detector_config).
+        self.profile_store.detector_config = self.detector.config
         # The stop levels the detector's statistics ask at, so the trace summaries
         # computed off the loop carry them (see _pin_trace_summary_levels).
         self._pin_trace_summary_levels()
         self._ml_end_expectation_cache: tuple[str, dict[str, float]] | None = None
-        # (cycle_count, earliest_quiet_offset|None, peak_range|None) for the
-        # terminal-drop baselines; keyed by cycle count so it auto-invalidates
-        # when history grows.
+        # ((cycle_count, status_generation), earliest_quiet_offset|None,
+        # peak_range|None) for the terminal-drop baselines; keyed by cycle count so
+        # it auto-invalidates when history grows, and by the store's status
+        # generation since it reads completed cycles only (register item 727a).
         self._terminal_drop_cache: (
-            tuple[int, float | None, tuple[float, float] | None] | None
+            tuple[tuple[int, int], float | None, tuple[float, float] | None] | None
         ) = None
-        # Cycle count an executor refresh of the baseline is in-flight/done for, so
+        # The key an executor refresh of the baseline is in-flight/done for, so
         # the loop never recomputes it (issue #311) and never double-schedules.
-        self._terminal_drop_refresh_n: int | None = None
+        self._terminal_drop_refresh_n: tuple[int, int] | None = None
 
         self._remove_listener = None
         self._remove_report_listener = None  # state_reported (unchanged re-reports) #363/#329
@@ -6836,7 +6841,8 @@ class WashDataManager:
 
         Both are learned from the device's completed cycles and used by the
         terminal-drop detector (anomaly + familiarity gates).  Keyed by cycle
-        count so it refreshes as history grows.
+        count so it refreshes as history grows, and by the store's status
+        generation, since a label can promote a stored run in place (item 727a).
 
         The recompute decompresses every completed trace, which is too heavy to run
         on the event loop inside the detector's reading path (issue #311). So this
@@ -6846,7 +6852,7 @@ class WashDataManager:
         lands there is no baseline, so it returns ``(None, None)`` and
         ``is_terminal_drop`` defers to the proven slow end-detection."""
         cycles = self.profile_store.get_past_cycles()
-        n = len(cycles)
+        n = (len(cycles), getattr(self.profile_store, "status_generation", 0))
         cache = self._terminal_drop_cache
         if cache is not None and cache[0] == n:
             return cache[1], cache[2]
@@ -6855,25 +6861,27 @@ class WashDataManager:
             return cache[1], cache[2]
         return None, None
 
-    def _schedule_terminal_drop_refresh(self, n: int) -> None:
+    def _schedule_terminal_drop_refresh(self, n: tuple[int, int]) -> None:
         """Kick a one-shot executor refresh of the terminal-drop baseline for the
-        current cycle count, unless one is already in-flight/done for it."""
+        current (cycle count, status generation), unless one is already
+        in-flight/done for it."""
         if self._terminal_drop_refresh_n == n:
             return
         self._terminal_drop_refresh_n = n
         self.hass.async_create_task(self._async_refresh_terminal_drop_baseline(n))
 
-    async def _async_refresh_terminal_drop_baseline(self, n: int) -> None:
+    async def _async_refresh_terminal_drop_baseline(self, n: tuple[int, int]) -> None:
         """Recompute the baseline off the event loop and cache it. Never raises -
         the anomaly signal must never break detection."""
         try:
             # Snapshot the list on the loop before handing it to the executor.
             cycles = list(self.profile_store.get_past_cycles())
+            key = (len(cycles), getattr(self.profile_store, "status_generation", 0))
             stop_threshold = float(self.detector.config.stop_threshold_w)
             earliest, peak_range = await self.hass.async_add_executor_job(
                 terminal_drop_baseline_for, cycles, stop_threshold
             )
-            self._terminal_drop_cache = (len(cycles), earliest, peak_range)
+            self._terminal_drop_cache = (key, earliest, peak_range)
         except Exception as err:  # noqa: BLE001 - anomaly signal must never break detection
             self._logger.debug("Terminal-drop baseline refresh failed: %s", err)
             # Allow a later reading to retry the refresh for this count.
@@ -7674,6 +7682,9 @@ class WashDataManager:
             ):
                 _promoted = True
                 cycle_data["status"] = "completed"
+                # Register item 727a: a later unlabel, or a relabel to a programme
+                # it is an underrun of, makes it interrupted again.
+                cycle_data["status_promoted"] = "cycle_end"
                 self._logger.info(
                     "Cycle of %.0fs is under the Completion Minimum (%ss) but ran "
                     "program '%s' to its length: counted as finished.",
@@ -11391,10 +11402,12 @@ class WashDataManager:
 
         cycles = self.profile_store.get_past_cycles()
         last = cycles[-1].get("id") if cycles and isinstance(cycles[-1], dict) else None
-        # The store's generation moves on an edit of a start (trim, split), too.
+        # The store's generation moves on an edit of a start (trim, split), too;
+        # the status generation on a label that promotes a run in place (727a).
         key = (
             len(cycles), last, dt_util.now().date(),
             getattr(self.profile_store, "_data_generation", None),
+            getattr(self.profile_store, "status_generation", None),
         )
         cache = getattr(self, "_usage_attr_cache", None)
         if cache is None or cache[0] != key:
