@@ -5211,13 +5211,16 @@ class CycleDetector:
         needs_event = self._config.device_type in STANDBY_BAND_TERMINAL_EVENT_DEVICE_TYPES
         if self._config.device_type not in STANDBY_BAND_FINALIZE_DEVICE_TYPES and not needs_event:
             return None
-        # Item 611: on the watchdog tick, not an envelope pause past a dishwasher's
-        # terminal event. Only a match tick releases that pause, and a silent plug
-        # gets none (live or replayed): 57 of 214 held-standby replays stayed open
-        # until the door on it. The pump-out and a whole window of standby after it
-        # are the evidence the programme ended; a user pause still holds.
+        # Item 611: not an envelope pause past a dishwasher's terminal event. Only
+        # the sustained-quiet release (#375) ends that pause, and a standby above
+        # the Stop Threshold never accrues quiet, so the pause held every standby
+        # close: 57 of 214 held-standby replays stayed open until the door on a
+        # silent plug. The pump-out and a whole window of standby after it are the
+        # evidence the programme ended; a user pause still holds. Item 743: on the
+        # readings path too (it was the watchdog tick only), so a plug that keeps
+        # re-reporting its standby closes like a silent one.
         if getattr(self, "_verified_pause", False) and not (
-            held and needs_event and not self._user_paused
+            needs_event and not self._user_paused
             and self._matched_profile and self._terminal_event_seen(timestamp)
         ):
             return None
