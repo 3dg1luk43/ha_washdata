@@ -415,7 +415,9 @@ class StoreBridge:
                 meta, downsampled, stats, derive_qc(cyc),
             )
             if not new_id:
-                return {"error": "upload_failed", "detail": self._client.last_error()}
+                # A name outside the store's English rule (item 751) gets its own message.
+                return self._client.last_refusal() or {
+                    "error": "upload_failed", "detail": self._client.last_error()}
         await self._mark_shared([(local_cycle_id, new_id, p_id, program.strip())])
         return {"store_cycle_id": new_id}
 

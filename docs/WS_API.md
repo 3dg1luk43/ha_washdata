@@ -2015,6 +2015,8 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `store_cycle_id` | no | str |
 | `error` | no | str |
 | `detail` | no | str \| null |
+| `value` | no | str |
+| `max` | no | number |
 | `disabled` | no | bool |
 
 ## `ha_washdata/store_upload_device`
@@ -2037,6 +2039,8 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `errors` | no | list |
 | `error` | no | str |
 | `detail` | no | str \| null |
+| `value` | no | str |
+| `max` | no | number |
 | `disabled` | no | bool |
 
 ## `ha_washdata/store_download_device`

@@ -202,6 +202,8 @@ async def test_pre_upgrade_share_under_the_old_id_is_not_shared_again(bridge):  
 
 
 async def test_pre_upgrade_name_never_shared_uploads_under_the_new_id(bridge):  # noqa: F811
+    # Since item 751 the store takes this name only into a program it already has; the
+    # fake client does not check names (tests/test_item_751_store_english_names.py does).
     br, ps, (cid, _) = await _setup(bridge, "Feinwäsche")
     br._client.existing = set()
     res = await br.share_cycle(cid, "Feinwäsche", "Bosch", "WAT28660", "washer")

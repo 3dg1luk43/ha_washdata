@@ -1861,6 +1861,7 @@
         "store_import_failed": "Importimi dështoi: {error}",
         "store_imported": "Importuar në {profile}",
         "store_no_appliance": "Vendosni së pari markën dhe modelin e pajisjes suaj te Cilësimet.",
+        "store_not_english": "Dyqani i komunitetit pranon vetëm anglisht: shkronja A-Z, shifra dhe shenja pikësimi të zakonshme, deri në {max} karaktere. Ndryshoni \"{value}\" dhe ndajeni përsëri.",
         "store_share_failed": "Ndarja dështoi: {error}",
         "store_already_shared": "Tashmë është në dyqanin e komunitetit si \"{program}\".",
         "store_shared": "U nda në dyqanin e komunitetit, në pritje të rishikimit.",

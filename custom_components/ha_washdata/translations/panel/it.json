@@ -1822,6 +1822,7 @@
     "store_import_failed": "Importazione non riuscita: {error}",
     "store_imported": "Importato in {profile}",
     "store_no_appliance": "Imposta prima la marca e il modello del tuo elettrodomestico nelle Impostazioni.",
+    "store_not_english": "Lo store della community accetta solo l'inglese: lettere A-Z, cifre e punteggiatura comune, al massimo {max} caratteri. Modifica \"{value}\" e condividi di nuovo.",
     "store_share_failed": "Condivisione non riuscita: {error}",
     "store_already_shared": "Già presente nello store della community come \"{program}\".",
     "store_shared": "Condiviso nello store della community, in attesa di revisione.",

@@ -1888,6 +1888,7 @@
         "store_import_failed": "İçe aktarma başarısız: {error}",
         "store_imported": "{profile} içine aktarıldı",
         "store_no_appliance": "Önce cihaz markanızı ve modelinizi Ayarlar'da belirleyin.",
+        "store_not_english": "Topluluk mağazası yalnızca İngilizce kabul eder: A-Z harfleri, rakamlar ve olağan noktalama işaretleri, en fazla {max} karakter. \"{value}\" metnini değiştirip yeniden paylaşın.",
         "store_share_failed": "Paylaşım başarısız: {error}",
         "store_already_shared": "Bu döngü zaten topluluk mağazasında \"{program}\" programı olarak bulunuyor.",
         "store_shared": "Topluluk mağazasında paylaşıldı, inceleme bekliyor.",

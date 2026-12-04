@@ -1822,6 +1822,7 @@
     "store_import_failed": "Échec de l'importation : {error}",
     "store_imported": "Importé dans {profile}",
     "store_no_appliance": "Définissez d'abord la marque et le modèle de votre appareil dans les Paramètres.",
+    "store_not_english": "La boutique communautaire n'accepte que l'anglais : lettres A-Z, chiffres et ponctuation courante, {max} caractères au maximum. Modifiez « {value} » et partagez à nouveau.",
     "store_share_failed": "Échec du partage : {error}",
     "store_already_shared": "Déjà sur la boutique communautaire sous le nom « {program} ».",
     "store_shared": "Partagé sur la boutique communautaire, en attente de révision.",

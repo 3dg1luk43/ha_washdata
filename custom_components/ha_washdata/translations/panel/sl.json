@@ -1978,6 +1978,7 @@
     "store_import_failed": "Uvoz ni uspel: {error}",
     "store_imported": "Uvoženo v {profile}",
     "store_no_appliance": "Najprej nastavite znamko in model naprave v Nastavitvah.",
+    "store_not_english": "Skupnostna trgovina sprejema samo angleščino: črke A-Z, števke in običajna ločila, največ {max} znakov. Spremenite \"{value}\" in delite znova.",
     "store_share_failed": "Deljenje ni uspelo: {error}",
     "store_already_shared": "Že je v skupnostni trgovini kot \"{program}\".",
     "store_shared": "Deljeno v skupnostno trgovino, čaka na pregled.",

@@ -1959,6 +1959,7 @@
     "store_import_failed": "Innflutningur mistókst: {error}",
     "store_imported": "Flutt inn í {profile}",
     "store_no_appliance": "Stilltu fyrst vörumerki og gerð tækisins í Stillingum.",
+    "store_not_english": "Samfélagsverslunin tekur aðeins við ensku: bókstöfum A-Z, tölustöfum og venjulegum greinarmerkjum, að hámarki {max} stafir. Breyttu \"{value}\" og deildu aftur.",
     "store_share_failed": "Deiling mistókst: {error}",
     "store_already_shared": "Er nú þegar í samfélagsversluninni sem \"{program}\".",
     "store_shared": "Deilt í samfélagsversluninni, bíður yfirferðar.",

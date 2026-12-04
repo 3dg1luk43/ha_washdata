@@ -1907,6 +1907,7 @@
     "store_import_failed": "Nepavyko importuoti: {error}",
     "store_imported": "Importuota į {profile}",
     "store_no_appliance": "Pirmiausia nustatymuose nurodykite prietaiso prekės ženklą ir modelį.",
+    "store_not_english": "Bendruomenės parduotuvė priima tik tekstą anglų kalba: raides A-Z, skaitmenis ir įprastus skyrybos ženklus, ne daugiau kaip {max} simbolių. Pakeiskite „{value}“ ir bendrinkite dar kartą.",
     "store_share_failed": "Nepavyko bendrinti: {error}",
     "store_already_shared": "Jau yra bendruomenės parduotuvėje pavadinimu „{program}“.",
     "store_shared": "Bendrinta bendruomenės parduotuvėje - laukiama peržiūros.",

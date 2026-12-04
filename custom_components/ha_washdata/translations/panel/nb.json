@@ -1959,6 +1959,7 @@
     "store_import_failed": "Import mislyktes: {error}",
     "store_imported": "Importert til {profile}",
     "store_no_appliance": "Angi apparatets merke og modell i Innstillinger først.",
+    "store_not_english": "Fellesskapsbutikken godtar bare engelsk: bokstaver A-Z, sifre og vanlige skilletegn, maks. {max} tegn. Endre \"{value}\" og del på nytt.",
     "store_share_failed": "Deling mislyktes: {error}",
     "store_already_shared": "Finnes allerede i fellesskapsbutikken som \"{program}\".",
     "store_shared": "Delt i fellesskapsbutikken, venter på gjennomgang.",

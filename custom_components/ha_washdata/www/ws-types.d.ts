@@ -570,6 +570,8 @@ export interface StoreUploadDeviceResponse {
   errors?: unknown[];
   error?: string;
   detail?: string | null;
+  value?: string;
+  max?: number;
   disabled?: boolean;
 }
 
@@ -577,6 +579,8 @@ export interface StoreUploadResponse {
   store_cycle_id?: string;
   error?: string;
   detail?: string | null;
+  value?: string;
+  max?: number;
   disabled?: boolean;
 }
 

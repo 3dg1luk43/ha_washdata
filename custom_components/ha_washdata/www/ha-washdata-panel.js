@@ -4872,6 +4872,13 @@ class HaWashdataPanel extends HTMLElement {
 
   // ── Busy / spinner infrastructure ───────────────────────────────────────────
 
+  // The store takes a new brand, appliance or program only with English names (item 751).
+  _showStoreNotEnglish(r) {
+    const vars = {value: r.value || '', max: r.max || 60};
+    this._showToast(this._tText('toast.store_not_english', vars,
+      `The community store takes English only: letters A-Z, digits and ordinary punctuation, at most ${vars.max} characters. Change "${vars.value}" and share again.`), 'error');
+  }
+
   async _busyRun(key, fn) {
     this._busy.add(key);
     this._render();
@@ -16319,6 +16326,7 @@ class HaWashdataPanel extends HTMLElement {
             const r = await this._ws({ type: `${_DOMAIN}/store_upload_cycle`, entry_id: eid, local_cycle_id: m.cycleId, program, description });
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
+              else if (r.error === 'not_english') this._showStoreNotEnglish(r);
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }
@@ -16508,6 +16516,7 @@ class HaWashdataPanel extends HTMLElement {
             // Pre-flight gate error (not connected / no appliance): keep the modal open.
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
+              else if (r.error === 'not_english') this._showStoreNotEnglish(r);
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }

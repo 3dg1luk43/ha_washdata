@@ -1868,6 +1868,7 @@
         "store_import_failed": "インポートに失敗しました: {error}",
         "store_imported": "{profile} にインポートしました",
         "store_no_appliance": "先に設定で家電のブランドとモデルを設定してください。",
+        "store_not_english": "コミュニティストアは英語のみ受け付けます（A-Z の英字、数字、一般的な記号で最大 {max} 文字）。「{value}」を変更して、もう一度共有してください。",
         "store_share_failed": "共有に失敗しました: {error}",
         "store_already_shared": "このサイクルは既に「{program}」としてコミュニティストアにあります。",
         "store_shared": "コミュニティストアに共有しました（審査待ち）",

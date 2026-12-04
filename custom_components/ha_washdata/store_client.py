@@ -130,7 +130,7 @@ def _seg(value: Any) -> str:
 
 # ── deterministic ids (must match the store's lib/ids.js exactly) ──────────────
 
-_COMBINING_MARKS = re.compile("[̀-ͯ]")
+_COMBINING_MARKS = re.compile("[\u0300-\u036f]")
 _NON_ALNUM = re.compile(r"[\W_]+")  # str patterns are Unicode: \w = letters/digits of any script
 
 
@@ -140,11 +140,63 @@ def normalize_token(s: Any) -> str:
     Same steps as the store's ``normalizeToken`` (tests/fixtures/store_id_vectors.json is
     checked in both repos). Until 0.6.3 the accents became '-' and every non-Latin letter
     was dropped, so "Vorwäsche" was ``vorwa-sche`` here and ``vorwasche`` on the website:
-    one program, two store ids (item 747).
+    one program, two store ids (item 747). Lowercased again after NFKD, since a symbol
+    such as "℃" or "™" expands to capitals (item 750).
     """
-    text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower())
+    text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower()).lower()
     text = _COMBINING_MARKS.sub("", text)
     return _NON_ALNUM.sub("-", text).strip("-")
+
+
+# Store names and descriptions are written in English: printable ASCII plus "°" (item 751).
+# The store rules enforce it on every new brand, appliance and program; lib/english.js on the
+# website is the same rule, both tested against tests/fixtures/store_id_vectors.json.
+# Cleaning converts only what phone keyboards insert and what leaves the store id unchanged.
+_CLEAN_ENGLISH = (
+    (re.compile("[\u2018\u2019\u201a\u201b\u2032]"), "'"),
+    (re.compile("[\u201c\u201d\u201e\u201f\u2033]"), '"'),
+    (re.compile("[\u2010-\u2015\u2212]"), "-"),
+    (re.compile("[\u00a0\u2000-\u200a\u202f\u205f\u3000]"), " "),
+    (re.compile("\u2026"), "..."),
+    (re.compile("\u2103"), "\u00b0C"),
+)
+_NAME_CHARS = re.compile("[ -~\u00b0]*")
+_TEXT_CHARS = re.compile("[ -~\u00b0\t\r\n]*")
+_ASCII_ALNUM = re.compile("[A-Za-z0-9]")
+
+
+def clean_english(s: Any) -> str:
+    text = str(s if s is not None else "")
+    for pattern, repl in _CLEAN_ENGLISH:
+        text = pattern.sub(repl, text)
+    return text
+
+
+def english_name(s: Any, max_len: int) -> str | None:
+    """The cleaned, trimmed name, or None when it is empty, too long, has no ASCII letter or
+    digit, or holds a character outside the rule. Trims ASCII whitespace only, as the website."""
+    text = clean_english(s).strip(" \t\r\n")
+    if text and len(text) <= max_len and _NAME_CHARS.fullmatch(text) and _ASCII_ALNUM.search(text):
+        return text
+    return None
+
+
+def english_text(s: Any, max_len: int) -> str | None:
+    """The cleaned, trimmed text (empty allowed), or None when too long or outside the rule."""
+    text = clean_english(s).strip(" \t\r\n")
+    return text if len(text) <= max_len and _TEXT_CHARS.fullmatch(text) else None
+
+
+def store_phase(p: Any) -> dict[str, Any] | None:
+    """A phase as the store keeps it on a profile, or None for one without numeric bounds
+    (dropped rather than shipped as a bogus zero-length phase)."""
+    if not isinstance(p, dict):
+        return None
+    try:
+        return {"name": clean_english(p.get("name", "")).strip(" \t\r\n"),
+                "start": float(p["start"]), "end": float(p["end"])}
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def device_id(appliance_type: str, brand: str, model: str) -> str:
@@ -385,6 +437,9 @@ class StoreClient:
         self._id_token_rt: str | None = None  # refresh token that produced the cached id_token
         self._id_token_uid: str | None = None  # uid the token endpoint returned with it
         self._last_error: str | None = None  # short reason for the last failed write, for the UI
+        # The last upload refused for a name or text outside the English rule (item 751):
+        # {"error": "not_english", "value", "max"}, for a translated message in the panel.
+        self._refusal: dict[str, Any] | None = None
         self._base = f"{self._FS}/projects/{project_id}/databases/(default)/documents"
         # key -> (expiry_epoch, value). Read-only catalog/config responses; see class docstring.
         self._read_cache: dict[str, tuple[float, Any]] = {}
@@ -406,6 +461,53 @@ class StoreClient:
 
     def last_error(self) -> str | None:
         return self._last_error
+
+    def last_refusal(self) -> dict[str, Any] | None:
+        return dict(self._refusal) if self._refusal else None
+
+    @staticmethod
+    def _english_docs(
+        b_id: str, d_id: str, p_id: str, brand: str, model: str, program: str,
+        description: str, phase_names: list[str],
+    ) -> list[tuple[str, list[tuple[str, int, bool]]]]:
+        """Each document an upload may create, with the names and texts it would write:
+        (path, [(value, max length, is free text)])."""
+        return [
+            (f"brands/{b_id}", [(brand, 40, False)]),
+            (f"devices/{d_id}", [(brand, 40, False), (model, 60, False)]),
+            # A phase name may be empty, as before; only its characters are checked.
+            (f"profiles/{p_id}", [(program, 60, False), (description, 2000, True)]
+             + [(n, 60, True) for n in phase_names]),
+        ]
+
+    async def _english_skips(
+        self, docs: list[tuple[str, list[tuple[str, int, bool]]]], known: dict[str, bool],
+    ) -> set[str] | None:
+        """Item 751: the store takes a NEW brand, appliance or program only with English
+        names and text (printable ASCII plus the degree sign); its rules refuse even the
+        create of an existing document with such a name. A document whose names break the
+        rule is read: one that exists is skipped (nothing to create), a missing one refuses
+        the upload before anything is written. Returns the paths to skip, or None with
+        last_refusal() set. Costs a read only for a name outside the rule."""
+        skip: set[str] = set()
+        for path, fields in docs:
+            bad = next(((v, cap) for v, cap, is_text in fields
+                        if (english_text(v, cap) if is_text else english_name(v, cap)) is None), None)
+            if bad is None:
+                continue
+            if path not in known:
+                doc, reached = await self._fetch_doc(path)
+                if not reached:
+                    self._last_error = "could not reach the store"
+                    return None
+                known[path] = doc is not None
+            if known[path]:
+                skip.add(path)
+                continue
+            self._refusal = {"error": "not_english", "value": bad[0], "max": bad[1]}
+            self._last_error = f"not English: {bad[0]!r}"
+            return None
+        return skip
 
     @property
     def write_lock(self) -> asyncio.Lock:
@@ -1212,6 +1314,7 @@ class StoreClient:
     async def upload_reference_cycle(
         self, refresh_token: str, uid: str, uploader_name: str | None, meta: dict[str, Any],
         points: list[list[float]], stats: dict[str, Any], qc: int, return_status: bool = False,
+        _known: dict[str, bool] | None = None,
     ) -> str | None | dict[str, Any]:
         """Ensure brand/device/profile docs exist, then create the reference cycle.
 
@@ -1226,6 +1329,7 @@ class StoreClient:
             return {"id": cid, "created": created} if return_status else cid
 
         self._last_error = None
+        self._refusal = None
         token = await self.ensure_id_token(refresh_token)
         if not token:
             return _out(None, False)
@@ -1245,7 +1349,9 @@ class StoreClient:
             if not isinstance(_val, str) or not _val.strip():
                 self._last_error = f"invalid or missing upload metadata: {_key}"
                 return _out(None, False)
-            required[_key] = _val.strip()
+            # Cleaned as the website does (curly quotes, dashes, odd spaces; the store id
+            # stays the same), so the stored name is the one the rule checks.
+            required[_key] = clean_english(_val).strip(" \t\r\n")
         appliance = required["applianceType"]
         brand = required["brand"]
         model = required["model"]
@@ -1278,10 +1384,21 @@ class StoreClient:
             self._last_error = "empty or too-short trace"
             return _out(None, False)
 
+        description = clean_english(meta.get("description") or "").strip(" \t\r\n")
+        phases = meta.get("phases")
+        valid_phases = [vp for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
+        skip = await self._english_skips(self._english_docs(
+            b_id, d_id, p_id, brand, model, program, description, [vp["name"] for vp in valid_phases],
+        ), _known if _known is not None else {})
+        if skip is None:
+            return _out(None, False)
+
         # 1-3: brand/device/profile (create-if-missing; rules deny updating existing).
-        ok = await self._commit_create(token, f"brands/{b_id}", {
-            "brand": brand, "brand_lc": b_id, "status": "pending", "createdByUid": uid,
-        })
+        ok = True
+        if f"brands/{b_id}" not in skip:
+            ok = await self._commit_create(token, f"brands/{b_id}", {
+                "brand": brand, "brand_lc": b_id, "status": "pending", "createdByUid": uid,
+            })
         device_fields: dict[str, Any] = {
             "applianceType": appliance, "brand": brand, "brand_lc": b_id,
             "model": model, "model_lc": model.lower(), "status": "pending",
@@ -1300,39 +1417,27 @@ class StoreClient:
             filtered = sanitize_shared_settings(settings)
             if filtered:
                 device_fields["settings"] = filtered
-        ok = ok and await self._commit_create(
+        ok = ok and (f"devices/{d_id}" in skip or await self._commit_create(
             token, f"devices/{d_id}", device_fields,
             counters=[self._counter_bump(f"brands/{b_id}", "deviceCount", "lastDeviceId", d_id)],
-        )
+        ))
         profile_fields: dict[str, Any] = {
             "deviceId": d_id, "applianceType": appliance, "program": program,
-            "program_lc": program.lower(), "description": meta.get("description", ""),
+            "program_lc": program.lower(), "description": description,
             "status": "pending", "createdByUid": uid,
         }
         # Stage 2: bundle the program's phase map onto the profile doc when the caller
         # supplies it. The profile create rule allows extra fields, so this needs no
         # rules change; phases attach at create time (updating an existing profile's
         # phases is an owner action -> Stage 5).
-        phases = meta.get("phases")
-        if isinstance(phases, list) and phases:
-            def _valid_phase(p: Any) -> dict[str, Any] | None:
-                # Drop a phase with non-numeric start/end rather than coercing it to
-                # 0.0 (which would ship a bogus zero-length phase to the catalog).
-                try:
-                    return {"name": str(p.get("name", "")), "start": float(p["start"]), "end": float(p["end"])}
-                except (KeyError, TypeError, ValueError, OverflowError):
-                    return None
-            valid_phases = [
-                vp for vp in (_valid_phase(p) for p in phases if isinstance(p, dict)) if vp is not None
-            ]
-            if valid_phases:
-                profile_fields["phases"] = valid_phases
-                profile_fields["phaseSourceCycleId"] = str(meta.get("phaseSourceCycleId") or "")
-                profile_fields["phasesSchemaVersion"] = 1
-        ok = ok and await self._commit_create(
+        if valid_phases:
+            profile_fields["phases"] = valid_phases
+            profile_fields["phaseSourceCycleId"] = str(meta.get("phaseSourceCycleId") or "")
+            profile_fields["phasesSchemaVersion"] = 1
+        ok = ok and (f"profiles/{p_id}" in skip or await self._commit_create(
             token, f"profiles/{p_id}", profile_fields,
             counters=[self._counter_bump(f"devices/{d_id}", "profileCount", "lastProfileId", p_id)],
-        )
+        ))
         if not ok:
             return _out(None, False)
 
@@ -1392,6 +1497,26 @@ class StoreClient:
             return {"ok": False, "cycle_ids": [], "created": 0, "duplicates": 0,
                     "errors": [self._last_error or "not_connected"],
                     "results": [None] * len(items or [])}
+        # Item 751: refuse the whole bundle before any write when a program it would
+        # create (or the brand or appliance) is not in English; the reads are shared with
+        # the uploads below.
+        self._refusal = None
+        known: dict[str, bool] = {}
+        appliance = str(device_meta.get("applianceType") or "")
+        brand = clean_english(device_meta.get("brand") or "").strip(" \t\r\n")
+        model = clean_english(device_meta.get("model") or "").strip(" \t\r\n")
+        d_id = device_id(appliance, brand, model)
+        for it in items or []:
+            program = clean_english(it.get("program") or "").strip(" \t\r\n")
+            if not (normalize_token(brand) and normalize_token(model) and normalize_token(program)):
+                continue  # the upload below refuses it with its own reason
+            phases = it.get("phases")
+            names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
+            docs = self._english_docs(brand_id(brand), d_id, profile_id(d_id, program), brand, model, program, "", names)
+            if await self._english_skips(docs, known) is None:
+                return {"ok": False, **(self._refusal or {"error": "upload_failed"}), "cycle_ids": [],
+                        "created": 0, "duplicates": 0, "errors": [self._last_error or "upload failed"],
+                        "results": [None] * len(items or [])}
         for it in items or []:
             meta = {
                 "applianceType": device_meta.get("applianceType"),
@@ -1408,7 +1533,7 @@ class StoreClient:
             res = await self.upload_reference_cycle(
                 refresh_token, uid, uploader_name, meta,
                 it.get("points") or [], it.get("stats") or {}, int(it.get("qc") or 3),
-                return_status=True,
+                return_status=True, _known=known,
             )
             cid = res.get("id") if isinstance(res, dict) else res
             results.append(cid or None)

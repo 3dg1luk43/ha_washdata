@@ -68,6 +68,10 @@ class FakeClient:
     async def ensure_id_token(self, rt):
         self.last_refresh_token = rt  # record so tests can assert the token is forwarded
         return self.token
+    def last_error(self):
+        return None
+    def last_refusal(self):
+        return None
     def verified_uid(self, rt):
         return self.token_uid if rt == self.last_refresh_token else None
     async def get_cycle(self, cid):

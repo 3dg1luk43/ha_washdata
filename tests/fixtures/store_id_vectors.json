@@ -27,7 +27,10 @@
     "Ångström": "angstrom",
     "ﾊﾝｶｸ": "ハンカク",
     "Ⅻ": "xii",
-    "ǅemal": "dzemal"
+    "ǅemal": "dzemal",
+    "40℃": "40-c",
+    "TurboWash™360": "turbowashtm360",
+    "ℌ": "h"
   },
   "ids": [
     {
@@ -62,5 +65,45 @@
       "device_id": "washer__electrolux__ew6sn326sp",
       "profile_id": "washer__electrolux__ew6sn326sp__bawełna-40"
     }
-  ]
+  ],
+  "english": {
+    "_comment": "names: max 60, texts: max 1000; the value is the cleaned result, null = refused. Cleaning never changes the store id.",
+    "names": {
+      "Cotton 40°C": "Cotton 40°C",
+      "  Eco 50  ": "Eco 50",
+      "De’Longhi": "De'Longhi",
+      "Eco – Quick": "Eco - Quick",
+      "Eco 50": "Eco 50",
+      "40℃": "40°C",
+      "Mix…": "Mix...",
+      "Baumwolle 40 @1200": "Baumwolle 40 @1200",
+      "Series 4 | SilencePlus": "Series 4 | SilencePlus",
+      "French Bread [Menu 4]": "French Bread [Menu 4]",
+      "Feinwäsche": null,
+      "Coton prêt à ranger": null,
+      "Bawełna 40": null,
+      "Хлопок 60": null,
+      "綿 40": null,
+      "Sensor wash gentle 🍸": null,
+      "TurboWash™360": null,
+      "ProSense®": null,
+      "Rapido 30º": null,
+      "30⁰": null,
+      "Lava­mat": null,
+      "Eco​50": null,
+      "---": null,
+      "": null,
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA": null,
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    },
+    "texts": {
+      "": "",
+      "Rinse twice.\nThen spin.": "Rinse twice.\nThen spin.",
+      "Don’t overload \u2014 6 kg max…": "Don't overload - 6 kg max...",
+      "Tab\there": "Tab\there",
+      "Läuft 2 Stunden": null,
+      "Great 👍": null,
+      "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC": null
+    }
+  }
 }

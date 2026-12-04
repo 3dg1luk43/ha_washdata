@@ -539,6 +539,28 @@ test('share-device reports cycles already in the store as duplicates', async ({ 
   await expect(page.locator('.wd-toast-info')).toBeVisible({ timeout: 5_000 });
 });
 
+test('a share refused for a name not in English names it and keeps the tree open (item 751)', async ({ page }) => {
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': {
+      ok: false, error: 'not_english', value: 'Feinw\u00e4sche', max: 60,
+      cycle_ids: [], created: 0, duplicates: 0, errors: ['not English'],
+    },
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  await assertWsCalled(page, 'ha_washdata/store_upload_device');
+  const toast = page.locator('.wd-toast').last();
+  await expect(toast).toContainText('English only', { timeout: 5_000 });
+  await expect(toast).toContainText('"Feinw\u00e4sche"');
+  await expect(toast).toContainText('60 characters');
+  await expect(page.locator('.wd-sd-tree')).toHaveCount(1);
+});
+
 test('share-device shows an empty state when there are no shareable cycles', async ({ page }) => {
   await page.goto('/');
   await bootPanel(page, { ...storeHandlers(), 'ha_washdata/get_shareable_cycles': { items: [] } });
