@@ -1218,7 +1218,7 @@
       "label": "Temporizzazione e supervisore"
     },
     "triggers": {
-      "intro": "Extra facoltativi: trigger di fine, sensore porta, interruttore di pausa e promemoria di scarico.",
+      "intro": "Extra facoltativi: trigger di fine, sensore porta, interruttore di pausa e conferma di scarico.",
       "label": "Trigger e porte"
     }
   },
@@ -1422,11 +1422,11 @@
       "label": "Titolo notifica"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuti dopo la fine di un ciclo prima del promemoria \"scarica la macchina\". 0 lo disattiva.",
-      "label": "Ritardo promemoria scarico"
+      "doc": "Minuti dopo la fine di un ciclo prima del promemoria.",
+      "label": "Ritardo promemoria"
     },
     "notify_unload_repeat": {
-      "doc": "Invia di nuovo il promemoria di scarico ogni \"Ritardo promemoria scarico\" minuti finché lo scarico non viene confermato o tocchi \"Interrompi promemoria\" (app mobile). Richiede un'Entità sensore porta, un'Entità di conferma scarico o \"Conferma scarico manualmente\".",
+      "doc": "Invia di nuovo il promemoria ogni \"Ritardo promemoria\" minuti finché lo scarico non viene confermato o tocchi \"Interrompi promemoria\" (app mobile).",
       "label": "Ripeti fino alla conferma di scarico"
     },
     "off_delay": {
@@ -1574,11 +1574,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entità di conferma scarico",
-      "doc": "Facoltativo. Qualsiasi entità che confermi che il carico è stato tolto, per macchine senza sensore porta (un pulsante, input_button, sensore di movimento, scena). Conta ogni cambio di stato tranne lo spegnimento o il passaggio a non disponibile. Attiva anche il promemoria di scarico."
-    },
-    "unload_track_without_door": {
-      "label": "Conferma scarico manualmente",
-      "doc": "Usa il promemoria di scarico senza sensore porta né entità di conferma. Conferma lo scarico dalla tua automazione con il pulsante \"Segna come scaricato\" o il servizio ha_washdata.mark_unloaded. Ignorato se è impostata un'Entità sensore porta."
+      "doc": "Facoltativo. Qualsiasi entità che confermi che il carico è stato tolto, per macchine senza sensore porta (un pulsante, input_button, sensore di movimento, scena). Conta ogni cambio di stato tranne lo spegnimento o il passaggio a non disponibile."
     },
     "notify_icon_color": {
       "label": "Colore notifica",
@@ -1586,6 +1582,14 @@
     },
     "share_name": {
       "doc": "Mostra il nome del tuo account come autore dei cicli che condividi. Disattivato: condivisi senza nome."
+    },
+    "notify_unload_enabled": {
+      "label": "Promemoria scarico",
+      "doc": "Dopo un ciclo terminato, ti ricorda di togliere il carico. Funziona da solo: tocca \"Scaricato\" nella notifica (app mobile) o premi il pulsante Segna come scaricato. Lo conferma anche un'Entità sensore porta o un'Entità di conferma scarico (Trigger e porte)."
+    },
+    "notify_unload_message": {
+      "label": "Messaggio promemoria",
+      "doc": "Testo del promemoria. Variabili: {device}, {duration} (minuti dalla fine), {duration_hm} (1 h 05 min), {delay} (il Ritardo promemoria). Con qualsiasi altra variabile si usa il testo predefinito."
     }
   },
   "setting_group": {
@@ -1666,6 +1670,12 @@
     },
     "profile_evidence": {
       "label": "Base dei profili"
+    },
+    "unload_confirmation": {
+      "label": "Conferma scarico"
+    },
+    "pump": {
+      "label": "Pompa"
     }
   },
   "status": {

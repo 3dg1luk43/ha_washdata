@@ -1302,7 +1302,7 @@
       "label": "Laikas ir stebėjimas"
     },
     "triggers": {
-      "intro": "Pasirenkami priedai: pabaigos trigeris, durų jutiklis, pauzės jungiklis ir iškrovimo priminimas.",
+      "intro": "Pasirenkami priedai: pabaigos trigeris, durų jutiklis, pauzės jungiklis ir iškrovimo patvirtinimas.",
       "label": "Trigeriai ir durys"
     }
   },
@@ -1506,11 +1506,11 @@
       "label": "Pranešimo pavadinimas"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutės po ciklo pabaigos iki priminimo „iškrauti mašiną“. 0 jį išjungia.",
-      "label": "Iškrovimo priminimo delsimas"
+      "doc": "Minutės po ciklo pabaigos iki priminimo.",
+      "label": "Priminimo delsimas"
     },
     "notify_unload_repeat": {
-      "doc": "Kartoti iškrovimo priminimą kas „Iškrovimo priminimo delsimas“ minučių, kol iškrovimas patvirtinamas arba paliečiate „Nustoti priminti“ (mobilioji programėlė). Reikalingas Durų jutiklio objektas, Iškrovimo patvirtinimo objektas arba „Patvirtinti iškrovimą rankiniu būdu“.",
+      "doc": "Siųsti priminimą iš naujo kas „Priminimo delsimas“ minučių, kol iškrovimas patvirtinamas arba paliečiate „Nustoti priminti“ (mobilioji programėlė).",
       "label": "Kartoti, kol bus iškrauta"
     },
     "off_delay": {
@@ -1658,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Iškrovimo patvirtinimo objektas",
-      "doc": "Nebūtina. Bet koks objektas, patvirtinantis, kad turinys išimtas, mašinoms be durų jutiklio (mygtukas, input_button, judesio jutiklis, scena). Skaičiuojamas kiekvienas būsenos pasikeitimas, išskyrus išjungimą ar nepasiekiamumą. Taip pat įjungia iškrovimo priminimą."
-    },
-    "unload_track_without_door": {
-      "label": "Patvirtinti iškrovimą rankiniu būdu",
-      "doc": "Naudoti iškrovimo priminimą be durų jutiklio ar patvirtinimo objekto. Iškrovimą patvirtinkite savo automatizavimu per mygtuką „Pažymėti kaip iškrautą“ arba paslaugą ha_washdata.mark_unloaded. Ignoruojama, kai nustatytas Durų jutiklio objektas."
+      "doc": "Nebūtina. Bet koks objektas, patvirtinantis, kad turinys išimtas, mašinoms be durų jutiklio (mygtukas, input_button, judesio jutiklis, scena). Skaičiuojamas kiekvienas būsenos pasikeitimas, išskyrus išjungimą ar nepasiekiamumą."
     },
     "notify_icon_color": {
       "label": "Pranešimo spalva",
@@ -1670,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Rodyti paskyros vardą kaip jūsų bendrinamų ciklų įkėlėjo. Išjungta: bendrinama be vardo."
+    },
+    "notify_unload_enabled": {
+      "label": "Iškrovimo priminimas",
+      "doc": "Pasibaigus ciklui, primena išimti turinį. Veikia savarankiškai: palieskite „Iškrauta“ pranešime (mobilioji programėlė) arba paspauskite mygtuką „Pažymėti kaip iškrautą“. Iškrovimą taip pat patvirtina Durų jutiklio objektas arba Iškrovimo patvirtinimo objektas (Trigeriai ir durys)."
+    },
+    "notify_unload_message": {
+      "label": "Priminimo žinutė",
+      "doc": "Priminimo tekstas. Kintamieji: {device}, {duration} (minutės nuo pabaigos), {duration_hm} (1 h 05 min), {delay} (Priminimo delsimas). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
     }
   },
   "setting_group": {
@@ -1750,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Profilio duomenys"
+    },
+    "unload_confirmation": {
+      "label": "Iškrovimo patvirtinimas"
+    },
+    "pump": {
+      "label": "Siurblys"
     }
   },
   "status": {

@@ -1283,7 +1283,7 @@
       "label": "Timing & Waakhond"
     },
     "triggers": {
-      "intro": "Optionele extra's: eindtrigger, deursensor, pauzeschakelaar en uitlaadherinnering.",
+      "intro": "Optionele extra's: eindtrigger, deursensor, pauzeschakelaar en uitlaadbevestiging.",
       "label": "Triggers & Deuren"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Meldingstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuten na het einde van een cyclus voor de herinnering \"machine uitladen\". 0 schakelt hem uit.",
-      "label": "Vertraging uitlaadherinnering"
+      "doc": "Minuten na het einde van een cyclus voor de herinnering.",
+      "label": "Herinneringsvertraging"
     },
     "notify_unload_repeat": {
-      "doc": "Stuur de uitlaadherinnering elke \"Vertraging uitlaadherinnering\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app). Vereist een Deursensorentiteit, een Uitlaadbevestigingsentiteit of \"Uitladen handmatig bevestigen\".",
+      "doc": "Stuur de herinnering elke \"Herinneringsvertraging\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app).",
       "label": "Herhalen tot uitgeladen"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Uitlaadbevestigingsentiteit",
-      "doc": "Optioneel. Elke entiteit die bevestigt dat de lading is uitgehaald, voor machines zonder deursensor (een knop, input_button, bewegingssensor, scène). Elke statuswijziging telt, behalve uitschakelen of niet beschikbaar. Schakelt ook de uitlaadherinnering in."
-    },
-    "unload_track_without_door": {
-      "label": "Uitladen handmatig bevestigen",
-      "doc": "Gebruik de uitlaadherinnering zonder deursensor of bevestigingsentiteit. Bevestig het uitladen vanuit uw eigen automatisering met de knop \"Markeren als uitgeladen\" of de service ha_washdata.mark_unloaded. Genegeerd als een Deursensorentiteit is ingesteld."
+      "doc": "Optioneel. Elke entiteit die bevestigt dat de lading is uitgehaald, voor machines zonder deursensor (een knop, input_button, bewegingssensor, scène). Elke statuswijziging telt, behalve uitschakelen of niet beschikbaar."
     },
     "notify_icon_color": {
       "label": "Meldingskleur",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Toon uw accountnaam als uploader van cycli die u deelt. Uit: gedeeld zonder naam."
+    },
+    "notify_unload_enabled": {
+      "label": "Uitlaadherinnering",
+      "doc": "Herinnert u na een voltooide cyclus eraan de lading uit te halen. Werkt zelfstandig: tik op \"Uitgeladen\" in de melding (mobiele app) of druk op de knop \"Markeren als uitgeladen\". Een Deursensorentiteit of een Uitlaadbevestigingsentiteit (Triggers & Deuren) bevestigt het ook."
+    },
+    "notify_unload_message": {
+      "label": "Herinneringsbericht",
+      "doc": "Tekst van de herinnering. Variabelen: {device}, {duration} (minuten sinds het einde), {duration_hm} (1 h 05 min), {delay} (de Herinneringsvertraging). Bij elke andere variabele wordt de standaardtekst gebruikt."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profielonderbouwing"
+    },
+    "unload_confirmation": {
+      "label": "Uitlaadbevestiging"
+    },
+    "pump": {
+      "label": "Pomp"
     }
   },
   "status": {

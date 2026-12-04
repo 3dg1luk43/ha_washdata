@@ -1283,7 +1283,7 @@
       "label": "Timing och vakthund"
     },
     "triggers": {
-      "intro": "Valfria tillägg: slututlösare, dörrsensor, pausbrytare och lossningspåminnelse.",
+      "intro": "Valfria tillägg: slututlösare, dörrsensor, pausbrytare och lossningsbekräftelse.",
       "label": "Utlösare och dörrar"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Meddelanderubrik"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuter efter att en cykel har avslutats innan påminnelsen \"töm maskinen\". 0 stänger av den.",
-      "label": "Lossningspåminnelsefördröjning"
+      "doc": "Minuter efter att en cykel har avslutats innan påminnelsen.",
+      "label": "Påminnelsefördröjning"
     },
     "notify_unload_repeat": {
-      "doc": "Skicka lossningspåminnelsen igen var \"Lossningspåminnelsefördröjning\" minut tills lossningen är bekräftad eller du trycker på \"Sluta påminna\" (mobilappen). Kräver en Dörrsensorentitet, en Lossningsbekräftelse-entitet eller \"Bekräfta lossning manuellt\".",
+      "doc": "Skicka påminnelsen igen var \"Påminnelsefördröjning\" minut tills lossningen är bekräftad eller du trycker på \"Sluta påminna\" (mobilappen).",
       "label": "Upprepa tills lossad"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Lossningsbekräftelse-entitet",
-      "doc": "Valfritt. Valfri entitet som bekräftar att tvätten har tagits ut, för maskiner utan dörrsensor (en knapp, input_button, rörelsesensor, scen). Varje tillståndsändring räknas utom avstängning eller otillgänglig. Aktiverar även lossningspåminnelsen."
-    },
-    "unload_track_without_door": {
-      "label": "Bekräfta lossning manuellt",
-      "doc": "Kör lossningspåminnelsen utan dörrsensor eller bekräftelseentitet. Bekräfta lossningen från din egen automation med knappen \"Markera som lossad\" eller tjänsten ha_washdata.mark_unloaded. Ignoreras när en Dörrsensorentitet är angiven."
+      "doc": "Valfritt. Valfri entitet som bekräftar att tvätten har tagits ut, för maskiner utan dörrsensor (en knapp, input_button, rörelsesensor, scen). Varje tillståndsändring räknas utom avstängning eller otillgänglig."
     },
     "notify_icon_color": {
       "label": "Meddelandefärg",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Visa ditt kontonamn som uppladdare av cykler du delar. Av: delas utan namn."
+    },
+    "notify_unload_enabled": {
+      "label": "Lossningspåminnelse",
+      "doc": "Påminner dig om att tömma maskinen efter en avslutad cykel. Fungerar på egen hand: tryck på \"Tömd\" i aviseringen (mobilappen) eller tryck på knappen \"Markera som lossad\". En Dörrsensorentitet eller en Lossningsbekräftelse-entitet (Utlösare och dörrar) bekräftar det också."
+    },
+    "notify_unload_message": {
+      "label": "Påminnelsemeddelande",
+      "doc": "Texten i påminnelsen. Variabler: {device}, {duration} (minuter sedan slutet), {duration_hm} (1 h 05 min), {delay} (Påminnelsefördröjning). Med någon annan variabel används standardtexten."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profilunderlag"
+    },
+    "unload_confirmation": {
+      "label": "Lossningsbekräftelse"
+    },
+    "pump": {
+      "label": "Pump"
     }
   },
   "status": {

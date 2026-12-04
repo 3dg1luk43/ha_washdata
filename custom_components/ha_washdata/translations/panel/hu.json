@@ -1264,7 +1264,7 @@
             "label": "Időzítés és felügyelet"
         },
         "triggers": {
-            "intro": "Opcionális extrák: záró trigger, ajtóérzékelő, szünetkapcsoló és kirakodási emlékeztető.",
+            "intro": "Opcionális extrák: záró trigger, ajtóérzékelő, szünetkapcsoló és kirakodás megerősítése.",
             "label": "Triggerek és ajtók"
         }
     },
@@ -1460,11 +1460,11 @@
             "label": "Értesítés címe"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Hány perccel a ciklus vége után jöjjön az \"üresd ki a gépet\" emlékeztető. 0 kikapcsolja.",
-            "label": "Kirakodási emlékeztető késleltetése"
+            "doc": "Hány perccel a ciklus vége után jöjjön az emlékeztető.",
+            "label": "Emlékeztető késleltetése"
         },
         "notify_unload_repeat": {
-            "doc": "Újraküldi a kirakodási emlékeztetőt „Kirakodási emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás). Ajtóérzékelő entitás, Kirakodást megerősítő entitás vagy „Kirakodás kézi megerősítése” szükséges.",
+            "doc": "Újraküldi az emlékeztetőt „Emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás).",
             "label": "Ismétlés kirakodásig"
         },
         "off_delay": {
@@ -1620,11 +1620,7 @@
         },
         "unload_confirm_entity": {
             "label": "Kirakodást megerősítő entitás",
-            "doc": "Opcionális. Bármely entitás, amely megerősíti, hogy az adagot kivették, ajtóérzékelő nélküli gépekhez (gomb, input_button, mozgásérzékelő, jelenet). Minden állapotváltozás számít, kivéve a kikapcsolást és az elérhetetlenné válást. A kirakodási emlékeztetőt is bekapcsolja."
-        },
-        "unload_track_without_door": {
-            "label": "Kirakodás kézi megerősítése",
-            "doc": "Ajtóérzékelő vagy megerősítő entitás nélkül is futtatja a kirakodási emlékeztetőt. A kirakodást saját automatizálásból erősítse meg a „Megjelölés kirakodottként” gombbal vagy a ha_washdata.mark_unloaded szolgáltatással. Figyelmen kívül marad, ha Ajtóérzékelő entitás be van állítva."
+            "doc": "Opcionális. Bármely entitás, amely megerősíti, hogy az adagot kivették, ajtóérzékelő nélküli gépekhez (gomb, input_button, mozgásérzékelő, jelenet). Minden állapotváltozás számít, kivéve a kikapcsolást és az elérhetetlenné válást."
         },
         "notify_icon_color": {
             "label": "Értesítés színe",
@@ -1632,6 +1628,14 @@
         },
         "share_name": {
             "doc": "A fiókneve feltöltőként jelenik meg az Ön által megosztott ciklusoknál. Kikapcsolva: név nélkül osztja meg."
+        },
+        "notify_unload_enabled": {
+            "label": "Kirakodási emlékeztető",
+            "doc": "Egy befejezett ciklus után emlékeztet az adag kivételére. Önállóan is működik: koppintson a „Kirakva” gombra az értesítésben (mobilalkalmazás), vagy nyomja meg a „Megjelölés kirakodottként” gombot. Ajtóérzékelő entitás vagy Kirakodást megerősítő entitás (Triggerek és ajtók) is megerősítheti."
+        },
+        "notify_unload_message": {
+            "label": "Emlékeztető üzenet",
+            "doc": "Az emlékeztető szövege. Változók: {device}, {duration} (percek a befejezés óta), {duration_hm} (1 h 05 min), {delay} (az Emlékeztető késleltetése). Más változóval az alapértelmezett szöveget küldi."
         }
     },
     "setting_group": {
@@ -1712,6 +1716,12 @@
         },
         "profile_evidence": {
             "label": "Profil alapja"
+        },
+        "unload_confirmation": {
+            "label": "Kirakodás megerősítése"
+        },
+        "pump": {
+            "label": "Szivattyú"
         }
     },
     "status": {

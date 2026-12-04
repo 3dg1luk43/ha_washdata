@@ -1302,7 +1302,7 @@
       "label": "Časovanie a watchdog"
     },
     "triggers": {
-      "intro": "Voliteľné doplnky: spúšť ukončenia, senzor dverí, prepínač pauzy a pripomienka vyloženia.",
+      "intro": "Voliteľné doplnky: spúšť ukončenia, senzor dverí, prepínač pauzy a potvrdenie vyloženia.",
       "label": "Spúšte a dvere"
     }
   },
@@ -1502,11 +1502,11 @@
       "label": "Nadpis upozornenia"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minúty po skončení cyklu pred pripomienkou „vyložte stroj“. 0 ju vypne.",
-      "label": "Oneskorenie pripomienky vyloženia"
+      "doc": "Minúty od konca cyklu do pripomienky.",
+      "label": "Oneskorenie pripomienky"
     },
     "notify_unload_repeat": {
-      "doc": "Opakovať pripomienku vyloženia každých „Oneskorenie pripomienky vyloženia“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia). Vyžaduje Entitu senzora dverí, Entitu potvrdenia vyloženia alebo „Ručné potvrdenie vyloženia“.",
+      "doc": "Opakovať pripomienku každých „Oneskorenie pripomienky“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia).",
       "label": "Opakovať do vyloženia"
     },
     "off_delay": {
@@ -1658,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entita potvrdenia vyloženia",
-      "doc": "Voliteľné. Akákoľvek entita, ktorá potvrdí vybratie náplne, pre stroje bez senzora dverí (tlačidlo, input_button, senzor pohybu, scéna). Počíta sa každá zmena stavu okrem vypnutia a nedostupnosti. Zapne aj pripomienku vyloženia."
-    },
-    "unload_track_without_door": {
-      "label": "Ručné potvrdenie vyloženia",
-      "doc": "Spúšťať pripomienku vyloženia bez senzora dverí alebo entity potvrdenia. Vyloženie potvrďte z vlastnej automatizácie tlačidlom „Označiť ako vyložené“ alebo službou ha_washdata.mark_unloaded. Ignoruje sa, keď je nastavená Entita senzora dverí."
+      "doc": "Voliteľné. Akákoľvek entita, ktorá potvrdí vybratie náplne, pre stroje bez senzora dverí (tlačidlo, input_button, senzor pohybu, scéna). Počíta sa každá zmena stavu okrem vypnutia a nedostupnosti."
     },
     "notify_icon_color": {
       "label": "Farba upozornenia",
@@ -1670,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Zobraziť názov vášho účtu ako autora zdieľaných cyklov. Vypnuté: zdieľa sa bez mena."
+    },
+    "notify_unload_enabled": {
+      "label": "Pripomienka vyloženia",
+      "doc": "Po dokončenom cykle vám pripomenie vybrať náplň. Funguje samostatne: ťuknite na „Vyložené“ v oznámení (mobilná aplikácia) alebo stlačte tlačidlo „Označiť ako vyložené“. Potvrdiť to môže aj Entita senzora dverí alebo Entita potvrdenia vyloženia (Spúšte a dvere)."
+    },
+    "notify_unload_message": {
+      "label": "Správa pripomienky",
+      "doc": "Text pripomienky. Premenné: {device}, {duration} (minúty od konca), {duration_hm} (1 h 05 min), {delay} („Oneskorenie pripomienky“). Pri akejkoľvek inej premennej sa použije predvolený text."
     }
   },
   "setting_group": {
@@ -1750,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Podklady profilu"
+    },
+    "unload_confirmation": {
+      "label": "Potvrdenie vyloženia"
+    },
+    "pump": {
+      "label": "Čerpadlo"
     }
   },
   "status": {

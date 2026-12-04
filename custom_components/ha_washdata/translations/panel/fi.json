@@ -1283,7 +1283,7 @@
       "label": "Ajoitus ja tarkkailija"
     },
     "triggers": {
-      "intro": "Valinnaiset lisät: päättymissignaali, ovianturi, taukokytkin ja purkamismuistutus.",
+      "intro": "Valinnaiset lisät: päättymissignaali, ovianturi, taukokytkin ja purkamisen vahvistus.",
       "label": "Käynnistysimpulssit ja ovet"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Ilmoituksen otsikko"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuutit syklin päättymisestä \"pura kone\" -muistutukseen. 0 poistaa sen käytöstä.",
-      "label": "Purkamismuistutuksen viive"
+      "doc": "Minuutteja syklin päättymisestä muistutukseen.",
+      "label": "Muistutuksen viive"
     },
     "notify_unload_repeat": {
-      "doc": "Lähetä purkamismuistutus uudelleen ”Purkamismuistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus). Vaatii jonkin näistä: ”Ovianturin entiteetti”, ”Purkamisen vahvistusentiteetti” tai ”Vahvista purkaminen manuaalisesti”.",
+      "doc": "Lähetä muistutus uudelleen ”Muistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus).",
       "label": "Toista kunnes purettu"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Purkamisen vahvistusentiteetti",
-      "doc": "Valinnainen. Mikä tahansa entiteetti, joka vahvistaa, että kuorma on otettu pois, koneille ilman ovianturia (painike, input_button, liiketunnistin, tilanne). Jokainen tilan muutos lasketaan, paitsi sammuminen tai siirtyminen tilaan Ei käytettävissä. Ottaa myös purkamismuistutuksen käyttöön."
-    },
-    "unload_track_without_door": {
-      "label": "Vahvista purkaminen manuaalisesti",
-      "doc": "Käytä purkamismuistutusta ilman ovianturia tai vahvistusentiteettiä. Vahvista purkaminen omalla automaatiollasi ”Merkitse puretuksi” -painikkeella tai palvelulla ha_washdata.mark_unloaded. Ohitetaan, jos ”Ovianturin entiteetti” on asetettu."
+      "doc": "Valinnainen. Mikä tahansa entiteetti, joka vahvistaa, että kuorma on otettu pois, koneille ilman ovianturia (painike, input_button, liiketunnistin, tilanne). Jokainen tilan muutos lasketaan, paitsi sammuminen tai siirtyminen tilaan Ei käytettävissä."
     },
     "notify_icon_color": {
       "label": "Ilmoituksen väri",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Näytä tilisi nimi jakamiesi syklien lataajana. Pois: jaetaan ilman nimeä."
+    },
+    "notify_unload_enabled": {
+      "label": "Purkamismuistutus",
+      "doc": "Muistuttaa syklin päätyttyä ottamaan kuorman pois. Toimii itsenäisesti: napauta ilmoituksessa ”Purettu” (mobiilisovellus) tai paina ”Merkitse puretuksi” -painiketta. Myös ”Ovianturin entiteetti” tai ”Purkamisen vahvistusentiteetti” (Käynnistysimpulssit ja ovet) vahvistaa purkamisen."
+    },
+    "notify_unload_message": {
+      "label": "Muistutusviesti",
+      "doc": "Muistutuksen teksti. Muuttujat: {device}, {duration} (minuuttia päättymisestä), {duration_hm} (1 h 05 min), {delay} (Muistutuksen viive). Muulla muuttujalla käytetään oletustekstiä."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profiilin lähteet"
+    },
+    "unload_confirmation": {
+      "label": "Purkamisen vahvistus"
+    },
+    "pump": {
+      "label": "Pumppu"
     }
   },
   "status": {

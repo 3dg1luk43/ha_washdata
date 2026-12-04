@@ -338,7 +338,7 @@ const _SETTINGS_SECTIONS = [
     { key: 'delay_timeout_hours', label: 'Timeout Hours', unit: 'h', type: 'number', step: 0.5, min: 0, def: 8.0,
       doc: 'Give up waiting for a delayed start after this many hours and return to idle.' },
   ] },
-  { id: 'triggers', label: 'Triggers & Door', intro: 'Optional extras: end trigger, door sensor, pause switch and unload reminder.', groups: [
+  { id: 'triggers', label: 'Triggers & Door', intro: 'Optional extras: end trigger, door sensor, pause switch and unload confirmation.', groups: [
     { sub: 'External End Trigger', fields: [
       { key: 'external_end_trigger', label: 'External Trigger Entity', type: 'entity', domain: 'binary_sensor',
         doc: 'Optional binary sensor that ends the cycle when it turns on, in addition to power-based detection (e.g. a "finished" contact or another integration). Leave empty to turn it off.' },
@@ -357,16 +357,13 @@ const _SETTINGS_SECTIONS = [
       { key: 'switch_entity', label: 'Switch Entity', type: 'entity', domain: 'switch',
         doc: 'Optional switch turned off on pause and back on when resuming, with "Pause Also Cuts Power".' },
     ] },
-    { sub: 'Unload Reminder', fields: [
-      { key: 'notify_unload_delay_minutes', label: 'Unload Nag Delay', unit: 'min', type: 'number', min: 0, def: 60, basic: true,
-        doc: 'Minutes after a cycle ends before the "unload the machine" reminder. 0 disables it.' },
-      { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
-        doc: 'Resend the unload reminder every "Unload Nag Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app). Needs a Door Sensor Entity, an Unload Confirmation Entity, or "Confirm Unload Manually".' },
+    // Item 752: the reminder itself moved to Notifications > Unload Reminder.
+    { sub: 'Unload Confirmation', fields: [
       { key: 'unload_confirm_entity', label: 'Unload Confirmation Entity', type: 'entity',
         domains: ['event', 'button', 'input_button', 'binary_sensor', 'sensor', 'input_boolean', 'switch', 'scene', 'tag'],
-        doc: 'Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable. Also enables the unload reminder.' },
-      { key: 'unload_track_without_door', label: 'Confirm Unload Manually', type: 'checkbox',
-        doc: 'Run the unload reminder without a door sensor or confirmation entity. Confirm the unload from your own automation with the "Mark Unloaded" button or the ha_washdata.mark_unloaded service. Ignored when a Door Sensor Entity is set.' },
+        doc: 'Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable.' },
+    ] },
+    { sub: 'Pump', fields: [
       { key: 'pump_stuck_duration', label: 'Pump Stuck Duration', unit: 's', type: 'number', min: 0, def: 1800,
         onlyDeviceType: 'pump', doc: 'How long a pump may run nonstop before the stuck-pump event fires.' },
     ] },
@@ -426,6 +423,18 @@ const _SETTINGS_SECTIONS = [
         doc: 'If the price per kWh is at or above this when a cycle starts, add a peak-rate tip to the start notification. 0 or blank disables it.' },
       { key: 'peak_rate_message', label: 'Peak-Rate Message', type: 'text', def: '', placeholder: 'Running at peak rate ({price}/kWh).',
         doc: 'Custom text for the peak-rate tip. Template variables: {device}, {price}. Blank uses the default.' },
+    ] },
+    // Item 752: works on its own; the door sensor and the confirmation entity
+    // (Triggers & Door) confirm the unload too.
+    { sub: 'Unload Reminder', fields: [
+      { key: 'notify_unload_enabled', label: 'Unload Reminder', type: 'checkbox', basic: true,
+        doc: 'After a finished cycle, remind you to take the load out. Works on its own: tap "Unloaded" on the notification (mobile app) or press the Mark Unloaded button. A Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors) confirms it too.' },
+      { key: 'notify_unload_delay_minutes', label: 'Reminder Delay', unit: 'min', type: 'number', min: 1, def: 60, basic: true,
+        doc: 'Minutes after a cycle ends before the reminder.' },
+      { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
+        doc: 'Resend the reminder every "Reminder Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app).' },
+      { key: 'notify_unload_message', label: 'Reminder Message', type: 'textarea', def: '{device} finished {duration} min ago - laundry is still inside.',
+        doc: 'Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
     ] },
     { sub: 'Cycle Timers', fields: [
       { key: 'notify_cycle_timers', label: 'Cycle Timers', type: 'timerlist',
@@ -488,7 +497,7 @@ const _RETIRED_OPTION_KEYS = new Set([
   'external_end_trigger_enabled', 'notify_only_when_home', 'end_repeat_count',
   'smoothing_window', 'profile_duration_tolerance', 'max_past_cycles',
   'max_full_traces_per_profile', 'max_full_traces_unlabeled', 'enable_phase_matching',
-  'auto_merge_gap_seconds', 'auto_merge_lookback_hours',
+  'auto_merge_gap_seconds', 'auto_merge_lookback_hours', 'unload_track_without_door',
 ]);
 
 // Register item 720: end settings are no longer suggested, so a value changed from

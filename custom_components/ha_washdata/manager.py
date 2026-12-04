@@ -188,14 +188,14 @@ from .const import (
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_UNLOAD_MESSAGE,
     CONF_NOTIFY_UNLOAD_REPEAT,
+    CONF_NOTIFY_UNLOAD_ENABLED,
+    DEFAULT_NOTIFY_UNLOAD_ENABLED,
     DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES,
     DEFAULT_NOTIFY_UNLOAD_MESSAGE,
     DEFAULT_NOTIFY_UNLOAD_REPEAT,
     NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS,
     CONF_UNLOAD_CONFIRM_ENTITY,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
     UNLOAD_CONFIRM_REPLAY_GRACE_S,
-    DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR,
     CONF_NOTIFY_MILESTONES,
     CONF_NOTIFY_MILESTONE_MESSAGE,
     DEFAULT_NOTIFY_MILESTONES,
@@ -799,9 +799,11 @@ class WashDataManager:
         self._unload_confirm_entity: str | None = config_entry.options.get(
             CONF_UNLOAD_CONFIRM_ENTITY
         ) or None
-        self._unload_track_without_door: bool = bool(
+        # The unload reminder's on switch (item 752): on by itself it also tracks
+        # the load on a device with no door sensor or confirmation entity.
+        self._notify_unload_enabled: bool = bool(
             config_entry.options.get(
-                CONF_UNLOAD_TRACK_WITHOUT_DOOR, DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR
+                CONF_NOTIFY_UNLOAD_ENABLED, DEFAULT_NOTIFY_UNLOAD_ENABLED
             )
         )
         self._remove_unload_confirm_listener = None
@@ -3002,6 +3004,7 @@ class WashDataManager:
                     "timer_pause_action_title": "Resume Cycle",
                     "timer_pause_body_suffix": "The cycle is paused. Open the WashData panel to resume.",
                     "unload_dismiss_action_title": "Stop reminding",
+                    "unload_done_action_title": "Unloaded",
                     "review_action_title": "It was {program}",
                     "vs_typical_longer": "{pct}% longer than usual",
                     "vs_typical_shorter": "{pct}% shorter than usual",
@@ -3465,9 +3468,9 @@ class WashDataManager:
         self._unload_confirm_entity = config_entry.options.get(
             CONF_UNLOAD_CONFIRM_ENTITY
         ) or None
-        self._unload_track_without_door = bool(
+        self._notify_unload_enabled = bool(
             config_entry.options.get(
-                CONF_UNLOAD_TRACK_WITHOUT_DOOR, DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR
+                CONF_NOTIFY_UNLOAD_ENABLED, DEFAULT_NOTIFY_UNLOAD_ENABLED
             )
         )
 
@@ -4192,7 +4195,7 @@ class WashDataManager:
         neither option set there would be no way to clear it, so the reminder would
         nag until the progress-reset window expired.
         """
-        return bool(self._unload_confirm_entity) or self._unload_track_without_door
+        return bool(self._unload_confirm_entity) or self._notify_unload_enabled
 
     def _clean_state_record(self) -> dict[str, Any] | None:
         """The Clean overlay as the active file keeps it (#500); None when not Clean.
@@ -4363,13 +4366,10 @@ class WashDataManager:
         if self._trigger_ended_program is None and isinstance(program, str):
             self._trigger_ended_program = program
         self._start_state_expiry_timer()
-        if (
-            self._notify_unload_repeat
-            and self._notified_clean_laundry
-            and not self._unload_nag_dismissed
-        ):
-            # The delivered reminder's "Stop reminding" must still work.
-            self._ensure_unload_dismiss_listener()
+        if self._notified_clean_laundry and not self._unload_nag_dismissed:
+            # The delivered reminder's "Unloaded" (and "Stop reminding") must
+            # still work (item 752).
+            self._ensure_unload_action_listener()
         self._logger.info(
             "Restored the Clean state: finished %.0f min ago, reminder %s",
             since_complete / 60,
@@ -5480,6 +5480,7 @@ class WashDataManager:
         if (
             self._is_clean_state
             and self._clean_state_start is not None
+            and self._notify_unload_enabled
             and self._notify_unload_delay_minutes > 0
             and not self._unload_nag_dismissed
         ):
@@ -5510,19 +5511,35 @@ class WashDataManager:
                         delay=self._notify_unload_delay_minutes,
                     )
                     extra_vars: dict[str, Any] = {"tag": self._clean_tag}
+                    # "Unloaded" confirms the unload from the notification (item
+                    # 752); its id carries this Clean episode, so a tap on an older
+                    # reminder cannot clear a newer load. mobile_app targets only
+                    # (`actions` is a mobile-only key); the other routes still work.
+                    actions: list[dict[str, str]] = []
+                    done_id = self._unload_done_action_id
+                    if done_id:
+                        actions.append(
+                            {
+                                "action": done_id,
+                                "title": self._timer_ui_strings.get(
+                                    "unload_done_action_title", "Unloaded"
+                                ),
+                            }
+                        )
                     if self._notify_unload_repeat:
-                        # Actionable "stop reminding" button + sticky so the user can
-                        # end the repeats from the notification (mobile_app targets;
-                        # ignored by other platforms). Door-open still ends it too.
-                        extra_vars["actions"] = [
+                        # Plus "stop reminding" and sticky, so the user can end the
+                        # repeats without confirming (#374). The door ends it too.
+                        actions.append(
                             {
                                 "action": self._unload_dismiss_action_id,
                                 "title": self._timer_ui_strings.get(
                                     "unload_dismiss_action_title", "Stop reminding"
                                 ),
                             }
-                        ]
+                        )
                         extra_vars["sticky"] = "true"
+                    if actions:
+                        extra_vars["actions"] = actions
                     sent = self._dispatch_notification(
                         msg,
                         event_type=NOTIFY_EVENT_CLEAN,
@@ -5532,8 +5549,7 @@ class WashDataManager:
                         self._notified_clean_laundry = True
                         self._last_unload_nag_time = now
                         self._unload_nag_count += 1
-                        if self._notify_unload_repeat:
-                            self._ensure_unload_dismiss_listener()
+                        self._ensure_unload_action_listener()
                         self._logger.info(
                             "Sent clean laundry nag notification (%.0f min after "
                             "cycle end)%s",
@@ -5547,8 +5563,7 @@ class WashDataManager:
                         self._notified_clean_laundry = True
                         self._last_unload_nag_time = now
                         self._unload_nag_count += 1
-                        if self._notify_unload_repeat:
-                            self._ensure_unload_dismiss_listener()
+                        self._ensure_unload_action_listener()
                 else:
                     self._notified_clean_laundry = True
                     self._last_unload_nag_time = now
@@ -5621,6 +5636,11 @@ class WashDataManager:
         self._cancel_power_off_timer()
         if time_since_complete > self._progress_reset_delay:
             if nag_pending:
+                # The hold keeps Clean, not the 100 %: zero it as power-based Off
+                # does (item 752 made the hold common).
+                if self._cycle_progress != 0.0:
+                    self._cycle_progress = 0.0
+                    self._notify_update()
                 return
             # Auto-expire the "Finished" (or other terminal) state
             self._logger.debug(
@@ -6383,6 +6403,9 @@ class WashDataManager:
             and self._cycle_completed_time is not None
         ):
             self._cycle_completed_time = None
+            if self._is_clean_state and self._notified_clean_laundry:
+                # The new load supersedes the waiting one (item 752).
+                self._clear_clean_notification()
             self._is_clean_state = False
             self._clean_state_start = None
             self._notified_clean_laundry = False
@@ -6460,6 +6483,11 @@ class WashDataManager:
                 self._is_user_paused = False
                 self._user_pause_start = None
                 self._total_user_paused_seconds = 0.0
+                if self._is_clean_state and self._notified_clean_laundry:
+                    # The new load supersedes the waiting one: its reminder card
+                    # ("still inside", a dead Unloaded) and any queued copy go
+                    # (item 752).
+                    self._clear_clean_notification()
                 self._is_clean_state = False
                 self._fired_cycle_timers = set()
                 self._clear_timer_pause_notification()
@@ -10099,6 +10127,24 @@ class WashDataManager:
         """Stable mobile action ID for the unload-reminder dismiss button, per device."""
         return f"UNLOAD_STOP_WD_{self.entry_id[:8].upper()}"
 
+    @property
+    def _unload_done_action_prefix(self) -> str:
+        """Prefix of the reminder's "Unloaded" action ids, per device (item 752)."""
+        return f"UNLOAD_DONE_WD_{self.entry_id[:8].upper()}_"
+
+    @property
+    def _unload_done_action_id(self) -> str | None:
+        """The "Unloaded" action id of the waiting load; None outside a Clean state.
+
+        Carries the Clean episode's start (whole seconds), as the review answers
+        carry the cycle id: the start survives a restart (#500), and a tap on an
+        earlier episode's reminder no longer matches.
+        """
+        start = self._clean_state_start
+        if not self._is_clean_state or not isinstance(start, datetime):
+            return None
+        return f"{self._unload_done_action_prefix}{int(start.timestamp())}"
+
     def _unload_nag_active(self, now: datetime) -> bool:
         """Whether the terminal state must be held alive for the unload reminder.
 
@@ -10106,15 +10152,21 @@ class WashDataManager:
         the 30-min progress reset / power-based Off cannot clear the Clean state before
         the reminder fires. Repeat mode (``CONF_NOTIFY_UNLOAD_REPEAT``, #374): hold
         indefinitely so the reminder keeps re-firing, until the user dismisses it from
-        the notification or opens the door (both release the hold).
+        the notification or opens the door (both release the hold). Once a
+        reminder went out (item 752), hold until the unload is confirmed, bounded at
+        delay x (cap + 1) from the Clean start and one interval after the last
+        reminder. Off while the reminder's switch is off.
         """
         if (
             not self._is_clean_state
+            or not self._notify_unload_enabled
             or self._notify_unload_delay_minutes <= 0
             or self._cycle_completed_time is None
         ):
             return False
-        if self._notify_unload_repeat:
+        channel = bool(self._notify_finish_services or self._notify_actions)
+        if (
+            self._notify_unload_repeat
             # Only hold while a delivery channel exists — otherwise no reminder (and
             # no dismiss button) is ever sent (dispatch is gated on the same
             # condition), so the hold would strand the Clean state forever.
@@ -10122,31 +10174,55 @@ class WashDataManager:
             # reminding" button is mobile_app-only, so a non-mobile target leaves
             # the door sensor as the only escape, and a sensor that never reports
             # open would pin Clean state (and suppress power-based Off) forever.
-            return (
-                bool(self._notify_finish_services or self._notify_actions)
-                and not self._unload_nag_dismissed
-                and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
-            )
+            and channel
+            and not self._unload_nag_dismissed
+            and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
+        ):
+            return True
+        start = self._clean_state_start
+        if self._notified_clean_laundry and channel and isinstance(start, datetime):
+            # Once a reminder went out (item 752) its "Unloaded" button is a way to
+            # answer, so the load stays inside until it is confirmed (Unloaded, the
+            # door, the entity, Mark Unloaded), past "Stop reminding" and the repeat
+            # cap; otherwise the default reset delay ended Clean on the tick that
+            # sent the reminder and left its button dead. Bounded like the repeats,
+            # and never sooner than one interval after the last reminder (the 60 s
+            # tick drifts each repeat later), so an unanswered reminder cannot pin
+            # Clean forever and the last one's buttons stay live.
+            delay_s = self._notify_unload_delay_minutes * 60
+            if (now - start).total_seconds() < delay_s * (
+                NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS + 1
+            ):
+                return True
+            last = self._last_unload_nag_time
+            return isinstance(last, datetime) and (now - last).total_seconds() < delay_s
+        if self._notify_unload_repeat:
+            return False
         return (
             not self._notified_clean_laundry
             and (now - self._cycle_completed_time).total_seconds()
             < self._notify_unload_delay_minutes * 60
         )
 
-    def _ensure_unload_dismiss_listener(self) -> None:
-        """Register the mobile action listener for the reminder's dismiss button (once).
+    def _ensure_unload_action_listener(self) -> None:
+        """Register the listener for the reminder's actions (once).
 
-        Mirrors the timer-pause interactive notification wiring: a single
-        ``mobile_app_notification_action`` listener that matches this device's action
-        ID, marks the reminder dismissed, and clears the delivered card.
+        One ``mobile_app_notification_action`` listener per device for both:
+        "Stop reminding" (#374) marks the reminder dismissed and clears the card;
+        "Unloaded" (item 752) confirms the unload through ``mark_unloaded`` when
+        its token is the waiting load's, and is ignored (logged) otherwise.
         """
         if self._remove_unload_action_listener is not None:
             return
-        action_id = self._unload_dismiss_action_id
+        dismiss_id = self._unload_dismiss_action_id
+        done_prefix = self._unload_done_action_prefix
 
         @callback
         def _on_unload_action(event: Any) -> None:
-            if event.data.get("action") == action_id:
+            action = event.data.get("action")
+            if not isinstance(action, str):
+                return
+            if action == dismiss_id:
                 self._logger.debug(
                     "Unload reminder dismissed via notification action"
                 )
@@ -10154,6 +10230,15 @@ class WashDataManager:
                 self._persist_clean_state()
                 self._clear_clean_notification()
                 self._notify_update()
+                return
+            if not action.startswith(done_prefix):
+                return
+            if action != self._unload_done_action_id:
+                self._logger.debug(
+                    "Ignoring \"Unloaded\" from an earlier reminder (%s)", action
+                )
+                return
+            self.mark_unloaded("notification action", how="notification")
 
         self._remove_unload_action_listener = self.hass.bus.async_listen(
             "mobile_app_notification_action",

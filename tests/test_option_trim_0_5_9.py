@@ -39,6 +39,7 @@ from custom_components.ha_washdata.const import (
     CONF_NOTIFY_SERVICE,
     CONF_OFF_DELAY,
     CONF_POWER_SENSOR,
+    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEFAULT_PROFILE_UNMATCH_THRESHOLD,
@@ -112,6 +113,7 @@ def test_the_retired_set_is_exactly_the_trimmed_keys() -> None:
     assert RETIRED_OPTION_KEYS == set(OLD_VALUES) | {
         CONF_NOTIFY_SERVICE, CONF_NOTIFY_EVENTS, CONF_EXTERNAL_END_TRIGGER_ENABLED,
         CONF_NOTIFY_ONLY_WHEN_HOME,  # 0.6.3, item 544
+        CONF_UNLOAD_TRACK_WITHOUT_DOOR,  # 0.6.3, item 752
     }
     assert not RETIRED_OPTION_KEYS & set(KEPT)
     assert CONF_EXTERNAL_END_TRIGGER not in RETIRED_OPTION_KEYS
@@ -128,7 +130,7 @@ async def test_every_retired_key_goes_from_options_and_data(hass: HomeAssistant)
 
     assert await async_migrate_entry(hass, entry) is True
 
-    assert (entry.version, entry.minor_version) == (3, 16) == (
+    assert (entry.version, entry.minor_version) == (3, 17) == (
         CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION,
     )
     _no_retired_keys(entry)

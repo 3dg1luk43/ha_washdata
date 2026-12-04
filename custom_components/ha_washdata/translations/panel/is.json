@@ -1283,7 +1283,7 @@
       "label": "Tímasetning og gæsla"
     },
     "triggers": {
-      "intro": "Valfrjálsir aukahlutir: lokakveikja, hurðarskynjari, hlérofi og losunaráminning.",
+      "intro": "Valfrjálsir aukahlutir: lokakveikja, hurðarskynjari, hlérofi og losunarstaðfesting.",
       "label": "Kveikjar og dyr"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Tilkynninga­fyrirsögn"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Mínútur eftir að lotu lýkur þar til áminningin „tæmdu vélina“ berst. 0 slekkur á henni.",
-      "label": "Losunarminni-seinkun"
+      "doc": "Mínútur eftir að lotu lýkur þar til áminningin berst.",
+      "label": "Seinkun áminningar"
     },
     "notify_unload_repeat": {
-      "doc": "Sendu losunaráminninguna aftur á \"Losunarminni-seinkun\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit). Krefst Dyraskynjareiningar, Losunarstaðfestingareiningar eða \"Staðfesta losun handvirkt\".",
+      "doc": "Sendu áminninguna aftur á \"Seinkun áminningar\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit).",
       "label": "Endurtaka þar til losað"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Losunarstaðfestingareining",
-      "doc": "Valfrjálst. Hvaða eining sem er sem staðfestir að þvotturinn hafi verið tekinn út, fyrir vélar án hurðarskynjara (hnappur, input_button, hreyfiskynjari, sena). Hver stöðubreyting telst, nema þegar slökkt er eða einingin verður ótiltæk. Virkjar einnig losunaráminninguna."
-    },
-    "unload_track_without_door": {
-      "label": "Staðfesta losun handvirkt",
-      "doc": "Keyrðu losunaráminninguna án hurðarskynjara eða staðfestingareiningar. Staðfestu losunina úr þinni eigin sjálfvirkni með hnappinum \"Merkja sem losað\" eða þjónustunni ha_washdata.mark_unloaded. Hunsað þegar Dyraskynjareining er stillt."
+      "doc": "Valfrjálst. Hvaða eining sem er sem staðfestir að þvotturinn hafi verið tekinn út, fyrir vélar án hurðarskynjara (hnappur, input_button, hreyfiskynjari, sena). Hver stöðubreyting telst, nema þegar slökkt er eða einingin verður ótiltæk."
     },
     "notify_icon_color": {
       "label": "Tilkynningalitur",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Sýndu reikningsnafnið þitt sem upphleðsluaðila lotna sem þú deilir. Slökkt: deilt án nafns."
+    },
+    "notify_unload_enabled": {
+      "label": "Losunaráminning",
+      "doc": "Minnir þig á að tæma vélina eftir lokna lotu. Virkar sjálfstætt: ýttu á \"Tæmt\" í tilkynningunni (farsímaforrit) eða ýttu á hnappinn \"Merkja sem losað\". Dyraskynjareining eða Losunarstaðfestingareining (Kveikjar og dyr) staðfestir það líka."
+    },
+    "notify_unload_message": {
+      "label": "Áminningarskilaboð",
+      "doc": "Meginmál áminningarinnar. Breytur: {device}, {duration} (mínútur frá lokum), {duration_hm} (1 h 05 min), {delay} (Seinkun áminningar). Ef önnur breyta er notuð gildir sjálfgefni textinn."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Grunnur sniða"
+    },
+    "unload_confirmation": {
+      "label": "Losunarstaðfesting"
+    },
+    "pump": {
+      "label": "Dæla"
     }
   },
   "status": {

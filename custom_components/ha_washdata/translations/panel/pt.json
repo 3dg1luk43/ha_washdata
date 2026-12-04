@@ -1218,7 +1218,7 @@
       "label": "Temporização e Watchdog"
     },
     "triggers": {
-      "intro": "Extras opcionais: gatilho de fim, sensor de porta, interruptor de pausa e lembrete de descarga.",
+      "intro": "Extras opcionais: gatilho de fim, sensor de porta, interruptor de pausa e confirmação de descarga.",
       "label": "Gatilhos e Portas"
     }
   },
@@ -1422,11 +1422,11 @@
       "label": "Título da Notificação"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutos após o fim de um ciclo até ao lembrete \"descarregar a máquina\". 0 desativa-o.",
-      "label": "Atraso de Lembrete de Descarga"
+      "doc": "Minutos após o fim de um ciclo até ao lembrete.",
+      "label": "Atraso do Lembrete"
     },
     "notify_unload_repeat": {
-      "doc": "Reenviar o lembrete de descarga a cada \"Atraso de Lembrete de Descarga\" minutos até a descarga ser confirmada ou tocar em \"Parar de lembrar\" (aplicação móvel). Requer uma Entidade do Sensor de Porta, uma Entidade de Confirmação de Descarga ou \"Confirmar a Descarga Manualmente\".",
+      "doc": "Reenviar o lembrete a cada \"Atraso do Lembrete\" minutos até a descarga ser confirmada ou tocar em \"Parar de lembrar\" (aplicação móvel).",
       "label": "Repetir Até Confirmar a Descarga"
     },
     "off_delay": {
@@ -1574,11 +1574,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entidade de Confirmação de Descarga",
-      "doc": "Opcional. Qualquer entidade que confirme que a carga foi retirada, para máquinas sem sensor de porta (um botão, input_button, sensor de movimento, cena). Qualquer mudança de estado conta, exceto desligar ou ficar indisponível. Também ativa o lembrete de descarga."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmar a Descarga Manualmente",
-      "doc": "Usar o lembrete de descarga sem sensor de porta nem entidade de confirmação. Confirme a descarga a partir da sua própria automatização com o botão \"Marcar como descarregado\" ou o serviço ha_washdata.mark_unloaded. Ignorado quando há uma Entidade do Sensor de Porta definida."
+      "doc": "Opcional. Qualquer entidade que confirme que a carga foi retirada, para máquinas sem sensor de porta (um botão, input_button, sensor de movimento, cena). Qualquer mudança de estado conta, exceto desligar ou ficar indisponível."
     },
     "notify_icon_color": {
       "label": "Cor da Notificação",
@@ -1586,6 +1582,14 @@
     },
     "share_name": {
       "doc": "Mostrar o nome da sua conta como autor dos ciclos que partilha. Desligado: partilhados sem nome."
+    },
+    "notify_unload_enabled": {
+      "label": "Lembrete de Descarga",
+      "doc": "Depois de um ciclo terminado, lembra-o de retirar a carga. Funciona sozinho: toque em \"Descarregado\" na notificação (aplicação móvel) ou prima o botão Marcar como descarregado. Uma Entidade do Sensor de Porta ou uma Entidade de Confirmação de Descarga (Gatilhos e Portas) também o confirma."
+    },
+    "notify_unload_message": {
+      "label": "Mensagem do Lembrete",
+      "doc": "Corpo do lembrete. Variáveis: {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min), {delay} (o Atraso do Lembrete). Com qualquer outra variável é usado o texto predefinido."
     }
   },
   "setting_group": {
@@ -1666,6 +1670,12 @@
     },
     "profile_evidence": {
       "label": "Base dos Perfis"
+    },
+    "unload_confirmation": {
+      "label": "Confirmação de Descarga"
+    },
+    "pump": {
+      "label": "Bomba"
     }
   },
   "status": {

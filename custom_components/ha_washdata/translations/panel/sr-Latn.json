@@ -1283,7 +1283,7 @@
       "label": "Tajming i nadzornik"
     },
     "triggers": {
-      "intro": "Opcioni dodaci: okidač završetka, senzor vrata, prekidač za pauzu i podsetnik za istovar.",
+      "intro": "Opcioni dodaci: okidač završetka, senzor vrata, prekidač za pauzu i potvrda istovara.",
       "label": "Okidači i vrata"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Naslov obaveštenja"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuti posle završetka ciklusa pre podsetnika \"istovarite mašinu\". 0 ga isključuje.",
-      "label": "Kašnjenje podsetnika za istovar"
+      "doc": "Minuti od završetka ciklusa do podsetnika.",
+      "label": "Kašnjenje podsetnika"
     },
     "notify_unload_repeat": {
-      "doc": "Ponovo šaljite podsetnik za istovar svakih \"Kašnjenje podsetnika za istovar\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani da podsećaš\" (mobilna aplikacija). Zahteva Entitet senzora vrata, Entitet potvrde istovara ili \"Ručno potvrdi istovar\".",
+      "doc": "Ponovo šaljite podsetnik svakih \"Kašnjenje podsetnika\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani da podsećaš\" (mobilna aplikacija).",
       "label": "Ponavljaj do istovara"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entitet potvrde istovara",
-      "doc": "Opciono. Bilo koji entitet koji potvrđuje da je sadržaj izvađen, za mašine bez senzora vrata (dugme, input_button, senzor pokreta, scena). Broji se svaka promena stanja osim isključivanja i nedostupnosti. Uključuje i podsetnik za istovar."
-    },
-    "unload_track_without_door": {
-      "label": "Ručno potvrdi istovar",
-      "doc": "Pokrenite podsetnik za istovar bez senzora vrata ili entiteta potvrde. Potvrdite istovar iz sopstvene automatizacije dugmetom \"Označi kao istovareno\" ili uslugom ha_washdata.mark_unloaded. Zanemaruje se kad je postavljen Entitet senzora vrata."
+      "doc": "Opciono. Bilo koji entitet koji potvrđuje da je sadržaj izvađen, za mašine bez senzora vrata (dugme, input_button, senzor pokreta, scena). Broji se svaka promena stanja osim isključivanja i nedostupnosti."
     },
     "notify_icon_color": {
       "label": "Boja obaveštenja",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Prikažite naziv svog naloga kao autora ciklusa koje delite. Isključeno: deli se bez imena."
+    },
+    "notify_unload_enabled": {
+      "label": "Podsetnik za istovar",
+      "doc": "Posle završenog ciklusa podseća vas da izvadite sadržaj. Radi samostalno: dodirnite \"Istovareno\" u obaveštenju (mobilna aplikacija) ili pritisnite dugme \"Označi kao istovareno\". Potvrditi to može i Entiteta senzora vrata ili Entitet potvrde istovara (Okidači i vrata)."
+    },
+    "notify_unload_message": {
+      "label": "Poruka podsetnika",
+      "doc": "Tekst podsetnika. Promenljive: {device}, {duration} (minuti od završetka), {duration_hm} (1 h 05 min), {delay} (\"Kašnjenje podsetnika\"). Za svaku drugu promenljivu koristi se podrazumevani tekst."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Osnov profila"
+    },
+    "unload_confirmation": {
+      "label": "Potvrda istovara"
+    },
+    "pump": {
+      "label": "Pumpa"
     }
   },
   "status": {

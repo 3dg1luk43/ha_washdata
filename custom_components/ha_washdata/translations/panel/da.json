@@ -1283,7 +1283,7 @@
       "label": "Timing og Watchdog"
     },
     "triggers": {
-      "intro": "Valgfrie ekstrafunktioner: slutudløser, dørsensor, pausekontakt og aflæsningspåmindelse.",
+      "intro": "Valgfrie ekstrafunktioner: slutudløser, dørsensor, pausekontakt og aflæsningsbekræftelse.",
       "label": "Udløsere og døre"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Notifikationstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutter efter en cyklus' afslutning før påmindelsen \"tøm maskinen\". 0 slår den fra.",
-      "label": "Forsinkelse for aflæsningspåmindelse"
+      "doc": "Minutter efter en cyklus' afslutning før påmindelsen.",
+      "label": "Påmindelsesforsinkelse"
     },
     "notify_unload_repeat": {
-      "doc": "Send aflæsningspåmindelsen igen hvert \"Forsinkelse for aflæsningspåmindelse\" minut, indtil aflæsningen er bekræftet, eller du trykker \"Stop påmindelser\" (mobilapp). Kræver en Dørsensorenhed, en Aflæsningsbekræftelsesenhed eller \"Bekræft aflæsning manuelt\".",
+      "doc": "Send påmindelsen igen hvert \"Påmindelsesforsinkelse\" minut, indtil aflæsningen er bekræftet, eller du trykker \"Stop påmindelser\" (mobilapp).",
       "label": "Gentag indtil aflæsset"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Aflæsningsbekræftelsesenhed",
-      "doc": "Valgfri. En hvilken som helst entitet, der bekræfter, at vasken er taget ud, til maskiner uden dørsensor (en knap, input_button, bevægelsessensor, scene). Hver tilstandsændring tæller, undtagen at slukke eller blive utilgængelig. Aktiverer også aflæsningspåmindelsen."
-    },
-    "unload_track_without_door": {
-      "label": "Bekræft aflæsning manuelt",
-      "doc": "Kør aflæsningspåmindelsen uden dørsensor eller bekræftelsesentitet. Bekræft aflæsningen fra din egen automatisering med knappen \"Markér som aflæsset\" eller tjenesten ha_washdata.mark_unloaded. Ignoreres, når en Dørsensorenhed er angivet."
+      "doc": "Valgfri. En hvilken som helst entitet, der bekræfter, at vasken er taget ud, til maskiner uden dørsensor (en knap, input_button, bevægelsessensor, scene). Hver tilstandsændring tæller, undtagen at slukke eller blive utilgængelig."
     },
     "notify_icon_color": {
       "label": "Notifikationsfarve",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Vis dit kontonavn som uploader af cyklusser, du deler. Fra: delt uden navn."
+    },
+    "notify_unload_enabled": {
+      "label": "Aflæsningspåmindelse",
+      "doc": "Minder dig om at tømme maskinen efter en færdig cyklus. Virker selvstændigt: tryk \"Tømt\" i notifikationen (mobilapp), eller tryk på knappen \"Markér som aflæsset\". En Dørsensorenhed eller en Aflæsningsbekræftelsesenhed (Udløsere og døre) bekræfter det også."
+    },
+    "notify_unload_message": {
+      "label": "Påmindelsesbesked",
+      "doc": "Teksten i påmindelsen. Variabler: {device}, {duration} (minutter siden afslutningen), {duration_hm} (1 h 05 min), {delay} (Påmindelsesforsinkelse). Med enhver anden variabel bruges standardteksten."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profilgrundlag"
+    },
+    "unload_confirmation": {
+      "label": "Aflæsningsbekræftelse"
+    },
+    "pump": {
+      "label": "Pumpe"
     }
   },
   "status": {

@@ -263,6 +263,12 @@ CONF_NOTIFY_UNLOAD_MESSAGE = "notify_unload_message"  # Template for the clean-l
 # Repeat the unload reminder every delay-minutes until the door opens or the user
 # taps the notification's "stop reminding" action (opt-in, #374).
 CONF_NOTIFY_UNLOAD_REPEAT = "notify_unload_repeat"
+# The unload reminder's on switch (item 752). On by itself it tracks the load after
+# every finished cycle, with no door sensor or confirmation entity: each reminder
+# carries an "Unloaded" action, and the Mark Unloaded button and service confirm too.
+# Folds the retired "Confirm Unload Manually" (CONF_UNLOAD_TRACK_WITHOUT_DOOR) in.
+CONF_NOTIFY_UNLOAD_ENABLED = "notify_unload_enabled"
+DEFAULT_NOTIFY_UNLOAD_ENABLED = False
 
 # Unload confirmation without a door sensor (#451). Not every machine can have a
 # contact sensor on its door (rented flat, steel door, no approval), and the Clean
@@ -273,10 +279,11 @@ CONF_NOTIFY_UNLOAD_REPEAT = "notify_unload_repeat"
 #   - a plain opt-in for the Mark Unloaded button / ha_washdata.mark_unloaded
 #     service, for a setup that confirms from its own automation.
 # Either one on its own also enables the Clean state on a device with no door
-# sensor; with neither set, behaviour is exactly as before.
+# sensor; with neither set, behaviour is exactly as before. Since 0.6.3 (item 752)
+# the opt-in is the reminder's own switch (CONF_NOTIFY_UNLOAD_ENABLED); the old key
+# is retired and folded in by the 3.16 -> 3.17 migration.
 CONF_UNLOAD_CONFIRM_ENTITY = "unload_confirm_entity"
 CONF_UNLOAD_TRACK_WITHOUT_DOOR = "unload_track_without_door"
-DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR = False
 
 # How long after the confirmation entity is first seen - or comes back from
 # unavailable/unknown - a transition out of `unknown` is still treated as a replay
@@ -2381,7 +2388,7 @@ FAILED_RESTORE_STORE_SUFFIX = "failed_restore"
 # leaves an entry a version short, which then re-migrates on every start - and repeating
 # the literals in three places is what made that easy to do.
 CONFIG_ENTRY_VERSION = 3
-CONFIG_ENTRY_MINOR_VERSION = 16
+CONFIG_ENTRY_MINOR_VERSION = 17
 
 # Notification events
 EVENT_CYCLE_STARTED = "ha_washdata_cycle_started"
@@ -2657,6 +2664,8 @@ RETIRED_OPTION_KEYS = frozenset({
     CONF_EXTERNAL_END_TRIGGER_ENABLED,
     # 0.6.3 (item 544): a non-empty notify_people means "only when one is home".
     CONF_NOTIFY_ONLY_WHEN_HOME,
+    # 0.6.3 (item 752): "Confirm Unload Manually" is the unload reminder's switch.
+    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
     # Leftovers of settings removed earlier that no step stripped.
     CONF_END_REPEAT_COUNT,
     CONF_SMOOTHING_WINDOW,

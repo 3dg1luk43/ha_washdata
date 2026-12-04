@@ -60,6 +60,7 @@
       "timer_pause_action_title": "Döngüyü Devam Ettir",
       "timer_pause_body_suffix": "Döngü duraklatıldı. Devam ettirmek için WashData panelini açın.",
       "unload_dismiss_action_title": "Hatırlatmayı durdur",
+      "unload_done_action_title": "Boşaltıldı",
       "review_action_title": "{program} idi",
       "notify_live_waiting_message": "{device}: Henüz eşleşen profil yok.",
       "vs_typical_longer": "olağandan %{pct} daha uzun",

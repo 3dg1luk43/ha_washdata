@@ -1302,7 +1302,7 @@
       "label": "Časovanje in nadzornik"
     },
     "triggers": {
-      "intro": "Neobvezni dodatki: sprožilec konca, senzor vrat, stikalo za premor in opomnik za raztovarjanje.",
+      "intro": "Neobvezni dodatki: sprožilec konca, senzor vrat, stikalo za premor in potrditev raztovarjanja.",
       "label": "Sprožilci in vrata"
     }
   },
@@ -1506,11 +1506,11 @@
       "label": "Naslov obvestila"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minute po koncu cikla pred opomnikom »raztovorite stroj«. 0 ga izklopi.",
-      "label": "Zamuda opomnika za raztovarjanje"
+      "doc": "Minute od konca cikla do opomnika.",
+      "label": "Zamuda opomnika"
     },
     "notify_unload_repeat": {
-      "doc": "Ponovno pošljite opomnik za raztovarjanje vsakih »Zamuda opomnika za raztovarjanje« minut, dokler raztovarjanje ni potrjeno ali ne tapnete »Nehaj opominjati« (mobilna aplikacija). Potrebuje Entiteto senzorja vrat, Entiteto potrditve raztovarjanja ali »Ročna potrditev raztovarjanja«.",
+      "doc": "Ponovno pošljite opomnik vsakih »Zamuda opomnika« minut, dokler raztovarjanje ni potrjeno ali ne tapnete »Nehaj opominjati« (mobilna aplikacija).",
       "label": "Ponavljaj do raztovarjanja"
     },
     "off_delay": {
@@ -1658,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entiteta potrditve raztovarjanja",
-      "doc": "Neobvezno. Katera koli entiteta, ki potrdi, da je vsebina vzeta ven, za stroje brez senzorja vrat (gumb, input_button, senzor gibanja, scena). Šteje vsaka sprememba stanja razen izklopa in nedosegljivosti. Vklopi tudi opomnik za raztovarjanje."
-    },
-    "unload_track_without_door": {
-      "label": "Ročna potrditev raztovarjanja",
-      "doc": "Zaženite opomnik za raztovarjanje brez senzorja vrat ali entitete potrditve. Raztovarjanje potrdite iz lastne avtomatizacije z gumbom »Označi kot raztovorjeno« ali storitvijo ha_washdata.mark_unloaded. Prezre se, ko je nastavljena Entiteta senzorja vrat."
+      "doc": "Neobvezno. Katera koli entiteta, ki potrdi, da je vsebina vzeta ven, za stroje brez senzorja vrat (gumb, input_button, senzor gibanja, scena). Šteje vsaka sprememba stanja razen izklopa in nedosegljivosti."
     },
     "notify_icon_color": {
       "label": "Barva obvestila",
@@ -1670,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Prikažite ime svojega računa kot avtorja ciklov, ki jih delite. Izklopljeno: deljeno brez imena."
+    },
+    "notify_unload_enabled": {
+      "label": "Opomnik za raztovarjanje",
+      "doc": "Po končanem ciklu vas opomni, da vzamete vsebino ven. Deluje samostojno: v obvestilu tapnite »Raztovorjeno« (mobilna aplikacija) ali pritisnite gumb »Označi kot raztovorjeno«. Potrdi lahko tudi Entiteta senzorja vrat ali Entiteta potrditve raztovarjanja (Sprožilci in vrata)."
+    },
+    "notify_unload_message": {
+      "label": "Sporočilo opomnika",
+      "doc": "Besedilo opomnika. Spremenljivke: {device}, {duration} (minute od konca), {duration_hm} (1 h 05 min), {delay} (»Zamuda opomnika«). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo."
     }
   },
   "setting_group": {
@@ -1750,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Podlaga profila"
+    },
+    "unload_confirmation": {
+      "label": "Potrditev raztovarjanja"
+    },
+    "pump": {
+      "label": "Črpalka"
     }
   },
   "status": {

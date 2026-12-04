@@ -1283,7 +1283,7 @@
       "label": "Laika grafiks un sargsuns"
     },
     "triggers": {
-      "intro": "Neobligāti papildinājumi: beigu aktivators, durvju sensors, pauzes slēdzis un izkraušanas atgādinājums.",
+      "intro": "Neobligāti papildinājumi: beigu aktivators, durvju sensors, pauzes slēdzis un izkraušanas apstiprinājums.",
       "label": "Aktivatori un durvis"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Paziņojuma virsraksts"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minūtes pēc cikla beigām līdz atgādinājumam \"izkraut mašīnu\". 0 to atspējo.",
-      "label": "Izkraušanas atgādinājuma aizkave"
+      "doc": "Minūtes pēc cikla beigām līdz atgādinājumam.",
+      "label": "Atgādinājuma aizkave"
     },
     "notify_unload_repeat": {
-      "doc": "Atkārtoti sūtīt izkraušanas atgādinājumu ik pēc „Izkraušanas atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē). Nepieciešama Durvju sensora entītija, Izkraušanas apstiprinājuma entītija vai „Apstiprināt izkraušanu manuāli“.",
+      "doc": "Atkārtoti sūtīt atgādinājumu ik pēc „Atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē).",
       "label": "Atkārtot, līdz izkrauts"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Izkraušanas apstiprinājuma entītija",
-      "doc": "Neobligāti. Jebkura entītija, kas apstiprina, ka saturs ir izņemts, iekārtām bez durvju sensora (poga, input_button, kustību sensors, aina). Skaitās katra stāvokļa maiņa, izņemot izslēgšanu vai nepieejamību. Ieslēdz arī izkraušanas atgādinājumu."
-    },
-    "unload_track_without_door": {
-      "label": "Apstiprināt izkraušanu manuāli",
-      "doc": "Izmantot izkraušanas atgādinājumu bez durvju sensora vai apstiprinājuma entītijas. Apstipriniet izkraušanu ar savu automatizāciju, izmantojot pogu „Atzīmēt kā izkrautu“ vai pakalpojumu ha_washdata.mark_unloaded. Tiek ignorēts, ja ir iestatīta Durvju sensora entītija."
+      "doc": "Neobligāti. Jebkura entītija, kas apstiprina, ka saturs ir izņemts, iekārtām bez durvju sensora (poga, input_button, kustību sensors, aina). Skaitās katra stāvokļa maiņa, izņemot izslēgšanu vai nepieejamību."
     },
     "notify_icon_color": {
       "label": "Paziņojuma krāsa",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Rādīt jūsu konta vārdu kā kopīgoto ciklu augšupielādētāju. Izslēgts: kopīgo bez vārda."
+    },
+    "notify_unload_enabled": {
+      "label": "Izkraušanas atgādinājums",
+      "doc": "Pēc pabeigta cikla atgādina izņemt saturu. Darbojas patstāvīgi: pieskarieties „Izkrauts“ paziņojumā (mobilajā lietotnē) vai nospiediet pogu „Atzīmēt kā izkrautu“. Izkraušanu apstiprina arī Durvju sensora entītija vai Izkraušanas apstiprinājuma entītija (Aktivatori un durvis)."
+    },
+    "notify_unload_message": {
+      "label": "Atgādinājuma ziņojums",
+      "doc": "Atgādinājuma teksts. Mainīgie: {device}, {duration} (minūtes kopš beigām), {duration_hm} (1 h 05 min), {delay} (Atgādinājuma aizkave). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profila pamatdati"
+    },
+    "unload_confirmation": {
+      "label": "Izkraušanas apstiprinājums"
+    },
+    "pump": {
+      "label": "Sūknis"
     }
   },
   "status": {

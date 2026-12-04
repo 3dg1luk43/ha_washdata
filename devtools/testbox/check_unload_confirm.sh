@@ -8,10 +8,12 @@
 # not), and the confirmation entity is subscribed through
 # `async_track_state_change_event` against the real state machine.
 #
-# One cycle, two devices, both fed by the same power sensor so both reach the
-# Clean state together: one clears through a Zigbee-style button entity, the
-# other through the service. The button entity is checked on the second device
-# after the service has already cleared it - unavailable is the assertion there.
+# One cycle, three devices, all fed by the same power sensor so all reach the
+# Clean state together: one clears through a Zigbee-style button entity, one
+# through the service, and one (item 752: the reminder's switch alone, no door,
+# no entity) through the "Unloaded" action on its reminder, fired as the
+# companion app fires it. The button entity is checked on the second device after
+# the service has already cleared it - unavailable is the assertion there.
 #
 #   ./check_unload_confirm.sh          rebuild the box first (default)
 #   ./check_unload_confirm.sh --reuse  reuse a running box
@@ -61,16 +63,29 @@ common_options() {
     notify_unload_delay_minutes=0 > /dev/null
 }
 
-echo "== two devices on one power sensor"
+echo "== three devices on one power sensor"
 ENTRY_A=$($HACTL setup-device --name "Unload Entity" --type washing_machine | tail -1)
 ENTRY_B=$($HACTL setup-device --name "Unload Service" --type washing_machine | tail -1)
+ENTRY_C=$($HACTL setup-device --name "Unload Notify" --type washing_machine | tail -1)
 echo "entity route: $ENTRY_A"
 echo "service route: $ENTRY_B"
+echo "notification route: $ENTRY_C"
 
 common_options "$ENTRY_A"
 $HACTL set-options "$ENTRY_A" unload_confirm_entity="$BUTTON" > /dev/null
 common_options "$ENTRY_B"
-$HACTL set-options "$ENTRY_B" unload_track_without_door=true > /dev/null
+# The reminder's switch with no reminder delay: tracked, nothing sent (item 752
+# folded "Confirm Unload Manually" into it).
+$HACTL set-options "$ENTRY_B" notify_unload_enabled=true > /dev/null
+common_options "$ENTRY_C"
+# Standalone reminder after 1 min, to the recording mobile target only.
+$HACTL set-options "$ENTRY_C" \
+  notify_unload_enabled=true \
+  notify_unload_delay_minutes=1 \
+  notify_start_services='[]' \
+  notify_live_services='[]' \
+  notify_finish_services='["notify.mobile_app_testbox"]' > /dev/null
+DONE_PREFIX="UNLOAD_DONE_WD_$(echo "${ENTRY_C:0:8}" | tr '[:lower:]' '[:upper:]')_"
 
 DEVICE_B=$($HACTL device-id --entry "$ENTRY_B")
 echo "device id (service route): $DEVICE_B"
@@ -100,12 +115,13 @@ for w in 250 300 320 310 300 280; do $HACTL set "$SENSOR" "$w"; sleep 3; done
 $HACTL set "$SENSOR" 0
 
 echo
-echo "== wait for both to finish"
+echo "== wait for all three to finish"
 for _ in $(seq 1 24); do
   SA=$($HACTL state sensor.unload_entity_state | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])')
   SB=$($HACTL state sensor.unload_service_state | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])')
-  echo "  $SA / $SB"
-  [ "$SA" = "clean" ] && [ "$SB" = "clean" ] && break
+  SC=$($HACTL state sensor.unload_notify_state | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+  echo "  $SA / $SB / $SC"
+  [ "$SA" = "clean" ] && [ "$SB" = "clean" ] && [ "$SC" = "clean" ] && break
   sleep 5
 done
 
@@ -124,7 +140,8 @@ check() {  # check <label> <entity> <expected>
 echo
 echo "== both entered the Clean state with no door sensor"
 check "confirmation entity enables Clean" sensor.unload_entity_state clean
-check "manual flag enables Clean" sensor.unload_service_state clean
+check "the reminder's switch enables Clean" sensor.unload_service_state clean
+check "the switch alone enables Clean" sensor.unload_notify_state clean
 check "Mark Unloaded is available while waiting" \
   button.unload_service_mark_unloaded unknown
 
@@ -139,6 +156,43 @@ check "a button press cleared Clean" sensor.unload_entity_state finished
 check "the service cleared Clean" sensor.unload_service_state finished
 check "Mark Unloaded goes unavailable once nothing is waiting" \
   button.unload_service_mark_unloaded unavailable
+
+# ── item 752: the reminder's own "Unloaded" action ───────────────────────────
+# Needs the real notify schema (an `actions` payload) and the real bus: the tap
+# arrives as `mobile_app_notification_action`, exactly as the companion app
+# sends it.
+echo
+echo "== the standalone reminder carries \"Unloaded\", and a tap confirms the unload"
+fire() {  # fire <action id>
+  $HACTL ws fire_event event_type=mobile_app_notification_action \
+    event_data="{\"action\": \"$1\"}" > /dev/null
+}
+DONE_ID=""
+for _ in $(seq 1 30); do
+  DONE_ID=$($HACTL notifications --json | $PY -c '
+import json, sys
+prefix = sys.argv[1]
+ids = [a.get("action", "") for r in json.load(sys.stdin)
+       for a in ((r.get("data") or {}).get("actions") or []) if isinstance(a, dict)]
+print(next((i for i in reversed(ids) if i.startswith(prefix)), ""))' "$DONE_PREFIX")
+  [ -n "$DONE_ID" ] && break
+  sleep 5
+done
+if [ -z "$DONE_ID" ]; then
+  echo "  FAIL  no reminder with an Unloaded action ($DONE_PREFIX...) was recorded"
+  FAIL=1
+else
+  echo "  PASS  reminder recorded with $DONE_ID"
+  STALE="${DONE_PREFIX}$(( ${DONE_ID#"$DONE_PREFIX"} - 3600 ))"
+  fire "$STALE"
+  sleep 3
+  check "a tap on an earlier reminder does nothing" sensor.unload_notify_state clean
+  fire "$DONE_ID"
+  sleep 3
+  check "the Unloaded tap cleared Clean" sensor.unload_notify_state finished
+  check "Mark Unloaded goes unavailable after the tap" \
+    button.unload_notify_mark_unloaded unavailable
+fi
 
 # ── register item 367: the FIRST EVER press of a fresh button ────────────────
 # A fresh event/button/input_button entity sits at `unknown` until it is pressed,

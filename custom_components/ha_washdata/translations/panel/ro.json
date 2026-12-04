@@ -1199,7 +1199,7 @@
       "label": "Temporizare și Watchdog"
     },
     "triggers": {
-      "intro": "Extra opționale: declanșator de final, senzor de ușă, comutator de pauză și memento de descărcare.",
+      "intro": "Extra opționale: declanșator de final, senzor de ușă, comutator de pauză și confirmare de descărcare.",
       "label": "Declanșatoare și Uși"
     }
   },
@@ -1403,11 +1403,11 @@
       "label": "Titlu Notificare"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minute după finalul unui ciclu până la mementoul „descărcați mașina”. 0 îl dezactivează.",
-      "label": "Întârziere Reamintire Descărcare"
+      "doc": "Minute după finalul unui ciclu până la memento.",
+      "label": "Întârziere Reamintire"
     },
     "notify_unload_repeat": {
-      "doc": "Retrimiteți mementoul de descărcare la fiecare „Întârziere Reamintire Descărcare” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă). Necesită o Entitate Senzor Ușă, o Entitate Confirmare Descărcare sau „Confirmă Descărcarea Manual”.",
+      "doc": "Retrimiteți mementoul la fiecare „Întârziere Reamintire” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă).",
       "label": "Repetă Până la Confirmarea Descărcării"
     },
     "off_delay": {
@@ -1555,11 +1555,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entitate Confirmare Descărcare",
-      "doc": "Opțional. Orice entitate care confirmă că încărcătura a fost scoasă, pentru mașinile fără senzor de ușă (un buton, input_button, senzor de mișcare, scenă). Contează orice schimbare de stare, cu excepția opririi sau a trecerii în indisponibil. Activează și mementoul de descărcare."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmă Descărcarea Manual",
-      "doc": "Folosiți mementoul de descărcare fără senzor de ușă sau entitate de confirmare. Confirmați descărcarea din propria automatizare cu butonul „Marcați ca descărcat” sau cu serviciul ha_washdata.mark_unloaded. Ignorat când este setată o Entitate Senzor Ușă."
+      "doc": "Opțional. Orice entitate care confirmă că încărcătura a fost scoasă, pentru mașinile fără senzor de ușă (un buton, input_button, senzor de mișcare, scenă). Contează orice schimbare de stare, cu excepția opririi sau a trecerii în indisponibil."
     },
     "notify_icon_color": {
       "label": "Culoare Notificare",
@@ -1567,6 +1563,14 @@
     },
     "share_name": {
       "doc": "Afișați numele contului dvs. ca autor al ciclurilor pe care le partajați. Oprit: partajate fără nume."
+    },
+    "notify_unload_enabled": {
+      "label": "Reamintire Descărcare",
+      "doc": "După un ciclu încheiat, vă reamintește să scoateți încărcătura. Funcționează singur: atingeți „Descărcat” în notificare (aplicația mobilă) sau apăsați butonul Marcați ca descărcat. Descărcarea poate fi confirmată și de o Entitate Senzor Ușă sau de o Entitate Confirmare Descărcare (Declanșatoare și Uși)."
+    },
+    "notify_unload_message": {
+      "label": "Mesaj Reamintire",
+      "doc": "Corpul mementoului. Variabile: {device}, {duration} (minute de la final), {duration_hm} (1 h 05 min), {delay} (valoarea Întârziere Reamintire). Cu orice altă variabilă se folosește textul implicit."
     }
   },
   "setting_group": {
@@ -1647,6 +1651,12 @@
     },
     "profile_evidence": {
       "label": "Baza Profilurilor"
+    },
+    "unload_confirmation": {
+      "label": "Confirmare Descărcare"
+    },
+    "pump": {
+      "label": "Pompă"
     }
   },
   "status": {

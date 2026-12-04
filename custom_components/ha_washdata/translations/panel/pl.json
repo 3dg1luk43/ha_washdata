@@ -1302,7 +1302,7 @@
       "label": "Czas i Watchdog"
     },
     "triggers": {
-      "intro": "Opcjonalne dodatki: wyzwalacz zakończenia, czujnik drzwi, przełącznik pauzy i przypomnienie o rozładunku.",
+      "intro": "Opcjonalne dodatki: wyzwalacz zakończenia, czujnik drzwi, przełącznik pauzy i potwierdzenie rozładunku.",
       "label": "Wyzwalacze i Drzwi"
     }
   },
@@ -1502,11 +1502,11 @@
       "label": "Tytuł Powiadomienia"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuty po zakończeniu cyklu przed przypomnieniem „rozładuj maszynę”. 0 je wyłącza.",
-      "label": "Opóźnienie Przypomnienia o Rozładunku"
+      "doc": "Minuty od zakończenia cyklu do przypomnienia.",
+      "label": "Opóźnienie Przypomnienia"
     },
     "notify_unload_repeat": {
-      "doc": "Ponawiaj przypomnienie o rozładunku co „Opóźnienie Przypomnienia o Rozładunku” minut, aż rozładunek zostanie potwierdzony lub dotkniesz „Przestań przypominać” (aplikacja mobilna). Wymaga Encji Czujnika Drzwi, Encji Potwierdzenia Rozładunku lub „Ręczne potwierdzanie rozładunku”.",
+      "doc": "Ponawiaj przypomnienie co „Opóźnienie Przypomnienia” minut, aż rozładunek zostanie potwierdzony lub dotkniesz „Przestań przypominać” (aplikacja mobilna).",
       "label": "Powtarzaj do rozładowania"
     },
     "off_delay": {
@@ -1658,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Encja Potwierdzenia Rozładunku",
-      "doc": "Opcjonalnie. Dowolna encja, która potwierdza wyjęcie wsadu, dla maszyn bez czujnika drzwi (przycisk, input_button, czujnik ruchu, scena). Liczy się każda zmiana stanu poza wyłączeniem i niedostępnością. Włącza też przypomnienie o rozładunku."
-    },
-    "unload_track_without_door": {
-      "label": "Ręczne potwierdzanie rozładunku",
-      "doc": "Uruchamiaj przypomnienie o rozładunku bez czujnika drzwi i encji potwierdzenia. Potwierdź rozładunek z własnej automatyzacji przyciskiem „Oznacz jako rozładowane” lub usługą ha_washdata.mark_unloaded. Ignorowane, gdy ustawiono Encję Czujnika Drzwi."
+      "doc": "Opcjonalnie. Dowolna encja, która potwierdza wyjęcie wsadu, dla maszyn bez czujnika drzwi (przycisk, input_button, czujnik ruchu, scena). Liczy się każda zmiana stanu poza wyłączeniem i niedostępnością."
     },
     "notify_icon_color": {
       "label": "Kolor Powiadomienia",
@@ -1670,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Pokazuj nazwę swojego konta jako autora udostępnianych cykli. Wyłączone: udostępniane bez nazwy."
+    },
+    "notify_unload_enabled": {
+      "label": "Przypomnienie o Rozładunku",
+      "doc": "Po zakończonym cyklu przypomina o wyjęciu wsadu. Działa samodzielnie: dotknij „Rozładowane” w powiadomieniu (aplikacja mobilna) lub naciśnij przycisk „Oznacz jako rozładowane”. Encja Czujnika Drzwi lub Encja Potwierdzenia Rozładunku (Wyzwalacze i Drzwi) też to potwierdza."
+    },
+    "notify_unload_message": {
+      "label": "Wiadomość Przypomnienia",
+      "doc": "Treść przypomnienia. Zmienne: {device}, {duration} (minuty od zakończenia), {duration_hm} (1 h 05 min), {delay} („Opóźnienie Przypomnienia”). Przy każdej innej zmiennej używany jest tekst domyślny."
     }
   },
   "setting_group": {
@@ -1750,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Podstawa profilu"
+    },
+    "unload_confirmation": {
+      "label": "Potwierdzenie Rozładunku"
+    },
+    "pump": {
+      "label": "Pompa"
     }
   },
   "status": {

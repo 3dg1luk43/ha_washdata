@@ -24,7 +24,8 @@ button instead, so the reminder nagged with no way to answer it.
 Two additions, both opt-in and both clearing the same state through one owner
 (``mark_unloaded``): an ``unload_confirm_entity`` of any domain, and a plain
 ``unload_track_without_door`` flag for a setup that confirms from its own
-automation via the Mark Unloaded button or the ``mark_unloaded`` service.
+automation via the Mark Unloaded button or the ``mark_unloaded`` service. Since
+item 752 the flag is the unload reminder's on switch, ``notify_unload_enabled``.
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.ha_washdata.const import (
     CONF_DOOR_SENSOR_ENTITY,
     CONF_UNLOAD_CONFIRM_ENTITY,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     STATE_CLEAN,
     STATE_FINISHED,
 )
@@ -130,9 +131,9 @@ async def test_confirmation_entity_enables_the_clean_state(
 
 
 @pytest.mark.asyncio
-async def test_manual_flag_enables_the_clean_state(hass: HomeAssistant) -> None:
-    """The automation-only route (option 2): no entity, just the flag."""
-    mgr = _make_manager(hass, {CONF_UNLOAD_TRACK_WITHOUT_DOOR: True})
+async def test_the_reminder_switch_enables_the_clean_state(hass: HomeAssistant) -> None:
+    """No entity, just the reminder's switch (item 752; the old manual flag)."""
+    mgr = _make_manager(hass, {CONF_NOTIFY_UNLOAD_ENABLED: True})
 
     await mgr._async_process_cycle_end(_cycle_data())
     await hass.async_block_till_done()
@@ -153,7 +154,7 @@ async def test_door_sensor_still_decides_when_one_is_configured(
         hass,
         {
             CONF_DOOR_SENSOR_ENTITY: "binary_sensor.door",
-            CONF_UNLOAD_TRACK_WITHOUT_DOOR: True,
+            CONF_NOTIFY_UNLOAD_ENABLED: True,
         },
     )
     hass.states.async_set("binary_sensor.door", "on")
@@ -182,7 +183,7 @@ def _put_in_clean_state(mgr: WashDataManager) -> None:
 async def test_mark_unloaded_clears_state_and_dismisses_the_reminder(
     hass: HomeAssistant,
 ) -> None:
-    mgr = _make_manager(hass, {CONF_UNLOAD_TRACK_WITHOUT_DOOR: True})
+    mgr = _make_manager(hass, {CONF_NOTIFY_UNLOAD_ENABLED: True})
     _put_in_clean_state(mgr)
 
     assert mgr.mark_unloaded("test") is True
@@ -196,7 +197,7 @@ async def test_mark_unloaded_clears_state_and_dismisses_the_reminder(
 @pytest.mark.asyncio
 async def test_mark_unloaded_is_idempotent(hass: HomeAssistant) -> None:
     """An automation on a physical button fires on every press, not only useful ones."""
-    mgr = _make_manager(hass, {CONF_UNLOAD_TRACK_WITHOUT_DOOR: True})
+    mgr = _make_manager(hass, {CONF_NOTIFY_UNLOAD_ENABLED: True})
     _put_in_clean_state(mgr)
 
     assert mgr.mark_unloaded("test") is True
@@ -361,7 +362,7 @@ async def test_mark_unloaded_button_tracks_the_clean_state(
     """The entity an automation presses: available only while a load is waiting."""
     from custom_components.ha_washdata.button import WashDataMarkUnloadedButton
 
-    mgr = _make_manager(hass, {CONF_UNLOAD_TRACK_WITHOUT_DOOR: True})
+    mgr = _make_manager(hass, {CONF_NOTIFY_UNLOAD_ENABLED: True})
     button = WashDataMarkUnloadedButton(mgr, mgr.config_entry)
 
     assert button.available is False

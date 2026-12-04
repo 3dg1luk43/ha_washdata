@@ -50,7 +50,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.ha_washdata.const import (
     CONF_NOTIFY_FIRE_EVENTS,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     DOMAIN,
     EVENT_CYCLE_ENDED,
     EVENT_CYCLE_STARTED,
@@ -439,7 +439,7 @@ async def test_unload_pending_fires_once_on_entering_clean(
     hass: HomeAssistant, setup_washdata_entry, freezer
 ) -> None:
     entry = await setup_washdata_entry(
-        power_sensor=POWER, options={**FAST, CONF_UNLOAD_TRACK_WITHOUT_DOOR: True}
+        power_sensor=POWER, options={**FAST, CONF_NOTIFY_UNLOAD_ENABLED: True}
     )
     calls = await _automations(hass, _device_id(hass, entry), "unload_pending")
     manager = hass.data[DOMAIN][entry.entry_id]

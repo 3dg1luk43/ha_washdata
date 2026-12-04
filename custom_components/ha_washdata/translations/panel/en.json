@@ -1294,7 +1294,7 @@
       "label": "Timing & Watchdog"
     },
     "triggers": {
-      "intro": "Optional extras: end trigger, door sensor, pause switch and unload reminder.",
+      "intro": "Optional extras: end trigger, door sensor, pause switch and unload confirmation.",
       "label": "Triggers & Doors"
     }
   },
@@ -1542,11 +1542,19 @@
       "label": "Notification Title"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutes after a cycle ends before the \"unload the machine\" reminder. 0 disables it.",
-      "label": "Unload Nag Delay"
+      "doc": "Minutes after a cycle ends before the reminder.",
+      "label": "Reminder Delay"
+    },
+    "notify_unload_enabled": {
+      "doc": "After a finished cycle, remind you to take the load out. Works on its own: tap \"Unloaded\" on the notification (mobile app) or press the Mark Unloaded button. A Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors) confirms it too.",
+      "label": "Unload Reminder"
+    },
+    "notify_unload_message": {
+      "doc": "Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.",
+      "label": "Reminder Message"
     },
     "notify_unload_repeat": {
-      "doc": "Resend the unload reminder every \"Unload Nag Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app). Needs a Door Sensor Entity, an Unload Confirmation Entity, or \"Confirm Unload Manually\".",
+      "doc": "Resend the reminder every \"Reminder Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app).",
       "label": "Repeat Until Unloaded"
     },
     "off_delay": {
@@ -1649,12 +1657,8 @@
       "label": "Switch Entity"
     },
     "unload_confirm_entity": {
-      "doc": "Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable. Also enables the unload reminder.",
+      "doc": "Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable.",
       "label": "Unload Confirmation Entity"
-    },
-    "unload_track_without_door": {
-      "doc": "Run the unload reminder without a door sensor or confirmation entity. Confirm the unload from your own automation with the \"Mark Unloaded\" button or the ha_washdata.mark_unloaded service. Ignored when a Door Sensor Entity is set.",
-      "label": "Confirm Unload Manually"
     },
     "watchdog_interval": {
       "doc": "How often the background check looks for stalled sensors and timeouts. Default 30 s.",
@@ -1722,6 +1726,9 @@
     "profile_evidence": {
       "label": "Profile Evidence"
     },
+    "pump": {
+      "label": "Pump"
+    },
     "quiet_hours_milestones": {
       "label": "Quiet Hours & Milestones"
     },
@@ -1736,6 +1743,9 @@
     },
     "timing": {
       "label": "Timing"
+    },
+    "unload_confirmation": {
+      "label": "Unload Confirmation"
     },
     "unload_reminder": {
       "label": "Unload Reminder"

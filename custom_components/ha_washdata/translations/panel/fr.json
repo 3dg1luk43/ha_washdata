@@ -1218,7 +1218,7 @@
       "label": "Chronométrage et surveillance"
     },
     "triggers": {
-      "intro": "Options facultatives : déclencheur de fin, capteur de porte, interrupteur de pause et rappel de déchargement.",
+      "intro": "Options facultatives : déclencheur de fin, capteur de porte, interrupteur de pause et confirmation de déchargement.",
       "label": "Déclencheurs et portes"
     }
   },
@@ -1422,11 +1422,11 @@
       "label": "Titre de notification"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutes après la fin d'un cycle avant le rappel « décharger la machine ». 0 le désactive.",
-      "label": "Délai de rappel de déchargement"
+      "doc": "Minutes après la fin d'un cycle avant le rappel.",
+      "label": "Délai du rappel"
     },
     "notify_unload_repeat": {
-      "doc": "Renvoyer le rappel de déchargement toutes les « Délai de rappel de déchargement » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile). Nécessite une Entité capteur de porte, une Entité de confirmation de déchargement ou « Confirmer le déchargement manuellement ».",
+      "doc": "Renvoyer le rappel toutes les « Délai du rappel » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile).",
       "label": "Répéter jusqu'au déchargement"
     },
     "off_delay": {
@@ -1574,11 +1574,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entité de confirmation de déchargement",
-      "doc": "Facultatif. Toute entité qui confirme que la charge a été sortie, pour les machines sans capteur de porte (un bouton, input_button, détecteur de mouvement, scène). Chaque changement d'état compte, sauf le passage à éteint ou indisponible. Active aussi le rappel de déchargement."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmer le déchargement manuellement",
-      "doc": "Utiliser le rappel de déchargement sans capteur de porte ni entité de confirmation. Confirmez le déchargement depuis votre propre automatisation avec le bouton « Marquer comme déchargé » ou le service ha_washdata.mark_unloaded. Ignoré si une Entité capteur de porte est définie."
+      "doc": "Facultatif. Toute entité qui confirme que la charge a été sortie, pour les machines sans capteur de porte (un bouton, input_button, détecteur de mouvement, scène). Chaque changement d'état compte, sauf le passage à éteint ou indisponible."
     },
     "notify_icon_color": {
       "label": "Couleur de notification",
@@ -1586,6 +1582,14 @@
     },
     "share_name": {
       "doc": "Afficher le nom de votre compte comme auteur des cycles que vous partagez. Désactivé : partagés sans nom."
+    },
+    "notify_unload_enabled": {
+      "label": "Rappel de déchargement",
+      "doc": "Après un cycle terminé, vous rappelle de sortir la charge. Fonctionne seul : appuyez sur « Déchargé » dans la notification (application mobile) ou sur le bouton Marquer comme déchargé. Une Entité capteur de porte ou une Entité de confirmation de déchargement (Déclencheurs et portes) le confirme aussi."
+    },
+    "notify_unload_message": {
+      "label": "Message de rappel",
+      "doc": "Corps du rappel. Variables : {device}, {duration} (minutes depuis la fin), {duration_hm} (1 h 05 min), {delay} (le Délai du rappel). Avec toute autre variable, le texte par défaut est utilisé."
     }
   },
   "setting_group": {
@@ -1666,6 +1670,12 @@
     },
     "profile_evidence": {
       "label": "Base des profils"
+    },
+    "unload_confirmation": {
+      "label": "Confirmation de déchargement"
+    },
+    "pump": {
+      "label": "Pompe"
     }
   },
   "status": {

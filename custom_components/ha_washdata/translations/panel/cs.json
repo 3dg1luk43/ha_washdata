@@ -1302,7 +1302,7 @@
       "label": "Časování a hlídač"
     },
     "triggers": {
-      "intro": "Volitelné doplňky: spouštěč konce, senzor dveří, přepínač pauzy a připomínka vyložení.",
+      "intro": "Volitelné doplňky: spouštěč konce, senzor dveří, přepínač pauzy a potvrzení vyložení.",
       "label": "Spouštěče a dveře"
     }
   },
@@ -1502,11 +1502,11 @@
       "label": "Nadpis oznámení"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuty po skončení cyklu před připomínkou „vyložte stroj“. 0 ji vypne.",
-      "label": "Zpoždění připomínky vyložení"
+      "doc": "Minuty od konce cyklu do připomínky.",
+      "label": "Zpoždění připomínky"
     },
     "notify_unload_repeat": {
-      "doc": "Opakovat připomínku vyložení každých „Zpoždění připomínky vyložení“ minut, dokud není vyložení potvrzeno nebo neklepnete na „Přestat připomínat“ (mobilní aplikace). Vyžaduje Entitu senzoru dveří, Entitu potvrzení vyložení nebo „Ruční potvrzení vyložení“.",
+      "doc": "Opakovat připomínku každých „Zpoždění připomínky“ minut, dokud není vyložení potvrzeno nebo neklepnete na „Přestat připomínat“ (mobilní aplikace).",
       "label": "Opakovat do vyložení"
     },
     "off_delay": {
@@ -1658,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entita potvrzení vyložení",
-      "doc": "Volitelné. Jakákoli entita, která potvrdí vyjmutí náplně, pro stroje bez senzoru dveří (tlačítko, input_button, senzor pohybu, scéna). Počítá se každá změna stavu kromě vypnutí a nedostupnosti. Zapne také připomínku vyložení."
-    },
-    "unload_track_without_door": {
-      "label": "Ruční potvrzení vyložení",
-      "doc": "Spouštět připomínku vyložení bez senzoru dveří nebo entity potvrzení. Vyložení potvrďte z vlastní automatizace tlačítkem „Označit jako vyložené“ nebo službou ha_washdata.mark_unloaded. Ignoruje se, když je nastavena Entita senzoru dveří."
+      "doc": "Volitelné. Jakákoli entita, která potvrdí vyjmutí náplně, pro stroje bez senzoru dveří (tlačítko, input_button, senzor pohybu, scéna). Počítá se každá změna stavu kromě vypnutí a nedostupnosti."
     },
     "notify_icon_color": {
       "label": "Barva oznámení",
@@ -1670,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Zobrazit název vašeho účtu jako autora sdílených cyklů. Vypnuto: sdílí se bez jména."
+    },
+    "notify_unload_enabled": {
+      "label": "Připomínka vyložení",
+      "doc": "Po dokončeném cyklu vám připomene vyjmout náplň. Funguje samostatně: klepněte na „Vyloženo“ v oznámení (mobilní aplikace) nebo stiskněte tlačítko „Označit jako vyložené“. Potvrdit to může také Entita senzoru dveří nebo Entita potvrzení vyložení (Spouštěče a dveře)."
+    },
+    "notify_unload_message": {
+      "label": "Zpráva připomínky",
+      "doc": "Text připomínky. Proměnné: {device}, {duration} (minuty od konce), {duration_hm} (1 h 05 min), {delay} („Zpoždění připomínky“). U jakékoli jiné proměnné se použije výchozí text."
     }
   },
   "setting_group": {
@@ -1750,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Podklady profilu"
+    },
+    "unload_confirmation": {
+      "label": "Potvrzení vyložení"
+    },
+    "pump": {
+      "label": "Čerpadlo"
     }
   },
   "status": {

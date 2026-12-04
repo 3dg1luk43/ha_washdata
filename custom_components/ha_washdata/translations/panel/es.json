@@ -1218,7 +1218,7 @@
       "label": "Temporización y vigilancia"
     },
     "triggers": {
-      "intro": "Extras opcionales: disparador de fin, sensor de puerta, interruptor de pausa y recordatorio de descarga.",
+      "intro": "Extras opcionales: disparador de fin, sensor de puerta, interruptor de pausa y confirmación de descarga.",
       "label": "Disparadores y puertas"
     }
   },
@@ -1422,11 +1422,11 @@
       "label": "Título de notificación"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutos tras el final de un ciclo antes del recordatorio \"descargar la máquina\". 0 lo desactiva.",
-      "label": "Retardo del recordatorio de descarga"
+      "doc": "Minutos tras el final de un ciclo antes del recordatorio.",
+      "label": "Retardo del recordatorio"
     },
     "notify_unload_repeat": {
-      "doc": "Reenviar el recordatorio de descarga cada \"Retardo del recordatorio de descarga\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil). Requiere una Entidad de sensor de puerta, una Entidad de confirmación de descarga o \"Confirmar la descarga manualmente\".",
+      "doc": "Reenviar el recordatorio cada \"Retardo del recordatorio\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil).",
       "label": "Repetir hasta confirmar la descarga"
     },
     "off_delay": {
@@ -1574,11 +1574,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entidad de confirmación de descarga",
-      "doc": "Opcional. Cualquier entidad que confirme que se ha sacado la carga, para máquinas sin sensor de puerta (un botón, input_button, sensor de movimiento, escena). Cuenta cualquier cambio de estado excepto apagarse o quedar no disponible. También activa el recordatorio de descarga."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmar la descarga manualmente",
-      "doc": "Usar el recordatorio de descarga sin sensor de puerta ni entidad de confirmación. Confirme la descarga desde su propia automatización con el botón \"Marcar como descargado\" o el servicio ha_washdata.mark_unloaded. Se ignora si hay una Entidad de sensor de puerta configurada."
+      "doc": "Opcional. Cualquier entidad que confirme que se ha sacado la carga, para máquinas sin sensor de puerta (un botón, input_button, sensor de movimiento, escena). Cuenta cualquier cambio de estado excepto apagarse o quedar no disponible."
     },
     "notify_icon_color": {
       "label": "Color de notificación",
@@ -1586,6 +1582,14 @@
     },
     "share_name": {
       "doc": "Mostrar el nombre de su cuenta como autor de los ciclos que comparte. Desactivado: se comparten sin nombre."
+    },
+    "notify_unload_enabled": {
+      "label": "Recordatorio de descarga",
+      "doc": "Tras un ciclo terminado, le recuerda sacar la carga. Funciona por sí solo: pulse \"Descargado\" en la notificación (aplicación móvil) o el botón Marcar como descargado. Una Entidad de sensor de puerta o una Entidad de confirmación de descarga (Disparadores y puertas) también lo confirma."
+    },
+    "notify_unload_message": {
+      "label": "Mensaje del recordatorio",
+      "doc": "Cuerpo del recordatorio. Variables: {device}, {duration} (minutos desde el final), {duration_hm} (1 h 05 min), {delay} (el Retardo del recordatorio). Cualquier otra variable hace que se use el texto predeterminado."
     }
   },
   "setting_group": {
@@ -1666,6 +1670,12 @@
     },
     "profile_evidence": {
       "label": "Base de los perfiles"
+    },
+    "unload_confirmation": {
+      "label": "Confirmación de descarga"
+    },
+    "pump": {
+      "label": "Bomba"
     }
   },
   "status": {

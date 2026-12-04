@@ -1283,7 +1283,7 @@
       "label": "Timing og vokter"
     },
     "triggers": {
-      "intro": "Valgfrie ekstrafunksjoner: slutt-utløser, dørsensor, pausebryter og utlastingspåminnelse.",
+      "intro": "Valgfrie ekstrafunksjoner: slutt-utløser, dørsensor, pausebryter og utlastingsbekreftelse.",
       "label": "Utløsere og dører"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Varselstittel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutter etter at en syklus slutter før påminnelsen \"tøm maskinen\". 0 slår den av.",
-      "label": "Utlastingspåminnelsesforsinkelse"
+      "doc": "Minutter etter at en syklus slutter før påminnelsen.",
+      "label": "Påminnelsesforsinkelse"
     },
     "notify_unload_repeat": {
-      "doc": "Send utlastingspåminnelsen på nytt hvert \"Utlastingspåminnelsesforsinkelse\" minutt til utlastingen er bekreftet eller du trykker \"Stopp påminnelser\" (mobilapp). Krever en Dørsensorenhet, en Utlastingsbekreftelsesenhet eller \"Bekreft utlasting manuelt\".",
+      "doc": "Send påminnelsen på nytt hvert \"Påminnelsesforsinkelse\" minutt til utlastingen er bekreftet eller du trykker \"Stopp påminnelser\" (mobilapp).",
       "label": "Gjenta til utlastet"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Utlastingsbekreftelsesenhet",
-      "doc": "Valgfritt. En hvilken som helst entitet som bekrefter at vasken er tatt ut, for maskiner uten dørsensor (en knapp, input_button, bevegelsessensor, scene). Hver tilstandsendring teller, unntatt å slå seg av eller bli utilgjengelig. Aktiverer også utlastingspåminnelsen."
-    },
-    "unload_track_without_door": {
-      "label": "Bekreft utlasting manuelt",
-      "doc": "Kjør utlastingspåminnelsen uten dørsensor eller bekreftelsesentitet. Bekreft utlastingen fra din egen automasjon med knappen \"Merk som utlastet\" eller tjenesten ha_washdata.mark_unloaded. Ignoreres når en Dørsensorenhet er angitt."
+      "doc": "Valgfritt. En hvilken som helst entitet som bekrefter at vasken er tatt ut, for maskiner uten dørsensor (en knapp, input_button, bevegelsessensor, scene). Hver tilstandsendring teller, unntatt å slå seg av eller bli utilgjengelig."
     },
     "notify_icon_color": {
       "label": "Varselfarge",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Vis kontonavnet ditt som opplaster av sykluser du deler. Av: delt uten navn."
+    },
+    "notify_unload_enabled": {
+      "label": "Utlastingspåminnelse",
+      "doc": "Minner deg på å tømme maskinen etter en ferdig syklus. Virker på egen hånd: trykk \"Tømt\" i varselet (mobilapp) eller trykk på knappen \"Merk som utlastet\". En Dørsensorenhet eller en Utlastingsbekreftelsesenhet (Utløsere og dører) bekrefter det også."
+    },
+    "notify_unload_message": {
+      "label": "Påminnelsesmelding",
+      "doc": "Teksten i påminnelsen. Variabler: {device}, {duration} (minutter siden slutt), {duration_hm} (1 h 05 min), {delay} (Påminnelsesforsinkelse). Med andre variabler brukes standardteksten."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profilgrunnlag"
+    },
+    "unload_confirmation": {
+      "label": "Utlastingsbekreftelse"
+    },
+    "pump": {
+      "label": "Pumpe"
     }
   },
   "status": {

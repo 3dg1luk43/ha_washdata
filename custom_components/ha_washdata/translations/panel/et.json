@@ -1283,7 +1283,7 @@
       "label": "Ajastus ja Valvekoer"
     },
     "triggers": {
-      "intro": "Valikulised lisad: lõpu päästik, ukseandur, pausi lüliti ja mahalaadimise meeldetuletus.",
+      "intro": "Valikulised lisad: lõpu päästik, ukseandur, pausi lüliti ja mahalaadimise kinnitus.",
       "label": "Päästikud ja Uksed"
     }
   },
@@ -1487,11 +1487,11 @@
       "label": "Teavituse Pealkiri"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutid pärast tsükli lõppu enne \"masina mahalaadimise\" meeldetuletust. 0 keelab selle.",
-      "label": "Mahalaadimise Meeldetuletuse Viivitus"
+      "doc": "Minutid pärast tsükli lõppu enne meeldetuletust.",
+      "label": "Meeldetuletuse Viivitus"
     },
     "notify_unload_repeat": {
-      "doc": "Saadab mahalaadimise meeldetuletuse iga „Mahalaadimise Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus). Vajab üht neist: Ukse Anduri Olem, Mahalaadimise Kinnituse Olem või „Kinnita Mahalaadimine Käsitsi“.",
+      "doc": "Saadab meeldetuletuse iga „Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus).",
       "label": "Korda, kuni on maha laaditud"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Mahalaadimise Kinnituse Olem",
-      "doc": "Valikuline. Mis tahes olem, mis kinnitab, et sisu on välja võetud, masinatele ilma ukseandurita (nupp, input_button, liikumisandur, stseen). Kinnituseks loetakse iga olekumuutust, välja arvatud väljalülitumine või kättesaamatuks muutumine. Lülitab sisse ka mahalaadimise meeldetuletuse."
-    },
-    "unload_track_without_door": {
-      "label": "Kinnita Mahalaadimine Käsitsi",
-      "doc": "Kasutage mahalaadimise meeldetuletust ilma ukseanduri või kinnitusolemita. Kinnitage mahalaadimine oma automaatikast nupuga „Märgi mahalaadituks“ või teenusega ha_washdata.mark_unloaded. Eiratakse, kui Ukse Anduri Olem on määratud."
+      "doc": "Valikuline. Mis tahes olem, mis kinnitab, et sisu on välja võetud, masinatele ilma ukseandurita (nupp, input_button, liikumisandur, stseen). Kinnituseks loetakse iga olekumuutust, välja arvatud väljalülitumine või kättesaamatuks muutumine."
     },
     "notify_icon_color": {
       "label": "Teavituse Värv",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Näita oma konto nime jagatud tsüklite üleslaadijana. Väljas: jagatakse ilma nimeta."
+    },
+    "notify_unload_enabled": {
+      "label": "Mahalaadimise Meeldetuletus",
+      "doc": "Tuletab pärast tsükli lõppu meelde sisu välja võtta. Töötab iseseisvalt: puudutage teavitusel „Maha laaditud“ (mobiilirakendus) või vajutage nuppu „Märgi mahalaadituks“. Mahalaadimise kinnitab ka Ukse Anduri Olem või Mahalaadimise Kinnituse Olem (Päästikud ja Uksed)."
+    },
+    "notify_unload_message": {
+      "label": "Meeldetuletuse Sõnum",
+      "doc": "Meeldetuletuse tekst. Muutujad: {device}, {duration} (minutid lõpust), {duration_hm} (1 h 05 min), {delay} (Meeldetuletuse Viivitus). Muu muutuja korral kasutatakse vaiketeksti."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profiili alusandmed"
+    },
+    "unload_confirmation": {
+      "label": "Mahalaadimise Kinnitus"
+    },
+    "pump": {
+      "label": "Pump"
     }
   },
   "status": {

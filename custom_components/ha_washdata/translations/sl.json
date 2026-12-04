@@ -60,6 +60,7 @@
       "timer_pause_action_title": "Nadaljuj cikel",
       "timer_pause_body_suffix": "Cikel je zaustavljen. Odprite ploščo WashData za nadaljevanje.",
       "unload_dismiss_action_title": "Nehaj opominjati",
+      "unload_done_action_title": "Raztovorjeno",
       "review_action_title": "To je bil {program}",
       "notify_live_waiting_message": "{device}: Noben profil se še ne ujema.",
       "vs_typical_longer": "{pct}% dlje kot običajno",

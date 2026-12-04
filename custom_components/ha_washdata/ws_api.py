@@ -4804,12 +4804,18 @@ async def async_apply_imported_entry_options(
     un-redacted identity; identity changes go through the reconfigure flow.
     The caller holds the per-entry write lock; order is always write -> options.
     """
-    from . import _convert_legacy_notify_service  # pylint: disable=import-outside-toplevel
+    from . import (  # pylint: disable=import-outside-toplevel
+        _convert_legacy_notify_service,
+        _fold_unload_reminder_payload,
+    )
 
     entry_options_updates = dict(config_updates.get("entry_options", {}) or {})
     # An export from before 0.5.9 can still carry the legacy notify_service:
     # convert it as the 3.12 migration does, or the strip drops its target (#472).
     _convert_legacy_notify_service(entry_options_updates)
+    # One from before 0.6.3, the unload reminder's retired flag or delay 0 (item
+    # 752), read on this device's own door sensor and confirmation entity.
+    _fold_unload_reminder_payload(entry_options_updates, dict(entry.options))
     for key in _IMPORT_STRIP_KEYS:
         entry_options_updates.pop(key, None)
     if not entry_options_updates:
@@ -5192,7 +5198,10 @@ async def _async_restore_entry_options(
     change to them since was the user's own, and reverting it could re-point the
     device at a sensor it no longer uses. Same write-boundary hygiene as the import.
     """
-    from . import _convert_legacy_notify_service  # pylint: disable=import-outside-toplevel
+    from . import (  # pylint: disable=import-outside-toplevel
+        _convert_legacy_notify_service,
+        _fold_unload_reminder_payload,
+    )
 
     async with _entry_options_lock(hass, entry.entry_id):
         current = dict(entry.options)
@@ -5201,6 +5210,8 @@ async def _async_restore_entry_options(
         # below drops it and the restored device stops notifying (#472).
         snapshot = dict(snapshot_options)
         _convert_legacy_notify_service(snapshot)
+        # One taken before 0.6.3 can hold the unload reminder's flag (item 752).
+        _fold_unload_reminder_payload(snapshot, current)
         restored = {
             k: v for k, v in snapshot.items() if k not in _IMPORT_STRIP_KEYS
         }

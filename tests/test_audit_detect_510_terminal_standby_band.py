@@ -38,7 +38,7 @@ from custom_components.ha_washdata.const import (
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     STATE_CLEAN,
     STATE_FINISHED,
     STATE_FORCE_STOPPED,
@@ -191,7 +191,7 @@ def _make_manager(hass: HomeAssistant) -> WashDataManager:
         "power_sensor": "sensor.test_power",
         CONF_STOP_THRESHOLD_W: STOP,
         CONF_START_THRESHOLD_W: START,
-        CONF_UNLOAD_TRACK_WITHOUT_DOOR: True,
+        CONF_NOTIFY_UNLOAD_ENABLED: True,
         CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 30,
     }
     entry.data = {}

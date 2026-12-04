@@ -76,6 +76,12 @@ from .const import (
     CONF_NOTIFY_PEOPLE,
     CONF_NOTIFY_ACTION_PEOPLE,
     CONF_NOTIFY_ONLY_WHEN_HOME,
+    CONF_DOOR_SENSOR_ENTITY,
+    CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
+    CONF_NOTIFY_UNLOAD_ENABLED,
+    CONF_UNLOAD_CONFIRM_ENTITY,
+    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_LIVE_INTERVAL_SECONDS,
     CONF_NOTIFY_LIVE_OVERRUN_PERCENT,
     CONF_NOTIFY_TIMEOUT_SECONDS,
@@ -425,7 +431,9 @@ def _convert_legacy_notify_service(options: dict[str, Any]) -> list[str]:
 # without the ones a later step folds in first. Dropped at 3.12, a 3.11 entry with
 # Notify Only When Home on would reach the 3.15 -> 3.16 step with the flag gone, which
 # reads as off, and lose its presence check (item 544).
-_RETIRED_KEYS_AT_3_12 = RETIRED_OPTION_KEYS - {CONF_NOTIFY_ONLY_WHEN_HOME}
+_RETIRED_KEYS_AT_3_12 = RETIRED_OPTION_KEYS - {
+    CONF_NOTIFY_ONLY_WHEN_HOME, CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+}
 
 
 def _retire_options(
@@ -497,6 +505,71 @@ def _merge_only_when_home(
         options[CONF_NOTIFY_ACTION_PEOPLE] = people
         return ("moved", people)
     return ("cleared", people)
+
+
+def _fold_unload_reminder(options: dict[str, Any], data: dict[str, Any]) -> bool:
+    """Give the unload reminder its own on switch (0.6.3, item 752), in place.
+
+    Until 0.6.3 a reminder was sent when ``notify_unload_delay_minutes`` was above 0
+    and the Clean state could be entered: a door sensor, an unload confirmation
+    entity or ``unload_track_without_door``. The switch is on exactly there. A
+    delay of 0 meant off; the switch says that now, so the delay goes back to its
+    default (the key goes). The manual flag folds into the switch and goes from
+    options and data; the switch is written only when on (absent is off), so an
+    entry that never used the reminder is left as it was.
+    Runs ONCE per entry, inside the versioned migration (the 3.16 -> 3.17 step or
+    the one-pass legacy path): on its own output the absent flag reads as off.
+    Returns the switch.
+    """
+    manual = bool(options.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, False))
+    data.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
+    try:
+        delay = int(options.get(
+            CONF_NOTIFY_UNLOAD_DELAY_MINUTES, DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
+        ))
+    except (TypeError, ValueError):
+        delay = DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
+    route = bool(
+        options.get(CONF_DOOR_SENSOR_ENTITY) or options.get(CONF_UNLOAD_CONFIRM_ENTITY)
+        or manual
+    )
+    enabled = delay > 0 and route
+    if delay <= 0:
+        options.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)  # absent: the default
+    if enabled:
+        options[CONF_NOTIFY_UNLOAD_ENABLED] = True  # absent: off
+    return enabled
+
+
+def _fold_unload_reminder_payload(
+    payload: dict[str, Any], bindings: dict[str, Any]
+) -> None:
+    """Fold a pre-0.6.3 export's or restore point's unload settings, in place (752).
+
+    The import strips the retired flag like every retired key, which silently
+    turned its reminder off. Keyed, like #472's conversion, on what only such a
+    payload holds: ``unload_track_without_door`` or a delay of 0 ("off" then); a
+    payload carrying the switch is left alone. The route is read on this device's
+    own door sensor and confirmation entity (``bindings``): an import never
+    carries the exporter's. The switch is written either way, so "off" lands too.
+    """
+    if CONF_NOTIFY_UNLOAD_ENABLED in payload:
+        return
+    try:
+        zero = int(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1)) <= 0
+    except (TypeError, ValueError):
+        zero = False
+    if CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero:
+        return
+    view = {
+        **payload,
+        CONF_DOOR_SENSOR_ENTITY: bindings.get(CONF_DOOR_SENSOR_ENTITY),
+        CONF_UNLOAD_CONFIRM_ENTITY: bindings.get(CONF_UNLOAD_CONFIRM_ENTITY),
+    }
+    payload[CONF_NOTIFY_UNLOAD_ENABLED] = _fold_unload_reminder(view, {})
+    payload.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
+    if CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in view:
+        payload.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
 
 
 def _log_only_when_home_merge(
@@ -768,6 +841,21 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             merged[0] if merged else "unchanged",
         )
 
+    # 3.16 -> 3.17: the unload reminder gets its own on switch (0.6.3, item 752),
+    # on exactly where a reminder was sent; "Confirm Unload Manually" folds into it.
+    if version == 3 and minor_version == 16:
+        new_opts = dict(entry.options)
+        new_data = dict(entry.data)
+        enabled = _fold_unload_reminder(new_opts, new_data)
+        hass.config_entries.async_update_entry(
+            entry, data=new_data, options=new_opts, minor_version=17
+        )
+        minor_version = 17
+        _log.debug(
+            "Migrated WashData entry from 3.16 to 3.17 (unload reminder %s)",
+            "on" if enabled else "off",
+        )
+
     if version == CONFIG_ENTRY_VERSION and minor_version >= CONFIG_ENTRY_MINOR_VERSION:
         return True
 
@@ -812,6 +900,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _merge_external_end_trigger(options, data)
     # And the 3.15 -> 3.16 fold, once, before the strip (which leaves its flag to it).
     only_when_home_merged = _merge_only_when_home(options, data)
+    # And the 3.16 -> 3.17 fold, likewise.
+    _fold_unload_reminder(options, data)
     _retire_options(options, data, _RETIRED_KEYS_AT_3_12)
 
     # (duration_tolerance, smoothing_window and profile_duration_tolerance are no

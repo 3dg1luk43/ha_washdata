@@ -1283,7 +1283,7 @@
       "label": "Zeitsteuerung & Watchdog"
     },
     "triggers": {
-      "intro": "Optionale Extras: Endauslöser, Türsensor, Pause-Schalter und Entladeerinnerung.",
+      "intro": "Optionale Extras: Endauslöser, Türsensor, Pause-Schalter und Entladebestätigung.",
       "label": "Auslöser & Türen"
     }
   },
@@ -1483,11 +1483,11 @@
       "label": "Benachrichtigungstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuten nach dem Zyklusende bis zur Erinnerung „Maschine entladen“. 0 deaktiviert sie.",
-      "label": "Verzögerung der Entladeerinnerung"
+      "doc": "Minuten nach dem Zyklusende bis zur Erinnerung.",
+      "label": "Erinnerungsverzögerung"
     },
     "notify_unload_repeat": {
-      "doc": "Die Entladeerinnerung alle „Verzögerung der Entladeerinnerung“ Minuten erneut senden, bis die Entladung bestätigt ist oder Sie auf „Nicht mehr erinnern“ tippen (mobile App). Erfordert eine Türsensor-Entität, eine Entladebestätigungs-Entität oder „Entladung manuell bestätigen“.",
+      "doc": "Die Erinnerung alle „Erinnerungsverzögerung“ Minuten erneut senden, bis die Entladung bestätigt ist oder Sie auf „Nicht mehr erinnern“ tippen (mobile App).",
       "label": "Wiederholen, bis entladen"
     },
     "off_delay": {
@@ -1639,11 +1639,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entladebestätigungs-Entität",
-      "doc": "Optional. Eine beliebige Entität, die bestätigt, dass die Ladung entnommen wurde, für Maschinen ohne Türsensor (Taster, input_button, Bewegungsmelder, Szene). Jede Zustandsänderung zählt, außer Ausschalten oder nicht verfügbar. Aktiviert auch die Entladeerinnerung."
-    },
-    "unload_track_without_door": {
-      "label": "Entladung manuell bestätigen",
-      "doc": "Die Entladeerinnerung ohne Türsensor oder Bestätigungs-Entität ausführen. Bestätigen Sie die Entladung aus Ihrer eigenen Automatisierung mit der Schaltfläche „Als entladen markieren“ oder dem Dienst ha_washdata.mark_unloaded. Wird ignoriert, wenn eine Türsensor-Entität festgelegt ist."
+      "doc": "Optional. Eine beliebige Entität, die bestätigt, dass die Ladung entnommen wurde, für Maschinen ohne Türsensor (Taster, input_button, Bewegungsmelder, Szene). Jede Zustandsänderung zählt, außer Ausschalten oder nicht verfügbar."
     },
     "notify_icon_color": {
       "label": "Benachrichtigungsfarbe",
@@ -1651,6 +1647,14 @@
     },
     "share_name": {
       "doc": "Ihren Kontonamen als Uploader geteilter Zyklen anzeigen. Aus: ohne Namen geteilt."
+    },
+    "notify_unload_enabled": {
+      "label": "Entladeerinnerung",
+      "doc": "Erinnert nach einem fertigen Zyklus daran, die Ladung zu entnehmen. Funktioniert eigenständig: Tippen Sie in der Benachrichtigung auf „Ausgeräumt“ (mobile App) oder drücken Sie die Schaltfläche „Als entladen markieren“. Auch eine Türsensor-Entität oder eine Entladebestätigungs-Entität (Auslöser & Türen) bestätigt die Entnahme."
+    },
+    "notify_unload_message": {
+      "label": "Erinnerungsnachricht",
+      "doc": "Text der Erinnerung. Variablen: {device}, {duration} (Minuten seit dem Ende), {duration_hm} (1 h 05 min), {delay} (die Erinnerungsverzögerung). Bei jeder anderen Variable wird der Standardtext verwendet."
     }
   },
   "setting_group": {
@@ -1731,6 +1735,12 @@
     },
     "profile_evidence": {
       "label": "Profilgrundlage"
+    },
+    "unload_confirmation": {
+      "label": "Entladebestätigung"
+    },
+    "pump": {
+      "label": "Pumpe"
     }
   },
   "status": {

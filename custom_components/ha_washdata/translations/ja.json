@@ -60,6 +60,7 @@
       "timer_pause_action_title": "サイクルを再開する",
       "timer_pause_body_suffix": "サイクルが一時停止中です。再開するには WashData パネルを開いてください。",
       "unload_dismiss_action_title": "リマインダーを停止",
+      "unload_done_action_title": "取り出し済み",
       "review_action_title": "{program} でした",
       "notify_live_waiting_message": "{device}: まだ一致するプロファイルがありません。",
       "vs_typical_longer": "通常より {pct}% 長い",

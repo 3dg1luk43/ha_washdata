@@ -1279,7 +1279,7 @@
             "label": "Zamanlama & Bekçi"
         },
         "triggers": {
-            "intro": "İsteğe bağlı ekler: bitiş tetikleyicisi, kapı sensörü, duraklatma anahtarı ve boşaltma hatırlatıcısı.",
+            "intro": "İsteğe bağlı ekler: bitiş tetikleyicisi, kapı sensörü, duraklatma anahtarı ve boşaltma onayı.",
             "label": "Tetikleyiciler & Kapılar"
         },
         "dishwasher": {
@@ -1475,11 +1475,11 @@
             "label": "Bildirim Başlığı"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Döngü bittikten sonra \"makineyi boşaltın\" hatırlatıcısına kadar geçecek dakika. 0 kapatır.",
-            "label": "Boşaltma Hatırlatıcısı Gecikmesi"
+            "doc": "Döngü bittikten sonra hatırlatıcıya kadar geçecek dakika.",
+            "label": "Hatırlatıcı Gecikmesi"
         },
         "notify_unload_repeat": {
-            "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) boşaltma hatırlatıcısını her \"Boşaltma Hatırlatıcısı Gecikmesi\" dakikada bir yeniden gönderin. Kapı Sensörü Varlığı, Boşaltma Onay Varlığı veya \"Boşaltmayı Elle Onayla\" gerektirir.",
+            "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) hatırlatıcıyı her \"Hatırlatıcı Gecikmesi\" dakikada bir yeniden gönderin.",
             "label": "Boşaltılana Kadar Tekrarla"
         },
         "off_delay": {
@@ -1639,11 +1639,7 @@
         },
         "unload_confirm_entity": {
             "label": "Boşaltma Onay Varlığı",
-            "doc": "İsteğe bağlı. Kapı sensörü olmayan makineler için yükün çıkarıldığını onaylayan herhangi bir varlık (düğme, input_button, hareket sensörü, sahne). Kapanma veya kullanılamaz olma dışındaki her durum değişikliği sayılır. Boşaltma hatırlatıcısını da etkinleştirir."
-        },
-        "unload_track_without_door": {
-            "label": "Boşaltmayı Elle Onayla",
-            "doc": "Boşaltma hatırlatıcısını kapı sensörü veya onay varlığı olmadan çalıştırın. Boşaltmayı kendi otomasyonunuzdan \"Boşaltıldı Olarak İşaretle\" düğmesiyle veya ha_washdata.mark_unloaded servisiyle onaylayın. Kapı Sensörü Varlığı ayarlıysa yok sayılır."
+            "doc": "İsteğe bağlı. Kapı sensörü olmayan makineler için yükün çıkarıldığını onaylayan herhangi bir varlık (düğme, input_button, hareket sensörü, sahne). Kapanma veya kullanılamaz olma dışındaki her durum değişikliği sayılır."
         },
         "notify_icon_color": {
             "label": "Bildirim Rengi",
@@ -1651,6 +1647,14 @@
         },
         "share_name": {
             "doc": "Paylaştığınız döngülerin yükleyeni olarak hesap adınızı gösterin. Kapalı: adsız paylaşılır."
+        },
+        "notify_unload_enabled": {
+            "label": "Boşaltma Hatırlatıcısı",
+            "doc": "Biten bir döngüden sonra yükü çıkarmanızı hatırlatır. Tek başına çalışır: bildirimdeki \"Boşaltıldı\" düğmesine dokunun (mobil uygulama) veya \"Boşaltıldı Olarak İşaretle\" düğmesine basın. Kapı Sensörü Varlığı veya Boşaltma Onay Varlığı (Tetikleyiciler & Kapılar) da boşaltmayı onaylar."
+        },
+        "notify_unload_message": {
+            "label": "Hatırlatıcı Mesajı",
+            "doc": "Hatırlatıcının metni. Değişkenler: {device}, {duration} (bitişten bu yana dakika), {duration_hm} (1 h 05 min), {delay} (Hatırlatıcı Gecikmesi). Başka bir değişken kullanılırsa varsayılan metin gönderilir."
         }
     },
     "setting_group": {
@@ -1731,6 +1735,12 @@
         },
         "profile_evidence": {
             "label": "Profil Kaynakları"
+        },
+        "unload_confirmation": {
+            "label": "Boşaltma Onayı"
+        },
+        "pump": {
+            "label": "Pompa"
         }
     },
     "status": {

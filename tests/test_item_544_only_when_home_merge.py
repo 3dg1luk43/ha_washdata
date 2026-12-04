@@ -83,7 +83,7 @@ IDS = [
 def _check(entry: MockConfigEntry, stored: dict, people: list | None, hidden: list | None) -> None:
     assert (entry.version, entry.minor_version) == (
         CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION,
-    ) == (3, 16)
+    ) == (3, 17)  # 3.17 follows (item 752)
     assert CONF_NOTIFY_ONLY_WHEN_HOME not in entry.options
     assert CONF_NOTIFY_ONLY_WHEN_HOME not in entry.data
     if people is not None:
