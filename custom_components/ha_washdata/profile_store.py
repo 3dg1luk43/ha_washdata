@@ -3533,8 +3533,9 @@ class ProfileStore:
         # The detector's stop threshold, pushed in by the manager like device_type.
         # Where an imported dishwasher cycle's last activity sits is judged at it
         # (`_cut_backfill_tails_nosave`, #518); None = the store cannot judge, so
-        # nothing is cut.
-        self.stop_threshold_w: float | None = None
+        # nothing is cut. A washer's envelope build reads it too (its quiet tail,
+        # #541), so a change bumps ``envelope_settings_revision`` (the property).
+        self._stop_threshold_w: float | None = None
         # Which cycle categories may shape a profile (see CONF_PROFILE_EVIDENCE_SOURCES).
         # Pushed in by the manager from entry options, the way energy_mode is; the store
         # has no access to them itself. Defaults to all three, i.e. pre-setting behaviour.
@@ -4300,6 +4301,23 @@ class ProfileStore:
         preparation, so the ranking can be the intermediate settings' (the #530
         check, PR #529 review)."""
         return int(getattr(self, "_match_settings_revision", 0))
+
+    @property
+    def stop_threshold_w(self) -> float | None:
+        """The detector's Stop Threshold, pushed in by the manager."""
+        return getattr(self, "_stop_threshold_w", None)
+
+    @stop_threshold_w.setter
+    def stop_threshold_w(self, value: float | None) -> None:
+        # A washer's envelope build finds the quiet tail at it (`_shape_tail_w`,
+        # #541) while it runs, so a change, even one changed back before the
+        # build ends, discards that build (PR #558 review). Not a match setting:
+        # the matcher does not read it.
+        if getattr(self, "_stop_threshold_w", None) != value:
+            self._envelope_settings_revision = (
+                getattr(self, "_envelope_settings_revision", 0) + 1
+            )
+        self._stop_threshold_w = value
 
     @property
     def envelope_settings_revision(self) -> int:
@@ -13063,6 +13081,11 @@ class ProfileStore:
             keep=bool(profile_name) and profile_name == old_profile,
             set_length_s=set_length,
         )
+        if set_length is not None and cycle.get("status") == "interrupted":
+            # An underrun of the length set by hand: that length stays the
+            # program's, else naming the same program again compared the run with
+            # its own duration and counted it as finished (PR #558 review).
+            self._data["profiles"][profile_name]["avg_duration"] = set_length
 
         # Rebuild envelopes for affected profiles
         if old_profile and old_profile != profile_name:

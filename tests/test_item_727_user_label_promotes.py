@@ -555,3 +555,18 @@ async def test_a_set_length_is_kept_for_the_first_run(store: ProfileStore) -> No
     cid = _add(store, _rinse())
     await store.assign_profile_to_cycle(cid, "Rinse")
     assert _get(store, cid)["status"] == "interrupted"
+
+
+async def test_the_same_label_again_keeps_comparing_with_the_set_length(
+    store: ProfileStore,
+) -> None:
+    """PR #558 review, round 4: the first label seeded the program with the
+    underrun's 400 s, so naming the same program again compared the run with its
+    own length and counted it as finished. A run the set length leaves
+    interrupted keeps that length on the program."""
+    store._data["profiles"]["Rinse"] = {"avg_duration": 3600.0}  # noqa: SLF001
+    cid = _add(store, _rinse())
+    await store.assign_profile_to_cycle(cid, "Rinse")
+    await store.assign_profile_to_cycle(cid, "Rinse")
+    assert _get(store, cid)["status"] == "interrupted"
+    assert store._data["profiles"]["Rinse"]["avg_duration"] == 3600.0  # noqa: SLF001

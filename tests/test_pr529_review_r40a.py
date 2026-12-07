@@ -182,6 +182,32 @@ async def test_a_setting_the_build_reads_still_discards_it(
     assert store.get_envelope("Cotton")["cycle_count"] == 3
 
 
+async def test_a_stop_threshold_round_trip_discards_the_build(
+    hass: HomeAssistant, setup_washdata_entry: Any
+) -> None:
+    """A washer's Stop Threshold finds its quiet tail (``tail_ref``, #541): changed
+    and changed back under every build, each is discarded, so no tail measured
+    at the intermediate level is memoised under the restored one (PR #558
+    review, round 4)."""
+    store = await _seeded_store(hass, setup_washdata_entry)
+    stop = store.stop_threshold_w
+    revision = store.envelope_settings_revision
+
+    def round_trip() -> None:
+        store.stop_threshold_w = (stop or 2.0) + 3.0
+        store.stop_threshold_w = stop
+
+    worker = _changing_during_the_job(store, round_trip)
+    with patch.object(store, "_rebuild_envelope_sync", side_effect=worker):
+        assert await store.delete_cycle("Cotton-2")
+    assert store.envelope_settings_revision > revision
+    assert store.get_envelope("Cotton")["cycle_count"] == 3
+    # An unchanged write (every reload pins the level again) does not bump it.
+    revision = store.envelope_settings_revision
+    store.stop_threshold_w = stop
+    assert store.envelope_settings_revision == revision
+
+
 # ── A failed power-cut pause judges an open door again ───────────────────────
 
 SWITCH = "switch.washer_plug"
