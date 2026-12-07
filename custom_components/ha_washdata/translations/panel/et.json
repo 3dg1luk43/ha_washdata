@@ -1906,6 +1906,7 @@
     "store_imported": "Imporditud profiili {profile}",
     "store_no_appliance": "Määra kõigepealt seadetes seadme bränd ja mudel.",
     "store_not_english": "Kogukonna pood võtab vastu ainult ingliskeelset teksti: tähed A-Z, numbrid ja tavalised kirjavahemärgid, kuni {max} märki. Muuda \"{value}\" ja jaga uuesti.",
+    "store_no_letter_or_digit": "Kogukonna poodi jagatav nimi peab sisaldama vähemalt üht tähte või numbrit. Muuda \"{value}\" ja jaga uuesti.",
     "store_share_failed": "Jagamine ebaõnnestus: {error}",
     "store_already_shared": "See tsükkel on juba kogukonna poes programmina \"{program}\".",
     "store_shared": "Jagatud kogukonna poodi - ootab ülevaatust.",

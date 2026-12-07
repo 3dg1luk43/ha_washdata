@@ -1839,6 +1839,7 @@
     "store_imported": "Importado para {profile}",
     "store_no_appliance": "Defina primeiro a marca e o modelo do seu electrodoméstico nas Definições.",
     "store_not_english": "A loja da comunidade só aceita inglês: letras A-Z, algarismos e pontuação comum, no máximo {max} caracteres. Altere \"{value}\" e partilhe novamente.",
+    "store_no_letter_or_digit": "Na loja da comunidade, um nome tem de conter pelo menos uma letra ou um algarismo. Altere \"{value}\" e partilhe novamente.",
     "store_share_failed": "Falha na partilha: {error}",
     "store_already_shared": "Já está na loja da comunidade como \"{program}\".",
     "store_shared": "Partilhado na loja da comunidade, a aguardar revisão.",

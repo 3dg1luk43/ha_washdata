@@ -1977,6 +1977,7 @@
     "store_imported": "In {profile} importiert",
     "store_no_appliance": "Legen Sie zuerst Marke und Modell Ihres Geräts in den Einstellungen fest.",
     "store_not_english": "Der Community-Store akzeptiert nur Englisch: Buchstaben A-Z, Ziffern und übliche Satzzeichen, höchstens {max} Zeichen. Ändern Sie \"{value}\" und teilen Sie erneut.",
+    "store_no_letter_or_digit": "Ein Name im Community-Store braucht mindestens einen Buchstaben oder eine Ziffer. Ändern Sie \"{value}\" und teilen Sie erneut.",
     "store_share_failed": "Teilen fehlgeschlagen: {error}",
     "store_already_shared": "Bereits als \"{program}\" im Community-Store vorhanden.",
     "store_shared": "Im Community-Store geteilt, Prüfung ausstehend.",

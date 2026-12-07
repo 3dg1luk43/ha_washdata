@@ -1996,6 +1996,7 @@
     "store_imported": "Importované do {profile}",
     "store_no_appliance": "Najprv nastavte značku a model spotrebiča v Nastaveniach.",
     "store_not_english": "Komunitný obchod prijíma iba angličtinu: písmená A-Z, číslice a bežnú interpunkciu, najviac {max} znakov. Zmeňte „{value}“ a zdieľajte znova.",
+    "store_no_letter_or_digit": "Názov v komunitnom obchode musí obsahovať aspoň jedno písmeno alebo číslicu. Zmeňte „{value}“ a zdieľajte znova.",
     "store_share_failed": "Zdieľanie zlyhalo: {error}",
     "store_already_shared": "Už je v komunitnom obchode ako \"{program}\".",
     "store_shared": "Zdieľané do komunitného obchodu, čaká na kontrolu.",

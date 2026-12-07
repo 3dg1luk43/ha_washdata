@@ -438,7 +438,8 @@ class StoreClient:
         self._id_token_uid: str | None = None  # uid the token endpoint returned with it
         self._last_error: str | None = None  # short reason for the last failed write, for the UI
         # The last upload refused for a name or text outside the English rule (item 751):
-        # {"error": "not_english", "value", "max"}, for a translated message in the panel.
+        # {"error": "not_english", "value", "max"}, or {"error": "no_letter_or_digit",
+        # "value"}, for a translated message in the panel.
         self._refusal: dict[str, Any] | None = None
         self._base = f"{self._FS}/projects/{project_id}/databases/(default)/documents"
         # key -> (expiry_epoch, value). Read-only catalog/config responses; see class docstring.
@@ -1378,6 +1379,8 @@ class StoreClient:
         for _key, _val in (("brand", brand), ("model", model), ("program", program)):
             if not normalize_token(_val):
                 self._last_error = f"{_key} needs at least one letter or digit"
+                # The panel's own message names the value (no English from here).
+                self._refusal = {"error": "no_letter_or_digit", "value": _val}
                 return _out(None, False)
         b_id = brand_id(brand)
         d_id = device_id(appliance, brand, model)
@@ -1516,8 +1519,14 @@ class StoreClient:
         d_id = device_id(appliance, brand, model)
         for it in items or []:
             program = clean_english(it.get("program") or "").strip(" \t\r\n")
-            if not (normalize_token(brand) and normalize_token(model) and normalize_token(program)):
-                continue  # the upload below refuses it with its own reason
+            empty = next((v for v in (brand, model, program) if not normalize_token(v)), None)
+            if empty is not None:
+                # Refused before any write too, with a code the panel words itself.
+                self._refusal = {"error": "no_letter_or_digit", "value": empty}
+                self._last_error = "a name needs at least one letter or digit"
+                return {"ok": False, **self._refusal, "cycle_ids": [], "created": 0,
+                        "duplicates": 0, "errors": [self._last_error],
+                        "results": [None] * len(items or [])}
             phases = it.get("phases")
             names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
             docs = self._english_docs(brand_id(brand), d_id, profile_id(d_id, program), brand, model, program, "", names)

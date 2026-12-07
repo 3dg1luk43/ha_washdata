@@ -1977,6 +1977,7 @@
     "store_imported": "Uvezeno u {profile}",
     "store_no_appliance": "Prvo postavite marku i model uređaja u Podešavanjima.",
     "store_not_english": "Prodavnica zajednice prihvata samo engleski: slova A-Z, cifre i uobičajenu interpunkciju, najviše {max} znakova. Promenite „{value}“ i podelite ponovo.",
+    "store_no_letter_or_digit": "Naziv u prodavnici zajednice mora da sadrži barem jedno slovo ili cifru. Promenite „{value}“ i podelite ponovo.",
     "store_share_failed": "Deljenje nije uspelo: {error}",
     "store_already_shared": "Već je u prodavnici zajednice kao \"{program}\".",
     "store_shared": "Podeljeno u prodavnicu zajednice, čeka pregled.",

@@ -746,7 +746,8 @@ class StoreUploadResponse(TypedDict, total=False):
     store_cycle_id: str
     error: str
     detail: str | None
-    # With error "not_english" (item 751): the name or text the store refused, and its cap.
+    # With error "not_english" (item 751): the name or text the store refused, and its
+    # cap; with "no_letter_or_digit" (item 747): the name, which has neither.
     value: str
     max: int
     disabled: bool

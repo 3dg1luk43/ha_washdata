@@ -4882,6 +4882,13 @@ class HaWashdataPanel extends HTMLElement {
 
   // ── Busy / spinner infrastructure ───────────────────────────────────────────
 
+  // A store name needs a letter or a digit, or its id would be empty (item 747).
+  _showStoreNoLetterOrDigit(r) {
+    const vars = {value: r.value || ''};
+    this._showToast(this._tText('toast.store_no_letter_or_digit', vars,
+      `A name in the community store needs at least one letter or digit. Change "${vars.value}" and share again.`), 'error');
+  }
+
   // The store takes a new brand, appliance or program only with English names (item 751).
   _showStoreNotEnglish(r) {
     const vars = {value: r.value || '', max: r.max || 60};
@@ -16371,6 +16378,7 @@ class HaWashdataPanel extends HTMLElement {
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
+              else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }
@@ -16561,6 +16569,7 @@ class HaWashdataPanel extends HTMLElement {
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
+              else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }

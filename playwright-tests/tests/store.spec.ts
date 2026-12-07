@@ -561,6 +561,27 @@ test('a share refused for a name not in English names it and keeps the tree open
   await expect(page.locator('.wd-sd-tree')).toHaveCount(1);
 });
 
+test('a share refused for a name with no letter or digit says so in the panel language', async ({ page }) => {
+  // PR #558 review: the refusal came back as English text inside "Share failed".
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': {
+      ok: false, error: 'no_letter_or_digit', value: '!!!',
+      cycle_ids: [], created: 0, duplicates: 0, errors: ['program needs at least one letter or digit'],
+    },
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  const toast = page.locator('.wd-toast').last();
+  await expect(toast).toContainText('at least one letter or digit', { timeout: 5_000 });
+  await expect(toast).toContainText('"!!!"');
+  await expect(toast).not.toContainText('Share failed');
+});
+
 test('share-device shows an empty state when there are no shareable cycles', async ({ page }) => {
   await page.goto('/');
   await bootPanel(page, { ...storeHandlers(), 'ha_washdata/get_shareable_cycles': { items: [] } });

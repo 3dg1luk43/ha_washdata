@@ -66,3 +66,14 @@ async def test_an_in_place_start_edit_is_seen(
     cycle["start_time"] = (dt_util.now() - timedelta(days=40)).isoformat()
     store._start_edit_gen = getattr(store, "_start_edit_gen", 0) + 1  # as a trim does
     assert manager.usage_attributes()["cycles_last_30_days"] == 0
+
+
+def test_an_expiry_at_now_still_bounds_the_cache() -> None:
+    """PR #558 review: a run still counts at exactly its start plus 30 days, so
+    that instant is when the cache must next change, not a later window."""
+    from custom_components.ha_washdata.usage_stats import usage_next_change
+
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+    run = {"status": "completed", "start_time": (now - timedelta(days=30)).isoformat()}
+    assert usage_stats([run], now, 30)["count"] == 1
+    assert usage_next_change([run], now) == now

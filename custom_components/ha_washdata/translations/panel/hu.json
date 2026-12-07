@@ -1887,6 +1887,7 @@
         "store_imported": "Importálva ide: {profile}",
         "store_no_appliance": "Először adja meg a készülék márkáját és modelljét a Beállításokban.",
         "store_not_english": "A közösségi bolt csak angol nyelvű szöveget fogad el: A-Z betűk, számjegyek és szokásos írásjelek, legfeljebb {max} karakter. Módosítsa a(z) \"{value}\" szöveget, majd ossza meg újra.",
+        "store_no_letter_or_digit": "A közösségi boltban szereplő névnek legalább egy betűt vagy számjegyet kell tartalmaznia. Módosítsa a(z) \"{value}\" szöveget, majd ossza meg újra.",
         "store_share_failed": "A megosztás sikertelen: {error}",
         "store_already_shared": "Ez a ciklus már megtalálható a közösségi boltban \"{program}\" programként.",
         "store_shared": "Megosztva a közösségi boltban - felülvizsgálatra vár.",

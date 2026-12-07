@@ -727,3 +727,22 @@ def test_legacy_date_scan_is_cached_until_the_history_changes(store):
         del store._data["past_cycles"][-2]  # a deleted record
         assert store.cycles_since_maintenance("drum_clean") == 4
         assert scan.call_count == 3
+
+
+async def test_legacy_date_scan_follows_a_trimmed_start(store):
+    """PR #558 review: a trim moved a run's start past an old entry's date, and
+    the cached count stayed at 0 (its key read no start-time edit)."""
+    now = dt_util.now().replace(microsecond=0)
+    logged = now - timedelta(days=1)
+    store._data["past_cycles"] = [{
+        "id": "c1", "status": "completed", "duration": 600.0,
+        "start_time": (logged - timedelta(seconds=60)).isoformat(),
+        "power_data": [[float(t), 300.0] for t in range(0, 601, 30)],
+    }]
+    store._data["lifetime_cycle_count"] = 1
+    store._data["maintenance_log"] = [
+        {"id": "old", "date": logged.isoformat(), "event_type": "drum_clean", "notes": ""}
+    ]
+    assert store.cycles_since_maintenance("drum_clean") == 0
+    assert await store.trim_cycle_power_data("c1", 120.0, 600.0)
+    assert store.cycles_since_maintenance("drum_clean") == 1

@@ -1996,6 +1996,7 @@
     "store_imported": "Zaimportowano do {profile}",
     "store_no_appliance": "Najpierw ustaw markę i model urządzenia w Ustawieniach.",
     "store_not_english": "Sklep społecznościowy przyjmuje tylko tekst po angielsku: litery A-Z, cyfry i zwykłe znaki interpunkcyjne, maksymalnie {max} znaków. Zmień „{value}” i udostępnij ponownie.",
+    "store_no_letter_or_digit": "Nazwa w sklepie społecznościowym musi zawierać co najmniej jedną literę lub cyfrę. Zmień „{value}” i udostępnij ponownie.",
     "store_share_failed": "Udostępnianie nie powiodło się: {error}",
     "store_already_shared": "Już jest w sklepie społecznościowym jako \"{program}\".",
     "store_shared": "Udostępniono w sklepie społecznościowym, oczekuje na weryfikację.",

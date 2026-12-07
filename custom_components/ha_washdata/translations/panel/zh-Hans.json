@@ -1886,6 +1886,7 @@
         "store_imported": "已导入到 {profile}",
         "store_no_appliance": "请先在设置中设置您的家电品牌和型号。",
         "store_not_english": "社区商店仅接受英文：字母 A-Z、数字和常用标点，最多 {max} 个字符。请修改“{value}”后重新分享。",
+        "store_no_letter_or_digit": "社区商店中的名称至少需要包含一个字母或数字。请修改“{value}”后重新分享。",
         "store_share_failed": "分享失败：{error}",
         "store_already_shared": "此周期已在社区商店中，程序名为“{program}”。",
         "store_shared": "已分享到社区商店（等待审核）",

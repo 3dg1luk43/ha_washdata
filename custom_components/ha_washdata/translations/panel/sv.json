@@ -1977,6 +1977,7 @@
     "store_imported": "Importerad till {profile}",
     "store_no_appliance": "Ange apparatens märke och modell i Inställningar först.",
     "store_not_english": "Gemenskapsbutiken tar bara emot engelska: bokstäver A-Z, siffror och vanliga skiljetecken, högst {max} tecken. Ändra \"{value}\" och dela igen.",
+    "store_no_letter_or_digit": "Ett namn i gemenskapsbutiken måste innehålla minst en bokstav eller siffra. Ändra \"{value}\" och dela igen.",
     "store_share_failed": "Delningen misslyckades: {error}",
     "store_already_shared": "Finns redan i gemenskapsbutiken som \"{program}\".",
     "store_shared": "Delad till gemenskapsbutiken, väntar på granskning.",

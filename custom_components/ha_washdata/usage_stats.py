@@ -66,7 +66,7 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
             if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
             for s in (_start(c),) if s is not None
             for w in (30, 90, 365)
-            if s + timedelta(days=w) > now
+            if s + timedelta(days=w) >= now  # still counted at that instant (lo <= s)
         ]
         return min(due) if due else None
     except Exception:  # noqa: BLE001 - a cache bound must never break a sensor

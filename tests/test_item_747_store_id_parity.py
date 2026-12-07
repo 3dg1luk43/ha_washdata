@@ -65,4 +65,23 @@ async def test_name_without_letters_or_digits_is_refused(field, value):
     res = await c.upload_reference_cycle("rt", "u1", "A", meta, [[0, 1], [60, 0]], {}, 2, return_status=True)
     assert res == {"id": None, "created": False}
     assert "letter or digit" in (c.last_error() or "")
+    # PR #558 review: a code and the name for the panel's own message, not English.
+    assert c.last_refusal() == {"error": "no_letter_or_digit", "value": value}
+    session.post.assert_not_called()
+
+
+async def test_a_bundle_with_a_name_without_letters_is_refused_before_any_write():
+    """PR #558 review: refused as a whole with the panel's code, as a name not in
+    English is (item 751), instead of English text per item."""
+    session = MagicMock()
+    c = StoreClient(MagicMock(), project_id="washdata-store", api_key="KEY", session=session)
+
+    async def _token(_rt):
+        return "T"
+    c.ensure_id_token = _token
+    items = [{"program": "Cotton 40", "cycles": []}, {"program": "!!!", "cycles": []}]
+    res = await c.upload_device_bundle(
+        "rt", "u1", "A", {"applianceType": "washer", "brand": "Bosch", "model": "WAT28660"}, items,
+    )
+    assert res["ok"] is False and res["error"] == "no_letter_or_digit" and res["value"] == "!!!"
     session.post.assert_not_called()

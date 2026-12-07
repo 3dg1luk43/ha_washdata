@@ -1977,6 +1977,7 @@
     "store_imported": "Geïmporteerd in {profile}",
     "store_no_appliance": "Stel eerst het merk en model van je apparaat in bij Instellingen.",
     "store_not_english": "De communitystore accepteert alleen Engels: letters A-Z, cijfers en gewone leestekens, maximaal {max} tekens. Wijzig \"{value}\" en deel opnieuw.",
+    "store_no_letter_or_digit": "Een naam in de communitystore moet minstens één letter of cijfer bevatten. Wijzig \"{value}\" en deel opnieuw.",
     "store_share_failed": "Delen mislukt: {error}",
     "store_already_shared": "Staat al in de communitystore als \"{program}\".",
     "store_shared": "Gedeeld in de communitystore, in afwachting van beoordeling.",

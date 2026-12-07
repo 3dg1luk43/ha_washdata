@@ -1978,6 +1978,7 @@
     "store_imported": "Tuotu profiiliin {profile}",
     "store_no_appliance": "Aseta ensin laitteen merkki ja malli asetuksista.",
     "store_not_english": "Yhteisökauppa hyväksyy vain englanninkielistä tekstiä: kirjaimet A-Z, numerot ja tavalliset välimerkit, enintään {max} merkkiä. Muuta \"{value}\" ja jaa uudelleen.",
+    "store_no_letter_or_digit": "Yhteisökauppaan jaettavassa nimessä on oltava vähintään yksi kirjain tai numero. Muuta \"{value}\" ja jaa uudelleen.",
     "store_share_failed": "Jakaminen epäonnistui: {error}",
     "store_already_shared": "Tämä sykli on jo yhteisökaupassa ohjelmana \"{program}\".",
     "store_shared": "Jaettu yhteisökauppaan - odottaa tarkistusta.",

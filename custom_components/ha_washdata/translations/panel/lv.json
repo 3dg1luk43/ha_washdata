@@ -1906,6 +1906,7 @@
     "store_imported": "Importēts profilā {profile}",
     "store_no_appliance": "Vispirms iestatījumos norādiet ierīces zīmolu un modeli.",
     "store_not_english": "Kopienas veikals pieņem tikai tekstu angļu valodā: burtus A-Z, ciparus un parastās pieturzīmes, ne vairāk kā {max} rakstzīmes. Mainiet \"{value}\" un kopīgojiet vēlreiz.",
+    "store_no_letter_or_digit": "Nosaukumā, ko kopīgojat kopienas veikalā, jābūt vismaz vienam burtam vai ciparam. Mainiet \"{value}\" un kopīgojiet vēlreiz.",
     "store_share_failed": "Kopīgošana neizdevās: {error}",
     "store_already_shared": "Jau ir kopienas veikalā kā \"{program}\".",
     "store_shared": "Kopīgots kopienas veikalā - gaida pārskatīšanu.",

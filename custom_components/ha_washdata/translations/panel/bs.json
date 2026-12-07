@@ -1977,6 +1977,7 @@
         "store_imported": "Uvezeno u {profile}",
         "store_no_appliance": "Prvo postavite marku i model uređaja u Postavkama.",
         "store_not_english": "Zajednička trgovina prihvata samo engleski: slova A-Z, cifre i uobičajenu interpunkciju, najviše {max} znakova. Promijenite „{value}” i podijelite ponovo.",
+        "store_no_letter_or_digit": "Naziv u zajedničkoj trgovini mora sadržavati barem jedno slovo ili cifru. Promijenite „{value}” i podijelite ponovo.",
         "store_share_failed": "Dijeljenje nije uspjelo: {error}",
         "store_already_shared": "Već je u zajedničkoj trgovini kao \"{program}\".",
         "store_shared": "Podijeljeno u zajedničku trgovinu, čeka pregled.",

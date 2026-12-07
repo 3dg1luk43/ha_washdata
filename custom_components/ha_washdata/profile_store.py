@@ -5597,10 +5597,12 @@ class ProfileStore:
                 # The date scan reads every stored record, and the maintenance sensor
                 # asks on every power reading, so it is cached until a cycle is added
                 # (odometer), deleted (record count), changes status (the scan counts
-                # completed runs, item 727a) or the task is logged again.
+                # completed runs, item 727a), moves its start (a trim or merge) or the
+                # history is replaced, or the task is logged again.
                 key = (
                     when.isoformat(), odometer, len(self.get_past_cycles()),
-                    self.status_generation,
+                    self.status_generation, getattr(self, "_start_edit_gen", 0),
+                    getattr(self, "_data_generation", 0),
                 )
                 cached = self._legacy_maintenance_cache.get(task_id)
                 if cached is not None and cached[0] == key:
@@ -8696,9 +8698,11 @@ class ProfileStore:
                 for k in ("min_duration", "max_duration", "avg_duration", "sample_cycle_id")
             )
         # The device type too: the build filters a dishwasher's cut-off runs
-        # (#531), so a type change must not reuse the other type's build.
+        # (#531), so a type change must not reuse the other type's build. And a
+        # washer's Stop Threshold, which finds its quiet tail (`tail_ref`, #541).
         evidence = (
-            tuple(self._evidence_sources), self.dtw_bandwidth, self.device_type, tuple(rows),
+            tuple(self._evidence_sources), self.dtw_bandwidth, self.device_type,
+            self._shape_tail_w(), tuple(rows),
         )
         return evidence, built, refs
 

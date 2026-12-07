@@ -2040,6 +2040,7 @@
     "store_name_required": "Enter a profile name",
     "store_no_appliance": "Set your appliance brand and model in Settings first.",
     "store_not_english": "The community store takes English only: letters A-Z, digits and ordinary punctuation, at most {max} characters. Change \"{value}\" and share again.",
+    "store_no_letter_or_digit": "A name in the community store needs at least one letter or digit. Change \"{value}\" and share again.",
     "store_pick_profile": "Pick a profile to merge into",
     "store_pick_profile_share": "Pick a profile to share into",
     "store_search_failed": "Search failed: {error}",
