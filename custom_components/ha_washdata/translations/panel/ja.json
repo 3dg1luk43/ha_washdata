@@ -35,11 +35,12 @@
         "btn": {
             "pause": "一時停止",
             "resume": "再開",
-            "terminate": "サイクルを終了",
+            "terminate": "完了にする",
             "record_start": "記録を開始",
             "record_stop": "記録を停止",
             "program": "プログラム",
-            "open_panel": "WashData を開く"
+            "open_panel": "WashData を開く",
+            "cancel": "中止"
         },
         "editor": {
             "show_power": "現在の電力を表示",
@@ -157,8 +158,8 @@
         "done": "完了",
         "edit": "編集",
         "export": "エクスポート",
-        "force_stop": "強制停止",
-        "force_stop_tip": "現在のサイクルをすぐに終了し、強制停止としてマークします",
+        "force_stop": "完了にする",
+        "force_stop_tip": "家電の運転は終わったのに WashData が検出できなかった場合: サイクルを今すぐ完了として終了します",
         "ignore": "無視する",
         "import_json": "JSONからインポート",
         "inspect": "検査する",
@@ -294,7 +295,10 @@
         "review_not_sure": "わからない",
         "review_prev": "前のサイクル",
         "review_next": "次のサイクル",
-        "apply_fix": "修正を適用"
+        "apply_fix": "修正を適用",
+        "cancel_cycle": "中止",
+        "cancel_cycle_tip": "プログラムを途中で止めた場合: 完了通知を送らず、学習にも使わずにサイクルを終了します",
+        "keep_cycle": "サイクルを続ける"
     },
     "note": {
         "off_delay": {
@@ -828,8 +832,8 @@
         "wipe_all_title": "すべてのデータを消去",
         "wipe_all_msg": "⚠️ すべてのサイクルとプロファイルを完全に削除します。この操作は元に戻せません。",
         "wipe_all_ok": "すべて消去",
-        "force_stop_title": "サイクルを強制停止",
-        "force_stop_msg": "アクティブなサイクルを今すぐ強制停止しますか？サイクルは中断として保存されます。",
+        "force_stop_title": "サイクルを完了にする",
+        "force_stop_msg": "家電の運転は終わりましたか？WashData は最後の動作の時点でサイクルを終了し、完了として保存して完了通知を送信します。プログラムを途中で止めた場合は、代わりに「中止」を使ってください。",
         "store_import": "基準サイクルをインポート",
         "store_share": "コミュニティストアに共有",
         "store_share_device": "このデバイスを共有",
@@ -847,7 +851,9 @@
         "undo_import_ok": "インポートを元に戻す",
         "undo_import_title": "前回のインポートを元に戻す",
         "bp_replace_title": "インストール済みのテンプレートを置換しますか?",
-        "bp_replace_library_msg": "Home Assistant には別のバージョンの「{name}」があります。テンプレートライブラリのものに置換しますか？これを使うオートメーションも一緒に変わります。"
+        "bp_replace_library_msg": "Home Assistant には別のバージョンの「{name}」があります。テンプレートライブラリのものに置換しますか？これを使うオートメーションも一緒に変わります。",
+        "cancel_cycle_title": "サイクルを中止",
+        "cancel_cycle_msg": "サイクルを中止しますか？中断として保存されます。完了通知も取り出しリマインダーも送信されず、WashData はこのサイクルから学習しません。"
     },
     "msg": {
         "usage_too_short": "使用頻度を表示するのに十分な履歴がまだありません。",
@@ -983,7 +989,7 @@
         "toast_delete_failed": "削除に失敗しました: {error}",
         "toast_error": "エラー: {error}",
         "toast_failed": "失敗しました: {error}",
-        "toast_force_stop_failed": "強制停止に失敗しました: {error}",
+        "toast_force_stop_failed": "完了処理に失敗しました: {error}",
         "toast_name_required": "名前が必要です",
         "toast_no_automation": "ここではオートメーションを作成できません",
         "toast_profile_name_required": "プロファイル名が必要です",
@@ -1159,7 +1165,8 @@
         "extend_no_history": "サイクル後のこのプラグの測定値が Home Assistant にありません。",
         "extend_overlaps": "終了位置を次のサイクルの開始より後に移動することはできません。",
         "extend_too_far": "終了位置は記録されたサイクルから最大 4 時間後まで移動できます。",
-        "extend_not_live": "延長できるのは、このデバイスが記録したサイクルだけです。"
+        "extend_not_live": "延長できるのは、このデバイスが記録したサイクルだけです。",
+        "toast_cancel_failed": "中止に失敗しました: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "実サイクルとみなす最短の稼働時間",
@@ -1800,7 +1807,7 @@
         "auto_label_complete": "自動ラベル付け完了",
         "automation_deleted": "オートメーションが削除されました",
         "correction_submitted": "修正を提出しました",
-        "cycle_force_stopped": "サイクル強制停止",
+        "cycle_force_stopped": "サイクルを完了にしました",
         "cycle_labelled": "サイクルラベル付き",
         "cycle_paused": "サイクルが一時停止されました",
         "cycle_resumed": "サイクルが再開されました",
@@ -1954,7 +1961,9 @@
         "copy_failed": "コピーできませんでした。テキストを選択して手動でコピーしてください。",
         "automation_label_failed": "オートメーションを作成しましたが、WashDataのラベルまたはカテゴリを追加できませんでした。",
         "review_answered": "保存しました: {program}",
-        "cycle_extended": "サイクルの終了位置を移動し、記録された測定値を追加しました"
+        "cycle_extended": "サイクルの終了位置を移動し、記録された測定値を追加しました",
+        "cycle_cancelled": "サイクルを中止しました",
+        "cancel_no_cycle": "中止できるアクティブなサイクルがありません"
     },
     "suggestion": {
         "observed_label": "観測値",
@@ -2045,7 +2054,7 @@
     },
     "col": {
         "profile_tip": "一致したプログラム名。ラベルなしは、サイクル終了時にプロファイルが一致しなかったことを意味します。",
-        "status_tip": "サイクルの結果: 完了（自然終了）、中断（急激な電力低下）、強制停止（手動）、または要レビュー（フィードバック保留中）。",
+        "status_tip": "サイクルの結果: 完了（自然に終了、または「完了にする」で終了）、中断（急激な電力低下、または「中止」）、強制停止（安全上の上限またはウォッチドッグによる終了）、または見直しが必要（フィードバック保留中）。",
         "date_tip": "サイクルが開始された日時。",
         "duration_tip": "開始から終了までのサイクル全体の実行時間。",
         "energy_tip": "使用した総エネルギー（kWh）。電力の時間変化から計算されます。",

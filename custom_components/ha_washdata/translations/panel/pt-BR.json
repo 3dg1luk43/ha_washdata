@@ -89,8 +89,8 @@
     "done": "Concluído",
     "edit": "Editar",
     "export": "Exportar",
-    "force_stop": "Forçar parada",
-    "force_stop_tip": "Encerrar imediatamente o ciclo atual e marcá-lo como parado forçadamente",
+    "force_stop": "Concluir",
+    "force_stop_tip": "O eletrodoméstico terminou, mas o WashData não percebeu: encerrar o ciclo agora como concluído",
     "ignore": "Ignorar",
     "import_json": "Importar de JSON",
     "inspect": "Inspecionar",
@@ -226,7 +226,10 @@
     "review_not_sure": "Não sei",
     "review_prev": "Ciclo anterior",
     "review_next": "Próximo ciclo",
-    "apply_fix": "Aplicar correção"
+    "apply_fix": "Aplicar correção",
+    "cancel_cycle": "Cancelar",
+    "cancel_cycle_tip": "Você parou o programa antes do fim: encerrar o ciclo sem notificação de fim e sem aprender com ele",
+    "keep_cycle": "Continuar ciclo"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -764,8 +767,8 @@
     "wipe_all_title": "Apagar todos os dados",
     "wipe_all_msg": "⚠️ Isto exclui permanentemente TODOS os ciclos e perfis. Esta ação não pode ser desfeita.",
     "wipe_all_ok": "Apagar tudo",
-    "force_stop_title": "Forçar parada do ciclo",
-    "force_stop_msg": "Forçar a parada do ciclo ativo agora? O ciclo será salvo como interrompido.",
+    "force_stop_title": "Concluir ciclo",
+    "force_stop_msg": "O eletrodoméstico terminou? O WashData encerra o ciclo na última atividade, salva como concluído e envia a notificação de fim. Se você parou o programa antes do fim, use Cancelar.",
     "store_import": "Importar ciclo de referência",
     "store_share": "Compartilhar na loja da comunidade",
     "store_share_device": "Compartilhar este dispositivo",
@@ -781,7 +784,9 @@
     "undo_import_ok": "Desfazer importação",
     "undo_import_title": "Desfazer a última importação",
     "bp_replace_title": "Substituir o modelo instalado?",
-    "bp_replace_library_msg": "O Home Assistant tem uma versão diferente de \"{name}\". Substituí-la pela da biblioteca de modelos? As automações que a usam mudam junto."
+    "bp_replace_library_msg": "O Home Assistant tem uma versão diferente de \"{name}\". Substituí-la pela da biblioteca de modelos? As automações que a usam mudam junto.",
+    "cancel_cycle_title": "Cancelar ciclo",
+    "cancel_cycle_msg": "Cancelar o ciclo? Ele é salvo como interrompido: sem notificação de fim, sem lembrete de descarga, e o WashData não aprende com ele."
   },
   "msg": {
     "usage_too_short": "Ainda não há histórico suficiente para mostrar com que frequência é usado.",
@@ -935,7 +940,7 @@
     "toast_delete_failed": "Exclusão falhou: {error}",
     "toast_error": "Erro: {error}",
     "toast_failed": "Falhou: {error}",
-    "toast_force_stop_failed": "Parada forçada falhou: {error}",
+    "toast_force_stop_failed": "Falha ao concluir: {error}",
     "toast_name_required": "Nome obrigatório",
     "toast_no_automation": "Não é possível criar automação aqui",
     "toast_profile_name_required": "O nome do perfil é obrigatório",
@@ -1113,7 +1118,8 @@
     "extend_no_history": "O Home Assistant não tem leituras deste plugue após o ciclo.",
     "extend_overlaps": "O fim não pode passar do início do próximo ciclo.",
     "extend_too_far": "O fim pode avançar no máximo 4 h além do ciclo registrado.",
-    "extend_not_live": "Só é possível estender um ciclo registrado por este dispositivo."
+    "extend_not_live": "Só é possível estender um ciclo registrado por este dispositivo.",
+    "toast_cancel_failed": "Falha ao cancelar: {error}"
   },
   "phase_desc": {
     "anti_crease": "Giros curtos ocasionais após a conclusão para reduzir amassados.",
@@ -1735,7 +1741,7 @@
     "auto_label_complete": "Rotulagem automática concluída",
     "automation_deleted": "Automação excluída",
     "correction_submitted": "Correção enviada",
-    "cycle_force_stopped": "Ciclo parado forçadamente",
+    "cycle_force_stopped": "Ciclo concluído",
     "cycle_labelled": "Ciclo rotulado",
     "cycle_paused": "Ciclo pausado",
     "cycle_resumed": "Ciclo retomado",
@@ -1893,7 +1899,9 @@
     "copy_failed": "Falha ao copiar. Selecione o texto e copie-o manualmente.",
     "automation_label_failed": "Automação criada, mas o rótulo ou categoria WashData não pôde ser adicionado.",
     "review_answered": "Salvo: {program}",
-    "cycle_extended": "Fim do ciclo movido; as leituras registradas foram adicionadas"
+    "cycle_extended": "Fim do ciclo movido; as leituras registradas foram adicionadas",
+    "cycle_cancelled": "Ciclo cancelado",
+    "cancel_no_cycle": "Nenhum ciclo ativo para cancelar"
   },
   "suggestion": {
     "observed_label": "Observado",
@@ -2003,7 +2011,7 @@
   },
   "col": {
     "profile_tip": "Nome do programa correspondente. Sem rótulo significa que nenhum perfil correspondeu no fim do ciclo.",
-    "status_tip": "Resultado do ciclo: Concluído (fim natural), Interrompido (queda abrupta de potência), Parado forçadamente (manual) ou Precisa de revisão (feedback pendente).",
+    "status_tip": "Resultado do ciclo: Concluído (terminou sozinho ou com Concluir), Interrompido (uma queda abrupta de potência ou Cancelar), Parado forçadamente (encerrado por um limite de segurança ou pelo watchdog) ou Precisa de revisão (feedback pendente).",
     "date_tip": "Data e hora de início do ciclo.",
     "duration_tip": "Tempo total de execução do ciclo, do início ao fim.",
     "energy_tip": "Energia total consumida (kWh), calculada a partir da potência ao longo do tempo.",
@@ -2201,11 +2209,12 @@
     "btn": {
       "pause": "Pausar",
       "resume": "Retomar",
-      "terminate": "Encerrar ciclo",
+      "terminate": "Concluir",
       "record_start": "Iniciar gravação",
       "record_stop": "Parar gravação",
       "program": "Programa",
-      "open_panel": "Abrir WashData"
+      "open_panel": "Abrir WashData",
+      "cancel": "Cancelar"
     },
     "editor": {
       "show_power": "Mostrar potência atual",

@@ -157,6 +157,7 @@ async def test_idle_unmatched_cycle_past_ceiling_is_force_ended() -> None:
     await mgr._watchdog_check_stuck_cycle(NOW)
 
     mgr.detector.force_end.assert_called_once()
+    assert mgr.detector.force_end.call_args.kwargs["gate"] == "watchdog_unmatched_ceiling"
     assert mgr._current_power == 0.0
 
 

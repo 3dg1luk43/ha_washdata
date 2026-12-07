@@ -411,7 +411,7 @@ class _TailSim:
         class _Det:
             _on_cycle_end = None
 
-            def force_end(self, _ts) -> None:
+            def force_end(self, _ts, **_kw) -> None:
                 sim.calls.append("force_end")
 
         self.detector = _Det()
@@ -463,7 +463,7 @@ class _ForceEndSim(_TailSim):
             def _on_cycle_end(self, data: dict) -> None:   # wrapped by the task
                 sim.kept.append(data)
 
-            def force_end(self, _ts) -> None:
+            def force_end(self, _ts, **_kw) -> None:
                 self._on_cycle_end({"duration": 2400.0, "status": "force_stopped",
                                     "start_time": "2026-10-01T08:00:00+00:00"})
 
@@ -575,3 +575,42 @@ def test_an_unmeasurable_cycle_is_listed_as_skipped_not_dropped(monkeypatch):
     assert "above the recorded stop threshold" in um["skipped"][0]["reason"]
     assert um["splits_added"] == [] and um["interrupted_added"] == []
 
+
+
+# ---------------------------------------------------------------------------
+# Item 753: the relabel arm
+# ---------------------------------------------------------------------------
+
+
+def _hand_end(quiet_rows: int, cid: str = "h") -> dict:
+    pts = [[float(t * 60), 400.0] for t in range(30)] + [
+        [float((30 + i) * 60), 0.5] for i in range(quiet_rows)
+    ]
+    return {"id": cid, "status": "completed", "termination_reason": "user",
+            "start_time": "2026-05-01T08:00:00+00:00",
+            "end_time": f"2026-05-01T08:{29 + quiet_rows:02d}:00+00:00",
+            "duration": pts[-1][0], "power_data": pts, "energy_wh": 999.0}
+
+
+def test_relabel_hand_ends_cuts_a_quiet_hand_end_at_its_last_activity() -> None:
+    quiet, busy = _hand_end(10, "q"), _hand_end(1, "b")  # 10 min vs 1 min quiet
+    timeout = {**_hand_end(10, "t"), "termination_reason": "timeout"}
+    out, n = loop.relabel_hand_ends([quiet, busy, timeout], 2.0, 180.0, "quiet")
+    assert n == 1
+    q, b, t = out
+    assert q["termination_reason"] == "user_finish" and q["end_gate"] == "user_finish"
+    assert q["duration"] == 29 * 60.0 and q["power_data"][-1] == [29 * 60.0, 400.0]
+    assert q["energy_wh"] == pytest.approx(400.0 * 29 / 60, rel=1e-3)
+    assert b is busy and t is timeout
+    out_all, n_all = loop.relabel_hand_ends([quiet, busy], 2.0, 180.0, "all")
+    assert n_all == 2 and out_all[1]["termination_reason"] == "user_finish"
+
+
+def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
+    def res(applied: dict, erased: int) -> dict:
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3,
+                "erased": [{}] * erased, "rounds": [{"applied": applied, "standby_advisory": False}]}
+
+    assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
+    bad = loop.compare_relabel([res({}, 0)], [res({"stop_threshold_w": [1, 2]}, 1)])
+    assert len(bad) == 2

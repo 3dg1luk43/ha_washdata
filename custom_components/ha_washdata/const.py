@@ -31,16 +31,59 @@ class TerminationReason(StrEnum):
     TIMEOUT = "timeout"          # low-power off_delay elapsed (normal completion)
     SMART = "smart"              # smart-termination heuristic finished the cycle
     FORCE_STOPPED = "force_stopped"  # watchdog / no-update force end
-    USER = "user"                # user manually stopped the cycle
+    # Ended by hand and its length is not a programme length: Finish pressed while
+    # the appliance still drew power or before it had been quiet for the Off Delay
+    # (register item 753), and every hand end stored before 0.6.3 (intent unknown).
+    USER = "user"
     TERMINAL_DROP = "terminal_drop"  # anomalously-early hard cliff-to-0 (opt-in)
     DOOR = "door"                # door held open at the end (#342, #524): natural
     EXTERNAL = "external"        # External End Trigger fired (register 640): natural
+    # Item 753: Finish pressed on an appliance already quiet at the press (the end
+    # WashData missed); a finished run, stored at its natural end.
+    USER_FINISH = "user_finish"
+    USER_CANCEL = "user_cancel"  # item 753: Cancel, stored interrupted
 
 
-#: Natural ends that automations still see as ``user``, the reason both carried
-#: until 0.6.1: stored under their own reason so the statistics count them as
-#: ends the appliance reached, reported as before so no automation changes.
-AUTOMATION_USER_REASONS = frozenset({TerminationReason.DOOR, TerminationReason.EXTERNAL})
+class EndGate(StrEnum):
+    """Which end path closed a cycle (register item 753), stored as ``end_gate``.
+
+    Finer than :class:`TerminationReason`, which stays the value learning and
+    automations read: no learning or end decision reads the gate. Values are
+    stable once shipped (never renamed or translated; new ones may be added).
+    """
+
+    QUIET_WAIT = "quiet_wait"                    # ENDING fallback, energy gate passed
+    QUIET_WAIT_FLAT_STANDBY = "quiet_wait_flat_standby"  # energy gate skipped (DETECT-08)
+    QUIET_WAIT_PULSES = "quiet_wait_pulses"      # window held only ignored pulses (#474)
+    DURATION_ANCHORED = "duration_anchored"      # duration-anchored finalize
+    STANDBY_BAND = "standby_band"                # standby-band finalize, near-stop tier
+    STANDBY_BAND_LOOSE = "standby_band_loose"    # standby-band finalize, loose tier
+    SMART = "smart"                              # Smart Termination
+    ANTICREASE_FINALISE = "anticrease_finalise"  # anti-crease finalise
+    TERMINAL_DROP = "terminal_drop"              # terminal-drop fast finalize
+    DURATION_CAP = "duration_cap"                # RUNNING / ENDING duration cap
+    FLAT_POWER = "flat_power"                    # flat-power stop
+    WATCHDOG_ZOMBIE = "watchdog_zombie"          # > 3x expected and > 4 h
+    WATCHDOG_UNMATCHED_CEILING = "watchdog_unmatched_ceiling"
+    WATCHDOG_GHOST = "watchdog_ghost"            # ghost suppressor (ghost_rules)
+    WATCHDOG_STALE_LOW_POWER = "watchdog_stale_low_power"
+    WATCHDOG_STALE_ACTIVE = "watchdog_stale_active"  # force_end_stuck
+    REPLAY_FLUSH = "replay_flush"                # a replay that never ended, flushed
+    DOOR = "door"                                # door held open at the end
+    EXTERNAL = "external"                        # External End Trigger
+    USER_FINISH = "user_finish"                  # Finish (button, panel, card, WS)
+    USER_CANCEL = "user_cancel"                  # Cancel
+    RECORDING = "recording"                      # saved from a manual recording
+
+
+#: Ends that automations see as ``user``: the door and External End Trigger ends,
+#: which carried it until 0.6.1 and are stored under their own reason so the
+#: statistics count them as ends the appliance reached, and every hand end (item
+#: 753), whose ``status`` tells a Cancel (``interrupted``) from a Finish.
+AUTOMATION_USER_REASONS = frozenset({
+    TerminationReason.DOOR, TerminationReason.EXTERNAL,
+    TerminationReason.USER_FINISH, TerminationReason.USER_CANCEL,
+})
 
 
 def automation_termination_reason(reason: Any) -> Any:
@@ -54,17 +97,21 @@ def automation_termination_reason(reason: Any) -> Any:
 #: underrun badge's own test): a dishwasher's 6.7 min Rinse is not a false start.
 #: A cancelled 10.8 min Quick wash (0.37 of its median) stays interrupted. Real
 #: completed cycles run as short as 0.13-0.49 of their programme's median, so a
-#: short run is never demoted the other way. Only after a natural end (not a user
-#: or watchdog stop, not a plug pull).
+#: short run is never demoted the other way. Only after a natural end (not a
+#: watchdog stop, a plug pull, a Cancel or an untrusted hand end); a trusted Finish
+#: (``USER_FINISH``: quiet at the press, item 753) is one.
 COMPLETION_BY_PROGRAMME_REASONS = frozenset({
     TerminationReason.TIMEOUT, TerminationReason.SMART,
     TerminationReason.DOOR, TerminationReason.EXTERNAL,
+    TerminationReason.USER_FINISH,
 })
 
 # Completed cycles stay eligible for anti-wrinkle handling only for these
-# reasons (a user-stopped cycle is intentionally excluded).
+# reasons. A hand end used to be excluded because it could be a cancel; Cancel is
+# its own button now (item 753), so a Finish is eligible (the detector also takes
+# an untrusted Finish, stored ``user``, by its gate).
 ANTI_WRINKLE_ELIGIBLE_REASONS = frozenset(
-    {TerminationReason.TIMEOUT, TerminationReason.SMART}
+    {TerminationReason.TIMEOUT, TerminationReason.SMART, TerminationReason.USER_FINISH}
 )
 
 # Configuration keys
@@ -1220,6 +1267,11 @@ STATE_FINISHED = "finished"
 STATE_ANTI_WRINKLE = "anti_wrinkle"
 STATE_INTERRUPTED = "interrupted"
 STATE_FORCE_STOPPED = "force_stopped"
+
+# Register item 757: the Repairs entry (one per device, ``<this>_<entry_id>``) that
+# names the automations and scripts pressing Force End Cycle, which means Finish
+# since 0.6.3 (item 753). A transition notice: drop it once 0.6.x is old.
+FORCE_STOP_ISSUE = "force_stop_is_finish"
 
 # States in which a cycle is in progress: what `binary_sensor.*_running` reports.
 # Only `running` used to count, so the sensor turned off during every soak, pause

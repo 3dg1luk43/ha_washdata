@@ -78,6 +78,7 @@ Everything lives under `devtools/testbox/`:
 | `assert_run.py` | the acceptance checks, run by `smoke.sh` step 7 |
 | `check_notify_actions.sh` | the notification-ACTION delivery path, ~1 min, standalone |
 | `check_unload_confirm.sh` | unload confirmation without a door sensor (#451): the button entity, the service and the confirmation-entity listener, ~3 min, standalone |
+| `check_finish_cancel.sh` | Finish and Cancel (item 753): both buttons under their names, Finish stores `user_finish` and notifies, Cancel stores `user_cancel` / interrupted and sends nothing; then an automation pressing Force End Cycle and a restart: Repairs names it for that device only (item 757), ~3 min, standalone |
 | `log_check.sh` | fails on a deprecated-API report ("Detected that custom integration 'ha_washdata' ...", a WARNING), an ha_washdata ERROR or a traceback in the box's log; run it right after a check (CI does) |
 | `check_extend_end.sh` | Trim moving a cycle's end past its trace from the recorder (#536): extend, trim back to the same trace and energy, refused at the next run, ~2 min, standalone |
 | `check_clean_restart.sh` | the Clean state across a graceful restart and a SIGKILL crash (#500): original start kept, reminder not resent, door and Mark Unloaded still clear it, ~8 min, standalone |

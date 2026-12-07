@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pozastaviť",
       "resume": "Pokračovať",
-      "terminate": "Ukončiť cyklus",
+      "terminate": "Dokončiť",
       "record_start": "Spustiť záznam",
       "record_stop": "Zastaviť záznam",
       "program": "Program",
-      "open_panel": "Otvoriť WashData"
+      "open_panel": "Otvoriť WashData",
+      "cancel": "Zrušiť"
     },
     "editor": {
       "show_power": "Zobraziť aktuálny výkon",
@@ -175,8 +176,8 @@
     "done": "Hotovo",
     "edit": "Upraviť",
     "export": "Exportovať",
-    "force_stop": "Nútené zastavenie",
-    "force_stop_tip": "Okamžite ukončiť aktuálny cyklus a označiť ho ako nútene zastavený",
+    "force_stop": "Dokončiť",
+    "force_stop_tip": "Spotrebič už skončil, ale WashData to nezachytil: ukončiť cyklus teraz ako dokončený",
     "ignore": "Ignorovať",
     "import_json": "Importovať z JSON",
     "inspect": "Skontrolovať",
@@ -306,7 +307,10 @@
     "review_not_sure": "Neviem s istotou",
     "review_prev": "Predchádzajúci cyklus",
     "review_next": "Ďalší cyklus",
-    "apply_fix": "Použiť opravu"
+    "apply_fix": "Použiť opravu",
+    "cancel_cycle": "Zrušiť",
+    "cancel_cycle_tip": "Program ste zastavili predčasne: ukončiť cyklus bez oznámenia o dokončení a bez učenia sa z neho",
+    "keep_cycle": "Ponechať cyklus"
   },
   "note": {
     "off_delay": {
@@ -855,8 +859,8 @@
     "wipe_all_title": "Vymazať všetky dáta",
     "wipe_all_msg": "⚠️ Týmto trvalo odstránite VŠETKY cykly a profily. Túto akciu nie je možné vrátiť späť.",
     "wipe_all_ok": "Vymazať všetko",
-    "force_stop_title": "Vynútiť zastavenie cyklu",
-    "force_stop_msg": "Vynútiť teraz zastavenie aktívneho cyklu? Cyklus sa uloží ako prerušený.",
+    "force_stop_title": "Dokončiť cyklus",
+    "force_stop_msg": "Dokončil už spotrebič program? WashData ukončí cyklus v mieste jeho poslednej aktivity, uloží ho ako dokončený a odošle oznámenie o dokončení. Ak ste program zastavili predčasne, použite radšej Zrušiť.",
     "store_import": "Importovať referenčný cyklus",
     "store_share": "Zdieľať do komunitného obchodu",
     "store_share_device": "Zdieľať nastavenie zariadenia",
@@ -874,7 +878,9 @@
     "undo_import_ok": "Vrátiť import späť",
     "undo_import_title": "Vrátiť späť posledný import",
     "bp_replace_title": "Nahradiť nainštalovanú šablónu?",
-    "bp_replace_library_msg": "Home Assistant má inú verziu \"{name}\". Nahradiť ju verziou z knižnice šablón? Automatizácie, ktoré ju používajú, sa zmenia s ňou."
+    "bp_replace_library_msg": "Home Assistant má inú verziu \"{name}\". Nahradiť ju verziou z knižnice šablón? Automatizácie, ktoré ju používajú, sa zmenia s ňou.",
+    "cancel_cycle_title": "Zrušiť cyklus",
+    "cancel_cycle_msg": "Zrušiť cyklus? Uloží sa ako prerušený: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí."
   },
   "msg": {
     "usage_too_short": "Zatiaľ nie je dosť histórie na zobrazenie, ako často spotrebič beží.",
@@ -1035,7 +1041,7 @@
     "toast_delete_failed": "Vymazanie zlyhalo: {error}",
     "toast_error": "Chyba: {error}",
     "toast_failed": "Zlyhalo: {error}",
-    "toast_force_stop_failed": "Nútené zastavenie zlyhalo: {error}",
+    "toast_force_stop_failed": "Dokončenie zlyhalo: {error}",
     "toast_name_required": "Vyžaduje sa názov",
     "toast_no_automation": "Tu nie je možné vytvoriť automatizáciu",
     "toast_profile_name_required": "Vyžaduje sa názov profilu",
@@ -1216,7 +1222,8 @@
     "extend_no_history": "Home Assistant nemá po cykle žiadne merania z tejto zásuvky.",
     "extend_overlaps": "Koniec nemožno posunúť za začiatok ďalšieho cyklu.",
     "extend_too_far": "Koniec možno posunúť najviac o 4 h za zaznamenaný cyklus.",
-    "extend_not_live": "Predĺžiť možno len cyklus, ktorý zaznamenalo toto zariadenie."
+    "extend_not_live": "Predĺžiť možno len cyklus, ktorý zaznamenalo toto zariadenie.",
+    "toast_cancel_failed": "Zrušenie zlyhalo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Príležitostné krátke otáčanie bubna po dokončení na predchádzanie krčeniu oblečenia.",
@@ -1910,7 +1917,7 @@
     "auto_label_complete": "Automatické označovanie dokončené",
     "automation_deleted": "Automatizácia odstránená",
     "correction_submitted": "Oprava odoslaná",
-    "cycle_force_stopped": "Cyklus nútene zastavený",
+    "cycle_force_stopped": "Cyklus dokončený",
     "cycle_labelled": "Cyklus označený",
     "cycle_paused": "Cyklus pozastavený",
     "cycle_resumed": "Cyklus obnovený",
@@ -2070,7 +2077,9 @@
     "copy_failed": "Kopírovanie zlyhalo. Vyberte text a skopírujte ho ručne.",
     "automation_label_failed": "Automatizácia vytvorená, ale štítok alebo kategória WashData nemohli byť pridané.",
     "review_answered": "Uložené: {program}",
-    "cycle_extended": "Koniec cyklu posunutý; zaznamenané merania boli pridané"
+    "cycle_extended": "Koniec cyklu posunutý; zaznamenané merania boli pridané",
+    "cycle_cancelled": "Cyklus zrušený",
+    "cancel_no_cycle": "Žiadny aktívny cyklus na zrušenie"
   },
   "trend": {
     "down": "Klesajúci trend",
@@ -2108,7 +2117,7 @@
   },
   "col": {
     "profile_tip": "Názov zhodného programu. Bez štítku znamená, že na konci cyklu sa nezhodoval žiadny profil.",
-    "status_tip": "Výsledok cyklu: Dokončené (prirodzený koniec), Prerušené (náhly pokles výkonu), Vynútené zastavenie (ručne) alebo Vyžaduje kontrolu (čaká sa spätná väzba).",
+    "status_tip": "Výsledok cyklu: Dokončené (skončil sám alebo tlačidlom Dokončiť), Prerušený (náhly pokles výkonu alebo Zrušiť), Nútene zastavené (ukončený bezpečnostným limitom alebo watchdogom) alebo Vyžaduje preskúmanie (čaká sa na spätnú väzbu).",
     "date_tip": "Dátum a čas začatia cyklu.",
     "duration_tip": "Celkový čas behu cyklu od začiatku do konca.",
     "energy_tip": "Celková spotrebovaná energia (kWh), vypočítaná z výkonu v čase.",

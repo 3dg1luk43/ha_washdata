@@ -175,7 +175,7 @@ def test_a_discarded_end_does_not_stand_in_for_the_tail_flush() -> None:
     sim.discarded.append(ghost_rules.DISCARD_GHOST)
     sim.tail_step = lambda ts: None          # the tail never closes it on its own
     flushed: list = []
-    sim.detector.force_end = lambda ts: flushed.append(ts)
+    sim.detector.force_end = lambda ts, **_kw: flushed.append(ts)
     sim.run_tail()
     assert len(flushed) == 1
 

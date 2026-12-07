@@ -89,8 +89,8 @@
     "done": "Terminat",
     "edit": "Editați",
     "export": "Exportați",
-    "force_stop": "Oprire forțată",
-    "force_stop_tip": "Termina imediat ciclul curent și marchează-l ca oprit forțat",
+    "force_stop": "Finalizare",
+    "force_stop_tip": "Aparatul a terminat, dar WashData nu a observat: încheiați acum ciclul ca finalizat",
     "ignore": "Ignorați",
     "import_json": "Importați din JSON",
     "inspect": "Inspectați",
@@ -226,7 +226,10 @@
     "review_not_sure": "Nu știu",
     "review_prev": "Ciclul anterior",
     "review_next": "Ciclul următor",
-    "apply_fix": "Aplicați corecția"
+    "apply_fix": "Aplicați corecția",
+    "cancel_cycle": "Anulare",
+    "cancel_cycle_tip": "Ați oprit programul mai devreme: încheiați ciclul fără notificare de finalizare și fără ca WashData să învețe din el",
+    "keep_cycle": "Continuați ciclul"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -764,8 +767,8 @@
     "wipe_all_title": "Ștergeți toate datele",
     "wipe_all_msg": "⚠️ Aceasta șterge definitiv TOATE ciclurile și profilurile. Această acțiune nu poate fi anulată.",
     "wipe_all_ok": "Ștergeți tot",
-    "force_stop_title": "Opriți forțat ciclul",
-    "force_stop_msg": "Opriți forțat ciclul activ acum? Ciclul va fi salvat ca întrerupt.",
+    "force_stop_title": "Finalizați ciclul",
+    "force_stop_msg": "A terminat aparatul? WashData încheie ciclul la ultima sa activitate, îl salvează ca finalizat și trimite notificarea de finalizare. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
     "store_import": "Importați ciclu de referință",
     "store_share": "Partajați în magazinul comunității",
     "store_share_device": "Partajați acest dispozitiv",
@@ -781,7 +784,9 @@
     "undo_import_ok": "Anulați importul",
     "undo_import_title": "Anulați ultimul import",
     "bp_replace_title": "Înlocuiți șablonul instalat?",
-    "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el."
+    "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el.",
+    "cancel_cycle_title": "Anulați ciclul",
+    "cancel_cycle_msg": "Anulați ciclul? Este salvat ca întrerupt: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din el."
   },
   "msg": {
     "usage_too_short": "Nu există încă suficient istoric pentru a arăta cât de des funcționează.",
@@ -935,7 +940,7 @@
     "toast_delete_failed": "Ștergere eșuată: {error}",
     "toast_error": "Eroare: {error}",
     "toast_failed": "Eșuat: {error}",
-    "toast_force_stop_failed": "Oprire forțată eșuată: {error}",
+    "toast_force_stop_failed": "Finalizare eșuată: {error}",
     "toast_name_required": "Nume obligatoriu",
     "toast_no_automation": "Nu se poate crea automatizare aici",
     "toast_profile_name_required": "Numele profilului este obligatoriu",
@@ -1113,7 +1118,8 @@
     "extend_no_history": "Home Assistant nu are citiri de la această priză după ciclu.",
     "extend_overlaps": "Sfârșitul nu poate fi mutat după începutul ciclului următor.",
     "extend_too_far": "Sfârșitul poate fi mutat cu cel mult 4 h după ciclul înregistrat.",
-    "extend_not_live": "Doar un ciclu înregistrat de acest dispozitiv poate fi prelungit."
+    "extend_not_live": "Doar un ciclu înregistrat de acest dispozitiv poate fi prelungit.",
+    "toast_cancel_failed": "Anulare eșuată: {error}"
   },
   "phase_desc": {
     "anti_crease": "Rotiri scurte ocazionale ale tamburului după finalizare pentru a reduce șifonarea.",
@@ -1735,7 +1741,7 @@
     "auto_label_complete": "Etichetare automată finalizată",
     "automation_deleted": "Automatizare ștearsă",
     "correction_submitted": "Corecție trimisă",
-    "cycle_force_stopped": "Ciclu oprit forțat",
+    "cycle_force_stopped": "Ciclu finalizat",
     "cycle_labelled": "Ciclu etichetat",
     "cycle_paused": "Ciclu în pauză",
     "cycle_resumed": "Ciclu reluat",
@@ -1893,7 +1899,9 @@
     "copy_failed": "Copiere eșuată. Selectați textul și copiați-l manual.",
     "automation_label_failed": "Automatizare creată, dar eticheta sau categoria WashData nu a putut fi adăugată.",
     "review_answered": "Salvat: {program}",
-    "cycle_extended": "Sfârșitul ciclului a fost mutat; citirile înregistrate au fost adăugate"
+    "cycle_extended": "Sfârșitul ciclului a fost mutat; citirile înregistrate au fost adăugate",
+    "cycle_cancelled": "Ciclu anulat",
+    "cancel_no_cycle": "Niciun ciclu activ de anulat"
   },
   "suggestion": {
     "observed_label": "Observat",
@@ -2003,7 +2011,7 @@
   },
   "col": {
     "profile_tip": "Numele programului corespunzător. Neetichetat înseamnă că niciun profil nu a corespuns la sfârșitul ciclului.",
-    "status_tip": "Rezultatul ciclului: Finalizat (sfârșit natural), Întrerupt (scădere bruscă de putere), Oprit forțat (manual) sau Necesită revizuire (feedback în așteptare).",
+    "status_tip": "Rezultatul ciclului: Finalizat (s-a încheiat singur sau prin Finalizare), Întrerupt (o scădere bruscă de putere sau Anulare), Oprit forțat (încheiat de o limită de siguranță sau de watchdog) sau Necesită revizuire (feedback în așteptare).",
     "date_tip": "Data și ora la care a început ciclul.",
     "duration_tip": "Durata totală de rulare a ciclului, de la început până la sfârșit.",
     "energy_tip": "Energia totală consumată (kWh), calculată din putere în timp.",
@@ -2201,11 +2209,12 @@
     "btn": {
       "pause": "Pauză",
       "resume": "Reluare",
-      "terminate": "Încheie ciclul",
+      "terminate": "Finalizare",
       "record_start": "Porniți înregistrarea",
       "record_stop": "Opriți înregistrarea",
       "program": "Program",
-      "open_panel": "Deschide WashData"
+      "open_panel": "Deschide WashData",
+      "cancel": "Anulare"
     },
     "editor": {
       "show_power": "Afișează puterea actuală",

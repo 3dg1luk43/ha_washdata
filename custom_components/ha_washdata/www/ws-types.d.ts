@@ -1038,6 +1038,10 @@ export interface TerminateCycleRequest {
   entry_id: string;
 }
 
+export interface CancelCycleRequest {
+  entry_id: string;
+}
+
 export interface GetPlaygroundSettingsRequest {
   entry_id: string;
   include_suggestions?: boolean;
@@ -1312,6 +1316,7 @@ export interface WashDataWsRequests {
   "ha_washdata/pause_cycle": PauseCycleRequest;
   "ha_washdata/resume_cycle": ResumeCycleRequest;
   "ha_washdata/terminate_cycle": TerminateCycleRequest;
+  "ha_washdata/cancel_cycle": CancelCycleRequest;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsRequest;
   "ha_washdata/save_playground_preset": SavePlaygroundPresetRequest;
   "ha_washdata/delete_playground_preset": DeletePlaygroundPresetRequest;
@@ -1429,6 +1434,7 @@ export interface WashDataWsResponses {
   "ha_washdata/pause_cycle": OkResponse;
   "ha_washdata/resume_cycle": OkResponse;
   "ha_washdata/terminate_cycle": OkResponse;
+  "ha_washdata/cancel_cycle": OkResponse;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsResponse;
   "ha_washdata/save_playground_preset": PlaygroundPresetsResponse;
   "ha_washdata/delete_playground_preset": PlaygroundPresetsResponse;

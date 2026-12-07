@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pauzēt",
       "resume": "Turpināt",
-      "terminate": "Beigt ciklu",
+      "terminate": "Pabeigt",
       "record_start": "Sākt ierakstīšanu",
       "record_stop": "Apturēt ierakstīšanu",
       "program": "Programma",
-      "open_panel": "Atvērt WashData"
+      "open_panel": "Atvērt WashData",
+      "cancel": "Atcelt"
     },
     "editor": {
       "show_power": "Rādīt pašreizējo jaudu",
@@ -163,8 +164,8 @@
     "done": "Gatavs",
     "edit": "Rediģēt",
     "export": "Eksportēt",
-    "force_stop": "Piespiedu apstāšanās",
-    "force_stop_tip": "Nekavējoties pārtraukt pašreizējo ciklu un atzīmēt to kā piespiedu kārtā apturētu",
+    "force_stop": "Pabeigt",
+    "force_stop_tip": "Ierīce ir beigusi darbu, bet WashData to nepamanīja: pabeigt ciklu tūlīt un saglabāt kā pabeigtu",
     "ignore": "Ignorēt",
     "import_json": "Importēt no JSON",
     "inspect": "Pārbaudīt",
@@ -302,7 +303,10 @@
     "review_not_sure": "Nezinu",
     "review_prev": "Iepriekšējais cikls",
     "review_next": "Nākamais cikls",
-    "apply_fix": "Lietot labojumu"
+    "apply_fix": "Lietot labojumu",
+    "cancel_cycle": "Atcelt",
+    "cancel_cycle_tip": "Jūs apturējāt programmu pirms laika: beigt ciklu bez beigu paziņojuma un nemācīties no tā",
+    "keep_cycle": "Ļaut ciklam turpināties"
   },
   "note": {
     "off_delay": {
@@ -846,8 +850,8 @@
     "wipe_all_title": "Notīrīt visus datus",
     "wipe_all_msg": "⚠️ Tas neatgriezeniski dzēš VISUS ciklus un profilus. Šo nevar atsaukt.",
     "wipe_all_ok": "Dzēst visu",
-    "force_stop_title": "Piespiedu kārtā apturēt ciklu",
-    "force_stop_msg": "Piespiedu kārtā apturēt aktīvo ciklu tagad? Cikls tiks saglabāts kā pārtraukts.",
+    "force_stop_title": "Pabeigt ciklu",
+    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData beidz ciklu tā pēdējās darbības brīdī, saglabā to kā pabeigtu un nosūta beigu paziņojumu. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
     "store_import": "Importēt atsauces ciklu",
     "store_share": "Kopīgot kopienas veikalā",
     "store_share_device": "Kopīgot šo ierīci",
@@ -865,7 +869,9 @@
     "undo_import_ok": "Atsaukt importēšanu",
     "undo_import_title": "Atsaukt pēdējo importēšanu",
     "bp_replace_title": "Aizstāt instalēto veidni?",
-    "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to."
+    "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to.",
+    "cancel_cycle_title": "Atcelt ciklu",
+    "cancel_cycle_msg": "Atcelt ciklu? Tas tiek saglabāts kā pārtraukts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tā nemācās."
   },
   "msg": {
     "usage_too_short": "Vēl nav pietiekami daudz vēstures, lai parādītu, cik bieži ierīce darbojas.",
@@ -1011,7 +1017,7 @@
     "toast_delete_failed": "Dzēšana neizdevās: {error}",
     "toast_error": "Kļūda: {error}",
     "toast_failed": "Neizdevās: {error}",
-    "toast_force_stop_failed": "Piespiedu apturēšana neizdevās: {error}",
+    "toast_force_stop_failed": "Pabeigšana neizdevās: {error}",
     "toast_name_required": "Nosaukums obligāts",
     "toast_no_automation": "Šeit nevar izveidot automatizāciju",
     "toast_profile_name_required": "Profila nosaukums ir obligāts",
@@ -1197,7 +1203,8 @@
     "extend_no_history": "Home Assistant nav ierakstījis šī spraudņa rādījumus pēc cikla.",
     "extend_overlaps": "Beigas nevar pārvietot aiz nākamā cikla sākuma.",
     "extend_too_far": "Beigas var pārvietot ne vairāk kā 4 h aiz ierakstītā cikla.",
-    "extend_not_live": "Pagarināt var tikai ciklu, ko ierakstījusi šī ierīce."
+    "extend_not_live": "Pagarināt var tikai ciklu, ko ierakstījusi šī ierīce.",
+    "toast_cancel_failed": "Atcelšana neizdevās: {error}"
   },
   "phase_desc": {
     "anti_crease": "Laiku pa laikam pēc pabeigšanas trumulis īsi griežas, lai samazinātu grumbiņas.",
@@ -1751,7 +1758,7 @@
     "clear": "Viennozīmīgi",
     "completed": "Pabeigts",
     "fine_tuning": "precizēt tagad...",
-    "force_stopped": "Spēks apstājās",
+    "force_stopped": "Piespiedu kārtā apturēta",
     "idle": "Dīkstāvē",
     "interrupted": "Pārtrauca",
     "ready": "Gatavs apstrādei",
@@ -1820,7 +1827,7 @@
     "auto_label_complete": "Automātiskā etiķete ir pabeigta",
     "automation_deleted": "Automatizācija izdzēsta",
     "correction_submitted": "Labojums iesniegts",
-    "cycle_force_stopped": "Cikls piespiedu kārtā apturēts",
+    "cycle_force_stopped": "Cikls pabeigts",
     "cycle_labelled": "Cikls marķēts",
     "cycle_paused": "Cikls apturēts",
     "cycle_resumed": "Cikls ir atsākts",
@@ -1977,7 +1984,9 @@
     "copy_failed": "Kopēšana neizdevās. Atlasiet tekstu un kopējiet to manuāli.",
     "automation_label_failed": "Automatizācija izveidota, bet WashData etiķeti vai kategoriju nevarēja pievienot.",
     "review_answered": "Saglabāts: {program}",
-    "cycle_extended": "Cikla beigas pārvietotas; ierakstītie rādījumi pievienoti"
+    "cycle_extended": "Cikla beigas pārvietotas; ierakstītie rādījumi pievienoti",
+    "cycle_cancelled": "Cikls atcelts",
+    "cancel_no_cycle": "Nav aktīva cikla, ko atcelt"
   },
   "suggestion": {
     "observed_label": "Novērotais",
@@ -2087,7 +2096,7 @@
   },
   "col": {
     "profile_tip": "Atbilstošās programmas nosaukums. Bez birkas nozīmē, ka cikla beigās neatbilda neviens profils.",
-    "status_tip": "Cikla iznākums: Pabeigts (dabiskas beigas), Pārtraukts (straujš jaudas kritums), Piespiedu apturēts (manuāli) vai Nepieciešams pārskats (gaida atsauksmi).",
+    "status_tip": "Cikla iznākums: Pabeigts (beidzās pats vai ar pogu Pabeigt), Pārtrauca (straujš jaudas kritums vai Atcelt), Piespiedu kārtā apturēta (beidza drošības ierobežojums vai sargsuns) vai Nepieciešama pārskatīšana (gaida atsauksmi).",
     "date_tip": "Datums un laiks, kad cikls sākās.",
     "duration_tip": "Kopējais cikla darbības laiks no sākuma līdz beigām.",
     "energy_tip": "Kopējā patērētā enerģija (kWh), aprēķināta no jaudas laikā.",

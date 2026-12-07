@@ -46,18 +46,20 @@ const BUTTON_TKEYS = {
   pause: "pause_cycle",
   resume: "resume_cycle",
   terminate: "force_end_cycle",
+  cancel: "cancel_cycle",
   record_start: "record_start",
   record_stop: "record_stop",
 };
 const BUTTON_ICONS = {
   pause: "mdi:pause",
   resume: "mdi:play",
-  terminate: "mdi:stop",
+  terminate: "mdi:flag-checkered",
+  cancel: "mdi:cancel",
   record_start: "mdi:record-circle-outline",
   record_stop: "mdi:stop-circle-outline",
   open_panel: "mdi:open-in-new",
 };
-const BUTTON_ORDER = ["pause", "resume", "terminate", "record_start", "record_stop", "program", "open_panel"];
+const BUTTON_ORDER = ["pause", "resume", "terminate", "cancel", "record_start", "record_stop", "program", "open_panel"];
 
 const ACTIVE_STATES = ["running", "paused", "user_paused", "ending", "starting", "anti_wrinkle"];
 // States where button.py's PauseCycleButton is available, so the card must not
@@ -800,7 +802,8 @@ class WashDataCard extends HTMLElement {
     const map = {
       pause: "Pause",
       resume: "Resume",
-      terminate: "End cycle",
+      terminate: "Finish",
+      cancel: "Cancel",
       record_start: "Start recording",
       record_stop: "Stop recording",
       open_panel: "Open WashData",
@@ -1228,6 +1231,8 @@ class WashDataCard extends HTMLElement {
       pause: PAUSABLE_STATES.includes(sk),
       resume: sk === "user_paused",
       terminate: vm.isActive,
+      // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
+      cancel: vm.isActive && sk !== "anti_wrinkle",
       record_start: !vm.isActive,
       record_stop: true,
       open_panel: true,

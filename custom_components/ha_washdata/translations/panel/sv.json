@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pausa",
       "resume": "Återuppta",
-      "terminate": "Avsluta cykel",
+      "terminate": "Slutför",
       "record_start": "Starta inspelning",
       "record_stop": "Stoppa inspelning",
       "program": "Program",
-      "open_panel": "Öppna WashData"
+      "open_panel": "Öppna WashData",
+      "cancel": "Avbryt"
     },
     "editor": {
       "show_power": "Visa aktuell effekt",
@@ -162,8 +163,8 @@
     "done": "Klar",
     "edit": "Redigera",
     "export": "Exportera",
-    "force_stop": "Tvångsstopp",
-    "force_stop_tip": "Avsluta den pågående cykeln omedelbart och markera den som tvångsstopad",
+    "force_stop": "Slutför",
+    "force_stop_tip": "Apparaten är klar men WashData missade det: avsluta cykeln nu som klar",
     "ignore": "Ignorera",
     "import_json": "Importera från JSON",
     "inspect": "Inspektera",
@@ -298,7 +299,10 @@
     "review_not_sure": "Inte säker",
     "review_prev": "Föregående cykel",
     "review_next": "Nästa cykel",
-    "apply_fix": "Tillämpa korrigering"
+    "apply_fix": "Tillämpa korrigering",
+    "cancel_cycle": "Avbryt",
+    "cancel_cycle_tip": "Du stoppade programmet i förtid: avsluta cykeln utan slutavisering och utan att WashData lär sig av den",
+    "keep_cycle": "Låt cykeln fortsätta"
   },
   "note": {
     "off_delay": {
@@ -839,8 +843,8 @@
     "wipe_all_title": "Radera all data",
     "wipe_all_msg": "⚠️ Detta raderar permanent ALLA cykler och profiler. Detta kan inte ångras.",
     "wipe_all_ok": "Radera allt",
-    "force_stop_title": "Tvångsstoppa cykel",
-    "force_stop_msg": "Tvångsstoppa den aktiva cykeln nu? Cykeln sparas som avbruten.",
+    "force_stop_title": "Slutför cykel",
+    "force_stop_msg": "Är apparaten klar? WashData avslutar cykeln vid dess senaste aktivitet, sparar den som klar och skickar slutaviseringen. Om du stoppade programmet i förtid, använd Avbryt i stället.",
     "store_import": "Importera referenscykel",
     "store_share": "Dela till gemenskapsbutiken",
     "store_share_device": "Dela den här apparaten",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Ångra import",
     "undo_import_title": "Ångra senaste import",
     "bp_replace_title": "Ersätta den installerade mallen?",
-    "bp_replace_library_msg": "Home Assistant har en annan version av \"{name}\". Ersätta den med den från mallbiblioteket? Automatiseringar som använder den ändras med den."
+    "bp_replace_library_msg": "Home Assistant har en annan version av \"{name}\". Ersätta den med den från mallbiblioteket? Automatiseringar som använder den ändras med den.",
+    "cancel_cycle_title": "Avbryt cykel",
+    "cancel_cycle_msg": "Avbryta cykeln? Den sparas som avbruten: ingen slutavisering, ingen lossningspåminnelse, och WashData lär sig inte av den."
   },
   "msg": {
     "usage_too_short": "Inte tillräckligt med historik än för att visa hur ofta apparaten körs.",
@@ -1005,7 +1011,7 @@
     "toast_delete_failed": "Borttagning misslyckades: {error}",
     "toast_error": "Fel: {error}",
     "toast_failed": "Misslyckades: {error}",
-    "toast_force_stop_failed": "Tvångsstopp misslyckades: {error}",
+    "toast_force_stop_failed": "Kunde inte slutföra cykeln: {error}",
     "toast_name_required": "Namn krävs",
     "toast_no_automation": "Kan inte skapa automatisering här",
     "toast_profile_name_required": "Profilnamn krävs",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistant har inga mätvärden från den här kontakten efter cykeln.",
     "extend_overlaps": "Slutet kan inte flyttas förbi starten av nästa cykel.",
     "extend_too_far": "Slutet kan flyttas högst 4 tim förbi den registrerade cykeln.",
-    "extend_not_live": "Endast en cykel som den här enheten har registrerat kan förlängas."
+    "extend_not_live": "Endast en cykel som den här enheten har registrerat kan förlängas.",
+    "toast_cancel_failed": "Kunde inte avbryta cykeln: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Diskmaskin: sekunder under Stopptröskel sedan senaste aktiviteten som krävs för att avsluta väntan på den sista tömningen efter den förväntade längden",
@@ -1891,7 +1898,7 @@
     "auto_label_complete": "Automatisk märkning klar",
     "automation_deleted": "Automatisering borttagen",
     "correction_submitted": "Korrigering skickad",
-    "cycle_force_stopped": "Cykel tvångsstoppad",
+    "cycle_force_stopped": "Cykel slutförd",
     "cycle_labelled": "Cykel märkt",
     "cycle_paused": "Cykel pausad",
     "cycle_resumed": "Cykel återupptagen",
@@ -2047,7 +2054,9 @@
     "copy_failed": "Kopiering misslyckades. Markera texten och kopiera manuellt.",
     "automation_label_failed": "Automatisering skapad, men WashData-etiketten eller kategorin kunde inte läggas till.",
     "review_answered": "Sparat: {program}",
-    "cycle_extended": "Cykelns slut flyttat; de registrerade mätvärdena lades till"
+    "cycle_extended": "Cykelns slut flyttat; de registrerade mätvärdena lades till",
+    "cycle_cancelled": "Cykel avbruten",
+    "cancel_no_cycle": "Ingen aktiv cykel att avbryta"
   },
   "trend": {
     "down": "Nedåtgående trend",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Namnet på det matchade programmet. Utan etikett betyder att ingen profil matchade vid cykelns slut.",
-    "status_tip": "Cykelresultat: Slutförd (naturligt slut), Avbruten (plötsligt effektfall), Tvångsstoppad (manuellt) eller Behöver granskning (feedback väntar).",
+    "status_tip": "Cykelresultat: Klar (avslutades av sig själv eller med Slutför), Avbruten (ett plötsligt effektfall eller Avbryt), Tvångsstoppad (avslutad av en säkerhetsgräns eller vakthunden) eller Behöver granskning (feedback väntar).",
     "date_tip": "Datum och tid då cykeln startade.",
     "duration_tip": "Total körtid för cykeln från start till slut.",
     "energy_tip": "Total förbrukad energi (kWh), beräknad från effekt över tid.",

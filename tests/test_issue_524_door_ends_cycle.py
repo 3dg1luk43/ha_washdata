@@ -125,6 +125,7 @@ async def test_door_held_open_while_paused_ends_the_cycle(
     assert ends[0]["status"] == "completed"
     # A natural end, not a hand stop (PR #529 review)...
     assert ends[0]["termination_reason"] == TerminationReason.DOOR
+    assert ends[0]["end_gate"] == "door"  # item 753
     # ...stored as the timeout stores a washer's: up to its last active reading,
     # not the quiet, the dwell and the door.
     assert ends[0]["duration"] <= WASH_S

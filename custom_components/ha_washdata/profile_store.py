@@ -14268,6 +14268,11 @@ class ProfileStore:
                 orig = str(c.get("profile_name") or "")
                 target = name_remap.get(orig, orig)
                 if cycle_destination == "reference":
+                    # Stored as completed below, so an interrupted run (a false
+                    # start, a plug pull, a Cancel) would shape the envelope
+                    # (register item 754).
+                    if c.get("status") == "interrupted":
+                        continue
                     raw_sid = c.get("id")
                     dkey = _ref_dedup_key(raw_sid)
                     if dkey and dkey in existing_ref_sources:
@@ -15359,6 +15364,8 @@ class ProfileStore:
         c1.pop("manual_duration", None)
         # A new run: the status stays, and no later label takes it back (item 727a).
         c1.pop("status_promoted", None)
+        # The first part's gate no longer says how the merged cycle ended (item 753).
+        c1.pop("end_gate", None)
 
         # Generate new compressed power_data [offset, power]
         new_power_data: list[list[float]] = []

@@ -38,6 +38,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.ha_washdata import playground, trace_codec
 from custom_components.ha_washdata.const import (
+    EndGate,
     DEVICE_TYPE_WASHING_MACHINE,
     DOMAIN,
     STATE_FINISHED,
@@ -362,13 +363,13 @@ def _feed_pause_cycle(det: CycleDetector, until: int = 2400) -> list[float]:
 def test_the_detector_lists_its_keepalives_only_when_asked() -> None:
     det, ends = _detector()
     keepalives = _feed_pause_cycle(det)
-    det.force_end(T0 + timedelta(seconds=2400))
+    det.force_end(T0 + timedelta(seconds=2400), gate=EndGate.WATCHDOG_ZOMBIE)
     assert ends and ends[0][SYNTHETIC_OFFSETS_KEY] == keepalives
     _assert_names_rows(ends[0])
 
     quiet, quiet_ends = _detector(record=False)  # a replay / history import
     _feed_pause_cycle(quiet)
-    quiet.force_end(T0 + timedelta(seconds=2400))
+    quiet.force_end(T0 + timedelta(seconds=2400), gate=EndGate.WATCHDOG_ZOMBIE)
     assert SYNTHETIC_OFFSETS_KEY not in quiet_ends[0]
 
 
@@ -389,7 +390,7 @@ def test_the_list_survives_a_restart_and_an_older_snapshot_leaves_it_unknown() -
     assert SYNTHETIC_OFFSETS_KEY not in old_ends[0]
     # The next cycle is recorded from its start, so it says again.
     _feed_pause_cycle(restored_old)
-    restored_old.force_end(T0 + timedelta(seconds=2400))
+    restored_old.force_end(T0 + timedelta(seconds=2400), gate=EndGate.WATCHDOG_ZOMBIE)
     assert SYNTHETIC_OFFSETS_KEY in old_ends[1]
 
 
@@ -397,7 +398,7 @@ def _feed_pause_cycle_tail(det: CycleDetector) -> None:
     for t in range(1050, 1200, 30):
         det.process_reading(400.0, T0 + timedelta(seconds=t))
     det.process_reading(0.0, T0 + timedelta(seconds=1200))
-    det.force_end(T0 + timedelta(seconds=1500))
+    det.force_end(T0 + timedelta(seconds=1500), gate=EndGate.WATCHDOG_ZOMBIE)
 
 
 # --- (c) the list follows every edit of the trace ------------------------------------

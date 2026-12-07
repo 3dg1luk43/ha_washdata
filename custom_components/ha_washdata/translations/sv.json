@@ -499,7 +499,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Tvinga cykelavslut"
+        "name": "Slutför cykeln"
+      },
+      "cancel_cycle": {
+        "name": "Avbryt cykeln"
       },
       "pause_cycle": {
         "name": "Pauscykel"
@@ -516,6 +519,12 @@
       "mark_unloaded": {
         "name": "Markera som lossad"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: \"Tvinga cykelavslut\" heter nu \"Slutför cykeln\"",
+      "description": "Från och med WashData 0.6.3 betyder knappen {finish} \"apparaten är klar\": cykeln sparas som färdig, aviseringen om att den är klar skickas och WashData lär sig av cykeln. Följande trycker på den: {users}.\n\nOm någon av dem trycker på den för att stoppa ett program i förtid, låt den i stället trycka på knappen \"Avbryt cykeln\" för {device}. Den sparar cykeln som avbruten och skickar ingenting. Om det är \"Slutför cykeln\" som avses kan du ignorera detta. Detta försvinner vid nästa start när inget längre trycker på knappen."
     }
   },
   "exceptions": {

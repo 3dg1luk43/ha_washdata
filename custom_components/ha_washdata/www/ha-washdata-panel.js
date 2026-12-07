@@ -139,7 +139,7 @@ const _WD_TRIGGERS = [
 ];
 
 // Detector states that mean "a cycle is in flight". Single source for the device
-// bar dot, the status header and the pause/resume/force-stop controls -- these
+// bar dot, the status header and the pause/resume/finish/cancel controls -- these
 // used to be three hand-copied lists and the controls one had drifted (it was
 // missing 'paused', so an auto-paused cycle showed no buttons at all).
 const _ACTIVE_STATES = ['running', 'starting', 'paused', 'user_paused', 'ending', 'anti_wrinkle'];
@@ -5881,11 +5881,14 @@ class HaWashdataPanel extends HTMLElement {
       const showPause = cycleActive && !isUserPaused;
       const showResume = isUserPaused;
       const showStop = cycleActive || isUserPaused;
+      // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
+      const showCancel = showStop && state !== 'anti_wrinkle';
       if (!showPause && !showResume && !showStop) return '';
       return `<div class="wd-cycle-ctrl" style="margin-top:0">
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
-        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="terminate-cycle" title="${_esc(this._t('btn.force_stop_tip', {}, 'Immediately end the current cycle and mark it as force-stopped'))}">${this._t('btn.force_stop', {}, 'Force Stop')}</button>` : ''}
+        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
+        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
       </div>`;
     })();
 
@@ -6282,7 +6285,7 @@ class HaWashdataPanel extends HTMLElement {
       <th style="width:26px;padding:6px 4px 6px 8px"></th>
       ${_th(this._t('lbl.profile', {}, 'Profile'), 'profile', col === 'profile', dir, 'cycsort', '', this._t('col.profile_tip', {}, 'Matched program name. Unlabelled means no profile matched at end of cycle.'))}
       <th class="wd-tc-flags" title="${_esc(this._t('col.flags_tip', {}, 'Review, anomaly and source flags for the cycle. Hover an icon for detail.'))}">${this._t('lbl.flags', {}, 'Flags')}</th>
-      ${_th(this._t('lbl.status', {}, 'Status'), 'status', col === 'status', dir, 'cycsort', '', this._t('col.status_tip', {}, 'Cycle outcome: Completed (natural end), Interrupted (abrupt power drop), Force Stopped (manual), or Needs Review (feedback pending).'))}
+      ${_th(this._t('lbl.status', {}, 'Status'), 'status', col === 'status', dir, 'cycsort', '', this._t('col.status_tip', {}, 'Cycle outcome: Completed (finished on its own or by Finish), Interrupted (an abrupt power drop or Cancel), Force Stopped (ended by a safety limit or the watchdog), or Needs Review (feedback pending).'))}
       ${_th(this._t('lbl.date', {}, 'Date'), 'date', col === 'date', dir, 'cycsort', '', this._t('col.date_tip', {}, 'Date and time the cycle started.'))}
       ${_th(this._t('lbl.duration', {}, 'Duration'), 'duration', col === 'duration', dir, 'cycsort', 'right', this._t('col.duration_tip', {}, 'Total cycle run time from start to end.'))}
       ${_th(this._t('lbl.energy', {}, 'Energy'), 'energy', col === 'energy', dir, 'cycsort', 'right', this._t('col.energy_tip', {}, 'Total energy used (kWh), computed from power over time.'))}
@@ -8853,7 +8856,8 @@ class HaWashdataPanel extends HTMLElement {
           <div style="font-size:.78em;color:var(--secondary-text-color)">${_esc(a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || ''))}</div>
         </div>`).join('')
       : `<div style="font-size:.82em;color:var(--success-color,#4caf50)">✓ ${this._t('msg.pg_no_alerts', {}, 'No issues detected in this run.')}</div>`;
-    const term = o.termination_reason ? String(o.termination_reason) : '—';
+    // The reason, then the gate that ended it (item 753), e.g. "timeout · quiet_wait".
+    const term = o.termination_reason ? String(o.termination_reason) + (o.end_gate ? ' · ' + String(o.end_gate) : '') : '—';
     const dur = o.final_duration_s ? Math.round(o.final_duration_s / 60) + ' min' : '—';
     const proj = o.projected_energy_wh != null
       ? (o.projected_energy_wh >= 1000 ? _fmtNum(o.projected_energy_wh / 1000, 2) + ' kWh' : _fmtNum(Math.round(o.projected_energy_wh), 0) + ' Wh')
@@ -8973,7 +8977,7 @@ class HaWashdataPanel extends HTMLElement {
       return `<tr class="wd-pg-hrow${sel}" data-action="pg-open-cycle" data-cid="${_esc(r.cycle_id)}" title="${_esc(this._t('msg.pg_row_load_hint', {}, 'Load this cycle in the graph above'))}">
         <td>${_esc(when)}</td>
         <td><span style="color:${okColor};font-weight:700">${ok}</span> ${_esc(match)}${labelGlyph}</td>
-        <td>${_esc(String(r.termination_reason || '—'))}</td>
+        <td>${_esc(r.termination_reason ? String(r.termination_reason) + (r.end_gate ? ' · ' + String(r.end_gate) : '') : '—')}</td>
         <td style="font-variant-numeric:tabular-nums">${durM}${over}${alertGlyph}</td>
         ${h.diff ? `<td>${deltaCol}</td>` : ''}
       </tr>`;
@@ -11748,7 +11752,7 @@ class HaWashdataPanel extends HTMLElement {
       // `items`: optional [{text, sub}] rows listed under the message (Apply-all preview).
       const items = (m.items || []).map(i => `<li>${_esc(i.text)}${i.sub ? `<div class="wd-sug-impact-line">${_esc(i.sub)}</div>` : ''}</li>`).join('');
       body = `<h2>${_esc(m.title)}</h2><p class="wd-info">${_esc(m.message)}</p>${items ? `<ul class="wd-confirm-list">${items}</ul>` : ''}
-        <div class="wd-modal-actions"><button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.cancel', {}, 'Cancel')}</button>
+        <div class="wd-modal-actions"><button class="wd-btn wd-btn-secondary" data-maction="cancel">${m.dismissLabel ? _esc(m.dismissLabel) : this._t('btn.cancel', {}, 'Cancel')}</button>
         <button class="wd-btn ${m.okPrimary ? 'wd-btn-primary' : 'wd-btn-danger'}" data-maction="ok">${_esc(m.okLabel || this._t('btn.confirm', {}, 'Confirm'))}</button></div>`;
     } else if (m.type === 'label-cycle') {
       body = `<h2>${this._t('modal.label_cycle', {}, 'Label Cycle')}</h2>
@@ -15115,15 +15119,34 @@ class HaWashdataPanel extends HTMLElement {
     } else if (a === 'terminate-cycle') {
       this._modal = {
         type: 'confirm',
-        title: this._t('modal.force_stop_title', {}, 'Force Stop Cycle'),
-        message: this._t('modal.force_stop_msg', {}, 'Force-stop the active cycle now? The cycle will be saved as interrupted.'),
-        okLabel: this._t('btn.force_stop', {}, 'Force Stop'),
+        title: this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
+        message: this._tText('modal.force_stop_msg', {}, 'Has the appliance finished? WashData ends the cycle at its last activity, saves it as finished and sends the finish notification. If you stopped the program early, use Cancel instead.'),
+        okLabel: this._tText('btn.force_stop', {}, 'Finish'),
+        okPrimary: true,
         onOk: async () => {
           try {
             await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid });
-            this._showToast(this._t('toast.cycle_force_stopped', {}, 'Cycle force-stopped'));
+            this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
             await this._fetchAll();
-          } catch (e) { this._showToast(this._tText('msg.toast_force_stop_failed', {error: e.message || e}, 'Force stop failed: ' + (e.message || e)), 'error'); }
+          } catch (e) { this._showToast(this._tText('msg.toast_force_stop_failed', {error: e.message || e}, 'Finish failed: ' + (e.message || e)), 'error'); }
+        },
+      };
+      this._render();
+
+    } else if (a === 'cancel-cycle') {
+      this._modal = {
+        type: 'confirm',
+        title: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
+        message: this._tText('modal.cancel_cycle_msg', {}, 'Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.'),
+        okLabel: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
+        dismissLabel: this._tText('btn.keep_cycle', {}, 'Keep Cycle'),
+        onOk: async () => {
+          try {
+            const r = await this._ws({ type: `${_DOMAIN}/cancel_cycle`, entry_id: eid });
+            if (r && r.ok === false) { this._showToast(this._tText('toast.cancel_no_cycle', {}, 'No active cycle to cancel'), 'error'); return; }
+            this._showToast(this._tText('toast.cycle_cancelled', {}, 'Cycle cancelled'));
+            await this._fetchAll();
+          } catch (e) { this._showToast(this._tText('msg.toast_cancel_failed', {error: e.message || e}, 'Cancel failed: ' + (e.message || e)), 'error'); }
         },
       };
       this._render();

@@ -35,11 +35,12 @@
         "btn": {
             "pause": "일시정지",
             "resume": "재개",
-            "terminate": "주기 종료",
+            "terminate": "완료 처리",
             "record_start": "기록 시작",
             "record_stop": "기록 중지",
             "program": "프로그램",
-            "open_panel": "WashData 열기"
+            "open_panel": "WashData 열기",
+            "cancel": "취소"
         },
         "editor": {
             "show_power": "현재 전력 표시",
@@ -157,8 +158,8 @@
         "done": "완료",
         "edit": "편집",
         "export": "내보내기",
-        "force_stop": "강제 정지",
-        "force_stop_tip": "현재 사이클을 즉시 종료하고 강제 정지로 표시합니다",
+        "force_stop": "완료 처리",
+        "force_stop_tip": "기기는 이미 작동을 마쳤지만 WashData가 감지하지 못한 경우: 지금 사이클을 완료로 종료합니다",
         "ignore": "무시",
         "import_json": "JSON에서 가져오기",
         "inspect": "검사",
@@ -294,7 +295,10 @@
         "review_not_sure": "잘 모르겠음",
         "review_prev": "이전 사이클",
         "review_next": "다음 사이클",
-        "apply_fix": "수정 적용"
+        "apply_fix": "수정 적용",
+        "cancel_cycle": "취소",
+        "cancel_cycle_tip": "프로그램을 일찍 멈춘 경우: 완료 알림 없이, 학습에 사용하지 않고 사이클을 종료합니다",
+        "keep_cycle": "사이클 계속"
     },
     "note": {
         "off_delay": {
@@ -828,8 +832,8 @@
         "wipe_all_title": "모든 데이터 지우기",
         "wipe_all_msg": "⚠️ 모든 사이클과 프로필이 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다.",
         "wipe_all_ok": "전부 지우기",
-        "force_stop_title": "사이클 강제 정지",
-        "force_stop_msg": "지금 실행 중인 사이클을 강제 정지하시겠습니까? 사이클은 중단됨으로 저장됩니다.",
+        "force_stop_title": "사이클 완료 처리",
+        "force_stop_msg": "기기가 작동을 마쳤나요? WashData는 마지막 활동 시점에서 사이클을 종료하고, 완료로 저장한 뒤 완료 알림을 보냅니다. 프로그램을 일찍 멈춘 경우에는 대신 \"취소\"를 사용하세요.",
         "store_import": "참조 주기 가져오기",
         "store_share": "커뮤니티 스토어에 공유",
         "store_share_device": "이 기기 공유",
@@ -847,7 +851,9 @@
         "undo_import_ok": "가져오기 실행 취소",
         "undo_import_title": "마지막 가져오기 실행 취소",
         "bp_replace_title": "설치된 템플릿을 교체하시겠습니까?",
-        "bp_replace_library_msg": "Home Assistant에 다른 버전의 \"{name}\"이(가) 있습니다. 템플릿 라이브러리의 버전으로 교체하시겠습니까? 이를 사용하는 자동화도 함께 바뀝니다."
+        "bp_replace_library_msg": "Home Assistant에 다른 버전의 \"{name}\"이(가) 있습니다. 템플릿 라이브러리의 버전으로 교체하시겠습니까? 이를 사용하는 자동화도 함께 바뀝니다.",
+        "cancel_cycle_title": "사이클 취소",
+        "cancel_cycle_msg": "사이클을 취소하시겠습니까? 중단됨으로 저장됩니다. 완료 알림과 꺼내기 알림을 보내지 않으며, WashData는 이 사이클에서 학습하지 않습니다."
     },
     "msg": {
         "usage_too_short": "사용 빈도를 표시할 만큼 기록이 아직 충분하지 않습니다.",
@@ -983,7 +989,7 @@
         "toast_delete_failed": "삭제 실패: {error}",
         "toast_error": "오류: {error}",
         "toast_failed": "실패: {error}",
-        "toast_force_stop_failed": "강제 중지 실패: {error}",
+        "toast_force_stop_failed": "완료 처리 실패: {error}",
         "toast_name_required": "이름이 필요합니다",
         "toast_no_automation": "여기서는 자동화를 생성할 수 없습니다",
         "toast_profile_name_required": "프로필 이름이 필요합니다",
@@ -1159,7 +1165,8 @@
         "extend_no_history": "사이클 이후 이 플러그의 측정값이 Home Assistant에 없습니다.",
         "extend_overlaps": "끝 지점은 다음 사이클의 시작 이후로 이동할 수 없습니다.",
         "extend_too_far": "끝 지점은 기록된 사이클 이후 최대 4시간까지 이동할 수 있습니다.",
-        "extend_not_live": "이 기기가 기록한 사이클만 연장할 수 있습니다."
+        "extend_not_live": "이 기기가 기록한 사이클만 연장할 수 있습니다.",
+        "toast_cancel_failed": "취소 실패: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "실제 사이클로 인정되는 최단 실행",
@@ -1800,7 +1807,7 @@
         "auto_label_complete": "자동 라벨 완료",
         "automation_deleted": "자동화가 삭제되었습니다.",
         "correction_submitted": "수정사항이 제출되었습니다.",
-        "cycle_force_stopped": "사이클 강제 정지",
+        "cycle_force_stopped": "사이클 완료 처리됨",
         "cycle_labelled": "라벨이 붙은 사이클",
         "cycle_paused": "주기가 일시중지됨",
         "cycle_resumed": "사이클 재개",
@@ -1954,7 +1961,9 @@
         "copy_failed": "복사 실패. 텍스트를 선택하여 수동으로 복사하세요.",
         "automation_label_failed": "자동화가 생성되었지만 WashData 라벨 또는 카테고리를 추가할 수 없었습니다.",
         "review_answered": "저장됨: {program}",
-        "cycle_extended": "사이클 끝 지점을 이동하고 기록된 측정값을 추가했습니다"
+        "cycle_extended": "사이클 끝 지점을 이동하고 기록된 측정값을 추가했습니다",
+        "cycle_cancelled": "사이클 취소됨",
+        "cancel_no_cycle": "취소할 실행 중인 사이클이 없습니다"
     },
     "suggestion": {
         "observed_label": "관측값",
@@ -2045,7 +2054,7 @@
     },
     "col": {
         "profile_tip": "매칭된 프로그램 이름입니다. 라벨 없음은 사이클 종료 시 일치하는 프로필이 없음을 의미합니다.",
-        "status_tip": "사이클 결과: 완료됨(자연 종료), 중단됨(급격한 전력 강하), 강제 정지됨(수동), 또는 검토 필요(피드백 대기 중).",
+        "status_tip": "사이클 결과: 완료됨(스스로 끝났거나 \"완료 처리\"로 종료), 중단됨(급격한 전력 강하 또는 \"취소\"), 강제 정지됨(안전 한도 또는 워치독으로 종료), 또는 검토 필요(피드백 대기 중).",
         "date_tip": "사이클이 시작된 날짜와 시간입니다.",
         "duration_tip": "시작부터 종료까지의 총 사이클 실행 시간입니다.",
         "energy_tip": "사용한 총 에너지(kWh)로, 시간에 따른 전력으로 계산합니다.",

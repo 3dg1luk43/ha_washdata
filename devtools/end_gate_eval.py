@@ -878,6 +878,7 @@ def _simulate(
     watchdog's longest silence) after its last reading, where it is force-ended as
     the Playground's tail does. A cycle the tail closes replays exactly as before.
     """
+    from custom_components.ha_washdata.const import EndGate  # noqa: PLC0415
     sim = playground._DetailSim(  # noqa: SLF001
         cycle, cfg, None, store, opts or {}, None, False, prebuilt,
     )
@@ -897,9 +898,9 @@ def _simulate(
         finally:
             in_step = False
 
-    def force_end(ts: datetime) -> None:
+    def force_end(ts: datetime, **kw: Any) -> None:
         if in_step:
-            real_force_end(ts)   # the watchdog's ghost suppressor on a tail tick
+            real_force_end(ts, **kw)   # the watchdog's ghost suppressor on a tail tick
         else:
             flush.append(ts)     # the tail's own flush, held back until it is known
 
@@ -920,9 +921,9 @@ def _simulate(
         if det.state in _RUN_STATES:
             ts += step
             sim.cursor["t"] = (ts - sim.base).total_seconds()
-            det.force_end(ts)
+            det.force_end(ts, gate=EndGate.REPLAY_FLUSH)
     elif flush:
-        det.force_end(flush[0])
+        det.force_end(flush[0], gate=EndGate.REPLAY_FLUSH)
     return sim.finalize()
 
 
@@ -1401,6 +1402,9 @@ def _replay_export(
             "matched_profile": out.get("matched_profile"),
             "confidence": out.get("confidence"),
             "termination_reason": out.get("termination_reason"),
+            # Which gate ended it (item 753). Diagnostic: not in _baseline_summary,
+            # so --check is unchanged.
+            "end_gate": str(out.get("end_gate")) if out.get("end_gate") else None,
             "off_delay": cfg.off_delay,
             "min_off_gap": cfg.min_off_gap,
             "no_shortening": no_shortening,
@@ -1810,10 +1814,34 @@ def _print_summary(rows: list[dict[str, Any]]) -> None:
         " in minutes."
     )
     print("weak = matched cycles whose final confidence is below 0.4 (the gate's bar).")
+    _print_gate_counts(rows)
     _print_ac_summary(rows)
     _print_aw_restarts(rows)
     _print_stall_summary(rows)
     _print_standby_summary(rows)
+
+
+def gate_counts(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    """Detected ends per device type and gate (item 753), ``ALL`` first."""
+    out: dict[str, dict[str, int]] = {}
+    for r in rows:
+        if not r.get("detected"):
+            continue
+        gate = r.get("end_gate") or "none"
+        for scope in ("ALL", r.get("device_type") or "?"):
+            out.setdefault(scope, {})
+            out[scope][gate] = out[scope].get(gate, 0) + 1
+    return out
+
+
+def _print_gate_counts(rows: list[dict[str, Any]]) -> None:
+    counts = gate_counts(rows)
+    if not counts:
+        return
+    print("\nEnds per gate (the gate that ended each detected cycle):")
+    for scope, by_gate in counts.items():
+        parts = ", ".join(f"{g} {n}" for g, n in sorted(by_gate.items(), key=lambda kv: (-kv[1], kv[0])))
+        print(f"  {scope:<16}{parts}")
 
 
 def _print_aw_restarts(rows: list[dict[str, Any]]) -> None:

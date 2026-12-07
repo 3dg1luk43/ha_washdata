@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Gera hlé",
       "resume": "Halda áfram",
-      "terminate": "Ljúka lotu",
+      "terminate": "Ljúka",
       "record_start": "Hefja upptöku",
       "record_stop": "Stöðva upptöku",
       "program": "Prógramm",
-      "open_panel": "Opna WashData"
+      "open_panel": "Opna WashData",
+      "cancel": "Hætta við"
     },
     "editor": {
       "show_power": "Sýna núverandi afl",
@@ -162,8 +163,8 @@
     "done": "Búið",
     "edit": "Breyta",
     "export": "Útflutningur",
-    "force_stop": "Þvingaðu stöðvun",
-    "force_stop_tip": "Endaðu núverandi lotu strax og merktu hana sem þvingað stöðvaða",
+    "force_stop": "Ljúka",
+    "force_stop_tip": "Tækið er búið en WashData missti af því: ljúktu lotunni núna með stöðuna Lokið",
     "ignore": "Hunsa",
     "import_json": "Flytja inn frá JSON",
     "inspect": "Skoðaðu",
@@ -298,7 +299,10 @@
     "review_not_sure": "Veit ekki",
     "review_prev": "Fyrri lota",
     "review_next": "Næsta lota",
-    "apply_fix": "Notaðu leiðréttingu"
+    "apply_fix": "Notaðu leiðréttingu",
+    "cancel_cycle": "Hætta við",
+    "cancel_cycle_tip": "Þú stöðvaðir kerfið of snemma: endaðu lotuna án lokatilkynningar og án þess að WashData læri af henni",
+    "keep_cycle": "Láta lotuna halda áfram"
   },
   "note": {
     "off_delay": {
@@ -839,8 +843,8 @@
     "wipe_all_title": "Þurrka út öll gögn",
     "wipe_all_msg": "⚠️ Þetta eyðir varanlega ÖLLUM lotum og prófílum. Þetta er ekki hægt að afturkalla.",
     "wipe_all_ok": "Þurrka út allt",
-    "force_stop_title": "Þvinga stöðvun lotu",
-    "force_stop_msg": "Þvinga virku lotuna til að stöðvast núna? Lotan verður vistuð sem trufluð.",
+    "force_stop_title": "Ljúka lotu",
+    "force_stop_msg": "Er tækið búið? WashData lýkur lotunni við síðustu virkni hennar, vistar hana með stöðuna Lokið og sendir lokatilkynninguna. Ef þú stöðvaðir kerfið of snemma skaltu frekar nota Hætta við.",
     "store_import": "Flytja inn viðmiðunarlotu",
     "store_share": "Deila í samfélagsverslun",
     "store_share_device": "Deila þessu tæki",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Afturkalla innflutning",
     "undo_import_title": "Afturkalla síðasta innflutning",
     "bp_replace_title": "Skipta út uppsettu sniðmáti?",
-    "bp_replace_library_msg": "Home Assistant er með aðra útgáfu af \"{name}\". Skipta henni út fyrir þá úr sniðmátasafninu? Sjálfvirkni sem notar hana breytist með henni."
+    "bp_replace_library_msg": "Home Assistant er með aðra útgáfu af \"{name}\". Skipta henni út fyrir þá úr sniðmátasafninu? Sjálfvirkni sem notar hana breytist með henni.",
+    "cancel_cycle_title": "Hætta við lotu",
+    "cancel_cycle_msg": "Hætta við lotuna? Hún verður vistuð sem trufluð: engin lokatilkynning, engin losunaráminning og WashData lærir ekki af henni."
   },
   "msg": {
     "usage_too_short": "Ekki næg saga enn til að sýna hversu oft tækið er í gangi.",
@@ -1005,7 +1011,7 @@
     "toast_delete_failed": "Eyðing mistókst: {error}",
     "toast_error": "Villa: {error}",
     "toast_failed": "Mistókst: {error}",
-    "toast_force_stop_failed": "Þvinguð stöðvun mistókst: {error}",
+    "toast_force_stop_failed": "Ekki tókst að ljúka lotunni: {error}",
     "toast_name_required": "Nafn er krafist",
     "toast_no_automation": "Get ekki búið til sjálfvirkni hér",
     "toast_profile_name_required": "Nafn sniðs er krafist",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistant hefur engar mælingar frá þessari innstungu eftir lotuna.",
     "extend_overlaps": "Ekki er hægt að færa endann fram yfir upphaf næstu lotu.",
     "extend_too_far": "Hægt er að færa endann mest 4 klst. fram yfir skráðu lotuna.",
-    "extend_not_live": "Aðeins er hægt að lengja lotu sem þetta tæki skráði."
+    "extend_not_live": "Aðeins er hægt að lengja lotu sem þetta tæki skráði.",
+    "toast_cancel_failed": "Ekki tókst að hætta við lotuna: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Uppþvottavél: sekúndur undir Stöðvunarþröskuldi frá síðustu virkni sem þarf til að ljúka biðinni eftir lokaútdælingu að lokinni væntanlegri lengd",
@@ -1891,7 +1898,7 @@
     "auto_label_complete": "Sjálfvirkt merki lokið",
     "automation_deleted": "Sjálfvirkni eytt",
     "correction_submitted": "Leiðrétting lögð fram",
-    "cycle_force_stopped": "Lota þvingað stöðvuð",
+    "cycle_force_stopped": "Lotu lokið",
     "cycle_labelled": "Lota merkt",
     "cycle_paused": "Hlé gert á lotunni",
     "cycle_resumed": "Lota hafin aftur",
@@ -2047,7 +2054,9 @@
     "copy_failed": "Afritun mistókst. Veldu textann og afritu handvirkt.",
     "automation_label_failed": "Sjálvvirkni búinn til, en WashData-merkimiðann eða flokkinn var ekki hægt að bæta við.",
     "review_answered": "Vistað: {program}",
-    "cycle_extended": "Endir lotunnar færður; skráðu mælingunum var bætt við"
+    "cycle_extended": "Endir lotunnar færður; skráðu mælingunum var bætt við",
+    "cycle_cancelled": "Hætt við lotuna",
+    "cancel_no_cycle": "Engin virk lota til að hætta við"
   },
   "trend": {
     "down": "Stefnir niður",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Nafn kerfisins sem samsvaraði. Ómerkt þýðir að enginn prófíll samsvaraði við lok lotu.",
-    "status_tip": "Niðurstaða lotu: Lokið (eðlilegur endir), Truflað (skyndilegt aflfall), Þvingað stopp (handvirkt) eða Þarf yfirferð (endurgjöf í bið).",
+    "status_tip": "Niðurstaða lotu: Lokið (lauk sjálfkrafa eða með Ljúka), Truflað (skyndilegt aflfall eða Hætta við), Þvingað stöðvað (stöðvuð af öryggismörkum eða gæslunni) eða Þarfnast endurskoðunar (endurgjöf í bið).",
     "date_tip": "Dagsetning og tími þegar lotan hófst.",
     "duration_tip": "Heildarkeyrslutími lotu frá upphafi til enda.",
     "energy_tip": "Heildarorka sem notuð var (kWh), reiknuð út frá afli yfir tíma.",

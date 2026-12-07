@@ -41,6 +41,7 @@ import voluptuous as vol
 
 from .const import (
     FAILED_RESTORE_STORE_SUFFIX,
+    FORCE_STOP_ISSUE,
     NOTIFY_QUEUE_STORE_SUFFIX,
     PRE_IMPORT_STORE_SUFFIX,
     STORAGE_KEY,
@@ -2214,8 +2215,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     devices on one install). HA calls this only for a deliberate delete, after the
     entry has unloaded; an unload or a reload never reaches it.
     """
+    from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
     from homeassistant.helpers.storage import Store  # noqa: PLC0415
 
+    ir.async_delete_issue(hass, DOMAIN, f"{FORCE_STOP_ISSUE}_{entry.entry_id}")  # item 757
     for key in _entry_store_keys(entry.entry_id):
         try:
             await Store(hass, 1, key).async_remove()

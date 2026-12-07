@@ -499,7 +499,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Forzar fin de ciclo"
+        "name": "Finalizar ciclo"
+      },
+      "cancel_cycle": {
+        "name": "Cancelar ciclo"
       },
       "pause_cycle": {
         "name": "Pausar ciclo"
@@ -516,6 +519,12 @@
       "mark_unloaded": {
         "name": "Marcar como descargado"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: «Forzar fin de ciclo» ahora es «Finalizar ciclo»",
+      "description": "Desde WashData 0.6.3, el botón {finish} significa «el electrodoméstico ha terminado»: el ciclo se guarda como finalizado, se envía la notificación de fin y WashData aprende de él. Lo presionan: {users}.\n\nSi alguno lo presiona para detener un programa antes de tiempo, cámbialo para que presione en su lugar el botón «Cancelar ciclo» de {device}, que guarda el ciclo como interrumpido y no envía nada. Si su intención es «Finalizar ciclo», ignora este aviso. Desaparece en el próximo inicio cuando ya nada presione el botón."
     }
   },
   "exceptions": {

@@ -21,6 +21,8 @@ import asyncio
 
 from homeassistant.util import dt as dt_util
 
+from custom_components.ha_washdata.const import EndGate
+
 from .real_manager import boot, feed, idle_expire, make_entry, record_notify
 
 
@@ -33,7 +35,7 @@ async def test_restart_after_a_force_stop_does_not_reopen_the_cycle(hass, freeze
     entry = make_entry(hass)
     mgr = await boot(hass, entry)
     await feed(hass, freezer, 500, 900)
-    mgr.detector.force_end(dt_util.now())
+    mgr.detector.force_end(dt_util.now(), gate=EndGate.WATCHDOG_ZOMBIE)
     await hass.async_block_till_done()
     stored = mgr.profile_store.get_past_cycles()
     assert [c["status"] for c in stored] == ["force_stopped"]

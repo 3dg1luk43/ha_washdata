@@ -35,11 +35,12 @@
         "btn": {
             "pause": "Duraklat",
             "resume": "Devam et",
-            "terminate": "Döngüyü bitir",
+            "terminate": "Tamamla",
             "record_start": "Kaydı başlat",
             "record_stop": "Kaydı durdur",
             "program": "Program",
-            "open_panel": "WashData'yı aç"
+            "open_panel": "WashData'yı aç",
+            "cancel": "İptal et"
         },
         "editor": {
             "show_power": "Anlık gücü göster",
@@ -160,8 +161,8 @@
         "done": "Tamam",
         "edit": "Düzenle",
         "export": "Dışa Aktar",
-        "force_stop": "Zorla Durdur",
-        "force_stop_tip": "Geçerli döngüyü hemen sonlandırın ve zorla durduruldu olarak işaretleyin",
+        "force_stop": "Tamamla",
+        "force_stop_tip": "Cihaz işini bitirdi ama WashData bunu fark etmedi: döngüyü şimdi tamamlanmış olarak sonlandırın",
         "ignore": "Yoksay",
         "import_json": "JSON'dan içe aktar",
         "inspect": "İncele",
@@ -298,7 +299,10 @@
         "review_not_sure": "Emin değilim",
         "review_prev": "Önceki döngü",
         "review_next": "Sonraki döngü",
-        "apply_fix": "Düzeltmeyi uygula"
+        "apply_fix": "Düzeltmeyi uygula",
+        "cancel_cycle": "İptal et",
+        "cancel_cycle_tip": "Programı erken durdurdunuz: döngüyü bitiş bildirimi göndermeden ve ondan öğrenmeden sonlandırın",
+        "keep_cycle": "Döngü devam etsin"
     },
     "note": {
         "off_delay": {
@@ -837,8 +841,8 @@
         "wipe_all_title": "Tüm Verileri Sil",
         "wipe_all_msg": "⚠️ Bu, TÜM döngüleri ve profilleri kalıcı olarak siler. Bu işlem geri alınamaz.",
         "wipe_all_ok": "Her Şeyi Sil",
-        "force_stop_title": "Döngüyü Zorla Durdur",
-        "force_stop_msg": "Etkin döngü şimdi zorla durdurulsun mu? Döngü, kesintiye uğramış olarak kaydedilecek.",
+        "force_stop_title": "Döngüyü Tamamla",
+        "force_stop_msg": "Cihaz işini bitirdi mi? WashData döngüyü son etkinliğinde sonlandırır, tamamlanmış olarak kaydeder ve bitiş bildirimini gönderir. Programı erken durdurduysanız bunun yerine İptal et'i kullanın.",
         "store_import": "Referans döngüyü içe aktar",
         "store_share": "Topluluk mağazasında paylaş",
         "store_share_device": "Bu cihazı paylaş",
@@ -856,7 +860,9 @@
         "undo_import_ok": "İçe aktarmayı geri al",
         "undo_import_title": "Son içe aktarmayı geri al",
         "bp_replace_title": "Yüklü şablon değiştirilsin mi?",
-        "bp_replace_library_msg": "Home Assistant'ta \"{name}\" için farklı bir sürüm var. Şablon kitaplığındakiyle değiştirilsin mi? Bunu kullanan otomasyonlar da değişir."
+        "bp_replace_library_msg": "Home Assistant'ta \"{name}\" için farklı bir sürüm var. Şablon kitaplığındakiyle değiştirilsin mi? Bunu kullanan otomasyonlar da değişir.",
+        "cancel_cycle_title": "Döngüyü İptal Et",
+        "cancel_cycle_msg": "Döngü iptal edilsin mi? Kesintiye uğramış olarak kaydedilir: bitiş bildirimi yok, boşaltma hatırlatıcısı yok ve WashData ondan öğrenmez."
     },
     "msg": {
         "usage_too_short": "Ne sıklıkla çalıştığını göstermek için henüz yeterli geçmiş yok.",
@@ -997,7 +1003,7 @@
         "toast_delete_failed": "Silme başarısız: {error}",
         "toast_error": "Hata: {error}",
         "toast_failed": "Başarısız: {error}",
-        "toast_force_stop_failed": "Zorla durdurma başarısız: {error}",
+        "toast_force_stop_failed": "Tamamlama başarısız: {error}",
         "toast_name_required": "Ad gerekli",
         "toast_no_automation": "Burada otomasyon oluşturulamaz",
         "toast_profile_name_required": "Profil adı gereklidir",
@@ -1178,7 +1184,8 @@
         "extend_no_history": "Home Assistant'ta döngüden sonra bu prize ait okuma yok.",
         "extend_overlaps": "Bitiş, sonraki döngünün başlangıcını geçemez.",
         "extend_too_far": "Bitiş, kaydedilen döngünün en fazla 4 sa ötesine taşınabilir.",
-        "extend_not_live": "Yalnızca bu cihazın kaydettiği bir döngü uzatılabilir."
+        "extend_not_live": "Yalnızca bu cihazın kaydettiği bir döngü uzatılabilir.",
+        "toast_cancel_failed": "İptal başarısız: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "Gerçek döngü sayılan en kısa çalışma",
@@ -1820,7 +1827,7 @@
         "auto_label_complete": "Otomatik etiketleme tamamlandı",
         "automation_deleted": "Otomasyon silindi",
         "correction_submitted": "Düzeltme gönderildi",
-        "cycle_force_stopped": "Döngü zorla durduruldu",
+        "cycle_force_stopped": "Döngü tamamlandı",
         "cycle_labelled": "Döngü etiketlendi",
         "cycle_paused": "Döngü duraklatıldı",
         "cycle_resumed": "Döngü devam ettirildi",
@@ -1975,7 +1982,9 @@
         "copy_failed": "Kopyalama başarısız. Metni seçin ve elle kopyalayın.",
         "automation_label_failed": "Otomasyon oluşturuldu, ancak WashData etiketi veya kategorisi eklenemedi.",
         "review_answered": "Kaydedildi: {program}",
-        "cycle_extended": "Döngü bitişi taşındı; kaydedilen okumalar eklendi"
+        "cycle_extended": "Döngü bitişi taşındı; kaydedilen okumalar eklendi",
+        "cycle_cancelled": "Döngü iptal edildi",
+        "cancel_no_cycle": "İptal edilecek etkin döngü yok"
     },
     "suggestion": {
         "observed_label": "Gözlemlenen",
@@ -2066,7 +2075,7 @@
     },
     "col": {
         "profile_tip": "Eşleşen program adı. Etiketsiz, döngünün sonunda hiçbir profilin eşleşmediği anlamına gelir.",
-        "status_tip": "Döngü sonucu: Tamamlandı (doğal bitiş), Kesintili (ani güç düşüşü), Zorla Durduruldu (manuel) veya İnceleme Gerekiyor (geri bildirim bekliyor).",
+        "status_tip": "Döngü sonucu: Tamamlandı (kendiliğinden ya da Tamamla ile bitti), Kesintiye uğradı (ani güç düşüşü veya İptal et), Zorla durduruldu (bir güvenlik sınırı veya bekçi tarafından sonlandırıldı) ya da İncelenmesi gerekiyor (geri bildirim bekliyor).",
         "date_tip": "Döngünün başladığı tarih ve saat.",
         "duration_tip": "Baştan sona toplam döngü çalışma süresi.",
         "energy_tip": "Kullanılan toplam enerji (kWh); zaman içindeki güçten hesaplanır.",

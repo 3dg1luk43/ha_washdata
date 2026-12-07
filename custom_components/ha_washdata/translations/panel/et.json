@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Peata",
       "resume": "Jätka",
-      "terminate": "Lõpeta tsükkel",
+      "terminate": "Märgi lõpetatuks",
       "record_start": "Alusta salvestamist",
       "record_stop": "Lõpeta salvestamine",
       "program": "Programm",
-      "open_panel": "Ava WashData"
+      "open_panel": "Ava WashData",
+      "cancel": "Tühista"
     },
     "editor": {
       "show_power": "Näita praegust võimsust",
@@ -160,8 +161,8 @@
     "done": "Valmis",
     "edit": "Muuda",
     "export": "Ekspordi",
-    "force_stop": "Sundpeatus",
-    "force_stop_tip": "Lõpeta praegune tsükkel kohe ja märgi see sundpeatunuks",
+    "force_stop": "Märgi lõpetatuks",
+    "force_stop_tip": "Seade on lõpetanud, kuid WashData ei märganud seda: lõpeta tsükkel kohe ja salvesta see lõpetatuna",
     "ignore": "Ignoreeri",
     "import_json": "Import JSON-ist",
     "inspect": "Kontrollige",
@@ -298,7 +299,10 @@
     "review_not_sure": "Pole kindel",
     "review_prev": "Eelmine tsükkel",
     "review_next": "Järgmine tsükkel",
-    "apply_fix": "Rakenda parandus"
+    "apply_fix": "Rakenda parandus",
+    "cancel_cycle": "Tühista",
+    "cancel_cycle_tip": "Peatasite programmi enne lõppu: lõpeta tsükkel ilma lõpetamise teavituseta ja ilma, et WashData sellest õpiks",
+    "keep_cycle": "Jäta tsükkel käima"
   },
   "note": {
     "off_delay": {
@@ -837,8 +841,8 @@
     "wipe_all_title": "Pühi kõik andmed",
     "wipe_all_msg": "⚠️ See kustutab jäädavalt KÕIK tsüklid ja profiilid. Seda ei saa tagasi võtta.",
     "wipe_all_ok": "Pühi kõik",
-    "force_stop_title": "Peata tsükkel jõuga",
-    "force_stop_msg": "Kas peatada aktiivne tsükkel kohe jõuga? Tsükkel salvestatakse katkestatuna.",
+    "force_stop_title": "Märgi tsükkel lõpetatuks",
+    "force_stop_msg": "Kas seade on lõpetanud? WashData lõpetab tsükli selle viimase tegevuse hetkel, salvestab selle lõpetatuna ja saadab lõpetamise teavituse. Kui peatasite programmi enne lõppu, kasutage selle asemel nuppu Tühista.",
     "store_import": "Impordi võrdlustsükkel",
     "store_share": "Jaga kogukonna poodi",
     "store_share_device": "Jaga seda seadet",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Võta import tagasi",
     "undo_import_title": "Võta viimane import tagasi",
     "bp_replace_title": "Asenda installitud mall?",
-    "bp_replace_library_msg": "Home Assistantil on \"{name}\" teistsugune versioon. Kas asendada see mallide kogu versiooniga? Seda kasutavad automatiseerimised muutuvad koos sellega."
+    "bp_replace_library_msg": "Home Assistantil on \"{name}\" teistsugune versioon. Kas asendada see mallide kogu versiooniga? Seda kasutavad automatiseerimised muutuvad koos sellega.",
+    "cancel_cycle_title": "Tühista tsükkel",
+    "cancel_cycle_msg": "Kas tühistada tsükkel? See salvestatakse katkestatuna: lõpetamise teavitust ega mahalaadimise meeldetuletust ei saadeta ja WashData sellest ei õpi."
   },
   "msg": {
     "usage_too_short": "Ajalugu pole veel piisavalt, et näidata, kui sageli see töötab.",
@@ -997,7 +1003,7 @@
     "toast_delete_failed": "Kustutamine ebaõnnestus: {error}",
     "toast_error": "Viga: {error}",
     "toast_failed": "Ebaõnnestus: {error}",
-    "toast_force_stop_failed": "Sunnitud peatamine ebaõnnestus: {error}",
+    "toast_force_stop_failed": "Lõpetatuks märkimine ebaõnnestus: {error}",
     "toast_name_required": "Nimi on nõutav",
     "toast_no_automation": "Siia ei saa automatiseerimist luua",
     "toast_profile_name_required": "Profiili nimi on nõutav",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistant ei ole pärast tsüklit selle pistiku näite salvestanud.",
     "extend_overlaps": "Lõppu ei saa nihutada järgmise tsükli algusest kaugemale.",
     "extend_too_far": "Lõppu saab nihutada salvestatud tsüklist kõige rohkem 4 h kaugemale.",
-    "extend_not_live": "Pikendada saab ainult tsüklit, mille on salvestanud see seade."
+    "extend_not_live": "Pikendada saab ainult tsüklit, mille on salvestanud see seade.",
+    "toast_cancel_failed": "Tühistamine ebaõnnestus: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Nõudepesumasin: sekundid allpool Peatumise Läve alates viimasest tegevusest, mida on vaja lõpliku tühjenduse ootamise lõpetamiseks pärast eeldatavat kestust",
@@ -1751,7 +1758,7 @@
     "clear": "Ühemõtteline",
     "completed": "Lõpetatud",
     "fine_tuning": "kohe peenhäälestus...",
-    "force_stopped": "Jõud peatus",
+    "force_stopped": "Sundpeatatud",
     "idle": "Tühikäik",
     "interrupted": "Katkestatud",
     "ready": "Töötlemiseks valmis",
@@ -1820,7 +1827,7 @@
     "auto_label_complete": "Automaatne silt on lõpetatud",
     "automation_deleted": "Automaatika kustutatud",
     "correction_submitted": "Parandus esitatud",
-    "cycle_force_stopped": "Tsükkel sundpeatatud",
+    "cycle_force_stopped": "Tsükkel märgiti lõpetatuks",
     "cycle_labelled": "Tsükkel märgistatud",
     "cycle_paused": "Tsükkel peatatud",
     "cycle_resumed": "Tsükkel jätkus",
@@ -1975,7 +1982,9 @@
     "copy_failed": "Kopeerimine ebaõnnestus. Vali tekst ja kopeeri käsitsi.",
     "automation_label_failed": "Automatiseerimine loodud, kuid WashData silti või kategooriat ei saanud lisada.",
     "review_answered": "Salvestatud: {program}",
-    "cycle_extended": "Tsükli lõpp nihutatud; salvestatud näidud lisati"
+    "cycle_extended": "Tsükli lõpp nihutatud; salvestatud näidud lisati",
+    "cycle_cancelled": "Tsükkel tühistatud",
+    "cancel_no_cycle": "Tühistamiseks pole aktiivset tsüklit"
   },
   "suggestion": {
     "observed_label": "Mõõdetud",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Vastendatud programmi nimi. Sildistamata tähendab, et tsükli lõpus ei sobitunud ükski profiil.",
-    "status_tip": "Tsükli tulemus: Lõpetatud (loomulik lõpp), Katkestatud (järsk võimsuse langus), Jõuga peatatud (käsitsi) või Vajab ülevaatust (tagasiside ootel).",
+    "status_tip": "Tsükli tulemus: Lõpetatud (lõppes ise või nupuga Märgi lõpetatuks), Katkestatud (järsk võimsuse langus või Tühista), Sundpeatatud (lõpetas ohutuspiirang või valvekoer) või Vajab ülevaatamist (tagasiside ootel).",
     "date_tip": "Kuupäev ja kellaaeg, mil tsükkel algas.",
     "duration_tip": "Tsükli kogukestus algusest lõpuni.",
     "energy_tip": "Kokku tarbitud energia (kWh), arvutatud võimsusest aja jooksul.",

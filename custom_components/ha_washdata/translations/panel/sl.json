@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Premor",
       "resume": "Nadaljuj",
-      "terminate": "Končaj cikel",
+      "terminate": "Zaključi",
       "record_start": "Začni snemanje",
       "record_stop": "Ustavi snemanje",
       "program": "Program",
-      "open_panel": "Odpri WashData"
+      "open_panel": "Odpri WashData",
+      "cancel": "Prekliči"
     },
     "editor": {
       "show_power": "Pokaži trenutno moč",
@@ -175,8 +176,8 @@
     "done": "Končano",
     "edit": "Uredi",
     "export": "Izvozi",
-    "force_stop": "Prisilna ustavitev",
-    "force_stop_tip": "Takoj zaključi trenutni cikel in ga označi kot prisilno ustavljen",
+    "force_stop": "Zaključi",
+    "force_stop_tip": "Naprava je že končala, a WashData tega ni zaznal: zaključi cikel zdaj kot zaključen",
     "ignore": "Prezri",
     "import_json": "Uvozi iz JSON",
     "inspect": "Preglej",
@@ -306,7 +307,10 @@
     "review_not_sure": "Ne vem",
     "review_prev": "Prejšnji cikel",
     "review_next": "Naslednji cikel",
-    "apply_fix": "Uporabi popravek"
+    "apply_fix": "Uporabi popravek",
+    "cancel_cycle": "Prekliči",
+    "cancel_cycle_tip": "Program ste ustavili predčasno: končaj cikel brez obvestila o koncu in brez učenja iz njega",
+    "keep_cycle": "Obdrži cikel"
   },
   "note": {
     "off_delay": {
@@ -855,8 +859,8 @@
     "wipe_all_title": "Izbriši vse podatke",
     "wipe_all_msg": "⚠️ To trajno izbriše VSE cikle in profile. Tega dejanja ni mogoče razveljaviti.",
     "wipe_all_ok": "Izbriši vse",
-    "force_stop_title": "Prisilno ustavi cikel",
-    "force_stop_msg": "Zdaj prisilno ustavim aktivni cikel? Cikel bo shranjen kot prekinjen.",
+    "force_stop_title": "Zaključi cikel",
+    "force_stop_msg": "Je naprava končala? WashData zaključi cikel ob njegovi zadnji dejavnosti, ga shrani kot zaključen in pošlje obvestilo o koncu. Če ste program ustavili predčasno, raje uporabite Prekliči.",
     "store_import": "Uvozi referenčni cikel",
     "store_share": "Deli v skupnostno trgovino",
     "store_share_device": "Deli nastavitve naprave",
@@ -874,7 +878,9 @@
     "undo_import_ok": "Razveljavi uvoz",
     "undo_import_title": "Razveljavi zadnji uvoz",
     "bp_replace_title": "Zamenjati nameščeno predlogo?",
-    "bp_replace_library_msg": "Home Assistant ima drugo različico \"{name}\". Zamenjati jo z različico iz knjižnice predlog? Avtomatizacije, ki jo uporabljajo, se bodo spremenile skupaj z njo."
+    "bp_replace_library_msg": "Home Assistant ima drugo različico \"{name}\". Zamenjati jo z različico iz knjižnice predlog? Avtomatizacije, ki jo uporabljajo, se bodo spremenile skupaj z njo.",
+    "cancel_cycle_title": "Prekliči cikel",
+    "cancel_cycle_msg": "Želite preklicati cikel? Shrani se kot prekinjen: brez obvestila o koncu, brez opomnika za raztovarjanje in WashData se iz njega ne uči."
   },
   "msg": {
     "usage_too_short": "Zgodovine je še premalo za prikaz, kako pogosto naprava deluje.",
@@ -1035,7 +1041,7 @@
     "toast_delete_failed": "Brisanje ni uspelo: {error}",
     "toast_error": "Napaka: {error}",
     "toast_failed": "Ni uspelo: {error}",
-    "toast_force_stop_failed": "Prisilna ustavitev ni uspela: {error}",
+    "toast_force_stop_failed": "Zaključevanje ni uspelo: {error}",
     "toast_name_required": "Ime je obvezno",
     "toast_no_automation": "Tukaj ni mogoče ustvariti avtomatizacije",
     "toast_profile_name_required": "Ime profila je obvezno",
@@ -1216,7 +1222,8 @@
     "extend_no_history": "Home Assistant po ciklu nima odčitkov tega vtiča.",
     "extend_overlaps": "Konca ni mogoče premakniti čez začetek naslednjega cikla.",
     "extend_too_far": "Konec je mogoče premakniti največ 4 h za zabeleženi cikel.",
-    "extend_not_live": "Podaljšati je mogoče le cikel, ki ga je zabeležila ta naprava."
+    "extend_not_live": "Podaljšati je mogoče le cikel, ki ga je zabeležila ta naprava.",
+    "toast_cancel_failed": "Preklic ni uspel: {error}"
   },
   "phase_desc": {
     "anti_crease": "Občasno kratko vrtenje bobna po zaključku za preprečevanje gub na oblačilih.",
@@ -1910,7 +1917,7 @@
     "auto_label_complete": "Samodejno označevanje zaključeno",
     "automation_deleted": "Avtomatizacija izbrisana",
     "correction_submitted": "Popravek poslan",
-    "cycle_force_stopped": "Cikel prisilno ustavljen",
+    "cycle_force_stopped": "Cikel zaključen",
     "cycle_labelled": "Cikel označen",
     "cycle_paused": "Cikel v premoru",
     "cycle_resumed": "Cikel nadaljujem",
@@ -2070,7 +2077,9 @@
     "copy_failed": "Kopiranje ni uspelo. Izberite besedilo in ga ročno kopirajte.",
     "automation_label_failed": "Avtomatizacija ustvarjena, toda oznake ali kategorije WashData ni bilo mogoče dodati.",
     "review_answered": "Shranjeno: {program}",
-    "cycle_extended": "Konec cikla premaknjen; zabeleženi odčitki so dodani"
+    "cycle_extended": "Konec cikla premaknjen; zabeleženi odčitki so dodani",
+    "cycle_cancelled": "Cikel preklican",
+    "cancel_no_cycle": "Ni aktivnega cikla za preklic"
   },
   "trend": {
     "down": "Padajoči trend",
@@ -2108,7 +2117,7 @@
   },
   "col": {
     "profile_tip": "Ime ujemajočega programa. Brez oznake pomeni, da se ob koncu cikla ni ujemal noben profil.",
-    "status_tip": "Izid cikla: Dokončano (naravni konec), Prekinjeno (nenaden padec moči), Prisilno ustavljeno (ročno) ali Potrebuje pregled (čaka na povratne informacije).",
+    "status_tip": "Izid cikla: Zaključeno (končal se je sam ali z gumbom Zaključi), Prekinjeno (nenaden padec moči ali Prekliči), Prisilno ustavljeno (ustavila ga je varnostna omejitev ali nadzornik) ali Potrebuje pregled (čaka na povratne informacije).",
     "date_tip": "Datum in čas začetka cikla.",
     "duration_tip": "Skupni čas trajanja cikla od začetka do konca.",
     "energy_tip": "Skupna porabljena energija (kWh), izračunana iz moči skozi čas.",

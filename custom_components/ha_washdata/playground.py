@@ -101,6 +101,7 @@ from .const import (
     STATE_RUNNING,
     STATE_STARTING,
     STATE_UNKNOWN,
+    EndGate,
     TerminationReason,
     WATCHDOG_LATE_TICK_FACTOR,
     resolve_watchdog_interval_default,
@@ -833,6 +834,7 @@ class _DetailSim:
             "detected": False,
             "detected_count": 0,
             "termination_reason": None,
+            "end_gate": None,
             "status": None,
             "final_duration_s": None,
             "matched_profile": None,
@@ -1075,7 +1077,9 @@ class _DetailSim:
         finished_event = None
         if discard is None:
             finished_event = self._emit(
-                "finished", f"reason={reason} status={cycle_data.get('status')}", "info"
+                "finished",
+                f"reason={reason} status={cycle_data.get('status')}{_gate_suffix(cycle_data)}",
+                "info",
             )
         else:
             # Never stored, never announced as finished: no Finished marker, and
@@ -1615,7 +1619,7 @@ class _DetailSim:
                 (tick - start).total_seconds(), (tick - report[0]).total_seconds(), report[1]
             ):
                 self.cursor["t"] = (tick - self.base).total_seconds()
-                det.force_end(tick)
+                det.force_end(tick, gate=EndGate.WATCHDOG_GHOST)
                 self._sample(tick)
                 return True
         return False
@@ -1777,7 +1781,7 @@ class _DetailSim:
             if not self.kept and self.detector.state != STATE_OFF:
                 flush_ts = last_ts + timedelta(seconds=step * (i + 2))
                 self.cursor["t"] = (flush_ts - self.base).total_seconds()
-                self.detector.force_end(flush_ts)
+                self.detector.force_end(flush_ts, gate=EndGate.REPLAY_FLUSH)
         except Exception as exc:  # pylint: disable=broad-exception-caught
             _LOGGER.debug(
                 "Playground detail replay failed for %s: %s", self.cycle.get("id"), exc
@@ -1797,6 +1801,7 @@ class _DetailSim:
             outcome["detected"] = True
             outcome["detected_count"] = len(kept)
             outcome["termination_reason"] = primary.get("termination_reason")
+            outcome["end_gate"] = primary.get("end_gate")
             outcome["status"] = primary.get("status")
             outcome["final_duration_s"] = _safe_float(primary.get("duration"))
             # The program the manager displayed when THAT cycle ended, not whatever
@@ -1830,6 +1835,7 @@ class _DetailSim:
                     if isinstance(end.get("event"), dict):
                         end["event"]["detail"] = (
                             f"reason={primary.get('termination_reason')} status=completed"
+                            f"{_gate_suffix(primary)}"
                         )
         outcome["matched_profile"] = last_match["name"]
         outcome["confidence"] = (
@@ -2019,6 +2025,12 @@ def _end_timing(detail: dict[str, Any]) -> tuple[float | None, bool, bool]:
     return lag, lag is not None and lag < -_EARLY_END_S, split
 
 
+def _gate_suffix(cycle_data: dict[str, Any]) -> str:
+    """`` gate=<gate>`` for a "finished" event (item 753); parsers read the first token."""
+    gate = cycle_data.get("end_gate")
+    return f" gate={gate}" if gate else ""
+
+
 def _detail_to_row(detail: dict[str, Any]) -> dict[str, Any]:
     """Compact per-cycle row for the Test-on-history table from a detail sim."""
     o = detail.get("outcome", {})
@@ -2034,6 +2046,7 @@ def _detail_to_row(detail: dict[str, Any]) -> dict[str, Any]:
         "termination_reason": (
             str(o.get("termination_reason")) if o.get("termination_reason") else None
         ),
+        "end_gate": str(o.get("end_gate")) if o.get("end_gate") else None,
         "status": o.get("status"),
         "duration_s": o.get("final_duration_s"),
         "stored_duration_s": detail.get("duration_s"),

@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pauziraj",
       "resume": "Nastavi",
-      "terminate": "Završi ciklus",
+      "terminate": "Završi",
       "record_start": "Započni snimanje",
       "record_stop": "Zaustavi snimanje",
       "program": "Program",
-      "open_panel": "Otvori WashData"
+      "open_panel": "Otvori WashData",
+      "cancel": "Otkaži"
     },
     "editor": {
       "show_power": "Prikaži trenutnu snagu",
@@ -172,8 +173,8 @@
     "done": "Gotovo",
     "edit": "Uredi",
     "export": "Izvezi",
-    "force_stop": "Prisilno zaustavi",
-    "force_stop_tip": "Odmah završi trenutni ciklus i označi ga kao prisilno zaustavljen",
+    "force_stop": "Završi",
+    "force_stop_tip": "Uređaj je završio, ali WashData to nije primetio: zatvori ciklus sada kao završen",
     "ignore": "Ignoriši",
     "import_json": "Uvezi iz JSON-a",
     "inspect": "Inspektiraj",
@@ -302,7 +303,10 @@
     "review_not_sure": "Ne znam sigurno",
     "review_prev": "Prethodni ciklus",
     "review_next": "Sledeći ciklus",
-    "apply_fix": "Primeni ispravku"
+    "apply_fix": "Primeni ispravku",
+    "cancel_cycle": "Otkaži",
+    "cancel_cycle_tip": "Zaustavili ste program pre vremena: završi ciklus bez obaveštenja o završetku i bez učenja iz njega",
+    "keep_cycle": "Zadrži ciklus"
   },
   "note": {
     "off_delay": {
@@ -846,8 +850,8 @@
     "wipe_all_title": "Obriši sve podatke",
     "wipe_all_msg": "⚠️ Ovo trajno briše SVE cikluse i profile. Ovo se ne može poništiti.",
     "wipe_all_ok": "Obriši sve",
-    "force_stop_title": "Prisilno zaustavi ciklus",
-    "force_stop_msg": "Prisilno zaustaviti aktivni ciklus sada? Ciklus će biti sačuvan kao prekinut.",
+    "force_stop_title": "Završi ciklus",
+    "force_stop_msg": "Da li je uređaj završio? WashData završava ciklus na njegovoj poslednjoj aktivnosti, čuva ga kao završen i šalje obaveštenje o završetku. Ako ste program zaustavili pre vremena, umesto toga koristite Otkaži.",
     "store_import": "Uvezi referentni ciklus",
     "store_share": "Podeli u prodavnicu zajednice",
     "store_share_device": "Podeli podešavanja uređaja",
@@ -865,7 +869,9 @@
     "undo_import_ok": "Opozovi uvoz",
     "undo_import_title": "Opozovi poslednji uvoz",
     "bp_replace_title": "Zameniti instaliran predložak?",
-    "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zameniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste menjaju se sa njim."
+    "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zameniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste menjaju se sa njim.",
+    "cancel_cycle_title": "Otkaži ciklus",
+    "cancel_cycle_msg": "Otkazati ciklus? Čuva se kao prekinut: bez obaveštenja o završetku, bez podsetnika za istovar i WashData iz njega ne uči."
   },
   "msg": {
     "usage_too_short": "Još nema dovoljno istorije za prikaz koliko često uređaj radi.",
@@ -1020,7 +1026,7 @@
     "toast_delete_failed": "Brisanje nije uspelo: {error}",
     "toast_error": "Greška: {error}",
     "toast_failed": "Nije uspelo: {error}",
-    "toast_force_stop_failed": "Prinudno zaustavljanje nije uspelo: {error}",
+    "toast_force_stop_failed": "Završavanje nije uspelo: {error}",
     "toast_name_required": "Naziv je obavezan",
     "toast_no_automation": "Ovde nije moguće kreirati automatizaciju",
     "toast_profile_name_required": "Naziv profila je obavezan",
@@ -1197,7 +1203,8 @@
     "extend_no_history": "Home Assistant nema očitavanja ovog utikača posle ciklusa.",
     "extend_overlaps": "Kraj ne može da se pomeri posle početka sledećeg ciklusa.",
     "extend_too_far": "Kraj može da se pomeri najviše 4 h posle zabeleženog ciklusa.",
-    "extend_not_live": "Može da se produži samo ciklus koji je zabeležio ovaj uređaj."
+    "extend_not_live": "Može da se produži samo ciklus koji je zabeležio ovaj uređaj.",
+    "toast_cancel_failed": "Otkazivanje nije uspelo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Povremena kratka okretanja nakon završetka radi smanjenja gužvanja.",
@@ -1891,7 +1898,7 @@
     "auto_label_complete": "Automatsko označavanje završeno",
     "automation_deleted": "Automatizacija izbrisana",
     "correction_submitted": "Ispravka poslata",
-    "cycle_force_stopped": "Ciklus prisilno zaustavljen",
+    "cycle_force_stopped": "Ciklus završen",
     "cycle_labelled": "Ciklus označen",
     "cycle_paused": "Ciklus pauziran",
     "cycle_resumed": "Ciklus nastavljen",
@@ -2049,7 +2056,9 @@
     "copy_failed": "Kopiranje nije uspelo. Izaberite tekst i kopirajte ga ručno.",
     "automation_label_failed": "Automatizacija kreirana, ali oznaka ili kategorija WashData nije mogla biti dodata.",
     "review_answered": "Sačuvano: {program}",
-    "cycle_extended": "Kraj ciklusa je pomeren; zabeležena očitavanja su dodata"
+    "cycle_extended": "Kraj ciklusa je pomeren; zabeležena očitavanja su dodata",
+    "cycle_cancelled": "Ciklus otkazan",
+    "cancel_no_cycle": "Nema aktivnog ciklusa za otkazivanje"
   },
   "trend": {
     "down": "Opadajući trend",
@@ -2087,7 +2096,7 @@
   },
   "col": {
     "profile_tip": "Naziv podudarnog programa. Bez oznake znači da se na kraju ciklusa nijedan profil nije podudarao.",
-    "status_tip": "Ishod ciklusa: Završeno (prirodni kraj), Prekinuto (nagli pad snage), Prisilno zaustavljeno (ručno) ili Potrebna provera (čeka se povratna informacija).",
+    "status_tip": "Ishod ciklusa: Završeno (završio sam ili dugmetom Završi), Prekinuto (nagli pad snage ili Otkaži), Prisilno zaustavljeno (zaustavilo ga je sigurnosno ograničenje ili nadzornik) ili Potreban pregled (čeka se povratna informacija).",
     "date_tip": "Datum i vreme početka ciklusa.",
     "duration_tip": "Ukupno vreme rada ciklusa od početka do kraja.",
     "energy_tip": "Ukupna potrošena energija (kWh), izračunata iz snage kroz vreme.",

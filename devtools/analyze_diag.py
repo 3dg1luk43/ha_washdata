@@ -97,7 +97,8 @@ def _cadence_intervals(cycles: list[dict[str, Any]]) -> list[list[float]]:
     for c in cycles:
         if not isinstance(c, dict) or c.get("status") != "completed":
             continue
-        if str(c.get("termination_reason") or "") in ("user", "force_stopped"):
+        # learning.close_cycle_cadence's rule (item 753 adds a Finish).
+        if str(c.get("termination_reason") or "") in ("user", "user_finish", "force_stopped"):
             continue
         out.append(slo.stored_cycle_intervals(c)[-_MAX_PER_CYCLE:])
     return out

@@ -44,6 +44,7 @@ from .const import (
     TERMINAL_QUIET_MIN_S,
     DISHWASHER_QUIET_RELEASE_TERMINAL_MARGIN,
     ANTI_WRINKLE_ELIGIBLE_REASONS,
+    EndGate,
     TerminationReason,
     STATE_OFF,
     STATE_DELAY_WAIT,
@@ -4083,6 +4084,7 @@ class CycleDetector:
             if self._past_duration_cap(timestamp):
                 self._finish_cycle(
                     timestamp,
+                    end_gate=EndGate.DURATION_CAP,
                     status="force_stopped",
                     termination_reason=TerminationReason.FORCE_STOPPED,
                     duration_capped=True,
@@ -4122,6 +4124,7 @@ class CycleDetector:
             if self._past_duration_cap(timestamp):
                 self._finish_cycle(
                     timestamp,
+                    end_gate=EndGate.DURATION_CAP,
                     status="force_stopped",
                     termination_reason=TerminationReason.FORCE_STOPPED,
                     duration_capped=True,
@@ -4474,6 +4477,7 @@ class CycleDetector:
                             # actually reach - see _keep_tail_cap (#424).
                             self._finish_cycle(
                                 timestamp,
+                                end_gate=EndGate.SMART,
                                 status="completed",
                                 termination_reason=TerminationReason.SMART,
                                 keep_tail=True,
@@ -4532,6 +4536,7 @@ class CycleDetector:
                         )
                         self._finish_cycle(
                             timestamp,
+                            end_gate=EndGate.DURATION_ANCHORED,
                             status="completed",
                             termination_reason=TerminationReason.TIMEOUT,
                             keep_tail=False,
@@ -4752,6 +4757,7 @@ class CycleDetector:
                     )
                     self._finish_cycle(
                         timestamp,
+                        end_gate=EndGate.TERMINAL_DROP,
                         status="interrupted",
                         termination_reason=TerminationReason.TERMINAL_DROP,
                         keep_tail=False,
@@ -4788,6 +4794,7 @@ class CycleDetector:
                         keep_tail = self._config.device_type == "dishwasher"
                         self._finish_cycle(
                             timestamp,
+                            end_gate=EndGate.QUIET_WAIT_PULSES,
                             status="completed",
                             keep_tail=keep_tail,
                             tail_cap=self._keep_tail_cap(start_time),
@@ -4801,6 +4808,7 @@ class CycleDetector:
                     recent_e = integrate_wh(recent_ts, recent_p, max_gap_s=max_gap_s)
 
                     energy_ok = recent_e <= self.config.end_energy_threshold
+                    flat_skip = False
                     if not energy_ok and self._flat_standby_tail(timestamp):
                         # DETECT-08: the window's energy is a flat standby, not
                         # activity. Never before the full un-shortened wait, so a
@@ -4814,6 +4822,7 @@ class CycleDetector:
                             self._time_below_threshold,
                         )
                         energy_ok = True
+                        flat_skip = True
                     if energy_ok:
                         start_time = self._current_cycle_start or timestamp
                         current_duration = self._gate_elapsed_s(timestamp)  # item 511
@@ -4824,6 +4833,11 @@ class CycleDetector:
                         keep_tail = self._config.device_type == "dishwasher"
                         self._finish_cycle(
                             timestamp,
+                            end_gate=(
+                                EndGate.QUIET_WAIT_FLAT_STANDBY
+                                if flat_skip
+                                else EndGate.QUIET_WAIT
+                            ),
                             status="completed",
                             keep_tail=keep_tail,
                             tail_cap=self._keep_tail_cap(start_time),
@@ -5602,6 +5616,7 @@ class CycleDetector:
         )
         self._finish_cycle(
             timestamp,
+            end_gate=EndGate.STANDBY_BAND if near_stop else EndGate.STANDBY_BAND_LOOSE,
             status="completed",
             termination_reason=TerminationReason.TIMEOUT,
             keep_tail=False,
@@ -6301,6 +6316,7 @@ class CycleDetector:
         )
         self._finish_cycle(
             timestamp,
+            end_gate=EndGate.ANTICREASE_FINALISE,
             status="completed",
             termination_reason=TerminationReason.SMART,
             keep_tail=True,
@@ -7063,6 +7079,8 @@ class CycleDetector:
         flat_power_w: float | None = None,
         standby_band_w: float | None = None,
         loose_plateau_w: float | None = None,
+        *,
+        end_gate: EndGate,
     ) -> None:
         """Finalize cycle.
 
@@ -7070,6 +7088,8 @@ class CycleDetector:
             timestamp: Time of completion
             status: Cycle status string
             termination_reason: Reason for termination
+            end_gate: The end path that closed it (register item 753), stored as
+                ``end_gate`` and logged. Required, so no end path goes unnamed.
             keep_tail: If True, use current timestamp as end time and preserve
                        trailing zero readings (e.g. Smart Termination).
                        If False (default), snap back to last active time and trim
@@ -7209,7 +7229,15 @@ class CycleDetector:
             # another one (``suggestion_engine._stop_at_end``).
             cycle_data["finish_stop_threshold_w"] = stop_w
 
-        self._logger.info("Cycle Finished: %s, %.1f min", status, duration / 60)
+        cycle_data["end_gate"] = end_gate
+        pressed = ""
+        if end_gate == EndGate.USER_FINISH and timestamp > end_time:
+            pressed = f", pressed {(timestamp - end_time).total_seconds() / 60:.1f} min after the stored end"
+        self._logger.info(
+            "Cycle ended by %s: %s, %s, %.1f min, program %s, quiet %.0f s%s",
+            end_gate, termination_reason, status, duration / 60,
+            self._matched_profile or "none", self._time_below_threshold, pressed,
+        )
         # Register item 725: the manager may decide during this call (its final
         # match can return without awaiting), before the terminal state is set.
         self._end_cb_active = True
@@ -7227,7 +7255,13 @@ class CycleDetector:
             target = STATE_FORCE_STOPPED
         elif (
             status == "completed"
-            and termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
+            # A Finish is a finished run whether trusted or not (item 753): a
+            # dryer pressed during its anti-crease tumbles keeps the watch, so
+            # the next tumble does not open a cycle.
+            and (
+                termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
+                or end_gate == EndGate.USER_FINISH
+            )
             and self._config.anti_wrinkle_enabled
             and self._config.device_type in (
                 DEVICE_TYPE_WASHING_MACHINE,
@@ -7245,9 +7279,16 @@ class CycleDetector:
         # Termination) the anti-crease tail is still ahead, and its first two
         # readings over the exit level more than anti_wrinkle_max_duration apart (a
         # send-on-change plug, a plug back from a dropout) opened a second cycle on
-        # the tail itself. A next wash's heating still leaves at once.
+        # the tail itself. A next wash's heating still leaves at once: the floor is
+        # capped at anti_wrinkle_max_power, since a Finish pressed while the heater
+        # ran read twice the heating power and held the next load off (item 753).
         aw_floor = (
-            self._anticrease_tail_floor(timestamp) if target == STATE_ANTI_WRINKLE else None
+            min(
+                self._anticrease_tail_floor(timestamp),
+                float(self._config.anti_wrinkle_max_power),
+            )
+            if target == STATE_ANTI_WRINKLE
+            else None
         )
         self.reset(target_state=target, timestamp=timestamp)
         if aw_floor is not None and self._state == STATE_ANTI_WRINKLE:
@@ -7292,54 +7333,144 @@ class CycleDetector:
             return True
         return False
 
-    def force_end(self, timestamp: datetime) -> None:
-        """Force the cycle to end immediately."""
+    def force_end(self, timestamp: datetime, *, gate: EndGate) -> None:
+        """Force the cycle to end immediately; ``gate`` names who forced it (item 753)."""
         if self._state != STATE_OFF:
             self._finish_cycle(
                 dt_util.as_utc(timestamp),
                 status="force_stopped",
                 termination_reason=TerminationReason.FORCE_STOPPED,
                 keep_tail=False,  # Force stop usually implies snap back to reality
+                end_gate=gate,
             )
             self._ignore_power_until_idle = False
 
-    def user_stop(self, reason: str = TerminationReason.USER) -> None:
-        """Handle a user-initiated stop, or another one with the same mechanics.
+    def user_stop(self, *, gate: EndGate = EndGate.USER_FINISH) -> None:
+        """Finish pressed (register item 753), or the External End Trigger.
 
-        ``reason``: ``TerminationReason.EXTERNAL`` for the External End Trigger
-        (register 640): the same tail and restart lockout, since it can fire while
-        the appliance still draws, but a natural end in the statistics.
+        Finish means "it finished, WashData missed it": the stored end is the
+        natural one, never the press (a dishwasher keeps its measured drying
+        allowance, ``_keep_tail_cap``; anything else ends at its last activity),
+        matched or not. Pressed on an appliance already quiet
+        (:meth:`_finish_trusted`) it is ``user_finish``, a finished run; otherwise
+        ``user``, a hand end whose length learning does not trust.
+
+        ``gate=EndGate.EXTERNAL`` (register 640) keeps its own rule: stored under
+        ``TerminationReason.EXTERNAL``, a natural end in the statistics, the tail
+        kept to the trigger and capped only below Stop (audit DETECT-06).
         """
-        if self._state != STATE_OFF:
-            now = utc_now()
-            # "Done now" keeps the tail only while the machine is still running.
-            # Pressed after the wash had already gone quiet - which is exactly when
-            # a user stops it, because WashData missed the end - the whole wait was
-            # banked as cycle time (30 min late -> a 60 min wash stored as 90) and
-            # fed avg_duration like item 297's Smart tail. Cap it the same way
-            # (audit DETECT-06).
+        if self._state == STATE_OFF:
+            return
+        now = utc_now()
+        start = self._current_cycle_start or now
+        if gate == EndGate.EXTERNAL:
             below_stop = bool(self._power_readings) and (
                 self._power_readings[-1][1] < self._config.stop_threshold_w
             )
             self._finish_cycle(
                 now,
                 status="completed",
-                termination_reason=reason,
-                keep_tail=True,  # User implies "Done Now"
-                tail_cap=(
-                    self._keep_tail_cap(self._current_cycle_start or now)
-                    if below_stop
-                    else None
-                ),
+                termination_reason=TerminationReason.EXTERNAL,
+                keep_tail=True,
+                tail_cap=self._keep_tail_cap(start) if below_stop else None,
+                end_gate=gate,
             )
-            # Prevent immediate restart if power is still high
-            self._ignore_power_until_idle = True
-            # Anchor the lockout clock to this stop instant. The next reading's
-            # dt is measured from the last processed sample, which predates the
-            # stop, so without this the high-power accumulator would count the
-            # pre-stop gap and release the lockout early (#267).
-            self._lockout_high_seconds = 0.0
-            self._last_process_time = now
+        else:
+            reason = (
+                TerminationReason.USER_FINISH
+                if self._finish_trusted(now)
+                else TerminationReason.USER
+            )
+            cap = (
+                self._keep_tail_cap(start)
+                if self._config.device_type == DEVICE_TYPE_DISHWASHER
+                else None
+            )
+            self._finish_cycle(
+                now,
+                status="completed",
+                termination_reason=reason,
+                keep_tail=cap is not None,
+                tail_cap=cap,
+                end_gate=gate,
+            )
+        self._arm_stop_lockout(now)
+
+    def _finish_trusted(self, now: datetime) -> bool:
+        """Whether a Finish at ``now`` describes a finished run (register item 753).
+
+        The appliance must be quiet: its last reading below Stop, nothing at or
+        above Stop for the Off Delay, and no verified pause (a programme or user
+        pause is not an end). A dishwasher can be quiet for an hour of silent
+        drying before its pump-out, so it also needs that pump-out seen or the
+        matched programme's trusted length reached.
+        """
+        readings = self._power_readings
+        last_active = self._last_active_time
+        if not readings or last_active is None or self._verified_pause:
+            return False
+        if readings[-1][1] >= self._config.stop_threshold_w:
+            return False
+        if (now - last_active).total_seconds() < float(self._config.off_delay):
+            return False
+        if self._config.device_type != DEVICE_TYPE_DISHWASHER:
+            return True
+        if self._end_spike_seen:
+            return True
+        floor = self._matched_trusted_min_s
+        start = self._current_cycle_start
+        if floor is None or start is None:
+            return False
+        cap = self._keep_tail_cap(start)
+        end = min(now, cap) if cap is not None else last_active
+        return (end - start).total_seconds() >= float(floor)
+
+    def user_cancel(self) -> bool:
+        """Cancel pressed: "I stopped it early" (register item 753).
+
+        Acts only on a live cycle (STARTING, RUNNING, PAUSED, ENDING), so a press
+        after the end never closes an anti-crease watch or a finished state;
+        returns whether it ended one. A probe that never committed is dropped like
+        a false start (back to the terminal state it left, item 515). Otherwise stored ``interrupted`` / ``user_cancel`` at its
+        last activity: no finish notification, no Clean state, not learned from.
+        The restart lockout is Finish's, since the drum may still turn.
+        """
+        if self._state not in (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+            self._logger.info("Cancel pressed with no cycle running (%s): nothing to cancel", self._state)
+            return False
+        now = utc_now()
+        if self._state == STATE_STARTING and self._probe_terminal_from is not None:
+            # Item 515: a probe out of Finished / Interrupted / Force-Stopped goes
+            # back there, as when it falls back by itself.
+            self._logger.info(
+                "Cancel pressed on a probe out of %s: back there", self._probe_terminal_from[0]
+            )
+            last_w = self._power_readings[-1][1] if self._power_readings else 0.0
+            self._return_probe_to_terminal(now, last_w)
+        elif self._state == STATE_STARTING:
+            self._logger.info("Cancel pressed before the cycle started: dropped")
+            self.reset(timestamp=now)
+        else:
+            self._finish_cycle(
+                now,
+                status="interrupted",
+                termination_reason=TerminationReason.USER_CANCEL,
+                keep_tail=False,
+                end_gate=EndGate.USER_CANCEL,
+            )
+        self._arm_stop_lockout(now)
+        return True
+
+    def _arm_stop_lockout(self, now: datetime) -> None:
+        """No restart while the power is still high after a hand or door end."""
+        # Prevent immediate restart if power is still high
+        self._ignore_power_until_idle = True
+        # Anchor the lockout clock to this stop instant. The next reading's
+        # dt is measured from the last processed sample, which predates the
+        # stop, so without this the high-power accumulator would count the
+        # pre-stop gap and release the lockout early (#267).
+        self._lockout_high_seconds = 0.0
+        self._last_process_time = now
 
     def door_end_due(self, timestamp: datetime) -> bool:
         """Whether a door held open in PAUSED is the end of the run (#524).
@@ -7379,14 +7510,13 @@ class CycleDetector:
         now = utc_now()
         self._finish_cycle(
             now,
+            end_gate=EndGate.DOOR,
             status="completed",
             termination_reason=TerminationReason.DOOR,
             keep_tail=self._config.device_type == "dishwasher",
             tail_cap=self._keep_tail_cap(self._current_cycle_start or now),
         )
-        self._ignore_power_until_idle = True
-        self._lockout_high_seconds = 0.0
-        self._last_process_time = now
+        self._arm_stop_lockout(now)
 
 
     def get_power_trace(self) -> list[tuple[datetime, float]]:
@@ -7769,6 +7899,7 @@ class CycleDetector:
         )
         self._finish_cycle(
             timestamp,
+            end_gate=EndGate.FLAT_POWER,
             status="force_stopped",
             termination_reason=TerminationReason.FORCE_STOPPED,
             keep_tail=False,
@@ -7799,7 +7930,7 @@ class CycleDetector:
             if self._state in (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
             else None
         )
-        self.force_end(timestamp)
+        self.force_end(timestamp, gate=EndGate.WATCHDOG_STALE_ACTIVE)
         if band is not None:
             self._logger.info(
                 "Stopped on a silent sensor at %.1f-%.1fW: no new cycle starts until "

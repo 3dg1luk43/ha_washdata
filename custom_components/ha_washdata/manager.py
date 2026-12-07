@@ -64,6 +64,7 @@ from homeassistant.helpers.storage import Store
 from .const import NOTIFY_QUEUE_STORE_SUFFIX, STORAGE_KEY
 from .const import (
     DEVICE_TYPE_DISHWASHER,
+    EndGate,
     TerminationReason,
     automation_termination_reason,
     resolve_off_delay_default,
@@ -4707,7 +4708,7 @@ class WashDataManager:
                 self._logger.info("%s exited via external trigger", self.detector.state)
             elif self.detector.state != STATE_OFF:
                 # A natural end in the statistics, `user` to automations (register 640).
-                self.detector.user_stop(reason=TerminationReason.EXTERNAL)
+                self.detector.user_stop(gate=EndGate.EXTERNAL)
                 self._logger.info("Cycle completed via external trigger")
 
     def _external_end_trigger_available(self) -> bool:
@@ -6117,7 +6118,7 @@ class WashDataManager:
                     "Watchdog: Zombie cycle detected (%.0fs net > 300%% of expected %.0fs). Force-ending.",
                     adjusted_elapsed, expected
                 )
-                self.detector.force_end(now)
+                self.detector.force_end(now, gate=EndGate.WATCHDOG_ZOMBIE)
                 self._current_power = 0.0  # Force 0W
                 self._notify_update()
                 return
@@ -6173,7 +6174,7 @@ class WashDataManager:
                 elapsed - self._total_user_paused_seconds,
                 self._current_power,
             )
-            self.detector.force_end(now)
+            self.detector.force_end(now, gate=EndGate.WATCHDOG_UNMATCHED_CEILING)
             self._current_power = 0.0
             self._notify_update()
             return
@@ -6188,7 +6189,7 @@ class WashDataManager:
                 "Watchdog: Ghost cycle suppressed (within suspicious window). Detecting for %.0fs with %.0fs silence.",
                 elapsed, time_since_real_update
             )
-            self.detector.force_end(now)
+            self.detector.force_end(now, gate=EndGate.WATCHDOG_GHOST)
             self._current_power = 0.0
             self._notify_update()
             return
@@ -6210,7 +6211,7 @@ class WashDataManager:
                     time_since_real_update,
                     effective_low_power_timeout
                 )
-                self.detector.force_end(now)
+                self.detector.force_end(now, gate=EndGate.WATCHDOG_STALE_LOW_POWER)
                 self._last_reading_time = now
                 self._current_power = 0.0
                 self._notify_update()
@@ -6692,13 +6693,20 @@ class WashDataManager:
         )
         if discard is not None:
             reason, gap = discard
+            gate = cycle_data.get("end_gate") or "none"  # the gate it would have ended by (item 753)
             if reason == ghost_rules.DISCARD_PUMP_OUT:
                 self._logger.info(
                     "Suppressing dishwasher pump-out ghost: "
-                    "gap=%.0fs, duration=%.0fs, energy=%.3f Wh",
+                    "gap=%.0fs, duration=%.0fs, energy=%.3f Wh, gate %s",
                     gap,
                     duration,
                     cycle_energy_wh,
+                    gate,
+                )
+            else:
+                self._logger.debug(
+                    "Discarding a %s cycle end: duration=%.0fs, energy=%.3f Wh, gate %s",
+                    reason, duration, cycle_energy_wh, gate,
                 )
             if reason != ghost_rules.DISCARD_PUMP_OUT:
                 # A pump-out belongs to the cycle before it, not to noise.
@@ -7646,7 +7654,12 @@ class WashDataManager:
         profiles = self.profile_store.get_profiles()
         learning_floor = float(self._learning_confidence or 0.0)
         label_gate_ok = False
-        if manual_program and program and program in profiles:
+        if cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL:
+            # Item 753: a Cancel is a programme stopped early. A label would make it
+            # evidence for that programme (its count, health, trends, pauses and
+            # terminal signature), hand-picked or not.
+            self._logger.info("Not labelling the cycle: it was cancelled")
+        elif manual_program and program and program in profiles:
             cycle_data["profile_name"] = program
             cycle_data["label_source"] = "manual"
             label_gate_ok = True
@@ -11915,8 +11928,9 @@ class WashDataManager:
         return True
 
     async def async_terminate_cycle(self) -> None:
-        """Force terminate the current cycle via user request."""
-        self._logger.warning("Force terminating cycle by user request")
+        """Finish the current cycle via user request (register item 753): it ended
+        and WashData missed it."""
+        self._logger.warning("Finishing cycle by user request")
 
         # A manual recording pins the shown state at running (check_state) while the
         # detector is fed nothing, so user_stop() alone was a no-op and a forgotten
@@ -11941,6 +11955,23 @@ class WashDataManager:
 
         # Force a state update to reflect the change immediately
         self._notify_update()
+
+    async def async_cancel_cycle(self) -> bool:
+        """Cancel the current cycle via user request (register item 753).
+
+        Stored interrupted / ``user_cancel``. A running manual recording is
+        stopped as Finish stops it (#376, #383): the run is kept for processing.
+        Returns whether a cycle (or a recording) was ended.
+        """
+        self._logger.warning("Cancelling cycle by user request")
+        stopped_recording = False
+        if self.recorder.is_recording:
+            self._logger.info("Cancel: stopping the active manual recording")
+            await self.recorder.stop_recording()
+            stopped_recording = True
+        ended = self.detector.user_cancel()
+        self._notify_update()
+        return bool(ended or stopped_recording)
 
     async def async_start_recording(self) -> None:
         """Start manual recording of a cycle."""

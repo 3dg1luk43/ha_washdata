@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pauzeren",
       "resume": "Hervatten",
-      "terminate": "Cyclus beëindigen",
+      "terminate": "Voltooien",
       "record_start": "Opname starten",
       "record_stop": "Opname stoppen",
       "program": "Programma",
-      "open_panel": "WashData openen"
+      "open_panel": "WashData openen",
+      "cancel": "Annuleren"
     },
     "editor": {
       "show_power": "Huidig vermogen tonen",
@@ -162,8 +163,8 @@
     "done": "Klaar",
     "edit": "Bewerken",
     "export": "Exporteren",
-    "force_stop": "Forceer stop",
-    "force_stop_tip": "Huidige cyclus onmiddellijk beëindigen en markeren als geforceerd gestopt",
+    "force_stop": "Voltooien",
+    "force_stop_tip": "Het apparaat is klaar, maar WashData heeft het gemist: beëindig de cyclus nu als voltooid",
     "ignore": "Negeren",
     "import_json": "Importeren vanuit JSON",
     "inspect": "Inspecteren",
@@ -298,7 +299,10 @@
     "review_not_sure": "Niet zeker",
     "review_prev": "Vorige cyclus",
     "review_next": "Volgende cyclus",
-    "apply_fix": "Correctie toepassen"
+    "apply_fix": "Correctie toepassen",
+    "cancel_cycle": "Annuleren",
+    "cancel_cycle_tip": "U hebt het programma voortijdig gestopt: beëindig de cyclus zonder eindmelding en zonder dat WashData ervan leert",
+    "keep_cycle": "Cyclus laten doorlopen"
   },
   "note": {
     "off_delay": {
@@ -839,8 +843,8 @@
     "wipe_all_title": "Alle gegevens wissen",
     "wipe_all_msg": "⚠️ Hiermee worden ALLE cycli en profielen permanent verwijderd. Dit kan niet ongedaan worden gemaakt.",
     "wipe_all_ok": "Alles wissen",
-    "force_stop_title": "Cyclus geforceerd stoppen",
-    "force_stop_msg": "De actieve cyclus nu geforceerd stoppen? De cyclus wordt opgeslagen als onderbroken.",
+    "force_stop_title": "Cyclus voltooien",
+    "force_stop_msg": "Is het apparaat klaar? WashData beëindigt de cyclus bij de laatste activiteit, slaat hem op als voltooid en verstuurt de eindmelding. Hebt u het programma voortijdig gestopt, gebruik dan Annuleren.",
     "store_import": "Referentiecyclus importeren",
     "store_share": "Delen in communitystore",
     "store_share_device": "Dit apparaat delen",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Import ongedaan maken",
     "undo_import_title": "Laatste import ongedaan maken",
     "bp_replace_title": "Het geïnstalleerde sjabloon vervangen?",
-    "bp_replace_library_msg": "Home Assistant heeft een andere versie van \"{name}\". Vervangen door de versie uit de sjabloonbibliotheek? Automatiseringen die het gebruiken, veranderen mee."
+    "bp_replace_library_msg": "Home Assistant heeft een andere versie van \"{name}\". Vervangen door de versie uit de sjabloonbibliotheek? Automatiseringen die het gebruiken, veranderen mee.",
+    "cancel_cycle_title": "Cyclus annuleren",
+    "cancel_cycle_msg": "De cyclus annuleren? Hij wordt opgeslagen als onderbroken: geen eindmelding, geen uitlaadherinnering, en WashData leert er niet van."
   },
   "msg": {
     "usage_too_short": "Nog niet genoeg geschiedenis om te tonen hoe vaak het apparaat draait.",
@@ -1005,7 +1011,7 @@
     "toast_delete_failed": "Verwijderen mislukt: {error}",
     "toast_error": "Fout: {error}",
     "toast_failed": "Mislukt: {error}",
-    "toast_force_stop_failed": "Geforceerd stoppen mislukt: {error}",
+    "toast_force_stop_failed": "Voltooien mislukt: {error}",
     "toast_name_required": "Naam vereist",
     "toast_no_automation": "Hier kan geen automatisering worden aangemaakt",
     "toast_profile_name_required": "Profielnaam is vereist",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistant heeft geen metingen van deze stekker na de cyclus.",
     "extend_overlaps": "Het einde kan niet voorbij het begin van de volgende cyclus worden verplaatst.",
     "extend_too_far": "Het einde kan maximaal 4 uur voorbij de vastgelegde cyclus worden verplaatst.",
-    "extend_not_live": "Alleen een cyclus die dit apparaat heeft vastgelegd, kan worden verlengd."
+    "extend_not_live": "Alleen een cyclus die dit apparaat heeft vastgelegd, kan worden verlengd.",
+    "toast_cancel_failed": "Annuleren mislukt: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Vaatwasser: seconden onder de Stopdrempel sinds de laatste activiteit die nodig zijn om na de verwachte duur het wachten op het laatste wegpompen te beëindigen",
@@ -1891,7 +1898,7 @@
     "auto_label_complete": "Automatisch labelen voltooid",
     "automation_deleted": "Automatisering verwijderd",
     "correction_submitted": "Correctie ingediend",
-    "cycle_force_stopped": "Cyclus geforceerd gestopt",
+    "cycle_force_stopped": "Cyclus voltooid",
     "cycle_labelled": "Cyclus gelabeld",
     "cycle_paused": "Cyclus onderbroken",
     "cycle_resumed": "Cyclus hervat",
@@ -2047,7 +2054,9 @@
     "copy_failed": "Kopiëren mislukt. Selecteer de tekst en kopieer het handmatig.",
     "automation_label_failed": "Automatisering aangemaakt, maar het WashData-label of de categorie kon niet worden toegevoegd.",
     "review_answered": "Opgeslagen: {program}",
-    "cycle_extended": "Einde van de cyclus verplaatst; de vastgelegde metingen zijn toegevoegd"
+    "cycle_extended": "Einde van de cyclus verplaatst; de vastgelegde metingen zijn toegevoegd",
+    "cycle_cancelled": "Cyclus geannuleerd",
+    "cancel_no_cycle": "Geen actieve cyclus om te annuleren"
   },
   "trend": {
     "down": "Trend naar beneden",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Naam van het overeenkomende programma. Geen label betekent dat er aan het einde van de cyclus geen profiel overeenkwam.",
-    "status_tip": "Cyclusresultaat: Voltooid (natuurlijk einde), Onderbroken (abrupte vermogensdaling), Geforceerd gestopt (handmatig) of Beoordeling nodig (feedback in behandeling).",
+    "status_tip": "Cyclusresultaat: Voltooid (vanzelf beëindigd of via Voltooien), Onderbroken (een abrupte vermogensdaling of Annuleren), Geforceerd gestopt (beëindigd door een veiligheidslimiet of de waakhond) of Moet worden beoordeeld (feedback in behandeling).",
     "date_tip": "Datum en tijd waarop de cyclus is gestart.",
     "duration_tip": "Totale looptijd van de cyclus van begin tot einde.",
     "energy_tip": "Totaal verbruikte energie (kWh), berekend uit het vermogen over de tijd.",

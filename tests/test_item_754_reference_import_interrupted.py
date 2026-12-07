@@ -1,0 +1,82 @@
+# WashData - Home Assistant integration for appliance cycle monitoring via smart plugs.
+# Copyright (C) 2026 Lukas Bandura
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""Register item 754: an exported interrupted cycle imported as a reference.
+
+The real-cycles-to-reference import stored every selected cycle as
+``completed``, so an interrupted one (a false start, a plug pull, a Cancel)
+shaped the profile's envelope. It is skipped now; real-history imports keep it,
+as they keep its status.
+"""
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+from custom_components.ha_washdata.profile_store import ProfileStore
+
+
+def _store(hass) -> ProfileStore:
+    with patch("custom_components.ha_washdata.profile_store.WashDataStore"):
+        ps = ProfileStore(hass, "e", min_duration_ratio=0.0, max_duration_ratio=3.0)
+    ps._store.async_load = AsyncMock(return_value=None)  # noqa: SLF001
+    ps._store.async_save = AsyncMock()  # noqa: SLF001
+    return ps
+
+
+def _cyc(cid: str, status: str, reason: str) -> dict:
+    return {
+        "id": cid, "profile_name": "Cotton 40", "duration": 3600.0, "status": status,
+        "termination_reason": reason, "start_time": "2023-01-01T10:00:00+00:00",
+        "power_data": [[i * 60.0, 2000.0] for i in range(61)],
+    }
+
+
+def _payload(past: list[dict]) -> dict:
+    return {
+        "version": 11,
+        "device_fingerprint": {"device_type": "washing_machine"},
+        "data": {"profiles": {"Cotton 40": {"avg_duration": 3600}}, "past_cycles": past,
+                 "reference_cycles": []},
+        "entry_data": {}, "entry_options": {},
+    }
+
+
+async def test_an_interrupted_cycle_is_not_imported_as_a_reference(hass) -> None:
+    store = _store(hass)
+    payload = _payload([
+        _cyc("done", "completed", "timeout"),
+        _cyc("cancelled", "interrupted", "user_cancel"),
+        _cyc("pulled", "interrupted", "timeout"),
+    ])
+    summary = await store.async_import_data_selective(
+        payload, selection={"categories": ["profiles", "real_cycles"]},
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    refs = store.get_reference_cycles()
+    assert len(refs) == 1
+    assert all(r.get("status") == "completed" for r in refs)
+    assert summary["reference_cycles_imported"] == 1
+
+
+async def test_real_history_keeps_an_interrupted_cycle_as_interrupted(hass) -> None:
+    store = _store(hass)
+    payload = _payload([_cyc("cancelled", "interrupted", "user_cancel")])
+    await store.async_import_data_selective(
+        payload, selection={"categories": ["profiles", "real_cycles"]},
+        cycle_destination="real_history", local_device_type="washing_machine",
+    )
+    past = store.get_past_cycles()
+    assert [c["status"] for c in past] == ["interrupted"]

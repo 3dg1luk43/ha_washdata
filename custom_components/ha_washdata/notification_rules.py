@@ -47,11 +47,12 @@ def cycle_end_is_finish(status: Any) -> bool:
 
     Decides both the "finished" notification and entry into the Clean state (and
     so the unload reminder) - audit MANAGER-10. An ``interrupted`` cycle is a
-    false start, a cancelled programme or a plug pulled early (the terminal-drop
-    finalize files those as interrupted too): nothing finished, nothing to unload.
-    A ``force_stopped`` cycle (watchdog or the user's Force Stop) ran a programme
-    the user may still want to hear about, so it keeps both; the finish template's
-    ``{status}`` tells it apart. A missing/unknown status keeps today's behaviour.
+    false start, a Cancel, a cancelled programme or a plug pulled early (the
+    terminal-drop finalize files those as interrupted too): nothing finished,
+    nothing to unload. A Finish is ``completed`` (item 753). A ``force_stopped``
+    cycle (a watchdog or safety stop) ran a programme the user may still want to
+    hear about, so it keeps both; the finish template's ``{status}`` tells it
+    apart. A missing/unknown status keeps today's behaviour.
     """
     return status != STATE_INTERRUPTED
 

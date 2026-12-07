@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Wstrzymaj",
       "resume": "Wznów",
-      "terminate": "Zakończ cykl",
+      "terminate": "Zakończ",
       "record_start": "Rozpocznij nagrywanie",
       "record_stop": "Zatrzymaj nagrywanie",
       "program": "Program",
-      "open_panel": "Otwórz WashData"
+      "open_panel": "Otwórz WashData",
+      "cancel": "Anuluj"
     },
     "editor": {
       "show_power": "Pokaż bieżącą moc",
@@ -175,8 +176,8 @@
     "done": "Zrobione",
     "edit": "Edytuj",
     "export": "Eksportuj",
-    "force_stop": "Wymuś zatrzymanie",
-    "force_stop_tip": "Natychmiast zakończ bieżący cykl i oznacz go jako wymuszony do zatrzymania",
+    "force_stop": "Zakończ",
+    "force_stop_tip": "Urządzenie już skończyło pracę, ale WashData tego nie wykrył: zakończ cykl teraz i zapisz go jako zakończony",
     "ignore": "Ignoruj",
     "import_json": "Importuj z JSON",
     "inspect": "Zbadaj",
@@ -306,7 +307,10 @@
     "review_not_sure": "Nie mam pewności",
     "review_prev": "Poprzedni cykl",
     "review_next": "Następny cykl",
-    "apply_fix": "Zastosuj poprawkę"
+    "apply_fix": "Zastosuj poprawkę",
+    "cancel_cycle": "Anuluj",
+    "cancel_cycle_tip": "Program zatrzymano przed czasem: zakończ cykl bez powiadomienia o zakończeniu i bez uczenia się na nim",
+    "keep_cycle": "Zachowaj cykl"
   },
   "note": {
     "off_delay": {
@@ -855,8 +859,8 @@
     "wipe_all_title": "Wyczyść wszystkie dane",
     "wipe_all_msg": "⚠️ To trwale usuwa WSZYSTKIE cykle i profile. Tej operacji nie można cofnąć.",
     "wipe_all_ok": "Wyczyść wszystko",
-    "force_stop_title": "Wymuś zatrzymanie cyklu",
-    "force_stop_msg": "Wymusić teraz zatrzymanie aktywnego cyklu? Cykl zostanie zapisany jako przerwany.",
+    "force_stop_title": "Zakończ cykl",
+    "force_stop_msg": "Czy urządzenie skończyło pracę? WashData zakończy cykl w chwili jego ostatniej aktywności, zapisze go jako zakończony i wyśle powiadomienie o zakończeniu. Jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj.",
     "store_import": "Importuj cykl referencyjny",
     "store_share": "Udostępnij w sklepie społecznościowym",
     "store_share_device": "Udostępnij konfigurację urządzenia",
@@ -874,7 +878,9 @@
     "undo_import_ok": "Cofnij import",
     "undo_import_title": "Cofnij ostatni import",
     "bp_replace_title": "Zastąpić zainstalowany szablon?",
-    "bp_replace_library_msg": "Home Assistant ma inną wersję \"{name}\". Zastąpić ją wersją z biblioteki szablonów? Automatyzacje, które go używają, zmienią się razem z nim."
+    "bp_replace_library_msg": "Home Assistant ma inną wersję \"{name}\". Zastąpić ją wersją z biblioteki szablonów? Automatyzacje, które go używają, zmienią się razem z nim.",
+    "cancel_cycle_title": "Anuluj cykl",
+    "cancel_cycle_msg": "Anulować cykl? Zostanie zapisany jako przerwany: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć."
   },
   "msg": {
     "usage_too_short": "Historia jest jeszcze za krótka, by pokazać, jak często urządzenie pracuje.",
@@ -1035,7 +1041,7 @@
     "toast_delete_failed": "Usuwanie nie powiodło się: {error}",
     "toast_error": "Błąd: {error}",
     "toast_failed": "Nie powiodło się: {error}",
-    "toast_force_stop_failed": "Wymuszone zatrzymanie nie powiodło się: {error}",
+    "toast_force_stop_failed": "Nie udało się zakończyć: {error}",
     "toast_name_required": "Wymagana nazwa",
     "toast_no_automation": "Nie można tu utworzyć automatyzacji",
     "toast_profile_name_required": "Wymagana jest nazwa profilu",
@@ -1216,7 +1222,8 @@
     "extend_no_history": "Home Assistant nie ma odczytów z tej wtyczki po cyklu.",
     "extend_overlaps": "Końca nie można przesunąć za początek następnego cyklu.",
     "extend_too_far": "Koniec można przesunąć najwyżej o 4 godz. poza zapisany cykl.",
-    "extend_not_live": "Wydłużyć można tylko cykl zapisany przez to urządzenie."
+    "extend_not_live": "Wydłużyć można tylko cykl zapisany przez to urządzenie.",
+    "toast_cancel_failed": "Nie udało się anulować: {error}"
   },
   "phase_desc": {
     "anti_crease": "Sporadyczne krótkie obroty bębna po zakończeniu w celu zapobiegania gnieceniu tkanin.",
@@ -1910,7 +1917,7 @@
     "auto_label_complete": "Automatyczne etykietowanie zakończone",
     "automation_deleted": "Automatyzacja usunięta",
     "correction_submitted": "Poprawka złożona",
-    "cycle_force_stopped": "Cykl wymuszony zatrzymany",
+    "cycle_force_stopped": "Cykl zakończony",
     "cycle_labelled": "Cykl oznaczony",
     "cycle_paused": "Cykl wstrzymany",
     "cycle_resumed": "Cykl wznowiony",
@@ -2070,7 +2077,9 @@
     "copy_failed": "Kopiowanie nie powiodło się. Zaznacz tekst i skopiuj go ręcznie.",
     "automation_label_failed": "Automatyzacja utworzona, ale etykiety ani kategorii WashData nie można było dodać.",
     "review_answered": "Zapisano: {program}",
-    "cycle_extended": "Przesunięto koniec cyklu; dodano zapisane odczyty"
+    "cycle_extended": "Przesunięto koniec cyklu; dodano zapisane odczyty",
+    "cycle_cancelled": "Cykl anulowany",
+    "cancel_no_cycle": "Brak aktywnego cyklu do anulowania"
   },
   "trend": {
     "down": "Trend w dół",
@@ -2108,7 +2117,7 @@
   },
   "col": {
     "profile_tip": "Nazwa dopasowanego programu. Brak etykiety oznacza, że na końcu cyklu nie dopasowano żadnego profilu.",
-    "status_tip": "Wynik cyklu: Zakończony (naturalny koniec), Przerwany (nagły spadek mocy), Wymuszone zatrzymanie (ręczne) lub Wymaga sprawdzenia (oczekuje opinii).",
+    "status_tip": "Wynik cyklu: Zakończony (zakończył się sam lub przyciskiem Zakończ), Przerwano (nagły spadek mocy lub Anuluj), Wymuszone zatrzymanie (zatrzymany przez limit bezpieczeństwa lub watchdog) albo Wymaga recenzji (oczekuje na opinię).",
     "date_tip": "Data i godzina rozpoczęcia cyklu.",
     "duration_tip": "Całkowity czas działania cyklu od początku do końca.",
     "energy_tip": "Całkowita zużyta energia (kWh), obliczona z mocy w czasie.",

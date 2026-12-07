@@ -89,8 +89,8 @@
     "done": "Fatto",
     "edit": "Modificare",
     "export": "Esporta",
-    "force_stop": "Forza l'arresto",
-    "force_stop_tip": "Termina immediatamente il ciclo corrente e lo contrassegna come arrestato forzatamente",
+    "force_stop": "Termina",
+    "force_stop_tip": "L'elettrodomestico ha finito ma WashData non se n'è accorto: chiudi ora il ciclo come completato",
     "ignore": "Ignorare",
     "import_json": "Importa da JSON",
     "inspect": "Ispezionare",
@@ -226,7 +226,10 @@
     "review_not_sure": "Non lo so",
     "review_prev": "Ciclo precedente",
     "review_next": "Ciclo successivo",
-    "apply_fix": "Applica correzione"
+    "apply_fix": "Applica correzione",
+    "cancel_cycle": "Annulla",
+    "cancel_cycle_tip": "Hai fermato il programma in anticipo: chiudi il ciclo senza notifica di fine e senza usarlo per l'apprendimento",
+    "keep_cycle": "Continua ciclo"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -764,8 +767,8 @@
     "wipe_all_title": "Cancella tutti i dati",
     "wipe_all_msg": "⚠️ Questo elimina definitivamente TUTTI i cicli e i profili. L'operazione non può essere annullata.",
     "wipe_all_ok": "Cancella tutto",
-    "force_stop_title": "Forza l'arresto del ciclo",
-    "force_stop_msg": "Forzare l'arresto del ciclo attivo ora? Il ciclo verrà salvato come interrotto.",
+    "force_stop_title": "Termina ciclo",
+    "force_stop_msg": "L'elettrodomestico ha finito? WashData chiude il ciclo alla sua ultima attività, lo salva come completato e invia la notifica di fine. Se hai fermato il programma in anticipo, usa invece Annulla.",
     "store_import": "Importa ciclo di riferimento",
     "store_share": "Condividi nello store della community",
     "store_share_device": "Condividi questo dispositivo",
@@ -781,7 +784,9 @@
     "undo_import_ok": "Annulla importazione",
     "undo_import_title": "Annulla l'ultima importazione",
     "bp_replace_title": "Sostituire il modello installato?",
-    "bp_replace_library_msg": "Home Assistant ha una versione diversa di \"{name}\". Sostituirla con quella della libreria di modelli? Le automazioni che la usano cambiano con essa."
+    "bp_replace_library_msg": "Home Assistant ha una versione diversa di \"{name}\". Sostituirla con quella della libreria di modelli? Le automazioni che la usano cambiano con essa.",
+    "cancel_cycle_title": "Annulla ciclo",
+    "cancel_cycle_msg": "Annullare il ciclo? Viene salvato come interrotto: nessuna notifica di fine, nessun promemoria di scarico e WashData non impara da esso."
   },
   "msg": {
     "usage_too_short": "Storico ancora insufficiente per mostrare quanto spesso viene usato.",
@@ -935,7 +940,7 @@
     "toast_delete_failed": "Eliminazione fallita: {error}",
     "toast_error": "Errore: {error}",
     "toast_failed": "Fallito: {error}",
-    "toast_force_stop_failed": "Arresto forzato fallito: {error}",
+    "toast_force_stop_failed": "Chiusura del ciclo fallita: {error}",
     "toast_name_required": "Nome richiesto",
     "toast_no_automation": "Impossibile creare automazione qui",
     "toast_profile_name_required": "Il nome del profilo è obbligatorio",
@@ -1113,7 +1118,8 @@
     "extend_no_history": "Home Assistant non ha letture di questa presa dopo il ciclo.",
     "extend_overlaps": "La fine non può andare oltre l'inizio del ciclo successivo.",
     "extend_too_far": "La fine può andare al massimo 4 h oltre il ciclo registrato.",
-    "extend_not_live": "Solo un ciclo registrato da questo dispositivo può essere esteso."
+    "extend_not_live": "Solo un ciclo registrato da questo dispositivo può essere esteso.",
+    "toast_cancel_failed": "Annullamento fallito: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lavastoviglie: secondi sotto la Soglia di arresto dall'ultima attività necessari per chiudere l'attesa dello scarico finale dopo la durata prevista",
@@ -1686,7 +1692,7 @@
     "clear": "Univoco",
     "completed": "Completato",
     "fine_tuning": "messa a punto ora...",
-    "force_stopped": "La forza si è fermata",
+    "force_stopped": "Fermato forzatamente",
     "idle": "Inattivo",
     "interrupted": "Interrotto",
     "ready": "Pronto per l'elaborazione",
@@ -1754,7 +1760,7 @@
     "auto_label_complete": "Etichetta automatica completata",
     "automation_deleted": "Automazione eliminata",
     "correction_submitted": "Correzione inviata",
-    "cycle_force_stopped": "Ciclo con arresto forzato",
+    "cycle_force_stopped": "Ciclo terminato",
     "cycle_labelled": "Ciclo etichettato",
     "cycle_paused": "Ciclo in pausa",
     "cycle_resumed": "Ciclo ripreso",
@@ -1912,7 +1918,9 @@
     "copy_failed": "Copia non riuscita. Seleziona il testo e copialo manualmente.",
     "automation_label_failed": "Automazione creata, ma l’etichetta o la categoria WashData non ha potuto essere aggiunta.",
     "review_answered": "Salvato: {program}",
-    "cycle_extended": "Fine del ciclo spostata; le letture registrate sono state aggiunte"
+    "cycle_extended": "Fine del ciclo spostata; le letture registrate sono state aggiunte",
+    "cycle_cancelled": "Ciclo annullato",
+    "cancel_no_cycle": "Nessun ciclo attivo da annullare"
   },
   "suggestion": {
     "observed_label": "Osservato",
@@ -2003,7 +2011,7 @@
   },
   "col": {
     "profile_tip": "Nome del programma corrispondente. Senza etichetta significa che nessun profilo ha corrisposto alla fine del ciclo.",
-    "status_tip": "Esito del ciclo: Completato (fine naturale), Interrotto (calo improvviso di potenza), Arrestato forzatamente (manuale) o Necessita di revisione (feedback in sospeso).",
+    "status_tip": "Esito del ciclo: Completato (finito da solo o con Termina), Interrotto (un calo improvviso di potenza o Annulla), Fermato forzatamente (chiuso da un limite di sicurezza o dal supervisore) o Necessita di revisione (feedback in sospeso).",
     "date_tip": "Data e ora di inizio del ciclo.",
     "duration_tip": "Tempo totale di esecuzione del ciclo, dall'inizio alla fine.",
     "energy_tip": "Energia totale consumata (kWh), calcolata dalla potenza nel tempo.",
@@ -2201,11 +2209,12 @@
     "btn": {
       "pause": "Pausa",
       "resume": "Riprendi",
-      "terminate": "Termina ciclo",
+      "terminate": "Termina",
       "record_start": "Avvia registrazione",
       "record_stop": "Interrompi registrazione",
       "program": "Programma",
-      "open_panel": "Apri WashData"
+      "open_panel": "Apri WashData",
+      "cancel": "Annulla"
     },
     "editor": {
       "show_power": "Mostra potenza attuale",

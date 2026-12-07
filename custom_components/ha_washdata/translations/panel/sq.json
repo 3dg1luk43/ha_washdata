@@ -35,11 +35,12 @@
         "btn": {
             "pause": "Pauzë",
             "resume": "Vazhdo",
-            "terminate": "Përfundo ciklin",
+            "terminate": "Përfundo",
             "record_start": "Fillo regjistrimin",
             "record_stop": "Ndalo regjistrimin",
             "program": "Programi",
-            "open_panel": "Hap WashData"
+            "open_panel": "Hap WashData",
+            "cancel": "Anulo"
         },
         "editor": {
             "show_power": "Shfaq fuqinë aktuale",
@@ -160,8 +161,8 @@
         "done": "Gatë",
         "edit": "Modifiko",
         "export": "Eksporto",
-        "force_stop": "Ndalim i detyruar",
-        "force_stop_tip": "Përfundo menjëherë ciklin aktual dhe shënoje si të ndaluar me forcë",
+        "force_stop": "Përfundo",
+        "force_stop_tip": "Pajisja ka përfunduar, por WashData nuk e vuri re: mbylle ciklin tani si të përfunduar",
         "ignore": "Injorojë",
         "import_json": "Importo nga JSON",
         "inspect": "Inspekto",
@@ -298,7 +299,10 @@
         "review_not_sure": "Nuk e di",
         "review_prev": "Cikli i mëparshëm",
         "review_next": "Cikli tjetër",
-        "apply_fix": "Apliko korrigjimin"
+        "apply_fix": "Apliko korrigjimin",
+        "cancel_cycle": "Anulo",
+        "cancel_cycle_tip": "E ndalët programin para kohe: mbylle ciklin pa njoftim përfundimi dhe pa mësuar prej tij",
+        "keep_cycle": "Lëre ciklin të vazhdojë"
     },
     "conflict": {
         "anti_wrinkle_max": {
@@ -829,8 +833,8 @@
         "wipe_all_title": "Fshi të Gjitha të Dhënat",
         "wipe_all_msg": "⚠️ Kjo fshin përgjithmonë TË GJITHA ciklet dhe profilet. Kjo nuk mund të zhbëhet.",
         "wipe_all_ok": "Fshi Gjithçka",
-        "force_stop_title": "Ndalo me Forcë Ciklin",
-        "force_stop_msg": "Të ndalohet me forcë cikli aktiv tani? Cikli do të ruhet si i ndërprerë.",
+        "force_stop_title": "Përfundo ciklin",
+        "force_stop_msg": "A ka përfunduar pajisja? WashData e mbyll ciklin në aktivitetin e tij të fundit, e ruan si të përfunduar dhe dërgon njoftimin e përfundimit. Nëse e ndalët programin para kohe, përdorni Anulo.",
         "store_import": "Importo ciklin referues",
         "store_share": "Ndaj në dyqanin e komunitetit",
         "store_share_device": "Ndaj këtë pajisje",
@@ -848,7 +852,9 @@
         "undo_import_ok": "Zhbëj importimin",
         "undo_import_title": "Zhbëj importimin e fundit",
         "bp_replace_title": "Zëvendësohet shabloni i instaluar?",
-        "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të."
+        "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të.",
+        "cancel_cycle_title": "Anulo ciklin",
+        "cancel_cycle_msg": "Të anulohet cikli? Ruhet si i ndërprerë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej tij."
     },
     "msg": {
         "usage_too_short": "Ende nuk ka historik të mjaftueshëm për të treguar sa shpesh punon.",
@@ -989,7 +995,7 @@
         "toast_delete_failed": "Fshirja dështoi: {error}",
         "toast_error": "Gabim: {error}",
         "toast_failed": "Dështoi: {error}",
-        "toast_force_stop_failed": "Ndalimi i detyruar dështoi: {error}",
+        "toast_force_stop_failed": "Përfundimi dështoi: {error}",
         "toast_name_required": "Emri kërkohet",
         "toast_no_automation": "Këtu nuk mund të krijohet automatizim",
         "toast_profile_name_required": "Emri i profilit kërkohet",
@@ -1170,7 +1176,8 @@
         "extend_no_history": "Home Assistant nuk ka lexime nga kjo spinë pas ciklit.",
         "extend_overlaps": "Fundi nuk mund të zhvendoset përtej fillimit të ciklit të radhës.",
         "extend_too_far": "Fundi mund të zhvendoset deri në 4 orë përtej ciklit të regjistruar.",
-        "extend_not_live": "Mund të zgjatet vetëm një cikël që e ka regjistruar kjo pajisje."
+        "extend_not_live": "Mund të zgjatet vetëm një cikël që e ka regjistruar kjo pajisje.",
+        "toast_cancel_failed": "Anulimi dështoi: {error}"
     },
     "phase_desc": {
         "anti_crease": "Rrotullime të shkurtra të herëpashershme pas përfundimit për të reduktuar rrudhat.",
@@ -1793,7 +1800,7 @@
         "auto_label_complete": "Etiketimi automatik i plotë",
         "automation_deleted": "Automatizimi u fshi",
         "correction_submitted": "Korrigjimi u dërgua",
-        "cycle_force_stopped": "Cikli u ndalua me forcë",
+        "cycle_force_stopped": "Cikli u përfundua",
         "cycle_labelled": "Cikli u etiketua",
         "cycle_paused": "Cikli u ndal",
         "cycle_resumed": "Cikli u vazhdua",
@@ -1948,7 +1955,9 @@
         "copy_failed": "Kopjimi dështoi. Zgjidh tekstin dhe kopjoje me dorë.",
         "automation_label_failed": "Automatizimi u krijua, por etiketa ose kategoria e WashData nuk mund të shtohej.",
         "review_answered": "U ruajt: {program}",
-        "cycle_extended": "Fundi i ciklit u zhvendos; leximet e regjistruara u shtuan"
+        "cycle_extended": "Fundi i ciklit u zhvendos; leximet e regjistruara u shtuan",
+        "cycle_cancelled": "Cikli u anulua",
+        "cancel_no_cycle": "Nuk ka cikël aktiv për t'u anuluar"
     },
     "suggestion": {
         "observed_label": "I vëzhguar",
@@ -2058,7 +2067,7 @@
     },
     "col": {
         "profile_tip": "Emri i programit të përputhur. I paetiketuar do të thotë se asnjë profil nuk u përputh në fund të ciklit.",
-        "status_tip": "Përfundimi i ciklit: I përfunduar (fund natyror), I ndërprerë (rënie e menjëhershme e energjisë), I Ndaluar me Forcë (manual), ose Kërkon Shqyrtim (reagim në pritje).",
+        "status_tip": "Rezultati i ciklit: Përfunduar (mbaroi vetë ose me Përfundo), I ndërprerë (rënie e menjëhershme e energjisë ose Anulo), Ndaluar me forcë (u mbyll nga një kufi sigurie ose nga rojtari) ose Ka nevojë për rishikim (reagim në pritje).",
         "date_tip": "Data dhe ora kur filloi cikli.",
         "duration_tip": "Koha e plotë e ekzekutimit të ciklit nga fillimi deri në fund.",
         "energy_tip": "Energjia totale e konsumuar (kWh), e llogaritur nga fuqia gjatë kohës.",

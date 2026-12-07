@@ -47,6 +47,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.ha_washdata import cycle_detector as cycle_detector_module
 from custom_components.ha_washdata import manager as manager_module
 from custom_components.ha_washdata.const import (
+    EndGate,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_POWER_OFF_DELAY,
     CONF_POWER_OFF_THRESHOLD_W,
@@ -196,7 +197,7 @@ def test_done_now_after_a_returned_probe_records_no_cycle() -> None:
     det.process_reading(50.0, _at(3000))
     det.process_reading(0.0, _at(3030))
     det.user_stop()
-    det.force_end(_at(3060))
+    det.force_end(_at(3060), gate=EndGate.WATCHDOG_ZOMBIE)
     assert on_end.call_count == ended
 
 

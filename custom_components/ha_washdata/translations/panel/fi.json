@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Keskeytä",
       "resume": "Jatka",
-      "terminate": "Lopeta jakso",
+      "terminate": "Merkitse valmiiksi",
       "record_start": "Aloita tallennus",
       "record_stop": "Lopeta tallennus",
       "program": "Ohjelma",
-      "open_panel": "Avaa WashData"
+      "open_panel": "Avaa WashData",
+      "cancel": "Peruuta"
     },
     "editor": {
       "show_power": "Näytä nykyinen teho",
@@ -160,8 +161,8 @@
     "done": "Tehty",
     "edit": "Muokkaa",
     "export": "Vie",
-    "force_stop": "Pakota pysäytys",
-    "force_stop_tip": "Lopeta nykyinen sykli välittömästi ja merkitse se pakotetusti pysäytetyksi",
+    "force_stop": "Merkitse valmiiksi",
+    "force_stop_tip": "Laite on valmis, mutta WashData ei huomannut sitä: päätä sykli nyt valmiina",
     "ignore": "Sivuuta",
     "import_json": "Tuo JSONista",
     "inspect": "Tarkasta",
@@ -298,7 +299,10 @@
     "review_not_sure": "En ole varma",
     "review_prev": "Edellinen sykli",
     "review_next": "Seuraava sykli",
-    "apply_fix": "Käytä korjausta"
+    "apply_fix": "Käytä korjausta",
+    "cancel_cycle": "Peruuta",
+    "cancel_cycle_tip": "Pysäytit ohjelman ennen aikojaan: päätä sykli ilman valmistumisilmoitusta ja oppimatta siitä",
+    "keep_cycle": "Anna syklin jatkua"
   },
   "note": {
     "off_delay": {
@@ -837,8 +841,8 @@
     "wipe_all_title": "Pyyhi kaikki tiedot",
     "wipe_all_msg": "⚠️ Tämä poistaa pysyvästi KAIKKI syklit ja profiilit. Tätä ei voi kumota.",
     "wipe_all_ok": "Pyyhi kaikki",
-    "force_stop_title": "Pakota sykli pysähtymään",
-    "force_stop_msg": "Pakotetaanko aktiivinen sykli pysähtymään nyt? Sykli tallennetaan keskeytyneenä.",
+    "force_stop_title": "Merkitse sykli valmiiksi",
+    "force_stop_msg": "Onko laite valmis? WashData päättää syklin sen viimeiseen toimintaan, tallentaa sen valmiina ja lähettää valmistumisilmoituksen. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
     "store_import": "Tuo viitesykli",
     "store_share": "Jaa yhteisökauppaan",
     "store_share_device": "Jaa tämä laite",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Kumoa tuonti",
     "undo_import_title": "Kumoa viimeisin tuonti",
     "bp_replace_title": "Korvataanko asennettu malli?",
-    "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana."
+    "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana.",
+    "cancel_cycle_title": "Peruuta sykli",
+    "cancel_cycle_msg": "Peruutetaanko sykli? Se tallennetaan keskeytettynä: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä."
   },
   "msg": {
     "usage_too_short": "Historiaa ei ole vielä tarpeeksi käyttötiheyden näyttämiseen.",
@@ -997,7 +1003,7 @@
     "toast_delete_failed": "Poistaminen epäonnistui: {error}",
     "toast_error": "Virhe: {error}",
     "toast_failed": "Epäonnistui: {error}",
-    "toast_force_stop_failed": "Pakollinen pysäytys epäonnistui: {error}",
+    "toast_force_stop_failed": "Valmiiksi merkitseminen epäonnistui: {error}",
     "toast_name_required": "Nimi vaaditaan",
     "toast_no_automation": "Tähän ei voi luoda automaatiota",
     "toast_profile_name_required": "Profiilin nimi vaaditaan",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistantilla ei ole tämän pistokkeen lukemia syklin jälkeen.",
     "extend_overlaps": "Loppua ei voi siirtää seuraavan syklin alun yli.",
     "extend_too_far": "Loppua voi siirtää enintään 4 t tallennetun syklin yli.",
-    "extend_not_live": "Vain tämän laitteen tallentaman syklin voi pidentää."
+    "extend_not_live": "Vain tämän laitteen tallentaman syklin voi pidentää.",
+    "toast_cancel_failed": "Peruuttaminen epäonnistui: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Astianpesukone: sekunnit Pysäytyskynnyksen alapuolella viimeisestä toiminnasta, joita tarvitaan lopullisen vedenpoiston odotuksen päättämiseen odotetun keston jälkeen",
@@ -1751,7 +1758,7 @@
     "clear": "Selkeä",
     "completed": "Valmis",
     "fine_tuning": "hienosäätöä nyt...",
-    "force_stopped": "Voima pysähtyi",
+    "force_stopped": "Pakotettu pysäytys",
     "idle": "Tyhjäkäynti",
     "interrupted": "Keskeytetty",
     "ready": "Valmis käsiteltäväksi",
@@ -1892,7 +1899,7 @@
     "auto_label_complete": "Automaattinen tarra valmis",
     "automation_deleted": "Automaatio poistettu",
     "correction_submitted": "Oikaisu lähetetty",
-    "cycle_force_stopped": "Jakso pysäytetty",
+    "cycle_force_stopped": "Sykli merkitty valmiiksi",
     "cycle_labelled": "Sykli merkitty",
     "cycle_paused": "Jakso keskeytetty",
     "cycle_resumed": "Kierto jatkui",
@@ -2047,7 +2054,9 @@
     "copy_failed": "Kopiointi epäonnistui. Valitse teksti ja kopioi käsin.",
     "automation_label_failed": "Automaatio luotu, mutta WashData-etikettiä tai -luokkaa ei voitu lisätä.",
     "review_answered": "Tallennettu: {program}",
-    "cycle_extended": "Syklin loppua siirretty; tallennetut lukemat lisättiin"
+    "cycle_extended": "Syklin loppua siirretty; tallennetut lukemat lisättiin",
+    "cycle_cancelled": "Sykli peruutettu",
+    "cancel_no_cycle": "Ei aktiivista sykliä peruutettavaksi"
   },
   "trend": {
     "down": "Trendikäs alaspäin",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Osunut ohjelman nimi. Merkitsemätön tarkoittaa, ettei yksikään profiili osunut syklin lopussa.",
-    "status_tip": "Syklin lopputulos: Valmistunut (luonnollinen loppu), Keskeytynyt (äkillinen tehon lasku), Pakotettu pysäytys (manuaalinen) tai Vaatii tarkistuksen (palaute odottaa).",
+    "status_tip": "Syklin lopputulos: Valmis (päättyi itsestään tai Merkitse valmiiksi -painikkeella), Keskeytetty (äkillinen tehon lasku tai Peruuta), Pakotettu pysäytys (turvaraja tai tarkkailija päätti sen) tai Vaatii tarkistuksen (palaute odottaa).",
     "date_tip": "Syklin alkamispäivä ja -aika.",
     "duration_tip": "Syklin kokonaiskesto alusta loppuun.",
     "energy_tip": "Kulutettu kokonaisenergia (kWh), laskettu tehosta ajan yli.",

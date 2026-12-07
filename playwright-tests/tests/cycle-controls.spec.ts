@@ -1,10 +1,10 @@
 /**
- * Status-header cycle controls (Pause / Resume / Force Stop).
+ * Status-header cycle controls (Pause / Resume / Finish; Cancel in finish-cancel.spec.ts).
  *
  * Regression: the controls were gated on their own hand-copied state list that
  * omitted 'paused', so a cycle the detector had auto-paused (power dropped below
  * the running threshold mid-cycle) showed NO buttons at all -- the user could
- * neither convert it into a user pause nor force-stop it -- while a device in
+ * neither convert it into a user pause nor finish it -- while a device in
  * 'ending' still showed them. All three call sites now share _ACTIVE_STATES.
  */
 
@@ -24,14 +24,14 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-test('running cycle offers Pause and Force Stop', async ({ page }) => {
+test('running cycle offers Pause and Finish', async ({ page }) => {
   await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
   await expect(page.locator(pause)).toBeVisible({ timeout: 5_000 });
   await expect(page.locator(stop)).toBeVisible();
   await expect(page.locator(resume)).toHaveCount(0);
 });
 
-test('auto-paused cycle still offers Pause and Force Stop', async ({ page }) => {
+test('auto-paused cycle still offers Pause and Finish', async ({ page }) => {
   await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'paused', sub_state: 'Paused' }) });
   await expect(page.locator(stop)).toBeVisible({ timeout: 5_000 });
   await expect(page.locator(pause)).toBeVisible();
@@ -39,13 +39,13 @@ test('auto-paused cycle still offers Pause and Force Stop', async ({ page }) => 
   await expect(page.locator(resume)).toHaveCount(0);
 });
 
-test('ending cycle offers Pause and Force Stop', async ({ page }) => {
+test('ending cycle offers Pause and Finish', async ({ page }) => {
   await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'ending' }) });
   await expect(page.locator(pause)).toBeVisible({ timeout: 5_000 });
   await expect(page.locator(stop)).toBeVisible();
 });
 
-test('user-paused cycle offers Resume and Force Stop, not Pause', async ({ page }) => {
+test('user-paused cycle offers Resume and Finish, not Pause', async ({ page }) => {
   await bootPanel(page, {
     'ha_washdata/get_devices': device({ detector_state: 'paused', is_user_paused: true }),
   });

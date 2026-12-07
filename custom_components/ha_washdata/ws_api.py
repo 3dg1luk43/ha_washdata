@@ -42,6 +42,7 @@ from homeassistant.util import dt as dt_util
 from .usage_stats import usage_summary
 from .const import (
     CORRECTION_KEYS,
+    EndGate,
     BACKFILL_TAIL_TRACE_KEY,
     coerce_numeric_option,
     drop_invalid_numeric_options,
@@ -1900,8 +1901,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_set_ml_review,
         # On-device ML training (status + manual trigger + models revert)
         ws_get_ml_training_status, ws_trigger_ml_training, ws_revert_ml_models,
-        # Cycle controls (pause / resume / force-stop)
-        ws_pause_cycle, ws_resume_cycle, ws_terminate_cycle,
+        # Cycle controls (pause / resume / finish / cancel)
+        ws_pause_cycle, ws_resume_cycle, ws_terminate_cycle, ws_cancel_cycle,
         # Playground settings control panel: live values + named presets
         ws_get_playground_settings, ws_save_playground_preset, ws_delete_playground_preset,
         # Background-task registry (progress / cancel / reconnect-safe results)
@@ -4266,6 +4267,9 @@ async def ws_process_recording(
                 "profile_name": profile_name,
                 "power_data": trimmed_data,
                 "status": "completed",
+                # Diagnostic only (item 753). No termination_reason: its absence is
+                # part of _is_recorded_cycle's signature for old recordings.
+                "end_gate": EndGate.RECORDING,
                 "meta": {"source": "recorder", "original_samples": len(data)},
                 # A recorded cycle is a hand-picked clean example -> it IS the golden
                 # reference. Prefill the single ml_review flag (recorded == golden;
@@ -7699,7 +7703,7 @@ async def ws_terminate_cycle(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Force-terminate the active cycle."""
+    """Finish the active cycle: it ended and WashData missed it (item 753)."""
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
@@ -7707,6 +7711,25 @@ async def ws_terminate_cycle(
         return
     await manager.async_terminate_cycle()
     _send_result(connection, msg["id"], "terminate_cycle", {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_washdata/cancel_cycle", vol.Required("entry_id"): str}
+)
+@websocket_api.async_response
+async def ws_cancel_cycle(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Cancel the active cycle: stopped early, stored interrupted (item 753)."""
+    entry_id: str = msg["entry_id"]
+    manager = _get_manager(hass, entry_id)
+    if manager is None:
+        _err_not_found(connection, msg["id"], entry_id)
+        return
+    ok = await manager.async_cancel_cycle()
+    _send_result(connection, msg["id"], "cancel_cycle", {"ok": bool(ok)})
 
 
 # ─── Playground (F3): headless what-if replay + DTW visualizer ──────────────────

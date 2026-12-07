@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pause",
       "resume": "Fortsett",
-      "terminate": "Avslutt syklus",
+      "terminate": "Fullfør",
       "record_start": "Start opptak",
       "record_stop": "Stopp opptak",
       "program": "Program",
-      "open_panel": "Åpne WashData"
+      "open_panel": "Åpne WashData",
+      "cancel": "Avbryt"
     },
     "editor": {
       "show_power": "Vis nåværende effekt",
@@ -162,8 +163,8 @@
     "done": "Ferdig",
     "edit": "Rediger",
     "export": "Eksporter",
-    "force_stop": "Tving stopp",
-    "force_stop_tip": "Avslutt gjeldende syklus umiddelbart og marker den som tvangsstoppet",
+    "force_stop": "Fullfør",
+    "force_stop_tip": "Apparatet er ferdig, men WashData oppdaget det ikke: avslutt syklusen nå som fullført",
     "ignore": "Overse",
     "import_json": "Importer fra JSON",
     "inspect": "Undersøk",
@@ -298,7 +299,10 @@
     "review_not_sure": "Ikke sikker",
     "review_prev": "Forrige syklus",
     "review_next": "Neste syklus",
-    "apply_fix": "Bruk retting"
+    "apply_fix": "Bruk retting",
+    "cancel_cycle": "Avbryt",
+    "cancel_cycle_tip": "Du stoppet programmet før tiden: avslutt syklusen uten ferdigvarsel og uten at WashData lærer av den",
+    "keep_cycle": "La syklusen fortsette"
   },
   "note": {
     "off_delay": {
@@ -839,8 +843,8 @@
     "wipe_all_title": "Slett alle data",
     "wipe_all_msg": "⚠️ Dette sletter permanent ALLE sykluser og profiler. Dette kan ikke angres.",
     "wipe_all_ok": "Slett alt",
-    "force_stop_title": "Tvangsstopp av syklus",
-    "force_stop_msg": "Tvangsstoppe den aktive syklusen nå? Syklusen lagres som avbrutt.",
+    "force_stop_title": "Fullfør syklus",
+    "force_stop_msg": "Er apparatet ferdig? WashData avslutter syklusen ved siste aktivitet, lagrer den som fullført og sender ferdigvarselet. Hvis du stoppet programmet før tiden, bruk Avbryt i stedet.",
     "store_import": "Importer referansesyklus",
     "store_share": "Del i fellesskapsbutikken",
     "store_share_device": "Del dette apparatet",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Angre import",
     "undo_import_title": "Angre siste import",
     "bp_replace_title": "Erstatte den installerte malen?",
-    "bp_replace_library_msg": "Home Assistant har en annen versjon av \"{name}\". Erstatte den med den fra malbiblioteket? Automasjoner som bruker den, endres med den."
+    "bp_replace_library_msg": "Home Assistant har en annen versjon av \"{name}\". Erstatte den med den fra malbiblioteket? Automasjoner som bruker den, endres med den.",
+    "cancel_cycle_title": "Avbryt syklus",
+    "cancel_cycle_msg": "Avbryte syklusen? Den lagres som avbrutt: ingen ferdigvarsel, ingen utlastingspåminnelse, og WashData lærer ikke av den."
   },
   "msg": {
     "usage_too_short": "Ikke nok historikk ennå til å vise hvor ofte apparatet kjører.",
@@ -1005,7 +1011,7 @@
     "toast_delete_failed": "Sletting mislyktes: {error}",
     "toast_error": "Feil: {error}",
     "toast_failed": "Mislyktes: {error}",
-    "toast_force_stop_failed": "Tvangsstopp mislyktes: {error}",
+    "toast_force_stop_failed": "Kunne ikke fullføre syklusen: {error}",
     "toast_name_required": "Navn kreves",
     "toast_no_automation": "Kan ikke opprette automatisering her",
     "toast_profile_name_required": "Profilnavn er påkrevd",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistant har ingen målinger fra denne pluggen etter syklusen.",
     "extend_overlaps": "Slutten kan ikke flyttes forbi starten av neste syklus.",
     "extend_too_far": "Slutten kan flyttes høyst 4 t forbi den registrerte syklusen.",
-    "extend_not_live": "Bare en syklus denne enheten har registrert, kan forlenges."
+    "extend_not_live": "Bare en syklus denne enheten har registrert, kan forlenges.",
+    "toast_cancel_failed": "Kunne ikke avbryte syklusen: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Oppvaskmaskin: sekunder under Stoppterskel siden siste aktivitet som trengs for å avslutte ventingen på siste tømming etter forventet varighet",
@@ -1891,7 +1898,7 @@
     "auto_label_complete": "Auto-etikett fullført",
     "automation_deleted": "Automatisering slettet",
     "correction_submitted": "Retting sendt inn",
-    "cycle_force_stopped": "Syklus tvunget stoppet",
+    "cycle_force_stopped": "Syklus fullført",
     "cycle_labelled": "Syklus merket",
     "cycle_paused": "Syklus stoppet",
     "cycle_resumed": "Syklusen ble gjenopptatt",
@@ -2047,7 +2054,9 @@
     "copy_failed": "Kopiering mislyktes. Velg teksten og kopier manuelt.",
     "automation_label_failed": "Automatisering opprettet, men WashData-etiketten eller kategorien kunne ikke legges til.",
     "review_answered": "Lagret: {program}",
-    "cycle_extended": "Slutten av syklusen er flyttet; de registrerte målingene ble lagt til"
+    "cycle_extended": "Slutten av syklusen er flyttet; de registrerte målingene ble lagt til",
+    "cycle_cancelled": "Syklus avbrutt",
+    "cancel_no_cycle": "Ingen aktiv syklus å avbryte"
   },
   "trend": {
     "down": "Trender nedover",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Navnet på det matchede programmet. Uten merke betyr at ingen profil matchet ved syklusens slutt.",
-    "status_tip": "Syklusresultat: Fullført (naturlig slutt), Avbrutt (brått effektfall), Tvangsstoppet (manuelt) eller Trenger gjennomgang (tilbakemelding venter).",
+    "status_tip": "Syklusresultat: Fullført (avsluttet av seg selv eller med Fullfør), Avbrutt (et brått effektfall eller Avbryt), Tvangsstoppet (avsluttet av en sikkerhetsgrense eller vokteren) eller Trenger gjennomgang (tilbakemelding venter).",
     "date_tip": "Dato og klokkeslett da syklusen startet.",
     "duration_tip": "Total kjøretid for syklusen fra start til slutt.",
     "energy_tip": "Totalt energiforbruk (kWh), beregnet fra effekt over tid.",

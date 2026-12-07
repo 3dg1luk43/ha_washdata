@@ -687,10 +687,11 @@ class LearningManager:
         """Commit or drop the update intervals held for the cycle that just ended.
 
         Committed only when the cycle ended on its own (``status == "completed"``
-        and not user-stopped): the same line ``select_clean_cycles`` draws, and for
-        the same reason (#458). A force-stopped or user-stopped cycle's intervals
-        describe however long the plug sat reporting standby before something gave
-        up, not how the appliance reports while it works. Called for EVERY cycle
+        and not user-stopped) (#458). A force-stopped or user-stopped cycle's
+        intervals describe however long the plug sat reporting standby before
+        something gave up, not how the appliance reports while it works. That
+        includes a trusted Finish (item 753), which ``select_clean_cycles`` keeps:
+        its trace is cut at the last activity, its intervals run to the press. Called for EVERY cycle
         end, persisted or not, so one cycle's intervals can never leak into the
         next. Returns whether anything was committed.
         """
@@ -703,6 +704,7 @@ class LearningManager:
             return False
         if cycle_data.get("termination_reason") in (
             TerminationReason.USER,
+            TerminationReason.USER_FINISH,
             TerminationReason.FORCE_STOPPED,
         ):
             return False
@@ -1264,6 +1266,11 @@ class LearningManager:
         label_allowed: bool = True,
     ) -> None:
         """Check if feedback should be requested for this completed cycle."""
+        # A Cancel is a programme the user stopped early: nothing to confirm or
+        # learn (item 753).
+        if cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL:
+            self._logger.debug("Cycle %s was cancelled; no review", cycle_data.get("id"))
+            return
         if (
             not predicted_duration
             or not detected_profile

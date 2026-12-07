@@ -1043,7 +1043,8 @@ _STANDBY_MAX_MAD = 0.25
 # End paths that saw the power BELOW the stop threshold: the off delay or the
 # quiet window ran below it (timeout, the duration-anchored finalize, Smart
 # Termination in ENDING), it dropped to 0 (terminal drop), or a door held open
-# ended it (only below the threshold, ``manager._door_end_dwell_fired``). The
+# ended it (only below the threshold, ``manager._door_end_dwell_fired``), or a
+# trusted Finish (below it for the Off Delay at the press, item 753). The
 # standby-band finalize also stores TIMEOUT but marks the cycle with
 # ``standby_band_w``.
 _BELOW_STOP_ENDS = frozenset({
@@ -1051,6 +1052,7 @@ _BELOW_STOP_ENDS = frozenset({
     TerminationReason.SMART,
     TerminationReason.TERMINAL_DROP,
     TerminationReason.DOOR,
+    TerminationReason.USER_FINISH,
 })
 # The settled level of a kept tail: the level it held for at least this share of
 # its time, so a wind-down at the start of the tail (a Miele's 15 W drain before
@@ -1324,6 +1326,36 @@ def _last_unlisted_row(rows: list[Any], synthetic: set[int]) -> Any:
     return None
 
 
+def completion_basis_durations(
+    clean: list[dict[str, Any]], cycles: list[dict[str, Any]]
+) -> list[float]:
+    """The durations the Completion Minimum suggestion is judged on.
+
+    The clean cycles plus the LABELLED interrupted ones (audit SUGGEST-03: a
+    cycle shorter than the setting is stored interrupted, so leaving those out
+    erased the shortest programme from its own evidence), except a Cancel: a
+    programme stopped early, not a short one (item 753). Pure, never raises.
+    """
+    # _num, not float(): an oversized stored integer (10**400) raised
+    # OverflowError out of this comprehension and lost the whole pass.
+    return [
+        d for d in (
+            _num(c.get("duration")) if isinstance(c.get("duration"), (int, float)) else None
+            for c in [
+                *clean,
+                *(
+                    c for c in cycles
+                    if isinstance(c, dict)
+                    and c.get("status") == "interrupted"
+                    and c.get("profile_name")
+                    and c.get("termination_reason") != TerminationReason.USER_CANCEL
+                ),
+            ]
+        )
+        if d is not None and d > 0
+    ]
+
+
 def _idle_evidence_w(
     cycle: dict[str, Any], stop_threshold_w: float, stop_at_end: float | None = None
 ) -> float | None:
@@ -1332,10 +1364,15 @@ def _idle_evidence_w(
     ``0.0`` for a cycle whose end saw the power below the threshold, the plateau
     level for a standby-band finalize, the settled kept tail for a cycle stopped
     by hand or force-stopped, None when the cycle says nothing (no trace, no tail,
-    stopped by hand while still working, or a loose-tier finalize on a plateau at
-    or above the threshold). ``stop_at_end``: the threshold in force when it ended,
-    if known; an end below a higher one says nothing about the current one.
+    stopped by hand while still working, a Cancel, or a loose-tier finalize on a
+    plateau at or above the threshold). ``stop_at_end``: the threshold in force
+    when it ended, if known; an end below a higher one says nothing about the
+    current one.
     """
+    # A Cancel's tail is whatever followed a programme stopped early, not the
+    # appliance idling (item 753).
+    if cycle.get("termination_reason") == TerminationReason.USER_CANCEL:
+        return None
     band = _num(cycle.get("standby_band_w"))
     if band is not None:
         return band
@@ -2970,23 +3007,7 @@ class SuggestionEngine:
         # own evidence and the next suggestion rose again - a ratchet that turned a
         # 48 min "Quick wash" interrupted (audit SUGGEST-03). And it never exceeds
         # half the shortest learned programme.
-        # _num, not float(): an oversized stored integer (10**400) raised
-        # OverflowError out of this comprehension and lost the whole pass.
-        durations = [
-            d for d in (
-                _num(c.get("duration")) if isinstance(c.get("duration"), (int, float)) else None
-                for c in [
-                    *clean,
-                    *(
-                        c for c in all_cycles
-                        if isinstance(c, dict)
-                        and c.get("status") == "interrupted"
-                        and c.get("profile_name")
-                    ),
-                ]
-            )
-            if d is not None and d > 0
-        ]
+        durations = completion_basis_durations(clean, all_cycles)
         if len(durations) >= 10:
             p05d = float(np.percentile(durations, 5))
             suggested_cms = int(max(120, round(p05d * 0.5)))

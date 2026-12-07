@@ -35,11 +35,12 @@
     "btn": {
       "pause": "Pausieren",
       "resume": "Fortsetzen",
-      "terminate": "Zyklus beenden",
+      "terminate": "Abschließen",
       "record_start": "Aufnahme starten",
       "record_stop": "Aufnahme stoppen",
       "program": "Programm",
-      "open_panel": "WashData öffnen"
+      "open_panel": "WashData öffnen",
+      "cancel": "Abbrechen"
     },
     "editor": {
       "show_power": "Aktuelle Leistung anzeigen",
@@ -162,8 +163,8 @@
     "done": "Erledigt",
     "edit": "Bearbeiten",
     "export": "Exportieren",
-    "force_stop": "Stopp erzwingen",
-    "force_stop_tip": "Aktuellen Zyklus sofort beenden und als erzwungen gestoppt markieren",
+    "force_stop": "Abschließen",
+    "force_stop_tip": "Das Gerät ist fertig, aber WashData hat es nicht bemerkt: den Zyklus jetzt als abgeschlossen beenden",
     "ignore": "Ignorieren",
     "import_json": "Import aus JSON",
     "inspect": "Überprüfen",
@@ -298,7 +299,10 @@
     "review_not_sure": "Nicht sicher",
     "review_prev": "Vorheriger Zyklus",
     "review_next": "Nächster Zyklus",
-    "apply_fix": "Korrektur anwenden"
+    "apply_fix": "Korrektur anwenden",
+    "cancel_cycle": "Abbrechen",
+    "cancel_cycle_tip": "Sie haben das Programm vorzeitig gestoppt: den Zyklus ohne Fertig-Benachrichtigung beenden, ohne dass WashData daraus lernt",
+    "keep_cycle": "Weiterlaufen lassen"
   },
   "note": {
     "off_delay": {
@@ -839,8 +843,8 @@
     "wipe_all_title": "Alle Daten löschen",
     "wipe_all_msg": "⚠️ Dies löscht dauerhaft ALLE Zyklen und Profile. Dies kann nicht rückgängig gemacht werden.",
     "wipe_all_ok": "Alles löschen",
-    "force_stop_title": "Zyklus zwangsweise stoppen",
-    "force_stop_msg": "Den aktiven Zyklus jetzt zwangsweise stoppen? Der Zyklus wird als unterbrochen gespeichert.",
+    "force_stop_title": "Zyklus abschließen",
+    "force_stop_msg": "Ist das Gerät fertig? WashData beendet den Zyklus bei seiner letzten Aktivität, speichert ihn als abgeschlossen und sendet die Fertig-Benachrichtigung. Wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen.",
     "store_import": "Referenzzyklus importieren",
     "store_share": "Im Community-Store teilen",
     "store_share_device": "Dieses Gerät teilen",
@@ -856,7 +860,9 @@
     "undo_import_ok": "Import rückgängig machen",
     "undo_import_title": "Letzten Import rückgängig machen",
     "bp_replace_title": "Installierte Vorlage ersetzen?",
-    "bp_replace_library_msg": "Home Assistant hat eine andere Version von \"{name}\". Durch die Version aus der Vorlagenbibliothek ersetzen? Automatisierungen, die sie verwenden, ändern sich mit ihr."
+    "bp_replace_library_msg": "Home Assistant hat eine andere Version von \"{name}\". Durch die Version aus der Vorlagenbibliothek ersetzen? Automatisierungen, die sie verwenden, ändern sich mit ihr.",
+    "cancel_cycle_title": "Zyklus abbrechen",
+    "cancel_cycle_msg": "Den Zyklus abbrechen? Er wird als unterbrochen gespeichert: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus."
   },
   "msg": {
     "usage_too_short": "Noch zu wenig Verlauf, um zu zeigen, wie oft das Gerät läuft.",
@@ -1005,7 +1011,7 @@
     "toast_delete_failed": "Löschen fehlgeschlagen: {error}",
     "toast_error": "Fehler: {error}",
     "toast_failed": "Fehlgeschlagen: {error}",
-    "toast_force_stop_failed": "Erzwungener Stopp fehlgeschlagen: {error}",
+    "toast_force_stop_failed": "Abschließen fehlgeschlagen: {error}",
     "toast_name_required": "Name erforderlich",
     "toast_no_automation": "Hier kann keine Automatisierung erstellt werden",
     "toast_profile_name_required": "Profilname ist erforderlich",
@@ -1178,7 +1184,8 @@
     "extend_no_history": "Home Assistant hat nach dem Zyklus keine Messwerte dieser Steckdose.",
     "extend_overlaps": "Das Ende kann nicht über den Start des nächsten Zyklus hinaus verschoben werden.",
     "extend_too_far": "Das Ende kann höchstens 4 Std. über den aufgezeichneten Zyklus hinaus verschoben werden.",
-    "extend_not_live": "Nur ein Zyklus, den dieses Gerät aufgezeichnet hat, kann verlängert werden."
+    "extend_not_live": "Nur ein Zyklus, den dieses Gerät aufgezeichnet hat, kann verlängert werden.",
+    "toast_cancel_failed": "Abbrechen fehlgeschlagen: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Geschirrspüler: Sekunden unter dem Stoppschwellenwert seit der letzten Aktivität, die nötig sind, um nach der erwarteten Dauer das Warten auf das letzte Abpumpen zu beenden",
@@ -1891,7 +1898,7 @@
     "auto_label_complete": "Automatische Beschriftung abgeschlossen",
     "automation_deleted": "Automatisierung gelöscht",
     "correction_submitted": "Korrektur eingereicht",
-    "cycle_force_stopped": "Zyklus zwangsweise gestoppt",
+    "cycle_force_stopped": "Zyklus abgeschlossen",
     "cycle_labelled": "Zyklus beschriftet",
     "cycle_paused": "Zyklus pausiert",
     "cycle_resumed": "Der Zyklus wurde fortgesetzt",
@@ -2047,7 +2054,9 @@
     "copy_failed": "Kopieren fehlgeschlagen. Text auswählen und manuell kopieren.",
     "automation_label_failed": "Automatisierung erstellt, aber das WashData-Label oder die Kategorie konnte nicht hinzugefügt werden.",
     "review_answered": "Gespeichert: {program}",
-    "cycle_extended": "Zyklusende verschoben; die aufgezeichneten Messwerte wurden hinzugefügt"
+    "cycle_extended": "Zyklusende verschoben; die aufgezeichneten Messwerte wurden hinzugefügt",
+    "cycle_cancelled": "Zyklus abgebrochen",
+    "cancel_no_cycle": "Kein aktiver Zyklus zum Abbrechen"
   },
   "trend": {
     "down": "Abwärtstrend",
@@ -2066,7 +2075,7 @@
   },
   "col": {
     "profile_tip": "Name des zugeordneten Programms. Ohne Kennzeichnung bedeutet, dass am Zyklusende kein Profil zugeordnet wurde.",
-    "status_tip": "Zyklusergebnis: Abgeschlossen (natürliches Ende), Unterbrochen (plötzlicher Leistungsabfall), Zwangsweise gestoppt (manuell) oder Überprüfung nötig (Feedback ausstehend).",
+    "status_tip": "Zyklusergebnis: Abgeschlossen (von selbst oder über Abschließen beendet), Unterbrochen (plötzlicher Leistungsabfall oder Abbrechen), Zwangsweise gestoppt (durch ein Sicherheitslimit oder den Watchdog beendet) oder Muss überprüft werden (Feedback ausstehend).",
     "date_tip": "Datum und Uhrzeit, zu der der Zyklus gestartet ist.",
     "duration_tip": "Gesamtlaufzeit des Zyklus von Anfang bis Ende.",
     "energy_tip": "Insgesamt verbrauchte Energie (kWh), berechnet aus der Leistung über die Zeit.",

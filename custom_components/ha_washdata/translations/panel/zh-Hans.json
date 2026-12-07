@@ -35,11 +35,12 @@
         "btn": {
             "pause": "暂停",
             "resume": "继续",
-            "terminate": "结束周期",
+            "terminate": "标记完成",
             "record_start": "开始录制",
             "record_stop": "停止录制",
             "program": "程序",
-            "open_panel": "打开 WashData"
+            "open_panel": "打开 WashData",
+            "cancel": "中止"
         },
         "editor": {
             "show_power": "显示当前功率",
@@ -157,8 +158,8 @@
         "done": "完成",
         "edit": "编辑",
         "export": "导出",
-        "force_stop": "强制停止",
-        "force_stop_tip": "立即结束当前周期并将其标记为强制停止",
+        "force_stop": "标记完成",
+        "force_stop_tip": "设备已运行结束，但 WashData 未检测到：立即将周期作为已完成结束",
         "ignore": "忽略",
         "import_json": "从 JSON 导入",
         "inspect": "检查",
@@ -294,7 +295,10 @@
         "review_not_sure": "不确定",
         "review_prev": "上一个周期",
         "review_next": "下一个周期",
-        "apply_fix": "应用修复"
+        "apply_fix": "应用修复",
+        "cancel_cycle": "中止",
+        "cancel_cycle_tip": "您提前停止了程序：结束周期，不发送完成通知，也不从中学习",
+        "keep_cycle": "保持运行"
     },
     "note": {
         "off_delay": {
@@ -828,8 +832,8 @@
         "wipe_all_title": "清除所有数据",
         "wipe_all_msg": "⚠️ 这将永久删除所有周期和配置文件。此操作无法撤销。",
         "wipe_all_ok": "清除全部",
-        "force_stop_title": "强制停止周期",
-        "force_stop_msg": "立即强制停止当前周期吗？该周期将被保存为已中断。",
+        "force_stop_title": "标记周期完成",
+        "force_stop_msg": "设备已运行结束了吗？WashData 将在最后一次活动处结束周期，保存为已完成并发送完成通知。如果您提前停止了程序，请改用“中止”。",
         "store_import": "导入参考周期",
         "store_share": "分享到社区商店",
         "store_share_device": "分享此设备",
@@ -847,7 +851,9 @@
         "undo_import_ok": "撤销导入",
         "undo_import_title": "撤销上次导入",
         "bp_replace_title": "替换已安装的模板？",
-        "bp_replace_library_msg": "Home Assistant 中已有另一个版本的“{name}”。要用模板库中的版本替换吗？使用它的自动化也会随之改变。"
+        "bp_replace_library_msg": "Home Assistant 中已有另一个版本的“{name}”。要用模板库中的版本替换吗？使用它的自动化也会随之改变。",
+        "cancel_cycle_title": "中止周期",
+        "cancel_cycle_msg": "要中止周期吗？它将保存为已中断：不发送完成通知，不发送卸载提醒，WashData 也不会从中学习。"
     },
     "msg": {
         "usage_too_short": "历史记录尚不足以显示其使用频率。",
@@ -983,7 +989,7 @@
         "toast_delete_failed": "删除失败：{error}",
         "toast_error": "错误：{error}",
         "toast_failed": "失败：{error}",
-        "toast_force_stop_failed": "强制停止失败：{error}",
+        "toast_force_stop_failed": "标记完成失败：{error}",
         "toast_name_required": "需要填写名称",
         "toast_no_automation": "此处无法创建自动化",
         "toast_profile_name_required": "配置文件名称为必填项",
@@ -1159,7 +1165,8 @@
         "extend_no_history": "Home Assistant 没有此插座在周期结束后的读数。",
         "extend_overlaps": "结束点不能移到下一个周期的开始之后。",
         "extend_too_far": "结束点最多可移到已记录周期之后 4 小时。",
-        "extend_not_live": "只能延长由此设备记录的周期。"
+        "extend_not_live": "只能延长由此设备记录的周期。",
+        "toast_cancel_failed": "中止失败：{error}"
     },
     "pg_desc": {
         "completion_min_seconds": "计为真实周期的最短运行时间",
@@ -1800,7 +1807,7 @@
         "auto_label_complete": "自动标记完成",
         "automation_deleted": "自动化已删除",
         "correction_submitted": "修正已提交",
-        "cycle_force_stopped": "周期已强制停止",
+        "cycle_force_stopped": "周期已标记为完成",
         "cycle_labelled": "周期已标记",
         "cycle_paused": "周期已暂停",
         "cycle_resumed": "周期已恢复",
@@ -1954,7 +1961,9 @@
         "copy_failed": "复制失败。请选择文本并手动复制。",
         "automation_label_failed": "自动化已创建，但无法添加 WashData 标签或类别。",
         "review_answered": "已保存：{program}",
-        "cycle_extended": "周期结束点已移动；已加入记录的读数"
+        "cycle_extended": "周期结束点已移动；已加入记录的读数",
+        "cycle_cancelled": "周期已中止",
+        "cancel_no_cycle": "没有可中止的运行周期"
     },
     "suggestion": {
         "observed_label": "观测值",
@@ -2045,7 +2054,7 @@
     },
     "col": {
         "profile_tip": "匹配的程序名称。未标记表示周期结束时没有配置文件匹配。",
-        "status_tip": "周期结果：已完成（自然结束）、已中断（功率骤降）、已强制停止（手动）或需要审查（反馈待处理）。",
+        "status_tip": "周期结果：已完成（自行结束或通过“标记完成”结束）、已中断（功率骤降或“中止”）、强制停止（因安全限制或看门狗而结束）或需要审查（反馈待处理）。",
         "date_tip": "周期开始的日期和时间。",
         "duration_tip": "从开始到结束的总周期运行时间。",
         "energy_tip": "消耗的总能量（kWh），根据功率随时间计算。",

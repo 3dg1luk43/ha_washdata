@@ -80,7 +80,8 @@ def test_a_promoted_run_reads_completed_in_the_event_log(seconds: float) -> None
     d = _replay(replayed, _store(replayed, [480.0, 560.0]))
     assert d["outcome"]["status"] == "completed"
     finished = [e for e in d["events"] if e["type"] == "finished"]
-    assert finished and finished[-1]["detail"].endswith("status=completed")
+    # The event text may end in " gate=<gate>" (item 753); the status token stays.
+    assert finished and "status=completed" in finished[-1]["detail"].split()
 
 
 def test_the_median_leaves_out_one_cycle_on_request() -> None:

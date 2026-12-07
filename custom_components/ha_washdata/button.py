@@ -22,10 +22,13 @@ import logging
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.start import async_at_started
 
-from .const import DOMAIN, STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING, SIGNAL_WASHER_UPDATE
+from .const import DOMAIN, FORCE_STOP_ISSUE, STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING, SIGNAL_WASHER_UPDATE
 from .manager import WashDataManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +44,7 @@ async def async_setup_entry(
 
     async_add_entities([
         WashDataTerminateButton(manager, entry),
+        WashDataCancelCycleButton(manager, entry),
         WashDataPauseCycleButton(manager, entry),
         WashDataResumeCycleButton(manager, entry),
         WashDataRecordStartButton(manager, entry),
@@ -48,15 +52,66 @@ async def async_setup_entry(
         WashDataMarkUnloadedButton(manager, entry),
     ])
 
+    @callback
+    def _check_force_stop_users(_hass: HomeAssistant) -> None:
+        async_sync_force_stop_issue(hass, entry)
+
+    # Once started, so the automations and scripts are loaded (item 757).
+    entry.async_on_unload(async_at_started(hass, _check_force_stop_users))
+
+
+@callback
+def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list[str]:
+    """Item 757: list the automations and scripts that press Force End Cycle.
+
+    Since 0.6.3 that button means Finish (item 753), so one that pressed it to
+    abort a program now saves a finished run and sends the finish notification.
+    Raises a Repairs entry naming them, or clears it when none does; returns the
+    names. Reads the automation and script configs, so it runs once started.
+    """
+    issue_id = f"{FORCE_STOP_ISSUE}_{entry.entry_id}"
+    finish = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_force_end")
+    users: list[str] = []
+    if finish and "automation" in hass.config.components:
+        from homeassistant.components.automation import automations_with_entity  # noqa: PLC0415
+
+        users += automations_with_entity(hass, finish)
+    if finish and "script" in hass.config.components:
+        from homeassistant.components.script import scripts_with_entity  # noqa: PLC0415
+
+        users += scripts_with_entity(hass, finish)
+    if not finish or not users:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return []
+    names = sorted({(state.name if (state := hass.states.get(e)) else e) for e in users})
+    ir.async_create_issue(
+        hass, DOMAIN, issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=FORCE_STOP_ISSUE,
+        translation_placeholders={"device": entry.title, "finish": finish, "users": ", ".join(names)},
+    )
+    _LOGGER.warning(
+        "%s: Force End Cycle now means Finish (0.6.3); pressed by %s. One that "
+        "aborts a program should press Cancel Cycle instead (see Repairs)",
+        entry.title, ", ".join(names),
+    )
+    return names
+
 
 class WashDataTerminateButton(ButtonEntity):
-    """Button to force terminate the current cycle."""
+    """Finish: the cycle ended and WashData missed it (register item 753).
+
+    Formerly Force End Cycle: the unique id and translation key are kept, so
+    existing entity ids and automations keep working.
+    """
 
     _attr_should_poll = False  # state is pushed; nothing to poll (PERF-02)
 
     _attr_has_entity_name = True
     _attr_translation_key = "force_end_cycle"
-    _attr_icon = "mdi:stop-circle-outline"
+    _attr_icon = "mdi:flag-checkered"
 
     def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
         """Initialize the button."""
@@ -76,6 +131,35 @@ class WashDataTerminateButton(ButtonEntity):
     async def async_press(self) -> None:
         """Handle the button press."""
         await self._manager.async_terminate_cycle()
+
+
+class WashDataCancelCycleButton(ButtonEntity):
+    """Cancel: the cycle was stopped early, stored interrupted (register item 753)."""
+
+    _attr_should_poll = False  # state is pushed; nothing to poll (PERF-02)
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "cancel_cycle"
+    _attr_icon = "mdi:cancel"
+
+    def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
+        """Initialize the button."""
+        self._manager = manager
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_cancel_cycle"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": entry.title,
+            "manufacturer": "WashData",
+        }
+
+    def press(self) -> None:
+        """Handle the button press."""
+        raise NotImplementedError()
+
+    async def async_press(self) -> None:
+        """Handle the button press."""
+        await self._manager.async_cancel_cycle()
 
 
 class WashDataPauseCycleButton(ButtonEntity):

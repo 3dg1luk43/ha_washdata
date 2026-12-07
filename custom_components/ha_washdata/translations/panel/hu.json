@@ -35,11 +35,12 @@
         "btn": {
             "pause": "Szüneteltetés",
             "resume": "Folytatás",
-            "terminate": "Ciklus befejezése",
+            "terminate": "Befejezés",
             "record_start": "Rögzítés indítása",
             "record_stop": "Rögzítés leállítása",
             "program": "Program",
-            "open_panel": "WashData megnyitása"
+            "open_panel": "WashData megnyitása",
+            "cancel": "Megszakítás"
         },
         "editor": {
             "show_power": "Aktuális teljesítmény megjelenítése",
@@ -160,8 +161,8 @@
         "done": "Kész",
         "edit": "Szerkesztés",
         "export": "Exportálás",
-        "force_stop": "Kényszer leállítás",
-        "force_stop_tip": "Azonnal zárja le az aktuális ciklust, és jelölje erőszakosan leállítottnak",
+        "force_stop": "Befejezés",
+        "force_stop_tip": "A készülék végzett, de a WashData nem vette észre: zárja le most a ciklust befejezettként",
         "ignore": "Mellőzés",
         "import_json": "Importálás JSON-ból",
         "inspect": "Vizsgálja meg",
@@ -298,7 +299,10 @@
         "review_not_sure": "Nem vagyok biztos",
         "review_prev": "Előző ciklus",
         "review_next": "Következő ciklus",
-        "apply_fix": "Javítás alkalmazása"
+        "apply_fix": "Javítás alkalmazása",
+        "cancel_cycle": "Megszakítás",
+        "cancel_cycle_tip": "Idő előtt leállította a programot: zárja le a ciklust befejezési értesítés nélkül, és anélkül, hogy a WashData tanulna belőle",
+        "keep_cycle": "Ciklus megtartása"
     },
     "note": {
         "off_delay": {
@@ -837,8 +841,8 @@
         "wipe_all_title": "Összes adat törlése",
         "wipe_all_msg": "⚠️ Ez véglegesen törli az ÖSSZES ciklust és profilt. Ez nem vonható vissza.",
         "wipe_all_ok": "Minden törlése",
-        "force_stop_title": "Ciklus kényszerített leállítása",
-        "force_stop_msg": "Kényszerítve leállítod most az aktív ciklust? A ciklus megszakítottként lesz elmentve.",
+        "force_stop_title": "Ciklus befejezése",
+        "force_stop_msg": "Végzett a készülék? A WashData az utolsó aktivitásánál zárja le a ciklust, befejezettként menti, és elküldi a befejezési értesítést. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
         "store_import": "Referenciaciklus importálása",
         "store_share": "Megosztás a közösségi boltban",
         "store_share_device": "Eszköz megosztása",
@@ -856,7 +860,9 @@
         "undo_import_ok": "Importálás visszavonása",
         "undo_import_title": "Utolsó importálás visszavonása",
         "bp_replace_title": "Cseréljük az installált sablont?",
-        "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak."
+        "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak.",
+        "cancel_cycle_title": "Ciklus megszakítása",
+        "cancel_cycle_msg": "Megszakítja a ciklust? Megszakítottként lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle."
     },
     "msg": {
         "usage_too_short": "Még nincs elég előzmény ahhoz, hogy látszódjon, milyen gyakran fut.",
@@ -997,7 +1003,7 @@
         "toast_delete_failed": "Törlés sikertelen: {error}",
         "toast_error": "Hiba: {error}",
         "toast_failed": "Sikertelen: {error}",
-        "toast_force_stop_failed": "Kényszer leállítás sikertelen: {error}",
+        "toast_force_stop_failed": "Befejezés sikertelen: {error}",
         "toast_name_required": "Név megadása kötelező",
         "toast_no_automation": "Itt nem lehet automatizálást létrehozni",
         "toast_profile_name_required": "A profil neve kötelező",
@@ -1178,7 +1184,8 @@
         "extend_no_history": "A Home Assistant nem rögzített méréseket erről a konnektorról a ciklus után.",
         "extend_overlaps": "A vége nem tolható a következő ciklus kezdete utánra.",
         "extend_too_far": "A vége legfeljebb 4 órával tolható a rögzített ciklus utánra.",
-        "extend_not_live": "Csak az ezen eszköz által rögzített ciklus hosszabbítható meg."
+        "extend_not_live": "Csak az ezen eszköz által rögzített ciklus hosszabbítható meg.",
+        "toast_cancel_failed": "Megszakítás sikertelen: {error}"
     },
     "phase_desc": {
         "anti_crease": "Alkalmankénti rövid dobforgások a befejezés után a ráncok csökkentése érdekében.",
@@ -1732,7 +1739,7 @@
         "clear": "Egyértelmű",
         "completed": "Befejezve",
         "fine_tuning": "finomhangolás most…",
-        "force_stopped": "Az erő megállt",
+        "force_stopped": "Kényszer leállított",
         "idle": "Tétlen",
         "interrupted": "Megszakított",
         "ready": "Feldolgozásra kész",
@@ -1801,7 +1808,7 @@
         "auto_label_complete": "Az automatikus címkézés kész",
         "automation_deleted": "Automatizálás törölve",
         "correction_submitted": "Helyesbítés benyújtva",
-        "cycle_force_stopped": "Kényszer-leállított ciklus",
+        "cycle_force_stopped": "Ciklus befejezve",
         "cycle_labelled": "Ciklus feliratozott",
         "cycle_paused": "A ciklus szünetel",
         "cycle_resumed": "A ciklus folytatódott",
@@ -1956,7 +1963,9 @@
         "copy_failed": "Másolás sikertelen. Jelölje ki a szöveget, és másolja kézzel.",
         "automation_label_failed": "Automatizálás létrehozva, de a WashData-címkét vagy -kategóriát nem sikerült hozzáadni.",
         "review_answered": "Mentve: {program}",
-        "cycle_extended": "A ciklus vége áthelyezve; a rögzített mérések hozzáadva"
+        "cycle_extended": "A ciklus vége áthelyezve; a rögzített mérések hozzáadva",
+        "cycle_cancelled": "Ciklus megszakítva",
+        "cancel_no_cycle": "Nincs megszakítható aktív ciklus"
     },
     "suggestion": {
         "observed_label": "Megfigyelt",
@@ -2066,7 +2075,7 @@
     },
     "col": {
         "profile_tip": "Az egyezést mutató program neve. A címkézetlen azt jelenti, hogy a ciklus végén egyetlen profil sem egyezett.",
-        "status_tip": "A ciklus kimenetele: Befejezve (természetes vég), Megszakítva (hirtelen teljesítményesés), Kényszerítve leállítva (kézi) vagy Áttekintendő (függőben lévő visszajelzés).",
+        "status_tip": "A ciklus kimenetele: Befejezve (magától vagy a Befejezés gombbal ért véget), Megszakított (hirtelen teljesítményesés vagy Megszakítás), Kényszer leállított (biztonsági korlát vagy a felügyelő zárta le) vagy Felülvizsgálatra szorul (függőben lévő visszajelzés).",
         "date_tip": "A ciklus indulásának dátuma és időpontja.",
         "duration_tip": "A ciklus teljes futásideje kezdéstől végéig.",
         "energy_tip": "Összes felhasznált energia (kWh), a teljesítményből idő szerint számítva.",
