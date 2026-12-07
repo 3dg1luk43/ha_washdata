@@ -1383,3 +1383,21 @@ def test_an_oversized_rating_reads_as_no_ratings():
     assert _rating_from_doc({"ratingCount": 10**400, "ratingSum": 5}) == none
     assert _rating_from_doc({"ratingCount": 2, "ratingSum": 1e400}) == none
     assert _rating_from_doc({"ratingCount": 2, "ratingSum": 9}) == {"avg": 4.5, "count": 2}
+
+
+@pytest.mark.asyncio
+async def test_a_brand_this_client_promoted_shows_in_approved_only_brands():
+    """PR #558 review: the daily index still says "pending" after the promotion."""
+    s = _Session()
+    s.queue_post(_Resp(200, {"id_token": "T", "expires_in": "3600"}))  # token
+    s.queue_get(_Resp(200, {"name": ".../brands/aeg-lavamat", "fields": {
+        "status": {"stringValue": "pending"}, "approvedDeviceCount": {"integerValue": "5"}}}))
+    s.queue_get(_Resp(200, {"name": ".../config/site", "fields": {"confirmThreshold": {"integerValue": "5"}}}))
+    s.queue_post(_Resp(200, {}))                                        # commit (promote)
+    c = _client(s)
+    await c._maybe_promote_brand("T", "aeg-lavamat")  # noqa: SLF001
+    c._invalidate_catalog_cache()
+    s.queue_get(_Resp(200, _INDEX))
+    s.queue_post(_Resp(200, []))
+    brands = await c.list_brands(include_pending=False)
+    assert "aeg-lavamat" in [b["brand_lc"] for b in brands]

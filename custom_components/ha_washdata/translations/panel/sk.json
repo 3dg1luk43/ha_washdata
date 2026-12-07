@@ -1347,7 +1347,7 @@
       "label": "Automatická údržba (nočné čistenie)"
     },
     "completion_min_seconds": {
-      "doc": "Cykly kratšie ako tento čas (skúšobné behy, otvorenie dvierok kvôli pridaniu ponožky) sa uložia ako prerušené a nedostanú upozornenie o dokončení. Krátky program, ktorý sa WashData naučilo, sa aj tak počíta ako dokončený.",
+      "doc": "Cykly kratšie ako tento čas (skúšobné behy, otvorenie dvierok kvôli pridaniu ponožky) sa uložia ako prerušené a nedostanú upozornenie o dokončení. Krátky program, ktorý sa WashData naučilo, sa aj tak počíta ako dokončený, ak bežal aspoň 55 % svojej obvyklej dĺžky.",
       "label": "Min. trvanie cyklu"
     },
     "delay_confirm_seconds": {

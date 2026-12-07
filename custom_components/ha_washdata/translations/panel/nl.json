@@ -1328,7 +1328,7 @@
       "label": "Automatisch onderhoud (nachtelijke opruiming)"
     },
     "completion_min_seconds": {
-      "doc": "Cycli korter dan dit (testruns, de deur openen om een sok toe te voegen) worden opgeslagen als Onderbroken en krijgen geen eindmelding. Een kort programma dat WashData heeft geleerd, telt toch als voltooid.",
+      "doc": "Cycli korter dan dit (testruns, de deur openen om een sok toe te voegen) worden opgeslagen als Onderbroken en krijgen geen eindmelding. Een kort programma dat WashData heeft geleerd, telt toch als voltooid wanneer het minstens 55% van zijn gebruikelijke duur heeft gedraaid.",
       "label": "Min. cyclusduur"
     },
     "curve_preroll_seconds": {

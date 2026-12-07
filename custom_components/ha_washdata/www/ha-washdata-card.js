@@ -182,6 +182,10 @@ class WashDataCard extends HTMLElement {
       throw new Error("Please define entities for the glance layout");
     }
     this._cfg = { ...config, layout };
+    // An armed Mark done belongs to the appliance and config it was armed on.
+    if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
+    this._maintArmTimer = null;
+    this._maintArmed = null;
     // Rebuild the shell when the structural signature changes - not only on a
     // layout switch, but also when the progress bar, sparkline, buttons, or the
     // glance entity count change (HA reuses the element and re-calls setConfig on
@@ -1127,7 +1131,7 @@ class WashDataCard extends HTMLElement {
       const el = st(roles.elapsed);
       if (flags.showElapsed && ok(el)) out.push(this._t("card.elapsed", { time: this._fmtState(el) }, "Elapsed " + this._fmtState(el)));
       const tr = st(roles.time);
-      const finish = flags.showFinish ? this._finishTime(tr) : null;
+      const finish = flags.showFinish ? this._finishTime(tr, st(roles.state)) : null;
       if (finish) {
         const at = this._fmtClock(finish);
         out.push(this._t("card.finish_at", { time: at }, "Done at " + at));
@@ -1172,15 +1176,20 @@ class WashDataCard extends HTMLElement {
 
   // When the running cycle should be done: the remaining time read from when it
   // last changed (whole minutes floor, so +0.5 min), not from now, so the clock
-  // time does not creep through each minute. Null when remaining is unknown.
-  _finishTime(tr) {
+  // time does not creep through each minute. Null when remaining is unknown and
+  // in a user pause, where the remaining time stands still; after a resume the
+  // countdown runs from the resume when that is later than its last change.
+  _finishTime(tr, stateObj) {
     if (!tr) return null;
+    if (stateObj && String(stateObj.state).toLowerCase() === "user_paused") return null;
     const v = parseFloat(tr.state);
     if (!isFinite(v) || v < 0 || !/^\s*[\d.]+\s*$/.test(String(tr.state))) return null;
     const unit = (tr.attributes && tr.attributes.unit_of_measurement) || "min";
     const per = { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[unit];
     if (!per) return null;
-    const base = Date.parse(tr.last_changed || "");
+    const changed = Date.parse(tr.last_changed || "");
+    const resumed = Date.parse((stateObj && stateObj.last_changed) || "");
+    const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();
     return new Date(from + (unit === "min" ? v + 0.5 : v) * per);
   }

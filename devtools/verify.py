@@ -335,7 +335,22 @@ def _process_argvs() -> Iterator[tuple[int, list[str]]]:
     for line in out.splitlines():
         pid, _, args = line.strip().partition(" ")
         if pid.isdigit():
-            yield int(pid), args.split()
+            yield int(pid), _ps_argv(args)
+
+
+def _ps_argv(args: str) -> list[str]:
+    """``ps`` args split on whitespace, a box script's path rejoined when it has a
+    space (``bash /tmp/wash data/devtools/testbox/smoke.sh``): the shortest run of
+    words ending in the script's name that is a file on disk becomes one word."""
+    words = args.split()
+    for k in range(1, len(words)):
+        if not _BOX_SCRIPT_RE.fullmatch(os.path.basename(words[k])):
+            continue
+        for i in range(k - 1, 0, -1):
+            if os.path.isfile(" ".join(words[i:k + 1])):
+                return [*words[:i], " ".join(words[i:k + 1]), *words[k + 1:]]
+        break
+    return words
 
 
 def _box_scripts_running() -> list[tuple[int, str]]:

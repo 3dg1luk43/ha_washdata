@@ -1530,8 +1530,7 @@ class _DetailSim:
                 self._watchdog_keepalives(
                     ts, inject=not (synthetic is True or self._last_fed_synthetic)
                 )
-                self._watchdog_flat_tick(ts)
-                self._watchdog_standby_ticks(ts)
+                self._watchdog_gap_ticks(ts)
                 self.cursor["t"] = (ts - self.base).total_seconds()
                 if synthetic is True:
                     # Item 611: the tick that injected this keepalive asked for the
@@ -1677,6 +1676,35 @@ class _DetailSim:
             k += 1
         self._watchdog_ghost_ticks(until)
 
+    def _watchdog_gap_ticks(self, until: datetime) -> None:
+        """The flat-power stop and the standby close in a gap, in time order.
+
+        The live watchdog asks for both on every tick, the flat-power stop first;
+        the flat one is a single tick here, so the standby ticks before it run
+        first, then it, then the standby ticks from it on (a standby close due
+        earlier in the gap was replayed as the later flat-power stop).
+        """
+        flat_at = self._flat_tick_at(until)
+        if flat_at is None:
+            self._watchdog_standby_ticks(until)
+            return
+        self._watchdog_standby_ticks(flat_at)
+        self._watchdog_flat_tick(until)
+        self._watchdog_standby_ticks(until, since=flat_at)
+
+    def _flat_tick_at(self, until: datetime) -> datetime | None:
+        """The watchdog tick that would ask for a due flat-power stop before ``until``."""
+        last = self._last_real
+        step = self.watchdog_s
+        if last is None or step <= 0:
+            return None
+        due = self.detector.flat_power_due_at()
+        if due is None or due >= until:
+            return None
+        k = max(1, math.ceil((due - last[0]).total_seconds() / step - 0.5))
+        ts = last[0] + timedelta(seconds=step * (k + 0.5))
+        return ts if ts < until else None
+
     def _watchdog_flat_tick(self, until: datetime) -> None:
         """The watchdog tick that asks for the flat-power stop before ``until``.
 
@@ -1687,16 +1715,8 @@ class _DetailSim:
         each period after the last real reading); a tick fires only when due, so
         one call is the whole emulation.
         """
-        last = self._last_real
-        step = self.watchdog_s
-        if last is None or step <= 0:
-            return
-        due = self.detector.flat_power_due_at()
-        if due is None or due >= until:
-            return
-        k = max(1, math.ceil((due - last[0]).total_seconds() / step - 0.5))
-        ts = last[0] + timedelta(seconds=step * (k + 0.5))
-        if ts >= until:
+        ts = self._flat_tick_at(until)
+        if ts is None:
             return
         self.cursor["t"] = (ts - self.base).total_seconds()
         if self.detector.check_flat_power(ts):
@@ -1712,7 +1732,7 @@ class _DetailSim:
         self.cursor["t"] = (ts - self.base).total_seconds()
         return bool(self.detector.check_standby_band(ts))
 
-    def _watchdog_standby_ticks(self, until: datetime) -> None:
+    def _watchdog_standby_ticks(self, until: datetime, since: datetime | None = None) -> None:
         """The watchdog ticks that ask for the standby-band finalise before ``until``.
 
         Mirrors ``manager._watchdog_check_stuck_cycle``, which calls
@@ -1720,7 +1740,8 @@ class _DetailSim:
         silent for an interval (item 611): a change-only plug holding a standby
         above the stop threshold reports nothing, and the keepalives reach one only
         at or below Min Power. On the keepalives' phase (half an interval into each
-        period after the last row); stops at the first close.
+        period after the last row); stops at the first close. ``since``: only the
+        ticks at or after it (the rest ran before the flat-power tick).
         """
         last = self._last_real
         step = self.watchdog_s
@@ -1731,6 +1752,9 @@ class _DetailSim:
             ts = last[0] + timedelta(seconds=step * (k + 0.5))
             if ts >= until:
                 return
+            if since is not None and ts < since:
+                k += 1
+                continue
             if self._standby_tick(ts):
                 self._sample(ts)
                 return

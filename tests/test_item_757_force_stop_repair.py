@@ -116,3 +116,33 @@ def test_the_repair_text_takes_every_placeholder() -> None:
     text = issue["title"] + issue["description"]
     for name in ("{device}", "{finish}", "{users}"):
         assert name in text
+
+
+async def _device_action_pressing(hass: HomeAssistant, entity_id: str, alias: str) -> None:
+    ent = er.async_get(hass).async_get(entity_id)
+    assert ent is not None and ent.device_id
+    assert await async_setup_component(hass, "automation", {"automation": [{
+        "alias": alias,
+        "triggers": [{"trigger": "event", "event_type": "abort_wash"}],
+        "actions": [{
+            "device_id": ent.device_id, "domain": "button",
+            "entity_id": ent.id, "type": "press",
+        }],
+    }]})
+    await hass.async_block_till_done()
+
+
+async def test_a_device_action_pressing_it_is_listed(hass: HomeAssistant, setup_washdata_entry) -> None:
+    """PR #558 review: the UI's device action ("Press Force End Cycle") is kept
+    under the automation's devices, not its entities."""
+    entry = await setup_washdata_entry(power_sensor=POWER)
+    await _device_action_pressing(hass, _finish_entity(hass, entry), "Abort from the device page")
+    assert async_sync_force_stop_issue(hass, entry) == ["Abort from the device page"]
+
+
+async def test_a_device_action_on_another_button_is_not(hass: HomeAssistant, setup_washdata_entry) -> None:
+    entry = await setup_washdata_entry(power_sensor=POWER)
+    cancel = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_cancel_cycle")
+    assert cancel is not None
+    await _device_action_pressing(hass, cancel, "Cancel from the device page")
+    assert async_sync_force_stop_issue(hass, entry) == []

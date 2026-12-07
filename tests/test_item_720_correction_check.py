@@ -124,3 +124,28 @@ def test_an_error_fails_closed() -> None:
     eng.profile_store.get_past_cycles.side_effect = RuntimeError("boom")
     verdict = eng.check_correction({CONF_STOP_THRESHOLD_W: 2.75})
     assert verdict.ok is False and verdict.reason == "error"
+
+
+def test_one_check_reads_matchability_once() -> None:
+    """PR #558 review: both scans read it, so a profile turning matchable between
+    them judged the proposal and the settings in force on different modes."""
+    from unittest.mock import patch
+
+    eng = _engine([_cycle(f"c{i}", pause_w=0.25, pause_s=60) for i in range(3)], LOW)
+    with patch.object(SuggestionEngine, "_can_match", return_value=True) as can:
+        eng.check_correction({CONF_STOP_THRESHOLD_W: 0.5})
+    assert can.call_count == 1
+
+
+def test_the_evidence_token_follows_matchability() -> None:
+    """PR #558 review: a label that makes the first profile matchable changes no
+    trace, so Apply kept a verdict judged on unmatched runs only."""
+    from custom_components.ha_washdata.learning import end_gate_evidence_token
+
+    store = MagicMock()
+    store.get_past_cycles.return_value = []
+    store._data_generation = 0
+    store.has_real_profiles = False
+    before = end_gate_evidence_token(store)
+    store.has_real_profiles = True
+    assert end_gate_evidence_token(store) != before

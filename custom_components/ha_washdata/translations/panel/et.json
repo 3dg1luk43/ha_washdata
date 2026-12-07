@@ -1328,7 +1328,7 @@
       "label": "Automaatne Hooldus (öine puhastus)"
     },
     "completion_min_seconds": {
-      "doc": "Sellest lühemad tsüklid (testkäivitused, ukse avamine soki lisamiseks) salvestatakse olekuga Katkestatud ja nende kohta lõputeavitust ei saadeta. Lühike programm, mille WashData on õppinud, loetakse siiski lõpetatuks.",
+      "doc": "Sellest lühemad tsüklid (testkäivitused, ukse avamine soki lisamiseks) salvestatakse olekuga Katkestatud ja nende kohta lõputeavitust ei saadeta. Lühike programm, mille WashData on õppinud, loetakse siiski lõpetatuks, kui see kestis vähemalt 55% oma tavapärasest kestusest.",
       "label": "Min Tsükli Kestus"
     },
     "curve_preroll_seconds": {

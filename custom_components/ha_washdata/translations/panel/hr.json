@@ -1328,7 +1328,7 @@
       "label": "Automatsko održavanje (noćno čišćenje)"
     },
     "completion_min_seconds": {
-      "doc": "Ciklusi kraći od ovoga (probni radovi, otvaranje vrata za dodavanje čarape) spremaju se kao prekinuti i ne dobivaju obavijest o završetku. Kratki program koji je WashData naučio ipak se broji kao završen.",
+      "doc": "Ciklusi kraći od ovoga (probni radovi, otvaranje vrata za dodavanje čarape) spremaju se kao prekinuti i ne dobivaju obavijest o završetku. Kratki program koji je WashData naučio ipak se broji kao završen ako je trajao barem 55 % svog uobičajenog vremena.",
       "label": "Min. trajanje ciklusa"
     },
     "curve_preroll_seconds": {

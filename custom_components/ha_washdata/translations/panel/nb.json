@@ -1328,7 +1328,7 @@
       "label": "Automatisk vedlikehold (nattlig opprydding)"
     },
     "completion_min_seconds": {
-      "doc": "Sykluser kortere enn dette (prøvekjøringer, åpne døren for å legge inn en sokk) lagres som Avbrutt og får ingen ferdigmelding. Et kort program som WashData har lært, teller likevel som fullført.",
+      "doc": "Sykluser kortere enn dette (prøvekjøringer, åpne døren for å legge inn en sokk) lagres som Avbrutt og får ingen ferdigmelding. Et kort program som WashData har lært, teller likevel som fullført hvis det har kjørt minst 55 % av sin vanlige varighet.",
       "label": "Min. syklusvarighet"
     },
     "curve_preroll_seconds": {

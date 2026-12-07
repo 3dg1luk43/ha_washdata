@@ -124,7 +124,12 @@ echo "== Repairs names an automation that presses Force End Cycle (item 757)"
 # The box loads no automations; this throwaway config does (up.sh --fresh resets it).
 grep -q '^automation:' "$HERE/config/configuration.yaml" \
   || printf '\nautomation: !include automations.yaml\n' >> "$HERE/config/configuration.yaml"
-cat > "$HERE/config/automations.yaml" <<'YAML'
+# A device action, as the automation editor writes it: the device and the button's
+# registry id, no entity id (PR #558 review).
+REG=$($HACTL ws config/entity_registry/get entity_id=button.finish_box_finish_cycle)
+DEV_F=$(printf '%s' "$REG" | $PY -c 'import json,sys; print(json.load(sys.stdin)["device_id"])')
+REG_F=$(printf '%s' "$REG" | $PY -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+cat > "$HERE/config/automations.yaml" <<YAML
 - id: abort_the_wash
   alias: Abort the wash
   triggers:
@@ -134,8 +139,20 @@ cat > "$HERE/config/automations.yaml" <<'YAML'
     - action: button.press
       target:
         entity_id: button.finish_box_finish_cycle
+- id: abort_by_device
+  alias: Abort by device
+  triggers:
+    - trigger: event
+      event_type: abort_wash_device
+  actions:
+    - device_id: $DEV_F
+      domain: button
+      entity_id: $REG_F
+      type: press
 YAML
 $HACTL restart > /dev/null
+# HA rotated the log at the restart: the Finish and Cancel boot is now .log.1.
+"$HERE/log_check.sh" --previous || FAIL=1
 ID_F="force_stop_is_finish_$ENTRY_F"; ID_C="force_stop_is_finish_$ENTRY_C"
 for _ in $(seq 1 20); do  # the check runs once Home Assistant has started
   ISSUES=$($HACTL ws repairs/list_issues | $PY -c '
@@ -145,8 +162,8 @@ print(json.dumps({i["issue_id"]: i.get("translation_placeholders") for i in mine
   case "$ISSUES" in *"$ID_F"*) break ;; esac
   sleep 3
 done
-$PY -c 'import json,sys; d=json.loads(sys.argv[1]); p=d.get(sys.argv[2]) or {}; sys.exit(0 if p.get("users")=="Abort the wash" and p.get("finish")=="button.finish_box_finish_cycle" else 1)' "$ISSUES" "$ID_F" \
-  && pass "Finish Box: Repairs lists Abort the wash" || fail "Finish Box: no Repairs entry ($ISSUES)"
+$PY -c 'import json,sys; d=json.loads(sys.argv[1]); p=d.get(sys.argv[2]) or {}; sys.exit(0 if p.get("users")=="Abort by device, Abort the wash" and p.get("finish")=="button.finish_box_finish_cycle" else 1)' "$ISSUES" "$ID_F" \
+  && pass "Finish Box: Repairs lists both automations (entity and device action)" || fail "Finish Box: Repairs entry wrong ($ISSUES)"
 $PY -c 'import json,sys; sys.exit(1 if sys.argv[2] in json.loads(sys.argv[1]) else 0)' "$ISSUES" "$ID_C" \
   && pass "Cancel Box: no Repairs entry (nothing presses its button)" || fail "Cancel Box has a Repairs entry"
 # Every language's issue strings load with their placeholders (HA logs a failed one).
@@ -158,7 +175,10 @@ pass "issue strings requested in every language"
 
 echo
 echo "== nothing rejected by the bus (item 316 class)"
-if $HACTL errors --since "$SINCE" | grep -iE "ha_washdata.*(error|invalid)|MultipleInvalid|translation placeholders"; then
+"$HERE/log_check.sh" || FAIL=1
+if ! LOG_ERRORS="$($HACTL errors --since "$SINCE")"; then
+  fail "the HA log could not be read"
+elif printf '%s\n' "$LOG_ERRORS" | grep -iE "ha_washdata.*(error|invalid)|MultipleInvalid|translation placeholders"; then
   fail "an error was logged"
 else
   pass "no error in the log"

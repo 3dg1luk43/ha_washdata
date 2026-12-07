@@ -844,8 +844,8 @@ async def test_undo_import_schedules_its_rebuilds_on_the_entry_s_current_manager
     new = SimpleNamespace(_is_shutdown=False, **{n: Mock() for n in names})
     real_restore_options = ws_api._async_restore_entry_options  # noqa: SLF001
 
-    async def reloaded_meanwhile(*a: Any) -> None:
-        await real_restore_options(*a)
+    async def reloaded_meanwhile(*a: Any, **kw: Any) -> None:
+        await real_restore_options(*a, **kw)
         old._is_shutdown = True  # noqa: SLF001
         if successor is not None:
             hass.data[DOMAIN][entry.entry_id] = successor

@@ -102,3 +102,22 @@ def test_remaining_time_does_not_collapse_through_a_cycle() -> None:
             worst = max(worst, (true_rem - res.remaining) / true_rem)
     # shipped: the countdown fell to well under half the true remaining in pauses
     assert worst < 0.25, worst
+
+
+def test_an_incomplete_std_band_still_locates_the_phase() -> None:
+    """PR #558 review: the scan read ``std`` at every candidate start, so an
+    imported envelope with a short or missing band raised and the progress and
+    remaining-time update was skipped."""
+    import pytest
+
+    full = progress.estimate_phase_progress(_Store(), _trace(640.0), 640.0, PROFILE, quiet_threshold_w=104.8)
+    assert full is not None
+    for std in ([], [8.0] * 10, None):
+        store = _Store()
+        if std is None:
+            del store.env["std"]
+        else:
+            store.env["std"] = std
+        res = progress.estimate_phase_progress(store, _trace(640.0), 640.0, PROFILE, quiet_threshold_w=104.8)
+        assert res is not None
+        assert res[0] == pytest.approx(full[0])

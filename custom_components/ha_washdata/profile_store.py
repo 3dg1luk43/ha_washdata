@@ -46,6 +46,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONFIG_ENTRY_MINOR_VERSION,
     DEVICE_TYPE_WASHING_MACHINE,
     CADENCE_RECENT_CYCLES,
     CORRECTION_KEYS,
@@ -13613,6 +13614,9 @@ class ProfileStore:
             "created_at": dt_util.now().isoformat(),
             "source": str(source or "import"),
             "store_version": STORAGE_VERSION,
+            # The options' schema, so an undo knows a restore point from before the
+            # unload reminder's switch (0.6.3, minor 17; item 752).
+            "entry_minor_version": CONFIG_ENTRY_MINOR_VERSION,
             "counts": self._pre_import_counts(self._data),
             "entry_options": dict(entry_options) if isinstance(entry_options, dict) else None,
             # A whole store, so its traces and envelopes go compact like the main
@@ -13745,6 +13749,7 @@ class ProfileStore:
             "restored_from": raw.get("created_at"),
             "counts": self._pre_import_counts(data),
             "entry_options": dict(entry_options) if isinstance(entry_options, dict) else None,
+            "entry_minor_version": raw.get("entry_minor_version"),
         }
 
     async def async_import_data(
@@ -14034,7 +14039,11 @@ class ProfileStore:
                     "Import payload has no usable reference cycles — aborting to prevent data loss"
                 )
             if "real_cycles" in cats:
-                if cycle_destination == "reference" and not _any_usable(selected_past):
+                # Step 3 skips an interrupted cycle bound for reference storage
+                # (item 754), so it cannot refill the wiped destination either.
+                if cycle_destination == "reference" and not _any_usable(
+                    [c for c in selected_past if c.get("status") != "interrupted"]
+                ):
                     raise ValueError(
                         "Import payload has no usable cycles — aborting to prevent data loss"
                     )

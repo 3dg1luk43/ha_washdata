@@ -140,6 +140,17 @@ def test_a_quiet_shorter_than_the_off_delay_is_not_trusted(run) -> None:
     assert end["termination_reason"] == TerminationReason.USER
 
 
+def test_the_quiet_runs_from_the_first_low_reading(run) -> None:
+    """PR #558 review: a change-only plug's last high reading held until its
+    first low one, so the quiet starts there, not at the last activity."""
+    r = run()
+    r.feed(500.0, WASH_S)
+    r.t = WASH_S + 250
+    r.det.process_reading(0.0, T0 + timedelta(seconds=r.t))
+    end = r.press(WASH_S + 255)  # 255 s after the last high, 5 s after the drop
+    assert end["termination_reason"] == TerminationReason.USER
+
+
 def test_a_finish_in_a_verified_pause_is_not_trusted(run) -> None:
     r = run()
     r.feed(500.0, WASH_S)

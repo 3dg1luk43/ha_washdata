@@ -591,12 +591,9 @@ def estimate_phase_progress(
     # scored against ~300 s of a 30.9 s grid (an envelope learned from a 30 s plug),
     # which at the true position spanned the next heater block, so a dryer's heater
     # pause matched the flat cool-down and its remaining time fell to ~10 min.
-    def _bands_at(starts: Any) -> tuple[Any, Any, Any, Any]:
+    def _bands_at(starts: Any, keys: tuple[str, ...] = ('avg', 'min', 'max')) -> tuple[Any, ...]:
         x = np.minimum(np.asarray(starts, dtype=float)[..., None] + rel_t, t_last)
-        return tuple(
-            np.interp(x, active_t, envelope_arrays[k][:active_len])
-            for k in ('avg', 'min', 'max', 'std')
-        )
+        return tuple(np.interp(x, active_t, envelope_arrays[k][:active_len]) for k in keys)
     if scan_n <= 0:
         logger.debug("Envelope has no active offsets, cannot estimate phase")
         return None
@@ -614,7 +611,7 @@ def estimate_phase_progress(
         b_tws: float | None = None
         for i in range(scan_n):
             time_window_start = float(time_grid[i])
-            avg_window, min_window, max_window, _s = _bands_at(time_window_start)
+            avg_window, min_window, max_window = _bands_at(time_window_start)
             within_bounds = np.all(
                 (current_window_values >= min_window * 0.8)
                 & (current_window_values <= max_window * 1.2)
@@ -667,7 +664,7 @@ def estimate_phase_progress(
         time_penalty = np.minimum(1.0, np.abs(tg - current_duration) / (target_duration * 0.3))
 
         rows = n
-        A, Mn, Mx, _S = _bands_at(tg)
+        A, Mn, Mx = _bands_at(tg)
         row_mean = A.mean(axis=1)
         A_c = A - row_mean[:, None]
         row_ss = np.einsum("ij,ij->i", A_c, A_c)
@@ -703,9 +700,16 @@ def estimate_phase_progress(
         logger.debug("Phase detection failed: best_score=%.3f", best_score)
         return None
 
+    # The std band only sizes the variance: a short or missing one (an imported
+    # envelope) leaves it 0.0 rather than failing the estimate.
     best_variance = 0.0
-    if best_time_window_start is not None:
-        best_variance = float(np.mean(_bands_at(best_time_window_start)[3]))
+    std_band = envelope_arrays.get("std")
+    if (
+        best_time_window_start is not None
+        and std_band is not None
+        and len(std_band) >= active_len
+    ):
+        best_variance = float(np.mean(_bands_at(best_time_window_start, ('std',))[0]))
 
     best_progress = max(0.0, min(best_progress, 99.0))
 

@@ -92,7 +92,8 @@ def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
         "first_end_s", "end_offset_s", "detected_count", "final_duration_s",
         "termination_reason", "finish_reasons", "detected",
     )
-    return any(b.get(k) != a.get(k) for k in keys)
+    # _reasons names the first finish's closer, which no stored field compares.
+    return any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)
 
 
 def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:

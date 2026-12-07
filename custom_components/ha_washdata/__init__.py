@@ -528,7 +528,7 @@ def _fold_unload_reminder(options: dict[str, Any], data: dict[str, Any]) -> bool
         delay = int(options.get(
             CONF_NOTIFY_UNLOAD_DELAY_MINUTES, DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
         ))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         delay = DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
     route = bool(
         options.get(CONF_DOOR_SENSOR_ENTITY) or options.get(CONF_UNLOAD_CONFIRM_ENTITY)
@@ -543,31 +543,38 @@ def _fold_unload_reminder(options: dict[str, Any], data: dict[str, Any]) -> bool
 
 
 def _fold_unload_reminder_payload(
-    payload: dict[str, Any], bindings: dict[str, Any]
+    payload: dict[str, Any], bindings: dict[str, Any], *, legacy: bool = False
 ) -> None:
     """Fold a pre-0.6.3 export's or restore point's unload settings, in place (752).
 
     The import strips the retired flag like every retired key, which silently
     turned its reminder off. Keyed, like #472's conversion, on what only such a
     payload holds: ``unload_track_without_door`` or a delay of 0 ("off" then); a
-    payload carrying the switch is left alone. The route is read on this device's
-    own door sensor and confirmation entity (``bindings``): an import never
-    carries the exporter's. The switch is written either way, so "off" lands too.
+    payload carrying the switch is left alone. ``legacy``: the payload is known to
+    predate the switch (a restore point saved before 0.6.3), so a positive delay
+    with a route was on too. The route is read on this device's own door sensor
+    and confirmation entity (``bindings``): an import never carries the exporter's.
+    The switch is written either way, so "off" lands too (a legacy restore writes
+    it only when on: it replaces the options whole).
     """
     if CONF_NOTIFY_UNLOAD_ENABLED in payload:
         return
     try:
         zero = int(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1)) <= 0
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         zero = False
-    if CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero:
+    if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero:
         return
     view = {
         **payload,
         CONF_DOOR_SENSOR_ENTITY: bindings.get(CONF_DOOR_SENSOR_ENTITY),
         CONF_UNLOAD_CONFIRM_ENTITY: bindings.get(CONF_UNLOAD_CONFIRM_ENTITY),
     }
-    payload[CONF_NOTIFY_UNLOAD_ENABLED] = _fold_unload_reminder(view, {})
+    enabled = _fold_unload_reminder(view, {})
+    # A restore replaces the options whole, so there absent is off, as the
+    # migration writes it; an import merges, so "off" has to be written.
+    if enabled or not legacy:
+        payload[CONF_NOTIFY_UNLOAD_ENABLED] = enabled
     payload.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
     if CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in view:
         payload.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)

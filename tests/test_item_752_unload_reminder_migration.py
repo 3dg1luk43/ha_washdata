@@ -207,3 +207,53 @@ async def test_undo_import_of_an_old_restore_point_folds_too(hass: HomeAssistant
     assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is True
     assert CONF_UNLOAD_TRACK_WITHOUT_DOOR not in entry.options
     assert entry.options[CONF_OFF_DELAY] == 120
+
+
+async def test_undo_of_an_old_restore_point_with_a_door_keeps_its_reminder(
+    hass: HomeAssistant,
+) -> None:
+    """PR #558 review: a restore point from before 0.6.3 with a positive delay and
+    a door sensor (no flag) sent reminders; restored, the absent switch read off."""
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api._async_restore_entry_options(  # noqa: SLF001
+        hass, entry, {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 45, CONF_DOOR_SENSOR_ENTITY: DOOR},
+        legacy=True,
+    )
+    assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is True
+    assert entry.options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] == 45
+
+
+async def test_undo_of_a_current_restore_point_keeps_the_reminder_off(
+    hass: HomeAssistant,
+) -> None:
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api._async_restore_entry_options(  # noqa: SLF001
+        hass, entry, {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 45, CONF_DOOR_SENSOR_ENTITY: DOOR},
+    )
+    assert entry.options.get(CONF_NOTIFY_UNLOAD_ENABLED, False) is False
+
+
+async def test_a_restore_point_records_the_options_schema(hass: HomeAssistant) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from custom_components.ha_washdata.profile_store import ProfileStore
+
+    with patch("custom_components.ha_washdata.profile_store.WashDataStore"):
+        store = ProfileStore(hass, "e")
+    saved: dict[str, Any] = {}
+    store._pre_import_store.async_save = AsyncMock(side_effect=saved.update)  # noqa: SLF001
+    assert await store.async_save_pre_import_snapshot("import", {"off_delay": 60})
+    assert saved["entry_minor_version"] == CONFIG_ENTRY_MINOR_VERSION
+
+
+@pytest.mark.parametrize("raw", [1e999, float("-inf")])
+def test_an_infinite_delay_does_not_raise(raw: float) -> None:
+    from custom_components.ha_washdata import (
+        _fold_unload_reminder,
+        _fold_unload_reminder_payload,
+    )
+
+    opts = {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: raw, CONF_DOOR_SENSOR_ENTITY: DOOR}
+    _fold_unload_reminder(opts, {})
+    payload = {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: raw, CONF_UNLOAD_TRACK_WITHOUT_DOOR: True}
+    _fold_unload_reminder_payload(payload, {})

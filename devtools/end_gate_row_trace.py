@@ -13,6 +13,10 @@ row it prints is the row the run wrote.
 
     python3 devtools/end_gate_row_trace.py EXPORT_SUBSTR CYCLE_ID[,CYCLE_ID...] [end_gate_eval flags]
         [--window S] [--events N]
+
+It reproduces a ``--loo --all-formats`` row; the replay arms it does not take
+(``--new-entry``, ``--no-programs``, ``--as-type``, ``--set``, ``--export``) are refused
+rather than ignored, and every flag it takes keeps the harness's default.
 """
 from __future__ import annotations
 
@@ -45,6 +49,10 @@ def main(argv: list[str]) -> int:
         i = rest.index("--events")
         n_events = int(rest[i + 1])
         del rest[i:i + 2]
+    unsupported = sorted({"--new-entry", "--no-programs", "--as-type", "--set", "--export"} & set(rest))
+    if unsupported:
+        print(f"not supported here (the row would differ from the run's): {' '.join(unsupported)}")
+        return 2
     eg = _harness()
     flags = {
         "anti_wrinkle": "export", "tumble_tail": False, "shipped_watchdog": False,
@@ -60,8 +68,10 @@ def main(argv: list[str]) -> int:
         flags["standby"] = {
             "level": rest[rest.index("--standby-tail") + 1],
             "cadence": rest[rest.index("--standby-cadence") + 1]
-            if "--standby-cadence" in rest else "dense",
-            "minutes": 120.0, "lift": "--standby-lift" in rest,
+            if "--standby-cadence" in rest else "keepalive",  # the harness's default
+            "minutes": float(rest[rest.index("--standby-min") + 1])
+            if "--standby-min" in rest else 120.0,
+            "lift": "--standby-lift" in rest,
             "floor": "--standby-floor" in rest,
         }
     eg._setup_replay(False, False)  # noqa: SLF001
@@ -128,9 +138,9 @@ def _install_fire_probe() -> None:
         off = np.asarray([(t - ts).total_seconds() + span for t, _p in rd], dtype=float)
         pw = np.asarray([p for _t, p in rd], dtype=float)
         median = spin_rhythm.tw_median(off, pw, 0.0, span) if len(rd) else None
-        rest_w = ANTI_CREASE_REST_FACTOR * max(
-            DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w)  # noqa: SLF001
-        )
+        # The detector's bar: the rest factor when armed, else the standby ceiling.
+        exit_w = max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w))  # noqa: SLF001
+        rest_w = ANTI_CREASE_REST_FACTOR * exit_w if armed else cd.standby_near_stop_ceiling(exit_w)
         info = {
             "window_median_w": None if median is None else round(float(median), 1),
             "rest_w": round(float(rest_w), 2),

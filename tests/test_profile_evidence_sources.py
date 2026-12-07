@@ -322,6 +322,9 @@ def _manager(hass, entry):
 
 async def _reload(mgr, entry):
     mgr.profile_store.get_duration_ratio_limits.return_value = (0.1, 1.5)
+    # The stop levels are unchanged (a MagicMock's return would read as a change,
+    # which rebuilds a washer's envelopes for its quiet tail, #541).
+    mgr.profile_store.set_trace_summary_levels.return_value = False
     with patch.object(mgr, "_setup_external_end_trigger", AsyncMock()), \
          patch.object(mgr, "_setup_door_sensor_listener", AsyncMock()), \
          patch.object(mgr, "_setup_notify_people_listener", AsyncMock()), \

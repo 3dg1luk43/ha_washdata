@@ -47,7 +47,8 @@ git submodule update --init             # scripts/ha_integration_translator (nev
 
 ./run_tests.sh                          # fast suite, pytest-xdist (~30 s on 4 cores); --serial = one process
 ./run_tests.sh --slow                   # slow tier, --dist loadgroup (~4.5 min)
-./run_tests.sh --e2e | --e2e-min        # Playwright on the readable / minified build (~2 min)
+./run_tests.sh --e2e                    # Playwright on the readable build (~2 min)
+./run_tests.sh --e2e-min                # the same on the minified build
 ./run_tests.sh --all                    # everything incl. --e2e-min (~13 min); work budgets run in the fast suite (tests/test_perf_budgets.py)
 pytest tests/test_cycle_detector.py::test_name -v
 python3 -m compileall custom_components/ha_washdata tests/ -q   # syntax check (no linter is enforced)

@@ -110,6 +110,18 @@ test('Mark done needs a second tap, then calls the service', async ({ page }) =>
   ]);
 });
 
+test('a config change drops an armed Mark done', async ({ page }) => {
+  // PR #558 review: the armed tap carried over to the next appliance on the same card.
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', [SALT], ALL));
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.click();
+  await expect(btn).toHaveText('Tap again to confirm');
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.dw_state', layout: 'detail', maintenance: 'due', show_power: false }));
+  await card(page).locator('button[data-task="salt"]').click();
+  expect(await page.evaluate(() => (window as any).__svcCalls().length)).toBe(0);
+  await expect(card(page).locator('button[data-task="salt"]')).toHaveText('Tap again to confirm');
+});
+
 test('a tap in the section does not run the card tap action (#468)', async ({ page }) => {
   await mount(page, { ...DETAIL, maintenance: 'all' }, { ...device('off', [SALT], ALL), isAdmin: true });
   const fired = await page.evaluate(() => {
@@ -177,6 +189,18 @@ test('the finish time follows the unit and the 12 / 24 h setting', async ({ page
   await expect(card(page).locator('#meta')).toContainText('Done at 12:01 PM');
   await mount(page, { ...DETAIL, show_finish_time: true }, device('running', [], ALL, { remaining: ['unknown', 'min'] }));
   await expect(card(page).locator('#meta')).not.toContainText('Done at');
+});
+
+test('no finish time while paused by the user, and a resume restarts it', async ({ page }) => {
+  // PR #558 review: the remaining time stands still in a user pause, so its
+  // last change is before the pause and the clock time was too early.
+  await mount(page, { ...DETAIL, show_finish_time: true }, device('user_paused', [], ALL));
+  await expect(card(page).locator('#meta')).not.toContainText('Done at');
+  const resumed = device('running', [], ALL) as any;
+  resumed.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 30 * 60000).toISOString();
+  resumed.states['sensor.dw_state'].last_changed = NOW.toISOString();
+  await mount(page, { ...DETAIL, show_finish_time: true }, resumed);
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
 });
 
 test('idle: the last cycle, and the cycle count with its pace', async ({ page }) => {

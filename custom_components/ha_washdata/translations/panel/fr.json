@@ -1262,7 +1262,7 @@
       "label": "Maintenance automatique (nettoyage nocturne)"
     },
     "completion_min_seconds": {
-      "doc": "Les cycles plus courts que cette durée (essais, porte ouverte pour ajouter une chaussette) sont enregistrés comme Interrompu et ne reçoivent pas de notification de fin. Un programme court que WashData a appris compte quand même comme terminé.",
+      "doc": "Les cycles plus courts que cette durée (essais, porte ouverte pour ajouter une chaussette) sont enregistrés comme Interrompu et ne reçoivent pas de notification de fin. Un programme court que WashData a appris compte quand même comme terminé s'il a atteint au moins 55 % de sa durée habituelle.",
       "label": "Durée minimale du cycle"
     },
     "curve_preroll_seconds": {

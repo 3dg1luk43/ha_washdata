@@ -61,6 +61,7 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API/local/ha_washdata/profiles/p
 [ "$CODE" = 200 ] && pass "served without a login before (HTTP $CODE)" || echo "  note  served as HTTP $CODE before"
 ENTRY=$($HACTL setup-device --name "Sidebar Check" --type washing_machine --power-sensor sensor.sidebar_check_power | tail -1)
 $HACTL restart > /dev/null && $HACTL wait > /dev/null
+"$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 if [ ! -e config/www/ha_washdata/feedback/comparison_abc123.svg ] && [ ! -e config/www/ha_washdata/profiles/profile_auto_wash.svg ]; then
   pass "the charts are gone"
@@ -84,6 +85,7 @@ sleep 2
 URL_PATH=$($HACTL ws get_panels | "$PY" -c 'import json,sys; p=json.load(sys.stdin).get("ha-washdata"); print(p and p.get("url_path"))')
 [ "$URL_PATH" = "ha-washdata" ] && pass "still registered at /ha-washdata (routable)" || fail "panel url_path: $URL_PATH"
 $HACTL restart > /dev/null && $HACTL wait > /dev/null
+"$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 [ "$(panel_title)" = "None" ] && pass "still hidden after a restart" || fail "title after restart: $(panel_title)"
 
@@ -94,7 +96,9 @@ sleep 2
 
 echo
 echo "== no error in the log (translations, options flow, panel)"
-if $HACTL errors | grep -v "has not been tested by Home Assistant" | grep -iE "ha_washdata|translation|placeholder"; then
+if ! LOG_ERRORS="$($HACTL errors)"; then
+  fail "the HA log could not be read"
+elif printf '%s\n' "$LOG_ERRORS" | grep -v "has not been tested by Home Assistant" | grep -iE "ha_washdata|translation|placeholder"; then
   fail "the log has WashData or translation errors"
 else
   pass "no WashData or translation error in the log"

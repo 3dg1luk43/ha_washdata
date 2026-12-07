@@ -250,7 +250,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'start_energy_threshold', label: 'Start Energy', internal: true, unit: 'Wh', type: 'number', step: 0.01, min: 0, def: 0.2,
         doc: 'Energy the appliance must use before the cycle counts as running. A short power spike uses little energy, so it does not start a cycle.' },
       { key: 'completion_min_seconds', label: 'Min Cycle Duration', unit: 's', type: 'number', min: 0, def: 600,
-        doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished.' },
+        doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length.' },
       { key: 'curve_preroll_seconds', label: 'Curve Pre-roll', unit: 's', type: 'number', step: 10, min: 0, max: 600, def: 0,
         doc: 'Adds readings from failed start attempts to the front of a cycle, for machines that probe before starting (door lock, first fill). 300 s covers most; 0 = off. Recorded starts move earlier, so learned durations drift for a while.' },
     ] },
@@ -3708,7 +3708,8 @@ class HaWashdataPanel extends HTMLElement {
     if (this._toast && this._toast.actionToken === token) {
       if (this._toastTimer) { clearTimeout(this._toastTimer); this._toastTimer = null; }
       this._toast = null;
-      this._render();
+      // Settings edits still only in the form DOM survive this repaint.
+      this._renderPreservingFormEdits();
     }
     // Only mutate the visible list when we are still on the device the delete
     // belonged to — a stale outgoing-device response must never splice records
@@ -13526,10 +13527,21 @@ class HaWashdataPanel extends HTMLElement {
 
     // #542: the usage line's period, remembered per browser.
     const usageSel = sr.getElementById('wd-usage-range');
-    if (usageSel) usageSel.addEventListener('change', () => {
-      try { localStorage.setItem('wd-usage-range', usageSel.value); } catch (_) { /* private mode */ }
-      this._render();
+    const onUsageRange = (sel) => sel.addEventListener('change', () => {
+      try { localStorage.setItem('wd-usage-range', sel.value); } catch (_) { /* private mode */ }
+      // Repaint only this line: a full _render() would wipe unsaved maintenance
+      // notes and reminder intervals on the same page (PR #558 review).
+      const line = sel.closest('.wd-usage-line');
+      const html = this._usageLine(this._maintenance);
+      if (!line || !html) { this._render(); return; }
+      const tpl = document.createElement('template');
+      tpl.innerHTML = html.trim();
+      const fresh = tpl.content.firstElementChild;
+      line.replaceWith(fresh);
+      const next = fresh.querySelector('#wd-usage-range');
+      if (next) { onUsageRange(next); next.focus({ preventScroll: true }); }
     });
+    if (usageSel) onUsageRange(usageSel);
 
     // F3: Cycle selector
     const pgCycSel = sr.getElementById('wd-pg-cyc-sel');

@@ -446,6 +446,8 @@ class StoreClient:
         # Status changes this client made (device id -> (status, UTC stamp)): the daily
         # search index only learns of them at its next build. See _devices_from_index.
         self._status_overrides: dict[str, tuple[str, str]] = {}
+        # The same for brands this client promoted (brand_lc -> (status, UTC stamp)).
+        self._brand_status_overrides: dict[str, tuple[str, str]] = {}
         # Bumped on every catalog invalidation; a read captures it before its query and only
         # caches the result if it is unchanged afterwards, so an in-flight read that spans an
         # invalidation cannot re-cache a pre-write snapshot.
@@ -496,7 +498,9 @@ class StoreClient:
             if bad is None:
                 continue
             if path not in known:
-                doc, reached = await self._fetch_doc(path)
+                # The id is raw text (a brand's is its lowercased name): encode it to read.
+                coll, _, doc_id = path.partition("/")
+                doc, reached = await self._fetch_doc(f"{coll}/{_seg(doc_id)}")
                 if not reached:
                     self._last_error = "could not reach the store"
                     return None
@@ -938,6 +942,10 @@ class StoreClient:
             for r in await self._index_delta("brands", index["generatedAt"], _BRAND_LIST_FIELDS):
                 r.setdefault("brand_lc", str(r.get("id") or "").lower())
                 rows[r["id"]] = r
+            # A promotion this client made, which the index learns at its next build.
+            for bid, (status, at) in self._brand_status_overrides.items():
+                if bid in rows and at > index["generatedAt"]:
+                    rows[bid] = {**rows[bid], "status": status}
             out = [
                 r for r in rows.values()
                 if (include_pending or r.get("status") == "approved")
@@ -1585,11 +1593,14 @@ class StoreClient:
             return
         if approved < threshold:
             return
-        await self._commit(token, [{
+        if (await self._commit(token, [{
             "update": {"name": self._doc_path(f"brands/{brand_lc}"), "fields": {"status": _encode("approved")}},
             "updateMask": {"fieldPaths": ["status"]},
             "currentDocument": {"exists": True},
-        }])
+        }]))[0]:
+            self._brand_status_overrides[brand_lc] = (
+                "approved", time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
+            )
 
     async def confirm_device(self, refresh_token: str, uid: str, device_id: str) -> dict[str, Any] | None:
         """Confirm a device (one per user). Bumps the honest confirmCount in the same

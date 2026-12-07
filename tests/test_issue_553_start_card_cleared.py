@@ -195,3 +195,25 @@ async def test_a_start_card_held_until_someone_is_home_also_waits(
     starts, clears = _lifecycle(calls, tag)
     assert len(clears) == 1, clears
     assert (clears[0][0] - starts[0][0]).total_seconds() >= START_CARD_MIN_VISIBLE_S
+
+
+async def test_a_silent_plug_still_hands_over(hass: HomeAssistant, freezer) -> None:
+    """PR #558 review: the waiting clear ran only from the live check, which a
+    plug that reports nothing more (a steady draw) never reaches."""
+    from datetime import timedelta
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    calls = _record(hass)
+    mgr = await _with_profile(hass, freezer, calls)
+    tag = mgr._lifecycle_tag
+
+    await _until_start_card(hass, freezer, calls, tag)
+    assert mgr._lifecycle_handover_pending is True
+    freezer.tick(timedelta(seconds=START_CARD_MIN_VISIBLE_S + 5))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+    _starts, clears = _lifecycle(calls, tag)
+    assert len(clears) == 1, clears
+    assert mgr._lifecycle_handover_pending is False

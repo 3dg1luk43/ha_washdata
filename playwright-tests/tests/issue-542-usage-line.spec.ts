@@ -53,3 +53,16 @@ test('an empty period says so', async ({ page }) => {
   await page.locator('#wd-usage-range').selectOption('30');
   await expect(page.locator('.wd-usage-line')).toContainText('No cycles in this period.');
 });
+
+test('changing the period keeps unsaved maintenance edits', async ({ page }) => {
+  // PR #558 review: the change re-rendered the whole tab and dropped the notes.
+  await openMaintenance(page);
+  await page.locator('#wd-maint-notes').fill('cleaned the filter');
+  await page.locator('[data-maint-rem="descale"]').fill('40');
+  await page.locator('#wd-usage-range').selectOption('30');
+  await expect(page.locator('.wd-usage-line')).toContainText('About 4.4 cycles a week');
+  await page.locator('#wd-usage-range').selectOption('365');
+  await expect(page.locator('.wd-usage-line')).toContainText('About 3.9 cycles a week');
+  await expect(page.locator('#wd-maint-notes')).toHaveValue('cleaned the filter');
+  await expect(page.locator('[data-maint-rem="descale"]')).toHaveValue('40');
+});

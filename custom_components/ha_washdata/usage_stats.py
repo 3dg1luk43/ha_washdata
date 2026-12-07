@@ -46,8 +46,30 @@ def _start(cycle: Any) -> datetime | None:
             when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         else:
             return None
-        return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
-    except (AttributeError, TypeError, ValueError):
+        # In UTC, so a window is elapsed time: a local wall clock 30 days back is
+        # an hour off across a DST change.
+        return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).astimezone(
+            timezone.utc
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
+    """When the next run that counts leaves one of the attribute windows (30, 90,
+    365 days), or None: a cached attribute set is current until then. Never raises."""
+    try:
+        now = now.astimezone(timezone.utc)
+        due = [
+            s + timedelta(days=w)
+            for c in (cycles or [])
+            if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
+            for s in (_start(c),) if s is not None
+            for w in (30, 90, 365)
+            if s + timedelta(days=w) > now
+        ]
+        return min(due) if due else None
+    except Exception:  # noqa: BLE001 - a cache bound must never break a sensor
         return None
 
 
@@ -62,6 +84,7 @@ def usage_stats(cycles: Any, now: datetime, window_days: int | None) -> dict[str
         "per_week": None, "per_month": None, "median_gap_days": None,
     }
     try:
+        now = now.astimezone(timezone.utc)
         starts_all = sorted(s for s in (_start(c) for c in (cycles or [])) if s is not None)
         if not starts_all:
             return out

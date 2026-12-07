@@ -181,3 +181,11 @@ async def test_bridge_passes_the_refusal_to_the_panel_and_marks_nothing(bridge):
     assert res["error"] == "not_english" and res["value"] == "Хлопок"
     cyc, _ = ps.find_stored_cycle(cid)
     assert "store_share" not in cyc
+
+
+async def test_an_existing_brand_with_a_reserved_character_is_read_encoded():
+    """PR #558 review: the brand id is raw text, so a '#' in it cut the read URL."""
+    s = _session(_Resp(200, {"name": "x/brands/b", "fields": {}}))
+    c = _client(s)
+    await c.upload_reference_cycle("rt", "u1", "A", _meta(brand="Müller #1"), PTS, {}, 2, return_status=True)
+    assert s.gets and s.gets[0][0].endswith("/brands/m%C3%BCller%20%231")

@@ -80,3 +80,24 @@ async def test_real_history_keeps_an_interrupted_cycle_as_interrupted(hass) -> N
     )
     past = store.get_past_cycles()
     assert [c["status"] for c in past] == ["interrupted"]
+
+
+async def test_a_replace_with_only_interrupted_cycles_keeps_the_references(hass) -> None:
+    """PR #558 review: the replace guard read every selected cycle as usable,
+    then Step 3 skipped the interrupted ones, so the wipe refilled nothing."""
+    import pytest
+
+    store = _store(hass)
+    await store.async_import_data_selective(
+        _payload([_cyc("done", "completed", "timeout")]),
+        selection={"categories": ["profiles", "real_cycles"]},
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    assert len(store.get_reference_cycles()) == 1
+    with pytest.raises(ValueError):
+        await store.async_import_data_selective(
+            _payload([_cyc("cancelled", "interrupted", "user_cancel")]),
+            selection={"categories": ["profiles", "real_cycles"]}, mode="replace",
+            cycle_destination="reference", local_device_type="washing_machine",
+        )
+    assert len(store.get_reference_cycles()) == 1

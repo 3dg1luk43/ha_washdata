@@ -1243,7 +1243,7 @@
       "label": "Întreținere Automată (curățare nocturnă)"
     },
     "completion_min_seconds": {
-      "doc": "Ciclurile mai scurte de atât (rulări de test, ușa deschisă pentru a mai pune o șosetă) sunt salvate ca Întrerupt și nu primesc notificare de final. Un program scurt pe care WashData l-a învățat contează totuși ca finalizat.",
+      "doc": "Ciclurile mai scurte de atât (rulări de test, ușa deschisă pentru a mai pune o șosetă) sunt salvate ca Întrerupt și nu primesc notificare de final. Un program scurt pe care WashData l-a învățat contează totuși ca finalizat dacă a atins cel puțin 55% din durata sa obișnuită.",
       "label": "Durata Minimă a Ciclului"
     },
     "curve_preroll_seconds": {

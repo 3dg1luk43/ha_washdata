@@ -172,6 +172,7 @@ from custom_components.ha_washdata.const import (  # noqa: E402
     CONF_PROFILE_MATCH_THRESHOLD,
     CONF_SAMPLING_INTERVAL,
     DEFAULT_AUTO_LABEL_CONFIDENCE,
+    DEVICE_TYPE_DISHWASHER,
     DEFAULT_LEARNING_CONFIDENCE,
     MIN_SUGGESTION_COOLDOWN_CYCLES,
     STATE_ENDING,
@@ -1065,7 +1066,8 @@ RELABEL_MODES = ("quiet", "all")
 
 
 def relabel_hand_ends(
-    cycles: list[dict], stop_w: float, off_delay_s: float, mode: str
+    cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
+    device_type: str | None = None,
 ) -> tuple[list[dict], int]:
     """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
 
@@ -1074,7 +1076,9 @@ def relabel_hand_ends(
     with it. ``quiet``: only a cycle quiet below ``stop_w`` for at least the Off
     Delay before the press (the trace's own quiet tail, or the stored end past the
     last activity for a trace the tail cap shortened); ``all``: every one, the
-    upper bound. Returns the new list and how many were relabelled.
+    upper bound. A dishwasher's trace is kept whole: its hand end already kept
+    the measured drying allowance (``_keep_tail_cap``), as the live Finish does.
+    Returns the new list and how many were relabelled.
     """
     out: list[dict] = []
     n = 0
@@ -1094,7 +1098,7 @@ def relabel_hand_ends(
         if mode == "quiet" and quiet < off_delay_s:
             out.append(c)
             continue
-        kept = pts[: last + 1]
+        kept = pts if device_type == DEVICE_TYPE_DISHWASHER else pts[: last + 1]
         new = dict(c)
         new["power_data"] = [[float(t), float(p)] for t, p in kept]
         new["duration"] = float(kept[-1][0])
@@ -1130,6 +1134,7 @@ class DeviceLoop:
             self.base["past_cycles"], self.relabelled = relabel_hand_ends(
                 list(self.base.get("past_cycles") or []),
                 float(cfg0.stop_threshold_w), float(cfg0.off_delay), relabel,
+                device_type=cfg0.device_type,
             )
         self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm
@@ -1766,6 +1771,7 @@ def _arm_view(r: dict) -> dict[str, Any]:
     return {
         "device_type": r.get("device_type"), "offered": offered, "corrections": corrections,
         "erased": len(r.get("erased") or []),
+        "erased_ids": {d.get("id") for d in r.get("erased") or []},
         "standby_advisory": bool(rounds[-1].get("standby_advisory")),
         "relabelled": int(r.get("relabelled") or 0),
     }
@@ -1792,8 +1798,9 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
               f"{int(b['standby_advisory'])}->{int(a['standby_advisory'])}")
         if corr:
             bad.append(f"{r['device']}: correction(s) {corr} fire only with relabelled hand ends")
-        if a["erased"] > b["erased"]:
-            bad.append(f"{r['device']}: {a['erased'] - b['erased']} more erased cycle(s)")
+        more = sorted(str(i) for i in a["erased_ids"] - b["erased_ids"])
+        if more:
+            bad.append(f"{r['device']}: erased {more}, which the baseline kept")
     return bad
 
 

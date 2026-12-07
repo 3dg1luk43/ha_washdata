@@ -1541,7 +1541,7 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
     pause. Up to the last real reading at or above the floor, not a share of the
     peak: a 20 W resume after a 3.4 W pause on a 2 kW washer was cut off with the
     pause it ends, so the pause the floor would end inside never reached the check
-    (review of PR #529).
+    (review of PR #529). Without the watchdog's synthetic rows.
     """
     out: list[list[tuple[float, float]]] = []
     for cycle in cycles:
@@ -1559,7 +1559,9 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
             ),
             default=-1,
         )
-        out.append(points[: last_work + 1])
+        # The watchdog's filler goes too, as in `_end_gate_evidence`: a dropout's
+        # 0 W rows between two real readings are no pause the appliance made.
+        out.append([pt for pt in points[: last_work + 1] if offset_key(pt[0]) not in synthetic])
     return out
 
 
@@ -2763,7 +2765,7 @@ class SuggestionEngine:
 
     def _end_gate_splits(
         self, evidence: list[list[tuple[float, float]]], values: dict[str, Any],
-        *, strict: bool = False,
+        *, strict: bool = False, can_match: bool | None = None,
     ) -> frozenset[tuple[int, bool]]:
         """Which traces of ``evidence`` the end gate splits under ``values``, and how.
 
@@ -2791,7 +2793,9 @@ class SuggestionEngine:
         # (``manager`` skips matching without one; ``_hazard_wait_for`` then keeps the
         # base wait), so its runs are judged unmatched only: a new install or a
         # Threshold Device keeps its Off Delay suggestions (Goldfish review of 713).
-        can_match = self._can_match()
+        # A caller comparing two value sets passes one reading for both.
+        if can_match is None:
+            can_match = self._can_match()
         splits: set[tuple[int, bool]] = set()
         for i, points in enumerate(evidence):
             modes = end_gate_split_modes(
@@ -2847,7 +2851,12 @@ class SuggestionEngine:
             ]
             if not evidence:
                 return CorrectionVerdict(True, "no_evidence")
-            new = self._end_gate_splits(evidence, judged) - self._end_gate_splits(evidence, base)
+            # One reading of matchability for both scans (PR #558 review): a profile
+            # turning matchable between them judged the two on different modes.
+            can_match = self._can_match()
+            new = self._end_gate_splits(
+                evidence, judged, can_match=can_match
+            ) - self._end_gate_splits(evidence, base, can_match=can_match)
             return CorrectionVerdict(not new, "ok" if not new else "splits", len(new))
         except Exception:  # pylint: disable=broad-exception-caught
             _LOGGER.debug("Correction check failed", exc_info=True)

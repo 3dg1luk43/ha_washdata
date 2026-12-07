@@ -47,6 +47,7 @@ from custom_components.ha_washdata.const import (
     CONF_NOTIFY_UNLOAD_REPEAT,
     CONF_PROGRESS_RESET_DELAY,
     DOMAIN,
+    NOTIFY_EVENT_CLEAN,
     STATE_CLEAN,
     STATE_RUNNING,
     STORAGE_KEY,
@@ -230,3 +231,21 @@ async def test_a_new_cycle_clears_the_old_reminder(
     await _feed(hass, freezer, 500, 300)
     assert manager.check_state() == STATE_RUNNING
     assert any(c.data["data"]["tag"] == tag for c in _clears(calls)[before:])
+
+
+async def test_an_expired_clean_state_drops_its_queued_reminder(
+    hass: HomeAssistant, setup_washdata_entry, freezer
+) -> None:
+    """PR #558 review: the expiry to Off cleared Clean but left a held reminder
+    queued, so it went out later with an Unloaded action for a load gone."""
+    hour = dt_util.as_local(dt_util.utcnow()).hour
+    _, manager, _calls = await _reminded(
+        hass, setup_washdata_entry, freezer,
+        **{CONF_NOTIFY_QUIET_START_HOUR: hour, CONF_NOTIFY_QUIET_END_HOUR: (hour + 3) % 24},
+    )
+    queued = manager._quiet_pending_notifications + manager._pending_notifications
+    assert any(n.get("event_type") == NOTIFY_EVENT_CLEAN for n in queued)
+
+    manager._reset_terminal_to_off()
+    queued = manager._quiet_pending_notifications + manager._pending_notifications
+    assert not any(n.get("event_type") == NOTIFY_EVENT_CLEAN for n in queued)

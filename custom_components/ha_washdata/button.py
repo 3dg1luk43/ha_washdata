@@ -19,12 +19,15 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
+
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.start import async_at_started
 
@@ -70,16 +73,32 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
     names. Reads the automation and script configs, so it runs once started.
     """
     issue_id = f"{FORCE_STOP_ISSUE}_{entry.entry_id}"
-    finish = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_force_end")
+    registry = er.async_get(hass)
+    finish = registry.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_force_end")
+    reg = registry.async_get(finish) if finish else None
     users: list[str] = []
     if finish and "automation" in hass.config.components:
-        from homeassistant.components.automation import automations_with_entity  # noqa: PLC0415
+        from homeassistant.components.automation import (  # noqa: PLC0415
+            automations_with_device,
+            automations_with_entity,
+        )
 
         users += automations_with_entity(hass, finish)
+        if reg is not None and reg.device_id:
+            users += _device_action_users(
+                hass, "automation", automations_with_device(hass, reg.device_id), reg
+            )
     if finish and "script" in hass.config.components:
-        from homeassistant.components.script import scripts_with_entity  # noqa: PLC0415
+        from homeassistant.components.script import (  # noqa: PLC0415
+            scripts_with_device,
+            scripts_with_entity,
+        )
 
         users += scripts_with_entity(hass, finish)
+        if reg is not None and reg.device_id:
+            users += _device_action_users(
+                hass, "script", scripts_with_device(hass, reg.device_id), reg
+            )
     if not finish or not users:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return []
@@ -98,6 +117,38 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
         entry.title, ", ".join(names),
     )
     return names
+
+
+def _presses(config: Any, ids: set[str]) -> bool:
+    """Whether a raw automation or script config holds a device action pressing
+    the button (``ids``: its registry id, which the UI writes, or its entity id)."""
+    if isinstance(config, dict):
+        if (
+            config.get("domain") == "button"
+            and config.get("type") == "press"
+            and config.get("entity_id") in ids
+        ):
+            return True
+        return any(_presses(v, ids) for v in config.values())
+    if isinstance(config, list):
+        return any(_presses(v, ids) for v in config)
+    return False
+
+
+def _device_action_users(
+    hass: HomeAssistant, domain: str, candidates: list[str], reg: er.RegistryEntry
+) -> list[str]:
+    """The automations or scripts among ``candidates`` (those referencing the
+    device) whose device action presses this button: a device action is recorded
+    under the device, not the entity, and the device has other buttons too."""
+    component = hass.data.get(DATA_INSTANCES, {}).get(domain)
+    ids = {reg.id, reg.entity_id}
+    out: list[str] = []
+    for entity_id in candidates:
+        entity = component.get_entity(entity_id) if component is not None else None
+        if entity is not None and _presses(getattr(entity, "raw_config", None), ids):
+            out.append(entity_id)
+    return out
 
 
 class WashDataTerminateButton(ButtonEntity):

@@ -119,12 +119,19 @@ class AnalysisSupersededError(RuntimeError):
 def end_gate_evidence_token(store: Any) -> tuple[Any, ...]:
     """What the correction check reads (``SuggestionEngine._end_gate_evidence``):
     the newest 200 stored cycles, each trace by identity (an edit replaces it), and
-    the store they come from. A verdict taken while it changed judged a cycle
-    stored meanwhile, or not, by chance (PR #529 review)."""
+    the store they come from, and whether a run can be matched (a label can make
+    the first profile matchable, and the check then judges matched runs too). A
+    verdict taken while it changed judged a cycle stored meanwhile, or not, by
+    chance (PR #529 review)."""
     past = list(store.get_past_cycles() or [])[-200:]
+    try:
+        matchable = bool(store.has_real_profiles)
+    except Exception:  # pylint: disable=broad-exception-caught
+        matchable = True
     return (
         getattr(store, "_data_generation", 0), len(past),
         tuple(id(c.get("power_data")) if isinstance(c, dict) else id(c) for c in past),
+        matchable,
     )
 
 

@@ -614,3 +614,25 @@ def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
     assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
     bad = loop.compare_relabel([res({}, 0)], [res({"stop_threshold_w": [1, 2]}, 1)])
     assert len(bad) == 2
+
+
+def test_relabel_keeps_a_dishwasher_hand_end_whole() -> None:
+    """PR #558 review: a dishwasher's quiet hand end already kept its measured
+    drying allowance (``_keep_tail_cap``), as the live Finish does, so the
+    relabel does not cut it at the last activity."""
+    quiet = _hand_end(10, "q")
+    out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "quiet", device_type="dishwasher")
+    assert n == 1
+    (q,) = out
+    assert q["termination_reason"] == "user_finish" and q["end_gate"] == "user_finish"
+    assert q["duration"] == quiet["duration"] and q["power_data"] == quiet["power_data"]
+
+
+def test_the_relabel_gate_compares_which_cycles_were_erased() -> None:
+    """PR #558 review: one erased cycle each passed, though the arm erased another."""
+    def res(ids: list[str]) -> dict:
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3,
+                "erased": [{"id": i} for i in ids], "rounds": [{"applied": {}, "standby_advisory": False}]}
+
+    assert loop.compare_relabel([res(["a"])], [res(["a"])]) == []
+    assert len(loop.compare_relabel([res(["a"])], [res(["b"])])) == 1

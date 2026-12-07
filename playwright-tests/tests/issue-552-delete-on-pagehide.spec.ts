@@ -64,3 +64,21 @@ test('a delete committed by hiding the page takes its Undo toast with it', async
   });
   await expect(page.locator('.wd-toast')).toHaveCount(0, { timeout: 5_000 });
 });
+
+test('hiding the page keeps an unsaved Settings edit', async ({ page }) => {
+  // PR #558 review: clearing the Undo toast re-rendered Settings from the saved values.
+  await selectThree(page);
+  await page.locator('button[data-action="cyc-bulk-del"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Undo', { timeout: 5_000 });
+  await clickTab(page, 'settings');
+  const inp = page.locator('input[data-opt="min_power"]').first();
+  await expect(inp).toBeVisible({ timeout: 8_000 });
+  await inp.fill('7.5');
+  await inp.blur();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.locator('.wd-toast')).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.locator('input[data-opt="min_power"]').first()).toHaveValue('7.5');
+});

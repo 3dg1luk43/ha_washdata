@@ -244,6 +244,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import multiprocessing
 import os
 import subprocess
@@ -584,7 +585,8 @@ def _parse_cadence(spec: str) -> tuple[float, float]:
     """``--cadence``: ``S`` (a report every S seconds) or ``S:J`` (S +- J, uniform)."""
     step, _sep, jitter = str(spec).partition(":")
     out = (float(step), float(jitter or 0.0))
-    if out[0] <= 0 or out[1] < 0 or out[1] >= out[0]:
+    # NaN compares false both ways, so it would pass the order checks below.
+    if not all(math.isfinite(v) for v in out) or out[0] <= 0 or out[1] < 0 or out[1] >= out[0]:
         raise ValueError(f"--cadence needs S > J >= 0, got {spec!r}")
     return out
 

@@ -5780,9 +5780,16 @@ class CycleDetector:
             and timestamp < memo[1] + timedelta(seconds=ANTI_CREASE_PROGRAMME_END_EVAL_S)
         ):
             return memo[2]
-        t0 = readings[0][0]
-        offsets = np.array([(ts - t0).total_seconds() for ts, _p in readings], dtype=float)
-        watts = np.array([float(p) for _ts, p in readings], dtype=float)
+        # A finished user pause is not the programme's quiet: cut out as in
+        # `_anticrease_programme_event` (items 511/514), or a pause at 0 W then a
+        # short stretch of drum work read as a quiet window mid-programme.
+        spans = (
+            sorted(self._user_pause_spans) if USER_PAUSE_EXCLUDED_FROM_GATES else []
+        )
+        src = self._cut_readings(spans) if spans else readings
+        t0 = src[0][0]
+        offsets = np.array([(ts - t0).total_seconds() for ts, _p in src], dtype=float)
+        watts = np.array([float(p) for _ts, p in src], dtype=float)
         last = float(offsets[-1])
         ok = False
         if last >= ANTI_CREASE_PROGRAMME_END_QUIET_S and spin_rhythm.active_end_s(
@@ -6300,9 +6307,6 @@ class CycleDetector:
             return False
         start_time = self._current_cycle_start or timestamp
         current_duration = (timestamp - start_time).total_seconds()
-        # Register item 393a: the tail's baseline, from the window that was just
-        # accepted as tail (read before _finish_cycle clears the readings).
-        tail_floor = self._anticrease_tail_floor(timestamp)
         # Audit 2026-11-03 item 9: opened by the programme-end event rather than
         # the tail-inclusive expected end; the rest of the tail is still ahead.
         at_programme_end = self._anticrease_programme_end_armed()
@@ -6345,13 +6349,12 @@ class CycleDetector:
             # expected_end" no longer does, and this paragraph used to claim it.
             tail_cap=self._keep_tail_cap(start_time),
         )
-        # After _finish_cycle, whose reset() clears it (register item 393a).
-        if self._state == STATE_ANTI_WRINKLE:
-            self._anticrease_tail_floor_w = tail_floor
-            if at_programme_end:
-                self._anticrease_tail_hold_until = timestamp + timedelta(
-                    seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S
-                )
+        # The tail floor (register item 393a) is set by _finish_cycle, capped at
+        # anti_wrinkle_max_power (items 560, 753); writing it again here undid the cap.
+        if self._state == STATE_ANTI_WRINKLE and at_programme_end:
+            self._anticrease_tail_hold_until = timestamp + timedelta(
+                seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S
+            )
         return True
 
     def _is_terminal_drop(self) -> bool:
@@ -7400,7 +7403,7 @@ class CycleDetector:
         """Whether a Finish at ``now`` describes a finished run (register item 753).
 
         The appliance must be quiet: its last reading below Stop, nothing at or
-        above Stop for the Off Delay, and no verified pause (a programme or user
+        above Stop for the Off Delay from the first low reading, and no verified pause (a programme or user
         pause is not an end). A dishwasher can be quiet for an hour of silent
         drying before its pump-out, so it also needs that pump-out seen or the
         matched programme's trusted length reached.
@@ -7411,7 +7414,14 @@ class CycleDetector:
             return False
         if readings[-1][1] >= self._config.stop_threshold_w:
             return False
-        if (now - last_active).total_seconds() < float(self._config.off_delay):
+        # The quiet starts at the first reading after the last activity: a
+        # change-only plug's high reading held until that one (#508).
+        quiet_from = last_active
+        for ts, _p in reversed(readings):
+            if ts <= last_active:
+                break
+            quiet_from = ts
+        if (now - quiet_from).total_seconds() < float(self._config.off_delay):
             return False
         if self._config.device_type != DEVICE_TYPE_DISHWASHER:
             return True

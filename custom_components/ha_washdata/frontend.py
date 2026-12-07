@@ -753,7 +753,8 @@ LEGACY_SVG_PATTERNS: dict[str, tuple[str, ...]] = {
 def remove_legacy_svgs(config_dir: str) -> int:
     """Delete the 0.4.x SVG charts under ``<config>/www/ha_washdata``; return how many.
 
-    Regular files only, never through a link; a folder is removed once empty, and
+    Regular files only, never through a link below ``www`` (``www`` itself may be one:
+    it is what ``/local/`` serves); a folder is removed once empty, and
     ``www/ha_washdata`` too. Anything else (a user's own file) is left alone.
     Blocking: run in the executor. Never raises.
     """

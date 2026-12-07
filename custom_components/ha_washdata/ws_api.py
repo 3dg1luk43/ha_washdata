@@ -5192,7 +5192,8 @@ async def ws_import_config_selective(
 
 
 async def _async_restore_entry_options(
-    hass: HomeAssistant, entry: ConfigEntry, snapshot_options: dict[str, Any]
+    hass: HomeAssistant, entry: ConfigEntry, snapshot_options: dict[str, Any],
+    *, legacy: bool = False,
 ) -> None:
     """Put ``entry.options`` back to what they were before the undone import.
 
@@ -5201,6 +5202,8 @@ async def _async_restore_entry_options(
     values. The import never wrote them (``_IMPORT_LOCAL_BINDING_KEYS``), so any
     change to them since was the user's own, and reverting it could re-point the
     device at a sensor it no longer uses. Same write-boundary hygiene as the import.
+    ``legacy``: the restore point was saved before 0.6.3 (no options schema), so its
+    unload reminder predates the switch (item 752).
     """
     from . import (  # pylint: disable=import-outside-toplevel
         _convert_legacy_notify_service,
@@ -5215,7 +5218,7 @@ async def _async_restore_entry_options(
         snapshot = dict(snapshot_options)
         _convert_legacy_notify_service(snapshot)
         # One taken before 0.6.3 can hold the unload reminder's flag (item 752).
-        _fold_unload_reminder_payload(snapshot, current)
+        _fold_unload_reminder_payload(snapshot, current, legacy=legacy)
         restored = {
             k: v for k, v in snapshot.items() if k not in _IMPORT_STRIP_KEYS
         }
@@ -5290,7 +5293,13 @@ async def ws_undo_import(
             entry = _get_entry(hass, entry_id)
             snapshot_options = restored.get("entry_options")
             if entry is not None and isinstance(snapshot_options, dict):
-                await _async_restore_entry_options(hass, entry, snapshot_options)
+                # Restore points carry the options' minor version since 3.17,
+                # where the unload reminder got its switch (item 752).
+                schema = restored.get("entry_minor_version")
+                await _async_restore_entry_options(
+                    hass, entry, snapshot_options,
+                    legacy=not (type(schema) is int and schema >= 17),
+                )
             # The entry's manager as it is now, after the writes: a reload during
             # them retires the one captured above, and its tracked spawner does not
             # check for that, so the rebuilds would run against a dead store.

@@ -102,6 +102,7 @@ from .const import (
     DEFAULT_PUMP_STUCK_DURATION,
     EVENT_PUMP_STUCK,
     DEVICE_TYPE_PUMP,
+    DEVICE_TYPE_WASHING_MACHINE,
     SIGNAL_WASHER_UPDATE,
     NOTIFY_EVENT_START,
     START_CARD_MIN_VISIBLE_S,
@@ -851,6 +852,9 @@ class WashDataManager:
         # clear is waiting for it to have been on the phone START_CARD_MIN_VISIBLE_S.
         self._start_card_sent_at: datetime | None = None
         self._lifecycle_handover_pending = False
+        # The timer that runs a waiting handover on a plug that reports nothing
+        # more (the watchdog never runs the live-progress check).
+        self._remove_lifecycle_handover_timer: Any | None = None
         # Single per-device identity shared by start/live/reminder/finished so each
         # replaces the previous on the mobile app (and collapses to one entry on the
         # persistent-notification fallback). The clean-laundry nag uses its own tag
@@ -3289,6 +3293,11 @@ class WashDataManager:
         _stop_level_changed = self._pin_trace_summary_levels()
         if _stop_level_changed:
             self._spawn_tracked(self.profile_store.async_warm_trace_summaries())
+            if self.profile_store.device_type == DEVICE_TYPE_WASHING_MACHINE:
+                # A washer's quiet tail (`tail_ref`) is also found by the Stop
+                # Threshold (#541): built at the old one, the countdown would keep
+                # subtracting the old tail until the next cycle rebuilt it.
+                self._spawn_tracked(self.profile_store.async_rebuild_all_envelopes())
 
         self.profile_store.dtw_bandwidth = float(
             config_entry.options.get(CONF_DTW_BANDWIDTH, DEFAULT_DTW_BANDWIDTH)
@@ -3715,6 +3724,7 @@ class WashDataManager:
             self._pending_notifications = []
         # Cancel any pending quiet-hours release timer so it doesn't fire after unload.
         self._cancel_quiet_hours_timer()
+        self._cancel_lifecycle_handover_timer()
         self._quiet_pending_notifications = []
         # Cancel the power-off one-shot reset timer so it can't fire post-unload.
         self._cancel_power_off_timer()
@@ -9607,6 +9617,7 @@ class WashDataManager:
             # A cycle boundary: a waiting handover belongs to the cycle that ended,
             # and must never clear the finished card that follows (#553).
             self._lifecycle_handover_pending = False
+            self._cancel_lifecycle_handover_timer()
             self._start_card_sent_at = None
 
     @staticmethod
@@ -9930,6 +9941,7 @@ class WashDataManager:
             return
         self._start_card_sent_at = None
         self._lifecycle_handover_pending = False
+        self._cancel_lifecycle_handover_timer()
 
     def _request_lifecycle_handover(self) -> None:
         """The #446 handover, or, while the start card is younger than
@@ -9945,9 +9957,33 @@ class WashDataManager:
             utc_now() - sent
         ).total_seconds() < START_CARD_MIN_VISIBLE_S:
             self._lifecycle_handover_pending = True
+            self._schedule_lifecycle_handover(sent)
             return
         self._lifecycle_handover_pending = False
         self._hand_over_lifecycle_to_live_activity()
+
+    def _schedule_lifecycle_handover(self, sent: datetime) -> None:
+        """Run the waiting handover when the start card is old enough, also on a
+        plug that sends nothing more: the live-progress check runs only on
+        readings and the estimate tick, which the watchdog does not reach."""
+        self._cancel_lifecycle_handover_timer()
+        delay = max(
+            0.0, START_CARD_MIN_VISIBLE_S - (utc_now() - sent).total_seconds()
+        ) + 1.0
+
+        @callback
+        def _fire(_now: datetime) -> None:
+            self._remove_lifecycle_handover_timer = None
+            if self.detector.state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+                self._maybe_finish_lifecycle_handover()
+
+        self._remove_lifecycle_handover_timer = async_call_later(self.hass, delay, _fire)
+
+    def _cancel_lifecycle_handover_timer(self) -> None:
+        remove = getattr(self, "_remove_lifecycle_handover_timer", None)
+        if remove is not None:
+            remove()
+        self._remove_lifecycle_handover_timer = None
 
     def _maybe_finish_lifecycle_handover(self) -> None:
         """Run a handover ``_request_lifecycle_handover`` deferred, once the start
@@ -9963,6 +9999,7 @@ class WashDataManager:
         ).total_seconds() < START_CARD_MIN_VISIBLE_S:
             return
         self._lifecycle_handover_pending = False
+        self._cancel_lifecycle_handover_timer()
         self._hand_over_lifecycle_to_live_activity()
 
     def _hand_over_lifecycle_to_live_activity(self) -> None:
@@ -10354,9 +10391,19 @@ class WashDataManager:
         """Reset repeat-reminder tracking and drop the dismiss listener.
 
         Called wherever the Clean state is cleared so the next cycle's reminder starts
-        fresh and no stale mobile action listener leaks.
+        fresh and no stale mobile action listener leaks. A reminder still held by
+        quiet hours or presence goes too: delivered later it would remind of a load
+        no longer tracked, with an Unloaded action nothing listens for (item 752).
         """
         self._remove_unload_dismiss_listener()
+        self._pending_notifications = [
+            n for n in self._pending_notifications
+            if n.get("event_type") != NOTIFY_EVENT_CLEAN
+        ]
+        self._quiet_pending_notifications = [
+            n for n in self._quiet_pending_notifications
+            if n.get("event_type") != NOTIFY_EVENT_CLEAN
+        ]
         self._unload_nag_dismissed = False
         self._last_unload_nag_time = None
         self._unload_nag_count = 0
@@ -11491,23 +11538,30 @@ class WashDataManager:
     def usage_attributes(self) -> dict[str, Any]:
         """The cycle-count sensor's usage attributes (#542), cached per history and day.
 
-        Recomputed only when a cycle is added or removed or the local date changes
-        (the rolling windows move at midnight), not on every power event's refresh.
+        Recomputed only when a cycle is added, removed or edited, the local date
+        changes (a short history's span grows), or a run leaves a window, not on
+        every power event's refresh.
         """
-        from .usage_stats import usage_attributes  # pylint: disable=import-outside-toplevel
+        from .usage_stats import (  # pylint: disable=import-outside-toplevel
+            usage_attributes,
+            usage_next_change,
+        )
 
         cycles = self.profile_store.get_past_cycles()
         last = cycles[-1].get("id") if cycles and isinstance(cycles[-1], dict) else None
-        # The store's generation moves on an edit of a start (trim, split), too;
-        # the status generation on a label that promotes a run in place (727a).
+        now = dt_util.now()
+        # The data generation moves on an import or a wipe, the start-edit one on
+        # an in-place start edit (trim, reprocess, interactive merge), the status
+        # one on a label that promotes a run in place (727a).
         key = (
-            len(cycles), last, dt_util.now().date(),
+            len(cycles), last, now.date(),
             getattr(self.profile_store, "_data_generation", None),
+            getattr(self.profile_store, "_start_edit_gen", None),
             getattr(self.profile_store, "status_generation", None),
         )
         cache = getattr(self, "_usage_attr_cache", None)
-        if cache is None or cache[0] != key:
-            cache = (key, usage_attributes(cycles, dt_util.now()))
+        if cache is None or cache[0] != key or (cache[2] is not None and now >= cache[2]):
+            cache = (key, usage_attributes(cycles, now), usage_next_change(cycles, now))
             self._usage_attr_cache = cache
         return dict(cache[1])
 

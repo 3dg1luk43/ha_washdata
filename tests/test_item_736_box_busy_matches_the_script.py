@@ -93,3 +93,15 @@ def test_a_real_shell_mentioning_smoke_sh_does_not_block_the_box(tmp_path):
             if p is not None:
                 p.kill()
                 p.wait(timeout=10)
+
+
+def test_a_ps_listing_keeps_a_script_path_with_a_space(tmp_path) -> None:
+    """PR #558 review: without /proc, ``ps`` output split the path at its space."""
+    script = tmp_path / "wash data" / "smoke.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/bash\n")
+    argv = verify._ps_argv(f"bash -o pipefail {script} --reuse")  # noqa: SLF001
+    assert argv == ["bash", "-o", "pipefail", str(script), "--reuse"]
+    assert verify._box_script_of(argv) == "smoke.sh"  # noqa: SLF001
+    assert verify._ps_argv("grep smoke.sh") == ["grep", "smoke.sh"]  # noqa: SLF001
+    assert verify._box_script_of(verify._ps_argv(f'bash -c "cd {tmp_path} && ./smoke.sh"')) is None  # noqa: SLF001

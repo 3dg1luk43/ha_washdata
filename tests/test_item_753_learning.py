@@ -168,3 +168,17 @@ async def test_a_cancel_queues_no_review(hass, setup_washdata_entry, reason: str
         cycle, "Cotton", 0.75, 3600.0, label_allowed=False,  # between the two floors
     )
     assert lm.request_cycle_verification.called is asks
+
+
+def test_a_stopped_trace_drops_its_synthetic_filler() -> None:
+    """PR #558 review: the cut kept the watchdog's 0 W filler of a dropout
+    between two real readings, which the split check read as a pause; the
+    cycles that ended on their own drop it (``_end_gate_evidence``)."""
+    from custom_components.ha_washdata.time_utils import SYNTHETIC_OFFSETS_KEY
+
+    rows = [[0.0, 100.0], [60.0, 100.0], [90.0, 0.0], [120.0, 0.0], [150.0, 100.0],
+            [210.0, 100.0], [240.0, 0.4]]
+    cycle = _cycle(HAND, power_data=rows)
+    cycle[SYNTHETIC_OFFSETS_KEY] = [90.0, 120.0]
+    (cut,) = _cut_stopped_traces([cycle], 4.0)
+    assert [o for o, _p in cut] == [0.0, 60.0, 150.0, 210.0]

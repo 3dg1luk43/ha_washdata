@@ -1328,7 +1328,7 @@
       "label": "Automatiskt underhåll (nattlig städning)"
     },
     "completion_min_seconds": {
-      "doc": "Cykler kortare än detta (testkörningar, öppna dörren för att lägga i en strumpa) sparas som Avbruten och får ingen slutavisering. Ett kort program som WashData har lärt sig räknas ändå som slutfört.",
+      "doc": "Cykler kortare än detta (testkörningar, öppna dörren för att lägga i en strumpa) sparas som Avbruten och får ingen slutavisering. Ett kort program som WashData har lärt sig räknas ändå som slutfört om det har pågått minst 55 % av sin vanliga varaktighet.",
       "label": "Min. cykelvaraktighet"
     },
     "curve_preroll_seconds": {
