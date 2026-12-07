@@ -746,3 +746,27 @@ async def test_legacy_date_scan_follows_a_trimmed_start(store):
     assert store.cycles_since_maintenance("drum_clean") == 0
     assert await store.trim_cycle_power_data("c1", 120.0, 600.0)
     assert store.cycles_since_maintenance("drum_clean") == 1
+
+
+async def test_legacy_date_scan_follows_a_split_and_a_delete(store):
+    """PR #558 review: a split then a delete leaves the record count, the odometer
+    and every edit counter where they were, and the cached count stayed at 1."""
+    now = dt_util.now().replace(microsecond=0)
+    logged = now - timedelta(days=2)
+
+    def run(cid: str, start) -> dict:
+        return {"id": cid, "status": "completed", "duration": 3600.0, "start_time": start.isoformat(),
+                "power_data": [[float(t), 300.0] for t in range(0, 3601, 60)]}
+
+    store._data["past_cycles"] = [run("before", logged - timedelta(hours=3)), run("after", logged + timedelta(hours=3))]
+    store._data["lifetime_cycle_count"] = 100
+    store._data["maintenance_log"] = [
+        {"id": "old", "date": logged.isoformat(), "event_type": "drum_clean", "notes": ""}
+    ]
+    assert store.cycles_since_maintenance("drum_clean") == 1
+    assert await store.apply_split_interactive(
+        "after", [{"start": 0.0, "end": 1800.0, "profile": None}, {"start": 1800.0, "end": 3600.0, "profile": None}]
+    )
+    assert await store.delete_cycle("before")
+    assert len(store.get_past_cycles()) == 2
+    assert store.cycles_since_maintenance("drum_clean") == 2

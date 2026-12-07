@@ -3557,7 +3557,7 @@ class ProfileStore:
         ] = {}
         # Legacy (unstamped) maintenance entries: task id -> ((log time, odometer,
         # record count, status generation), cycles since). See _maintenance_since.
-        self._legacy_maintenance_cache: dict[str, tuple[tuple[str, int, int, int], int]] = {}
+        self._legacy_maintenance_cache: dict[str, tuple[tuple[Any, ...], int]] = {}
         # The live detector's config (the Completion Minimum and the false-start
         # floor), pushed in by the manager: a short run the user labels is promoted
         # to completed against it (register item 727a). None (tests, the
@@ -5598,9 +5598,12 @@ class ProfileStore:
                 # asks on every power reading, so it is cached until a cycle is added
                 # (odometer), deleted (record count), changes status (the scan counts
                 # completed runs, item 727a), moves its start (a trim or merge) or the
-                # history is replaced, or the task is logged again.
+                # history is replaced, or the task is logged again. The stored ids
+                # too: a split and a delete together leave the count where it was.
+                past = self.get_past_cycles()
                 key = (
-                    when.isoformat(), odometer, len(self.get_past_cycles()),
+                    when.isoformat(), odometer, len(past),
+                    hash(tuple(c.get("id") for c in past if isinstance(c, dict))),
                     self.status_generation, getattr(self, "_start_edit_gen", 0),
                     getattr(self, "_data_generation", 0),
                 )
@@ -12933,7 +12936,8 @@ class ProfileStore:
         self._logger.info("Cleared all WashData storage")
 
     def settle_promotion(
-        self, cycle: CycleDict, *, may_promote: bool, keep: bool = False
+        self, cycle: CycleDict, *, may_promote: bool, keep: bool = False,
+        set_length_s: float | None = None,
     ) -> str | None:
         """A stored run's status after its label changed (register items 725, 727a).
 
@@ -12944,7 +12948,9 @@ class ProfileStore:
         the run as named. ``may_promote``: the label is the user's, on a cycle of
         ``past_cycles``; the minima are the live detector's (``detector_config``,
         pushed in by the manager), and without them nothing is promoted.
-        ``keep``: neither the label nor the run moved. A promotion marks
+        ``keep``: neither the label nor the run moved. ``set_length_s``: the
+        profile's length as it was before the caller seeded it from this run (a
+        length set by hand), used in place of the seeded one. A promotion marks
         ``status_promoted = "user_label"``; a revert restores ``interrupted`` and
         drops the marker (``cycle_end`` marks the manager's item 725 promotion).
         Only the status and the marker change: the odometer, lifetime energy and
@@ -12959,8 +12965,13 @@ class ProfileStore:
         label = cycle.get("profile_name")
         programme: float | None = None
         if label:
+            profiles = self.get_profiles()
+            if set_length_s is not None and isinstance(profiles, dict):
+                profiles = {**profiles, str(label): {
+                    **(profiles.get(str(label)) or {}), "avg_duration": set_length_s,
+                }}
             programme = match_rules.programme_length_s(
-                self, str(label), self.get_profiles(), exclude_id=cycle.get("id")
+                self, str(label), profiles, exclude_id=cycle.get("id")
             )
             if programme is None:
                 programme = match_rules.profile_duration(cycle.get("duration"))
@@ -13023,9 +13034,13 @@ class ProfileStore:
         cycle["label_source"] = "manual" if profile_name else None
 
         # Update profile metadata if this is the first cycle
+        set_length: float | None = None
         if profile_name:
             profile = self._data["profiles"][profile_name]
             if not profile.get("sample_cycle_id"):
+                # A length set by hand is what the promotion below compares the
+                # run with, not the run's own duration seeded here (PR #558 review).
+                set_length = match_rules.profile_duration(profile.get("avg_duration"))
                 profile["sample_cycle_id"] = cycle_id
                 profile["avg_duration"] = cycle["duration"]
             self.heal_profile_sample(profile_name)
@@ -13046,6 +13061,7 @@ class ProfileStore:
             cycle,
             may_promote=bool(profile_name),
             keep=bool(profile_name) and profile_name == old_profile,
+            set_length_s=set_length,
         )
 
         # Rebuild envelopes for affected profiles

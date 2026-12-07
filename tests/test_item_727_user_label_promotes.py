@@ -545,3 +545,13 @@ async def test_the_services_promote_and_revert(
     )
     cyc = _get(store, cid)
     assert cyc["profile_name"] == "Pre-rinse" and cyc["status"] == "completed"
+
+
+async def test_a_set_length_is_kept_for_the_first_run(store: ProfileStore) -> None:
+    """PR #558 review: a program with a length you set and no sample took the
+    first run's duration before the check, so a 400 s run of a 3600 s program
+    was compared with itself and counted as finished."""
+    store._data["profiles"]["Rinse"] = {"avg_duration": 3600.0}  # noqa: SLF001
+    cid = _add(store, _rinse())
+    await store.assign_profile_to_cycle(cid, "Rinse")
+    assert _get(store, cid)["status"] == "interrupted"
