@@ -25,6 +25,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.ha_washdata.const import (
+    CONF_NOTIFY_ACTIONS,
     CONF_NOTIFY_FINISH_SERVICES,
     CONF_NOTIFY_PEOPLE,
     CONF_NOTIFY_QUIET_END_HOUR,
@@ -258,3 +259,30 @@ async def test_turning_the_reminder_off_drops_a_held_one(
     hass.states.async_set(ANNA, "home", {})
     await hass.async_block_till_done()
     assert not _nags(calls)
+
+
+async def test_an_actions_only_delivery_restarts_the_clock(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """Round 7: delivered by notification actions alone (no notify service), a
+    held reminder returned before the clock was restarted, so the load could be
+    let go right after it arrived."""
+    ran = async_mock_service(hass, "test", "unload_action")
+    _, manager, _ = await _away_and_held(
+        hass, setup_washdata_entry, freezer,
+        **{
+            CONF_NOTIFY_FINISH_SERVICES: [],
+            CONF_NOTIFY_ACTIONS: [
+                {"action": "test.unload_action", "data": {"message": "{{ message }}"}}
+            ],
+        },
+    )
+    await _jump(hass, freezer, timedelta(hours=5))
+    assert manager.check_state() == STATE_CLEAN
+
+    hass.states.async_set(ANNA, "home", {})
+    await hass.async_block_till_done()
+    assert [c for c in ran if str(c.data.get("message", "")).startswith("NAG")]
+    assert (dt_util.utcnow() - manager._last_unload_nag_time).total_seconds() < 5
+    await _jump(hass, freezer, timedelta(minutes=2))
+    assert manager.check_state() == STATE_CLEAN

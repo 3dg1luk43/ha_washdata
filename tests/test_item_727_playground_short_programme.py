@@ -109,3 +109,16 @@ def test_every_short_piece_of_a_split_replay_is_promoted() -> None:
     finished = [e for e in d["events"] if e["type"] == "finished"]
     assert len(finished) == 2
     assert all("status=completed" in e["detail"].split() for e in finished)
+
+
+def test_a_replay_never_writes_the_profile_groups() -> None:
+    """PR #558 review: the replay runs in the executor; its group read must not
+    rewrite a list holding a deleted profile (it could replace a panel edit)."""
+    replayed = _cycle("replayed", 400.0)
+    store = _store(replayed, [480.0, 560.0])
+    store._data["profile_groups"] = {"G": {"members": ["Rinse", "Gone"]}}
+    members = store._data["profile_groups"]["G"]["members"]
+    d = _replay(replayed, store)
+    assert "error" not in d
+    assert store._data["profile_groups"]["G"]["members"] is members
+    assert members == ["Rinse", "Gone"]

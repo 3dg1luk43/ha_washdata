@@ -4664,6 +4664,23 @@ class ProfileStore:
                     g["members"] = kept
         return cast(dict[str, JSONDict], raw)
 
+    def profile_groups_snapshot(self) -> dict[str, JSONDict]:
+        """A copy of the profile groups without deleted members. Never writes.
+
+        For readers off the loop (the Playground, a replay's snapshots): the
+        lazy pruning in ``get_profile_groups`` writes the stored list, which could
+        replace a panel edit made meanwhile (PR #558 review).
+        """
+        raw = self._data.get("profile_groups")
+        if not isinstance(raw, dict):
+            return {}
+        profiles = self.get_profiles()
+        out = copy.deepcopy(raw)
+        for g in out.values():
+            if isinstance(g, dict) and isinstance(g.get("members"), list):
+                g["members"] = [m for m in g["members"] if m in profiles]
+        return cast(dict[str, JSONDict], out)
+
     def _members_in_other_groups(self, members: list[str], exclude: str | None) -> dict[str, str]:
         """Map any member already assigned to a DIFFERENT group -> that group name."""
         owner: dict[str, str] = {}
@@ -4808,7 +4825,7 @@ class ProfileStore:
         they cannot be read: ``_grouped_snapshots`` then reads them itself.
         Never raises."""
         try:
-            return copy.deepcopy(self.get_profile_groups())
+            return self.profile_groups_snapshot()
         except Exception:  # pylint: disable=broad-exception-caught
             return None
 
@@ -4833,7 +4850,7 @@ class ProfileStore:
         when called); the store's current ones when omitted.
         """
         if groups is None:
-            groups = self.get_profile_groups()
+            groups = self.profile_groups_snapshot()
         if not groups:
             return snapshots, {}, {}
         by_name = {s["name"]: s for s in snapshots}

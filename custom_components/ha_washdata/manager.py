@@ -9058,6 +9058,8 @@ class WashDataManager:
         )
         if actions_sent and not services:
             self._log_notification(event_type, message, targets="actions")
+            if not allow_deferral:
+                self._note_held_clean_delivery(event_type, message)
             return True
 
         service_sent = self._send_notification_service(
@@ -9070,18 +9072,8 @@ class WashDataManager:
         )
         if service_sent and (extra_vars or {}).get("tag") == self._lifecycle_tag:
             self._note_lifecycle_card(event_type)
-        if (
-            (actions_sent or service_sent)
-            and event_type == NOTIFY_EVENT_CLEAN
-            and not allow_deferral
-            and message != _CLEAR_NOTIFICATION_MARKER
-            and self._is_clean_state
-        ):
-            # A held reminder delivered now (a flush, or an arrival): the repeats
-            # and the hold count from here, not from when it was held.
-            self._last_unload_nag_time = utc_now()
-            self._ensure_unload_action_listener()
-            self._persist_clean_state()
+        if (actions_sent or service_sent) and not allow_deferral:
+            self._note_held_clean_delivery(event_type, message)
 
         if actions_sent or service_sent:
             targets: list[str] = []
@@ -10412,6 +10404,20 @@ class WashDataManager:
         if self._remove_unload_action_listener is not None:
             self._remove_unload_action_listener()
             self._remove_unload_action_listener = None
+
+    def _note_held_clean_delivery(self, event_type: str | None, message: str) -> None:
+        """A held unload reminder delivered now (a flush, or an arrival).
+
+        The repeats and the hold count from here, not from when it was held.
+        """
+        if (
+            event_type == NOTIFY_EVENT_CLEAN
+            and message != _CLEAR_NOTIFICATION_MARKER
+            and self._is_clean_state
+        ):
+            self._last_unload_nag_time = utc_now()
+            self._ensure_unload_action_listener()
+            self._persist_clean_state()
 
     def _drop_held_clean_reminders(self) -> None:
         """Drop unload reminders held for quiet hours or presence, from both queues."""

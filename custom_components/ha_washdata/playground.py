@@ -1245,7 +1245,7 @@ class _DetailSim:
         det.set_verified_pause(verified)
         if self._groups is None:  # read once: a replay does not change them
             try:
-                self._groups = dict(self.store.get_profile_groups() or {})
+                self._groups = dict(self.store.profile_groups_snapshot() or {})
             except Exception:  # pylint: disable=broad-exception-caught
                 self._groups = {}
         det.set_match_committed(
