@@ -698,6 +698,7 @@ class WashDataManager:
         self._notify_actions: list[dict[str, Any]] = []
         self._warned_notify_templates: set[str] = set()
         self._notify_script: Any = None  # cached Script; invalidated on options reload
+        self._notify_sequence: list[dict[str, Any]] | None = None  # validated notify_actions
         self._notify_people: list[str] = []
         self._notify_cycle_timers: list[dict[str, Any]] = []
         self._fired_cycle_timers: set[int] = set()
@@ -2959,6 +2960,7 @@ class WashDataManager:
     async def async_setup(self) -> None:
         """Set up the manager."""
         await self.profile_store.async_load()
+        await self._async_validate_notify_actions()
         try:
             _trans = await translation.async_get_translations(
                 self.hass, self.hass.config.language, "options", {DOMAIN}
@@ -3369,7 +3371,7 @@ class WashDataManager:
         self._notify_actions = list(
             cast(list[dict[str, Any]], config_entry.options.get(CONF_NOTIFY_ACTIONS, []) or [])
         )
-        self._notify_script = None
+        await self._async_validate_notify_actions()
         self._notify_people = list(
             config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or []
         )
@@ -9114,6 +9116,41 @@ class WashDataManager:
 
         return sent
 
+    async def _async_validate_notify_actions(self) -> None:
+        """Validate the configured notification actions when they are loaded."""
+        self._notify_script = None
+        self._notify_sequence = None
+        if not self._notify_actions:
+            return
+        try:
+            # Validate through cv.SCRIPT_SCHEMA before handing the sequence to
+            # Script, because that is what turns a templated `data` value into
+            # a Template: `cv.template_complex` converts the strings that look
+            # like templates, and at run time `render_complex` renders only
+            # Template instances and passes plain strings through untouched.
+            # Built straight from the stored options - as this did - every
+            # `{{ device }}` in a user's action was delivered to their phone
+            # as the literal text `{{ device }}`, which makes the documented
+            # notification variables useless. Found by the test box's
+            # check_notify_actions.sh; register item 323.
+            # async_validate_actions_config then runs each step's own
+            # validation, which device actions need before they run.
+            self._notify_sequence = await script_helper.async_validate_actions_config(
+                self.hass, cv.SCRIPT_SCHEMA(self._notify_actions)
+            )
+        except (vol.Invalid, ValueError, TypeError, HomeAssistantError, OverflowError) as err:
+            self._logger.error(
+                "Invalid notification action configuration for %s: %s",
+                self.config_entry.title,
+                err,
+            )
+        except Exception as err:
+            self._logger.exception(
+                "Unexpected error while validating notification actions for %s: %s",
+                self.config_entry.title,
+                err,
+            )
+
     def _run_notification_actions(self, variables: dict[str, Any]) -> bool:
         """Run configured notification actions."""
         actions: list[dict[str, Any]] = self._notify_actions
@@ -9121,17 +9158,9 @@ class WashDataManager:
             return False
 
         if self._notify_script is None:
+            if self._notify_sequence is None:
+                return False
             try:
-                # Validate through cv.SCRIPT_SCHEMA before handing the sequence to
-                # Script, because that is what turns a templated `data` value into
-                # a Template: `cv.template_complex` converts the strings that look
-                # like templates, and at run time `render_complex` renders only
-                # Template instances and passes plain strings through untouched.
-                # Built straight from the stored options - as this did - every
-                # `{{ device }}` in a user's action was delivered to their phone
-                # as the literal text `{{ device }}`, which makes the documented
-                # notification variables useless. Found by the test box's
-                # check_notify_actions.sh; register item 323.
                 # Queued, not the default `single` (#517): notifications go out in
                 # bursts (the finished alert and the clear that ends the Live
                 # Activity; the start alert and the first live card), and `single`
@@ -9140,7 +9169,7 @@ class WashDataManager:
                 # service hangs.
                 self._notify_script = script_helper.Script(
                     self.hass,
-                    cv.SCRIPT_SCHEMA(actions),
+                    self._notify_sequence,
                     name=f"{self.config_entry.title} notification",
                     domain=DOMAIN,
                     logger=_LOGGER,

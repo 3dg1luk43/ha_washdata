@@ -55,6 +55,7 @@ def manager(hass: HomeAssistant) -> WashDataManager:
 async def test_a_burst_of_two_notifications_delivers_both_in_order(
     hass: HomeAssistant, manager: WashDataManager
 ) -> None:
+    await manager._async_validate_notify_actions()  # noqa: SLF001
     release = asyncio.Event()
     delivered: list[str] = []
 
@@ -79,6 +80,7 @@ async def test_a_burst_of_two_notifications_delivers_both_in_order(
 async def test_the_script_is_queued_with_a_bound(
     hass: HomeAssistant, manager: WashDataManager
 ) -> None:
+    await manager._async_validate_notify_actions()  # noqa: SLF001
     hass.services.async_register("test", "slow_notify", lambda call: None)
     manager._run_notification_actions({"message": "x"})  # noqa: SLF001
     await hass.async_block_till_done()

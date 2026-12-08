@@ -76,8 +76,9 @@ def manager(hass: HomeAssistant, mock_entry: Any) -> WashDataManager:
         return mgr
 
 
-def _script_sequence(manager: WashDataManager) -> list[dict[str, Any]]:
+async def _script_sequence(manager: WashDataManager) -> list[dict[str, Any]]:
     """Run the action path and return the sequence the Script was built from."""
+    await manager._async_validate_notify_actions()
     with patch(
         "custom_components.ha_washdata.manager.script_helper.Script"
     ) as script_cls:
@@ -88,8 +89,8 @@ def _script_sequence(manager: WashDataManager) -> list[dict[str, Any]]:
         return script_cls.call_args[0][1]
 
 
-def test_a_templated_action_field_becomes_a_template(manager: WashDataManager) -> None:
-    sequence = _script_sequence(manager)
+async def test_a_templated_action_field_becomes_a_template(manager: WashDataManager) -> None:
+    sequence = await _script_sequence(manager)
     message = sequence[0]["data"]["message"]
     assert isinstance(message, template_helper.Template), (
         f"the action's message is still a plain {type(message).__name__}, so Home "
@@ -98,33 +99,41 @@ def test_a_templated_action_field_becomes_a_template(manager: WashDataManager) -
     )
 
 
-def test_a_plain_field_is_left_alone(manager: WashDataManager) -> None:
+async def test_a_plain_field_is_left_alone(manager: WashDataManager) -> None:
     """Only the strings that look like templates are converted, so an ordinary
     title must not turn into a Template (it would render identically, but the
     conversion is the thing under test and should stay narrow)."""
-    sequence = _script_sequence(manager)
+    sequence = await _script_sequence(manager)
     assert sequence[0]["data"]["title"] == "plain title"
 
 
-def test_the_template_renders_the_notification_variables(
+async def test_the_template_renders_the_notification_variables(
     manager: WashDataManager,
 ) -> None:
     """The point of the conversion: with the variables bound, it produces text."""
-    sequence = _script_sequence(manager)
+    sequence = await _script_sequence(manager)
     rendered = sequence[0]["data"]["message"].async_render(
         {"device": "Test Washer", "message": "hello"}
     )
     assert rendered == "Test Washer says hello"
 
 
+@pytest.mark.parametrize(
+    "actions",
+    [
+        [{"action": "notify.x", "data": {"message": "{{ oops"}}],
+        [{"device_id": "gone", "domain": "light", "entity_id": "light.x", "type": "turn_on"}],
+    ],
+    ids=["template_syntax", "unknown_device"],
+)
 async def test_an_invalid_action_is_reported_not_raised(
-    hass: HomeAssistant, mock_entry: Any
+    hass: HomeAssistant, mock_entry: Any, actions: list[dict[str, Any]]
 ) -> None:
     """Validation can now fail where it previously could not, so the caller must
     survive a stored action that no longer validates."""
     mock_entry.options = {
         "power_sensor": "sensor.test_power",
-        "notify_actions": [{"action": "notify.x", "data": {"message": "{{ oops"}}],
+        "notify_actions": actions,
     }
     hass.config_entries.async_get_entry = MagicMock(return_value=mock_entry)
     with patch("custom_components.ha_washdata.manager.ProfileStore"), patch(
@@ -133,4 +142,5 @@ async def test_an_invalid_action_is_reported_not_raised(
         mgr = WashDataManager(hass, mock_entry)
         mgr.profile_store.get_suggestions = MagicMock(return_value={})
 
+    await mgr._async_validate_notify_actions()
     assert mgr._run_notification_actions({"device": "Test Washer"}) is False
