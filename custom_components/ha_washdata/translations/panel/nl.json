@@ -720,6 +720,7 @@
     "rate_quality": "Kwaliteit beoordelen",
     "pg_autolabel": "Auto-label",
     "pg_label_review": "Vraagt om beoordeling",
+    "pg_label_none": "Niet gelabeld",
     "pg_ev_match_reverted": "Match teruggedraaid",
     "pg_ev_verified_pause": "Bevestigde pauze",
     "n_samples": "{n} metingen",
@@ -844,7 +845,7 @@
     "wipe_all_msg": "⚠️ Hiermee worden ALLE cycli en profielen permanent verwijderd. Dit kan niet ongedaan worden gemaakt.",
     "wipe_all_ok": "Alles wissen",
     "force_stop_title": "Cyclus voltooien",
-    "force_stop_msg": "Is het apparaat klaar? WashData beëindigt de cyclus bij de laatste activiteit, slaat hem op als voltooid en verstuurt de eindmelding. Hebt u het programma voortijdig gestopt, gebruik dan Annuleren.",
+    "force_stop_msg": "Is het apparaat klaar? WashData slaat de cyclus op als voltooid en verstuurt de eindmelding. Hebt u het programma voortijdig gestopt, gebruik dan Annuleren.",
     "store_import": "Referentiecyclus importeren",
     "store_share": "Delen in communitystore",
     "store_share_device": "Dit apparaat delen",
@@ -1133,6 +1134,7 @@
     "coverage_gap_cluster": "{count} recente ongelabelde cycli van ongeveer {min} min lijken één programma te zijn dat je nog niet hebt aangemaakt.",
     "pg_label_yes": "Zou aan het einde van de cyclus als \"{name}\" worden gelabeld",
     "pg_label_no": "Zou om beoordeling vragen: {reason}",
+    "pg_label_skip": "Zou niet labelen en niet om beoordeling vragen: {reason}",
     "live_match_debug_tip": "Vertrouwen: hoe goed de huidige vermogenscurve overeenkomt met het beste kandidaatprofiel (0-100%). Dubbelzinnig: de twee beste kandidaten scoren binnen 5% van elkaar - het label is onzeker tot de cyclus klaar is.",
     "feedback_detected": "Gedetecteerd door WashData: {name}",
     "pg_outcome_stale": "De instellingen zijn gewijzigd sinds deze simulatie is uitgevoerd. Ze toont nog het oude resultaat.",
@@ -1328,7 +1330,7 @@
       "label": "Automatisch onderhoud (nachtelijke opruiming)"
     },
     "completion_min_seconds": {
-      "doc": "Cycli korter dan dit (testruns, de deur openen om een sok toe te voegen) worden opgeslagen als Onderbroken en krijgen geen eindmelding. Een kort programma dat WashData heeft geleerd, telt toch als voltooid wanneer het minstens 55% van zijn gebruikelijke duur heeft gedraaid.",
+      "doc": "Cycli korter dan dit (testruns, de deur openen om een sok toe te voegen) worden opgeslagen als Onderbroken en krijgen geen eindmelding. Een kort programma dat WashData heeft geleerd, telt toch als voltooid wanneer het minstens 55% van zijn gebruikelijke duur en minstens 2,5 min (5 s bij een pomp) heeft gedraaid.",
       "label": "Min. cyclusduur"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Meldingstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuten na het einde van een cyclus voor de herinnering.",
+      "doc": "Minuten na het einde van een cyclus voor de herinnering, en tussen herhalingen.",
       "label": "Herinneringsvertraging"
     },
     "notify_unload_repeat": {
-      "doc": "Stuur de herinnering elke \"Herinneringsvertraging\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app).",
+      "doc": "Stuur de herinnering elke \"Herinneringsvertraging\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app). Is de eigenaar van de telefoon niet thuis, dan verschijnt in plaats daarvan \"Herinner me thuis\": diens telefoons blijven stil en krijgen één herinnering bij thuiskomst.",
       "label": "Herhalen tot uitgeladen"
     },
     "off_delay": {

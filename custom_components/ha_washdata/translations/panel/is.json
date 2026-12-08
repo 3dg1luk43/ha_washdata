@@ -720,6 +720,7 @@
     "rate_quality": "Gefa gæðum einkunn",
     "pg_autolabel": "Sjálfvirk merking",
     "pg_label_review": "Biður um endurskoðun",
+    "pg_label_none": "Ekki merkt",
     "pg_ev_match_reverted": "Samsvörun afturkölluð",
     "pg_ev_verified_pause": "Staðfest hlé",
     "n_samples": "{n} sýni",
@@ -844,7 +845,7 @@
     "wipe_all_msg": "⚠️ Þetta eyðir varanlega ÖLLUM lotum og prófílum. Þetta er ekki hægt að afturkalla.",
     "wipe_all_ok": "Þurrka út allt",
     "force_stop_title": "Ljúka lotu",
-    "force_stop_msg": "Er tækið búið? WashData lýkur lotunni við síðustu virkni hennar, vistar hana með stöðuna Lokið og sendir lokatilkynninguna. Ef þú stöðvaðir kerfið of snemma skaltu frekar nota Hætta við.",
+    "force_stop_msg": "Er tækið búið? WashData vistar lotuna með stöðuna Lokið og sendir lokatilkynninguna. Ef þú stöðvaðir kerfið of snemma skaltu frekar nota Hætta við.",
     "store_import": "Flytja inn viðmiðunarlotu",
     "store_share": "Deila í samfélagsverslun",
     "store_share_device": "Deila þessu tæki",
@@ -1133,6 +1134,7 @@
     "coverage_gap_cluster": "Nýlegar ómerktar lotur ({count}), um {min} mín. hver, líta út eins og eitt kerfi sem þú hefur ekki enn búið til.",
     "pg_label_yes": "Yrði merkt \"{name}\" við lok lotu",
     "pg_label_no": "Myndi biðja um endurskoðun: {reason}",
+    "pg_label_skip": "Yrði hvorki merkt né beðið um endurskoðun: {reason}",
     "live_match_debug_tip": "Öryggi: hversu vel núverandi aflferill passar við efsta kandídatsprófílinn (0-100%). Óljóst: tveir bestu kandídatarnir eru innan við 5% hvor frá öðrum - merkið er óvíst þar til lotunni lýkur.",
     "feedback_detected": "WashData greindi: {name}",
     "pg_outcome_stale": "Stillingum hefur verið breytt síðan þessi hermun keyrði. Hún sýnir enn gömlu niðurstöðuna.",
@@ -1328,7 +1330,7 @@
       "label": "Sjálfvirkt viðhald (næturþrif)"
     },
     "completion_min_seconds": {
-      "doc": "Lotur sem eru styttri en þetta (prufukeyrslur, hurð opnuð til að bæta við sokki) eru vistaðar sem Truflað og fá enga lokatilkynningu. Stutt kerfi sem WashData hefur lært fær samt stöðuna Lokið ef það stóð yfir í að minnsta kosti 55% af venjulegri lengd sinni.",
+      "doc": "Lotur sem eru styttri en þetta (prufukeyrslur, hurð opnuð til að bæta við sokki) eru vistaðar sem Truflað og fá enga lokatilkynningu. Stutt kerfi sem WashData hefur lært fær samt stöðuna Lokið ef það stóð yfir í að minnsta kosti 55% af venjulegri lengd sinni og að minnsta kosti 2,5 mín. (5 sek. fyrir dælu).",
       "label": "Lágm. lotulengd"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Tilkynninga­fyrirsögn"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Mínútur eftir að lotu lýkur þar til áminningin berst.",
+      "doc": "Mínútur eftir að lotu lýkur þar til áminningin berst, og milli endurtekninga.",
       "label": "Seinkun áminningar"
     },
     "notify_unload_repeat": {
-      "doc": "Sendu áminninguna aftur á \"Seinkun áminningar\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit).",
+      "doc": "Sendu áminninguna aftur á \"Seinkun áminningar\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit). Ef eigandi símans er ekki heima birtist \"Minna mig á heima\" í staðinn: símar eigandans þagna og fá eina áminningu við heimkomu.",
       "label": "Endurtaka þar til losað"
     },
     "off_delay": {

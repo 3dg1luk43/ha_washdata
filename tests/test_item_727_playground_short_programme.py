@@ -92,3 +92,20 @@ def test_the_median_leaves_out_one_cycle_on_request() -> None:
     assert match_rules.programme_length_s(
         store, "Rinse", store.get_profiles(), exclude_id="replayed"
     ) == 520.0
+
+
+def test_every_short_piece_of_a_split_replay_is_promoted() -> None:
+    """PR #558 review: live judges every stored end, but the replay promoted only
+    the longest piece, so a second short run in the same trace read interrupted."""
+    pts = [[float(t), 1500.0] for t in range(0, 401, 10)]
+    pts += [[float(t), 0.0] for t in range(410, 1600, 10)]
+    pts += [[float(t), 1500.0] for t in range(1600, 1991, 10)]
+    pts += [[2000.0, 0.0]]
+    replayed = {
+        "id": "replayed", "start_time": START, "duration": 2000.0,
+        "status": "interrupted", "profile_name": "Rinse", "power_data": pts,
+    }
+    d = _replay(replayed, _store(replayed, [480.0, 560.0]))
+    finished = [e for e in d["events"] if e["type"] == "finished"]
+    assert len(finished) == 2
+    assert all("status=completed" in e["detail"].split() for e in finished)

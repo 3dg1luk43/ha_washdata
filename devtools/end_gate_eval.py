@@ -586,8 +586,12 @@ def _parse_cadence(spec: str) -> tuple[float, float]:
     step, _sep, jitter = str(spec).partition(":")
     out = (float(step), float(jitter or 0.0))
     # NaN compares false both ways, so it would pass the order checks below.
-    if not all(math.isfinite(v) for v in out) or out[0] <= 0 or out[1] < 0 or out[1] >= out[0]:
-        raise ValueError(f"--cadence needs S > J >= 0, got {spec!r}")
+    # Rows are rounded to 0.1 s: a step that can fall under it makes duplicate
+    # offsets, and one under float resolution never advances the clock.
+    if (
+        not all(math.isfinite(v) for v in out) or out[1] < 0 or out[0] - out[1] < 0.1
+    ):
+        raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}")
     return out
 
 

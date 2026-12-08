@@ -719,6 +719,7 @@
     "rate_quality": "Oceni kvalitet",
     "pg_autolabel": "Automatsko označavanje",
     "pg_label_review": "Traži pregled",
+    "pg_label_none": "Bez oznake",
     "pg_ev_match_reverted": "Poklapanje poništeno",
     "pg_ev_verified_pause": "Potvrđena pauza",
     "n_samples": "{n} uzoraka",
@@ -851,7 +852,7 @@
     "wipe_all_msg": "⚠️ Ovo trajno briše SVE cikluse i profile. Ovo se ne može poništiti.",
     "wipe_all_ok": "Obriši sve",
     "force_stop_title": "Završi ciklus",
-    "force_stop_msg": "Da li je uređaj završio? WashData završava ciklus na njegovoj poslednjoj aktivnosti, čuva ga kao završen i šalje obaveštenje o završetku. Ako ste program zaustavili pre vremena, umesto toga koristite Otkaži.",
+    "force_stop_msg": "Da li je uređaj završio? WashData čuva ciklus kao završen i šalje obaveštenje o završetku. Ako ste program zaustavili pre vremena, umesto toga koristite Otkaži.",
     "store_import": "Uvezi referentni ciklus",
     "store_share": "Podeli u prodavnicu zajednice",
     "store_share_device": "Podeli podešavanja uređaja",
@@ -1145,6 +1146,7 @@
     "coverage_gap_cluster": "Nedavni neoznačeni ciklusi ({count}) od oko {min} min izgledaju kao jedan program koji još niste napravili.",
     "pg_label_yes": "Na kraju ciklusa bio bi označen kao \"{name}\"",
     "pg_label_no": "Bio bi poslat na pregled: {reason}",
+    "pg_label_skip": "Ne bi bio označen ni poslat na pregled: {reason}",
     "live_match_debug_tip": "Pouzdanost: koliko tačno trenutna kriva snage odgovara najboljem profilu kandidatu (0-100%). Dvosmisleno: rezultati dva najbolja kandidata razlikuju se za manje od 5%, pa je oznaka nesigurna dok se ciklus ne završi.",
     "feedback_detected": "WashData je prepoznao: {name}",
     "import_undo_hint": "Čuva se tačka vraćanja od pre poslednjeg uvoza ({when}): {profiles} profil(a) i {cycles} ciklus(a).",
@@ -1328,7 +1330,7 @@
       "label": "Automatsko održavanje (noćno čišćenje)"
     },
     "completion_min_seconds": {
-      "doc": "Ciklusi kraći od ovoga (probni radovi, otvaranje vrata radi dodavanja čarape) čuvaju se kao prekinuti i ne dobijaju obaveštenje o završetku. Kratak program koji je WashData naučio ipak se računa kao završen ako je trajao najmanje 55% svog uobičajenog vremena.",
+      "doc": "Ciklusi kraći od ovoga (probni radovi, otvaranje vrata radi dodavanja čarape) čuvaju se kao prekinuti i ne dobijaju obaveštenje o završetku. Kratak program koji je WashData naučio ipak se računa kao završen ako je trajao najmanje 55% svog uobičajenog vremena i najmanje 2,5 min (kod pumpe 5 s).",
       "label": "Min. trajanje ciklusa"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Naslov obaveštenja"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuti od završetka ciklusa do podsetnika.",
+      "doc": "Minuti od završetka ciklusa do podsetnika i između ponavljanja.",
       "label": "Kašnjenje podsetnika"
     },
     "notify_unload_repeat": {
-      "doc": "Ponovo šaljite podsetnik svakih \"Kašnjenje podsetnika\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani da podsećaš\" (mobilna aplikacija).",
+      "doc": "Ponovo šaljite podsetnik svakih \"Kašnjenje podsetnika\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani da podsećaš\" (mobilna aplikacija). Ako vlasnik telefona nije kod kuće, umesto toga se prikazuje \"Podseti me kod kuće\": njegovi telefoni utihnu i dobiju jedan podsetnik kada stigne kući.",
       "label": "Ponavljaj do istovara"
     },
     "off_delay": {

@@ -724,6 +724,7 @@
     "rate_quality": "Oceni kakovost",
     "pg_autolabel": "Samodejno označevanje",
     "pg_label_review": "Zahteva pregled",
+    "pg_label_none": "Brez oznake",
     "pg_ev_match_reverted": "Ujemanje preklicano",
     "pg_ev_verified_pause": "Potrjen premor",
     "n_samples": "{n} vzorcev",
@@ -860,7 +861,7 @@
     "wipe_all_msg": "⚠️ To trajno izbriše VSE cikle in profile. Tega dejanja ni mogoče razveljaviti.",
     "wipe_all_ok": "Izbriši vse",
     "force_stop_title": "Zaključi cikel",
-    "force_stop_msg": "Je naprava končala? WashData zaključi cikel ob njegovi zadnji dejavnosti, ga shrani kot zaključen in pošlje obvestilo o koncu. Če ste program ustavili predčasno, raje uporabite Prekliči.",
+    "force_stop_msg": "Je naprava končala? WashData shrani cikel kot zaključen in pošlje obvestilo o koncu. Če ste program ustavili predčasno, raje uporabite Prekliči.",
     "store_import": "Uvozi referenčni cikel",
     "store_share": "Deli v skupnostno trgovino",
     "store_share_device": "Deli nastavitve naprave",
@@ -1161,6 +1162,7 @@
     "coverage_gap_cluster": "Nedavni neoznačeni cikli ({count}), dolgi približno {min} min, so videti kot en program, ki ga še niste ustvarili.",
     "pg_label_yes": "Ob koncu cikla bi bil označen kot \"{name}\"",
     "pg_label_no": "Bil bi poslan v pregled: {reason}",
+    "pg_label_skip": "Ne bi bil označen niti poslan v pregled: {reason}",
     "live_match_debug_tip": "Zaupanje: kako natančno se trenutna krivulja moči ujema z najboljšim kandidatnim profilom (0-100 %). Dvoumno: rezultata dveh najboljših kandidatov se razlikujeta za manj kot 5 %, zato je oznaka negotova, dokler se cikel ne konča.",
     "feedback_detected": "WashData je zaznal: {name}",
     "import_undo_hint": "Shranjena je obnovitvena točka izpred zadnjega uvoza ({when}): {profiles} profilov in {cycles} ciklov.",
@@ -1347,7 +1349,7 @@
       "label": "Samodejno vzdrževanje (nočno čiščenje)"
     },
     "completion_min_seconds": {
-      "doc": "Cikli, krajši od tega (poskusni teki, odpiranje vrat za dodajanje nogavice), se shranijo kot prekinjeni in ne dobijo obvestila o koncu. Kratek program, ki se ga je WashData naučil, vseeno šteje kot končan, če je trajal vsaj 55 % svojega običajnega časa.",
+      "doc": "Cikli, krajši od tega (poskusni teki, odpiranje vrat za dodajanje nogavice), se shranijo kot prekinjeni in ne dobijo obvestila o koncu. Kratek program, ki se ga je WashData naučil, vseeno šteje kot končan, če je trajal vsaj 55 % svojega običajnega časa in vsaj 2,5 min (pri črpalki 5 s).",
       "label": "Min. trajanje cikla"
     },
     "curve_preroll_seconds": {
@@ -1513,11 +1515,11 @@
       "label": "Naslov obvestila"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minute od konca cikla do opomnika.",
+      "doc": "Minute od konca cikla do opomnika in med ponovitvami.",
       "label": "Zamuda opomnika"
     },
     "notify_unload_repeat": {
-      "doc": "Ponovno pošljite opomnik vsakih »Zamuda opomnika« minut, dokler raztovarjanje ni potrjeno ali ne tapnete »Nehaj opominjati« (mobilna aplikacija).",
+      "doc": "Ponovno pošljite opomnik vsakih »Zamuda opomnika« minut, dokler raztovarjanje ni potrjeno ali ne tapnete »Nehaj opominjati« (mobilna aplikacija). Če lastnika telefona ni doma, se namesto tega prikaže »Opomni me doma«: njegovi telefoni utihnejo in dobijo en opomnik, ko pride domov.",
       "label": "Ponavljaj do raztovarjanja"
     },
     "off_delay": {

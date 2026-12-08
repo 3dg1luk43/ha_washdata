@@ -61,6 +61,7 @@
       "timer_pause_body_suffix": "Cyklussen er sat på pause. Åbn WashData-panelet for at genoptage.",
       "unload_dismiss_action_title": "Stop påmindelser",
       "unload_done_action_title": "Tømt",
+      "unload_home_action_title": "Påmind mig hjemme",
       "review_action_title": "Det var {program}",
       "notify_live_waiting_message": "{device}: Ingen profil genkendt endnu.",
       "vs_typical_longer": "{pct}% længere end normalt",

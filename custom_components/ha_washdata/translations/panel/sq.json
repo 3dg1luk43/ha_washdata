@@ -706,6 +706,7 @@
         "rate_quality": "Vlerëso cilësinë",
         "pg_autolabel": "Etiketim automatik",
         "pg_label_review": "Kërkon rishikim",
+        "pg_label_none": "Pa etiketë",
         "pg_ev_match_reverted": "Përputhja u anulua",
         "pg_ev_verified_pause": "Pauzë e verifikuar",
         "n_samples": "{n} kampione",
@@ -834,7 +835,7 @@
         "wipe_all_msg": "⚠️ Kjo fshin përgjithmonë TË GJITHA ciklet dhe profilet. Kjo nuk mund të zhbëhet.",
         "wipe_all_ok": "Fshi Gjithçka",
         "force_stop_title": "Përfundo ciklin",
-        "force_stop_msg": "A ka përfunduar pajisja? WashData e mbyll ciklin në aktivitetin e tij të fundit, e ruan si të përfunduar dhe dërgon njoftimin e përfundimit. Nëse e ndalët programin para kohe, përdorni Anulo.",
+        "force_stop_msg": "A ka përfunduar pajisja? WashData e ruan ciklin si të përfunduar dhe dërgon njoftimin e përfundimit. Nëse e ndalët programin para kohe, përdorni Anulo.",
         "store_import": "Importo ciklin referues",
         "store_share": "Ndaj në dyqanin e komunitetit",
         "store_share_device": "Ndaj këtë pajisje",
@@ -1121,6 +1122,7 @@
         "coverage_gap_cluster": "{count} cikle të fundit të paetiketuara, me kohëzgjatje rreth {min} min, duken si një program që ende nuk e keni krijuar.",
         "pg_label_yes": "Do të etiketohej \"{name}\" në fund të ciklit",
         "pg_label_no": "Do të kërkonte rishikim: {reason}",
+        "pg_label_skip": "Nuk do të etiketohej dhe nuk do të kërkonte rishikim: {reason}",
         "live_match_debug_tip": "Besueshmëria: sa ngushtë përputhet kurba aktuale e fuqisë me profilin kandidat më të mirë (0-100%). E paqartë: pikët e dy kandidatëve më të mirë janë brenda 5% të njëri-tjetrit - etiketa mbetet e pasigurt derisa të përfundojë cikli.",
         "feedback_detected": "WashData zbuloi: {name}",
         "import_undo_hint": "Ruhet një pikë rikthimi nga para importimit të fundit ({when}): {profiles} profil(e) dhe {cycles} cikël(cikle).",
@@ -1297,7 +1299,7 @@
             "label": "Mirëmbajtje automatike (pastrimi nate)"
         },
         "completion_min_seconds": {
-            "doc": "Ciklet më të shkurtra se kjo (nisje provë, hapja e derës për të shtuar një çorape) ruhen si I ndërprerë dhe nuk dërgojnë njoftim përfundimi. Megjithatë, një program i shkurtër që WashData e ka mësuar llogaritet si i përfunduar nëse ka arritur të paktën 55% të kohëzgjatjes së tij të zakonshme.",
+            "doc": "Ciklet më të shkurtra se kjo (nisje provë, hapja e derës për të shtuar një çorape) ruhen si I ndërprerë dhe nuk dërgojnë njoftim përfundimi. Megjithatë, një program i shkurtër që WashData e ka mësuar llogaritet si i përfunduar nëse ka arritur të paktën 55% të kohëzgjatjes së tij të zakonshme dhe ka zgjatur të paktën 2,5 min (5 s te një pompë).",
             "label": "Kohëzgjatja min. e ciklit"
         },
         "curve_preroll_seconds": {
@@ -1463,11 +1465,11 @@
             "label": "Titulli i njoftimit"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Minuta pas përfundimit të ciklit përpara kujtesës.",
+            "doc": "Minuta pas përfundimit të ciklit përpara kujtesës, dhe ndërmjet përsëritjeve.",
             "label": "Vonesa e kujtesës"
         },
         "notify_unload_repeat": {
-            "doc": "Ridërgon kujtesën çdo \"Vonesa e kujtesës\" minuta, derisa shkarkimi të konfirmohet ose të prekni \"Ndalo kujtesat\" (aplikacioni celular).",
+            "doc": "Ridërgon kujtesën çdo \"Vonesa e kujtesës\" minuta, derisa shkarkimi të konfirmohet ose të prekni \"Ndalo kujtesat\" (aplikacioni celular). Nëse pronari i telefonit nuk është në shtëpi, në vend të kësaj shfaqet \"Më kujto në shtëpi\": telefonat e tij heshtin dhe marrin një kujtesë kur ai mbërrin në shtëpi.",
             "label": "Përsërit derisa të shkarkohet"
         },
         "off_delay": {

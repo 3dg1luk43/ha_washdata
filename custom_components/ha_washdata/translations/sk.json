@@ -61,6 +61,7 @@
       "timer_pause_body_suffix": "Cyklus je pozastavený. Otvorte panel WashData na obnovenie.",
       "unload_dismiss_action_title": "Prestať pripomínať",
       "unload_done_action_title": "Vyložené",
+      "unload_home_action_title": "Pripomenúť doma",
       "review_action_title": "Bol to {program}",
       "notify_live_waiting_message": "{device}: Zatiaľ nebol rozpoznaný žiadny profil.",
       "vs_typical_longer": "o {pct}% dlhšie než zvyčajne",

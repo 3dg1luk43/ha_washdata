@@ -714,6 +714,7 @@
     "rate_quality": "Arvioi laatu",
     "pg_autolabel": "Automaattimerkintä",
     "pg_label_review": "Pyytää tarkistusta",
+    "pg_label_none": "Ei merkintää",
     "pg_ev_match_reverted": "Osuma peruttu",
     "pg_ev_verified_pause": "Vahvistettu tauko",
     "n_samples": "{n} näytettä",
@@ -842,7 +843,7 @@
     "wipe_all_msg": "⚠️ Tämä poistaa pysyvästi KAIKKI syklit ja profiilit. Tätä ei voi kumota.",
     "wipe_all_ok": "Pyyhi kaikki",
     "force_stop_title": "Merkitse sykli valmiiksi",
-    "force_stop_msg": "Onko laite valmis? WashData päättää syklin sen viimeiseen toimintaan, tallentaa sen valmiina ja lähettää valmistumisilmoituksen. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
+    "force_stop_msg": "Onko laite valmis? WashData tallentaa syklin valmiina ja lähettää valmistumisilmoituksen. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
     "store_import": "Tuo viitesykli",
     "store_share": "Jaa yhteisökauppaan",
     "store_share_device": "Jaa tämä laite",
@@ -1129,6 +1130,7 @@
     "coverage_gap_cluster": "{count} viimeaikaista merkitsemätöntä, noin {min} min pituista sykliä näyttää yhdeltä ohjelmalta, jota et ole vielä luonut.",
     "pg_label_yes": "Merkittäisiin jakson lopussa nimellä \"{name}\"",
     "pg_label_no": "Pyytäisi tarkistusta: {reason}",
+    "pg_label_skip": "Ei merkittäisi eikä kysyttäisi: {reason}",
     "live_match_debug_tip": "Luottamus: kuinka hyvin nykyinen tehokäyrä vastaa parasta ehdokasprofiilia (0-100 %). Epäselvä: kahden parhaan ehdokkaan pisteet ovat 5 %:n sisällä toisistaan - merkintä on epävarma, kunnes sykli päättyy.",
     "feedback_detected": "WashData tunnisti: {name}",
     "import_undo_hint": "Viimeisintä tuontia ({when}) edeltävä palautuspiste säilytetään: {profiles} profiilia ja {cycles} jaksoa.",
@@ -1328,7 +1330,7 @@
       "label": "Automaattinen huolto (yösiivous)"
     },
     "completion_min_seconds": {
-      "doc": "Tätä lyhyemmät syklit (koeajot, oven avaaminen sukan lisäämiseksi) tallennetaan tilaan Keskeytetty, eikä niistä lähetetä valmistumisilmoitusta. WashDatan oppima lyhyt ohjelma lasketaan silti valmistuneeksi, jos se kesti vähintään 55 % tavallisesta kestostaan.",
+      "doc": "Tätä lyhyemmät syklit (koeajot, oven avaaminen sukan lisäämiseksi) tallennetaan tilaan Keskeytetty, eikä niistä lähetetä valmistumisilmoitusta. WashDatan oppima lyhyt ohjelma lasketaan silti valmistuneeksi, jos se kesti vähintään 55 % tavallisesta kestostaan ja vähintään 2,5 min (pumpulla 5 s).",
       "label": "Syklin vähimmäiskesto"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Ilmoituksen otsikko"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuutteja syklin päättymisestä muistutukseen.",
+      "doc": "Minuutteja syklin päättymisestä muistutukseen ja toistojen välillä.",
       "label": "Muistutuksen viive"
     },
     "notify_unload_repeat": {
-      "doc": "Lähetä muistutus uudelleen ”Muistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus).",
+      "doc": "Lähetä muistutus uudelleen ”Muistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus). Jos puhelimen omistaja ei ole kotona, näytetään sen sijaan ”Muistuta kotona”: hänen puhelimensa hiljenevät ja saavat yhden muistutuksen, kun hän saapuu kotiin.",
       "label": "Toista kunnes purettu"
     },
     "off_delay": {

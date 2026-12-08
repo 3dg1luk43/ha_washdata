@@ -1059,6 +1059,10 @@ class WashDataCard extends HTMLElement {
     if (vm.missing) {
       if (titleEl) titleEl.textContent = this._t("card.entity_not_found", null, "Entity not found");
       if (stateEl) stateEl.textContent = vm.missingEntity || "";
+      // A kept shell must not keep another device's tasks (PR #558 review).
+      const maint = this.shadowRoot.getElementById("maint");
+      if (maint) { maint.hidden = true; maint.innerHTML = ""; }
+      this._maintSig = null;
       return;
     }
     titleEl.textContent = this._titleText();
@@ -1182,16 +1186,22 @@ class WashDataCard extends HTMLElement {
   _finishTime(tr, stateObj) {
     if (!tr) return null;
     if (stateObj && String(stateObj.state).toLowerCase() === "user_paused") return null;
+    // A shown stall leaves the time out, so the countdown stands still (PR #558).
+    if (stateObj && stateObj.attributes && stateObj.attributes.cycle_anomaly === "stalled") return null;
     const v = parseFloat(tr.state);
     if (!isFinite(v) || v < 0 || !/^\s*[\d.]+\s*$/.test(String(tr.state))) return null;
     const unit = (tr.attributes && tr.attributes.unit_of_measurement) || "min";
     const per = { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[unit];
     if (!per) return null;
     const changed = Date.parse(tr.last_changed || "");
-    const resumed = Date.parse((stateObj && stateObj.last_changed) || "");
+    // Only a return to running ends a stand-still (a pause or a stall); any other
+    // state change moved "Done at" later (PR #558 review).
+    const running = stateObj && String(stateObj.state).toLowerCase() === "running";
+    const resumed = running ? Date.parse(stateObj.last_changed || "") : NaN;
     const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();
-    return new Date(from + (unit === "min" ? v + 0.5 : v) * per);
+    const t = from + (unit === "min" ? v + 0.5 : v) * per;
+    return t > Date.now() ? new Date(t) : null;  // an overrun shows no past time
   }
 
   // A clock time in Home Assistant's own 12 / 24 h and time-zone settings.

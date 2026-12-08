@@ -61,6 +61,7 @@
       "timer_pause_body_suffix": "O ciclo está em pausa. Abra o painel WashData para retomar.",
       "unload_dismiss_action_title": "Parar de lembrar",
       "unload_done_action_title": "Descarregado",
+      "unload_home_action_title": "Lembrar-me em casa",
       "review_action_title": "Era {program}",
       "notify_live_waiting_message": "{device}: ainda nenhum perfil reconhecido.",
       "vs_typical_longer": "{pct}% mais longo do que o habitual",

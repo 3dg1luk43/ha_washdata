@@ -721,6 +721,7 @@
     "rate_quality": "Rate quality",
     "pg_autolabel": "Auto-label",
     "pg_label_review": "Asks for review",
+    "pg_label_none": "Not labelled",
     "pg_ev_match_reverted": "Match reverted",
     "pg_ev_verified_pause": "Verified pause",
     "n_samples": "{n} samples",
@@ -843,7 +844,7 @@
     "edit_group": "Edit profile group",
     "edit_phase": "Edit Phase",
     "export_select": "Export - choose data",
-    "force_stop_msg": "Has the appliance finished? WashData ends the cycle at its last activity, saves it as finished and sends the finish notification. If you stopped the program early, use Cancel instead.",
+    "force_stop_msg": "Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. If you stopped the program early, use Cancel instead.",
     "force_stop_title": "Finish Cycle",
     "history_import": "Import power history",
     "import_wizard": "Import - choose data",
@@ -1147,6 +1148,7 @@
     "coverage_gap_cluster": "{count} recent unlabelled cycles of about {min} min look like one program you have not created yet.",
     "pg_label_yes": "Would be labelled \"{name}\" at cycle end",
     "pg_label_no": "Would ask for review: {reason}",
+    "pg_label_skip": "Not labelled and not asked: {reason}",
     "live_match_debug_tip": "Confidence: how closely the current power curve matches the top candidate profile (0-100%). Ambiguous: the two best candidates score within 5% of each other - the label is uncertain until the cycle finishes.",
     "feedback_detected": "WashData detected: {name}",
     "pg_outcome_stale": "Settings changed since this simulation ran. It still shows the old result.",
@@ -1335,7 +1337,7 @@
       "label": "Auto Maintenance (nightly cleanup)"
     },
     "completion_min_seconds": {
-      "doc": "Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length.",
+      "doc": "Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length and at least 2.5 min (5 s on a pump).",
       "label": "Min Cycle Duration"
     },
     "curve_preroll_seconds": {
@@ -1549,7 +1551,7 @@
       "label": "Notification Title"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutes after a cycle ends before the reminder.",
+      "doc": "Minutes after a cycle ends before the reminder, and between repeats.",
       "label": "Reminder Delay"
     },
     "notify_unload_enabled": {
@@ -1561,7 +1563,7 @@
       "label": "Reminder Message"
     },
     "notify_unload_repeat": {
-      "doc": "Resend the reminder every \"Reminder Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app).",
+      "doc": "Resend the reminder every \"Reminder Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app). If the phone's owner is away, it shows \"Remind me at home\" instead: their phones go quiet and get one reminder when they arrive.",
       "label": "Repeat Until Unloaded"
     },
     "off_delay": {

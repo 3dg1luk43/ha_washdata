@@ -66,3 +66,17 @@ test('changing the period keeps unsaved maintenance edits', async ({ page }) => 
   await expect(page.locator('#wd-maint-notes')).toHaveValue('cleaned the filter');
   await expect(page.locator('[data-maint-rem="descale"]')).toHaveValue('40');
 });
+
+test('the period choice holds when the browser refuses storage', async ({ page }) => {
+  // PR #558 review: a refused setItem re-read storage and snapped back to 90 days.
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = () => { throw new Error('denied'); };
+    Storage.prototype.setItem = () => { throw new Error('denied'); };
+  });
+  await page.goto('/');
+  await bootPanel(page, { 'ha_washdata/get_maintenance_log': LOG });
+  await openMaintenance(page);
+  await page.locator('#wd-usage-range').selectOption('30');
+  await expect(page.locator('#wd-usage-range')).toHaveValue('30');
+  await expect(page.locator('.wd-usage-line')).toContainText('About 4.4 cycles a week (19.1 a month)');
+});

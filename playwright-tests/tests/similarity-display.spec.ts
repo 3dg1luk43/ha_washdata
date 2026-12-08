@@ -57,6 +57,25 @@ test('playground analysis: a close call says why it would ask for review', async
   await expect(side).not.toContainText('Strong match');
 });
 
+test('playground analysis: a weak fit says it would not be labelled and not asked', async ({ page }) => {
+  // Live asks for review only when the label gate refuses a close call (margin or
+  // ambiguous); below the Learning Similarity or with no fit it asks nothing.
+  await setHandler(page, 'ha_washdata/run_playground_cycle_detail', {
+    cycle_id: 'cyc-001', label: 'Cotton 40°C', duration_s: 1740,
+    series: [], events: [], alerts: [], config_summary: { device_type: 'washing_machine', off_delay: 180 },
+    outcome: {
+      detected: true, detected_count: 1, termination_reason: 'smart', status: 'completed',
+      final_duration_s: 1740, matched_profile: 'Cotton 40°C', confidence: 0.41,
+      would_label: false, label_profile: null, label_reason: 'below_floor',
+    },
+  });
+  await clickTab(page, 'playground');
+  await page.locator('button[data-action="pg-run"]').click();
+  const side = page.locator('.wd-pg-sim-side');
+  await expect(side).toContainText('Not labelled and not asked: Below the Learning Similarity', { timeout: 8_000 });
+  await expect(side).not.toContainText('Would ask for review');
+});
+
 test('playground analysis: a run that never finished shows no review verdict', async ({ page }) => {
   await setHandler(page, 'ha_washdata/run_playground_cycle_detail', {
     cycle_id: 'cyc-001', label: 'Cotton 40°C', duration_s: 1740,

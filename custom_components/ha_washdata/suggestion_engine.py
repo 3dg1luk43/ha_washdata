@@ -1550,7 +1550,9 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
             or cycle.get("termination_reason") == TerminationReason.USER
         ):
             continue
-        points = _cycle_readings(cycle)
+        # In time order: an imported trace can list rows out of order, and the cut
+        # below is by position (PR #558 review).
+        points = sorted(_cycle_readings(cycle), key=lambda pt: pt[0])
         synthetic = synthetic_offset_keys(cycle) or set()
         last_work = max(
             (
@@ -2854,9 +2856,11 @@ class SuggestionEngine:
             # One reading of matchability for both scans (PR #558 review): a profile
             # turning matchable between them judged the two on different modes.
             can_match = self._can_match()
+            # Strict: a scan that raises fails the check instead of reading as
+            # "no split" on both sides (PR #558 review; 0.6.2 judged strictly).
             new = self._end_gate_splits(
-                evidence, judged, can_match=can_match
-            ) - self._end_gate_splits(evidence, base, can_match=can_match)
+                evidence, judged, strict=True, can_match=can_match
+            ) - self._end_gate_splits(evidence, base, strict=True, can_match=can_match)
             return CorrectionVerdict(not new, "ok" if not new else "splits", len(new))
         except Exception:  # pylint: disable=broad-exception-caught
             _LOGGER.debug("Correction check failed", exc_info=True)

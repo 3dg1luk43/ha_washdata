@@ -127,9 +127,32 @@ def test_switching_rows_read_the_displayed_programme(tmp_path: Path, capsys) -> 
 
 
 def test_profile_expected_reads_avg_duration() -> None:
-    profiles = {"A": {"avg_duration": 3600.0}, "B": {"avg_duration": 0}, "C": None}
-    assert dme._profile_expected(profiles, "A") == 3600.0  # noqa: SLF001
-    assert dme._profile_expected(profiles, "B") is None  # noqa: SLF001
-    assert dme._profile_expected(profiles, "C") is None  # noqa: SLF001
-    assert dme._profile_expected(profiles, "missing") is None  # noqa: SLF001
+    """Without an envelope length, the profile's ``avg_duration``."""
+    class _Fold:
+        def get_profiles(self):
+            return {"A": {"avg_duration": 3600.0}, "B": {"avg_duration": 0}, "C": None}
+
+        def get_envelope(self, name):
+            return None
+
+    fold = _Fold()
+    assert dme._profile_expected(fold, "A") == 3600.0  # noqa: SLF001
+    assert dme._profile_expected(fold, "B") is None  # noqa: SLF001
+    assert dme._profile_expected(fold, "C") is None  # noqa: SLF001
+    assert dme._profile_expected(fold, "missing") is None  # noqa: SLF001
     assert dme._profile_expected(None, "A") is None  # noqa: SLF001
+
+
+def test_a_switch_is_timed_on_the_envelope_length_it_adopts() -> None:
+    """PR #558 review: a switch adopts the snapshot's duration, which prefers the
+    envelope's ``target_duration``; the spent-switch column read ``avg_duration``."""
+    class _Fold:
+        def get_profiles(self):
+            return {"Eco": {"avg_duration": 4100.0}}
+
+        def get_envelope(self, name):
+            return {"target_duration": 4200.0} if name == "Eco" else None
+
+    fold = _Fold()
+    assert dme._profile_expected(fold, "Eco") == 4200.0  # noqa: SLF001
+    assert dme._profile_expected(fold, "Gone") is None  # noqa: SLF001

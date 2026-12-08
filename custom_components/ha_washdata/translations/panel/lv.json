@@ -719,6 +719,7 @@
     "rate_quality": "Novērtēt kvalitāti",
     "pg_autolabel": "Automātiskā marķēšana",
     "pg_label_review": "Lūdz pārskatīšanu",
+    "pg_label_none": "Netiek marķēts",
     "pg_ev_match_reverted": "Atbilstība atsaukta",
     "pg_ev_verified_pause": "Apstiprināta pauze",
     "n_samples": "{n} paraugi",
@@ -851,7 +852,7 @@
     "wipe_all_msg": "⚠️ Tas neatgriezeniski dzēš VISUS ciklus un profilus. Šo nevar atsaukt.",
     "wipe_all_ok": "Dzēst visu",
     "force_stop_title": "Pabeigt ciklu",
-    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData beidz ciklu tā pēdējās darbības brīdī, saglabā to kā pabeigtu un nosūta beigu paziņojumu. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
+    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData saglabā ciklu kā pabeigtu un nosūta beigu paziņojumu. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
     "store_import": "Importēt atsauces ciklu",
     "store_share": "Kopīgot kopienas veikalā",
     "store_share_device": "Kopīgot šo ierīci",
@@ -1145,6 +1146,7 @@
     "coverage_gap_cluster": "Nesenie nemarķētie cikli ({count}), aptuveni {min} min gari, izskatās pēc vienas programmas, kas vēl nav izveidota.",
     "pg_label_yes": "Cikla beigās tiktu marķēts kā \"{name}\"",
     "pg_label_no": "Lūgtu pārskatīšanu: {reason}",
+    "pg_label_skip": "Netiktu marķēts, un pārskatīšana netiktu lūgta: {reason}",
     "live_match_debug_tip": "Pārliecība: cik precīzi pašreizējā jaudas līkne atbilst labākajam kandidāta profilam (0-100%). Neskaidra: divu labāko kandidātu rezultāti atšķiras mazāk nekā par 5% - atzīme ir nedroša, līdz cikls beidzas.",
     "feedback_detected": "WashData noteica: {name}",
     "import_undo_hint": "Tiek glabāts atjaunošanas punkts no laika pirms pēdējās importēšanas ({when}): {profiles} profili un {cycles} cikli.",
@@ -1328,7 +1330,7 @@
       "label": "Automātiskā apkope (nakts tīrīšana)"
     },
     "completion_min_seconds": {
-      "doc": "Cikli, kas ir īsāki par šo (testa palaišanas, durvju atvēršana, lai ieliktu zeķi), tiek saglabāti kā pārtraukti un nesaņem beigu paziņojumu. Īsa programma, ko WashData ir iemācījies, tomēr tiek uzskatīta par pabeigtu, ja tā ilga vismaz 55% no tās parastā ilguma.",
+      "doc": "Cikli, kas ir īsāki par šo (testa palaišanas, durvju atvēršana, lai ieliktu zeķi), tiek saglabāti kā pārtraukti un nesaņem beigu paziņojumu. Īsa programma, ko WashData ir iemācījies, tomēr tiek uzskatīta par pabeigtu, ja tā ilga vismaz 55% no tās parastā ilguma un vismaz 2,5 min (sūknim 5 s).",
       "label": "Min. cikla ilgums"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Paziņojuma virsraksts"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minūtes pēc cikla beigām līdz atgādinājumam.",
+      "doc": "Minūtes pēc cikla beigām līdz atgādinājumam un starp atkārtojumiem.",
       "label": "Atgādinājuma aizkave"
     },
     "notify_unload_repeat": {
-      "doc": "Atkārtoti sūtīt atgādinājumu ik pēc „Atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē).",
+      "doc": "Atkārtoti sūtīt atgādinājumu ik pēc „Atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē). Ja tālruņa īpašnieks nav mājās, tā vietā tiek rādīts „Atgādināt mājās“: viņa tālruņi apklust un saņem vienu atgādinājumu, kad viņš pārnāk mājās.",
       "label": "Atkārtot, līdz izkrauts"
     },
     "off_delay": {

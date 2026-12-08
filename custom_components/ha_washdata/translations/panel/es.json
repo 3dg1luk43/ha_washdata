@@ -640,6 +640,7 @@
     "rate_quality": "Valorar la calidad",
     "pg_autolabel": "Etiquetado automático",
     "pg_label_review": "Solicita revisión",
+    "pg_label_none": "Sin etiquetar",
     "pg_ev_match_reverted": "Coincidencia revertida",
     "pg_ev_verified_pause": "Pausa verificada",
     "n_samples": "{n} muestras",
@@ -768,7 +769,7 @@
     "wipe_all_msg": "⚠️ Esto elimina permanentemente TODOS los ciclos y perfiles. Esto no se puede deshacer.",
     "wipe_all_ok": "Borrar todo",
     "force_stop_title": "Finalizar ciclo",
-    "force_stop_msg": "¿Ha terminado el electrodoméstico? WashData finaliza el ciclo en su última actividad, lo guarda como terminado y envía la notificación de fin. Si detuvo el programa antes de tiempo, use Cancelar en su lugar.",
+    "force_stop_msg": "¿Ha terminado el electrodoméstico? WashData guarda el ciclo como terminado y envía la notificación de fin. Si detuvo el programa antes de tiempo, use Cancelar en su lugar.",
     "store_import": "Importar ciclo de referencia",
     "store_share": "Compartir en la tienda de la comunidad",
     "store_share_device": "Compartir este dispositivo",
@@ -1064,6 +1065,7 @@
     "coverage_gap_cluster": "{count} ciclos recientes sin etiquetar de unos {min} min parecen un programa que aún no ha creado.",
     "pg_label_yes": "Se etiquetaría como \"{name}\" al final del ciclo",
     "pg_label_no": "Solicitaría revisión: {reason}",
+    "pg_label_skip": "No se etiquetaría ni se solicitaría revisión: {reason}",
     "live_match_debug_tip": "Confianza: qué tan bien coincide la curva de potencia actual con el perfil candidato principal (0-100%). Ambiguo: los dos mejores candidatos puntúan a menos de un 5% entre sí; la etiqueta es incierta hasta que termine el ciclo.",
     "feedback_detected": "WashData detectó: {name}",
     "import_undo_hint": "Se conserva un punto de restauración de antes de la última importación ({when}): {profiles} perfil(es) y {cycles} ciclo(s).",
@@ -1262,7 +1264,7 @@
       "label": "Mantenimiento automático (limpieza nocturna)"
     },
     "completion_min_seconds": {
-      "doc": "Los ciclos más cortos que esto (pruebas, abrir la puerta para añadir un calcetín) se guardan como Interrumpido y no reciben notificación de fin. Un programa corto que WashData ha aprendido sigue contando como terminado si ha alcanzado al menos el 55 % de su duración habitual.",
+      "doc": "Los ciclos más cortos que esto (pruebas, abrir la puerta para añadir un calcetín) se guardan como Interrumpido y no reciben notificación de fin. Un programa corto que WashData ha aprendido sigue contando como terminado si ha alcanzado al menos el 55 % de su duración habitual y al menos 2,5 min (5 s en una bomba).",
       "label": "Duración mínima del ciclo"
     },
     "curve_preroll_seconds": {
@@ -1428,11 +1430,11 @@
       "label": "Título de notificación"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutos tras el final de un ciclo antes del recordatorio.",
+      "doc": "Minutos tras el final de un ciclo antes del recordatorio, y entre repeticiones.",
       "label": "Retardo del recordatorio"
     },
     "notify_unload_repeat": {
-      "doc": "Reenviar el recordatorio cada \"Retardo del recordatorio\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil).",
+      "doc": "Reenviar el recordatorio cada \"Retardo del recordatorio\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil). Si el dueño del teléfono no está en casa, se muestra \"Recordármelo en casa\" en su lugar: sus teléfonos se silencian y reciben un único recordatorio cuando llega.",
       "label": "Repetir hasta confirmar la descarga"
     },
     "off_delay": {

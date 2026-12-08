@@ -61,6 +61,7 @@
       "timer_pause_body_suffix": "Cikli është në pauzë. Hapni panelin WashData për të vazhduar.",
       "unload_dismiss_action_title": "Ndalo kujtesat",
       "unload_done_action_title": "U shkarkua",
+      "unload_home_action_title": "Më kujto në shtëpi",
       "review_action_title": "Ishte {program}",
       "notify_live_waiting_message": "{device}: Ende nuk është njohur asnjë profil.",
       "vs_typical_longer": "{pct}% më gjatë se zakonisht",

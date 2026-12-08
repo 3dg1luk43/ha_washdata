@@ -243,3 +243,32 @@ test('the editor offers the fields and the section on Detail, with its defaults'
     show_anomaly: true, show_power: true, maintenance: 'off', maintenance_position: 'bottom', maintenance_mark_done: true,
   });
 });
+
+// PR #558 review, round 6.
+test('a state change that is no resume keeps the finish time', async ({ page }) => {
+  const d = device('ending', [], ALL) as any;
+  d.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 10 * 60000).toISOString();
+  d.states['sensor.dw_state'].last_changed = NOW.toISOString();
+  await mount(page, { ...DETAIL, show_finish_time: true }, d);
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:35 PM');
+});
+
+test('no finish time in a stall or once it has passed', async ({ page }) => {
+  const stalled = device('paused', [], ALL) as any;
+  stalled.states['sensor.dw_state'].attributes = { cycle_anomaly: 'stalled' };
+  await mount(page, { ...DETAIL, show_finish_time: true }, stalled);
+  await expect(card(page).locator('#meta')).not.toContainText('Done at');
+  const overrun = device('ending', [], ALL, { remaining: ['0', 'min'] }) as any;
+  overrun.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 5 * 60000).toISOString();
+  await mount(page, { ...DETAIL, show_finish_time: true }, overrun);
+  await expect(card(page).locator('#meta')).not.toContainText('Done at');
+});
+
+test('a missing primary entity drops the maintenance section', async ({ page }) => {
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('running', [{ ...SALT, due: true }], ALL));
+  await expect(card(page).locator('button[data-task]')).toHaveCount(1);
+  // The same card pointed at an entity with no state keeps its shell.
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.gone_state', layout: 'detail', maintenance: 'due' }));
+  await expect(card(page)).toContainText('Entity not found');
+  await expect(card(page).locator('button[data-task]')).toHaveCount(0);
+});

@@ -149,3 +149,32 @@ def test_the_evidence_token_follows_matchability() -> None:
     before = end_gate_evidence_token(store)
     store.has_real_profiles = True
     assert end_gate_evidence_token(store) != before
+
+
+def test_a_scan_that_raises_fails_closed() -> None:
+    """PR #558 review: the check called the scan non-strict, so a raising scan
+    read as "no split" on both sides and passed the correction ("Any error fails
+    closed" in its docstring; the write-time check on 0.6.2 was strict)."""
+    from unittest.mock import patch
+
+    from custom_components.ha_washdata import suggestion_engine as se
+
+    engine = _engine([_cycle(f"c{i}") for i in range(3)])
+    with patch.object(se, "_segment_gate_need", side_effect=RuntimeError("boom")):
+        verdict = engine.check_correction({CONF_STOP_THRESHOLD_W: 2.75})
+    assert not verdict.ok and verdict.reason == "error"
+
+
+def test_stopped_traces_are_cut_in_time_order() -> None:
+    """PR #558 review: an imported hand stop whose pause rows are listed after its
+    last working row (out of time order) lost the pause to the cut, which takes
+    everything after the last working row by list position."""
+    from custom_components.ha_washdata.suggestion_engine import _cut_stopped_traces
+
+    cyc = _cycle("h", status="force_stopped", reason="user")
+    pts = cyc["power_data"]
+    pause = [p for p in pts if p[1] == 2.5]
+    cyc["power_data"] = [p for p in pts if p[1] != 2.5] + pause
+    cut = _cut_stopped_traces([cyc], 4.0)[0]
+    assert sum(1 for _, w in cut if w == 2.5) == len(pause)
+    assert [o for o, _ in cut] == sorted(o for o, _ in cut)

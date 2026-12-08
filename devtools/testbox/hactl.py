@@ -597,8 +597,11 @@ def _log_stamp(line: str) -> datetime | None:
     prefix and an ISO ``--since`` cannot be compared as text: "2026-12-07 14:00"
     sorts before "2026-12-07T13:00", so every line of the day was dropped."""
     try:
+        # fold=1: the log carries no offset, so the repeated DST hour reads as
+        # its later instant; an error check may then keep extra lines, never
+        # drop one (PR #558 review).
         return datetime.strptime(line[:23], "%Y-%m-%d %H:%M:%S.%f").replace(
-            tzinfo=ZoneInfo(BOX_TZ)
+            tzinfo=ZoneInfo(BOX_TZ), fold=1
         )
     except ValueError:
         return None

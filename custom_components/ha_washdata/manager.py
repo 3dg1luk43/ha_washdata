@@ -51,6 +51,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_HOME
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 import voluptuous as vol
 
 import homeassistant.helpers.event as evt
@@ -838,6 +839,11 @@ class WashDataManager:
         self._last_unload_nag_time: datetime | None = None
         self._unload_nag_count: int = 0  # repeat-mode safety bound (#374)
         self._remove_unload_action_listener: Any | None = None
+        # Register item 760: people who tapped "Remind me at home", with when, and
+        # the listener on their presence.
+        self._unload_home_waits: dict[str, datetime] = {}
+        self._remove_unload_home_listener: Any | None = None
+        self._remove_home_wait_recheck: Callable[[], None] | None = None
         # The finish notification's review answers (one listener per device).
         self._remove_review_action_listener: Any | None = None
         self._live_notification_cap = 0
@@ -3010,6 +3016,7 @@ class WashDataManager:
                     "timer_pause_body_suffix": "The cycle is paused. Open the WashData panel to resume.",
                     "unload_dismiss_action_title": "Stop reminding",
                     "unload_done_action_title": "Unloaded",
+                    "unload_home_action_title": "Remind me at home",
                     "review_action_title": "It was {program}",
                     "vs_typical_longer": "{pct}% longer than usual",
                     "vs_typical_shorter": "{pct}% shorter than usual",
@@ -3483,6 +3490,10 @@ class WashDataManager:
                 CONF_NOTIFY_UNLOAD_ENABLED, DEFAULT_NOTIFY_UNLOAD_ENABLED
             )
         )
+        if not self._notify_unload_enabled:
+            # A reminder held for quiet hours or presence must not arrive after
+            # the switch went off (PR #558 review).
+            self._drop_held_clean_reminders()
 
         # Re-subscribe to external cycle end trigger
         await self._setup_external_end_trigger()
@@ -3687,7 +3698,7 @@ class WashDataManager:
         for _unsub_name in (
             "_remove_ha_stop_listener", "_remove_notify_queue_restore", "_remove_maintenance_timer",
             "_remove_clean_door_recheck", "_remove_trace_warm_at_started",
-            "_remove_threshold_check_at_started",
+            "_remove_threshold_check_at_started", "_remove_home_wait_recheck",
         ):
             _unsub = getattr(self, _unsub_name, None)
             if _unsub is not None:
@@ -3717,6 +3728,7 @@ class WashDataManager:
         self._cancel_door_end_dwell()
         # Drop the repeat-unload-reminder dismiss action listener (#374).
         self._remove_unload_dismiss_listener()
+        self._remove_unload_home_tracking()
         self._remove_review_answer_listener()
         if self._remove_notify_people_listener:
             self._remove_notify_people_listener()
@@ -4236,6 +4248,10 @@ class WashDataManager:
             ),
             "nag_count": int(self._unload_nag_count),
             "nag_dismissed": bool(self._unload_nag_dismissed),
+            "nag_home_waits": {
+                person: dt_util.as_utc(since).isoformat()
+                for person, since in self._active_home_waits().items()
+            },
             "program": program if isinstance(program, str) else None,
             "detector_state": state if isinstance(state, str) else None,
         }
@@ -4347,6 +4363,14 @@ class WashDataManager:
             else 0
         )
         self._unload_nag_dismissed = record.get("nag_dismissed") is True
+        waits = record.get("nag_home_waits")
+        self._unload_home_waits = {}
+        if isinstance(waits, dict):
+            for person, raw in waits.items():
+                since = _snapshot_time(raw)
+                if isinstance(person, str) and person.startswith("person.") and since:
+                    self._unload_home_waits[person] = since
+        self._unload_home_waits = self._active_home_waits(now)
         since_complete = (now - completed).total_seconds()
         # What the expiry tick would have done by now. It only runs in OFF and
         # the terminal states, and power-based Off ignores the reset delay.
@@ -4381,6 +4405,12 @@ class WashDataManager:
             # The delivered reminder's "Unloaded" (and "Stop reminding") must
             # still work (item 752).
             self._ensure_unload_action_listener()
+        if self._unload_home_waits:
+            # Item 760: arrivals still remind; one while HA was down counts.
+            self._track_unload_home_arrivals()
+            self._remove_home_wait_recheck = async_at_started(
+                self.hass, self._recheck_home_waits
+            )
         self._logger.info(
             "Restored the Clean state: finished %.0f min ago, reminder %s",
             since_complete / 60,
@@ -5485,6 +5515,14 @@ class WashDataManager:
 
         time_since_complete = (now - self._cycle_completed_time).total_seconds()
 
+        if self._unload_home_waits:
+            # A "Remind me at home" wait lapses after a day (item 760).
+            active = self._active_home_waits(now)
+            if len(active) != len(self._unload_home_waits):
+                self._unload_home_waits = active
+                self._track_unload_home_arrivals()
+                self._persist_clean_state()
+
         # Clean laundry nag notification. In repeat mode (#374) the reminder re-fires
         # every delay-minutes and carries a "stop reminding" action; otherwise it is a
         # single one-shot (the default, unchanged).
@@ -5509,48 +5547,7 @@ class WashDataManager:
             )
             if first_due or repeat_due:
                 if self._notify_finish_services or self._notify_actions:
-                    duration_min = int(time_since_complete / 60)
-                    msg_template = self.config_entry.options.get(
-                        CONF_NOTIFY_UNLOAD_MESSAGE, DEFAULT_NOTIFY_UNLOAD_MESSAGE
-                    )
-                    msg = self._safe_format_template(
-                        msg_template,
-                        fallback_template=DEFAULT_NOTIFY_UNLOAD_MESSAGE,
-                        device=self.config_entry.title,
-                        duration=duration_min,
-                        duration_hm=self._format_duration_hm(duration_min),
-                        delay=self._notify_unload_delay_minutes,
-                    )
-                    extra_vars: dict[str, Any] = {"tag": self._clean_tag}
-                    # "Unloaded" confirms the unload from the notification (item
-                    # 752); its id carries this Clean episode, so a tap on an older
-                    # reminder cannot clear a newer load. mobile_app targets only
-                    # (`actions` is a mobile-only key); the other routes still work.
-                    actions: list[dict[str, str]] = []
-                    done_id = self._unload_done_action_id
-                    if done_id:
-                        actions.append(
-                            {
-                                "action": done_id,
-                                "title": self._timer_ui_strings.get(
-                                    "unload_done_action_title", "Unloaded"
-                                ),
-                            }
-                        )
-                    if self._notify_unload_repeat:
-                        # Plus "stop reminding" and sticky, so the user can end the
-                        # repeats without confirming (#374). The door ends it too.
-                        actions.append(
-                            {
-                                "action": self._unload_dismiss_action_id,
-                                "title": self._timer_ui_strings.get(
-                                    "unload_dismiss_action_title", "Stop reminding"
-                                ),
-                            }
-                        )
-                        extra_vars["sticky"] = "true"
-                    if actions:
-                        extra_vars["actions"] = actions
+                    msg, extra_vars = self._unload_reminder_payload(time_since_complete)
                     sent = self._dispatch_notification(
                         msg,
                         event_type=NOTIFY_EVENT_CLEAN,
@@ -6762,10 +6759,16 @@ class WashDataManager:
             self._arm_tumble_tracker(cycle_data)
         # Register item 725: an end only the Completion Minimum made interrupted is
         # shown as ending until the cycle-end label below decides it.
+        # The minima this end was filed by: the promotion below runs after awaits,
+        # and a settings save meanwhile must not judge it by others (PR #558).
+        end_minima = (
+            self.detector.config.interrupted_min_seconds,
+            self.detector.config.completion_min_seconds,
+        )
         if not self._is_shutdown and match_rules.interrupted_by_minimum_only(
             cycle_data,
-            interrupted_min_s=self.detector.config.interrupted_min_seconds,
-            completion_min_s=self.detector.config.completion_min_seconds,
+            interrupted_min_s=end_minima[0],
+            completion_min_s=end_minima[1],
         ):
             self.detector.hold_end_for_label()
         if not self._is_shutdown:
@@ -6775,6 +6778,7 @@ class WashDataManager:
                     cycle_token=end_token,
                     price_timeline=end_price_timeline,
                     fire_ended=fire_ended,
+                    end_minima=end_minima,
                 )
             )
 
@@ -6927,7 +6931,10 @@ class WashDataManager:
             earliest, peak_range = await self.hass.async_add_executor_job(
                 terminal_drop_baseline_for, cycles, stop_threshold
             )
-            self._terminal_drop_cache = (key, earliest, peak_range)
+            # Only the newest scheduled refresh publishes: an older one finishing
+            # last would stay, as nothing schedules for that key again (PR #558).
+            if self._terminal_drop_refresh_n == n:
+                self._terminal_drop_cache = (key, earliest, peak_range)
         except Exception as err:  # noqa: BLE001 - anomaly signal must never break detection
             self._logger.debug("Terminal-drop baseline refresh failed: %s", err)
             # Allow a later reading to retry the refresh for this count.
@@ -7525,6 +7532,7 @@ class WashDataManager:
         cycle_token: str | None = None,
         price_timeline: list[tuple[float, float]] | None = None,
         fire_ended: bool = True,
+        end_minima: tuple[Any, Any] | None = None,
     ) -> None:
         """Process cycle completion, then close it whatever failed (MANAGER-12).
 
@@ -7544,7 +7552,7 @@ class WashDataManager:
         ended_program = self._trigger_ended_program
         try:
             await self._async_cycle_end_steps(
-                cycle_data, cycle_token, price_timeline, ended
+                cycle_data, cycle_token, price_timeline, ended, end_minima
             )
         except Exception:  # pylint: disable=broad-exception-caught
             failed = True
@@ -7569,6 +7577,7 @@ class WashDataManager:
         cycle_token: str | None = None,
         price_timeline: list[tuple[float, float]] | None = None,
         ended: dict[str, bool] | None = None,
+        end_minima: tuple[Any, Any] | None = None,
     ) -> None:
         """Process cycle completion asynchronously (heavy tasks).
 
@@ -7725,11 +7734,15 @@ class WashDataManager:
         _promoted = False
         if label_gate_ok:
             _label = cycle_data.get("profile_name")
+            _floor, _minimum = end_minima or (
+                self.detector.config.interrupted_min_seconds,
+                self.detector.config.completion_min_seconds,
+            )
             if match_rules.completed_by_programme(
                 cycle_data,
                 match_rules.programme_length_s(self.profile_store, _label, profiles),
-                interrupted_min_s=self.detector.config.interrupted_min_seconds,
-                completion_min_s=self.detector.config.completion_min_seconds,
+                interrupted_min_s=_floor,
+                completion_min_s=_minimum,
             ):
                 _promoted = True
                 cycle_data["status"] = "completed"
@@ -7740,12 +7753,15 @@ class WashDataManager:
                     "Cycle of %.0fs is under the Completion Minimum (%ss) but ran "
                     "program '%s' to its length: counted as finished.",
                     float(cycle_data.get("duration") or 0.0),
-                    self.detector.config.completion_min_seconds,
+                    _minimum,
                     _label,
                 )
                 # The detector holds this end as ending (or has not set it yet);
                 # this cycle's, not a newer one's.
                 if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+                    # A finished end arms the still-tumbling tracker (#478) at
+                    # the end; a promoted one only now (PR #558 review).
+                    self._arm_tumble_tracker(cycle_data)
                     self.detector.count_end_as_finished(utc_now())
                     self._notify_update()
         if not _promoted:
@@ -8351,6 +8367,12 @@ class WashDataManager:
         extra_vars: dict[str, Any] | None,
     ) -> None:
         """Park a finish-type notification until the quiet window ends."""
+        if event_type == NOTIFY_EVENT_CLEAN:
+            # One held unload reminder: each repeat replaces the last.
+            self._quiet_pending_notifications = [
+                n for n in self._quiet_pending_notifications
+                if n.get("event_type") != NOTIFY_EVENT_CLEAN
+            ]
         self._quiet_pending_notifications.append(
             {
                 "message": message,
@@ -8895,8 +8917,12 @@ class WashDataManager:
         extra_vars: dict[str, Any] | None = None,
         allow_deferral: bool = True,
         allow_presence_deferral: bool = True,
+        only_services: list[str] | None = None,
     ) -> bool:
         """Route notification via actions or notify service with optional gating.
+
+        ``only_services`` sends to those notify services alone, without the
+        notification actions (item 760: a reminder for one person's phones).
 
         ``allow_deferral`` gates the quiet-hours (do-not-disturb) hold; a
         quiet-window flush passes ``allow_deferral=False`` so the released item is
@@ -8996,11 +9022,13 @@ class WashDataManager:
 
         if allow_presence_deferral and self._presence_gating:
             if not self._is_any_notify_person_home():
-                if event_type == NOTIFY_EVENT_LIVE:
+                # One held live card, and one held unload reminder: each repeat
+                # replaces the last, so an arrival gets one, not a burst.
+                if event_type in (NOTIFY_EVENT_LIVE, NOTIFY_EVENT_CLEAN):
                     self._pending_notifications = [
                         entry
                         for entry in self._pending_notifications
-                        if entry.get("event_type") != NOTIFY_EVENT_LIVE
+                        if entry.get("event_type") != event_type
                     ]
                 self._pending_notifications.append(
                     {
@@ -9018,12 +9046,16 @@ class WashDataManager:
                 return False
 
         actions_sent = False
-        if self._notify_actions:
+        if self._notify_actions and only_services is None:
             actions_sent = bool(self._run_notification_actions(variables))
 
         # If actions fired and there are no per-event services, skip the
         # service/persistent-notification path entirely.
-        services = self._get_services_for_event(event_type)
+        services = (
+            self._get_services_for_event(event_type)
+            if only_services is None
+            else list(only_services)
+        )
         if actions_sent and not services:
             self._log_notification(event_type, message, targets="actions")
             return True
@@ -9038,6 +9070,18 @@ class WashDataManager:
         )
         if service_sent and (extra_vars or {}).get("tag") == self._lifecycle_tag:
             self._note_lifecycle_card(event_type)
+        if (
+            (actions_sent or service_sent)
+            and event_type == NOTIFY_EVENT_CLEAN
+            and not allow_deferral
+            and message != _CLEAR_NOTIFICATION_MARKER
+            and self._is_clean_state
+        ):
+            # A held reminder delivered now (a flush, or an arrival): the repeats
+            # and the hold count from here, not from when it was held.
+            self._last_unload_nag_time = utc_now()
+            self._ensure_unload_action_listener()
+            self._persist_clean_state()
 
         if actions_sent or service_sent:
             targets: list[str] = []
@@ -9094,6 +9138,7 @@ class WashDataManager:
                     data[key] = ev[key]
 
         sent = False
+        waiting = False
         for notify_service in services:
             if event_type == NOTIFY_EVENT_LIVE and not self._is_mobile_notify_service(
                 notify_service
@@ -9111,6 +9156,15 @@ class WashDataManager:
             # the base payload only.
             svc_data = dict(data)
             svc_data.update(self._mobile_service_extras(ev, notify_service))
+            if event_type == NOTIFY_EVENT_CLEAN and "actions" in svc_data:
+                # Register item 760: each phone answers for its owner.
+                phone_actions = self._unload_actions_for_phone(
+                    notify_service, svc_data["actions"]
+                )
+                if phone_actions is None:
+                    waiting = True
+                    continue
+                svc_data["actions"] = phone_actions
 
             # #435: the companion app reads the notification icon from
             # `notification_icon`, NOT from `icon` - so the configured mdi icon was
@@ -9223,6 +9277,10 @@ class WashDataManager:
             sent = True
 
         if not sent:
+            if waiting:
+                # Every phone it was for belongs to someone waiting to get home
+                # (item 760): handled, not undeliverable, so no sidebar card.
+                return True
             if event_type == NOTIFY_EVENT_LIVE:
                 return False
             # An empty list means that notification is not sent (the panel's
@@ -10128,17 +10186,8 @@ class WashDataManager:
         # Drop the repeat-reminder dismiss action listener too, so no stale mobile
         # action stays wired once the reminder is gone (#374).
         self._remove_unload_dismiss_listener()
-        # Drop any still-queued clean entries so they cannot replay later — from
-        # both the presence-hold queue and the quiet-hours queue (the nag can be
-        # deferred into either).
-        self._pending_notifications = [
-            n for n in self._pending_notifications
-            if n.get("event_type") != NOTIFY_EVENT_CLEAN
-        ]
-        self._quiet_pending_notifications = [
-            n for n in self._quiet_pending_notifications
-            if n.get("event_type") != NOTIFY_EVENT_CLEAN
-        ]
+        # Drop any still-queued clean entries so they cannot replay later.
+        self._drop_held_clean_reminders()
 
         # Only mobile_app targets understand the "clear_notification" marker;
         # non-mobile targets (email, Telegram, etc.) would receive it as a
@@ -10171,6 +10220,54 @@ class WashDataManager:
                 event_type=NOTIFY_EVENT_CLEAN,
                 extra_vars={"tag": self._clean_tag},
             )
+
+    def _unload_reminder_payload(self, since_complete_s: float) -> tuple[str, dict[str, Any]]:
+        """The unload reminder's text and extras, as every send of it carries them.
+
+        "Unloaded" confirms the unload from the notification (item 752); its id
+        carries this Clean episode, so a tap on an older reminder cannot clear a
+        newer load. Repeat mode adds "Stop reminding" and sticky (#374); on the
+        phone of someone away, delivery swaps it for "Remind me at home" (item
+        760, ``_unload_actions_for_phone``). mobile_app targets only (`actions` is
+        a mobile-only key); the other routes still work.
+        """
+        duration_min = int(since_complete_s / 60)
+        msg_template = self.config_entry.options.get(
+            CONF_NOTIFY_UNLOAD_MESSAGE, DEFAULT_NOTIFY_UNLOAD_MESSAGE
+        )
+        msg = self._safe_format_template(
+            msg_template,
+            fallback_template=DEFAULT_NOTIFY_UNLOAD_MESSAGE,
+            device=self.config_entry.title,
+            duration=duration_min,
+            duration_hm=self._format_duration_hm(duration_min),
+            delay=self._notify_unload_delay_minutes,
+        )
+        extra_vars: dict[str, Any] = {"tag": self._clean_tag}
+        actions: list[dict[str, str]] = []
+        done_id = self._unload_done_action_id
+        if done_id:
+            actions.append(
+                {
+                    "action": done_id,
+                    "title": self._timer_ui_strings.get(
+                        "unload_done_action_title", "Unloaded"
+                    ),
+                }
+            )
+        if self._notify_unload_repeat:
+            actions.append(
+                {
+                    "action": self._unload_dismiss_action_id,
+                    "title": self._timer_ui_strings.get(
+                        "unload_dismiss_action_title", "Stop reminding"
+                    ),
+                }
+            )
+            extra_vars["sticky"] = "true"
+        if actions:
+            extra_vars["actions"] = actions
+        return msg, extra_vars
 
     @property
     def _unload_dismiss_action_id(self) -> str:
@@ -10214,6 +10311,18 @@ class WashDataManager:
             or self._cycle_completed_time is None
         ):
             return False
+        if self._active_home_waits(now):
+            # Someone asked to be reminded at home (item 760).
+            return True
+        start = self._clean_state_start
+        if (
+            isinstance(start, datetime)
+            and (now - start).total_seconds() < _NOTIFY_QUEUE_MAX_AGE_S
+            and self._clean_reminder_held()
+        ):
+            # A reminder is held for quiet hours or presence: keep the load it is
+            # about until it is delivered (PR #558 review), at most a day.
+            return True
         channel = bool(self._notify_finish_services or self._notify_actions)
         if (
             self._notify_unload_repeat
@@ -10229,7 +10338,6 @@ class WashDataManager:
             and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
         ):
             return True
-        start = self._clean_state_start
         if self._notified_clean_laundry and channel and isinstance(start, datetime):
             # Once a reminder went out (item 752) its "Unloaded" button is a way to
             # answer, so the load stays inside until it is confirmed (Unloaded, the
@@ -10266,6 +10374,7 @@ class WashDataManager:
             return
         dismiss_id = self._unload_dismiss_action_id
         done_prefix = self._unload_done_action_prefix
+        home_prefix = self._unload_home_action_prefix
 
         @callback
         def _on_unload_action(event: Any) -> None:
@@ -10280,6 +10389,9 @@ class WashDataManager:
                 self._persist_clean_state()
                 self._clear_clean_notification()
                 self._notify_update()
+                return
+            if action.startswith(home_prefix):
+                self._unload_home_tapped(action[len(home_prefix):])
                 return
             if not action.startswith(done_prefix):
                 return
@@ -10300,6 +10412,241 @@ class WashDataManager:
         if self._remove_unload_action_listener is not None:
             self._remove_unload_action_listener()
             self._remove_unload_action_listener = None
+
+    def _drop_held_clean_reminders(self) -> None:
+        """Drop unload reminders held for quiet hours or presence, from both queues."""
+        self._pending_notifications = [
+            n for n in self._pending_notifications
+            if n.get("event_type") != NOTIFY_EVENT_CLEAN
+        ]
+        self._quiet_pending_notifications = [
+            n for n in self._quiet_pending_notifications
+            if n.get("event_type") != NOTIFY_EVENT_CLEAN
+        ]
+
+    def _clean_reminder_held(self) -> bool:
+        """Whether an unload reminder waits in the quiet-hours or presence queue."""
+        return any(
+            n.get("event_type") == NOTIFY_EVENT_CLEAN
+            for n in (*self._pending_notifications, *self._quiet_pending_notifications)
+        )
+
+    # ------------------------------------------------------------------
+    # "Remind me at home" (register item 760)
+    # ------------------------------------------------------------------
+    @property
+    def _unload_home_action_prefix(self) -> str:
+        """Prefix of the reminder's "Remind me at home" action ids, per device."""
+        return f"UNLOAD_HOME_WD_{self.entry_id[:8].upper()}_"
+
+    def _unload_home_action_id(self, person: str) -> str | None:
+        """``<prefix><Clean start>_<person object id>``; None outside a Clean state.
+
+        Names the Clean episode, like "Unloaded", and the person the phone
+        answers for, so a tap acts for its owner whoever's login the app uses.
+        """
+        done = self._unload_done_action_id
+        if done is None or "." not in person:
+            return None
+        token = done[len(self._unload_done_action_prefix):]
+        return f"{self._unload_home_action_prefix}{token}_{person.split('.', 1)[1]}"
+
+    def _recipient_person(self, notify_service: str) -> str | None:
+        """The person who carries the phone a mobile_app notify service reaches.
+
+        The service is ``notify.`` + slugify("mobile_app_" + device name) of a
+        mobile_app entry; the entry provides device trackers; the owner is the one
+        person listing one of them. Not the app's login: a family often shares
+        one. None when any step is not exactly one. Never raises.
+        """
+        try:
+            if not self._is_mobile_notify_service(notify_service):
+                return None
+            target = notify_service.split(".", 1)[-1]
+            entries = [
+                e for e in self.hass.config_entries.async_entries("mobile_app")
+                if slugify(f"mobile_app_{e.data.get('device_name') or ''}") == target
+            ]
+            if len(entries) != 1:
+                return None
+            registry = er.async_get(self.hass)
+            trackers = {
+                ent.entity_id
+                for ent in er.async_entries_for_config_entry(registry, entries[0].entry_id)
+                if ent.domain == "device_tracker"
+            }
+            if not trackers:
+                return None
+            owners = [
+                st.entity_id
+                for st in self.hass.states.async_all("person")
+                if trackers & set(st.attributes.get("device_trackers") or ())
+            ]
+            return owners[0] if len(owners) == 1 else None
+        except Exception:  # noqa: BLE001 - a phone with no owner behaves as before
+            return None
+
+    def _phones_of(self, person: str) -> list[str]:
+        """The reminder's mobile_app services whose phone that person carries."""
+        return [
+            s for s in self._get_services_for_event(NOTIFY_EVENT_CLEAN)
+            if self._is_mobile_notify_service(s) and self._recipient_person(s) == person
+        ]
+
+    def _active_home_waits(self, now: datetime | None = None) -> dict[str, datetime]:
+        """The "Remind me at home" waits younger than a day."""
+        now = now or utc_now()
+        return {
+            person: since
+            for person, since in self._unload_home_waits.items()
+            if (now - since).total_seconds() < _NOTIFY_QUEUE_MAX_AGE_S
+        }
+
+    def _unload_actions_for_phone(
+        self, notify_service: str, actions: Any
+    ) -> list[Any] | None:
+        """The repeating reminder's buttons for one phone; None to skip the phone.
+
+        Its owner away: "Remind me at home" in place of "Stop reminding". Its
+        owner waiting to get home: skipped. Anyone else, and one-shot mode (no
+        "Stop reminding"), as sent.
+        """
+        dismiss = self._unload_dismiss_action_id
+        if not isinstance(actions, list) or not any(
+            isinstance(a, dict) and a.get("action") == dismiss for a in actions
+        ):
+            return actions
+        person = self._recipient_person(notify_service)
+        if person is None:
+            return actions
+        if person in self._active_home_waits():
+            return None
+        state = self.hass.states.get(person)
+        home_id = self._unload_home_action_id(person)
+        if (
+            state is None
+            or state.state in (STATE_HOME, STATE_UNAVAILABLE, "unknown")
+            or home_id is None
+        ):
+            return actions
+        title = self._timer_ui_strings.get("unload_home_action_title", "Remind me at home")
+        return [
+            {"action": home_id, "title": title}
+            if isinstance(a, dict) and a.get("action") == dismiss
+            else a
+            for a in actions
+        ]
+
+    def _unload_home_tapped(self, rest: str) -> None:
+        """"Remind me at home" tapped: clear that person's phones, wait for them."""
+        token, sep, object_id = rest.partition("_")
+        done = self._unload_done_action_id
+        if (
+            not sep
+            or not object_id
+            or done is None
+            or token != done[len(self._unload_done_action_prefix):]
+        ):
+            self._logger.debug("Ignoring \"Remind me at home\" from an earlier reminder")
+            return
+        person = f"person.{object_id}"
+        state = self.hass.states.get(person)
+        if state is None or state.state == STATE_HOME:
+            self._logger.debug(
+                "Ignoring \"Remind me at home\" for %s: %s",
+                person, "already home" if state is not None else "no such person",
+            )
+            return
+        self._unload_home_waits[person] = utc_now()
+        self._logger.info("Unload reminder: waiting for %s to get home", person)
+        phones = self._phones_of(person)
+        if phones:
+            # This person's phones only; the others keep their card and repeats.
+            self._send_notification_service(
+                _CLEAR_NOTIFICATION_MARKER,
+                services=phones,
+                event_type=NOTIFY_EVENT_CLEAN,
+                extra_vars={"tag": self._clean_tag},
+            )
+        self._track_unload_home_arrivals()
+        self._persist_clean_state()
+        self._notify_update()
+
+    def _track_unload_home_arrivals(self) -> None:
+        """(Re)attach the presence listener to the people waiting to get home."""
+        self._remove_unload_home_tracking()
+        if self._unload_home_waits:
+            self._remove_unload_home_listener = async_track_state_change_event(
+                self.hass, list(self._unload_home_waits), self._on_unload_home_presence
+            )
+
+    def _remove_unload_home_tracking(self) -> None:
+        """Drop the "Remind me at home" presence listener, if attached."""
+        if self._remove_unload_home_listener is not None:
+            self._remove_unload_home_listener()
+            self._remove_unload_home_listener = None
+
+    @callback
+    def _on_unload_home_presence(self, event: Event[evt.EventStateChangedData]) -> None:
+        """A waiting person's state changed: an arrival is not home -> home."""
+        new = event.data.get("new_state")
+        old = event.data.get("old_state")
+        if new is None or new.state != STATE_HOME:
+            return
+        if old is not None and old.state == STATE_HOME:
+            return  # a GPS update while home
+        self._unload_home_arrived(new.entity_id)
+
+    def _unload_home_arrived(self, person: str) -> None:
+        """A waiting person got home: one reminder to their phones (item 760)."""
+        since = self._unload_home_waits.pop(person, None)
+        if since is None:
+            return
+        self._track_unload_home_arrivals()
+        self._persist_clean_state()
+        if (
+            not self._is_clean_state
+            or not self._notify_unload_enabled
+            or self._notify_unload_delay_minutes <= 0
+            or (utc_now() - since).total_seconds() >= _NOTIFY_QUEUE_MAX_AGE_S
+        ):
+            return
+        if self._in_quiet_hours():
+            # The held repeat reaches them when the window ends.
+            return
+        if person in self._notify_people and any(
+            n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications
+        ):
+            return  # the presence flush on this arrival delivers the held one
+        phones = self._phones_of(person)
+        if not phones:
+            return
+        completed = self._cycle_completed_time
+        since_complete = (
+            (utc_now() - completed).total_seconds() if isinstance(completed, datetime) else 0.0
+        )
+        msg, extra_vars = self._unload_reminder_payload(since_complete)
+        self._logger.info("Unload reminder: %s got home", person)
+        # Delivery stamps the repeat clock and keeps the action listener.
+        self._dispatch_notification(
+            msg,
+            event_type=NOTIFY_EVENT_CLEAN,
+            extra_vars=extra_vars,
+            allow_deferral=False,
+            allow_presence_deferral=False,
+            only_services=phones,
+        )
+
+    @callback
+    def _recheck_home_waits(self, _hass: HomeAssistant) -> None:
+        """Someone who got home while HA was down counts as arrived."""
+        self._remove_home_wait_recheck = None
+        if self._is_shutdown:
+            return
+        for person in list(self._unload_home_waits):
+            state = self.hass.states.get(person)
+            if state is not None and state.state == STATE_HOME:
+                self._unload_home_arrived(person)
 
     @property
     def _review_action_prefix(self) -> str:
@@ -10396,14 +10743,9 @@ class WashDataManager:
         no longer tracked, with an Unloaded action nothing listens for (item 752).
         """
         self._remove_unload_dismiss_listener()
-        self._pending_notifications = [
-            n for n in self._pending_notifications
-            if n.get("event_type") != NOTIFY_EVENT_CLEAN
-        ]
-        self._quiet_pending_notifications = [
-            n for n in self._quiet_pending_notifications
-            if n.get("event_type") != NOTIFY_EVENT_CLEAN
-        ]
+        self._drop_held_clean_reminders()
+        self._unload_home_waits = {}
+        self._remove_unload_home_tracking()
         self._unload_nag_dismissed = False
         self._last_unload_nag_time = None
         self._unload_nag_count = 0

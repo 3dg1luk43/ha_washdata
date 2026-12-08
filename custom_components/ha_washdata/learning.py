@@ -63,6 +63,7 @@ from .suggestion_engine import (
 from .log_utils import DeviceLoggerAdapter
 from .profile_store import _AUTO_LABEL_SOURCES
 from .detector_config import effective_option_values
+from .match_rules import profile_duration
 
 if TYPE_CHECKING:
     from .profile_store import ProfileStore
@@ -205,9 +206,11 @@ def review_expected_duration(
     the cycle as unmatched and never asked about it (register item 581).
     """
     if profile == program and live_expected:
-        return live_expected
+        return profile_duration(live_expected)
     try:
-        return (profiles.get(profile) or {}).get("avg_duration")
+        # Validated: an imported definition can carry a string or a non-finite
+        # length, and the review pass divides by it (PR #558 review).
+        return profile_duration((profiles.get(profile) or {}).get("avg_duration"))
     except AttributeError:
         return None
 

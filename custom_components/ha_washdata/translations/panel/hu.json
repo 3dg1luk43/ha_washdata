@@ -714,6 +714,7 @@
         "rate_quality": "Minőség értékelése",
         "pg_autolabel": "Automatikus címkézés",
         "pg_label_review": "Felülvizsgálatot kér",
+        "pg_label_none": "Nem kap címkét",
         "pg_ev_match_reverted": "Egyezés visszavonva",
         "pg_ev_verified_pause": "Megerősített szünet",
         "n_samples": "{n} minta",
@@ -842,7 +843,7 @@
         "wipe_all_msg": "⚠️ Ez véglegesen törli az ÖSSZES ciklust és profilt. Ez nem vonható vissza.",
         "wipe_all_ok": "Minden törlése",
         "force_stop_title": "Ciklus befejezése",
-        "force_stop_msg": "Végzett a készülék? A WashData az utolsó aktivitásánál zárja le a ciklust, befejezettként menti, és elküldi a befejezési értesítést. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
+        "force_stop_msg": "Végzett a készülék? A WashData befejezettként menti a ciklust, és elküldi a befejezési értesítést. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
         "store_import": "Referenciaciklus importálása",
         "store_share": "Megosztás a közösségi boltban",
         "store_share_device": "Eszköz megosztása",
@@ -1129,6 +1130,7 @@
         "coverage_gap_cluster": "{count} legutóbbi, körülbelül {min} perces címkézetlen ciklus egyetlen olyan programnak tűnik, amelyet még nem hozott létre.",
         "pg_label_yes": "A ciklus végén \"{name}\" címkét kapna",
         "pg_label_no": "Felülvizsgálatot kérne: {reason}",
+        "pg_label_skip": "Nem kapna címkét, és felülvizsgálatot sem kérne: {reason}",
         "live_match_debug_tip": "Bizalom: mennyire egyezik az aktuális teljesítménygörbe a legjobb jelölt profillal (0-100%). Bizonytalan: a két legjobb jelölt pontszáma egymástól 5%-on belül van - a címke bizonytalan, amíg a ciklus be nem fejeződik.",
         "feedback_detected": "A WashData ezt észlelte: {name}",
         "import_undo_hint": "Megmarad egy visszaállítási pont a legutóbbi importálás ({when}) előttről: {profiles} profil és {cycles} ciklus.",
@@ -1305,7 +1307,7 @@
             "label": "Automatikus karbantartás (éjszakai tisztítás)"
         },
         "completion_min_seconds": {
-            "doc": "Az ennél rövidebb ciklusok (próbafutások, ajtónyitás egy zokni hozzáadásához) Megszakítottként mentődnek, befejezési értesítés nélkül. A WashData által megtanult rövid program azonban befejezettnek számít, ha elérte a szokásos hosszának legalább 55%-át.",
+            "doc": "Az ennél rövidebb ciklusok (próbafutások, ajtónyitás egy zokni hozzáadásához) Megszakítottként mentődnek, befejezési értesítés nélkül. A WashData által megtanult rövid program azonban befejezettnek számít, ha elérte a szokásos hosszának legalább 55%-át, és legalább 2,5 percig futott (szivattyúnál 5 mp-ig).",
             "label": "Min. ciklusidőtartam"
         },
         "delay_confirm_seconds": {
@@ -1467,11 +1469,11 @@
             "label": "Értesítés címe"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Hány perccel a ciklus vége után jöjjön az emlékeztető.",
+            "doc": "Hány perccel a ciklus vége után jöjjön az emlékeztető, és mennyi idő teljen el az ismétlések között.",
             "label": "Emlékeztető késleltetése"
         },
         "notify_unload_repeat": {
-            "doc": "Újraküldi az emlékeztetőt „Emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás).",
+            "doc": "Újraküldi az emlékeztetőt „Emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás). Ha a telefon tulajdonosa nincs otthon, helyette az „Emlékeztetés otthon” gomb jelenik meg: a telefonjai elnémulnak, és egyetlen emlékeztetőt kapnak, amikor hazaér.",
             "label": "Ismétlés kirakodásig"
         },
         "off_delay": {

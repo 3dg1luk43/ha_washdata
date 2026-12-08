@@ -95,7 +95,12 @@ def _cadence_intervals(cycles: list[dict[str, Any]]) -> list[list[float]]:
 
     out: list[list[float]] = []
     for c in cycles:
-        if not isinstance(c, dict) or c.get("status") != "completed":
+        # A promoted run (item 725/727) was still interrupted when live closed its
+        # cadence, so live never counted it (PR #558 review).
+        if (
+            not isinstance(c, dict) or c.get("status") != "completed"
+            or c.get("status_promoted")
+        ):
             continue
         # learning.close_cycle_cadence's rule (item 753 adds a Finish).
         if str(c.get("termination_reason") or "") in ("user", "user_finish", "force_stopped"):

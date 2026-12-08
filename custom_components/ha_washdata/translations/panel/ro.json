@@ -640,6 +640,7 @@
     "rate_quality": "Evaluați calitatea",
     "pg_autolabel": "Etichetare automată",
     "pg_label_review": "Solicită revizuire",
+    "pg_label_none": "Neetichetat",
     "pg_ev_match_reverted": "Potrivire anulată",
     "pg_ev_verified_pause": "Pauză verificată",
     "n_samples": "{n} de eșantioane",
@@ -768,7 +769,7 @@
     "wipe_all_msg": "⚠️ Aceasta șterge definitiv TOATE ciclurile și profilurile. Această acțiune nu poate fi anulată.",
     "wipe_all_ok": "Ștergeți tot",
     "force_stop_title": "Finalizați ciclul",
-    "force_stop_msg": "A terminat aparatul? WashData încheie ciclul la ultima sa activitate, îl salvează ca finalizat și trimite notificarea de finalizare. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
+    "force_stop_msg": "A terminat aparatul? WashData salvează ciclul ca finalizat și trimite notificarea de finalizare. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
     "store_import": "Importați ciclu de referință",
     "store_share": "Partajați în magazinul comunității",
     "store_share_device": "Partajați acest dispozitiv",
@@ -1064,6 +1065,7 @@
     "coverage_gap_cluster": "Ciclurile recente neetichetate ({count}) de aproximativ {min} min par să fie un singur program pe care nu l-ați creat încă.",
     "pg_label_yes": "Ar fi etichetat \"{name}\" la sfârșitul ciclului",
     "pg_label_no": "Ar solicita revizuire: {reason}",
+    "pg_label_skip": "Nu ar fi etichetat și nu ar solicita revizuire: {reason}",
     "live_match_debug_tip": "Încredere: cât de bine se potrivește curba de putere curentă cu profilul candidat principal (0-100%). Ambiguu: cei mai buni doi candidați au scoruri la mai puțin de 5% unul de altul; eticheta rămâne incertă până la finalul ciclului.",
     "feedback_detected": "WashData a detectat: {name}",
     "import_undo_hint": "Se păstrează un punct de restaurare de dinainte de ultimul import ({when}): {profiles} profil(uri) și {cycles} ciclu(ri).",
@@ -1243,7 +1245,7 @@
       "label": "Întreținere Automată (curățare nocturnă)"
     },
     "completion_min_seconds": {
-      "doc": "Ciclurile mai scurte de atât (rulări de test, ușa deschisă pentru a mai pune o șosetă) sunt salvate ca Întrerupt și nu primesc notificare de final. Un program scurt pe care WashData l-a învățat contează totuși ca finalizat dacă a atins cel puțin 55% din durata sa obișnuită.",
+      "doc": "Ciclurile mai scurte de atât (rulări de test, ușa deschisă pentru a mai pune o șosetă) sunt salvate ca Întrerupt și nu primesc notificare de final. Un program scurt pe care WashData l-a învățat contează totuși ca finalizat dacă a atins cel puțin 55% din durata sa obișnuită și cel puțin 2,5 min (5 s la o pompă).",
       "label": "Durata Minimă a Ciclului"
     },
     "curve_preroll_seconds": {
@@ -1409,11 +1411,11 @@
       "label": "Titlu Notificare"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minute după finalul unui ciclu până la memento.",
+      "doc": "Minute după finalul unui ciclu până la memento și între repetări.",
       "label": "Întârziere Reamintire"
     },
     "notify_unload_repeat": {
-      "doc": "Retrimiteți mementoul la fiecare „Întârziere Reamintire” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă).",
+      "doc": "Retrimiteți mementoul la fiecare „Întârziere Reamintire” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă). Dacă proprietarul telefonului nu este acasă, apare în schimb „Amintește-mi acasă”: telefoanele sale tac și primesc un singur memento când ajunge.",
       "label": "Repetă Până la Confirmarea Descărcării"
     },
     "off_delay": {

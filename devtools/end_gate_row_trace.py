@@ -20,6 +20,8 @@ rather than ignored, and every flag it takes keeps the harness's default.
 """
 from __future__ import annotations
 
+import argparse
+
 import importlib.util
 import json
 import sys
@@ -37,42 +39,46 @@ def _harness() -> Any:
     return mod
 
 
+def _parse(argv: list[str]) -> argparse.Namespace:
+    """The flags this trace reproduces; anything else exits 2 (PR #558 review: an
+    ignored flag printed a row that differed from the run it was meant to show)."""
+    ap = argparse.ArgumentParser(prog="end_gate_row_trace.py")
+    ap.add_argument("export_sub")
+    ap.add_argument("cid")
+    ap.add_argument("--window", type=float, default=900.0)
+    ap.add_argument("--events", type=int, default=60)
+    ap.add_argument("--anti-wrinkle", default="export")
+    ap.add_argument("--cadence")
+    ap.add_argument("--standby-tail")
+    ap.add_argument("--standby-cadence", default="keepalive")  # the harness's default
+    ap.add_argument("--standby-min", type=float, default=120.0)
+    for flag in ("--tumble-tail", "--shipped-watchdog", "--standby-lift", "--standby-floor"):
+        ap.add_argument(flag, action="store_true")
+    # Accepted so a command copied from an end_gate_eval run works; the trace
+    # always replays one export with every format.
+    for flag in ("--loo", "--all-formats"):
+        ap.add_argument(flag, action="store_true")
+    return ap.parse_args(argv)
+
+
 def main(argv: list[str]) -> int:
-    export_sub, cid, rest = argv[0], argv[1], list(argv[2:])
-    window = 900.0
-    n_events = 60
-    if "--window" in rest:
-        i = rest.index("--window")
-        window = float(rest[i + 1])
-        del rest[i:i + 2]
-    if "--events" in rest:
-        i = rest.index("--events")
-        n_events = int(rest[i + 1])
-        del rest[i:i + 2]
-    unsupported = sorted({"--new-entry", "--no-programs", "--as-type", "--set", "--export"} & set(rest))
-    if unsupported:
-        print(f"not supported here (the row would differ from the run's): {' '.join(unsupported)}")
-        return 2
+    args = _parse(argv)
+    export_sub, cid = args.export_sub, args.cid
+    window, n_events = args.window, args.events
     eg = _harness()
     flags = {
-        "anti_wrinkle": "export", "tumble_tail": False, "shipped_watchdog": False,
-        "cadence": None, "standby": None,
+        "anti_wrinkle": args.anti_wrinkle, "tumble_tail": args.tumble_tail,
+        "shipped_watchdog": args.shipped_watchdog,
+        "cadence": eg._parse_cadence(args.cadence) if args.cadence else None,  # noqa: SLF001
+        "standby": None,
     }
-    if "--anti-wrinkle" in rest:
-        flags["anti_wrinkle"] = rest[rest.index("--anti-wrinkle") + 1]
-    flags["tumble_tail"] = "--tumble-tail" in rest
-    flags["shipped_watchdog"] = "--shipped-watchdog" in rest
-    if "--cadence" in rest:
-        flags["cadence"] = eg._parse_cadence(rest[rest.index("--cadence") + 1])  # noqa: SLF001
-    if "--standby-tail" in rest:
+    if args.standby_tail is not None:
         flags["standby"] = {
-            "level": rest[rest.index("--standby-tail") + 1],
-            "cadence": rest[rest.index("--standby-cadence") + 1]
-            if "--standby-cadence" in rest else "keepalive",  # the harness's default
-            "minutes": float(rest[rest.index("--standby-min") + 1])
-            if "--standby-min" in rest else 120.0,
-            "lift": "--standby-lift" in rest,
-            "floor": "--standby-floor" in rest,
+            "level": args.standby_tail,
+            "cadence": args.standby_cadence,
+            "minutes": args.standby_min,
+            "lift": args.standby_lift,
+            "floor": args.standby_floor,
         }
     eg._setup_replay(False, False)  # noqa: SLF001
     _install_fire_probe()

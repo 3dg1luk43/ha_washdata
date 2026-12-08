@@ -279,3 +279,33 @@ def test_the_length_is_the_underrun_badges_median() -> None:
     cyc = _ended(300.0, "Rinse")
     assert match_rules.completed_by_programme(cyc, 550.0, **LIMITS) is False  # 0.545 < 0.55
     assert match_rules.completed_by_programme(cyc, 540.0, **LIMITS) is True
+
+
+async def test_a_promoted_run_arms_the_tumble_tracker(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review: the still-tumbling tracker (#478) is armed at the end only
+    for a finished status, so a run promoted later never armed it."""
+    manager.profile_store.async_match_profile = AsyncMock(return_value=_result("Rinse"))
+    cycle = _cycle(400.0)
+    with patch.object(manager, "_arm_tumble_tracker") as arm:
+        await manager._async_process_cycle_end(cycle)
+        await hass.async_block_till_done()
+    assert cycle["status"] == "completed"
+    arm.assert_called_once_with(cycle)
+
+
+async def test_the_promotion_uses_the_minima_of_the_end(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review: the minima were read again after the final match's await,
+    so a save meanwhile judged the end by other settings than it was filed by."""
+    async def _match(*_a: Any, **_k: Any) -> Any:
+        manager.detector.config.completion_min_seconds = 300
+        return _result("Rinse")
+
+    manager.profile_store.async_match_profile = AsyncMock(side_effect=_match)
+    cycle = _cycle(400.0)
+    await manager._async_process_cycle_end(cycle, end_minima=(150, 900))
+    await hass.async_block_till_done()
+    assert cycle["status"] == "completed" and cycle["status_promoted"] == "cycle_end"

@@ -636,3 +636,24 @@ def test_the_relabel_gate_compares_which_cycles_were_erased() -> None:
 
     assert loop.compare_relabel([res(["a"])], [res(["a"])]) == []
     assert len(loop.compare_relabel([res(["a"])], [res(["b"])])) == 1
+
+
+def test_relabel_measures_the_quiet_from_the_first_quiet_reading() -> None:
+    """PR #558 review: live counts the quiet before a Finish from the first reading
+    after the last activity; the harness counted from the last active reading, so
+    a 600 s step-hold read as 600 s of quiet."""
+    c = {
+        "id": "q", "termination_reason": "user", "status": "force_stopped",
+        "start_time": "2026-05-01T08:00:00+00:00",
+        "power_data": [[0.0, 400.0], [600.0, 400.0], [1200.0, 0.0]],
+    }
+    _out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "quiet")
+    assert n == 0
+    c2 = {**c, "power_data": [[0.0, 400.0], [600.0, 400.0], [1200.0, 0.0], [1500.0, 0.0]]}
+    _out, n = loop.relabel_hand_ends([c2], 2.0, 180.0, "quiet")
+    assert n == 1
+
+
+def test_a_comparison_with_no_paired_device_fails() -> None:
+    """PR #558 review: disjoint runs, or a device the arm dropped, passed silently."""
+    assert loop.compare_relabel([{"device": "a"}], [{"device": "b"}])

@@ -384,8 +384,7 @@ async def _drop_unsafe_end_gate_updates(
         # correction pass, whichever produced them.
         owners = {OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD}
 
-    def _judge() -> list[str]:
-        engine = manager.learning_manager.suggestion_engine.for_job()
+    def _judge(engine: Any) -> list[str]:
         drops: list[str] = []
         if corrections:
             proposed: dict[str, Any] = {}
@@ -400,6 +399,12 @@ async def _drop_unsafe_end_gate_updates(
                     _coerce_suggested(key, entry.get("value")), updates[key]
                 ):
                     drops.append(key)
+            # Only the whole proposal passed the split check: a subset (a cascade
+            # selected without its Stop) is judged as written (PR #558 review;
+            # 0.6.2 judged what was written).
+            kept = {k: updates[k] for k in corrections if k not in drops}
+            if kept and set(kept) != set(proposed) and not engine.check_correction(kept).ok:
+                drops.extend(kept)
         if off_delay:
             verdict = engine.check_correction({CONF_OFF_DELAY: updates[CONF_OFF_DELAY]})
             if not verdict.ok:
@@ -409,7 +414,10 @@ async def _drop_unsafe_end_gate_updates(
     try:
         for _attempt in range(3):
             before = end_gate_evidence_token(store)
-            drops = await hass.async_add_executor_job(_judge)
+            # The job snapshot reads the entry and states: on the loop.
+            drops = await hass.async_add_executor_job(
+                _judge, manager.learning_manager.suggestion_engine.for_job()
+            )
             if end_gate_evidence_token(store) == before:
                 break
         else:

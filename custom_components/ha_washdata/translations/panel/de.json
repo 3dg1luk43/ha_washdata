@@ -720,6 +720,7 @@
     "rate_quality": "Qualität bewerten",
     "pg_autolabel": "Automatische Beschriftung",
     "pg_label_review": "Bittet um Überprüfung",
+    "pg_label_none": "Nicht beschriftet",
     "pg_ev_match_reverted": "Übereinstimmung zurückgenommen",
     "pg_ev_verified_pause": "Bestätigte Pause",
     "n_samples": "{n} Messwerte",
@@ -844,7 +845,7 @@
     "wipe_all_msg": "⚠️ Dies löscht dauerhaft ALLE Zyklen und Profile. Dies kann nicht rückgängig gemacht werden.",
     "wipe_all_ok": "Alles löschen",
     "force_stop_title": "Zyklus abschließen",
-    "force_stop_msg": "Ist das Gerät fertig? WashData beendet den Zyklus bei seiner letzten Aktivität, speichert ihn als abgeschlossen und sendet die Fertig-Benachrichtigung. Wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen.",
+    "force_stop_msg": "Ist das Gerät fertig? WashData speichert den Zyklus als abgeschlossen und sendet die Fertig-Benachrichtigung. Wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen.",
     "store_import": "Referenzzyklus importieren",
     "store_share": "Im Community-Store teilen",
     "store_share_device": "Dieses Gerät teilen",
@@ -1133,6 +1134,7 @@
     "coverage_gap_cluster": "{count} unbeschriftete Zyklen der letzten Zeit mit etwa {min} Min. Laufzeit sehen nach einem Programm aus, das Sie noch nicht erstellt haben.",
     "pg_label_yes": "Würde am Zyklusende als \"{name}\" beschriftet",
     "pg_label_no": "Würde um Überprüfung bitten: {reason}",
+    "pg_label_skip": "Würde weder beschriften noch nachfragen: {reason}",
     "live_match_debug_tip": "Vertrauen: wie genau die aktuelle Leistungskurve zum besten Kandidatenprofil passt (0-100%). Mehrdeutig: Die beiden besten Kandidaten liegen weniger als 5% auseinander - das Label ist unsicher, bis der Zyklus endet.",
     "feedback_detected": "Von WashData erkannt: {name}",
     "pg_outcome_stale": "Die Einstellungen wurden geändert, seit diese Simulation lief. Sie zeigt noch das alte Ergebnis.",
@@ -1324,7 +1326,7 @@
       "label": "Automatische Wartung (nächtliche Bereinigung)"
     },
     "completion_min_seconds": {
-      "doc": "Zyklen, die kürzer sind als dieser Wert (Testläufe, Tür öffnen, um eine Socke nachzulegen), werden als Unterbrochen gespeichert und erhalten keine Fertig-Benachrichtigung. Ein kurzes Programm, das WashData gelernt hat, zählt trotzdem als abgeschlossen, wenn es mindestens 55 % seiner üblichen Dauer gelaufen ist.",
+      "doc": "Zyklen, die kürzer sind als dieser Wert (Testläufe, Tür öffnen, um eine Socke nachzulegen), werden als Unterbrochen gespeichert und erhalten keine Fertig-Benachrichtigung. Ein kurzes Programm, das WashData gelernt hat, zählt trotzdem als abgeschlossen, wenn es mindestens 55 % seiner üblichen Dauer und mindestens 2,5 Min. (bei einer Pumpe 5 s) gelaufen ist.",
       "label": "Mindestzyklusdauer"
     },
     "curve_preroll_seconds": {
@@ -1490,11 +1492,11 @@
       "label": "Benachrichtigungstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuten nach dem Zyklusende bis zur Erinnerung.",
+      "doc": "Minuten nach dem Zyklusende bis zur Erinnerung und zwischen Wiederholungen.",
       "label": "Erinnerungsverzögerung"
     },
     "notify_unload_repeat": {
-      "doc": "Die Erinnerung alle „Erinnerungsverzögerung“ Minuten erneut senden, bis die Entladung bestätigt ist oder Sie auf „Nicht mehr erinnern“ tippen (mobile App).",
+      "doc": "Die Erinnerung alle „Erinnerungsverzögerung“ Minuten erneut senden, bis die Entladung bestätigt ist oder Sie auf „Nicht mehr erinnern“ tippen (mobile App). Ist die Person, der das Telefon gehört, unterwegs, zeigt die Erinnerung dort stattdessen „Zu Hause erinnern“: deren Telefone bleiben still und erhalten bei der Heimkehr eine Erinnerung.",
       "label": "Wiederholen, bis entladen"
     },
     "off_delay": {

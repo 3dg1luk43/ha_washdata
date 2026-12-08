@@ -714,6 +714,7 @@
         "rate_quality": "Kaliteyi değerlendir",
         "pg_autolabel": "Otomatik etiket",
         "pg_label_review": "İnceleme ister",
+        "pg_label_none": "Etiketlenmez",
         "pg_ev_match_reverted": "Eşleşme geri alındı",
         "pg_ev_verified_pause": "Doğrulanmış duraklama",
         "n_samples": "{n} örnek",
@@ -842,7 +843,7 @@
         "wipe_all_msg": "⚠️ Bu, TÜM döngüleri ve profilleri kalıcı olarak siler. Bu işlem geri alınamaz.",
         "wipe_all_ok": "Her Şeyi Sil",
         "force_stop_title": "Döngüyü Tamamla",
-        "force_stop_msg": "Cihaz işini bitirdi mi? WashData döngüyü son etkinliğinde sonlandırır, tamamlanmış olarak kaydeder ve bitiş bildirimini gönderir. Programı erken durdurduysanız bunun yerine İptal et'i kullanın.",
+        "force_stop_msg": "Cihaz işini bitirdi mi? WashData döngüyü tamamlanmış olarak kaydeder ve bitiş bildirimini gönderir. Programı erken durdurduysanız bunun yerine İptal et'i kullanın.",
         "store_import": "Referans döngüyü içe aktar",
         "store_share": "Topluluk mağazasında paylaş",
         "store_share_device": "Bu cihazı paylaş",
@@ -1129,6 +1130,7 @@
         "coverage_gap_cluster": "Yaklaşık {min} dk süren {count} yakın tarihli etiketsiz döngü, henüz oluşturmadığınız tek bir programa benziyor.",
         "pg_label_yes": "Döngü sonunda \"{name}\" olarak etiketlenirdi",
         "pg_label_no": "İnceleme isterdi: {reason}",
+        "pg_label_skip": "Etiketlenmezdi ve inceleme de istemezdi: {reason}",
         "live_match_debug_tip": "Güven: mevcut güç eğrisinin en iyi aday profille ne kadar yakından eşleştiği (%0-100). Belirsiz: en iyi iki adayın puanları arasındaki fark %5'ten az - döngü bitene kadar etiket belirsizdir.",
         "feedback_detected": "WashData algıladı: {name}",
         "import_undo_hint": "Son içe aktarmadan ({when}) önceki bir geri yükleme noktası saklanıyor: {profiles} profil ve {cycles} döngü.",
@@ -1320,7 +1322,7 @@
             "label": "Otomatik Bakım (gece temizliği)"
         },
         "completion_min_seconds": {
-            "doc": "Bundan kısa döngüler (test çalıştırmaları, çorap eklemek için kapıyı açmak) Kesintiye uğradı olarak kaydedilir ve bitiş bildirimi gönderilmez. WashData'nın öğrendiği kısa bir program, olağan süresinin en az %55'i kadar çalıştıysa yine de tamamlanmış sayılır.",
+            "doc": "Bundan kısa döngüler (test çalıştırmaları, çorap eklemek için kapıyı açmak) Kesintiye uğradı olarak kaydedilir ve bitiş bildirimi gönderilmez. WashData'nın öğrendiği kısa bir program, olağan süresinin en az %55'i kadar ve en az 2,5 dk (pompada 5 sn) çalıştıysa yine de tamamlanmış sayılır.",
             "label": "Min. Döngü Süresi"
         },
         "delay_confirm_seconds": {
@@ -1482,11 +1484,11 @@
             "label": "Bildirim Başlığı"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Döngü bittikten sonra hatırlatıcıya kadar geçecek dakika.",
+            "doc": "Döngü bittikten sonra hatırlatıcıya kadar ve tekrarlar arasında geçecek dakika.",
             "label": "Hatırlatıcı Gecikmesi"
         },
         "notify_unload_repeat": {
-            "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) hatırlatıcıyı her \"Hatırlatıcı Gecikmesi\" dakikada bir yeniden gönderin.",
+            "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) hatırlatıcıyı her \"Hatırlatıcı Gecikmesi\" dakikada bir yeniden gönderin. Telefonun sahibi evde değilse bunun yerine \"Evde hatırlat\" gösterilir: telefonları sessizleşir ve eve vardığında tek bir hatırlatıcı alır.",
             "label": "Boşaltılana Kadar Tekrarla"
         },
         "off_delay": {

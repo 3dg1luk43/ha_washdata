@@ -640,6 +640,7 @@
     "rate_quality": "Avaliar a qualidade",
     "pg_autolabel": "Rotulagem automática",
     "pg_label_review": "Pede revisão",
+    "pg_label_none": "Não rotulado",
     "pg_ev_match_reverted": "Correspondência revertida",
     "pg_ev_verified_pause": "Pausa verificada",
     "n_samples": "{n} amostras",
@@ -768,7 +769,7 @@
     "wipe_all_msg": "⚠️ Isto elimina permanentemente TODOS os ciclos e perfis. Esta ação não pode ser anulada.",
     "wipe_all_ok": "Apagar tudo",
     "force_stop_title": "Concluir ciclo",
-    "force_stop_msg": "O aparelho terminou? O WashData termina o ciclo na sua última atividade, guarda-o como concluído e envia a notificação de fim. Se parou o programa antes do fim, use antes Cancelar.",
+    "force_stop_msg": "O aparelho terminou? O WashData guarda o ciclo como concluído e envia a notificação de fim. Se parou o programa antes do fim, use antes Cancelar.",
     "store_import": "Importar ciclo de referência",
     "store_share": "Partilhar na loja da comunidade",
     "store_share_device": "Partilhar este dispositivo",
@@ -1064,6 +1065,7 @@
     "coverage_gap_cluster": "{count} ciclos recentes sem rótulo de cerca de {min} min parecem ser um programa que ainda não criou.",
     "pg_label_yes": "Seria rotulado como \"{name}\" no fim do ciclo",
     "pg_label_no": "Pediria revisão: {reason}",
+    "pg_label_skip": "Não seria rotulado nem pediria revisão: {reason}",
     "live_match_debug_tip": "Confiança: o quanto a curva de potência atual corresponde ao perfil candidato principal (0-100%). Ambíguo: os dois melhores candidatos têm pontuações a menos de 5% um do outro; a etiqueta fica incerta até o ciclo terminar.",
     "feedback_detected": "O WashData detetou: {name}",
     "import_undo_hint": "É mantido um ponto de restauro de antes da última importação ({when}): {profiles} perfil(is) e {cycles} ciclo(s).",
@@ -1262,7 +1264,7 @@
       "label": "Manutenção Automática (limpeza nocturna)"
     },
     "completion_min_seconds": {
-      "doc": "Os ciclos mais curtos do que isto (testes, abrir a porta para juntar uma meia) são guardados como Interrompido e não recebem notificação de fim. Um programa curto que o WashData aprendeu continua a contar como terminado se tiver atingido pelo menos 55% da sua duração habitual.",
+      "doc": "Os ciclos mais curtos do que isto (testes, abrir a porta para juntar uma meia) são guardados como Interrompido e não recebem notificação de fim. Um programa curto que o WashData aprendeu continua a contar como terminado se tiver atingido pelo menos 55% da sua duração habitual e pelo menos 2,5 min (5 s numa bomba).",
       "label": "Duração Mínima do Ciclo"
     },
     "curve_preroll_seconds": {
@@ -1428,11 +1430,11 @@
       "label": "Título da Notificação"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutos após o fim de um ciclo até ao lembrete.",
+      "doc": "Minutos após o fim de um ciclo até ao lembrete, e entre repetições.",
       "label": "Atraso do Lembrete"
     },
     "notify_unload_repeat": {
-      "doc": "Reenviar o lembrete a cada \"Atraso do Lembrete\" minutos até a descarga ser confirmada ou tocar em \"Parar de lembrar\" (aplicação móvel).",
+      "doc": "Reenviar o lembrete a cada \"Atraso do Lembrete\" minutos até a descarga ser confirmada ou tocar em \"Parar de lembrar\" (aplicação móvel). Se o dono do telemóvel estiver fora de casa, aparece antes \"Lembrar-me em casa\": os seus telemóveis ficam em silêncio e recebem um único lembrete quando chegar.",
       "label": "Repetir Até Confirmar a Descarga"
     },
     "off_delay": {

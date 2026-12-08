@@ -640,6 +640,7 @@
     "rate_quality": "Valuta la qualità",
     "pg_autolabel": "Etichettatura automatica",
     "pg_label_review": "Richiede revisione",
+    "pg_label_none": "Non etichettato",
     "pg_ev_match_reverted": "Abbinamento annullato",
     "pg_ev_verified_pause": "Pausa verificata",
     "n_samples": "{n} campioni",
@@ -768,7 +769,7 @@
     "wipe_all_msg": "⚠️ Questo elimina definitivamente TUTTI i cicli e i profili. L'operazione non può essere annullata.",
     "wipe_all_ok": "Cancella tutto",
     "force_stop_title": "Termina ciclo",
-    "force_stop_msg": "L'elettrodomestico ha finito? WashData chiude il ciclo alla sua ultima attività, lo salva come completato e invia la notifica di fine. Se hai fermato il programma in anticipo, usa invece Annulla.",
+    "force_stop_msg": "L'elettrodomestico ha finito? WashData salva il ciclo come completato e invia la notifica di fine. Se hai fermato il programma in anticipo, usa invece Annulla.",
     "store_import": "Importa ciclo di riferimento",
     "store_share": "Condividi nello store della community",
     "store_share_device": "Condividi questo dispositivo",
@@ -1064,6 +1065,7 @@
     "coverage_gap_cluster": "{count} cicli recenti senza etichetta di circa {min} min sembrano un programma che non hai ancora creato.",
     "pg_label_yes": "Verrebbe etichettato \"{name}\" a fine ciclo",
     "pg_label_no": "Richiederebbe una revisione: {reason}",
+    "pg_label_skip": "Non verrebbe etichettato né sottoposto a revisione: {reason}",
     "live_match_debug_tip": "Fiducia: quanto la curva di potenza attuale corrisponde al profilo candidato migliore (0-100%). Ambiguo: i due candidati migliori hanno punteggi entro il 5% l'uno dall'altro; l'etichetta resta incerta finché il ciclo non termina.",
     "feedback_detected": "WashData ha rilevato: {name}",
     "import_undo_hint": "Viene conservato un punto di ripristino precedente all'ultima importazione ({when}): {profiles} profilo/i e {cycles} ciclo/i.",
@@ -1262,7 +1264,7 @@
       "label": "Manutenzione automatica (pulizia notturna)"
     },
     "completion_min_seconds": {
-      "doc": "I cicli più brevi di così (prove, porta aperta per aggiungere un calzino) vengono salvati come Interrotto e non ricevono la notifica di fine. Un programma breve che WashData ha imparato conta comunque come terminato se ha raggiunto almeno il 55% della sua durata abituale.",
+      "doc": "I cicli più brevi di così (prove, porta aperta per aggiungere un calzino) vengono salvati come Interrotto e non ricevono la notifica di fine. Un programma breve che WashData ha imparato conta comunque come terminato se ha raggiunto almeno il 55% della sua durata abituale e almeno 2,5 min (5 s per una pompa).",
       "label": "Durata minima ciclo"
     },
     "curve_preroll_seconds": {
@@ -1428,11 +1430,11 @@
       "label": "Titolo notifica"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuti dopo la fine di un ciclo prima del promemoria.",
+      "doc": "Minuti dopo la fine di un ciclo prima del promemoria, e tra una ripetizione e l'altra.",
       "label": "Ritardo promemoria"
     },
     "notify_unload_repeat": {
-      "doc": "Invia di nuovo il promemoria ogni \"Ritardo promemoria\" minuti finché lo scarico non viene confermato o tocchi \"Interrompi promemoria\" (app mobile).",
+      "doc": "Invia di nuovo il promemoria ogni \"Ritardo promemoria\" minuti finché lo scarico non viene confermato o tocchi \"Interrompi promemoria\" (app mobile). Se il proprietario del telefono è fuori casa, viene mostrato invece \"Ricordamelo a casa\": i suoi telefoni tacciono e ricevono un solo promemoria quando arriva.",
       "label": "Ripeti fino alla conferma di scarico"
     },
     "off_delay": {

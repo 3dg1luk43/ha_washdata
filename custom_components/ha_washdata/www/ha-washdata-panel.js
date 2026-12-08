@@ -250,7 +250,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'start_energy_threshold', label: 'Start Energy', internal: true, unit: 'Wh', type: 'number', step: 0.01, min: 0, def: 0.2,
         doc: 'Energy the appliance must use before the cycle counts as running. A short power spike uses little energy, so it does not start a cycle.' },
       { key: 'completion_min_seconds', label: 'Min Cycle Duration', unit: 's', type: 'number', min: 0, def: 600,
-        doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length.' },
+        doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length and at least 2.5 min (5 s on a pump).' },
       { key: 'curve_preroll_seconds', label: 'Curve Pre-roll', unit: 's', type: 'number', step: 10, min: 0, max: 600, def: 0,
         doc: 'Adds readings from failed start attempts to the front of a cycle, for machines that probe before starting (door lock, first fill). 300 s covers most; 0 = off. Recorded starts move earlier, so learned durations drift for a while.' },
     ] },
@@ -430,9 +430,9 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_unload_enabled', label: 'Unload Reminder', type: 'checkbox', basic: true,
         doc: 'After a finished cycle, remind you to take the load out. Works on its own: tap "Unloaded" on the notification (mobile app) or press the Mark Unloaded button. A Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors) confirms it too.' },
       { key: 'notify_unload_delay_minutes', label: 'Reminder Delay', unit: 'min', type: 'number', min: 1, def: 60, basic: true,
-        doc: 'Minutes after a cycle ends before the reminder.' },
+        doc: 'Minutes after a cycle ends before the reminder, and between repeats.' },
       { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
-        doc: 'Resend the reminder every "Reminder Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app).' },
+        doc: 'Resend the reminder every "Reminder Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app). If the phone\'s owner is away, it shows "Remind me at home" instead: their phones go quiet and get one reminder when they arrive.' },
       { key: 'notify_unload_message', label: 'Reminder Message', type: 'textarea', def: '{device} finished {duration} min ago - laundry is still inside.',
         doc: 'Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
     ] },
@@ -4042,8 +4042,13 @@ class HaWashdataPanel extends HTMLElement {
     const usage = mt && mt.usage;
     if (!usage || typeof usage !== 'object') return '';
     const keys = ['30', '90', '365', 'all'];
-    let range = '90';
-    try { const r = localStorage.getItem('wd-usage-range'); if (keys.includes(r)) range = r; } catch (_) { /* private mode */ }
+    // Kept in memory too: a browser that refuses storage keeps the choice for
+    // the session instead of snapping back (PR #558 review).
+    let range = keys.includes(this._usageRange) ? this._usageRange : '90';
+    if (!keys.includes(this._usageRange)) {
+      try { const r = localStorage.getItem('wd-usage-range'); if (keys.includes(r)) range = r; } catch (_) { /* private mode */ }
+      this._usageRange = range;
+    }
     const u = usage[range] || {};
     // One decimal, none when it is a whole number ("every 2 days", not "2.0"). The
     // plural form is chosen from the same rounded value the text shows.
@@ -8910,6 +8915,12 @@ class HaWashdataPanel extends HTMLElement {
       unknown_profile: this._tText('pg_label_reason.unknown_profile', {}, 'Program no longer exists'),
     };
     const why = reasons[o.label_reason] || this._tText('pg_label_reason.not_evaluated', {}, 'Not evaluated');
+    // Live asks for review only when the label gate refuses a close call; a weak
+    // or missing fit is left unlabelled without a question (learning.py).
+    if (o.label_reason !== 'ambiguous' && o.label_reason !== 'margin') {
+      return { ok: false, short: this._tText('lbl.pg_label_none', {}, 'Not labelled'),
+        tip: this._tText('msg.pg_label_skip', {reason: why}, `Not labelled and not asked: ${why}`) };
+    }
     return { ok: false, short: this._tText('lbl.pg_label_review', {}, 'Asks for review'),
       tip: this._tText('msg.pg_label_no', {reason: why}, `Would ask for review: ${why}`) };
   }
@@ -13535,6 +13546,7 @@ class HaWashdataPanel extends HTMLElement {
     // #542: the usage line's period, remembered per browser.
     const usageSel = sr.getElementById('wd-usage-range');
     const onUsageRange = (sel) => sel.addEventListener('change', () => {
+      this._usageRange = sel.value;
       try { localStorage.setItem('wd-usage-range', sel.value); } catch (_) { /* private mode */ }
       // Repaint only this line: a full _render() would wipe unsaved maintenance
       // notes and reminder intervals on the same page (PR #558 review).
@@ -15139,7 +15151,7 @@ class HaWashdataPanel extends HTMLElement {
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
-        message: this._tText('modal.force_stop_msg', {}, 'Has the appliance finished? WashData ends the cycle at its last activity, saves it as finished and sends the finish notification. If you stopped the program early, use Cancel instead.'),
+        message: this._tText('modal.force_stop_msg', {}, 'Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. If you stopped the program early, use Cancel instead.'),
         okLabel: this._tText('btn.force_stop', {}, 'Finish'),
         okPrimary: true,
         onOk: async () => {

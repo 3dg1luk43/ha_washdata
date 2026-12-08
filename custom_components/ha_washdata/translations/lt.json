@@ -61,6 +61,7 @@
       "timer_pause_body_suffix": "Ciklas pristabdytas. Atidarykite WashData skydelį, kad tęstumėte.",
       "unload_dismiss_action_title": "Nustoti priminti",
       "unload_done_action_title": "Iškrauta",
+      "unload_home_action_title": "Priminti namuose",
       "review_action_title": "Tai buvo {program}",
       "notify_live_waiting_message": "{device}: Kol kas neatpažintas joks profilis.",
       "vs_typical_longer": "{pct}% ilgiau nei įprastai",

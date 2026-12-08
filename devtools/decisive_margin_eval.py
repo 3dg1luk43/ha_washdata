@@ -290,7 +290,6 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
         # (``[t_s, state, target or None, target_expected_s or None]``).
         changes: list[list[Any]] = []
         det_state = None
-        profiles = fold.get_profiles()
         for ev in sim.get("events") or []:
             etype, detail = ev.get("type"), str(ev.get("detail") or "")
             if etype == "state":
@@ -303,7 +302,7 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 target = detail.split(" -> ", 1)[1].rsplit(" (conf=", 1)[0]
                 shown.append(target)
                 changes.append([float(ev.get("t") or 0.0), det_state, target,
-                                _profile_expected(profiles, target)])
+                                _profile_expected(fold, target)])
             elif etype == "match_reverted":
                 shown.append(None)
                 changes.append([float(ev.get("t") or 0.0), det_state, None, None])
@@ -362,13 +361,22 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
     return rows
 
 
-def _profile_expected(profiles: Any, name: Any) -> float | None:
-    """A profile's ``avg_duration`` in seconds, or None."""
+def _profile_expected(fold: Any, name: Any) -> float | None:
+    """The duration a switch to ``name`` adopts, in seconds, or None: the match
+    snapshot's, i.e. the envelope's ``target_duration``, else the profile's
+    ``avg_duration`` (PR #558 review: only the average was read)."""
+    from custom_components.ha_washdata import match_rules  # noqa: PLC0415
+
     try:
-        value = float((profiles.get(name) or {}).get("avg_duration") or 0.0)
+        env = fold.get_envelope(name) or {}
+        for value in (env.get("target_duration"),
+                      (fold.get_profiles().get(name) or {}).get("avg_duration")):
+            got = match_rules.profile_duration(value)
+            if got is not None:
+                return got
     except (AttributeError, TypeError, ValueError):
         return None
-    return value if value > 0 else None
+    return None
 
 
 def _key(path: Path) -> str:

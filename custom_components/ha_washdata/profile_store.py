@@ -4656,7 +4656,12 @@ class ProfileStore:
         profiles = self.get_profiles()
         for g in raw.values():
             if isinstance(g, dict) and isinstance(g.get("members"), list):
-                g["members"] = [m for m in g["members"] if m in profiles]
+                kept = [m for m in g["members"] if m in profiles]
+                # Written only when a member went: the Playground and the match
+                # snapshots read this from the executor, and a write on every
+                # read raced a panel edit of the same list (PR #558 review).
+                if len(kept) != len(g["members"]):
+                    g["members"] = kept
         return cast(dict[str, JSONDict], raw)
 
     def _members_in_other_groups(self, members: list[str], exclude: str | None) -> dict[str, str]:

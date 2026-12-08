@@ -720,6 +720,7 @@
     "rate_quality": "Vurder kvalitet",
     "pg_autolabel": "Auto-merking",
     "pg_label_review": "Ber om gjennomgang",
+    "pg_label_none": "Ikke merket",
     "pg_ev_match_reverted": "Treff tilbakestilt",
     "pg_ev_verified_pause": "Bekreftet pause",
     "n_samples": "{n} målinger",
@@ -844,7 +845,7 @@
     "wipe_all_msg": "⚠️ Dette sletter permanent ALLE sykluser og profiler. Dette kan ikke angres.",
     "wipe_all_ok": "Slett alt",
     "force_stop_title": "Fullfør syklus",
-    "force_stop_msg": "Er apparatet ferdig? WashData avslutter syklusen ved siste aktivitet, lagrer den som fullført og sender ferdigvarselet. Hvis du stoppet programmet før tiden, bruk Avbryt i stedet.",
+    "force_stop_msg": "Er apparatet ferdig? WashData lagrer syklusen som fullført og sender ferdigvarselet. Hvis du stoppet programmet før tiden, bruk Avbryt i stedet.",
     "store_import": "Importer referansesyklus",
     "store_share": "Del i fellesskapsbutikken",
     "store_share_device": "Del dette apparatet",
@@ -1133,6 +1134,7 @@
     "coverage_gap_cluster": "{count} nylige umerkede sykluser på omtrent {min} min ser ut som ett program du ikke har opprettet ennå.",
     "pg_label_yes": "Ville blitt merket \"{name}\" ved syklusens slutt",
     "pg_label_no": "Ville bedt om gjennomgang: {reason}",
+    "pg_label_skip": "Ville verken merket eller bedt om gjennomgang: {reason}",
     "live_match_debug_tip": "Konfidens: hvor godt den nåværende effektkurven samsvarer med den beste kandidatprofilen (0-100%). Tvetydig: de to beste kandidatene scorer innenfor 5% av hverandre - merket er usikkert til syklusen er ferdig.",
     "feedback_detected": "WashData oppdaget: {name}",
     "pg_outcome_stale": "Innstillingene er endret siden denne simuleringen kjørte. Den viser fortsatt det gamle resultatet.",
@@ -1328,7 +1330,7 @@
       "label": "Automatisk vedlikehold (nattlig opprydding)"
     },
     "completion_min_seconds": {
-      "doc": "Sykluser kortere enn dette (prøvekjøringer, åpne døren for å legge inn en sokk) lagres som Avbrutt og får ingen ferdigmelding. Et kort program som WashData har lært, teller likevel som fullført hvis det har kjørt minst 55 % av sin vanlige varighet.",
+      "doc": "Sykluser kortere enn dette (prøvekjøringer, åpne døren for å legge inn en sokk) lagres som Avbrutt og får ingen ferdigmelding. Et kort program som WashData har lært, teller likevel som fullført hvis det har kjørt minst 55 % av sin vanlige varighet og minst 2,5 min (5 s på en pumpe).",
       "label": "Min. syklusvarighet"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Varselstittel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutter etter at en syklus slutter før påminnelsen.",
+      "doc": "Minutter etter at en syklus slutter før påminnelsen, og mellom gjentakelser.",
       "label": "Påminnelsesforsinkelse"
     },
     "notify_unload_repeat": {
-      "doc": "Send påminnelsen på nytt hvert \"Påminnelsesforsinkelse\" minutt til utlastingen er bekreftet eller du trykker \"Stopp påminnelser\" (mobilapp).",
+      "doc": "Send påminnelsen på nytt hvert \"Påminnelsesforsinkelse\" minutt til utlastingen er bekreftet eller du trykker \"Stopp påminnelser\" (mobilapp). Hvis telefonens eier ikke er hjemme, vises \"Påminn meg hjemme\" i stedet: eierens telefoner blir stille og får én påminnelse ved hjemkomst.",
       "label": "Gjenta til utlastet"
     },
     "off_delay": {

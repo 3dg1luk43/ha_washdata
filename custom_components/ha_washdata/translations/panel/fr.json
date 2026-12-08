@@ -640,6 +640,7 @@
     "rate_quality": "Évaluer la qualité",
     "pg_autolabel": "Étiquetage automatique",
     "pg_label_review": "Demande une révision",
+    "pg_label_none": "Non étiqueté",
     "pg_ev_match_reverted": "Correspondance annulée",
     "pg_ev_verified_pause": "Pause vérifiée",
     "n_samples": "{n} échantillons",
@@ -768,7 +769,7 @@
     "wipe_all_msg": "⚠️ Cela supprime définitivement TOUS les cycles et profils. Cette action est irréversible.",
     "wipe_all_ok": "Tout effacer",
     "force_stop_title": "Terminer le cycle",
-    "force_stop_msg": "L'appareil a-t-il terminé ? WashData clôt le cycle à sa dernière activité, l'enregistre comme terminé et envoie la notification de fin. Si vous avez arrêté le programme avant la fin, utilisez plutôt Annuler.",
+    "force_stop_msg": "L'appareil a-t-il terminé ? WashData enregistre le cycle comme terminé et envoie la notification de fin. Si vous avez arrêté le programme avant la fin, utilisez plutôt Annuler.",
     "store_import": "Importer un cycle de référence",
     "store_share": "Partager sur la boutique communautaire",
     "store_share_device": "Partager cet appareil",
@@ -1064,6 +1065,7 @@
     "coverage_gap_cluster": "{count} cycles récents sans étiquette d'environ {min} min ressemblent à un programme que vous n'avez pas encore créé.",
     "pg_label_yes": "Serait étiqueté « {name} » en fin de cycle",
     "pg_label_no": "Demanderait une révision : {reason}",
+    "pg_label_skip": "Ne serait ni étiqueté ni soumis à révision : {reason}",
     "live_match_debug_tip": "Confiance : degré de correspondance entre la courbe de puissance actuelle et le profil candidat en tête (0-100 %). Ambigu : les scores des deux meilleurs candidats sont à moins de 5 % l'un de l'autre ; l'étiquette reste incertaine jusqu'à la fin du cycle.",
     "feedback_detected": "WashData a détecté : {name}",
     "import_undo_hint": "Un point de restauration d'avant la dernière importation ({when}) est conservé : {profiles} profil(s) et {cycles} cycle(s).",
@@ -1262,7 +1264,7 @@
       "label": "Maintenance automatique (nettoyage nocturne)"
     },
     "completion_min_seconds": {
-      "doc": "Les cycles plus courts que cette durée (essais, porte ouverte pour ajouter une chaussette) sont enregistrés comme Interrompu et ne reçoivent pas de notification de fin. Un programme court que WashData a appris compte quand même comme terminé s'il a atteint au moins 55 % de sa durée habituelle.",
+      "doc": "Les cycles plus courts que cette durée (essais, porte ouverte pour ajouter une chaussette) sont enregistrés comme Interrompu et ne reçoivent pas de notification de fin. Un programme court que WashData a appris compte quand même comme terminé s'il a atteint au moins 55 % de sa durée habituelle et au moins 2,5 min (5 s pour une pompe).",
       "label": "Durée minimale du cycle"
     },
     "curve_preroll_seconds": {
@@ -1428,11 +1430,11 @@
       "label": "Titre de notification"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutes après la fin d'un cycle avant le rappel.",
+      "doc": "Minutes après la fin d'un cycle avant le rappel, et entre deux répétitions.",
       "label": "Délai du rappel"
     },
     "notify_unload_repeat": {
-      "doc": "Renvoyer le rappel toutes les « Délai du rappel » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile).",
+      "doc": "Renvoyer le rappel toutes les « Délai du rappel » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile). Si le propriétaire du téléphone est absent, c'est « Me le rappeler à la maison » qui s'affiche à la place : ses téléphones se taisent et reçoivent un seul rappel à son arrivée.",
       "label": "Répéter jusqu'au déchargement"
     },
     "off_delay": {

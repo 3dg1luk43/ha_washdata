@@ -724,6 +724,7 @@
     "rate_quality": "Ohodnotiť kvalitu",
     "pg_autolabel": "Automatické označenie",
     "pg_label_review": "Vyžiada kontrolu",
+    "pg_label_none": "Bez označenia",
     "pg_ev_match_reverted": "Zhoda zrušená",
     "pg_ev_verified_pause": "Overené pozastavenie",
     "n_samples": "{n} vzoriek",
@@ -860,7 +861,7 @@
     "wipe_all_msg": "⚠️ Týmto trvalo odstránite VŠETKY cykly a profily. Túto akciu nie je možné vrátiť späť.",
     "wipe_all_ok": "Vymazať všetko",
     "force_stop_title": "Dokončiť cyklus",
-    "force_stop_msg": "Dokončil už spotrebič program? WashData ukončí cyklus v mieste jeho poslednej aktivity, uloží ho ako dokončený a odošle oznámenie o dokončení. Ak ste program zastavili predčasne, použite radšej Zrušiť.",
+    "force_stop_msg": "Dokončil už spotrebič program? WashData uloží cyklus ako dokončený a odošle oznámenie o dokončení. Ak ste program zastavili predčasne, použite radšej Zrušiť.",
     "store_import": "Importovať referenčný cyklus",
     "store_share": "Zdieľať do komunitného obchodu",
     "store_share_device": "Zdieľať nastavenie zariadenia",
@@ -1161,6 +1162,7 @@
     "coverage_gap_cluster": "Nedávne neoznačené cykly ({count}) s dĺžkou približne {min} min vyzerajú ako jeden program, ktorý ste ešte nevytvorili.",
     "pg_label_yes": "Na konci cyklu by bol označený ako \"{name}\"",
     "pg_label_no": "Vyžiadala by sa kontrola: {reason}",
+    "pg_label_skip": "Nebol by označený ani by sa nevyžiadala kontrola: {reason}",
     "live_match_debug_tip": "Spoľahlivosť: ako presne aktuálna krivka príkonu zodpovedá najlepšiemu kandidátskemu profilu (0-100 %). Nejednoznačné: dvaja najlepší kandidáti majú skóre v rozmedzí 5 % od seba, takže štítok je neistý až do konca cyklu.",
     "feedback_detected": "WashData rozpoznal: {name}",
     "import_undo_hint": "Uchováva sa bod obnovenia spred posledného importu ({when}): {profiles} profilov a {cycles} cyklov.",
@@ -1347,7 +1349,7 @@
       "label": "Automatická údržba (nočné čistenie)"
     },
     "completion_min_seconds": {
-      "doc": "Cykly kratšie ako tento čas (skúšobné behy, otvorenie dvierok kvôli pridaniu ponožky) sa uložia ako prerušené a nedostanú upozornenie o dokončení. Krátky program, ktorý sa WashData naučilo, sa aj tak počíta ako dokončený, ak bežal aspoň 55 % svojej obvyklej dĺžky.",
+      "doc": "Cykly kratšie ako tento čas (skúšobné behy, otvorenie dvierok kvôli pridaniu ponožky) sa uložia ako prerušené a nedostanú upozornenie o dokončení. Krátky program, ktorý sa WashData naučilo, sa aj tak počíta ako dokončený, ak bežal aspoň 55 % svojej obvyklej dĺžky a aspoň 2,5 min (pri čerpadle 5 s).",
       "label": "Min. trvanie cyklu"
     },
     "delay_confirm_seconds": {
@@ -1509,11 +1511,11 @@
       "label": "Nadpis upozornenia"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minúty od konca cyklu do pripomienky.",
+      "doc": "Minúty od konca cyklu do pripomienky a medzi jej opakovaniami.",
       "label": "Oneskorenie pripomienky"
     },
     "notify_unload_repeat": {
-      "doc": "Opakovať pripomienku každých „Oneskorenie pripomienky“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia).",
+      "doc": "Opakovať pripomienku každých „Oneskorenie pripomienky“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia). Ak majiteľ telefónu nie je doma, zobrazí sa namiesto toho „Pripomenúť doma“: jeho telefóny stíchnu a dostanú jednu pripomienku, keď príde domov.",
       "label": "Opakovať do vyloženia"
     },
     "off_delay": {

@@ -724,6 +724,7 @@
     "rate_quality": "Oceń jakość",
     "pg_autolabel": "Automatyczne oznaczanie",
     "pg_label_review": "Prosi o przegląd",
+    "pg_label_none": "Bez etykiety",
     "pg_ev_match_reverted": "Dopasowanie cofnięte",
     "pg_ev_verified_pause": "Potwierdzona pauza",
     "n_samples": "{n} próbek",
@@ -860,7 +861,7 @@
     "wipe_all_msg": "⚠️ To trwale usuwa WSZYSTKIE cykle i profile. Tej operacji nie można cofnąć.",
     "wipe_all_ok": "Wyczyść wszystko",
     "force_stop_title": "Zakończ cykl",
-    "force_stop_msg": "Czy urządzenie skończyło pracę? WashData zakończy cykl w chwili jego ostatniej aktywności, zapisze go jako zakończony i wyśle powiadomienie o zakończeniu. Jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj.",
+    "force_stop_msg": "Czy urządzenie skończyło pracę? WashData zapisze cykl jako zakończony i wyśle powiadomienie o zakończeniu. Jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj.",
     "store_import": "Importuj cykl referencyjny",
     "store_share": "Udostępnij w sklepie społecznościowym",
     "store_share_device": "Udostępnij konfigurację urządzenia",
@@ -1161,6 +1162,7 @@
     "coverage_gap_cluster": "Ostatnie nieoznakowane cykle ({count}) trwające około {min} min wyglądają na jeden program, którego jeszcze nie utworzono.",
     "pg_label_yes": "Na końcu cyklu zostałby oznaczony jako \"{name}\"",
     "pg_label_no": "Trafiłby do przeglądu: {reason}",
+    "pg_label_skip": "Bez etykiety i bez prośby o przegląd: {reason}",
     "live_match_debug_tip": "Zaufanie: jak dokładnie bieżąca krzywa mocy pasuje do najlepszego profilu-kandydata (0-100%). Niejednoznaczne: wyniki dwóch najlepszych kandydatów różnią się o mniej niż 5%, więc etykieta jest niepewna aż do zakończenia cyklu.",
     "feedback_detected": "WashData wykrył: {name}",
     "import_undo_hint": "Zachowano punkt przywracania sprzed ostatniego importu ({when}): {profiles} profil(e) i {cycles} cykl(e).",
@@ -1347,7 +1349,7 @@
       "label": "Automatyczna Konserwacja (nocne czyszczenie)"
     },
     "completion_min_seconds": {
-      "doc": "Cykle krótsze niż ten czas (przebiegi próbne, otwarcie drzwi, by dorzucić skarpetkę) są zapisywane jako przerwane i nie dostają powiadomienia o zakończeniu. Krótki program, którego WashData się nauczył, i tak liczy się jako zakończony, jeśli trwał co najmniej 55% swojego zwykłego czasu.",
+      "doc": "Cykle krótsze niż ten czas (przebiegi próbne, otwarcie drzwi, by dorzucić skarpetkę) są zapisywane jako przerwane i nie dostają powiadomienia o zakończeniu. Krótki program, którego WashData się nauczył, i tak liczy się jako zakończony, jeśli trwał co najmniej 55% swojego zwykłego czasu i co najmniej 2,5 min (5 s w przypadku pompy).",
       "label": "Minimalny Czas Trwania Cyklu"
     },
     "delay_confirm_seconds": {
@@ -1509,11 +1511,11 @@
       "label": "Tytuł Powiadomienia"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuty od zakończenia cyklu do przypomnienia.",
+      "doc": "Minuty od zakończenia cyklu do przypomnienia i między kolejnymi przypomnieniami.",
       "label": "Opóźnienie Przypomnienia"
     },
     "notify_unload_repeat": {
-      "doc": "Ponawiaj przypomnienie co „Opóźnienie Przypomnienia” minut, aż rozładunek zostanie potwierdzony lub dotkniesz „Przestań przypominać” (aplikacja mobilna).",
+      "doc": "Ponawiaj przypomnienie co „Opóźnienie Przypomnienia” minut, aż rozładunek zostanie potwierdzony lub dotkniesz „Przestań przypominać” (aplikacja mobilna). Jeśli właściciela telefonu nie ma w domu, zamiast tego pojawia się „Przypomnij w domu”: jego telefony milkną i dostają jedno przypomnienie, gdy wróci do domu.",
       "label": "Powtarzaj do rozładowania"
     },
     "off_delay": {

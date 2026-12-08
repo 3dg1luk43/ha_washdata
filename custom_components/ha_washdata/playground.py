@@ -1811,6 +1811,30 @@ class _DetailSim:
                 "Playground detail replay failed for %s: %s", self.cycle.get("id"), exc
             )
 
+    def _promote_end(self, i: int, label: str | None) -> bool:
+        """Register item 725 on stored end ``i`` labelled ``label``, as the manager
+        at the cycle end, where the cycle is not stored yet: its own length stays
+        out of the median (item 727). The finished event then reads the stored
+        status. True when promoted."""
+        piece = self.captured[i]
+        if label is None or not match_rules.completed_by_programme(
+            {**piece, "profile_name": label},
+            match_rules.programme_length_s(
+                self.store, label, self.store.get_profiles(),
+                exclude_id=self.cycle.get("id"),
+            ),
+            interrupted_min_s=self.config.interrupted_min_seconds,
+            completion_min_s=self.config.completion_min_seconds,
+        ):
+            return False
+        end = self.cycle_ends[i] if i < len(self.cycle_ends) else None
+        if end is not None and isinstance(end.get("event"), dict):
+            end["event"]["detail"] = (
+                f"reason={piece.get('termination_reason')} status=completed"
+                f"{_gate_suffix(piece)}"
+            )
+        return True
+
     def finalize(self) -> dict[str, Any]:
         outcome = self.outcome
         last_match = dict(self.last_match)
@@ -1843,24 +1867,24 @@ class _DetailSim:
                 outcome["would_label"] = label is not None
                 outcome["label_profile"] = label
                 outcome["label_reason"] = reason
-                # Register item 725, as the manager at the cycle end, where the
-                # cycle is not stored yet: its own length stays out of the median
-                # (item 727). The finished event then reads the stored status.
-                if label is not None and match_rules.completed_by_programme(
-                    {**primary, "profile_name": label},
-                    match_rules.programme_length_s(
-                        self.store, label, self.store.get_profiles(),
-                        exclude_id=self.cycle.get("id"),
-                    ),
+                if self._promote_end(idx, label):
+                    outcome["status"] = "completed"
+            # Register item 725 on every other stored end too, as live judges each
+            # one (PR #558 review); the outcome follows the primary only.
+            for i in kept:
+                if i == idx or i >= len(self.cycle_ends):
+                    continue
+                piece = self.captured[i]
+                if not match_rules.interrupted_by_minimum_only(
+                    piece,
                     interrupted_min_s=self.config.interrupted_min_seconds,
                     completion_min_s=self.config.completion_min_seconds,
                 ):
-                    outcome["status"] = "completed"
-                    if isinstance(end.get("event"), dict):
-                        end["event"]["detail"] = (
-                            f"reason={primary.get('termination_reason')} status=completed"
-                            f"{_gate_suffix(primary)}"
-                        )
+                    continue  # the cheap check first: no label pass for most ends
+                piece_label, _reason = self._label_decision(
+                    piece, self.cycle_ends[i]["live_result"]
+                )
+                self._promote_end(i, piece_label)
         outcome["matched_profile"] = last_match["name"]
         outcome["confidence"] = (
             round(float(last_match["conf"]), 3) if last_match["name"] else None

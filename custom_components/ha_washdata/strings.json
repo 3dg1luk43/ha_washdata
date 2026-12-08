@@ -62,6 +62,7 @@
       "timer_pause_body_suffix": "The cycle is paused. Open the WashData panel to resume.",
       "unload_dismiss_action_title": "Stop reminding",
       "unload_done_action_title": "Unloaded",
+      "unload_home_action_title": "Remind me at home",
       "review_action_title": "It was {program}",
       "vs_typical_longer": "{pct}% longer than usual",
       "vs_typical_shorter": "{pct}% shorter than usual",

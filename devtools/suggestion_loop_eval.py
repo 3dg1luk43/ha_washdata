@@ -1091,10 +1091,14 @@ def relabel_hand_ends(
         if last is None or last < 1:
             out.append(c)
             continue
-        quiet = pts[-1][0] - pts[last][0]
+        # From the first reading after the last activity, as the live Finish
+        # counts it (PR #558 review): the last active reading holds until then.
+        quiet_from = pts[last + 1][0] if last + 1 < len(pts) else pts[last][0]
+        end_off = pts[-1][0]
         start, end = _parse_utc(c.get("start_time")), _stored_end(c)
         if start is not None and end is not None:
-            quiet = max(quiet, (end - start).total_seconds() - pts[last][0])
+            end_off = max(end_off, (end - start).total_seconds())
+        quiet = end_off - quiet_from
         if mode == "quiet" and quiet < off_delay_s:
             out.append(c)
             continue
@@ -1785,6 +1789,11 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
     """
     by = {r["device"]: _arm_view(r) for r in base}
     bad: list[str] = []
+    # A device the arm dropped, or runs with nothing in common, is no pass (PR #558).
+    arm_devices = {r["device"] for r in arm}
+    bad += [f"{d}: in the baseline, missing from the arm" for d in sorted(set(by) - arm_devices)]
+    if not set(by) & arm_devices:
+        bad.append("no device is in both runs")
     print(f"{'device':<34}{'type':<16}{'relab':>6}  offers +/-            corr+  erased  standby")
     for r in sorted(arm, key=lambda r: (r.get("device_type") or "", r["device"])):
         a, b = _arm_view(r), by.get(r["device"])

@@ -112,3 +112,15 @@ async def test_a_committed_cycle_keeps_the_live_expected_length(
 def test_review_expected_duration(profile, program, live, expected) -> None:
     profiles = None if expected is None and profile != "Gone" else _PROFILES
     assert review_expected_duration(profile, program, live, profiles) == expected
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [("3600", 3600.0), (3600, 3600.0), ("nan", None), (-1, None), (10**400, None), ("x", None)],
+)
+def test_the_stored_length_is_validated(stored: Any, expected: Any) -> None:
+    """PR #558 review: an imported definition can hold ``avg_duration="3600"``;
+    returned raw, the review pass divided by a string and the remaining learning
+    passes were skipped."""
+    profiles = {"Eco": {"avg_duration": stored}}
+    assert review_expected_duration("Eco", "Other", None, profiles) == expected

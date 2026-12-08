@@ -709,6 +709,7 @@
         "rate_quality": "评价质量",
         "pg_autolabel": "自动标记",
         "pg_label_review": "请求审查",
+        "pg_label_none": "不标记",
         "pg_ev_match_reverted": "匹配已撤回",
         "pg_ev_verified_pause": "已验证暂停",
         "n_samples": "{n} 个样本",
@@ -833,7 +834,7 @@
         "wipe_all_msg": "⚠️ 这将永久删除所有周期和配置文件。此操作无法撤销。",
         "wipe_all_ok": "清除全部",
         "force_stop_title": "标记周期完成",
-        "force_stop_msg": "设备已运行结束了吗？WashData 将在最后一次活动处结束周期，保存为已完成并发送完成通知。如果您提前停止了程序，请改用“中止”。",
+        "force_stop_msg": "设备已运行结束了吗？WashData 将把周期保存为已完成并发送完成通知。如果您提前停止了程序，请改用“中止”。",
         "store_import": "导入参考周期",
         "store_share": "分享到社区商店",
         "store_share_device": "分享此设备",
@@ -1113,6 +1114,7 @@
         "coverage_gap_cluster": "最近有 {count} 个未标记周期（约 {min} 分钟）看起来是同一个您尚未创建的程序。",
         "pg_label_yes": "周期结束时将被标记为“{name}”",
         "pg_label_no": "将请求审查：{reason}",
+        "pg_label_skip": "不会标记，也不会请求审查：{reason}",
         "live_match_debug_tip": "置信度：当前功率曲线与排名第一的候选配置文件的吻合程度（0-100%）。不明确：两个最佳候选的得分相差不到 5%，在周期结束前标签尚不确定。",
         "feedback_detected": "WashData 检测到：{name}",
         "import_undo_hint": "已保留上次导入（{when}）之前的还原点：{profiles} 个配置文件和 {cycles} 个周期。",
@@ -1301,7 +1303,7 @@
             "label": "自动维护（每夜清理）"
         },
         "completion_min_seconds": {
-            "doc": "短于此值的周期（例如测试运行、开门添加袜子）将保存为“已中断”，且不发送完成通知。但 WashData 已学会的短程序若至少运行了其通常时长的 55%，仍计为“已完成”。",
+            "doc": "短于此值的周期（例如测试运行、开门添加袜子）将保存为“已中断”，且不发送完成通知。但 WashData 已学会的短程序若至少运行了其通常时长的 55%，且至少 2.5 分钟（水泵为 5 秒），仍计为“已完成”。",
             "label": "最短周期时长"
         },
         "delay_confirm_seconds": {
@@ -1463,11 +1465,11 @@
             "label": "通知标题"
         },
         "notify_unload_delay_minutes": {
-            "doc": "周期结束后多少分钟发送提醒。",
+            "doc": "周期结束后多少分钟发送提醒，以及重复提醒的间隔。",
             "label": "提醒延迟"
         },
         "notify_unload_repeat": {
-            "doc": "每隔“提醒延迟”分钟重新发送提醒，直到卸载被确认或您点按“停止提醒”（移动应用）。",
+            "doc": "每隔“提醒延迟”分钟重新发送提醒，直到卸载被确认或您点按“停止提醒”（移动应用）。如果手机的主人不在家，则改为显示“到家时提醒”：其手机将不再提醒，到家时收到一次提醒。",
             "label": "重复直到卸载"
         },
         "off_delay": {

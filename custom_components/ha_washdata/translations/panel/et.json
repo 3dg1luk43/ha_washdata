@@ -714,6 +714,7 @@
     "rate_quality": "Hinda kvaliteeti",
     "pg_autolabel": "Automaatne märgistus",
     "pg_label_review": "Palub ülevaatamist",
+    "pg_label_none": "Märgistamata",
     "pg_ev_match_reverted": "Vaste tühistatud",
     "pg_ev_verified_pause": "Kinnitatud paus",
     "n_samples": "{n} proovi",
@@ -842,7 +843,7 @@
     "wipe_all_msg": "⚠️ See kustutab jäädavalt KÕIK tsüklid ja profiilid. Seda ei saa tagasi võtta.",
     "wipe_all_ok": "Pühi kõik",
     "force_stop_title": "Märgi tsükkel lõpetatuks",
-    "force_stop_msg": "Kas seade on lõpetanud? WashData lõpetab tsükli selle viimase tegevuse hetkel, salvestab selle lõpetatuna ja saadab lõpetamise teavituse. Kui peatasite programmi enne lõppu, kasutage selle asemel nuppu Tühista.",
+    "force_stop_msg": "Kas seade on lõpetanud? WashData salvestab tsükli lõpetatuna ja saadab lõpetamise teavituse. Kui peatasite programmi enne lõppu, kasutage selle asemel nuppu Tühista.",
     "store_import": "Impordi võrdlustsükkel",
     "store_share": "Jaga kogukonna poodi",
     "store_share_device": "Jaga seda seadet",
@@ -1129,6 +1130,7 @@
     "coverage_gap_cluster": "{count} hiljutist märgistamata tsüklit kestusega umbes {min} min näivad olevat üks programm, mida pole veel loodud.",
     "pg_label_yes": "Märgistataks tsükli lõpus kui \"{name}\"",
     "pg_label_no": "Paluks ülevaatamist: {reason}",
+    "pg_label_skip": "Ei märgistataks ega küsitaks: {reason}",
     "live_match_debug_tip": "Usaldus: kui hästi praegune võimsuskõver vastab parimale kandidaatprofiilile (0-100%). Ebaselge: kahe parima kandidaadi skoorid erinevad teineteisest vähem kui 5% - silt jääb ebakindlaks, kuni tsükkel lõpeb.",
     "feedback_detected": "WashData tuvastas: {name}",
     "import_undo_hint": "Säilitatakse viimase impordi ({when}) eelne taastepunkt: {profiles} profiili ja {cycles} tsüklit.",
@@ -1328,7 +1330,7 @@
       "label": "Automaatne Hooldus (öine puhastus)"
     },
     "completion_min_seconds": {
-      "doc": "Sellest lühemad tsüklid (testkäivitused, ukse avamine soki lisamiseks) salvestatakse olekuga Katkestatud ja nende kohta lõputeavitust ei saadeta. Lühike programm, mille WashData on õppinud, loetakse siiski lõpetatuks, kui see kestis vähemalt 55% oma tavapärasest kestusest.",
+      "doc": "Sellest lühemad tsüklid (testkäivitused, ukse avamine soki lisamiseks) salvestatakse olekuga Katkestatud ja nende kohta lõputeavitust ei saadeta. Lühike programm, mille WashData on õppinud, loetakse siiski lõpetatuks, kui see kestis vähemalt 55% oma tavapärasest kestusest ja vähemalt 2,5 min (pumbal 5 s).",
       "label": "Min Tsükli Kestus"
     },
     "curve_preroll_seconds": {
@@ -1494,11 +1496,11 @@
       "label": "Teavituse Pealkiri"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutid pärast tsükli lõppu enne meeldetuletust.",
+      "doc": "Minutid pärast tsükli lõppu enne meeldetuletust ja korduste vahel.",
       "label": "Meeldetuletuse Viivitus"
     },
     "notify_unload_repeat": {
-      "doc": "Saadab meeldetuletuse iga „Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus).",
+      "doc": "Saadab meeldetuletuse iga „Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus). Kui telefoni omanik pole kodus, kuvatakse selle asemel „Tuleta kodus meelde“: tema telefonid vaikivad ja saavad ühe meeldetuletuse, kui ta koju jõuab.",
       "label": "Korda, kuni on maha laaditud"
     },
     "off_delay": {
