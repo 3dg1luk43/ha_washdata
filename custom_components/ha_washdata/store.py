@@ -398,6 +398,8 @@ class StoreBridge:
             local_cycle_id, p_id, store_cycle_id(p_id, downsampled),
             legacy_profile_id(store_type, brand, model, program), downsampled, program.strip(),
         )
+        if prior and prior.get("error"):
+            return {"error": prior["error"]}
         if prior:
             return {"store_cycle_id": prior["cycle_id"], "already_shared": True,
                     "program": str(prior.get("program") or "")}
@@ -426,7 +428,8 @@ class StoreBridge:
         points: list[list[float]], program: str,
     ) -> dict[str, Any] | None:
         """The store copy this cycle already has, when uploading would make a second
-        one (``new_cid`` is the id this upload would get); None to go ahead.
+        one (``new_cid`` is the id this upload would get); None to go ahead;
+        ``{"error": STORE_UNREACHABLE}`` when the old-id lookup went unanswered.
 
         The store cycle id hashes the program id, so sharing a recording again after
         renaming its program, or after changing the appliance's brand, model or type,
@@ -448,7 +451,11 @@ class StoreBridge:
         if legacy_pid == p_id:
             return None  # same id rule as before: a re-upload collides on the same id
         legacy_cid = store_cycle_id(legacy_pid, points)
-        if await self._client.cycle_exists(legacy_cid) is not True:
+        exists = await self._client.cycle_exists(legacy_cid)
+        if exists is None:
+            # Unanswered: an old copy may exist, so no upload (as a marker's lookup).
+            return {"error": STORE_UNREACHABLE}
+        if exists is not True:
             return None
         await self._mark_shared([(local_cycle_id, legacy_cid, legacy_pid, program)])
         return {"cycle_id": legacy_cid, "profile_id": legacy_pid, "program": program}
@@ -512,6 +519,8 @@ class StoreBridge:
                 cid, p_id, store_cycle_id(p_id, downsampled),
                 legacy_profile_id(store_type, brand, model, program), downsampled, program,
             )
+            if prior and prior.get("error"):
+                return {"error": prior["error"]}
             if prior:
                 already_ids.append(str(prior["cycle_id"]))
                 continue

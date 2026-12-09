@@ -2326,6 +2326,11 @@ class SuggestionEngine:
         # before an executor dispatch. See _entry_options().
         self._options_snapshot: dict[str, Any] | None = None
 
+    # Set on Apply's job engine: a correction check that cannot run raises instead
+    # of reading as a failed check, which would withdraw the selection and write
+    # the rest (PR #558 review). Every other pass withholds on an error.
+    _raise_check_errors: bool = False
+
     @callback
     def for_job(self, options: dict[str, Any] | None = None) -> "SuggestionEngine":
         """A throwaway engine bound to one config snapshot; loop-only.
@@ -2863,6 +2868,8 @@ class SuggestionEngine:
             ) - self._end_gate_splits(evidence, base, strict=True, can_match=can_match)
             return CorrectionVerdict(not new, "ok" if not new else "splits", len(new))
         except Exception:  # pylint: disable=broad-exception-caught
+            if self._raise_check_errors:
+                raise  # Apply: a check that could not run writes nothing
             _LOGGER.debug("Correction check failed", exc_info=True)
             return CorrectionVerdict(False, "error")
 

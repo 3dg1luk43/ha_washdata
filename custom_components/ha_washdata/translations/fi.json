@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: ”Pakota syklin lopetus” on nyt ”Merkitse sykli valmiiksi”",
-      "description": "WashDatan versiosta 0.6.3 alkaen painike {finish} tarkoittaa ”laite on valmis”: sykli tallennetaan valmiina, valmistumisilmoitus lähetetään ja WashData oppii siitä. Sitä painavat: {users}.\n\nJos jokin niistä painaa sitä pysäyttääkseen ohjelman ennenaikaisesti, muuta se painamaan sen sijaan laitteen {device} painiketta ”Peruuta sykli”, joka tallentaa syklin keskeytyneenä eikä lähetä mitään. Jos tarkoitus on todella ”Merkitse sykli valmiiksi”, ohita tämä huomautus. Huomautus poistuu seuraavassa käynnistyksessä, kun mikään ei enää paina painiketta."
+      "description": "WashDatan versiosta 0.6.3 alkaen painike {finish} tarkoittaa ”laite on valmis”: sykli tallennetaan valmiina, valmistumisilmoitus lähetetään ja WashData oppii siitä. Sitä painavat: {users}.\n\nJos jokin niistä painaa sitä pysäyttääkseen ohjelman ennenaikaisesti, muuta se painamaan sen sijaan laitteen {device} painiketta ”Peruuta sykli”, joka tallentaa syklin keskeytyneenä eikä lähetä valmistumisilmoitusta. Jos tarkoitus on todella ”Merkitse sykli valmiiksi”, ohita tämä huomautus. Huomautus poistuu seuraavassa käynnistyksessä, kun mikään ei enää paina painiketta."
     }
   },
   "exceptions": {

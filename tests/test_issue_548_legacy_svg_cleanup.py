@@ -83,3 +83,21 @@ async def test_setup_removes_them(hass: Any, setup_washdata_entry: Any) -> None:
     await setup_washdata_entry()
     await hass.async_block_till_done(wait_background_tasks=True)
     assert not base.exists()
+
+
+def test_an_unlistable_folder_does_not_stop_the_sweep(tmp_path: Path, monkeypatch, caplog) -> None:
+    """PR #558 review: a folder that could not be listed ended the whole sweep
+    silently, leaving the other folders' charts served without a login."""
+    base = _tree(tmp_path, LEGACY)
+    real = os.listdir
+
+    def _listdir(path: str) -> list[str]:
+        if str(path).endswith("feedback"):
+            raise PermissionError("denied")
+        return real(path)
+
+    monkeypatch.setattr(os, "listdir", _listdir)
+    assert remove_legacy_svgs(str(tmp_path)) == 3
+    assert not (base / "preview").exists()
+    assert not (base / "profiles").exists()
+    assert "Could not list" in caplog.text

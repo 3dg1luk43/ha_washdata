@@ -272,3 +272,25 @@ test('a missing primary entity drops the maintenance section', async ({ page }) 
   await expect(card(page)).toContainText('Entity not found');
   await expect(card(page).locator('button[data-task]')).toHaveCount(0);
 });
+
+test('an armed Mark done does not confirm on another appliance', async ({ page }) => {
+  // PR #558 review round 8: the arm kept only the task id; a registry move of the
+  // card's entities within the 4 s window confirmed the same task id on device d2.
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', [SALT], ALL));
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.click();
+  await expect(btn).toHaveText('Tap again to confirm');
+  await page.evaluate(() => {
+    const c = (window as any).__card;
+    const h = c._hass;
+    const entities: Record<string, any> = {};
+    for (const [k, v] of Object.entries(h.entities)) entities[k] = { ...(v as any), device_id: 'd2' };
+    c.hass = { ...h, entities, devices: { ...h.devices, d2: { name: 'Other dishwasher' } } };
+  });
+  await card(page).locator('button[data-task="salt"]').click();
+  expect(await page.evaluate(() => (window as any).__svcCalls().length)).toBe(0);
+  await expect(card(page).locator('button[data-task="salt"]')).toHaveText('Tap again to confirm');
+  await card(page).locator('button[data-task="salt"]').click();
+  const calls = await page.evaluate(() => (window as any).__svcCalls());
+  expect(calls.map((c: any) => c.data.device_id)).toEqual(['d2']);
+});

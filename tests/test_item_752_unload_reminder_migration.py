@@ -185,6 +185,25 @@ async def test_import_of_an_old_export_reads_this_device_s_door(hass: HomeAssist
     assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is True
 
 
+async def test_import_reads_the_door_inside_the_options_lock(hass: HomeAssistant) -> None:
+    """PR #558 review round 8: a save that cleared the door while the import waited
+    for the lock lost to the import's earlier door snapshot (reminder on, no route)."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)
+    async with ws_api._entry_options_lock(hass, entry.entry_id):  # noqa: SLF001
+        task = hass.async_create_task(ws_api.async_apply_imported_entry_options(
+            hass, entry,
+            {"entry_options": {CONF_UNLOAD_TRACK_WITHOUT_DOOR: False,
+                               CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 30}},
+            "import_config",
+        ))
+        await asyncio.sleep(0)
+        hass.config_entries.async_update_entry(entry, options={})
+    await task
+    assert entry.options.get(CONF_NOTIFY_UNLOAD_ENABLED, False) is False
+
+
 async def test_import_of_a_new_export_is_left_alone(hass: HomeAssistant) -> None:
     entry = _entry(hass, {}, minor=CONFIG_ENTRY_MINOR_VERSION)
     await ws_api.async_apply_imported_entry_options(
@@ -257,3 +276,22 @@ def test_an_infinite_delay_does_not_raise(raw: float) -> None:
     _fold_unload_reminder(opts, {})
     payload = {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: raw, CONF_UNLOAD_TRACK_WITHOUT_DOOR: True}
     _fold_unload_reminder_payload(payload, {})
+
+
+async def test_a_typed_delay_of_0_saves_the_default(
+    hass: HomeAssistant, setup_washdata_entry, hass_ws_client
+) -> None:
+    """PR #558 review round 8: a delay of 0 is the retired "off", which the
+    manager still reads as off, under a switch that says on. Saved, the default
+    applies, as the migration and imports already do."""
+    entry = await setup_washdata_entry(options={CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 30})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({
+        "type": f"{DOMAIN}/set_options", "entry_id": entry.entry_id,
+        "options": {CONF_NOTIFY_UNLOAD_ENABLED: True, CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 0},
+    })
+    res = await client.receive_json()
+    await hass.async_block_till_done()
+    assert res["success"] is True, res
+    assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is True
+    assert CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in entry.options

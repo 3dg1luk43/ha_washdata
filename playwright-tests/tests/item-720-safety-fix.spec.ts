@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { assertWsCalled, bootPanel, clickTab } from '../helpers/panel';
+import { assertWsCalled, bootPanel, clickTab, setHandler } from '../helpers/panel';
+import { options, OPTION_DEFAULTS } from '../helpers/ws-handlers';
 
 // Register item 720: the #458 / #527 corrections are "Required fix" pills with an
 // "Apply fix" button, no mute control, and Dismiss keeps them.
@@ -61,4 +62,28 @@ test('Dismiss leaves the safety fix', async ({ page }) => {
   await expect(page.locator('.wd-toast')).toContainText('Suggestions dismissed', { timeout: 5_000 });
   await page.locator('button[data-sec="detection"]').first().click();
   await expect(page.locator('.wd-sug-chip-fix').first()).toBeVisible({ timeout: 5_000 });
+});
+
+test('Apply fix replaces an unsaved edit of a key it wrote', async ({ page }) => {
+  // PR #558 review round 8: a pending 0.5 W Stop edit survived Apply fix, showed
+  // over the applied 2.75 W and the next Save wrote it back.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  const stopIn = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await stopIn.fill('0.5');
+  // Switching section stores the edit as pending.
+  await page.locator('button[data-sec]:not([data-sec="detection"])').first().click();
+  await page.locator('button[data-sec="detection"]').first().click();
+  await expect(stopIn).toHaveValue('0.5');
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    defaults: OPTION_DEFAULTS,
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  await expect(stopIn).toHaveValue('2.75', { timeout: 5_000 });
 });

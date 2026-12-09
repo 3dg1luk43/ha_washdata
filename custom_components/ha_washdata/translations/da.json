@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Tving afslutningscyklus\" hedder nu \"Afslut cyklus\"",
-      "description": "Siden WashData 0.6.3 betyder knappen {finish} \"apparatet er færdigt\": cyklussen gemmes som færdig, notifikationen om færdig cyklus sendes, og WashData lærer af cyklussen. Følgende trykker på den: {users}.\n\nHvis en af dem trykker på den for at stoppe et program før tid, så lad den i stedet trykke på knappen \"Annuller cyklus\" for {device}. Den gemmer cyklussen som afbrudt og sender intet. Hvis det er \"Afslut cyklus\", der menes, kan du ignorere dette. Det forsvinder ved næste start, når intet længere trykker på knappen."
+      "description": "Siden WashData 0.6.3 betyder knappen {finish} \"apparatet er færdigt\": cyklussen gemmes som færdig, notifikationen om færdig cyklus sendes, og WashData lærer af cyklussen. Følgende trykker på den: {users}.\n\nHvis en af dem trykker på den for at stoppe et program før tid, så lad den i stedet trykke på knappen \"Annuller cyklus\" for {device}. Den gemmer cyklussen som afbrudt og sender ingen notifikation om færdig cyklus. Hvis det er \"Afslut cyklus\", der menes, kan du ignorere dette. Det forsvinder ved næste start, når intet længere trykker på knappen."
     }
   },
   "exceptions": {

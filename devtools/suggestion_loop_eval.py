@@ -1065,9 +1065,26 @@ def _opts_key(options: dict) -> str:
 RELABEL_MODES = ("quiet", "all")
 
 
+class _LabelledLengths:
+    """``get_profile_median_duration`` over a cycle list, the store's rule, for
+    ``match_rules.programme_length_s``."""
+
+    def __init__(self, cycles: list[dict]) -> None:
+        self._cycles = cycles
+
+    def get_profile_median_duration(self, profile: str, exclude_id: Any = None) -> float | None:
+        durations = [
+            float(c["duration"]) for c in self._cycles
+            if isinstance(c, dict) and c.get("profile_name") == profile and c.get("duration")
+            and (exclude_id is None or c.get("id") != exclude_id)
+        ]
+        return float(np.median(durations)) if len(durations) >= 2 else None
+
+
 def relabel_hand_ends(
     cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
-    device_type: str | None = None,
+    device_type: str | None = None, *, interrupted_min_s: float | None = None,
+    completion_min_s: float | None = None, profiles: dict | None = None,
 ) -> tuple[list[dict], int]:
     """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
 
@@ -1078,8 +1095,15 @@ def relabel_hand_ends(
     last activity for a trace the tail cap shortened); ``all``: every one, the
     upper bound. A dishwasher's trace is kept whole: its hand end already kept
     the measured drying allowance (``_keep_tail_cap``), as the live Finish does.
+    With the detector's minima its status follows the live Finish (PR #558 review):
+    completed, interrupted under the Interrupted or Completion Minimum unless its
+    stored label is a programme it ran to the length of (item 725, as the
+    manager's cycle end; the stored label stands in for the cycle-end verdict).
     Returns the new list and how many were relabelled.
     """
+    from custom_components.ha_washdata import match_rules  # noqa: PLC0415
+
+    lengths = _LabelledLengths(cycles)
     out: list[dict] = []
     n = 0
     for c in cycles:
@@ -1114,6 +1138,20 @@ def relabel_hand_ends(
         new["termination_reason"] = TerminationReason.USER_FINISH
         new["end_gate"] = EndGate.USER_FINISH
         new.pop(SYNTHETIC_OFFSETS_KEY, None)
+        if interrupted_min_s is not None and completion_min_s is not None:
+            short = new["duration"] < max(float(interrupted_min_s), float(completion_min_s))
+            new["status"] = "interrupted" if short else "completed"
+            new.pop("status_promoted", None)
+            label = new.get("profile_name")
+            if short and label and match_rules.completed_by_programme(
+                new,
+                match_rules.programme_length_s(
+                    lengths, label, profiles or {}, exclude_id=new.get("id")
+                ),
+                interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
+            ):
+                new["status"] = "completed"
+                new["status_promoted"] = "cycle_end"
         out.append(new)
         n += 1
     return out, n
@@ -1139,6 +1177,9 @@ class DeviceLoop:
                 list(self.base.get("past_cycles") or []),
                 float(cfg0.stop_threshold_w), float(cfg0.off_delay), relabel,
                 device_type=cfg0.device_type,
+                interrupted_min_s=float(cfg0.interrupted_min_seconds),
+                completion_min_s=float(cfg0.completion_min_seconds),
+                profiles=self.base.get("profiles"),
             )
         self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm

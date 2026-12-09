@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: “Forçar fim do ciclo” agora é “Concluir ciclo”",
-      "description": "Desde o WashData 0.6.3, o botão {finish} significa “o aparelho terminou”: o ciclo é salvo como concluído, a notificação de término é enviada e o WashData aprende com ele. Ele é pressionado por: {users}.\n\nSe algum deles o pressiona para parar um programa antes da hora, altere-o para pressionar, em vez dele, o botão “Cancelar ciclo” de {device}, que salva o ciclo como interrompido e não envia nada. Se a intenção for mesmo “Concluir ciclo”, ignore este aviso. O aviso desaparece na próxima inicialização, quando nada mais pressionar o botão."
+      "description": "Desde o WashData 0.6.3, o botão {finish} significa “o aparelho terminou”: o ciclo é salvo como concluído, a notificação de término é enviada e o WashData aprende com ele. Ele é pressionado por: {users}.\n\nSe algum deles o pressiona para parar um programa antes da hora, altere-o para pressionar, em vez dele, o botão “Cancelar ciclo” de {device}, que salva o ciclo como interrompido e não envia a notificação de término. Se a intenção for mesmo “Concluir ciclo”, ignore este aviso. O aviso desaparece na próxima inicialização, quando nada mais pressionar o botão."
     }
   },
   "exceptions": {

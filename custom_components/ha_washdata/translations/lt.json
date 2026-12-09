@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Priverstinai baigti ciklą“ dabar yra „Užbaigti ciklą“",
-      "description": "Nuo WashData 0.6.3 versijos mygtukas {finish} reiškia „prietaisas baigė darbą“: ciklas išsaugomas kaip baigtas, išsiunčiamas pabaigos pranešimas, o WashData iš jo mokosi. Jį spaudžia: {users}.\n\nJei kuris nors iš jų jį spaudžia, kad sustabdytų programą anksčiau laiko, pakeiskite jį, kad vietoj to spaustų įrenginio {device} mygtuką „Atšaukti ciklą“, kuris išsaugo ciklą kaip nutrauktą ir nieko nesiunčia. Jei iš tiesų turima omenyje „Užbaigti ciklą“, nekreipkite dėmesio į šį pranešimą. Šis pranešimas dings kito paleidimo metu, kai mygtuko niekas nebespaus."
+      "description": "Nuo WashData 0.6.3 versijos mygtukas {finish} reiškia „prietaisas baigė darbą“: ciklas išsaugomas kaip baigtas, išsiunčiamas pabaigos pranešimas, o WashData iš jo mokosi. Jį spaudžia: {users}.\n\nJei kuris nors iš jų jį spaudžia, kad sustabdytų programą anksčiau laiko, pakeiskite jį, kad vietoj to spaustų įrenginio {device} mygtuką „Atšaukti ciklą“, kuris išsaugo ciklą kaip nutrauktą ir nesiunčia pabaigos pranešimo. Jei iš tiesų turima omenyje „Užbaigti ciklą“, nekreipkite dėmesio į šį pranešimą. Šis pranešimas dings kito paleidimo metu, kai mygtuko niekas nebespaus."
     }
   },
   "exceptions": {

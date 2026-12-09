@@ -322,3 +322,24 @@ def test_a_trace_too_short_for_a_final_match_has_no_winner() -> None:
     matched it anyway. Its stand-in result names no programme."""
     res = cl._no_match()
     assert res.best_profile is None and res.ambiguity_margin == 0.0
+
+
+def test_a_failed_live_replay_is_not_a_cycle_with_no_commit(monkeypatch) -> None:
+    """PR #558 review round 8: a replay that returned ``{"error": ...}`` read as
+    "never committed" and was scored on the no-commit path; it is counted apart."""
+    import types  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import playground  # noqa: PLC0415
+
+    monkeypatch.setattr(playground, "simulate_cycle_detail", lambda *_a, **_k: {"error": "x"})
+    mgr = types.SimpleNamespace(
+        config_entry=types.SimpleNamespace(data={}, options={}),
+        detector=types.SimpleNamespace(config=None),
+    )
+    assert cl._live_end(None, mgr, {}) is None  # noqa: SLF001
+    rows = [
+        {"ok": True, "ok50": True, "lab": "A", "truth": "A", "q": False, "live_error": True},
+        {"ok": True, "ok50": True, "lab": "A", "truth": "A", "q": False, "live": None},
+    ]
+    assert cl.tally(rows)["live_error"] == 1
+    assert "live replay errors 1" in cl.fmt_tally(cl.tally(rows))

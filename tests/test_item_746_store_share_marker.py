@@ -27,6 +27,8 @@ the upgrade does not share it again.
 from datetime import timedelta
 from unittest.mock import MagicMock
 
+import pytest
+
 from custom_components.ha_washdata import store_client as sc
 from custom_components.ha_washdata.store_client import StoreClient, device_id, profile_id
 from tests.test_store_bridge import BASE, FakeClient, bridge  # noqa: F401  (fixture)
@@ -217,3 +219,68 @@ async def test_plain_ascii_names_cost_no_lookup(bridge):  # noqa: F811
     br, ps, (cid, _) = await _setup(bridge)
     await br.share_cycle(cid, "Jeans 30", "Bosch", "WAT28660", "washer")
     assert br._client.exists_calls == []
+
+
+async def test_pre_upgrade_lookup_unreachable_uploads_nothing(bridge):  # noqa: F811
+    """PR #558 review: the old-id lookup unanswered (None) let the upload go ahead,
+    which makes a second copy when the old one exists. It blocks, as a marker's
+    lookup does."""
+    br, ps, (cid, _) = await _setup(bridge, "Feinwäsche")
+    br._client.exists = None
+    res = await br.share_cycle(cid, "Feinwäsche", "Bosch", "WAT28660", "washer")
+    assert res == {"error": "store_unreachable"} and br._client.uploads == 0
+    res2 = await br.share_device("Bosch", "WAT28660", "washer", [{"local_cycle_id": cid, "program": "Feinwäsche"}])
+    assert res2 == {"error": "store_unreachable"}
+    assert not hasattr(br._client, "uploaded_bundle")
+    cyc, _ = ps.find_stored_cycle(cid)
+    assert not cyc.get("store_share")
+
+
+@pytest.mark.parametrize("command", ["store_upload_cycle", "store_upload_device"])
+async def test_a_share_that_waited_through_a_reload_shares_nothing(
+    hass, setup_washdata_entry, hass_ws_client, monkeypatch, command
+):
+    """PR #558 review round 8: a share queued behind a long write (Process History)
+    ran on the retired manager after a reload, with the selection read before."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+    import types  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import store as store_mod, ws_api
+    from custom_components.ha_washdata.const import (
+        CONF_STORE_BRAND, CONF_STORE_MODEL, DOMAIN,
+    )
+
+    entry = await setup_washdata_entry(options={
+        CONF_STORE_BRAND: "Bosch", CONF_STORE_MODEL: "WAT28660",
+    })
+    monkeypatch.setattr(store_mod, "online_features_enabled", lambda _hass: True)
+    old = hass.data[DOMAIN][entry.entry_id]
+    calls: list[str] = []
+
+    async def _share(*_a, **_k):
+        calls.append("shared")
+        return {"ok": True}
+
+    monkeypatch.setattr(old.store_bridge, "share_cycle", _share)
+    monkeypatch.setattr(old.store_bridge, "share_device", _share)
+    client = await hass_ws_client(hass)
+    body = {"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id}
+    body.update(
+        {"local_cycle_id": "c1", "program": "Jeans 30"} if command == "store_upload_cycle"
+        else {"items": []}
+    )
+    async with ws_api._entry_write_lock(hass, entry.entry_id):  # noqa: SLF001
+        await client.send_json_auto_id(body)
+        for _ in range(5):
+            await asyncio.sleep(0)
+        # The reload: a new manager takes the entry's slot.
+        hass.data[DOMAIN][entry.entry_id] = types.SimpleNamespace(
+            store_bridge=old.store_bridge, config_entry=entry,
+        )
+    try:
+        res = await client.receive_json()
+    finally:
+        hass.data[DOMAIN][entry.entry_id] = old
+    assert calls == []
+    assert res["success"] is False
+    assert res["error"]["code"] == "entry_reloaded"

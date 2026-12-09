@@ -957,10 +957,13 @@ class WashDataCard extends HTMLElement {
 
   _onMarkDone(taskId) {
     if (!taskId || this._maintBusy) return;
-    if (this._maintArmed !== taskId) {
+    const armedOn = this._resolveRoles()._deviceId;
+    if (this._maintArmed !== taskId || this._maintArmedDevice !== armedOn) {
       // First tap arms the button; a second within 4 s confirms (a stray tap resets
-      // a counter, so it is never one tap).
+      // a counter, so it is never one tap). On the same appliance: a registry move
+      // meanwhile is a first tap there (PR #558 review).
       this._maintArmed = taskId;
+      this._maintArmedDevice = armedOn;
       if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
       this._maintArmTimer = setTimeout(() => { this._maintArmed = null; this._render(); }, 4000);
       this._render();
@@ -968,8 +971,7 @@ class WashDataCard extends HTMLElement {
     }
     if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
     this._maintArmed = null;
-    const roles = this._resolveRoles();
-    const deviceId = roles._deviceId;
+    const deviceId = armedOn;
     if (!deviceId || !this._hass) return;
     this._maintBusy = taskId;
     this._render();

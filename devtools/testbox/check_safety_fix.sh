@@ -131,7 +131,10 @@ SRC=$($HACTL ws ha_washdata/get_settings_changelog entry_id="$ENTRY_T" \
 
 echo
 echo "== no schema rejection in the log (item 316 class)"
-if $HACTL errors | grep -iE "set_suggestion_lock|apply_suggestions|clear_suggestions|import_config|MultipleInvalid"; then
+ERRS=$($HACTL errors) || { fail "the log could not be read"; ERRS=""; }
+if [[ "$ERRS" == "no log at "* ]]; then
+  fail "no log to check ($ERRS)"
+elif grep -iE "set_suggestion_lock|apply_suggestions|clear_suggestions|import_config|MultipleInvalid" <<< "$ERRS"; then
   fail "a command was rejected or logged an error"
 else
   pass "no rejection in the log"

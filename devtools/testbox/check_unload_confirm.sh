@@ -109,6 +109,8 @@ $HACTL set-state "$BUTTON" "2026-09-24T09:00:00+00:00" device_class=button > /de
 
 echo
 echo "== run one cycle through both"
+# A --reuse run keeps the capture: only this run's reminders count.
+RUN_START=$(date -u +%Y-%m-%dT%H:%M:%S)
 $HACTL set "$SENSOR" 0
 sleep 2
 for w in 250 300 320 310 300 280; do $HACTL set "$SENSOR" "$w"; sleep 3; done
@@ -169,7 +171,7 @@ fire() {  # fire <action id>
 }
 DONE_ID=""
 for _ in $(seq 1 30); do
-  DONE_ID=$($HACTL notifications --json | $PY -c '
+  DONE_ID=$($HACTL notifications --json --since "$RUN_START" | $PY -c '
 import json, sys
 prefix = sys.argv[1]
 ids = [a.get("action", "") for r in json.load(sys.stdin)

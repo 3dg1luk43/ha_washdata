@@ -42,6 +42,9 @@ def _start(cycle: Any) -> datetime | None:
         raw = cycle.get("start_time")
         if isinstance(raw, datetime):
             when = raw
+        elif isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            # A legacy numeric start (epoch seconds), as ``pump_runs_today`` reads it.
+            when = datetime.fromtimestamp(float(raw), tz=timezone.utc)
         elif isinstance(raw, str) and raw:
             when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         else:
@@ -51,16 +54,22 @@ def _start(cycle: Any) -> datetime | None:
         return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).astimezone(
             timezone.utc
         )
-    except (AttributeError, TypeError, ValueError, OverflowError):
+    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
         return None
 
 
 def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
     """When the next run that counts leaves one of the attribute windows (30, 90,
-    365 days), or None: a cached attribute set is current until then. Never raises."""
+    365 days), or the history first spans ``USAGE_MIN_SPAN_DAYS`` (a rate appears),
+    or None: a cached attribute set is current until then. Never raises."""
     try:
         now = now.astimezone(timezone.utc)
+        starts = [s for s in (_start(c) for c in (cycles or []) if isinstance(c, dict)) if s]
         due = [
+            first + timedelta(days=USAGE_MIN_SPAN_DAYS)
+            for first in (min(starts),) if starts
+            if first + timedelta(days=USAGE_MIN_SPAN_DAYS) > now
+        ] + [
             s + timedelta(days=w)
             for c in (cycles or [])
             if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))

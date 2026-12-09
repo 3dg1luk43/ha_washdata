@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Zyklusende erzwingen“ heißt jetzt „Zyklus abschließen“",
-      "description": "Seit WashData 0.6.3 bedeutet die Schaltfläche {finish} „das Gerät ist fertig“: Der Zyklus wird als abgeschlossen gespeichert, die Fertig-Benachrichtigung wird gesendet und WashData lernt aus dem Zyklus. Gedrückt wird sie von: {users}.\n\nStoppt eines davon damit ein Programm vorzeitig, lassen Sie es stattdessen die Schaltfläche „Zyklus abbrechen“ von {device} drücken. Diese speichert den Zyklus als unterbrochen und sendet nichts. Ist „Zyklus abschließen“ gemeint, ignorieren Sie diesen Hinweis. Er verschwindet beim nächsten Start, sobald nichts mehr die Schaltfläche drückt."
+      "description": "Seit WashData 0.6.3 bedeutet die Schaltfläche {finish} „das Gerät ist fertig“: Der Zyklus wird als abgeschlossen gespeichert, die Fertig-Benachrichtigung wird gesendet und WashData lernt aus dem Zyklus. Gedrückt wird sie von: {users}.\n\nStoppt eines davon damit ein Programm vorzeitig, lassen Sie es stattdessen die Schaltfläche „Zyklus abbrechen“ von {device} drücken. Diese speichert den Zyklus als unterbrochen und sendet keine Fertig-Benachrichtigung. Ist „Zyklus abschließen“ gemeint, ignorieren Sie diesen Hinweis. Er verschwindet beim nächsten Start, sobald nichts mehr die Schaltfläche drückt."
     }
   },
   "exceptions": {

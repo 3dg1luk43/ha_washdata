@@ -744,6 +744,9 @@ class StoreImportResponse(TypedDict, total=False):
 class StoreUploadResponse(TypedDict, total=False):
     """Result of sharing (uploading) a local cycle."""
     store_cycle_id: str
+    # Already in the store under another name (item 746): that copy and its program.
+    already_shared: bool
+    program: str
     error: str
     detail: str | None
     # With error "not_english" (item 751): the name or text the store refused, and its
@@ -819,6 +822,10 @@ class StoreUploadDeviceResponse(TypedDict, total=False):
     """Result of sharing a whole-device bundle (multi-profile, multi-cycle)."""
     ok: bool
     cycle_ids: list
+    # New uploads, cycles the store already had, and the per-item results.
+    created: int
+    duplicates: int
+    results: list
     errors: list
     error: str
     detail: str | None

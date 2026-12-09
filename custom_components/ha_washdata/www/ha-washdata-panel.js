@@ -15223,6 +15223,14 @@ class HaWashdataPanel extends HTMLElement {
           return;
         }
         this._showToast(this._t('toast.suggestions_applied', {}, 'Suggestions applied; integration reloading'));
+        // A key Apply wrote is saved now: an unsaved edit of it would show over the
+        // new value and the next Save would write it back (PR #558 review).
+        if (this._isActiveEntry(eid)) {
+          for (const k of (res && res.applied) || []) {
+            delete this._pendingSettings[k];
+            this._dirtyOptKeys.delete(k);
+          }
+        }
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });
         this._opts = r.options || {};

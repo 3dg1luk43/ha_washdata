@@ -166,3 +166,52 @@ def test_a_hold_that_never_releases_is_force_ended_at_the_watchdog_limit(monkeyp
     last = max(t for t, _p in _trace(False))
     cap = playground._TAIL_VERIFIED_PAUSE_CAP_S  # noqa: SLF001
     assert last + cap <= eg._end_offset(harness["events"]) <= last + cap + 2 * eg.HELD_TAIL_STEP_S  # noqa: SLF001
+
+
+def test_the_held_tail_resumes_from_the_last_tail_reading(monkeypatch):
+    """PR #558 review round 8: the Playground's tail moves its cursor 60 s past the
+    last reading before its own (held-back) flush, and the extra tail resumed from
+    there: 90 s between two readings, two gate evaluations skipped."""
+    import types  # pylint: disable=import-outside-toplevel
+    from datetime import timedelta  # pylint: disable=import-outside-toplevel
+
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    seen: list[datetime] = []
+
+    class _Det:
+        state = "running"
+
+        def force_end(self, ts, **_kw):
+            self.state = "off"
+
+    class _Sim:
+        ready = True
+        base = t0
+        n_readings = 1
+        readings = [(t0, 100.0)]
+        _aborted = False
+
+        def __init__(self, *_a):
+            self.detector = _Det()
+            self.cursor = {"t": 0.0}
+
+        def step(self, *_a):
+            return None
+
+        def tail_step(self, ts):
+            seen.append(ts)
+            if len(seen) >= 3:
+                self.detector.state = "off"
+
+        def run_tail(self):
+            self.tail_step(t0 + timedelta(seconds=30))
+            self.cursor["t"] = 30.0 + 60.0   # the flush moment, past the tail
+            self.detector.force_end(t0 + timedelta(seconds=90))
+
+        def finalize(self):
+            return {"ok": True}
+
+    monkeypatch.setattr(playground, "_DetailSim", _Sim)
+    assert eg._simulate({}, None, None, {}, None) == {"ok": True}  # noqa: SLF001
+    gaps = [(b - a).total_seconds() for a, b in zip(seen, seen[1:])]
+    assert gaps == [eg.HELD_TAIL_STEP_S, eg.HELD_TAIL_STEP_S]

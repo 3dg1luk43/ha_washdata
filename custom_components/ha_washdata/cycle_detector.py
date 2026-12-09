@@ -5225,19 +5225,6 @@ class CycleDetector:
         needs_event = self._config.device_type in STANDBY_BAND_TERMINAL_EVENT_DEVICE_TYPES
         if self._config.device_type not in STANDBY_BAND_FINALIZE_DEVICE_TYPES and not needs_event:
             return None
-        # Item 611: not an envelope pause past a dishwasher's terminal event. Only
-        # the sustained-quiet release (#375) ends that pause, and a standby above
-        # the Stop Threshold never accrues quiet, so the pause held every standby
-        # close: 57 of 214 held-standby replays stayed open until the door on a
-        # silent plug. The pump-out and a whole window of standby after it are the
-        # evidence the programme ended; a user pause still holds. Item 743: on the
-        # readings path too (it was the watchdog tick only), so a plug that keeps
-        # re-reporting its standby closes like a silent one.
-        if getattr(self, "_verified_pause", False) and not (
-            needs_event and not self._user_paused
-            and self._matched_profile and self._terminal_event_seen(timestamp)
-        ):
-            return None
         if not (self._matched_profile and self._expected_duration > 0):
             return None
         start = self._current_cycle_start
@@ -5245,6 +5232,19 @@ class CycleDetector:
             return None
         current_duration = self._gate_elapsed_s(timestamp)  # item 511
         if current_duration < self._expected_duration * STANDBY_BAND_MIN_RATIO:
+            return None
+        # Item 611: not an envelope pause past a dishwasher's terminal event. Only
+        # the sustained-quiet release (#375) ends that pause, and a standby above
+        # the Stop Threshold never accrues quiet, so the pause held every standby
+        # close: 57 of 214 held-standby replays stayed open until the door on a
+        # silent plug. The pump-out and a whole window of standby after it are the
+        # evidence the programme ended; a user pause still holds. Item 743: on the
+        # readings path too (it was the watchdog tick only), so a plug that keeps
+        # re-reporting its standby closes like a silent one. After the duration
+        # gate: the event scan is the dearer of the two (PR #558 review).
+        if getattr(self, "_verified_pause", False) and not (
+            needs_event and not self._user_paused and self._terminal_event_seen(timestamp)
+        ):
             return None
         # #399 interaction, load-bearing since the gate above dropped from 2.0x to
         # 1.0x expected (#445): a washer can sit quiet below anti_wrinkle_max_power

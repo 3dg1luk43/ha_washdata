@@ -151,6 +151,22 @@ def test_the_evidence_token_follows_matchability() -> None:
     assert end_gate_evidence_token(store) != before
 
 
+def test_the_evidence_token_follows_a_status_change() -> None:
+    """PR #558 review: a review that promotes an interrupted run to completed
+    (item 725) changes no trace, so Apply kept a verdict that never saw that run
+    (the check reads only completed and user-ended runs)."""
+    from custom_components.ha_washdata.learning import end_gate_evidence_token
+
+    store = MagicMock()
+    store.get_past_cycles.return_value = []
+    store._data_generation = 0
+    store.has_real_profiles = True
+    store.status_generation = 3
+    before = end_gate_evidence_token(store)
+    store.status_generation = 4
+    assert end_gate_evidence_token(store) != before
+
+
 def test_a_scan_that_raises_fails_closed() -> None:
     """PR #558 review: the check called the scan non-strict, so a raising scan
     read as "no split" on both sides and passed the correction ("Any error fails

@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Þvingaðu lokahring“ heitir nú „Ljúka lotu“",
-      "description": "Frá og með WashData 0.6.3 þýðir hnappurinn {finish} „tækið er búið“: lotan er vistuð sem lokin, lokatilkynningin er send og WashData lærir af lotunni. Eftirfarandi ýta á hann: {users}.\n\nEf einhver þeirra ýtir á hann til að stöðva forrit fyrir tímann, láttu hana frekar ýta á hnappinn „Hætta við lotu“ á {device}. Hann vistar lotuna sem truflaða og sendir ekkert. Ef átt er við „Ljúka lotu“ skaltu hunsa þetta. Þetta hverfur við næstu ræsingu þegar ekkert ýtir lengur á hnappinn."
+      "description": "Frá og með WashData 0.6.3 þýðir hnappurinn {finish} „tækið er búið“: lotan er vistuð sem lokin, lokatilkynningin er send og WashData lærir af lotunni. Eftirfarandi ýta á hann: {users}.\n\nEf einhver þeirra ýtir á hann til að stöðva forrit fyrir tímann, láttu hana frekar ýta á hnappinn „Hætta við lotu“ á {device}. Hann vistar lotuna sem truflaða og sendir enga lokatilkynningu. Ef átt er við „Ljúka lotu“ skaltu hunsa þetta. Þetta hverfur við næstu ræsingu þegar ekkert ýtir lengur á hnappinn."
     }
   },
   "exceptions": {

@@ -27,6 +27,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -146,3 +147,48 @@ async def test_a_device_action_on_another_button_is_not(hass: HomeAssistant, set
     assert cancel is not None
     await _device_action_pressing(hass, cancel, "Cancel from the device page")
     assert async_sync_force_stop_issue(hass, entry) == []
+
+
+async def _automations(hass: HomeAssistant, *configs: dict) -> None:
+    assert await async_setup_component(hass, "automation", {"automation": list(configs)})
+    await hass.async_block_till_done()
+
+
+async def test_an_automation_watching_finish_is_not_listed(
+    hass: HomeAssistant, setup_washdata_entry
+) -> None:
+    """PR #558 review round 8: a trigger on the button's state is not a press."""
+    entry = await setup_washdata_entry(power_sensor=POWER)
+    finish = _finish_entity(hass, entry)
+    await _automations(hass, {
+        "alias": "Log a finish",
+        "triggers": [{"trigger": "state", "entity_id": finish}],
+        "actions": [{"action": "logbook.log", "data": {"name": "x", "message": "y"}}],
+    })
+    assert async_sync_force_stop_issue(hass, entry) == []
+
+
+@pytest.mark.parametrize("action", [
+    {"action": "button.press", "target": {"entity_id": "FINISH"}},
+    {"service": "button.press", "data": {"entity_id": ["FINISH"]}},
+    {"action": "button.press", "entity_id": "FINISH"},
+])
+async def test_every_form_of_a_press_is_listed(
+    hass: HomeAssistant, setup_washdata_entry, action: dict
+) -> None:
+    entry = await setup_washdata_entry(power_sensor=POWER)
+    finish = _finish_entity(hass, entry)
+    body = json.loads(json.dumps(action).replace("FINISH", finish))
+    await _automations(hass, {
+        "alias": "Abort the wash",
+        "triggers": [{"trigger": "event", "event_type": "abort_wash"}],
+        "actions": [body],
+    })
+    assert async_sync_force_stop_issue(hass, entry) == ["Abort the wash"]
+
+
+def test_a_list_valued_entity_id_does_not_raise() -> None:
+    """PR #558 review round 8: ``in`` on a set raised on a list (unhashable)."""
+    from custom_components.ha_washdata.button import _presses  # noqa: PLC0415
+
+    assert _presses({"domain": "button", "type": "press", "entity_id": ["a"]}, {"x"}) is False

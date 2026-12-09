@@ -2028,6 +2028,8 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | Field | Always present | Type |
 | --- | --- | --- |
 | `store_cycle_id` | no | str |
+| `already_shared` | no | bool |
+| `program` | no | str |
 | `error` | no | str |
 | `detail` | no | str \| null |
 | `value` | no | str |
@@ -2051,6 +2053,9 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | --- | --- | --- |
 | `ok` | no | bool |
 | `cycle_ids` | no | list |
+| `created` | no | number |
+| `duplicates` | no | number |
+| `results` | no | list |
 | `errors` | no | list |
 | `error` | no | str |
 | `detail` | no | str \| null |

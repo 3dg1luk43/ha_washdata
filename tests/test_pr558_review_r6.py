@@ -54,7 +54,7 @@ def _sug(value: float, **extra: Any) -> dict[str, Any]:
 
 async def _apply_cascade_alone(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any,
-    check: Any,
+    check: Any, keys: tuple[str, ...] = (CONF_START_THRESHOLD_W,),
 ) -> tuple[Any, dict[str, Any]]:
     entry = await setup_washdata_entry(options={
         CONF_START_THRESHOLD_W: 2.3, CONF_STOP_THRESHOLD_W: 1.8,
@@ -77,7 +77,7 @@ async def _apply_cascade_alone(
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({
         "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-        "keys": [CONF_START_THRESHOLD_W],
+        "keys": list(keys),
     })
     res = await client.receive_json()
     await hass.async_block_till_done()
@@ -97,6 +97,60 @@ async def test_a_correction_subset_is_judged_as_written(
     )
     assert CONF_START_THRESHOLD_W not in (res["result"].get("applied") or [])
     assert entry.options[CONF_START_THRESHOLD_W] == 2.3
+
+
+async def test_a_check_that_cannot_run_applies_and_deletes_nothing(
+    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
+) -> None:
+    """Round 8: a correction check that raised read as a failed check, so Apply
+    deleted the selected correction and wrote the rest; it aborts instead."""
+    real = SuggestionEngine.check_correction
+
+    def _boom(self: Any) -> Any:
+        raise RuntimeError("scan failed")
+
+    monkeypatch.setattr(SuggestionEngine, "_end_gate_evidence", _boom)
+    # The Stop without its Start cascade: an end-gate change, so the scan runs.
+    entry, res = await _apply_cascade_alone(
+        hass, setup_washdata_entry, hass_ws_client, monkeypatch, real,
+        keys=(CONF_STOP_THRESHOLD_W,),
+    )
+    assert res["success"] is False
+    assert res["error"]["code"] == "end_gate_check_failed"
+    assert entry.options[CONF_STOP_THRESHOLD_W] == 1.8
+    store = hass.data[DOMAIN][entry.entry_id].profile_store
+    assert CONF_STOP_THRESHOLD_W in store.get_suggestions()
+
+
+async def test_a_replacement_correction_is_kept_when_the_judged_one_is_withdrawn(
+    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
+) -> None:
+    """Round 8: analysis replaced the selected 6 W Stop with 6.5 W during the
+    check; withdrawing the 6 W deleted the 6.5 W entry by key. It stays."""
+    real_for_job = SuggestionEngine.for_job
+
+    def for_job(self: Any) -> Any:
+        # Analysis lands on the loop after the selection was read: 6.5 W now.
+        self.profile_store.set_suggestion(
+            CONF_STOP_THRESHOLD_W, 6.5, reason="r",
+            flags={"owner": OWNER_STANDBY_FLOOR, "corrective": True},
+        )
+        monkeypatch.setattr(
+            SuggestionEngine, "generate_standby_floor_suggestions",
+            lambda engine: {CONF_STOP_THRESHOLD_W: _sug(6.5, corrective=True)},
+        )
+        return real_for_job(self)
+
+    monkeypatch.setattr(SuggestionEngine, "for_job", for_job)
+    entry, res = await _apply_cascade_alone(
+        hass, setup_washdata_entry, hass_ws_client, monkeypatch,
+        lambda self, values: CorrectionVerdict(True, "ok", 0),
+        keys=(CONF_STOP_THRESHOLD_W,),
+    )
+    assert CONF_STOP_THRESHOLD_W not in ((res.get("result") or {}).get("applied") or [])
+    assert entry.options[CONF_STOP_THRESHOLD_W] == 1.8
+    store = hass.data[DOMAIN][entry.entry_id].profile_store
+    assert store.get_suggestions()[CONF_STOP_THRESHOLD_W]["value"] == 6.5
 
 
 async def test_the_job_snapshot_is_taken_on_the_loop(

@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: «Termina ciclo forzatamente» ora è «Termina ciclo»",
-      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che salva il ciclo come interrotto e non invia nulla. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
+      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che salva il ciclo come interrotto e non invia la notifica di fine. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
     }
   },
   "exceptions": {

@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Prisilno završi ciklus“ je sada „Završi ciklus“",
-      "description": "Od verzije WashData 0.6.3 dugme {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavještenje o završetku i WashData uči iz njega. Pritiskaju ga: {users}.\n\nAko ga neka automatizacija ili skripta pritiska da bi prijevremeno zaustavila program, neka umjesto toga pritiska dugme „Otkaži ciklus“ uređaja {device}, koje ciklus sprema kao prekinut i ništa ne šalje. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim dugme više ništa ne pritiska."
+      "description": "Od verzije WashData 0.6.3 dugme {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavještenje o završetku i WashData uči iz njega. Pritiskaju ga: {users}.\n\nAko ga neka automatizacija ili skripta pritiska da bi prijevremeno zaustavila program, neka umjesto toga pritiska dugme „Otkaži ciklus“ uređaja {device}, koje ciklus sprema kao prekinut i ne šalje obavještenje o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim dugme više ništa ne pritiska."
     }
   },
   "exceptions": {

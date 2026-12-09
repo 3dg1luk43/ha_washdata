@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device} : « Forcer la fin du cycle » s'appelle désormais « Terminer le cycle »",
-      "description": "Depuis WashData 0.6.3, le bouton {finish} signifie « l'appareil a terminé » : le cycle est enregistré comme terminé, la notification de fin est envoyée et WashData apprend de ce cycle. Ce bouton est actionné par : {users}.\n\nSi l'un d'eux l'actionne pour arrêter un programme avant la fin, modifiez-le pour qu'il actionne plutôt le bouton « Annuler le cycle » de {device}, qui enregistre le cycle comme interrompu et n'envoie rien. Si c'est bien « Terminer le cycle » qui est voulu, ignorez ce message. Il disparaît au prochain démarrage dès que plus rien n'actionne le bouton."
+      "description": "Depuis WashData 0.6.3, le bouton {finish} signifie « l'appareil a terminé » : le cycle est enregistré comme terminé, la notification de fin est envoyée et WashData apprend de ce cycle. Ce bouton est actionné par : {users}.\n\nSi l'un d'eux l'actionne pour arrêter un programme avant la fin, modifiez-le pour qu'il actionne plutôt le bouton « Annuler le cycle » de {device}, qui enregistre le cycle comme interrompu et n'envoie pas la notification de fin. Si c'est bien « Terminer le cycle » qui est voulu, ignorez ce message. Il disparaît au prochain démarrage dès que plus rien n'actionne le bouton."
     }
   },
   "exceptions": {

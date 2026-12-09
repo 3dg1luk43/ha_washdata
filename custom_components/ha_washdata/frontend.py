@@ -767,7 +767,16 @@ def remove_legacy_svgs(config_dir: str) -> int:
             folder = os.path.join(base, sub)
             if os.path.islink(folder) or not os.path.isdir(folder):
                 continue
-            for name in os.listdir(folder):
+            try:
+                names = os.listdir(folder)
+            except OSError as err:
+                # One folder failing must not leave the others' charts served.
+                _LOGGER.warning(
+                    "Could not list %s for the old WashData charts Home Assistant "
+                    "serves without a login (#548); check it by hand: %s", folder, err,
+                )
+                continue
+            for name in names:
                 path = os.path.join(folder, name)
                 if (
                     name.endswith(".svg")

@@ -140,7 +140,13 @@ def _install_fire_probe() -> None:
             ANTI_CREASE_CONFIRM_WINDOW_S, ANTI_CREASE_REST_FACTOR, DEFAULT_ANTI_WRINKLE_EXIT_POWER,
         )
         span = ANTI_CREASE_CONFIRM_WINDOW_S
-        rd = [(t, float(p)) for t, p in self._power_readings]  # noqa: SLF001
+        # The window and the one reading before it, read backwards: a copy of the
+        # whole trace per call was quadratic on a dense cycle (PR #558 review).
+        trace = self._power_readings  # noqa: SLF001
+        start = len(trace)
+        while start > 0 and (trace[start - 1][0] - ts).total_seconds() + span > 0:
+            start -= 1
+        rd = [(trace[i][0], float(trace[i][1])) for i in range(max(0, start - 1), len(trace))]
         off = np.asarray([(t - ts).total_seconds() + span for t, _p in rd], dtype=float)
         pw = np.asarray([p for _t, p in rd], dtype=float)
         median = spin_rhythm.tw_median(off, pw, 0.0, span) if len(rd) else None

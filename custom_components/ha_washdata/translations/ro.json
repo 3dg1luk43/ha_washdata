@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Forțați sfârșitul ciclului” se numește acum „Finalizați ciclul”",
-      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care salvează ciclul ca întrerupt și nu trimite nimic. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
+      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care salvează ciclul ca întrerupt și nu trimite notificarea de finalizare. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
     }
   },
   "exceptions": {

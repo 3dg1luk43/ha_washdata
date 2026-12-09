@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Prisilni završetak ciklusa“ sada je „Završi ciklus“",
-      "description": "Od verzije WashData 0.6.3 gumb {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavijest o završetku i WashData uči iz njega. Pritišću ga: {users}.\n\nAko ga neka automatizacija ili skripta pritišće kako bi prijevremeno zaustavila program, neka umjesto toga pritišće gumb „Otkaži ciklus“ uređaja {device}, koji ciklus sprema kao prekinut i ništa ne šalje. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim gumb više ništa ne pritišće."
+      "description": "Od verzije WashData 0.6.3 gumb {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavijest o završetku i WashData uči iz njega. Pritišću ga: {users}.\n\nAko ga neka automatizacija ili skripta pritišće kako bi prijevremeno zaustavila program, neka umjesto toga pritišće gumb „Otkaži ciklus“ uređaja {device}, koji ciklus sprema kao prekinut i ne šalje obavijest o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim gumb više ništa ne pritišće."
     }
   },
   "exceptions": {

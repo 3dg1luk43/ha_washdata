@@ -657,3 +657,24 @@ def test_relabel_measures_the_quiet_from_the_first_quiet_reading() -> None:
 def test_a_comparison_with_no_paired_device_fails() -> None:
     """PR #558 review: disjoint runs, or a device the arm dropped, passed silently."""
     assert loop.compare_relabel([{"device": "a"}], [{"device": "b"}])
+
+
+def test_relabel_files_a_finish_under_the_minimum_as_live_does() -> None:
+    """PR #558 review round 8: a relabelled hand end cut under the Completion
+    Minimum stayed completed, where the live Finish files it interrupted, unless
+    its programme label promotes it (item 725); a long one is completed."""
+    unlabelled = _hand_end(10, "u")
+    labelled = {**_hand_end(10, "l"), "profile_name": "Quick"}
+    others = [{"id": f"o{i}", "profile_name": "Quick", "duration": 1800.0,
+               "termination_reason": "completed", "status": "completed"} for i in range(2)]
+    out, _n = loop.relabel_hand_ends(
+        [unlabelled, labelled, *others], 2.0, 180.0, "quiet",
+        interrupted_min_s=60.0, completion_min_s=2400.0,
+    )
+    u, lab = out[0], out[1]
+    assert u["duration"] == 29 * 60.0 and u["status"] == "interrupted"
+    assert lab["status"] == "completed" and lab["status_promoted"] == "cycle_end"
+    out, _n = loop.relabel_hand_ends(
+        [unlabelled], 2.0, 180.0, "quiet", interrupted_min_s=60.0, completion_min_s=600.0,
+    )
+    assert out[0]["status"] == "completed"

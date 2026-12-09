@@ -894,10 +894,12 @@ def _simulate(
     det = sim.detector
     real_force_end, real_tail_step = det.force_end, sim.tail_step
     flush: list[datetime] = []
+    last_tail: list[datetime] = []
     in_step = False
 
     def tail_step(ts: datetime) -> None:
         nonlocal in_step
+        last_tail[:] = [ts]
         in_step = True
         try:
             real_tail_step(ts)
@@ -917,7 +919,9 @@ def _simulate(
         del sim.tail_step, det.force_end
     if det.state in _RUN_STATES and not sim._aborted:  # noqa: SLF001
         step = timedelta(seconds=HELD_TAIL_STEP_S)
-        ts = sim.base + timedelta(seconds=sim.cursor["t"])
+        # From the last tail reading, not the cursor: the tail moves that past it
+        # for its own flush, held back above (PR #558 review).
+        ts = last_tail[0] if last_tail else sim.base + timedelta(seconds=sim.cursor["t"])
         cap = sim.readings[-1][0] + timedelta(
             seconds=playground._TAIL_VERIFIED_PAUSE_CAP_S  # noqa: SLF001
         )

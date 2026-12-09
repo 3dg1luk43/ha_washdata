@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Sundlõpeta tsükkel“ on nüüd „Märgi tsükkel lõpetatuks“",
-      "description": "Alates WashData versioonist 0.6.3 tähendab nupp {finish}, et „seade on lõpetanud“: tsükkel salvestatakse lõpetatuna, saadetakse lõpetamise teavitus ja WashData õpib sellest. Seda vajutavad: {users}.\n\nKui mõni neist vajutab seda programmi enneaegseks peatamiseks, muutke see nii, et see vajutaks hoopis seadme {device} nuppu „Tühista tsükkel“, mis salvestab tsükli katkestatuna ega saada midagi. Kui mõeldud ongi „Märgi tsükkel lõpetatuks“, jätke see teade tähelepanuta. Teade kaob järgmisel käivitamisel, kui miski enam nuppu ei vajuta."
+      "description": "Alates WashData versioonist 0.6.3 tähendab nupp {finish}, et „seade on lõpetanud“: tsükkel salvestatakse lõpetatuna, saadetakse lõpetamise teavitus ja WashData õpib sellest. Seda vajutavad: {users}.\n\nKui mõni neist vajutab seda programmi enneaegseks peatamiseks, muutke see nii, et see vajutaks hoopis seadme {device} nuppu „Tühista tsükkel“, mis salvestab tsükli katkestatuna ega saada lõpetamise teavitust. Kui mõeldud ongi „Märgi tsükkel lõpetatuks“, jätke see teade tähelepanuta. Teade kaob järgmisel käivitamisel, kui miski enam nuppu ei vajuta."
     }
   },
   "exceptions": {

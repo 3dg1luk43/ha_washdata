@@ -217,3 +217,41 @@ async def test_a_silent_plug_still_hands_over(hass: HomeAssistant, freezer) -> N
     _starts, clears = _lifecycle(calls, tag)
     assert len(clears) == 1, clears
     assert mgr._lifecycle_handover_pending is False
+
+
+async def test_a_card_sent_only_to_other_phones_leaves_the_handover_waiting(
+    hass: HomeAssistant, freezer
+) -> None:
+    """PR #558 review round 8: the pre-completion card went to another phone (the
+    finish services), so it replaced no start card; it cancelled the waiting
+    handover anyway and the start card stayed beside the live one."""
+    calls = _record(hass)
+    other: list[dict[str, Any]] = []
+
+    async def _other(call: ServiceCall) -> None:
+        other.append(dict(call.data))
+
+    hass.services.async_register("notify", "mobile_app_other", _other)
+    mgr = await boot(hass, make_entry(hass, {
+        **LIVE, "notify_finish_services": ["notify.mobile_app_other"],
+    }))
+    await feed(hass, freezer, 500, 900)
+    await feed(hass, freezer, 0, 300)
+    await mgr.profile_store.create_profile("Cotton", mgr.profile_store.get_past_cycles()[-1]["id"])
+    calls.clear()
+    tag = mgr._lifecycle_tag
+
+    await _until_start_card(hass, freezer, calls, tag)
+    assert mgr._lifecycle_handover_pending is True
+    mgr._dispatch_notification(
+        "Washer: Less than 5 minutes remaining.",
+        event_type="pre_complete",
+        extra_vars={"tag": tag, "minutes_left": 5, "minutes": 5},
+    )
+    await hass.async_block_till_done()
+    assert other, "the pre-completion card was not sent to the other phone"
+    assert mgr._lifecycle_handover_pending is True
+    await feed(hass, freezer, 500, 300)
+
+    _starts, clears = _lifecycle(calls, tag)
+    assert len(clears) == 1, clears

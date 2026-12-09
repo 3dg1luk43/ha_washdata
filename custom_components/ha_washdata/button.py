@@ -83,7 +83,9 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
             automations_with_entity,
         )
 
-        users += automations_with_entity(hass, finish)
+        users += _action_users(
+            hass, "automation", automations_with_entity(hass, finish), reg, finish
+        )
         if reg is not None and reg.device_id:
             users += _device_action_users(
                 hass, "automation", automations_with_device(hass, reg.device_id), reg
@@ -94,7 +96,7 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
             scripts_with_entity,
         )
 
-        users += scripts_with_entity(hass, finish)
+        users += _action_users(hass, "script", scripts_with_entity(hass, finish), reg, finish)
         if reg is not None and reg.device_id:
             users += _device_action_users(
                 hass, "script", scripts_with_device(hass, reg.device_id), reg
@@ -119,20 +121,58 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
     return names
 
 
-def _presses(config: Any, ids: set[str]) -> bool:
-    """Whether a raw automation or script config holds a device action pressing
-    the button (``ids``: its registry id, which the UI writes, or its entity id)."""
+def _targets(value: Any, ids: set[str]) -> bool:
+    """Whether an ``entity_id`` / ``device_id`` value names one of ``ids``: a
+    string, a list, or a template (counted, so a real press is never missed)."""
+    values = value if isinstance(value, list) else [value]
+    return any(
+        isinstance(v, str) and (v in ids or "{{" in v or "{%" in v) for v in values
+    )
+
+
+def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
+    """Whether a raw automation or script config presses the button: a device
+    action (``ids``: its registry id, which the UI writes, or its entity id) or
+    a ``button.press`` action naming it or its device. A trigger or condition on
+    its state only watches it (PR #558 review)."""
     if isinstance(config, dict):
         if (
             config.get("domain") == "button"
             and config.get("type") == "press"
+            and isinstance(config.get("entity_id"), str)
             and config.get("entity_id") in ids
         ):
             return True
-        return any(_presses(v, ids) for v in config.values())
+        if (config.get("action") or config.get("service")) == "button.press":
+            target = config.get("target") if isinstance(config.get("target"), dict) else {}
+            data = config.get("data") if isinstance(config.get("data"), dict) else {}
+            if any(_targets(src.get("entity_id"), ids) for src in (config, target, data)):
+                return True
+            if device_id and _targets(target.get("device_id"), {device_id}):
+                return True
+        return any(_presses(v, ids, device_id) for v in config.values())
     if isinstance(config, list):
-        return any(_presses(v, ids) for v in config)
+        return any(_presses(v, ids, device_id) for v in config)
     return False
+
+
+def _action_users(
+    hass: HomeAssistant, domain: str, candidates: list[str], reg: er.RegistryEntry | None,
+    entity_id: str,
+) -> list[str]:
+    """The automations or scripts among ``candidates`` (those referencing the
+    button) that press it, not ones that only watch it. One whose config cannot
+    be read is kept: a real press is never missed."""
+    component = hass.data.get(DATA_INSTANCES, {}).get(domain)
+    ids = {entity_id, *((reg.id,) if reg is not None else ())}
+    device_id = reg.device_id if reg is not None else None
+    out: list[str] = []
+    for candidate in candidates:
+        entity = component.get_entity(candidate) if component is not None else None
+        config = getattr(entity, "raw_config", None) if entity is not None else None
+        if config is None or _presses(config, ids, device_id):
+            out.append(candidate)
+    return out
 
 
 def _device_action_users(
@@ -146,7 +186,9 @@ def _device_action_users(
     out: list[str] = []
     for entity_id in candidates:
         entity = component.get_entity(entity_id) if component is not None else None
-        if entity is not None and _presses(getattr(entity, "raw_config", None), ids):
+        if entity is not None and _presses(
+            getattr(entity, "raw_config", None), ids, reg.device_id
+        ):
             out.append(entity_id)
     return out
 

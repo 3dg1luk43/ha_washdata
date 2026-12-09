@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Piespiedu beigu cikls“ tagad ir „Pabeigt ciklu“",
-      "description": "Kopš WashData 0.6.3 versijas poga {finish} nozīmē „ierīce ir beigusi darbu“: cikls tiek saglabāts kā pabeigts, tiek nosūtīts pabeigšanas paziņojums, un WashData no tā mācās. To nospiež: {users}.\n\nJa kāds no tiem to nospiež, lai priekšlaicīgi apturētu programmu, mainiet to, lai tas šīs pogas vietā nospiestu ierīces {device} pogu „Atcelt ciklu“, kas saglabā ciklu kā pārtrauktu un neko nesūta. Ja tiešām ir domāts „Pabeigt ciklu“, neņemiet vērā šo paziņojumu. Šis paziņojums pazudīs nākamajā startēšanas reizē, kad pogu vairs nekas nespiedīs."
+      "description": "Kopš WashData 0.6.3 versijas poga {finish} nozīmē „ierīce ir beigusi darbu“: cikls tiek saglabāts kā pabeigts, tiek nosūtīts pabeigšanas paziņojums, un WashData no tā mācās. To nospiež: {users}.\n\nJa kāds no tiem to nospiež, lai priekšlaicīgi apturētu programmu, mainiet to, lai tas šīs pogas vietā nospiestu ierīces {device} pogu „Atcelt ciklu“, kas saglabā ciklu kā pārtrauktu un nesūta pabeigšanas paziņojumu. Ja tiešām ir domāts „Pabeigt ciklu“, neņemiet vērā šo paziņojumu. Šis paziņojums pazudīs nākamajā startēšanas reizē, kad pogu vairs nekas nespiedīs."
     }
   },
   "exceptions": {

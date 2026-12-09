@@ -176,3 +176,22 @@ def test_a_user_pause_still_holds_the_tick() -> None:
     det.set_user_paused(True, T0 + timedelta(seconds=3400))
     det.set_verified_pause(True)
     assert not det.check_standby_band(T0 + timedelta(seconds=3360 + 900))
+
+
+def test_a_verified_pause_before_the_expected_end_skips_the_event_scan(monkeypatch) -> None:
+    """PR #558 review round 8: during a verified pause the terminal-event scan ran
+    on every reading, even before the expected end, where the duration gate
+    rejects the close anyway. The cheap gate runs first; the answer is the same."""
+    det = _detector()
+    det.update_match(_match(7200.0, 1800.0))
+    det.set_verified_pause(True)
+    calls: list[datetime] = []
+    real = CycleDetector._terminal_event_seen  # noqa: SLF001
+
+    def _spy(self: CycleDetector, ts: datetime) -> bool:
+        calls.append(ts)
+        return real(self, ts)
+
+    monkeypatch.setattr(CycleDetector, "_terminal_event_seen", _spy)
+    assert not det.check_standby_band(T0 + timedelta(seconds=3360 + 630))
+    assert calls == []

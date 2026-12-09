@@ -1266,10 +1266,20 @@ class _DetailSim:
             if program and not before:
                 self._emit("match_commit", f"{program} (conf={float(st.last_confidence):.2f})")
             elif program:
-                self._emit(
+                event = self._emit(
                     "match_changed",
                     f"{before} -> {program} (conf={float(st.last_confidence):.2f})",
                 )
+                if event is not None:
+                    # What a harness needs to call the switch spent (PR #558
+                    # review): the length adopted and the programme time at the
+                    # switch, a banked stall left out (item 514).
+                    event["expected_s"] = (
+                        float(st.matched_duration) if st.matched_duration else None
+                    )
+                    event["programme_s"] = round(
+                        self.detector.progress_elapsed_s(self.cursor["t"], self._now()), 1
+                    )
             else:
                 self._emit("match_reverted", f"{before} -> detecting")
             self.last_logged.update(kind="matched" if program else "reverted", name=program)

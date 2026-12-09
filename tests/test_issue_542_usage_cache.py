@@ -77,3 +77,53 @@ def test_an_expiry_at_now_still_bounds_the_cache() -> None:
     run = {"status": "completed", "start_time": (now - timedelta(days=30)).isoformat()}
     assert usage_stats([run], now, 30)["count"] == 1
     assert usage_next_change([run], now) == now
+
+
+def test_a_numeric_start_time_is_read_as_a_timestamp() -> None:
+    """PR #558 review round 8: a legacy numeric start dropped out of the counts."""
+    from custom_components.ha_washdata.usage_stats import _start  # noqa: PLC0415
+
+    got = _start({"start_time": 1.7e9})
+    assert got == datetime.fromtimestamp(1.7e9, tz=timezone.utc)
+    for bad in (1e400, 10**400, True, float("nan")):
+        assert _start({"start_time": bad}) is None
+
+
+def test_the_cache_expires_when_a_week_of_history_is_reached() -> None:
+    """PR #558 review round 8: the weekly rate needs 7 days of history; the cache
+    knew only the window exits, so the rate stayed empty until midnight."""
+    from custom_components.ha_washdata.usage_stats import usage_next_change  # noqa: PLC0415
+
+    now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+    first = now - timedelta(days=6, hours=23)
+    runs = [
+        {"status": "completed", "start_time": first.isoformat()},
+        {"status": "completed", "start_time": (now - timedelta(days=1)).isoformat()},
+    ]
+    assert usage_next_change(runs, now) == first + timedelta(days=7)
+
+
+async def test_the_sensor_follows_a_run_leaving_the_window_without_power_events(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """PR #558 review round 8: the sensor wrote its attributes on entity refreshes
+    and at midnight only, so a silent plug showed a run that had left the window."""
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+    from pytest_homeassistant_custom_component.common import (  # noqa: PLC0415
+        async_fire_time_changed,
+    )
+
+    manager = await _manager(hass, setup_washdata_entry, freezer, 30 - 1.5 / 24)
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{manager.config_entry.entry_id}_cycle_count"
+    )
+    assert entity_id is not None
+
+    async def _at(delta: timedelta) -> Any:
+        freezer.tick(delta)
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        return hass.states.get(entity_id).attributes.get("cycles_last_30_days")
+
+    assert await _at(timedelta(seconds=31)) == 1
+    assert await _at(timedelta(hours=2)) == 0

@@ -724,7 +724,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: Force End Cycle is now Finish Cycle",
-      "description": "Since WashData 0.6.3 the {finish} button means \"the appliance has finished\": the cycle is saved as finished, the finish notification is sent and WashData learns from it. It is pressed by: {users}.\n\nIf one of them presses it to stop a program early, make it press the Cancel Cycle button of {device} instead, which saves the cycle as interrupted and sends nothing. If Finish is what it means, ignore this. This goes away at the next start once nothing presses the button."
+      "description": "Since WashData 0.6.3 the {finish} button means \"the appliance has finished\": the cycle is saved as finished, the finish notification is sent and WashData learns from it. It is pressed by: {users}.\n\nIf one of them presses it to stop a program early, make it press the Cancel Cycle button of {device} instead, which saves the cycle as interrupted and sends no finish notification. If Finish is what it means, ignore this. This goes away at the next start once nothing presses the button."
     }
   },
   "exceptions": {

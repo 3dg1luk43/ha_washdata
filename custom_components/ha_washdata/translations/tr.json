@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Sonlandırma Döngüsünü Zorla\" artık \"Döngüyü Tamamla\" oldu",
-      "description": "WashData 0.6.3'ten itibaren {finish} düğmesi \"cihaz bitirdi\" anlamına gelir: döngü tamamlanmış olarak kaydedilir, bitiş bildirimi gönderilir ve WashData bundan öğrenir. Bu düğmeye basanlar: {users}.\n\nBunlardan biri düğmeye bir programı erken durdurmak için basıyorsa, onu bunun yerine {device} cihazının \"Döngüyü İptal Et\" düğmesine basacak şekilde değiştirin. Bu düğme döngüyü kesintiye uğramış olarak kaydeder ve hiçbir şey göndermez. Amaç gerçekten \"Döngüyü Tamamla\" ise bu mesajı yok sayın. Düğmeye artık hiçbir şey basmadığında bu mesaj bir sonraki başlatmada kaybolur."
+      "description": "WashData 0.6.3'ten itibaren {finish} düğmesi \"cihaz bitirdi\" anlamına gelir: döngü tamamlanmış olarak kaydedilir, bitiş bildirimi gönderilir ve WashData bundan öğrenir. Bu düğmeye basanlar: {users}.\n\nBunlardan biri düğmeye bir programı erken durdurmak için basıyorsa, onu bunun yerine {device} cihazının \"Döngüyü İptal Et\" düğmesine basacak şekilde değiştirin. Bu düğme döngüyü kesintiye uğramış olarak kaydeder ve bitiş bildirimi göndermez. Amaç gerçekten \"Döngüyü Tamamla\" ise bu mesajı yok sayın. Düğmeye artık hiçbir şey basmadığında bu mesaj bir sonraki başlatmada kaybolur."
     }
   },
   "exceptions": {

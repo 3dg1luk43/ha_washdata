@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Nuceně ukončit cyklus“ je nyní „Dokončit cyklus“",
-      "description": "Od verze WashData 0.6.3 znamená tlačítko {finish} „spotřebič dokončil“: cyklus se uloží jako dokončený, odešle se oznámení o dokončení a WashData se z něj učí. Tisknou ho: {users}.\n\nPokud ho některá automatizace nebo skript tiskne k předčasnému zastavení programu, ať místo něj tiskne tlačítko „Zrušit cyklus“ zařízení {device}, které cyklus uloží jako přerušený a nic neodešle. Pokud jde opravdu o „Dokončit cyklus“, toto ignorujte. Upozornění zmizí při příštím spuštění, jakmile tlačítko nic netiskne."
+      "description": "Od verze WashData 0.6.3 znamená tlačítko {finish} „spotřebič dokončil“: cyklus se uloží jako dokončený, odešle se oznámení o dokončení a WashData se z něj učí. Tisknou ho: {users}.\n\nPokud ho některá automatizace nebo skript tiskne k předčasnému zastavení programu, ať místo něj tiskne tlačítko „Zrušit cyklus“ zařízení {device}, které cyklus uloží jako přerušený a neodešle oznámení o dokončení. Pokud jde opravdu o „Dokončit cyklus“, toto ignorujte. Upozornění zmizí při příštím spuštění, jakmile tlačítko nic netiskne."
     }
   },
   "exceptions": {

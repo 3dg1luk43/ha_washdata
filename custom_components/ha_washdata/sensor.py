@@ -1151,16 +1151,18 @@ class WasherCycleCountSensor(WasherBaseSensor):
         return {"stored_cycles": self._manager.cycle_count, **self._manager.usage_attributes()}
 
     async def async_added_to_hass(self) -> None:
-        """Also refresh after midnight: the rolling windows move without a cycle."""
+        """Also refresh every hour: the rolling windows move without a cycle, and a
+        silent plug sends no power event to refresh on (PR #558 review). An
+        unchanged state and attributes write nothing."""
         await super().async_added_to_hass()
         from homeassistant.helpers.event import async_track_time_change  # pylint: disable=import-outside-toplevel
 
         self.async_on_remove(async_track_time_change(
-            self.hass, self._midnight_refresh, hour=0, minute=0, second=30
+            self.hass, self._window_refresh, minute=0, second=30
         ))
 
     @callback
-    def _midnight_refresh(self, _now: Any) -> None:
+    def _window_refresh(self, _now: Any) -> None:
         self.async_write_ha_state()
 
 

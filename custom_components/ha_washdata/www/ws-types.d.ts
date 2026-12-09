@@ -567,6 +567,9 @@ export interface StoreStatusResponse {
 export interface StoreUploadDeviceResponse {
   ok?: boolean;
   cycle_ids?: unknown[];
+  created?: number;
+  duplicates?: number;
+  results?: unknown[];
   errors?: unknown[];
   error?: string;
   detail?: string | null;
@@ -577,6 +580,8 @@ export interface StoreUploadDeviceResponse {
 
 export interface StoreUploadResponse {
   store_cycle_id?: string;
+  already_shared?: boolean;
+  program?: string;
   error?: string;
   detail?: string | null;
   value?: string;

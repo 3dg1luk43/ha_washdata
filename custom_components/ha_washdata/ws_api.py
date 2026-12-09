@@ -56,6 +56,7 @@ from .const import (
     ANTI_CREASE_FINALIZE_RATIO_MIN,
     ANTI_CREASE_FINALIZE_RATIO_MAX,
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_DOOR_SENSOR_ENTITY,
     CONF_UNLOAD_CONFIRM_ENTITY,
     CONF_ANTI_WRINKLE_MAX_POWER,
@@ -385,6 +386,8 @@ async def _drop_unsafe_end_gate_updates(
         owners = {OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD}
 
     def _judge(engine: Any) -> list[str]:
+        # A check that cannot run aborts the write (handled below), never drops.
+        engine._raise_check_errors = True  # noqa: SLF001
         drops: list[str] = []
         if corrections:
             proposed: dict[str, Any] = {}
@@ -431,9 +434,17 @@ async def _drop_unsafe_end_gate_updates(
             "Withdrawn at write time (the fault is gone or the values no longer pass "
             "the check): %s", ", ".join(sorted(drops)),
         )
+    current = store.get_suggestions() or {}
     for key in drops:
-        updates.pop(key, None)
-        store.delete_suggestion(key)
+        judged = updates.pop(key, None)
+        cur = current.get(key)
+        # Only the entry this Apply judged: analysis can replace it during the
+        # check, and the replacement stays offered (PR #558 review).
+        if not isinstance(cur, dict) or (
+            judged is not None
+            and _suggestion_equivalent(_coerce_suggested(key, cur.get("value")), judged)
+        ):
+            store.delete_suggestion(key)
     return True
 
 
@@ -1635,6 +1646,50 @@ async def ws_store_import_cycle(hass, connection, msg):
     _send_result(connection, msg["id"], "store_import_cycle", res)
 
 
+def _store_share_target(
+    hass: HomeAssistant, entry_id: str
+) -> tuple[Any, dict[str, Any], str, str, str] | None:
+    """(manager, options, brand, model, appliance) a share uploads under, else None
+    (online features off or no such device). Brand or model may be empty."""
+    from .const import (  # pylint: disable=import-outside-toplevel
+        CONF_DEVICE_TYPE, CONF_STORE_BRAND, CONF_STORE_MODEL, DEFAULT_DEVICE_TYPE,
+    )
+
+    ctx = _store_ctx(hass, entry_id)
+    if ctx is None:
+        return None
+    manager, opts = ctx
+    appliance = opts.get(
+        CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE)
+    )
+    return (
+        manager, opts, str(opts.get(CONF_STORE_BRAND) or "").strip(),
+        str(opts.get(CONF_STORE_MODEL) or "").strip(), appliance,
+    )
+
+
+def _store_share_locked(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any], command: str, manager: Any
+) -> tuple[Any, dict[str, Any], str, str, str] | None:
+    """The share target read again under the write lock, else None (replied).
+
+    A share can wait there behind a long write (Process History) while the entry
+    reloads: the retired manager and the selection read before the wait are not
+    what is shared (PR #558 review)."""
+    target = _store_share_target(hass, msg["entry_id"])
+    if target is None or target[0] is not manager:
+        connection.send_error(
+            msg["id"], "entry_reloaded",
+            "The appliance was reloaded while the share waited. Nothing was shared; "
+            "try again.",
+        )
+        return None
+    if not target[2] or not target[3]:
+        _send_result(connection, msg["id"], command, {"error": "no_appliance_declared"})
+        return None
+    return target
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): "ha_washdata/store_upload_cycle", vol.Required("entry_id"): str,
     vol.Required("local_cycle_id"): str, vol.Required("program"): str,
@@ -1642,21 +1697,21 @@ async def ws_store_import_cycle(hass, connection, msg):
 })
 @websocket_api.async_response
 async def ws_store_upload_cycle(hass, connection, msg):
-    from .const import CONF_STORE_BRAND, CONF_STORE_MODEL, CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE
-    ctx = _store_ctx(hass, msg["entry_id"])
-    if ctx is None:
+    target = _store_share_target(hass, msg["entry_id"])
+    if target is None:
         _send_result(connection, msg["id"], "store_upload_cycle", {"disabled": True})
         return
-    manager, opts = ctx
-    brand = str(opts.get(CONF_STORE_BRAND) or "").strip()
-    model = str(opts.get(CONF_STORE_MODEL) or "").strip()
+    manager, _opts, brand, model, _appliance = target
     if not brand or not model:
         _send_result(connection, msg["id"], "store_upload_cycle", {"error": "no_appliance_declared"})
         return
-    appliance = opts.get(CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE))
     # Locked like store_import_cycle: a share now records where the cycle went and
     # saves the store (item 746), which must not interleave with an import or reprocess.
     async with _entry_write_lock(hass, msg["entry_id"]):
+        target = _store_share_locked(hass, connection, msg, "store_upload_cycle", manager)
+        if target is None:
+            return
+        _manager, _opts, brand, model, appliance = target
         res = await manager.store_bridge.share_cycle(
             msg["local_cycle_id"], msg["program"], brand, model, appliance,
             description=msg.get("description") or "",
@@ -1675,26 +1730,25 @@ async def ws_store_upload_device(hass, connection, msg):
     ``items`` = the panel's tree selection ``[{local_cycle_id, program}]``;
     ``include_phases`` = programs whose phase map should ride along;
     ``include_settings`` bundles the allow-listed recognition/matching settings."""
-    from .const import (
-        CONF_STORE_BRAND, CONF_STORE_MODEL, CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE,
-        sanitize_shared_settings,
-    )
-    ctx = _store_ctx(hass, msg["entry_id"])
-    if ctx is None:
+    from .const import sanitize_shared_settings  # pylint: disable=import-outside-toplevel
+
+    target = _store_share_target(hass, msg["entry_id"])
+    if target is None:
         _send_result(connection, msg["id"], "store_upload_device", {"disabled": True})
         return
-    manager, opts = ctx
-    brand = str(opts.get(CONF_STORE_BRAND) or "").strip()
-    model = str(opts.get(CONF_STORE_MODEL) or "").strip()
+    manager, _opts, brand, model, _appliance = target
     if not brand or not model:
         _send_result(connection, msg["id"], "store_upload_device", {"error": "no_appliance_declared"})
         return
-    appliance = opts.get(CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE))
-    settings = None
-    if msg.get("include_settings"):
-        # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
-        settings = sanitize_shared_settings(dict(opts))
     async with _entry_write_lock(hass, msg["entry_id"]):  # see ws_store_upload_cycle
+        target = _store_share_locked(hass, connection, msg, "store_upload_device", manager)
+        if target is None:
+            return
+        _manager, opts, brand, model, appliance = target
+        settings = None
+        if msg.get("include_settings"):
+            # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
+            settings = sanitize_shared_settings(dict(opts))
         res = await manager.store_bridge.share_device(
             brand, model, appliance, msg["items"],
             include_phases=msg.get("include_phases"), settings=settings,
@@ -2569,6 +2623,17 @@ async def ws_set_options(
                     )
                 except (TypeError, ValueError, OverflowError):
                     new_options.pop(CONF_CURVE_PREROLL_SECONDS, None)
+
+        # Item 752: a delay of 0 was the retired "off" and the manager still reads it
+        # so; the switch says that now. Dropped so the default applies, as the
+        # migration and imports do (PR #558 review).
+        if CONF_NOTIFY_UNLOAD_DELAY_MINUTES in new_options:
+            try:
+                if float(new_options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES]) <= 0:
+                    new_options.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
+                    dropped_reset_keys.add(CONF_NOTIFY_UNLOAD_DELAY_MINUTES)
+            except (TypeError, ValueError, OverflowError):
+                pass  # the numeric check below drops it
 
         # A None outside the clearable selectors means "not set", not a value: the
         # per-setting Revert sends the changelog's `old`, which is null for a setting
@@ -4821,20 +4886,21 @@ async def async_apply_imported_entry_options(
         _fold_unload_reminder_payload,
     )
 
-    entry_options_updates = dict(config_updates.get("entry_options", {}) or {})
-    # An export from before 0.5.9 can still carry the legacy notify_service:
-    # convert it as the 3.12 migration does, or the strip drops its target (#472).
-    _convert_legacy_notify_service(entry_options_updates)
-    # One from before 0.6.3, the unload reminder's retired flag or delay 0 (item
-    # 752), read on this device's own door sensor and confirmation entity.
-    _fold_unload_reminder_payload(entry_options_updates, dict(entry.options))
-    for key in _IMPORT_STRIP_KEYS:
-        entry_options_updates.pop(key, None)
-    if not entry_options_updates:
-        return
     async with _entry_options_lock(hass, entry.entry_id):
         # Read INSIDE the lock: a snapshot taken before the `async with` suspended
         # would silently revert a ws_set_options that committed while we waited.
+        entry_options_updates = dict(config_updates.get("entry_options", {}) or {})
+        # An export from before 0.5.9 can still carry the legacy notify_service:
+        # convert it as the 3.12 migration does, or the strip drops its target (#472).
+        _convert_legacy_notify_service(entry_options_updates)
+        # One from before 0.6.3, the unload reminder's retired flag or delay 0 (item
+        # 752), read on this device's own door sensor and confirmation entity, as
+        # they are now (a save can clear them while this waits, PR #558 review).
+        _fold_unload_reminder_payload(entry_options_updates, dict(entry.options))
+        for key in _IMPORT_STRIP_KEYS:
+            entry_options_updates.pop(key, None)
+        if not entry_options_updates:
+            return
         # An export of a device type removed in 0.5.9 lands as generic, with that
         # type's own defaults kept as options (as the migration does).
         _merged = {**entry.options, **entry_options_updates}

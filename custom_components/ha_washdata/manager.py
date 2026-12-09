@@ -9071,7 +9071,7 @@ class WashDataManager:
             extra_vars=extra_vars,
         )
         if service_sent and (extra_vars or {}).get("tag") == self._lifecycle_tag:
-            self._note_lifecycle_card(event_type)
+            self._note_lifecycle_card(event_type, services)
         if (actions_sent or service_sent) and not allow_deferral:
             self._note_held_clean_delivery(event_type, message)
 
@@ -9979,15 +9979,22 @@ class WashDataManager:
             self._request_lifecycle_handover()
         self._live_activity_started = True
 
-    def _note_lifecycle_card(self, event_type: str | None) -> None:
+    def _note_lifecycle_card(
+        self, event_type: str | None, services: list[str] | None = None
+    ) -> None:
         """Record which card a delivered notification left on the lifecycle tag (#553).
 
         A start card arms the handover's wait; any other (the pre-completion
         reminder, the finished notification) replaced the start card in place, so a
-        handover still waiting would now delete THAT card: it is dropped.
+        handover still waiting would now delete THAT card: it is dropped. One sent
+        only to phones the handover does not clear (``services`` outside the live
+        services) replaced nothing there, and the handover still runs (PR #558
+        review).
         """
         if event_type == NOTIFY_EVENT_START:
             self._start_card_sent_at = utc_now()
+            return
+        if services is not None and not set(services) & set(self._notify_live_services):
             return
         self._start_card_sent_at = None
         self._lifecycle_handover_pending = False
@@ -10618,7 +10625,9 @@ class WashDataManager:
         ):
             return
         if self._in_quiet_hours():
-            # The held repeat reaches them when the window ends.
+            # The held repeat reaches them when the window ends. Known limit (item
+            # 760, PR #558 review): with no repeat left (Stop reminding, or the
+            # reminder cap reached) an arrival in quiet hours reminds nobody.
             return
         if person in self._notify_people and any(
             n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications

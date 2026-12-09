@@ -286,8 +286,9 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
         shown: list[str | None] = []
         commit_t = None
         # Register item 531: every displayed change with the detector state it
-        # happened in and the expected length of the programme switched to
-        # (``[t_s, state, target or None, target_expected_s or None]``).
+        # happened in, the expected length of the programme switched to and the
+        # programme time at the switch
+        # (``[t_s, state, target or None, target_expected_s or None, programme_s]``).
         changes: list[list[Any]] = []
         det_state = None
         for ev in sim.get("events") or []:
@@ -301,11 +302,18 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             elif etype == "match_changed":
                 target = detail.split(" -> ", 1)[1].rsplit(" (conf=", 1)[0]
                 shown.append(target)
-                changes.append([float(ev.get("t") or 0.0), det_state, target,
-                                _profile_expected(fold, target)])
+                t_s = float(ev.get("t") or 0.0)
+                # The length the matcher adopted and the programme time at the
+                # switch, as the replay saw them (PR #558 review); an older
+                # Playground's event falls back to the profile and the offset.
+                expected = ev.get("expected_s") or _profile_expected(fold, target)
+                programme = ev.get("programme_s")
+                changes.append([t_s, det_state, target, expected,
+                                t_s if programme is None else float(programme)])
             elif etype == "match_reverted":
                 shown.append(None)
-                changes.append([float(ev.get("t") or 0.0), det_state, None, None])
+                t_s = float(ev.get("t") or 0.0)
+                changes.append([t_s, det_state, None, None, t_s])
             elif etype == "finished":
                 break
         right = [s == label for s in shown]
@@ -355,7 +363,7 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             # A switch to a programme already at or past its expected length: its
             # countdown reads 0 at once (item 531a).
             "spent_switches": sum(
-                1 for ch in changes if ch[2] and ch[3] and ch[3] <= ch[0]
+                1 for ch in changes if ch[2] and ch[3] and ch[3] <= ch[4]
             ),
         })
     return rows
@@ -487,7 +495,7 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         s = [r for r in rows if scope is None or r["device_type"] == scope]
         ending = [(ch, r) for r in s for ch in r.get("changes") or [] if ch[1] == "ending"]
         spent = [(ch, r) for r in s for ch in r.get("changes") or []
-                 if ch[2] and ch[3] and ch[3] <= ch[0]]
+                 if ch[2] and ch[3] and ch[3] <= (ch[4] if len(ch) > 4 else ch[0])]
         print(
             f"{scope or 'ALL':<18}{len(ending):>8}"
             f"{sum(1 for ch, _r in ending if ch[2] is not None):>7}"

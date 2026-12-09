@@ -311,3 +311,15 @@ def test_every_handler_param_matches_ws_commands():
         if have != want:
             mismatches.append((cmd, have, want))
     assert mismatches == []
+
+
+def test_store_share_responses_declare_every_key():
+    """PR #558 review: the already-shared reply and the bundle counters were sent
+    and read by the panel, but missing from the declared responses."""
+    assert ws_api._validate_ws_contract(
+        "store_upload_cycle", {"store_cycle_id": "c", "already_shared": True, "program": "Eco"}
+    ) == []
+    assert ws_api._validate_ws_contract(
+        "store_upload_device",
+        {"ok": True, "cycle_ids": ["c"], "created": 1, "duplicates": 0, "errors": [], "results": ["c"]},
+    ) == []

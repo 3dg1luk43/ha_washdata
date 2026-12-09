@@ -220,6 +220,8 @@ def tally(rows: list[dict]) -> dict[str, int]:
     if any("q" in r for r in rows):
         t["q"] = sum(1 for r in rows if r.get("q"))
         t["ans"] = sum(1 for r in rows if r.get("ans"))
+    if any(r.get("live_error") for r in rows):
+        t["live_error"] = sum(1 for r in rows if r.get("live_error"))
     return t
 
 
@@ -236,7 +238,8 @@ def fmt_tally(t: dict[str, int]) -> str:
     return (f"n {n} top1 {_pct(t.get('ok', 0), n):.1f}% top1@50 {_pct(t.get('ok50', 0), n):.1f}% "
             f"labelled {_pct(t.get('lab', 0), n):.1f}% wrong-labels {t.get('wrong', 0)} "
             f"({_pct(t.get('wrong', 0), t.get('lab', 0)):.1f}% of labels)"
-            + (f" questions {t['q']} answered {t.get('ans', 0)}" if "q" in t else ""))
+            + (f" questions {t['q']} answered {t.get('ans', 0)}" if "q" in t else "")
+            + (f" live replay errors {t['live_error']}" if t.get("live_error") else ""))
 
 
 def load_doc(path: str | Path) -> dict:
@@ -410,15 +413,18 @@ def _no_match() -> Any:
                        ambiguity_margin=0.0)
 
 
-def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None]:
+def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None] | None:
     """What the live matcher showed when ``cycle`` ended: the Playground replay (the
     real detector, matcher and ``match_rules``) against the store built so far.
-    ``(programme, its expected duration)``, ``(None, None)`` if none was committed."""
+    ``(programme, its expected duration)``, ``(None, None)`` if none was committed,
+    None if the replay failed (counted apart, not as no commit: PR #558 review)."""
     from custom_components.ha_washdata import playground  # noqa: PLC0415
 
     opts = {**mgr.config_entry.data, **mgr.config_entry.options}
     sim = playground.simulate_cycle_detail(cycle, mgr.detector.config, None, st, opts,
                                            price=None, compute_series=False)
+    if not isinstance(sim, dict) or sim.get("error"):
+        return None
     outcome = sim.get("outcome") or {}
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
@@ -471,6 +477,8 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
             extra = {"q": raised, "ans": answered}
             if live is not None:
                 extra["live"] = live[0]
+            elif live_commit:
+                extra["live_error"] = True
         else:
             lab = arm_label(arm, verdict, res.best_profile, conf, floor, truth)
             if lab:

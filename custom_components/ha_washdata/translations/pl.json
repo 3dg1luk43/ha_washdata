@@ -525,7 +525,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Wymuś zakończenie cyklu” to teraz „Zakończ cykl”",
-      "description": "Od WashData 0.6.3 przycisk {finish} oznacza „urządzenie skończyło pracę”: cykl zostaje zapisany jako ukończony, wysyłane jest powiadomienie o zakończeniu, a WashData uczy się na jego podstawie. Naciskają go: {users}.\n\nJeśli automatyzacja lub skrypt naciska go, aby przedwcześnie zatrzymać program, niech zamiast niego naciska przycisk „Anuluj cykl” urządzenia {device}, który zapisuje cykl jako przerwany i niczego nie wysyła. Jeśli chodzi właśnie o „Zakończ cykl”, zignoruj ten komunikat. Zniknie on przy następnym uruchomieniu, gdy nic już nie będzie naciskać tego przycisku."
+      "description": "Od WashData 0.6.3 przycisk {finish} oznacza „urządzenie skończyło pracę”: cykl zostaje zapisany jako ukończony, wysyłane jest powiadomienie o zakończeniu, a WashData uczy się na jego podstawie. Naciskają go: {users}.\n\nJeśli automatyzacja lub skrypt naciska go, aby przedwcześnie zatrzymać program, niech zamiast niego naciska przycisk „Anuluj cykl” urządzenia {device}, który zapisuje cykl jako przerwany i nie wysyła powiadomienia o zakończeniu. Jeśli chodzi właśnie o „Zakończ cykl”, zignoruj ten komunikat. Zniknie on przy następnym uruchomieniu, gdy nic już nie będzie naciskać tego przycisku."
     }
   },
   "exceptions": {

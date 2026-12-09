@@ -121,7 +121,8 @@ def end_gate_evidence_token(store: Any) -> tuple[Any, ...]:
     """What the correction check reads (``SuggestionEngine._end_gate_evidence``):
     the newest 200 stored cycles, each trace by identity (an edit replaces it), and
     the store they come from, and whether a run can be matched (a label can make
-    the first profile matchable, and the check then judges matched runs too). A
+    the first profile matchable, and the check then judges matched runs too), and
+    the stored statuses (``status_generation``). A
     verdict taken while it changed judged a cycle stored meanwhile, or not, by
     chance (PR #529 review)."""
     past = list(store.get_past_cycles() or [])[-200:]
@@ -129,10 +130,16 @@ def end_gate_evidence_token(store: Any) -> tuple[Any, ...]:
         matchable = bool(store.has_real_profiles)
     except Exception:  # pylint: disable=broad-exception-caught
         matchable = True
+    try:
+        # A status change (an item-725 promotion, a relabel undoing it) moves a run
+        # in or out of the evidence without touching its trace (PR #558 review).
+        status_gen = int(store.status_generation)
+    except Exception:  # pylint: disable=broad-exception-caught
+        status_gen = 0
     return (
         getattr(store, "_data_generation", 0), len(past),
         tuple(id(c.get("power_data")) if isinstance(c, dict) else id(c) for c in past),
-        matchable,
+        matchable, status_gen,
     )
 
 
