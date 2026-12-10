@@ -1401,3 +1401,16 @@ async def test_a_brand_this_client_promoted_shows_in_approved_only_brands():
     s.queue_post(_Resp(200, []))
     brands = await c.list_brands(include_pending=False)
     assert "aeg-lavamat" in [b["brand_lc"] for b in brands]
+
+
+async def test_a_counter_bump_drops_the_cached_delta_rows():
+    """PR #558 review round 9: a recording's create bumps its device's cycleCount in
+    the same commit, but only a brand or device create dropped the catalogue cache,
+    so the next browse showed the old count from the cached index-delta row."""
+    s = _Session()
+    s.queue_post(_Resp(200, {}))
+    c = _client(s)
+    c._cache_put("delta:washer", [{"cycleCount": 1}], ttl=100.0)
+    bump = {"transform": {"document": "x/devices/d", "fieldTransforms": []}}
+    assert await c._commit_create("T", "cycles/c1", {"a": 1}, counters=[bump]) is True
+    assert c._cache_get("delta:washer") is None

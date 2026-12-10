@@ -15233,11 +15233,20 @@ class HaWashdataPanel extends HTMLElement {
         }
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });
-        this._opts = r.options || {};
+        // Another device selected meanwhile: its settings stay as they are (PR #558).
+        if (!this._isActiveEntry(eid)) return;
+        // A cascade edit Apply did not write stays staged over the new saved values,
+        // or the next Save would lose it (PR #558 review).
+        const applied = new Set((res && res.applied) || []);
+        const keptCascade = Object.fromEntries(
+          Object.entries(this._cascadePending || {}).filter(([k]) => !applied.has(k))
+        );
+        const saved = r.options || {};
+        this._opts = {...saved, ...keptCascade};
         this._optDefaults = r.defaults || {};  // #396
         this._prevOpts = null;
-        this._cascadePending = {};
-        this._preCascadeOpts = null;
+        this._cascadePending = keptCascade;
+        this._preCascadeOpts = Object.keys(keptCascade).length ? JSON.parse(JSON.stringify(saved)) : null;
       } catch (e) {
         this._showToast(this._tText('toast.apply_failed', {error: e.message || e}, 'Apply failed: ' + (e.message || e)), 'error');
         // A refusal can come after the suggestions were cleared (cycles_changed):
@@ -16398,6 +16407,7 @@ class HaWashdataPanel extends HTMLElement {
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
+              else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
               else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
@@ -16589,6 +16599,7 @@ class HaWashdataPanel extends HTMLElement {
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
+              else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
               else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;

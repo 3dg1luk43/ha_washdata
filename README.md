@@ -101,8 +101,8 @@ wash + dry combination.
 | `binary_sensor.<name>_maintenance_due` | On when a maintenance reminder is due |
 | `select.<name>_cycle_program` | Pick the program by hand |
 | `button.<name>_pause_cycle` / `_resume_cycle` | Pause and resume a cycle (Pause can also cut the plug's power) |
-| `button.<name>_finish_cycle` (`_force_end_cycle` on installs before 0.6.3) | Finish: the appliance is done but WashData missed it. Saved as finished and notified; like any end, a run under Min Cycle Duration stays interrupted unless it ran a learned program to its length |
-| `button.<name>_cancel_cycle` | Cancel: you stopped the program early. Saved as interrupted: no finish notification, nothing learned |
+| `button.<name>_finish_cycle` (`_force_end_cycle` on installs before 0.6.3) | Finish: the appliance is done but WashData missed it. Saved as finished and notified. Like any end, a run under Min Cycle Duration is saved interrupted, with no finish notification, unless it is labelled with a learned program and ran at least 55% of that program's usual length; a Finish pressed before the power had stayed below Stop for the Off Delay never counts that way |
+| `button.<name>_cancel_cycle` | Cancel: you stopped the program early. A detected cycle is saved as interrupted (no finish notification, nothing learned); one not yet confirmed as started is dropped. During a manual recording it stops the recording, which is kept for processing |
 | `button.<name>_mark_unloaded` | Confirm the load is out (available in `clean`) |
 | `sensor.<name>_pump_runs_last_24_h` | Pump devices only: runs in the last 24 h |
 

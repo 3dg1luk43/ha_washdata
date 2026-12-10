@@ -504,6 +504,8 @@ class StoreClient:
                 doc, reached = await self._fetch_doc(f"{coll}/{_seg(doc_id)}")
                 if not reached:
                     self._last_error = "could not reach the store"
+                    # A code the panel translates, not this English (PR #558 review).
+                    self._refusal = {"error": STORE_UNREACHABLE}
                     return None
                 known[path] = doc is not None
             if known[path]:
@@ -1285,8 +1287,10 @@ class StoreClient:
         if counters:
             ok, body = await self._commit(id_token, [write, *counters])
             if ok:
-                if path.split("/", 1)[0] in ("brands", "devices"):
-                    self._invalidate_catalog_cache()
+                # The counters move the parents' counts too (a recording bumps its
+                # device's cycleCount), so any create with them drops the cached
+                # catalogue rows, the index-delta ones included (PR #558 review).
+                self._invalidate_catalog_cache()
                 return (True, True)
             if "ALREADY_EXISTS" in body:
                 return (True, False)

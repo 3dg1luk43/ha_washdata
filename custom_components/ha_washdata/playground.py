@@ -627,7 +627,7 @@ _SIM_SERIES_THROTTLE_S = 30.0  # cap estimator calls; 5s matched cadence made th
 # batch replays many cycles against one store and the baseline decompresses every
 # completed trace, so it is built once per list. The list is held, so its id
 # cannot be recycled while cached; an append changes the length in the key.
-_TERMINAL_DROP_BASELINES: dict[tuple[int, int, float], tuple[Any, Any]] = {}
+_TERMINAL_DROP_BASELINES: dict[tuple[int, int, float, int], tuple[Any, Any]] = {}
 _MAX_TERMINAL_DROP_BASELINES = 16
 
 
@@ -644,7 +644,12 @@ def _sim_terminal_drop_baseline(
         cycles = store.get_past_cycles()
         if not isinstance(cycles, list):
             return None, None
-        key = (id(cycles), len(cycles), float(stop_threshold_w))
+        # The status generation too: a label removed from a promoted run changes
+        # its status in place, not the list (item 727a, PR #558 review).
+        key = (
+            id(cycles), len(cycles), float(stop_threshold_w),
+            int(getattr(store, "status_generation", 0) or 0),
+        )
         hit = _TERMINAL_DROP_BASELINES.get(key)
         if hit is not None and hit[0] is cycles:
             return hit[1]

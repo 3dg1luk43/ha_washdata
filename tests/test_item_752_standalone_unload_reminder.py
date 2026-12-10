@@ -171,6 +171,28 @@ async def test_standalone_one_shot_waits_for_the_answer(hass: HomeAssistant) -> 
     assert _reminders(mgr) == 1
 
 
+async def test_the_held_card_goes_when_the_hold_expires(hass: HomeAssistant) -> None:
+    """PR #558 review round 9: the expiry cleared Clean and the action listener but
+    left the delivered card up, with an Unloaded button nothing listens for; the
+    next load's clear skipped it too, Clean being already off."""
+    mgr = _make(hass, delay_min=60, reset_s=1800)
+    start = _enter_clean(mgr)
+    await mgr._handle_state_expiry(start + timedelta(minutes=60, seconds=1))
+    assert _reminders(mgr) == 1
+    mgr._clear_clean_notification.assert_not_called()
+    await mgr._handle_state_expiry(start + timedelta(minutes=60 * CAP, seconds=1))
+    assert mgr.is_clean_state is False
+    mgr._clear_clean_notification.assert_called_once()
+
+
+async def test_an_expiry_with_no_reminder_sent_clears_nothing(hass: HomeAssistant) -> None:
+    mgr = _make(hass, enabled=False)
+    start = _enter_clean(mgr)
+    await mgr._handle_state_expiry(start + timedelta(minutes=31))
+    assert mgr.is_clean_state is False
+    mgr._clear_clean_notification.assert_not_called()
+
+
 async def test_stop_reminding_keeps_the_standalone_load(hass: HomeAssistant) -> None:
     """"Stop reminding" silences the repeats; the load still counts as inside."""
     mgr = _make(hass, delay_min=5, repeat=True)

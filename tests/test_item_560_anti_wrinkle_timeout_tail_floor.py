@@ -138,3 +138,14 @@ def test_the_reporters_jeans_wash_stays_one_cycle_unmatched() -> None:
     assert row["aw_entry"] == "timeout"
     assert row["aw_restarts"] == 0
     assert row["detected_count"] == 1
+
+
+def test_a_lowered_ceiling_caps_a_floor_taken_before_it() -> None:
+    """PR #558 review round 9: an options reload lowers anti_wrinkle_max_power in
+    place; the floor stored at entry still absorbed a reading above the new
+    ceiling, so a next load under the old floor never left anti-wrinkle."""
+    det, _states, feed, _t = _to_anti_wrinkle()
+    det._anticrease_tail_floor_w = 300.0  # noqa: SLF001 - taken under the 400 W ceiling
+    det._config.anti_wrinkle_max_power = 50.0  # noqa: SLF001 - the reload
+    feed([(60.0, 200.0)])
+    assert det.state != STATE_ANTI_WRINKLE

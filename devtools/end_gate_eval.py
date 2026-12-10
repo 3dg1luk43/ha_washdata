@@ -616,12 +616,17 @@ def _with_cadence(
     while t < t_end:
         while j + 1 < len(pts) and pts[j + 1][0] <= t:
             j += 1
-        out.append([round(t, 1), float(pts[j][1])])
+        rt = round(t, 1)
+        if rt >= t_end:  # rounded past the last reading: the trace stays ordered
+            break
+        out.append([rt, float(pts[j][1])])
         t += step + (float(rng.uniform(-jitter, jitter)) if jitter else 0.0)
     out.append([float(t_end), float(pts[-1][1])])
     polled = dict(cycle)
     polled["power_data"] = out
-    polled.pop("synthetic_offsets", None)  # rows replaced: provenance unknown
+    # Every generated row is a sensor report (a repeat is a real periodic
+    # report, not silence), as the Playground reads an empty list.
+    polled["synthetic_offsets"] = []
     return polled
 
 

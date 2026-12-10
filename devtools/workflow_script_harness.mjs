@@ -34,6 +34,7 @@ for (const it of spec.items || []) {
     created_at: it.created_at || spec.now || '2026-12-10T00:00:00Z',
     pull_request: it.pull_request || null,
     files: it.files || [],
+    events: (it.events || []).map(e => ({ ...e })),
     comments: (it.comments || []).map(c => ({
       id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
     })),
@@ -86,6 +87,7 @@ const github = {
         writes.push({ op: 'removeLabel', number: it.number, name });
       },
       listComments: async ({ issue_number }) => ({ data: [...need(issue_number).comments] }),
+      listEvents: async ({ issue_number }) => ({ data: [...need(issue_number).events] }),
       createComment: async ({ issue_number, body }) => {
         const it = need(issue_number);
         it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' } });

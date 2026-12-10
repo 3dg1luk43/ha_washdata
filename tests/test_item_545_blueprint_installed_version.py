@@ -187,3 +187,15 @@ def test_a_path_outside_the_library_folder_is_never_read(tmp_path) -> None:
     # A template HA's schema refuses is not judged.
     bad = {**item, "yaml": V1.replace("domain: automation", "domain: [x]")}
     assert blueprint_catalog.installed_state(str(tmp_path), bad) is None
+
+
+def test_a_value_that_changed_type_is_another_version(tmp_path) -> None:
+    """PR #558 review round 9: Python's ``True == 1`` read an action value changed
+    from true to 1 (or 0 to false) as installed, so the update was never offered."""
+    with_bool = V1.replace("      entity_id: !input plug\n", "      entity_id: !input plug\n    continue_on_error: true\n")
+    with_int = with_bool.replace("continue_on_error: true", "continue_on_error: 1")
+    target = tmp_path / PATH
+    target.parent.mkdir(parents=True)
+    target.write_text(with_bool, encoding="utf-8")
+    assert blueprint_catalog.installed_state(str(tmp_path), blueprint_catalog.describe("good", with_bool, META)) == "same"
+    assert blueprint_catalog.installed_state(str(tmp_path), blueprint_catalog.describe("good", with_int, META)) == "different"

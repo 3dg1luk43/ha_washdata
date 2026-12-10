@@ -406,7 +406,10 @@ async def _drop_unsafe_end_gate_updates(
             # selected without its Stop) is judged as written (PR #558 review;
             # 0.6.2 judged what was written).
             kept = {k: updates[k] for k in corrections if k not in drops}
-            if kept and set(kept) != set(proposed) and not engine.check_correction(kept).ok:
+            # Each pass checked its own proposal; values from both passes written
+            # together were never checked as one (PR #558 review): judge them so.
+            joint = len(owners) > 1 and len(kept) > 1
+            if kept and (set(kept) != set(proposed) or joint) and not engine.check_correction(kept).ok:
                 drops.extend(kept)
         if off_delay:
             verdict = engine.check_correction({CONF_OFF_DELAY: updates[CONF_OFF_DELAY]})

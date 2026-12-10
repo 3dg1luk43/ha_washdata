@@ -5667,6 +5667,11 @@ class WashDataManager:
         """
         self._cycle_progress = 0.0
         self._cycle_completed_time = None
+        if self._is_clean_state and self._notified_clean_laundry:
+            # A delivered reminder goes with the load it tracks: left up, its
+            # Unloaded button has no listener, and the next load's clear skips it
+            # with Clean already off (PR #558 review).
+            self._clear_clean_notification()
         # Clear the Clean overlay too, or check_state() keeps reporting "Clean".
         self._is_clean_state = False
         self._clean_state_start = None
@@ -6907,7 +6912,10 @@ class WashDataManager:
         if cache is not None and cache[0] == n:
             return cache[1], cache[2]
         self._schedule_terminal_drop_refresh(n)
-        if cache is not None:
+        # A new cycle leaves the last baseline one cycle stale, which is harmless; a
+        # status change (a promotion undone) can leave it built on runs that no
+        # longer count, so nothing is served until the refresh lands (PR #558 review).
+        if cache is not None and cache[0][1] == n[1]:
             return cache[1], cache[2]
         return None, None
 
@@ -12349,7 +12357,9 @@ class WashDataManager:
         # as the Stop Recording button does: the run is kept for processing.
         if self.recorder.is_recording:
             self._logger.info("Force terminate: stopping the active manual recording")
-            await self.recorder.stop_recording()
+            if not await self._stop_recording_for_press():
+                self._notify_update()
+                return
 
         # Trigger natural cycle end via detector
         # This will call _on_cycle_end callback, which handles:
@@ -12367,6 +12377,17 @@ class WashDataManager:
         # Force a state update to reflect the change immediately
         self._notify_update()
 
+    async def _stop_recording_for_press(self) -> bool:
+        """Stop the manual recording for a Finish / Cancel press; whether the press
+        may still act on the detector's cycle.
+
+        The recorder clears its flag before it awaits the save, so a reading in
+        that window can start a new probe: that cycle is not the one pressed on
+        (PR #558 review)."""
+        cycle_before = self.detector.current_cycle_start
+        await self.recorder.stop_recording()
+        return self.detector.current_cycle_start == cycle_before
+
     async def async_cancel_cycle(self) -> bool:
         """Cancel the current cycle via user request (register item 753).
 
@@ -12378,7 +12399,9 @@ class WashDataManager:
         stopped_recording = False
         if self.recorder.is_recording:
             self._logger.info("Cancel: stopping the active manual recording")
-            await self.recorder.stop_recording()
+            if not await self._stop_recording_for_press():
+                self._notify_update()
+                return True
             stopped_recording = True
         ended = self.detector.user_cancel()
         self._notify_update()

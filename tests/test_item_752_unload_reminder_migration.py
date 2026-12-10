@@ -173,6 +173,29 @@ async def test_import_of_an_old_delay_0_turns_the_switch_off(hass: HomeAssistant
     assert entry.options[CONF_DOOR_SENSOR_ENTITY] == DOOR
 
 
+async def test_import_of_an_old_delay_0_removes_this_device_s_delay(hass: HomeAssistant) -> None:
+    """PR #558 review round 9: the import merges, so dropping the 0 kept this
+    device's own 15 min; turned back on, the reminder used it, not the default."""
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR, CONF_NOTIFY_UNLOAD_ENABLED: True,
+                          CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 15},
+                   minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api.async_apply_imported_entry_options(
+        hass, entry, {"entry_options": {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 0}}, "import_config",
+    )
+    assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is False
+    assert CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in entry.options
+
+
+async def test_import_without_a_delay_keeps_this_device_s_delay(hass: HomeAssistant) -> None:
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR, CONF_NOTIFY_UNLOAD_ENABLED: True,
+                          CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 15},
+                   minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api.async_apply_imported_entry_options(
+        hass, entry, {"entry_options": {CONF_OFF_DELAY: 300}}, "import_config",
+    )
+    assert entry.options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] == 15
+
+
 async def test_import_of_an_old_export_reads_this_device_s_door(hass: HomeAssistant) -> None:
     """The exporter's door is never imported; this device's own decides the route."""
     entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)

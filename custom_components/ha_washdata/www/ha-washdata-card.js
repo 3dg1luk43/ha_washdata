@@ -866,6 +866,7 @@ class WashDataCard extends HTMLElement {
       ".mrow ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color);flex-shrink:0}" +
       ".mrow .minfo{flex:1;min-width:0}.mrow .primary{font-size:13px}.mrow .secondary{font-size:11px;margin-top:1px}" +
       ".mrow.due ha-icon,.mrow.due .primary{color:var(--warning-color,#ff9800)}" +
+      ".mrow .merror{color:var(--error-color,#db4437);white-space:normal}" +
       ".mempty{color:var(--secondary-text-color);font-size:12px;padding:2px 0}" +
       ".mdone{border:none;border-radius:10px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;flex-shrink:0;" +
       "background:rgba(128,128,128,.12);color:var(--primary-text-color)}" +
@@ -917,7 +918,7 @@ class WashDataCard extends HTMLElement {
     const tasks = this._maintTasks();
     const allTasks = (st && st.attributes && Array.isArray(st.attributes.tasks)) ? st.attributes.tasks : [];
     const sig = JSON.stringify([!!st, tasks, allTasks.length, flags.maintenance, flags.markDone,
-      this._maintArmed, this._maintBusy || null, this._lang()]);
+      this._maintArmed, this._maintBusy || null, this._maintError || null, this._lang()]);
     if (sig === this._maintSig) return;
     this._maintSig = sig;
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -945,9 +946,11 @@ class WashDataCard extends HTMLElement {
         ? '<button class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '" aria-live="polite"' + (busy ? " disabled" : "") + ">" +
           esc(armed ? this._t("card.maintenance.confirm", null, "Tap again to confirm") : this._t("card.maintenance.mark_done", null, "Mark done")) + "</button>"
         : "";
+      const err = this._maintError && this._maintError.task === t.id
+        ? '<div class="secondary merror" role="alert">' + esc(this._maintError.text) + "</div>" : "";
       return '<div class="mrow' + (due ? " due" : "") + '"><ha-icon icon="mdi:wrench-clock"></ha-icon><div class="minfo">' +
         '<div class="primary">' + esc(t.name || t.id) + "</div>" +
-        '<div class="secondary">' + esc(this._maintProgress(t)) + "</div></div>" + btn + "</div>";
+        '<div class="secondary">' + esc(this._maintProgress(t)) + "</div>" + err + "</div>" + btn + "</div>";
     }).join("");
     if (focusTask) {
       const again = Array.from(el.querySelectorAll("button[data-task]")).find((b) => b.dataset.task === focusTask);
@@ -958,6 +961,7 @@ class WashDataCard extends HTMLElement {
   _onMarkDone(taskId) {
     if (!taskId || this._maintBusy) return;
     const armedOn = this._resolveRoles()._deviceId;
+    this._maintError = null;
     if (this._maintArmed !== taskId || this._maintArmedDevice !== armedOn) {
       // First tap arms the button; a second within 4 s confirms (a stray tap resets
       // a counter, so it is never one tap). On the same appliance: a registry move
@@ -976,7 +980,12 @@ class WashDataCard extends HTMLElement {
     this._maintBusy = taskId;
     this._render();
     Promise.resolve(this._hass.callService("ha_washdata", "mark_maintenance_done", { device_id: deviceId, task_id: taskId }))
-      .catch(() => {})
+      // A rejection (a read-only user, PR #558 review) says why, inline; the
+      // button stays usable for a retry once the cause is fixed.
+      .catch((e) => {
+        const why = (e && (e.message || e.code)) || String(e);
+        this._maintError = { task: taskId, text: this._t("msg.toast_failed", { error: why }, "Failed: " + why) };
+      })
       .finally(() => { this._maintBusy = null; this._render(); });
   }
 

@@ -319,7 +319,19 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         have = _as_saved(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506 (a SafeLoader)
     except Exception:  # pylint: disable=broad-exception-caught
         return "different"
-    return "same" if have == want else "different"
+    return "same" if _same(have, want) else "different"
+
+
+def _same(have: Any, want: Any) -> bool:
+    """Equal with the types: ``True == 1`` read a value changed from true to 1 as
+    installed (PR #558 review). Both sides come through the same loader and schema."""
+    if type(have) is not type(want):
+        return False
+    if isinstance(have, dict):
+        return have.keys() == want.keys() and all(_same(have[k], want[k]) for k in have)
+    if isinstance(have, (list, tuple)):
+        return len(have) == len(want) and all(map(_same, have, want))
+    return bool(have == want)
 
 
 def _with_installed(folder: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:

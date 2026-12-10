@@ -290,9 +290,12 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 errors[CONF_POWER_SENSOR] = sensor_error
             if not errors:
                 # #547: one setting for all WashData devices, kept with the panel's
-                # own config, never in this entry's options.
+                # own config, never in this entry's options. Written on every
+                # submit, not only on a change: the choice is kept in memory before
+                # the write and the re-registration, so a failed one is retried by
+                # submitting it again (PR #558 review).
                 shown = user_input.get("show_in_sidebar")
-                if isinstance(shown, bool) and shown != panel_in_sidebar(self.hass):
+                if isinstance(shown, bool):
                     await async_set_panel_in_sidebar(self.hass, shown)
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 new_options = _merge_structural_options(entry, user_input)

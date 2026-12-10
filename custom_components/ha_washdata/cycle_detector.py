@@ -3610,6 +3610,11 @@ class CycleDetector:
                 if self._state == STATE_ANTI_WRINKLE
                 else None
             )
+            if tail_floor is not None:
+                # Clamped where it is read (PR #558 review): an options reload
+                # lowers anti_wrinkle_max_power in place, and a reading above the
+                # new ceiling must reach the exit / start logic below.
+                tail_floor = min(tail_floor, float(self._config.anti_wrinkle_max_power))
             if (
                 anti_wrinkle_active
                 and tail_floor is not None

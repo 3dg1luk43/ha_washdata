@@ -1117,6 +1117,10 @@ def relabel_hand_ends(
             continue
         # From the first reading after the last activity, as the live Finish
         # counts it (PR #558 review): the last active reading holds until then.
+        # With none, live ``_finish_trusted`` refuses the Finish (round 9).
+        if mode == "quiet" and last + 1 >= len(pts):
+            out.append(c)
+            continue
         quiet_from = pts[last + 1][0] if last + 1 < len(pts) else pts[last][0]
         end_off = pts[-1][0]
         start, end = _parse_utc(c.get("start_time")), _stored_end(c)

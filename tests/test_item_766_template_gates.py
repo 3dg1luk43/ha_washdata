@@ -244,7 +244,8 @@ def test_the_sweep_closes_a_templateless_issue_a_lost_run_left_open() -> None:
 
 def test_the_sweep_leaves_noticed_owned_old_and_template_issues_alone() -> None:
     out = _run(*GATE, [
-        _issue(705, FREE_FORM_521, comments=[{"body": MARKER + " closed earlier"}]),
+        _issue(705, FREE_FORM_521, comments=[{"body": MARKER + " closed earlier"}],
+               events=[{"event": "closed"}, {"event": "reopened"}]),
         _issue(706, FREE_FORM_521, author_association="OWNER", user={"login": "o", "type": "User"}),
         _issue(707, FREE_FORM_521, created_at="2026-11-20T08:00:00Z"),
         _issue(708, FREE_FORM_521, labels=["feature request"]),
@@ -263,3 +264,23 @@ def test_the_issue_gate_runs_on_a_schedule() -> None:
     # Every other job keeps to its own events.
     for job in ("restore-template-label", "validate-bug-report"):
         assert "schedule" not in data["jobs"][job]["if"]
+
+
+def test_the_sweep_retries_a_close_that_failed_after_its_notice() -> None:
+    """PR #558 review round 9: the notice went out, the close failed, and every
+    later sweep skipped the issue as "noticed before" though it was never closed."""
+    out = _run(*GATE, [_issue(712, FREE_FORM_521, comments=[{"body": MARKER + " closed"}])])
+    assert out["items"]["712"]["state"] == "closed"
+    assert sum(MARKER in c for c in out["items"]["712"]["comments"]) == 1
+
+
+def test_the_closer_acts_on_labels_this_run_refreshed() -> None:
+    """PR #558 review round 9: run on its own at 11:00, the closer read labels from
+    the last sweep, and closed a PR whose template was completed, or whose issue was
+    linked, after it. It is now a job of the sweep, after both checks."""
+    data = _wf("validate_pr.yml")
+    close = data["jobs"]["close-stale"]
+    assert set(close["needs"]) == {"check-completeness", "check-issue-link"}
+    assert "github.event.schedule == '0 11 * * *'" in close["if"]
+    assert {"cron": "0 11 * * *"} in data["on"]["schedule"]
+    assert not (WF / "close_incomplete_prs.yml").exists()

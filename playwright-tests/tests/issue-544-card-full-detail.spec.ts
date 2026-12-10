@@ -110,6 +110,20 @@ test('Mark done needs a second tap, then calls the service', async ({ page }) =>
   ]);
 });
 
+test('a rejected Mark done says why and can be retried', async ({ page }) => {
+  // PR #558 review round 9: a read-only user's rejection was discarded silently.
+  await mount(page, { ...DETAIL, maintenance: 'due' }, { ...device('off', [SALT], ALL), svcError: 'Unauthorized' });
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.click();
+  await btn.click();
+  const err = card(page).locator('.mrow .merror');
+  await expect(err).toHaveText('Failed: Unauthorized');
+  await expect(err).toHaveAttribute('role', 'alert');
+  await expect(btn).toBeEnabled();
+  await btn.click();
+  await expect(card(page).locator('.mrow .merror')).toHaveCount(0);
+});
+
 test('a config change drops an armed Mark done', async ({ page }) => {
   // PR #558 review: the armed tap carried over to the next appliance on the same card.
   await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', [SALT], ALL));

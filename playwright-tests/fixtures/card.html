@@ -88,7 +88,11 @@
           const u = o.attributes && o.attributes.unit_of_measurement;
           return u ? `${o.state} ${u}` : String(o.state);
         },
-        callService: (d, s, sd, t) => { window.__svc.push({ domain: d, service: s, data: sd, target: t }); },
+        callService: (d, s, sd, t) => {
+          window.__svc.push({ domain: d, service: s, data: sd, target: t });
+          // data.svcError: the service rejects, as HA does for a read-only user.
+          return data.svcError ? Promise.reject(new Error(data.svcError)) : Promise.resolve();
+        },
       };
     }
 

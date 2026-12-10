@@ -102,3 +102,23 @@ async def test_the_device_page_links_to_the_panel(hass: Any, setup_washdata_entr
     device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
     assert device is not None
     assert device.configuration_url == f"homeassistant://ha-washdata?device={entry.entry_id}"
+
+
+async def test_submitting_the_same_choice_retries_a_failed_apply(
+    hass: Any, setup_washdata_entry: Any
+) -> None:
+    """PR #558 review round 9: the choice is kept in memory before the write and the
+    re-registration; when either failed, the same choice submitted again was skipped
+    as unchanged, so the form could not retry it."""
+    from unittest.mock import patch
+
+    entry = await setup_washdata_entry()
+    with patch(
+        "custom_components.ha_washdata.frontend.async_update_panel_sidebar", return_value=False
+    ):
+        await _options(hass, entry, show_in_sidebar=False)
+        await hass.async_block_till_done()
+    assert _panel(hass).sidebar_title == "WashData"  # the apply failed
+    await _options(hass, entry, show_in_sidebar=False)
+    await hass.async_block_till_done()
+    assert _panel(hass).sidebar_title is None

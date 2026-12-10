@@ -87,3 +87,61 @@ test('Apply fix replaces an unsaved edit of a key it wrote', async ({ page }) =>
   await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
   await expect(stopIn).toHaveValue('2.75', { timeout: 5_000 });
 });
+
+test('Apply fix keeps an off-screen cascade edit it did not write', async ({ page }) => {
+  // PR #558 review round 9: the refresh after Apply fix cleared every staged
+  // cascade value, so the next Save lost one it never wrote.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._cascadePending = { watchdog_interval: 11 };
+    el._opts = { ...el._opts, watchdog_interval: 11 };
+  });
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    defaults: OPTION_DEFAULTS,
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  const st = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return { pending: el._cascadePending, wd: el._opts.watchdog_interval, stop: el._opts.stop_threshold_w };
+  });
+  expect(st).toEqual({ pending: { watchdog_interval: 11 }, wd: 11, stop: 2.75 });
+});
+
+test('Apply fix leaves the settings alone when another device is selected meanwhile', async ({ page }) => {
+  // PR #558 review round 9: the refresh after the get_options await wrote this
+  // device's saved options over the device selected in between.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    defaults: OPTION_DEFAULTS,
+  });
+  const before = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const orig = el._ws.bind(el);
+    el._ws = async (msg: any) => {
+      const r = await orig(msg);
+      // The user picks another device while get_options is in flight.
+      if (msg.type === 'ha_washdata/get_options') el._selIdx = 99;
+      return r;
+    };
+    return el._opts.stop_threshold_w;
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => (document.querySelector('ha-washdata-panel') as any)._opts.stop_threshold_w);
+  expect(after).toBe(before);
+});

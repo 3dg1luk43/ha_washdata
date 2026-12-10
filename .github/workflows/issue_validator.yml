@@ -121,8 +121,16 @@ jobs:
               });
               const alreadyNoticed = comments.some(c => c.body && c.body.includes(MARKER));
               if (alreadyNoticed && context.eventName === 'schedule') {
-                console.log(`#${issue.number}: noticed before and open again - leaving it.`);
-                continue;
+                // Closed before and open again: someone reopened it on purpose. A
+                // notice with no close (the close failed) is retried, without a
+                // second notice (PR #558 review).
+                const events = await github.paginate(github.rest.issues.listEvents, {
+                  owner, repo, issue_number: issue.number, per_page: 100,
+                });
+                if (events.some(e => e.event === 'closed')) {
+                  console.log(`#${issue.number}: closed before and open again - leaving it.`);
+                  continue;
+                }
               }
 
               if (!alreadyNoticed) {

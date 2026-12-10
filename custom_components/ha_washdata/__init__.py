@@ -577,7 +577,12 @@ def _fold_unload_reminder_payload(
         payload[CONF_NOTIFY_UNLOAD_ENABLED] = enabled
     payload.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
     if CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in view:
-        payload.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
+        if zero and not legacy:
+            # An import merges: None removes this device's own delay, so the 0
+            # ("off") leaves the default as a restore or the migration does.
+            payload[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] = None
+        else:
+            payload.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
 
 
 def _log_only_when_home_merge(

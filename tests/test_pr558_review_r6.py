@@ -84,6 +84,43 @@ async def _apply_cascade_alone(
     return entry, res
 
 
+async def test_both_passes_written_together_are_judged_as_one(
+    hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
+) -> None:
+    """Round 9: each correction pass checked its own proposal, and Stop from one
+    with Start from the other were written together unchecked as a pair."""
+    from custom_components.ha_washdata.suggestion_engine import OWNER_START_THRESHOLD
+
+    entry = await setup_washdata_entry(options={
+        CONF_START_THRESHOLD_W: 12.0, CONF_STOP_THRESHOLD_W: 1.8,
+    })
+    store = hass.data[DOMAIN][entry.entry_id].profile_store
+    store.set_suggestion(CONF_STOP_THRESHOLD_W, 6.0, reason="r",
+                         flags={"owner": OWNER_STANDBY_FLOOR, "corrective": True})
+    store.set_suggestion(CONF_START_THRESHOLD_W, 8.0, reason="r",
+                         flags={"owner": OWNER_START_THRESHOLD, "corrective": True})
+    monkeypatch.setattr(SuggestionEngine, "generate_standby_floor_suggestions",
+                        lambda self: {CONF_STOP_THRESHOLD_W: _sug(6.0, corrective=True)})
+    monkeypatch.setattr(SuggestionEngine, "generate_start_threshold_suggestions",
+                        lambda self: {CONF_START_THRESHOLD_W: _sug(8.0, corrective=True)})
+    monkeypatch.setattr(SuggestionEngine, "_with_cascades", lambda self, proposed: dict(proposed))
+
+    def check(self: Any, values: dict[str, Any]) -> CorrectionVerdict:
+        ok = len(values) < 2  # each alone passes; the pair splits a cycle
+        return CorrectionVerdict(ok, "ok" if ok else "splits", 0 if ok else 1)
+
+    monkeypatch.setattr(SuggestionEngine, "check_correction", check)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({
+        "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
+        "keys": [CONF_STOP_THRESHOLD_W, CONF_START_THRESHOLD_W],
+    })
+    res = await client.receive_json()
+    await hass.async_block_till_done()
+    assert not (res["result"].get("applied") or [])
+    assert entry.options[CONF_STOP_THRESHOLD_W] == 1.8
+
+
 async def test_a_correction_subset_is_judged_as_written(
     hass: Any, setup_washdata_entry: Any, hass_ws_client: Any, monkeypatch: Any
 ) -> None:
@@ -189,6 +226,24 @@ async def test_an_older_baseline_refresh_does_not_replace_a_newer_one(
     manager._terminal_drop_cache = (newer, "new", "new")  # noqa: SLF001
     await manager._async_refresh_terminal_drop_baseline((0, 0))  # noqa: SLF001
     assert manager._terminal_drop_cache == (newer, "new", "new")  # noqa: SLF001
+
+
+async def test_a_status_change_serves_no_baseline_until_the_refresh(
+    hass: Any, setup_washdata_entry: Any
+) -> None:
+    """Round 9: a status change (a promotion undone) can leave the cached baseline
+    built on runs that no longer count; it was served until the refresh landed. A
+    new cycle alone still serves the one-cycle-stale baseline."""
+    entry = await setup_washdata_entry()
+    manager = hass.data[DOMAIN][entry.entry_id]
+    store = manager.profile_store
+    n = len(store.get_past_cycles())
+    gen = store.status_generation
+    manager._schedule_terminal_drop_refresh = lambda key: None  # noqa: SLF001 - the refresh never lands
+    manager._terminal_drop_cache = ((n - 1, gen), "stale", "range")  # noqa: SLF001
+    assert manager._terminal_drop_baseline() == ("stale", "range")  # noqa: SLF001
+    manager._terminal_drop_cache = ((n, gen - 1), "stale", "range")  # noqa: SLF001
+    assert manager._terminal_drop_baseline() == (None, None)  # noqa: SLF001
 
 
 # ─── Held unload reminders ────────────────────────────────────────────────────

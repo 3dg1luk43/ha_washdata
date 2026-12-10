@@ -99,11 +99,12 @@ async def test_existing_program_outside_the_rule_still_takes_a_recording():
     assert any(k.startswith("cycles/") for k in written)
 
 
-async def test_unreachable_store_fails_without_a_refusal():
+async def test_unreachable_store_fails_with_a_translatable_code():
+    """PR #558 review round 9: the panel showed the English detail in every locale."""
     c = _client(_session(_Resp(503, {})))
     res = await c.upload_reference_cycle("rt", "u1", "A", _meta(model="Серия 6"), PTS, {}, 2, return_status=True)
     assert res == {"id": None, "created": False}
-    assert c.last_refusal() is None and "reach" in c.last_error()
+    assert c.last_refusal() == {"error": sc.STORE_UNREACHABLE} and "reach" in c.last_error()
 
 
 async def test_english_names_cost_no_read_and_are_stored_cleaned():

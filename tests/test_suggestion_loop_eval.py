@@ -678,3 +678,20 @@ def test_relabel_files_a_finish_under_the_minimum_as_live_does() -> None:
         [unlabelled], 2.0, 180.0, "quiet", interrupted_min_s=60.0, completion_min_s=600.0,
     )
     assert out[0]["status"] == "completed"
+
+
+def test_relabel_keeps_a_hand_end_with_no_reading_after_the_last_activity() -> None:
+    """PR #558 review round 9: a legacy USER export ending on a real active report
+    and a synthetic endpoint counted the gap to the press as quiet; live
+    ``_finish_trusted`` refuses a Finish with no reading under Stop."""
+    c = {
+        "id": "a", "termination_reason": "user", "status": "force_stopped",
+        "start_time": "2026-05-01T08:00:00+00:00",
+        "end_time": "2026-05-01T08:30:15+00:00",
+        "power_data": [[0.0, 400.0], [1800.0, 400.0], [1815.0, 0.0]],
+        "synthetic_offsets": [1815.0],
+    }
+    _out, n = loop.relabel_hand_ends([c], 2.0, 10.0, "quiet")
+    assert n == 0
+    _out, n_all = loop.relabel_hand_ends([c], 2.0, 10.0, "all")
+    assert n_all == 1
