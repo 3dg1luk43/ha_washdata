@@ -711,3 +711,27 @@ def test_relabel_keeps_a_dishwasher_s_synthetic_tail_end() -> None:
     (d,) = out
     assert d["duration"] == 900.0 and d["power_data"][-1] == [900.0, 0.5]
     assert d.get(SYNTHETIC_OFFSETS_KEY) == [900.0]
+
+
+def test_apply_all_writes_the_coerced_value_the_handler_writes(monkeypatch):
+    """PR #558 review round 13: the handler writes ``_coerce_suggested`` (4 dp) and
+    judges that; the harness wrote the raw float, so a kW-scale Stop of 0.00096 was
+    judged and written as 0.00096 instead of 0.001."""
+    from types import SimpleNamespace
+
+    seen: dict = {}
+
+    def visible(_store, _merged, _dtype):
+        yield "stop_threshold_w", {"value": 0.00096}, 0.001, False
+
+    async def check(_hass, _mgr, _visible, updates):
+        seen.update(updates)
+        return []
+
+    monkeypatch.setattr(loop.ws_api, "_visible_suggestions", visible)
+    monkeypatch.setattr(loop.ws_api, "_drop_unsafe_end_gate_updates", check)
+    monkeypatch.setattr(loop.ws_api, "inverted_threshold_pair", lambda *_a: None)
+    updates, refused = loop.apply_all(SimpleNamespace(profile_store=None), {}, "washing_machine")
+    assert refused is None
+    assert seen == {"stop_threshold_w": 0.001}
+    assert updates == {"stop_threshold_w": 0.001}

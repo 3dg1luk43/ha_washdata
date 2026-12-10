@@ -125,8 +125,8 @@ const github = {
         it.labels = it.labels.filter(l => l !== name);
         writes.push({ op: 'removeLabel', number: it.number, name });
       },
-      listComments: async ({ issue_number }) => ({ data: [...need(issue_number).comments] }),
-      listEvents: async ({ issue_number }) => ({ data: [...need(issue_number).events] }),
+      listComments: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listComments').comments] }),
+      listEvents: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listEvents').events] }),
       createComment: async ({ issue_number, body }) => {
         const it = need(issue_number);
         it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });

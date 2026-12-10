@@ -146,7 +146,14 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
         if (config.get("action") or config.get("service")) == "button.press":
             target = config.get("target") if isinstance(config.get("target"), dict) else {}
             data = config.get("data") if isinstance(config.get("data"), dict) else {}
-            if any(_targets(src.get("entity_id"), ids) for src in (config, target, data)):
+            # The legacy ``data_template`` key HA still accepts (PR #558 review).
+            legacy = (
+                config.get("data_template")
+                if isinstance(config.get("data_template"), dict) else {}
+            )
+            if any(
+                _targets(src.get("entity_id"), ids) for src in (config, target, data, legacy)
+            ):
                 return True
             if device_id and _targets(target.get("device_id"), {device_id}):
                 return True

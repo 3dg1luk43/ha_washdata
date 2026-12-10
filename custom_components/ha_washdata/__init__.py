@@ -552,7 +552,7 @@ def options_predate_unload_switch(options_version: Any) -> bool:
     An export without the marker (``options_version``, written since 0.6.3) does."""
     try:
         return tuple(int(v) for v in options_version[:2]) < UNLOAD_SWITCH_OPTIONS_VERSION
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, OverflowError):
         return True
 
 

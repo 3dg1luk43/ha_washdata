@@ -426,6 +426,8 @@ def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None]
     if not isinstance(sim, dict) or sim.get("error"):
         return None
     outcome = sim.get("outcome") or {}
+    if outcome.get("aborted"):
+        return None  # stopped on an error part way: a failure, not a live result
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
 

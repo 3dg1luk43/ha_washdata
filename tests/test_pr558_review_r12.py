@@ -180,9 +180,11 @@ def test_a_real_quiet_report_survives_a_restart_for_finish(run) -> None:  # noqa
 
 # --- Manager -----------------------------------------------------------------------
 
-async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry) -> None:
+@pytest.mark.parametrize("rebuilt", [1, 0])
+async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry, rebuilt) -> None:
     """The washer rebuild after a Stop change updated the envelopes in memory
-    only: with no other write pending, a restart read the old tail back."""
+    only: with no other write pending, a restart read the old tail back. Round
+    13: a rebuild that only removed envelopes counts 0 and must be saved too."""
     from unittest.mock import AsyncMock
 
     from custom_components.ha_washdata.const import CONF_STOP_THRESHOLD_W, DOMAIN
@@ -195,7 +197,7 @@ async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry) -> N
 
     async def rebuild() -> int:
         calls.append("rebuild")
-        return 1
+        return rebuilt
 
     async def save(**_kw) -> None:
         calls.append("save")

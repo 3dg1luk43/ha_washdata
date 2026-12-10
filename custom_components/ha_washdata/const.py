@@ -136,7 +136,8 @@ CONF_NOTIFY_ONLY_WHEN_HOME = "notify_only_when_home"
 # Hidden, written only by the 3.15 -> 3.16 step (item 544): the people of an entry
 # whose list fed only the person_entity_id / person_name variables of its legacy
 # notify_actions (the presence check was off). Never shown, never imported, ignored
-# when a client submits it, and dropped once notify_actions is empty.
+# when a client submits it, and kept when notify_actions is emptied (inert there; a
+# settings-history Revert of the actions brings their people back).
 CONF_NOTIFY_ACTION_PEOPLE = "notify_action_people"
 # Retired by #478: the ha_washdata_* bus events always fire. Kept for migration only.
 CONF_NOTIFY_FIRE_EVENTS = "notify_fire_events"

@@ -389,3 +389,12 @@ def test_an_export_carries_its_options_schema() -> None:
     store = ProfileStore(MagicMock(), "e")
     out = store.export_data({}, {})
     assert out["options_version"] == [CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION]
+
+
+def test_an_options_version_out_of_range_counts_as_unknown() -> None:
+    """PR #558 review round 13: ``[1e309, 17]`` reads as inf and ``int(inf)``
+    raised OverflowError, failing the import."""
+    from custom_components.ha_washdata import options_predate_unload_switch
+
+    assert options_predate_unload_switch([float("inf"), 17]) is True
+    assert options_predate_unload_switch([10**400, 17]) is False

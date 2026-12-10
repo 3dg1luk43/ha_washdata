@@ -172,6 +172,8 @@ async def test_an_automation_watching_finish_is_not_listed(
     {"action": "button.press", "target": {"entity_id": "FINISH"}},
     {"service": "button.press", "data": {"entity_id": ["FINISH"]}},
     {"action": "button.press", "entity_id": "FINISH"},
+    # PR #558 review round 13: the legacy data_template form HA still accepts.
+    {"service": "button.press", "data_template": {"entity_id": "FINISH"}},
 ])
 async def test_every_form_of_a_press_is_listed(
     hass: HomeAssistant, setup_washdata_entry, action: dict

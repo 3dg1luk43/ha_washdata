@@ -2903,9 +2903,10 @@ class WashDataManager:
     async def _async_rebuild_envelopes_and_save(self) -> None:
         """Rebuild every envelope after a reload changed what shapes them, then
         save: the rebuild changes the store in memory only, so without a write a
-        restart read the old envelopes back (PR #558 review)."""
-        if await self.profile_store.async_rebuild_all_envelopes():
-            await self.profile_store.async_save()
+        restart read the old envelopes back (PR #558 review). Saved even when none
+        was rebuilt: a profile left with no evidence loses its envelope then."""
+        await self.profile_store.async_rebuild_all_envelopes()
+        await self.profile_store.async_save()
 
     def _pin_trace_summary_levels(self) -> bool:
         """Pin the stop levels the live statistics ask at onto the store: the stop

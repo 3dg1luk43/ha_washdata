@@ -1848,6 +1848,7 @@ class _DetailSim:
                 self.cursor["t"] = (flush_ts - self.base).total_seconds()
                 self.detector.force_end(flush_ts, gate=EndGate.REPLAY_FLUSH)
         except Exception as exc:  # pylint: disable=broad-exception-caught
+            self._aborted = True
             _LOGGER.debug(
                 "Playground detail replay failed for %s: %s", self.cycle.get("id"), exc
             )
@@ -1895,7 +1896,7 @@ class _DetailSim:
         if label is None or not match_rules.completed_by_programme(
             {**piece, "profile_name": label},
             match_rules.programme_length_s(
-                self.store, label, self._profiles_without_replayed(label),
+                self.store, label, lambda: self._profiles_without_replayed(label),
                 exclude_id=self.cycle.get("id"),
             ),
             interrupted_min_s=self.config.interrupted_min_seconds,
@@ -1912,6 +1913,10 @@ class _DetailSim:
 
     def finalize(self) -> dict[str, Any]:
         outcome = self.outcome
+        if self._aborted:
+            # The replay stopped on an error part way: a partial outcome is not one
+            # the manager would have reached (PR #558 review).
+            outcome["aborted"] = True
         last_match = dict(self.last_match)
         # --- outcome --- (only the ends the manager would store, item 568)
         kept = [i for i, why in enumerate(self.discarded) if why is None]

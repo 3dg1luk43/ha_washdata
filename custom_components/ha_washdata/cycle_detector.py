@@ -7465,6 +7465,10 @@ class CycleDetector:
             return
         if self._stop_w_seen is not None and stop < self._stop_w_seen:
             self._stop_lowered_at = timestamp
+            # Quiet counts from here, so a pulse before it is in no window Finish
+            # reads: not taken off it either (PR #558 review). One still open now is
+            # over-counted, the safe direction.
+            self._quiet_pulse_run = (self._quiet_pulse_run[0], 0.0)
         self._stop_w_seen = stop
 
     def _finish_trusted(self, now: datetime) -> bool:
@@ -8069,11 +8073,14 @@ class CycleDetector:
     @staticmethod
     def _restored_stamped_value(raw: Any) -> tuple[datetime | None, float]:
         """A snapshot's ``[iso time, non-negative number]`` pair (``quiet_pulse_run``,
-        ``last_real_reading``); an older or malformed one is ``(None, 0.0)``."""
+        ``last_real_reading``); an older or malformed one is ``(None, 0.0)``, so it
+        never costs the cycle the rest of the snapshot (PR #558 review)."""
+        if not isinstance(raw, (list, tuple)) or len(raw) < 2:
+            return (None, 0.0)
         try:
-            at = dt_util.parse_datetime(raw[0]) if raw else None
+            at = dt_util.parse_datetime(raw[0]) if isinstance(raw[0], str) else None
             secs = float(raw[1]) if at else 0.0
-        except (TypeError, ValueError, IndexError):
+        except (TypeError, ValueError, OverflowError):
             return (None, 0.0)
         if at is None or not math.isfinite(secs) or secs < 0:
             return (None, 0.0)
@@ -8300,9 +8307,15 @@ class CycleDetector:
             real_at, real_w = self._restored_stamped_value(snapshot.get("last_real_reading"))
             self._real_reading_before_restart = (real_at, real_w) if real_at is not None else None
             seen = snapshot.get("stop_w_seen")
-            self._stop_w_seen = (
-                float(seen) if isinstance(seen, (int, float)) and math.isfinite(seen) else None
-            )
+            try:
+                seen_w = (
+                    float(seen)
+                    if isinstance(seen, (int, float)) and not isinstance(seen, bool)
+                    else None
+                )
+            except OverflowError:
+                seen_w = None
+            self._stop_w_seen = seen_w if seen_w is not None and math.isfinite(seen_w) else None
             _lowered = snapshot.get("stop_lowered_at")
             _lowered_dt = dt_util.parse_datetime(_lowered) if isinstance(_lowered, str) else None
             self._stop_lowered_at = dt_util.as_utc(_lowered_dt) if _lowered_dt else None

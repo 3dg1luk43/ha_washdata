@@ -1223,7 +1223,9 @@ def programme_length_s(
     with ``completed_only``: an underrun must not qualify another, PR #558 review),
     else its ``avg_duration``. ``exclude_id``: a stored cycle left out of the
     median, the Playground's replayed one (the manager asks before the cycle is
-    stored, register item 727). Never raises.
+    stored, register item 727). ``profiles`` may be a callable returning them, called
+    only when the median is missing (the Playground's costs an envelope build). Never
+    raises.
     """
     try:
         median = store.get_profile_median_duration(
@@ -1233,6 +1235,8 @@ def programme_length_s(
             got = profile_duration(median)
             if got is not None:
                 return got
+        if callable(profiles):
+            profiles = profiles()
         prof = profiles.get(profile) if isinstance(profiles, dict) else None
         return profile_duration((prof or {}).get("avg_duration"))
     except Exception:  # noqa: BLE001 - a length lookup must never break the cycle end

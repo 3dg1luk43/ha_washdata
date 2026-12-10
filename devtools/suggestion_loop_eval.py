@@ -918,12 +918,12 @@ def apply_all(
     """
     updates: dict[str, Any] = {}
     visible: dict[str, Any] = {}
-    for key, item, _s, _c in ws_api._visible_suggestions(  # noqa: SLF001
+    for key, item, sugg, _c in ws_api._visible_suggestions(  # noqa: SLF001
         mgr.profile_store, merged, device_type
     ):
-        val = item["value"]
         visible[key] = item
-        updates[key] = int(float(val)) if key in ws_api._SUGGESTION_INT_KEYS else float(val)  # noqa: SLF001
+        # The coerced value, as the handler writes and judges it (PR #558 review).
+        updates[key] = sugg
     if updates:
         withdrawn = ev.run_coro(ws_api._drop_unsafe_end_gate_updates(  # noqa: SLF001
             ev._InlineHass(), mgr, visible, updates  # noqa: SLF001

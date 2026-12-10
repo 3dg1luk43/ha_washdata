@@ -232,6 +232,9 @@ async def test_legacy_actions_read_the_hidden_people(
 
 
 async def test_the_presence_list_wins_over_the_hidden_one(hass: HomeAssistant) -> None:
+    # The finish notification goes to a registered service, awaited below: an
+    # unregistered one failed in a task that CI's teardown caught (PR #558).
+    record_notify(hass)
     hass.states.async_set(ALEX, "home", {"friendly_name": "Alex"})
     hass.states.async_set("person.sam", "home", {"friendly_name": "Sam"})
     mgr = await boot(hass, make_entry(hass, {
@@ -240,6 +243,7 @@ async def test_the_presence_list_wins_over_the_hidden_one(hass: HomeAssistant) -
     }))
     with patch.object(mgr, "_run_notification_actions", return_value=True) as run:
         mgr._dispatch_notification("done", event_type=NOTIFY_EVENT_FINISH)  # noqa: SLF001
+    await hass.async_block_till_done()
     assert run.call_args.args[0]["person_entity_id"] == "person.sam"
     await mgr.async_shutdown()
 

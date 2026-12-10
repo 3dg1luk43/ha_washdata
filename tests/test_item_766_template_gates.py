@@ -445,3 +445,29 @@ def test_a_reference_that_is_not_an_issue_still_counts_as_none() -> None:
     ])
     assert out["items"]["643"]["labels"] == ["needs accepted issue"]
     assert out["failed"] is None
+
+
+# --- PR #558 review round 13 -------------------------------------------------------
+
+def test_a_failed_comment_listing_changes_nothing() -> None:
+    """The harness's `fail` hook covered listComments too late: a 503 there must
+    reach the per-PR handler, not close the PR."""
+    out = _run("validate_pr.yml", "check-completeness",
+               [_pr(650, FREE_FORM_559, fail={"listComments": 503})])
+    assert out["writes"] == []
+    assert out["failed"] and "650" in out["failed"]
+
+
+def test_the_closer_leaves_a_pr_with_too_many_references_alone() -> None:
+    """The issue-link check skips a PR with over 20 references, so an old label
+    stays; the closer then looked them all up, found the one real issue not
+    accepted, and closed the PR."""
+    refs = " ".join(f"#{n}" for n in range(100, 121))
+    labelled = {"event": "labeled", "label": {"name": "needs accepted issue"},
+                "created_at": "2026-12-04T12:00:00Z"}
+    out = _run("validate_pr.yml", "close-stale", [
+        {"number": 7, "body": "", "labels": []},
+        _pr(651, _filled().replace("Closes #7", f"Closes #7 {refs}"),
+            labels=["needs accepted issue"], events=[labelled]),
+    ], payload={"schedule": "0 11 * * *"})
+    assert out["items"]["651"]["state"] == "open"

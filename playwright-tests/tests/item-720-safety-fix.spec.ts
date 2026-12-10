@@ -209,3 +209,33 @@ test('an edit made while Apply fix is in flight survives it', async ({ page }) =
   await page.waitForTimeout(300);
   await expect(stopIn).toHaveValue('3');
 });
+
+test('an edit typed while Apply fix is in flight survives a later section switch', async ({ page }) => {
+  // PR #558 review round 13: an edit only in the form (not yet stored as pending
+  // by a section switch) lost its dirty mark when Apply returned.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__applyQ = [];
+    w.__ws_handlers['ha_washdata/apply_suggestions'] = () => new Promise(r => w.__applyQ.push(r));
+  });
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    defaults: OPTION_DEFAULTS,
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__applyQ.length)).toBe(1);
+  const stopIn = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await stopIn.fill('3');
+  await page.evaluate(() => (window as any).__applyQ.forEach((r: any) =>
+    r({ success: true, applied: ['stop_threshold_w', 'start_threshold_w'] })));
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  await page.waitForTimeout(300);
+  await page.locator('button[data-sec]:not([data-sec="detection"])').first().click();
+  await page.locator('button[data-sec="detection"]').first().click();
+  await expect(stopIn).toHaveValue('3');
+});

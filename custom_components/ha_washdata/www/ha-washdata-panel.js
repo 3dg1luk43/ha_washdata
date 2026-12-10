@@ -15256,6 +15256,9 @@ class HaWashdataPanel extends HTMLElement {
           await this._fetchSuggestions(eid);
           return;
         }
+        // An edit typed while Apply ran is only in the form: keep it as pending
+        // before the toast re-renders the form (PR #558 review).
+        if (this._isActiveEntry(eid)) this._snapshotFormToPending(this.shadowRoot);
         this._showToast(this._t('toast.suggestions_applied', {}, 'Suggestions applied; integration reloading'));
         // A key Apply wrote is saved now: an unsaved edit of it would show over the
         // new value and the next Save would write it back (PR #558 review).

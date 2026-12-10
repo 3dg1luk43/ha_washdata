@@ -87,9 +87,10 @@ async def test_options_flow_shows_form_on_none(hass):
 
 
 @pytest.mark.asyncio
-async def test_options_flow_saves_merged_options():
+async def test_options_flow_saves_merged_options(hass):
     entry = _make_entry()
     handler = OptionsFlowHandler(entry)
+    handler.hass = hass  # the save takes the per-entry options lock (PR #558 review)
     handler.async_create_entry = MagicMock(return_value={"type": "create_entry"})
 
     user_input = {

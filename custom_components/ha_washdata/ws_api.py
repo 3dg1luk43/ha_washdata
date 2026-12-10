@@ -3854,6 +3854,15 @@ async def ws_label_cycle(
                 connection.send_error(msg["id"], "invalid_format", "New profile name required")
                 return
             applied_profile: str | None = new_profile_name.strip()
+            # Create never replaces a programme: it would take this run's length as
+            # the programme's and promote the run against itself (PR #558 review).
+            if applied_profile in manager.profile_store.get_profiles():
+                connection.send_error(
+                    msg["id"], "profile_exists",
+                    f"A program named {applied_profile!r} already exists; pick it "
+                    "from the list instead.",
+                )
+                return
             await manager.profile_store.create_profile(applied_profile, cycle_id)
         else:
             applied_profile = profile_name
@@ -5712,6 +5721,10 @@ async def ws_apply_suggestions(
                         "cycles. Nothing was saved; try again.",
                     )
                     return
+                # The evidence the check judged: read before the withdrawal's save,
+                # which awaits, so a cycle stored meanwhile counts as new (PR #558
+                # review).
+                evidence = _end_gate_evidence(manager, updates)
                 if withdrawn:
                     # Judged on the settings and store read above: a reconfigure or
                     # reload meanwhile leaves them offered, to be judged again (PR
@@ -5728,7 +5741,6 @@ async def ws_apply_suggestions(
                     withdrew = await _withdraw_judged(
                         manager.profile_store, visible, withdrawn
                     )
-                evidence = _end_gate_evidence(manager, updates)
                 # Item 515: the reconciler keeps a stored start/stop pair ordered,
                 # but applying one of the two alone (a subset, a muted cascade, or
                 # a pair reconciled against options that changed since) could

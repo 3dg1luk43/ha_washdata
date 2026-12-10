@@ -12857,8 +12857,10 @@ class ProfileStore:
             )
         elif avg_duration is not None and avg_duration > 0:
             profiles[target_name]["avg_duration"] = float(avg_duration)
-            # A new hand length: the next first run reads it afresh (PR #558 review).
-            profiles[target_name].pop("set_duration", None)
+            # A new hand length, and the one the programme returns to when no run
+            # shapes it: a run already holding the sample (an interrupted one) means
+            # no first run records it later (PR #558 review).
+            profiles[target_name]["set_duration"] = float(avg_duration)
             self._logger.info(
                 "Updated baseline duration for '%s' to %ss",
                 target_name,
@@ -14136,7 +14138,11 @@ class ProfileStore:
         # one usable trace so an all-degenerate selection can't wipe-then-add-nothing. Profiles
         # are never wiped (per-name overwrite/copy), so a profiles-only replace needs no guard.
         if mode == "replace":
-            if "reference_cycles" in cats and not _any_usable(selected_refs):
+            # Step 2 skips a reference with no programme name, so it refills
+            # nothing either (PR #558 review).
+            if "reference_cycles" in cats and not _any_usable(
+                [c for c in selected_refs if c.get("profile_name")]
+            ):
                 raise ValueError(
                     "Import payload has no usable reference cycles — aborting to prevent data loss"
                 )
@@ -14657,9 +14663,14 @@ class ProfileStore:
             if p not in local_profiles:
                 continue
             await self.async_rebuild_envelope(p)
-            sid = local_profiles[p].get("sample_cycle_id") if isinstance(local_profiles[p], dict) else None
+            # Read again after the await: a Delete or Rename does not take this
+            # import's lock (PR #558 review).
+            prof = local_profiles.get(p)
+            if not isinstance(prof, dict):
+                continue
+            sid = prof.get("sample_cycle_id")
             if sid and self.find_stored_cycle(sid)[0] is None:
-                local_profiles[p]["sample_cycle_id"] = self._own_sample_cycle_id(p)
+                prof["sample_cycle_id"] = self._own_sample_cycle_id(p)
         # A profile definition carries the SOURCE store's sample id, and imported
         # cycles get fresh ids. Dangling, it made `cleanup_orphaned_profiles` delete a
         # definition-only import at the next maintenance or label edit; on a round

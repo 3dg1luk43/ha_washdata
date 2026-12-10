@@ -553,6 +553,9 @@ jobs:
                 let m;
                 while ((m = pat.exec(prBody || '')) !== null) issueNums.add(Number(m[1]));
               }
+              // As check-issue-link: over 20 references is not checked, so its old
+              // label stays and must not close the PR (PR #558 review).
+              if (issueNums.size > 20) return undefined;
               let lookupFailed = false;
               for (const num of issueNums) {
                 try {
