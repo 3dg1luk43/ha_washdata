@@ -349,8 +349,37 @@ def _ps_argv(args: str) -> list[str]:
         for i in range(k - 1, 0, -1):
             if os.path.isfile(" ".join(words[i:k + 1])):
                 return [*words[:i], " ".join(words[i:k + 1]), *words[k + 1:]]
+        # A relative path launched from another directory is not on disk here: a
+        # path fragment ("tree/devtools/testbox/smoke.sh") joins back to the shell's
+        # script operand (PR #558 review).
+        j = _script_operand_index(words)
+        if "/" in words[k] and j is not None and j < k:
+            return [*words[:j], " ".join(words[j:k + 1]), *words[k + 1:]]
         break
     return words
+
+
+def _script_operand_index(words: list[str]) -> int | None:
+    """Index of a shell's script operand in ``words``, None if not a shell running
+    a script (the option walk of ``_box_script_of``)."""
+    if not words or os.path.basename(words[0]).lstrip("-") not in _SHELLS:
+        return None
+    i = 1
+    while i < len(words):
+        arg = words[i]
+        if arg in ("--", "-"):
+            return i + 1 if i + 1 < len(words) else None
+        if arg in _SHELL_VALUE_OPTS:
+            i += 2
+            continue
+        if arg.startswith("--") or (arg[:1] in "-+" and len(arg) > 1):
+            flags = arg[1:] if not arg.startswith("--") else ""
+            if arg[0] == "-" and ("c" in flags or "s" in flags):
+                return None
+            i += 2 if ("o" in flags or "O" in flags) else 1
+            continue
+        return i
+    return None
 
 
 def _box_scripts_running() -> list[tuple[int, str]]:

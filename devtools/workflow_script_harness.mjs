@@ -10,7 +10,7 @@
  * Usage: node workflow_script_harness.mjs <spec.json>
  *   spec: { script, eventName, payload, owner, repo, now,
  *           items: [{ number, body, title, labels, state, user, author_association,
- *                     created_at, pull_request, files, comments }] }
+ *                     created_at, pull_request, files, comments, events, after_list }] }
  *   out : { writes: [...], items: {number: {state, labels, comments}}, logs, failed }
  */
 import fs from 'node:fs';
@@ -37,7 +37,11 @@ for (const it of spec.items || []) {
     events: (it.events || []).map(e => ({ ...e })),
     comments: (it.comments || []).map(c => ({
       id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
+      created_at: c.created_at || spec.now || '2026-12-10T00:00:00Z',
     })),
+    // Applied right after the item is first listed: a change made while the
+    // script runs (a maintainer adds a label after the sweep lists the issue).
+    after_list: it.after_list || null,
   });
 }
 const writes = [];
@@ -65,12 +69,19 @@ const github = {
   rest: {
     issues: {
       get: async ({ issue_number }) => ({ data: issueView(need(issue_number)) }),
-      listForRepo: async ({ state = 'open', since }) => ({
-        data: [...items.values()]
+      listForRepo: async ({ state = 'open', since }) => {
+        const data = [...items.values()]
           .filter(it => state === 'all' || it.state === state)
           .filter(it => !since || it.created_at >= since)
-          .map(issueView),
-      }),
+          .map(issueView);
+        for (const it of items.values()) {
+          if (it.after_list) {
+            Object.assign(it, it.after_list);
+            it.after_list = null;
+          }
+        }
+        return { data };
+      },
       addLabels: async ({ issue_number, labels }) => {
         const it = need(issue_number);
         for (const l of labels) if (!it.labels.includes(l)) it.labels.push(l);
@@ -90,7 +101,7 @@ const github = {
       listEvents: async ({ issue_number }) => ({ data: [...need(issue_number).events] }),
       createComment: async ({ issue_number, body }) => {
         const it = need(issue_number);
-        it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' } });
+        it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });
         writes.push({ op: 'createComment', number: it.number, body });
       },
       updateComment: async ({ comment_id, body }) => {

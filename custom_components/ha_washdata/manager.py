@@ -5563,7 +5563,9 @@ class WashDataManager:
             # A reminder that was held when HA restarted goes out again, as the
             # same reminder (not counted twice).
             resend_due = self._held_reminder_resend and self._notified_clean_laundry
-            bump = 1 if (first_due or repeat_due) else 0
+            # The resend is the held reminder itself, not the next repeat, even on a
+            # tick where one fell due too (PR #558 review): it never takes a slot.
+            bump = 1 if (first_due or repeat_due) and not resend_due else 0
             if first_due or repeat_due or resend_due:
                 if self._notify_finish_services or self._notify_actions:
                     msg, extra_vars = self._unload_reminder_payload(time_since_complete)
@@ -10629,7 +10631,9 @@ class WashDataManager:
             )
             return
         self._unload_home_waits[person] = utc_now()
-        self._logger.info("Unload reminder: waiting for %s to get home", person)
+        # Person ids stay out of INFO, as the notification log keeps them (PR #558 review).
+        self._logger.info("Unload reminder: waiting for someone to get home")
+        self._logger.debug("Unload reminder: waiting for %s to get home", person)
         phones = self._phones_of(person)
         if phones:
             # This person's phones only; the others keep their card and repeats.
@@ -10699,7 +10703,8 @@ class WashDataManager:
             (utc_now() - completed).total_seconds() if isinstance(completed, datetime) else 0.0
         )
         msg, extra_vars = self._unload_reminder_payload(since_complete)
-        self._logger.info("Unload reminder: %s got home", person)
+        self._logger.info("Unload reminder: someone waiting for it got home")
+        self._logger.debug("Unload reminder: %s got home", person)
         # Delivery stamps the repeat clock and keeps the action listener.
         self._dispatch_notification(
             msg,

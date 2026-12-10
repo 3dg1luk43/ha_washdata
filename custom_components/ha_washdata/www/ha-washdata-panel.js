@@ -1867,6 +1867,18 @@ function _haErrText(e) {
   return _wsErrText(e);
 }
 
+// The characters a store upload converts (store_client.clean_english, item 751):
+// phone keyboards' quotes, dashes and spaces, the ellipsis and the degree sign.
+function _cleanStoreName(s) {
+  return String(s)
+    .replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2103/g, '\u00b0C');
+}
+
 function _esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
@@ -7128,7 +7140,10 @@ class HaWashdataPanel extends HTMLElement {
     const rec = which === 'brand' ? e.brand : e.device;
     if (!rec) return null;
     const field = which === 'brand' ? rec.brand : rec.model;
-    return String(field || '').toLowerCase() === String(val || '').trim().toLowerCase() ? rec : null;
+    // Compared as the store names them: an upload cleans curly quotes and the like
+    // (store_client.clean_english), so "De’Longhi" is the store's "De'Longhi".
+    const norm = (x) => _cleanStoreName(String(x || '')).trim().toLowerCase();
+    return norm(field) === norm(val) ? rec : null;
   }
 
   async _loadCatalogEntry(wantKey) {
@@ -14093,7 +14108,12 @@ class HaWashdataPanel extends HTMLElement {
     // mistaken for one the user chose.
     const markDirty = (e) => {
       const el = e.target && e.target.closest ? e.target.closest('[data-opt]') : null;
-      if (el && el.dataset.opt) this._dirtyOptKeys.add(el.dataset.opt);
+      if (el && el.dataset.opt) {
+        this._dirtyOptKeys.add(el.dataset.opt);
+        // The user's edit is newer than a cascade fix of the same key: Save merges
+        // the cascade last and would submit the older value (PR #558 review).
+        if (this._cascadePending) delete this._cascadePending[el.dataset.opt];
+      }
     };
     // Colour field (#454): the swatch and the text box are two views of one value.
     // Neither is inside the other, so the swatch has no data-opt for markDirty to
@@ -14257,6 +14277,7 @@ class HaWashdataPanel extends HTMLElement {
       // it up, so Revert can still restore the untouched saved values.
       this._pendingSettings[k] = isNaN(numV) ? v : numV;
       this._dirtyOptKeys.add(k);   // #406: staging a suggestion is a user edit
+      if (this._cascadePending) delete this._cascadePending[k];
       this._stagedSuggestions = true;
       // Live-only: drop the accepted suggestion so the category dot and the
       // "N tuning suggestions" count update immediately. Not persisted - a
@@ -15243,9 +15264,11 @@ class HaWashdataPanel extends HTMLElement {
         if (!this._isActiveEntry(eid)) return;
         // A cascade edit Apply did not write stays staged over the new saved values,
         // or the next Save would lose it (PR #558 review).
+        // A key the user edited since is theirs: its cascade value goes (PR #558 review).
         const applied = new Set((res && res.applied) || []);
         const keptCascade = Object.fromEntries(
-          Object.entries(this._cascadePending || {}).filter(([k]) => !applied.has(k))
+          Object.entries(this._cascadePending || {})
+            .filter(([k]) => !applied.has(k) && !(k in (this._pendingSettings || {})))
         );
         const saved = r.options || {};
         this._opts = {...saved, ...keptCascade};

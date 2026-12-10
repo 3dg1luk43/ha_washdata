@@ -51,7 +51,9 @@ def cycle_end_is_finish(status: Any) -> bool:
     terminal-drop finalize files those as interrupted too): nothing finished,
     nothing to unload. A Finish is stored ``completed`` (item 753) unless it is
     shorter than the Interrupted or Completion Minimum; then it stays
-    ``interrupted`` unless its programme label promotes it (item 725). A ``force_stopped``
+    ``interrupted``, and only a trusted Finish (``user_finish``, pressed on a
+    quiet appliance) can be promoted by its programme label (item 725): an
+    untrusted one (``user``) stays interrupted. A ``force_stopped``
     cycle (a watchdog or safety stop) ran a programme the user may still want to
     hear about, so it keeps both; the finish template's ``{status}`` tells it
     apart. A missing/unknown status keeps today's behaviour.

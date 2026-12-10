@@ -8874,6 +8874,13 @@ class ProfileStore:
         if not shape_cycles:
             if profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
+            # No run shapes it any more: the length set by hand is the program's
+            # again, not the one learned from a run since unlabelled (PR #558 review).
+            prof = self._data.get("profiles", {}).get(profile_name)
+            if isinstance(prof, dict):
+                hand = match_rules.profile_duration(prof.get("set_duration"))
+                if hand is not None:
+                    prof["avg_duration"] = hand
             return False
 
         # Kept for the fallback path + duration-stat code below (behaviour is
@@ -12848,6 +12855,8 @@ class ProfileStore:
             )
         elif avg_duration is not None and avg_duration > 0:
             profiles[target_name]["avg_duration"] = float(avg_duration)
+            # A new hand length: the next first run reads it afresh (PR #558 review).
+            profiles[target_name].pop("set_duration", None)
             self._logger.info(
                 "Updated baseline duration for '%s' to %ss",
                 target_name,
@@ -13097,6 +13106,11 @@ class ProfileStore:
                 # A length set by hand is what the promotion below compares the
                 # run with, not the run's own duration seeded here (PR #558 review).
                 set_length = match_rules.profile_duration(profile.get("avg_duration"))
+                if set_length is not None:
+                    # Kept apart from the learned length: when the last run it
+                    # learned from leaves, the program goes back to it (PR #558
+                    # review: an unlabelled promotion left its own length behind).
+                    profile["set_duration"] = set_length
                 profile["sample_cycle_id"] = cycle_id
                 profile["avg_duration"] = cycle["duration"]
             self.heal_profile_sample(profile_name)
@@ -14208,10 +14222,19 @@ class ProfileStore:
                     name_remap[name] = name
                     created_profiles += 1
 
-        def _ensure_profile(name: str, duration: float) -> None:
+        def _ensure_profile(name: str, duration: Any) -> None:
             nonlocal created_profiles
             if name and name not in local_profiles:
-                local_profiles[name] = {"avg_duration": float(duration or 0)}
+                # A duration that is no number seeds 0 s, as a missing one: the
+                # preflight counted the cycle by its trace, so it must insert
+                # (PR #558 review: "bad" saved an empty reference list).
+                try:
+                    seed = float(duration or 0)
+                except (TypeError, ValueError, OverflowError):
+                    seed = 0.0
+                local_profiles[name] = {
+                    "avg_duration": seed if math.isfinite(seed) and seed > 0 else 0.0
+                }
                 created_profiles += 1
 
         # Replace-mode wipes (hoisted so the id pools + dedup set below reflect the
@@ -14221,12 +14244,15 @@ class ProfileStore:
         # when the reference_cycles category itself is ticked. The empty-payload guard above
         # already refused to run if the file had nothing to replace it with.
         wipe_past = False
+        wiped_references: list[CycleDict] | None = None
         if mode == "replace":
             wipe_reference = "reference_cycles" in cats or (
                 "real_cycles" in cats and cycle_destination == "reference"
             )
             wipe_past = "real_cycles" in cats and cycle_destination == "real_history"
             if wipe_reference:
+                # Put back if nothing refills it (checked after Step 3).
+                wiped_references = list(self._data.get("reference_cycles") or [])
                 self._data["reference_cycles"] = []
             if wipe_past:
                 self._data["past_cycles"] = []
@@ -14455,6 +14481,16 @@ class ProfileStore:
               except Exception:  # noqa: BLE001 - skip a malformed record, never abort the import
                   malformed_skipped += 1
                   self._logger.debug("selective import: skipped a malformed cycle", exc_info=True)
+
+        # A replace whose every selected reference failed to insert (a malformed
+        # record the preflight could not see) keeps the list it wiped rather than
+        # saving an empty one (PR #558 review).
+        if wiped_references and not self._data.get("reference_cycles"):
+            self._logger.warning(
+                "Import inserted no reference cycle: keeping the %d already stored",
+                len(wiped_references),
+            )
+            self._data["reference_cycles"] = wiped_references
 
         # ── Step 3b: backfill cycles (this machine's recovered history) ────────
         # Additive in both modes (see the docstring), deduped against every stored

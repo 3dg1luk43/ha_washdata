@@ -322,9 +322,9 @@ async def test_a_promoted_end_commits_its_held_cadence(
 
     lm = manager.learning_manager
     at = datetime(2026, 5, 1, 8, 7, tzinfo=timezone.utc)
-    lm._label_held_cadence = ("tok", deque([(5.0, at)] * 40), "sensor.p")  # noqa: SLF001
+    lm._label_held_cadence = {"tok": (deque([(5.0, at)] * 40), "sensor.p")}  # noqa: SLF001
     manager.profile_store.async_match_profile = AsyncMock(return_value=_result(label))
     await manager._async_process_cycle_end(_cycle(duration), cycle_token="tok")
     await hass.async_block_till_done()
     assert (lm._sample_interval_model.count == 40) is kept  # noqa: SLF001
-    assert lm._label_held_cadence is None  # noqa: SLF001
+    assert "tok" not in lm._label_held_cadence  # noqa: SLF001

@@ -96,6 +96,21 @@ def _merge_structural_options(
     }
 
 
+async def _record_structural_changes(
+    hass: Any, entry: config_entries.ConfigEntry, new_options: dict[str, Any]
+) -> None:
+    """Record the structural fields this flow changes in the settings history, as a
+    hand edit: otherwise the source map kept naming an earlier writer of the same
+    value (Min Power 4 W by Apply, then 5 W and back to 4 W here; PR #558 review)."""
+    # pylint: disable-next=import-outside-toplevel
+    from .ws_api import _record_option_changes
+
+    keys = (CONF_DEVICE_TYPE, CONF_POWER_SENSOR, CONF_MIN_POWER)
+    await _record_option_changes(
+        hass, entry, {k: new_options[k] for k in keys if k in new_options}, "reconfigure"
+    )
+
+
 def _structural_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
     """Shared structural form (name, device type, power sensor, min power) for the
     reconfigure and options flows.
@@ -224,6 +239,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # pylint: disable=a
 
             if not errors:
                 new_options = _merge_structural_options(entry, user_input)
+                await _record_structural_changes(self.hass, entry, new_options)
                 # NB: intentionally do NOT write entry.data here — post-3.6 the
                 # structural fields live in options and the display name is carried
                 # by the entry title (see test_reconfigure_saves_and_aborts_on_valid_input).
@@ -302,6 +318,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 new_options = _merge_structural_options(entry, user_input)
+                await _record_structural_changes(self.hass, entry, new_options)
                 if new_name and new_name != entry.title:
                     # HA convention: the entry title carries the display name; do NOT
                     # write it into entry.data (matches the reconfigure flow).

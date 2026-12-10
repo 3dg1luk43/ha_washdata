@@ -244,8 +244,10 @@ def test_the_sweep_closes_a_templateless_issue_a_lost_run_left_open() -> None:
 
 def test_the_sweep_leaves_noticed_owned_old_and_template_issues_alone() -> None:
     out = _run(*GATE, [
-        _issue(705, FREE_FORM_521, comments=[{"body": MARKER + " closed earlier"}],
-               events=[{"event": "closed"}, {"event": "reopened"}]),
+        _issue(705, FREE_FORM_521,
+               comments=[{"body": MARKER + " closed earlier", "created_at": "2026-12-09T09:00:00Z"}],
+               events=[{"event": "closed", "created_at": "2026-12-09T09:00:01Z"},
+                       {"event": "reopened", "created_at": "2026-12-09T10:00:00Z"}]),
         _issue(706, FREE_FORM_521, author_association="OWNER", user={"login": "o", "type": "User"}),
         _issue(707, FREE_FORM_521, created_at="2026-11-20T08:00:00Z"),
         _issue(708, FREE_FORM_521, labels=["feature request"]),
@@ -253,6 +255,45 @@ def test_the_sweep_leaves_noticed_owned_old_and_template_issues_alone() -> None:
         _issue(710, FREE_FORM_521, labels=["accepted"]),
         _pr(711, FREE_FORM_559),
     ])
+    assert out["writes"] == []
+
+
+def test_a_close_that_failed_after_an_older_close_is_retried() -> None:
+    """PR #558 review round 11: an author reopened an issue closed before; the new
+    notice went out and its close failed. The older close made the next sweep
+    skip it for good. Only a close after the notice counts."""
+    issue = _issue(
+        712, FREE_FORM_521,
+        comments=[{"body": MARKER + " closed", "created_at": "2026-12-09T10:00:00Z"}],
+        events=[{"event": "closed", "created_at": "2026-12-09T09:00:00Z"},
+                {"event": "reopened", "created_at": "2026-12-09T09:30:00Z",
+                 "actor": {"login": "contributor"}}],
+    )
+    out = _run(*GATE, [issue])
+    assert out["items"]["712"]["state"] == "closed"
+    assert len(out["items"]["712"]["comments"]) == 1  # no second notice
+
+
+def test_a_close_after_the_notice_then_a_reopen_is_left_alone() -> None:
+    issue = _issue(
+        713, FREE_FORM_521,
+        comments=[{"body": MARKER + " closed", "created_at": "2026-12-09T10:00:00Z"}],
+        events=[{"event": "closed", "created_at": "2026-12-09T10:00:01Z"},
+                {"event": "reopened", "created_at": "2026-12-09T11:00:00Z",
+                 "actor": {"login": "contributor"}}],
+    )
+    assert _run(*GATE, [issue])["writes"] == []
+
+
+@pytest.mark.parametrize("change", [
+    {"labels": ["accepted"]},
+    {"body": "### Describe the Bug\n\nx\n\n### Device Type\n\nDryer\n"},
+    {"state": "closed"},
+], ids=["labelled", "template restored", "closed"])
+def test_the_sweep_rechecks_an_issue_before_closing_it(change: dict) -> None:
+    """PR #558 review round 11: a label a maintainer added after the sweep listed
+    the issue did not stop the close."""
+    out = _run(*GATE, [_issue(714, FREE_FORM_521, after_list=change)])
     assert out["writes"] == []
 
 

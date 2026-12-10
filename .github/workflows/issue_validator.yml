@@ -119,7 +119,8 @@ jobs:
               const comments = await github.paginate(github.rest.issues.listComments, {
                 owner, repo, issue_number: issue.number, per_page: 100,
               });
-              const alreadyNoticed = comments.some(c => c.body && c.body.includes(MARKER));
+              const notices = comments.filter(c => c.body && c.body.includes(MARKER));
+              const alreadyNoticed = notices.length > 0;
               if (context.eventName === 'schedule') {
                 const events = await github.paginate(github.rest.issues.listEvents, {
                   owner, repo, issue_number: issue.number, per_page: 100,
@@ -132,10 +133,23 @@ jobs:
                   continue;
                 }
                 // Noticed, closed and open again: someone reopened it on purpose. A
-                // notice with no close (the close failed) is retried, without a
-                // second notice (PR #558 review).
-                if (alreadyNoticed && events.some(e => e.event === 'closed')) {
+                // notice with no close after it (the close failed) is retried,
+                // without a second notice; a close from before the notice does not
+                // count (PR #558 review).
+                const noticedAt = alreadyNoticed
+                  ? Math.min(...notices.map(c => Date.parse(c.created_at) || 0)) : null;
+                if (alreadyNoticed && events.some(e =>
+                  e.event === 'closed' && (Date.parse(e.created_at) || 0) >= noticedAt)) {
                   console.log(`#${issue.number}: closed before and open again - leaving it.`);
+                  continue;
+                }
+                // The listing is minutes old by now: a maintainer may have labelled
+                // it, the author restored the template or closed it (PR #558 review).
+                const fresh = (await github.rest.issues.get({
+                  owner, repo, issue_number: issue.number,
+                })).data;
+                if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
+                  console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
                   continue;
                 }
               }

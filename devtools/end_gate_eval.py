@@ -1146,7 +1146,9 @@ def _export_setup(
     doc = _arm_doc(doc, device_type, new_entry=new_entry, no_programs=no_programs,
                    as_type=as_type)
     data = doc.get("data") or {}
-    ac_device = device_type in AC_DEVICE_TYPES
+    # Feature eligibility follows the type the replay runs as; rows stay scored
+    # under the export's own type (PR #558 review).
+    ac_device = (as_type or device_type) in AC_DEVICE_TYPES
     force_aw = anti_wrinkle == "force" and ac_device
     base = dict(data)
     for key in ("past_cycles", "reference_cycles", "backfill_cycles"):

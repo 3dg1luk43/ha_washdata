@@ -93,17 +93,15 @@ def _cadence_intervals(cycles: list[dict[str, Any]]) -> list[list[float]]:
     """
     import suggestion_loop_eval as slo  # noqa: PLC0415
 
+    from custom_components.ha_washdata import learning  # noqa: PLC0415
+
     out: list[list[float]] = []
     for c in cycles:
-        # A promoted run (item 725/727) was still interrupted when live closed its
-        # cadence, so live never counted it (PR #558 review).
-        if (
-            not isinstance(c, dict) or c.get("status") != "completed"
-            or c.get("status_promoted")
-        ):
-            continue
-        # learning.close_cycle_cadence's rule (item 753 adds a Finish).
-        if str(c.get("termination_reason") or "") in ("user", "user_finish", "force_stopped"):
+        # learning.close_cycle_cadence's rule (item 753 adds a Finish). A run the
+        # user's label promoted (item 727a) was interrupted when live closed its
+        # cadence, so live never counted it; one the cycle-end label promoted
+        # (item 725) had its held intervals committed (PR #558 review).
+        if not learning.counts_for_cadence(c) or c.get("status_promoted") == "user_label":
             continue
         out.append(slo.stored_cycle_intervals(c)[-_MAX_PER_CYCLE:])
     return out

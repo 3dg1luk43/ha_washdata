@@ -268,7 +268,8 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
     with legacy_patch(arm == "legacy"):
         for i, cycle in enumerate(past):
             cad = None
-            if learning._ended_on_its_own(cycle):  # noqa: SLF001
+            # Live close_cycle_cadence's rule: a Finish's intervals never count.
+            if learning.counts_for_cadence(cycle):
                 # The newest _CYCLE_MAX_INTERVALS, as LearningManager._pending_intervals keeps.
                 intervals = _intervals(cycle)[-learning._CYCLE_MAX_INTERVALS:]  # noqa: SLF001
                 per_cycle.append(intervals)

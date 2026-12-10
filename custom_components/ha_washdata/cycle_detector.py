@@ -1007,6 +1007,8 @@ class CycleDetector:
         # mid-pulse just lets that pulse reset the tallies as before.
         self._quiet_pulse: _QuietPulse | None = None
         self._quiet_pulse_spans: list[tuple[datetime, datetime]] = []
+        # (last activity, seconds): the accepted pulses of the current quiet run.
+        self._quiet_pulse_run: tuple[datetime | None, float] = (None, 0.0)
         self._last_process_time: datetime | None = None
 
         # New State Machine trackers
@@ -3164,6 +3166,12 @@ class CycleDetector:
             if (timestamp - sp[1]).total_seconds() <= keep_s
         ]
         self._quiet_pulse_spans.append((pulse.start, timestamp))
+        # Every accepted pulse of this quiet run, kept past the span list's window,
+        # for Finish's quiet clock (PR #558 review): keyed on the activity the run
+        # follows, so real activity starts a new run.
+        if self._quiet_pulse_run[0] != pulse.last_active:
+            self._quiet_pulse_run = (pulse.last_active, 0.0)
+        self._quiet_pulse_run = (pulse.last_active, self._quiet_pulse_run[1] + span_s)
         self._logger.debug(
             "Short %.0fW pulse (%.0fs) left the quiet timers alone (#474): "
             "quiet %.0fs",
@@ -7021,6 +7029,14 @@ class CycleDetector:
                 return floor
         return cap
 
+    def _terminal_spike_seen(self) -> bool:
+        """An end spike late enough to be the terminal pump-out: from 90% of the
+        expected length (see :meth:`_dishwasher_tail_cap`). Finish reads the same
+        test (PR #558 review): an 87% drain can be the pre-rinse one."""
+        return bool(getattr(self, "_end_spike_seen", False)) and getattr(
+            self, "_end_spike_duration", 0.0
+        ) >= self._expected_duration * 0.90
+
     def _dishwasher_tail_cap(
         self, start_time: datetime, expected_end: datetime, last_active: datetime
     ) -> datetime:
@@ -7036,9 +7052,7 @@ class CycleDetector:
         # the error compounds in the direction that splits cycles. Same 0.90
         # test here, so a pre-rinse drain falls through to the measured quiet
         # span or the expected-end fallback below.
-        if getattr(self, "_end_spike_seen", False) and getattr(
-            self, "_end_spike_duration", 0.0
-        ) >= self._expected_duration * 0.90:
+        if self._terminal_spike_seen():
             return last_active
         quiet = self._matched_terminal_quiet_s
         if quiet is None:
@@ -7293,12 +7307,19 @@ class CycleDetector:
         # the tail itself. A next wash's heating still leaves at once: the floor is
         # capped at anti_wrinkle_max_power, since a Finish pressed while the heater
         # ran read twice the heating power and held the next load off (item 753).
+        # A Finish pressed while the appliance still drew (``user``, untrusted) shows
+        # no tail to take a floor from: its readings are the running load, and a
+        # 250 W draw set a 400 W floor that held a 300 W next load off for the 2 h
+        # safety exit. The ordinary exit level and burst length apply (PR #558 review).
+        untrusted_finish = (
+            end_gate == EndGate.USER_FINISH and termination_reason == TerminationReason.USER
+        )
         aw_floor = (
             min(
                 self._anticrease_tail_floor(timestamp),
                 float(self._config.anti_wrinkle_max_power),
             )
-            if target == STATE_ANTI_WRINKLE
+            if target == STATE_ANTI_WRINKLE and not untrusted_finish
             else None
         )
         self.reset(target_state=target, timestamp=timestamp)
@@ -7414,8 +7435,9 @@ class CycleDetector:
         above Stop for the Off Delay from the first low reading (an accepted short
         pulse's span not counted, as in the end gates), and no verified pause (a programme or user
         pause is not an end). A dishwasher can be quiet for an hour of silent
-        drying before its pump-out, so it also needs that pump-out seen or the
-        matched programme's trusted length reached.
+        drying before its pump-out, so it also needs that pump-out seen (a spike
+        from 90% of the expected length, as the tail cap reads it) or the matched
+        programme's trusted length reached.
         """
         readings = self._power_readings
         last_active = self._last_active_time
@@ -7432,16 +7454,16 @@ class CycleDetector:
             quiet_from = ts
         # A short pulse the end gates accepted (#474) is not quiet for them, so not
         # for Finish either; the quiet on both sides of it counts (PR #558 review).
+        # Every pulse of this quiet run, including those aged out of the span list.
         quiet_s = (now - quiet_from).total_seconds()
-        for p_start, p_end in self._quiet_pulse_spans:
-            lo, hi = max(p_start, quiet_from), min(p_end, now)
-            if hi > lo:
-                quiet_s -= (hi - lo).total_seconds()
+        run_from, pulse_s = self._quiet_pulse_run
+        if run_from is not None and run_from == last_active:
+            quiet_s -= pulse_s
         if quiet_s < float(self._config.off_delay):
             return False
         if self._config.device_type != DEVICE_TYPE_DISHWASHER:
             return True
-        if self._end_spike_seen:
+        if self._terminal_spike_seen():
             return True
         floor = self._matched_trusted_min_s
         start = self._current_cycle_start

@@ -105,3 +105,15 @@ def test_a_ps_listing_keeps_a_script_path_with_a_space(tmp_path) -> None:
     assert verify._box_script_of(argv) == "smoke.sh"  # noqa: SLF001
     assert verify._ps_argv("grep smoke.sh") == ["grep", "smoke.sh"]  # noqa: SLF001
     assert verify._box_script_of(verify._ps_argv(f'bash -c "cd {tmp_path} && ./smoke.sh"')) is None  # noqa: SLF001
+
+
+def test_a_ps_listing_keeps_a_relative_script_path_that_is_not_on_disk_here() -> None:
+    """PR #558 review: a relative path with a space, launched from another
+    directory, does not exist from the verifier's directory; it still reads as the
+    box script, while a script that only takes a box script's name as its argument
+    does not."""
+    argv = verify._ps_argv("bash -o pipefail work tree/devtools/testbox/smoke.sh --reuse")  # noqa: SLF001
+    assert argv == ["bash", "-o", "pipefail", "work tree/devtools/testbox/smoke.sh", "--reuse"]
+    assert verify._box_script_of(argv) == "smoke.sh"  # noqa: SLF001
+    assert verify._box_script_of(verify._ps_argv("bash ./run.sh smoke.sh")) is None  # noqa: SLF001
+    assert verify._box_script_of(verify._ps_argv('bash -c cd work tree/x/smoke.sh')) is None  # noqa: SLF001

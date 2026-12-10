@@ -315,7 +315,9 @@ def test_an_unpromoted_or_superseded_short_end_teaches_nothing() -> None:
     lm.close_cycle_cadence(short, hold_key="c2")
     _feed(lm, 300.0, 10)
     lm.close_cycle_cadence({"status": "force_stopped", "termination_reason": "force_stopped"})
-    assert lm.commit_label_held_cadence("c2") is False  # a newer end replaced it
+    # A newer end keeps it (PR #558 review): c2's label still decides.
+    lm.drop_label_held_cadence("c2")
+    assert lm.commit_label_held_cadence("c2") is False
     assert lm._sample_interval_model.count == 0
     # A hand end is never held.
     _feed(lm, 5.0, 10)

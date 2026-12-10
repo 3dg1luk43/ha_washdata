@@ -1039,11 +1039,18 @@ class StoreClient:
         return await self._get_doc(f"devices/{_seg(device_id)}", cache_key=f"device:{device_id}")
 
     async def get_brand(self, brand: str) -> dict[str, Any] | None:
-        """The brand document for a brand name (doc id is the lowercased name)."""
-        b_id = brand_id(brand)
-        if not b_id:
-            return None
-        return await self._get_doc(f"brands/{_seg(b_id)}", cache_key=f"brand:{b_id}")
+        """The brand document for a brand name (doc id is the lowercased name).
+
+        Read under the cleaned name an upload writes (``De’Longhi`` is stored as
+        ``de'longhi``; PR #558 review), then under the raw one, where a brand created
+        before the names were cleaned still lives."""
+        cleaned = brand_id(clean_english(brand).strip(" \t\r\n"))
+        raw = brand_id(brand)
+        for b_id in dict.fromkeys(x for x in (cleaned, raw) if x):
+            doc = await self._get_doc(f"brands/{_seg(b_id)}", cache_key=f"brand:{b_id}")
+            if doc is not None:
+                return doc
+        return None
 
     async def catalog_entry(
         self, brand: str, model: str, appliance_type: str,

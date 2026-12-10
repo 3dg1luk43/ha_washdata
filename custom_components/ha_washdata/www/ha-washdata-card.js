@@ -182,10 +182,14 @@ class WashDataCard extends HTMLElement {
       throw new Error("Please define entities for the glance layout");
     }
     this._cfg = { ...config, layout };
-    // An armed Mark done belongs to the appliance and config it was armed on.
+    // An armed Mark done belongs to the appliance and config it was armed on; so do
+    // a failed one's message and a call still running (PR #558 review).
     if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
     this._maintArmTimer = null;
     this._maintArmed = null;
+    this._maintGen = (this._maintGen || 0) + 1;
+    this._maintError = null;
+    this._maintBusy = null;
     // Rebuild the shell when the structural signature changes - not only on a
     // layout switch, but also when the progress bar, sparkline, buttons, or the
     // glance entity count change (HA reuses the element and re-calls setConfig on
@@ -947,6 +951,7 @@ class WashDataCard extends HTMLElement {
           esc(armed ? this._t("card.maintenance.confirm", null, "Tap again to confirm") : this._t("card.maintenance.mark_done", null, "Mark done")) + "</button>"
         : "";
       const err = this._maintError && this._maintError.task === t.id
+        && this._maintError.device === this._resolveRoles()._deviceId
         ? '<div class="secondary merror" role="alert">' + esc(this._maintError.text) + "</div>" : "";
       return '<div class="mrow' + (due ? " due" : "") + '"><ha-icon icon="mdi:wrench-clock"></ha-icon><div class="minfo">' +
         '<div class="primary">' + esc(t.name || t.id) + "</div>" +
@@ -979,14 +984,20 @@ class WashDataCard extends HTMLElement {
     if (!deviceId || !this._hass) return;
     this._maintBusy = taskId;
     this._render();
+    const gen = this._maintGen;
     Promise.resolve(this._hass.callService("ha_washdata", "mark_maintenance_done", { device_id: deviceId, task_id: taskId }))
       // A rejection (a read-only user, PR #558 review) says why, inline; the
-      // button stays usable for a retry once the cause is fixed.
+      // button stays usable for a retry once the cause is fixed. Only on the
+      // config and appliance that made the call.
       .catch((e) => {
+        if (gen !== this._maintGen) return;
         const why = (e && (e.message || e.code)) || String(e);
-        this._maintError = { task: taskId, text: this._t("msg.toast_failed", { error: why }, "Failed: " + why) };
+        this._maintError = { task: taskId, device: deviceId, text: this._t("msg.toast_failed", { error: why }, "Failed: " + why) };
       })
-      .finally(() => { this._maintBusy = null; this._render(); });
+      .finally(() => {
+        if (gen === this._maintGen) this._maintBusy = null;
+        this._render();
+      });
   }
 
   _glanceEntities() {

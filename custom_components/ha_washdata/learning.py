@@ -190,6 +190,30 @@ def recent_cadence(summaries: Any) -> tuple[float, float] | None:
     return float(np.median([r[0] for r in rows])), float(np.median([r[1] for r in rows]))
 
 
+# A Finish, a hand end or a force stop: the intervals run to whoever gave up, not
+# how the appliance reports while it works (#458, item 753).
+_CADENCE_EXCLUDED_REASONS = (
+    TerminationReason.USER,
+    TerminationReason.USER_FINISH,
+    TerminationReason.FORCE_STOPPED,
+)
+
+# How many ends' intervals may wait for their label at once (PR #558 review): one
+# per end whose final match is still running, never more than a few.
+_LABEL_HELD_MAX = 4
+
+
+def counts_for_cadence(cycle: dict[str, Any]) -> bool:
+    """Whether a stored cycle's intervals reached the cadence model live
+    (:meth:`LearningManager.close_cycle_cadence`): completed, and not ended by a
+    Finish, by hand or by a force stop. Replay harnesses read it too."""
+    return (
+        isinstance(cycle, dict)
+        and cycle.get("status") == "completed"
+        and cycle.get("termination_reason") not in _CADENCE_EXCLUDED_REASONS
+    )
+
+
 def _ended_on_its_own(cycle: dict[str, Any]) -> bool:
     """Completed, and not cut short by the user (#458; cf. ``select_clean_cycles``)."""
     return (
@@ -430,7 +454,8 @@ class LearningManager:
         # An end only the Completion Minimum made interrupted: its intervals wait
         # for the cycle-end label, which can count it as finished (item 725).
         # ``(key, intervals, sensor)``; a newer close replaces it.
-        self._label_held_cadence: tuple[Any, deque[tuple[float, datetime]], str | None] | None = None
+        # By end (its cycle token): the intervals of an end whose label is pending.
+        self._label_held_cadence: dict[Any, tuple[deque[tuple[float, datetime]], str | None]] = {}
         # Which sensor reported the held intervals and the in-memory model's: a
         # sensor swap is deferred while a cycle runs, so the selected sensor is not
         # always the one reporting (PR #529 review).
@@ -726,34 +751,32 @@ class LearningManager:
         # Handed over whole, not copied: a long cycle holds up to 20000 rows.
         pending = self._pending_intervals
         self._pending_intervals = deque(maxlen=_CYCLE_MAX_INTERVALS)
-        self._label_held_cadence = None
         if not pending or not isinstance(cycle_data, dict):
             return False
-        if cycle_data.get("termination_reason") in (
-            TerminationReason.USER,
-            TerminationReason.USER_FINISH,
-            TerminationReason.FORCE_STOPPED,
-        ):
+        if cycle_data.get("termination_reason") in _CADENCE_EXCLUDED_REASONS:
             return False
         sensor = self._pending_sensor or self._power_sensor()
         if cycle_data.get("status") != "completed":
             if hold_key is not None and cycle_data.get("status") == "interrupted":
-                self._label_held_cadence = (hold_key, pending, sensor)
+                # Kept by end: a later end never takes an earlier one's (PR #558
+                # review); the oldest goes first past the bound.
+                self._label_held_cadence.pop(hold_key, None)
+                while len(self._label_held_cadence) >= _LABEL_HELD_MAX:
+                    self._label_held_cadence.pop(next(iter(self._label_held_cadence)))
+                self._label_held_cadence[hold_key] = (pending, sensor)
             return False
         return self._commit_intervals(pending, sensor)
 
     def commit_label_held_cadence(self, key: Any) -> bool:
         """Commit the intervals held for ``key``: its label counted it as finished."""
-        held = self._label_held_cadence
-        self._label_held_cadence = None
-        if held is None or held[0] != key:
+        held = self._label_held_cadence.pop(key, None)
+        if held is None:
             return False
-        return self._commit_intervals(held[1], held[2])
+        return self._commit_intervals(held[0], held[1])
 
     def drop_label_held_cadence(self, key: Any) -> None:
         """Drop the intervals held for ``key``: it stays interrupted."""
-        if self._label_held_cadence is not None and self._label_held_cadence[0] == key:
-            self._label_held_cadence = None
+        self._label_held_cadence.pop(key, None)
 
     def _commit_intervals(
         self, pending: deque[tuple[float, datetime]], sensor: str | None
@@ -907,7 +930,7 @@ class LearningManager:
         self._sample_interval_model = StatisticalModel(max_samples=200)
         self._model_sensor = None
         self._pending_intervals.clear()
-        self._label_held_cadence = None
+        self._label_held_cadence.clear()
         # The labelled-cycle count the model and detection passes wait to exceed
         # describes the history just replaced: kept, those passes stayed off until
         # the new history outgrew the old one (review of PR #529).
@@ -1282,8 +1305,13 @@ class LearningManager:
                 self._withdraw_operational()
 
         async def _owned(owner: str, method: str) -> None:
-            generate = getattr(self.suggestion_engine.for_job(), method)
-            await self._run_pass(generate, owner, gen)
+            job = self.suggestion_engine.for_job()
+            if raise_errors and owner in (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD):
+                # The manual analysis judges a correction as Apply does: a check
+                # that cannot run fails the analysis instead of reading as "no
+                # correction" and withdrawing the stored one (PR #558 review).
+                job._raise_check_errors = True  # noqa: SLF001
+            await self._run_pass(getattr(job, method), owner, gen)
 
         async def _detection() -> None:
             await self._async_run_detection_suggestions(gen, raise_errors=raise_errors)

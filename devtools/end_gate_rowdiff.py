@@ -90,7 +90,7 @@ def _reasons(r: dict[str, Any]) -> list[str]:
 def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
     keys = (
         "first_end_s", "end_offset_s", "detected_count", "final_duration_s",
-        "termination_reason", "finish_reasons", "detected",
+        "termination_reason", "finish_reasons", "finishes_s", "detected",
     )
     # _reasons names the first finish's closer, which no stored field compares.
     return any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)

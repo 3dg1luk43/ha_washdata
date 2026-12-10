@@ -184,6 +184,8 @@ def test_a_dishwasher_finish_needs_its_pump_out_or_its_trusted_length(
     r.feed(500.0, WASH_S)
     r.feed(0.0, WASH_S + 120)
     r.det._end_spike_seen = spike  # noqa: SLF001
+    # The terminal pump-out: late enough for the tail cap's 0.90 test.
+    r.det._end_spike_duration = r.det._expected_duration  # noqa: SLF001
     r.det._matched_trusted_min_s = floor  # noqa: SLF001
     # Past the 7200 s expected end, which caps an unmeasured drying phase.
     end = r.press(2 * WASH_S + 600)

@@ -41,3 +41,27 @@ def test_the_row_trace_refuses_a_flag_it_cannot_reproduce(extra: list[str]) -> N
     with pytest.raises(SystemExit) as err:
         end_gate_row_trace.main(["x", "y", *extra])
     assert err.value.code == 2
+
+
+def test_a_moved_middle_finish_is_a_changed_row() -> None:
+    """PR #558 review: first, last, count and reasons equal, one piece moved."""
+    base = {"first_end_s": 3600.0, "final_duration_s": 4800.0, "detected_count": 3,
+            "finish_reasons": ["smart", "smart", "smart"], "finishes_s": [3600, 4200, 4800]}
+    moved = {**base, "finishes_s": [3600, 4260, 4800]}
+    assert end_gate_rowdiff._changed(base, moved)  # noqa: SLF001
+    assert not end_gate_rowdiff._same(base, moved)  # noqa: SLF001
+
+
+def test_a_replay_as_another_type_forces_anti_wrinkle_by_the_replay_type(monkeypatch) -> None:
+    """PR #558 review: ``--as-type dryer --anti-wrinkle force`` on a dishwasher
+    export replayed with anti-wrinkle off (eligibility read the export's type)."""
+    doc = {"entry_data": {"device_type": "dishwasher"},
+           "entry_options": {"device_type": "dishwasher"},
+           "device_fingerprint": {"device_type": "dishwasher"},
+           "data": {"past_cycles": [], "profiles": {}}}
+    monkeypatch.setattr(end_gate_eval, "_export_doc", lambda *a: (doc, "dishwasher", []))
+    ctx = end_gate_eval._export_setup(Path("dw.json"), anti_wrinkle="force",  # noqa: SLF001
+                                      as_type="dryer")
+    assert ctx is not None
+    assert ctx["device_type"] == "dishwasher"   # rows stay scored as the export's type
+    assert ctx["force_aw"] is True

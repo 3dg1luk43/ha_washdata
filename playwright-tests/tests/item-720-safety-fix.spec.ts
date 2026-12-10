@@ -115,6 +115,40 @@ test('Apply fix keeps an off-screen cascade edit it did not write', async ({ pag
   expect(st).toEqual({ pending: { watchdog_interval: 11 }, wd: 11, stop: 2.75 });
 });
 
+test('a user edit of a key replaces its staged cascade value', async ({ page }) => {
+  // PR #558 review round 11: Save merges the cascade map last, so an older cascade
+  // value of a key the user edited since was the one submitted.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._cascadePending = { stop_threshold_w: 3, watchdog_interval: 11 };
+  });
+  const stopIn = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await stopIn.fill('0.7');
+  let pending = await page.evaluate(() => (document.querySelector('ha-washdata-panel') as any)._cascadePending);
+  expect(pending.stop_threshold_w).toBeUndefined();
+  expect(pending.watchdog_interval).toBe(11);
+  // And Apply keeps no cascade value for a key with a newer pending edit.
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._cascadePending = { watchdog_interval: 11 };
+    el._pendingSettings = { ...el._pendingSettings, watchdog_interval: 10 };
+  });
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    defaults: OPTION_DEFAULTS,
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  pending = await page.evaluate(() => (document.querySelector('ha-washdata-panel') as any)._cascadePending);
+  expect(pending).toEqual({});
+});
+
 test('Apply fix leaves the settings alone when another device is selected meanwhile', async ({ page }) => {
   // PR #558 review round 9: the refresh after the get_options await wrote this
   // device's saved options over the device selected in between.

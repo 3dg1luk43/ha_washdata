@@ -526,14 +526,21 @@ def member_tail_reference(
                 continue
             hr_end = _heater_relative_end_s(offsets, watts)
             end = hr_end
+            origin = 0.0
             if end is None and quiet_w is not None:
                 end = quiet_tail_end_s(offsets, watts, quiet_w)
-            # Both measured from the first reading (member offsets start at it).
+                if end is not None:
+                    # Found on the first reading's clock, ``dur`` is on the cycle's:
+                    # a trace that first reports 120 s in read a tail 120 s too long
+                    # (PR #558 review). The heater-relative figures stay as shipped.
+                    arr = np.asarray(offsets, dtype=float)
+                    fin = arr[np.isfinite(arr)]
+                    origin = float(fin.min()) if fin.size else 0.0
             hr_tails.append(0.0 if hr_end is None else max(0.0, dur - hr_end))
             if end is None:
                 tails.append(0.0)
                 continue
-            tails.append(max(0.0, dur - end))
+            tails.append(max(0.0, dur - (end + origin)))
             if quiet_w is None:
                 continue
             t = np.asarray(offsets, dtype=float)

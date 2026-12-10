@@ -500,11 +500,23 @@ class StoreBridge:
         bundle_items: list[dict[str, Any]] = []
         local_refs: list[tuple[str, str, str]] = []  # (local id, store program id, program) per item
         already_ids: list[str] = []  # store copies of cycles shared before under another name
+        # One local cycle is one store copy: named under two programs in one bundle it
+        # would upload twice, before any marker is written (PR #558 review).
+        programs_of: dict[str, set[str]] = {}
         for it in items or []:
             cid = it.get("local_cycle_id")
             program = str(it.get("program") or "").strip()
-            if not cid or not program:
+            if cid and program:
+                programs_of.setdefault(str(cid), set()).add(program)
+        if any(len(p) > 1 for p in programs_of.values()):
+            return {"error": "invalid_selection"}
+        seen: set[str] = set()
+        for it in items or []:
+            cid = it.get("local_cycle_id")
+            program = str(it.get("program") or "").strip()
+            if not cid or not program or str(cid) in seen:
                 continue
+            seen.add(str(cid))
             pts = self._ps.get_cycle_power_data(cid)
             if not pts:
                 continue

@@ -124,6 +124,18 @@ test('a rejected Mark done says why and can be retried', async ({ page }) => {
   await expect(card(page).locator('.mrow .merror')).toHaveCount(0);
 });
 
+test('a config change clears a failed Mark done', async ({ page }) => {
+  // PR #558 review round 11: the message stayed and showed under the next
+  // appliance's task of the same id.
+  await mount(page, { ...DETAIL, maintenance: 'due' }, { ...device('off', [SALT], ALL), svcError: 'Unauthorized' });
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.click();
+  await btn.click();
+  await expect(card(page).locator('.mrow .merror')).toHaveText('Failed: Unauthorized');
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.dw_state', layout: 'detail', maintenance: 'due', show_power: false }));
+  await expect(card(page).locator('.mrow .merror')).toHaveCount(0);
+});
+
 test('a config change drops an armed Mark done', async ({ page }) => {
   // PR #558 review: the armed tap carried over to the next appliance on the same card.
   await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', [SALT], ALL));

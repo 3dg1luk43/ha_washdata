@@ -935,7 +935,8 @@ def _note_stop_in_force(
 #: The writer names ``_record_option_changes`` receives, as a changelog row records
 #: them: a Settings save is the user's own; Apply all, the Community Store paths
 #: and Undo Import keep their names.
-_CHANGELOG_SOURCES: dict[str, str] = {"set_options": "user"}
+# The reconfigure and options flows are hand edits too (PR #558 review).
+_CHANGELOG_SOURCES: dict[str, str] = {"set_options": "user", "reconfigure": "user"}
 
 
 def _options_before(entry: Any) -> dict[str, Any] | None:

@@ -1864,10 +1864,14 @@ class _DetailSim:
             ):
                 return profiles
             others = [
-                float(c["duration"]) for c in evidence
-                if c.get("id") != cid and shapes_profile(c, label)
+                c for c in evidence if c.get("id") != cid and shapes_profile(c, label)
             ]
-            avg = float(np.mean(filter_duration_outliers(others))) if others else None
+            # The live rebuild's own durations (a duration correction, the trace
+            # span, degenerate runs left out), without saving an envelope (PR #558
+            # review: the raw durations promoted a run live kept interrupted).
+            built = self.store._rebuild_envelope_sync(others) if others else None  # noqa: SLF001
+            durations = list(built[1]) if built else []
+            avg = float(np.mean(filter_duration_outliers(durations))) if durations else None
             return {**profiles, label: {**(profiles.get(label) or {}), "avg_duration": avg}}
         except Exception:  # pylint: disable=broad-exception-caught
             return profiles
