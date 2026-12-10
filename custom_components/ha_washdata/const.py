@@ -109,10 +109,13 @@ COMPLETION_BY_PROGRAMME_REASONS = frozenset({
 # Completed cycles stay eligible for anti-wrinkle handling only for these
 # reasons. A hand end used to be excluded because it could be a cancel; Cancel is
 # its own button now (item 753), so a Finish is eligible (the detector also takes
-# an untrusted Finish, stored ``user``, by its gate).
-ANTI_WRINKLE_ELIGIBLE_REASONS = frozenset(
-    {TerminationReason.TIMEOUT, TerminationReason.SMART, TerminationReason.USER_FINISH}
-)
+# an untrusted Finish, stored ``user``, by its gate). An External End Trigger end
+# is one too (#561): it fires at the programme end, before the anti-crease
+# tumbling, which otherwise opened a cycle that merged with the next load.
+ANTI_WRINKLE_ELIGIBLE_REASONS = frozenset({
+    TerminationReason.TIMEOUT, TerminationReason.SMART,
+    TerminationReason.USER_FINISH, TerminationReason.EXTERNAL,
+})
 
 # Configuration keys
 CONF_POWER_SENSOR = "power_sensor"
