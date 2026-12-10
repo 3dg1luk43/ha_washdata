@@ -269,9 +269,9 @@ async def test_a_successful_pause_still_cancels_the_dwell(
 # ── The startup refresh: a failed pass does not end it ───────────────────────
 
 PASSES = [
-    "generate_operational_suggestions",
     "generate_standby_floor_suggestions",
     "generate_start_threshold_suggestions",
+    "generate_operational_suggestions",
     "generate_model_suggestions",
     "generate_detection_suggestions",
 ]
@@ -320,7 +320,7 @@ async def test_the_manual_analysis_still_stops_at_a_failed_pass(
             SuggestionEngine, "generate_operational_suggestions",
             side_effect=RuntimeError("scan broke"),
         ),
-        patch.object(SuggestionEngine, "generate_start_threshold_suggestions", new=start),
+        patch.object(SuggestionEngine, "generate_model_suggestions", new=start),
         pytest.raises(RuntimeError, match="scan broke"),
     ):
         await lm._async_run_all_passes(raise_errors=True)  # noqa: SLF001

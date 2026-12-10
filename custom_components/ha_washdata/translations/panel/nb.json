@@ -845,7 +845,7 @@
     "wipe_all_msg": "⚠️ Dette sletter permanent ALLE sykluser og profiler. Dette kan ikke angres.",
     "wipe_all_ok": "Slett alt",
     "force_stop_title": "Fullfør syklus",
-    "force_stop_msg": "Er apparatet ferdig? WashData lagrer syklusen som fullført og sender ferdigvarselet. Hvis du stoppet programmet før tiden, bruk Avbryt i stedet.",
+    "force_stop_msg": "Er apparatet ferdig? WashData lagrer syklusen som fullført og sender ferdigvarselet. En syklus som er kortere enn Min. syklusvarighet, lagres fortsatt som avbrutt, med mindre den har kjørt minst 55 % av et lært programs vanlige varighet. Hvis du stoppet programmet før tiden, bruk Avbryt i stedet.",
     "store_import": "Importer referansesyklus",
     "store_share": "Del i fellesskapsbutikken",
     "store_share_device": "Del dette apparatet",

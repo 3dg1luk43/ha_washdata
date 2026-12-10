@@ -318,3 +318,27 @@ async def test_a_typed_delay_of_0_saves_the_default(
     assert res["success"] is True, res
     assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is True
     assert CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in entry.options
+
+
+async def test_a_reverted_delay_of_0_turns_the_reminder_off(
+    hass: HomeAssistant, setup_washdata_entry, hass_ws_client
+) -> None:
+    """PR #558 review round 10: Revert in settings history sends the old 0 alone;
+    it dropped the delay and left the switch on, so the 60 min default reminded.
+    The retired "off" turns the switch off, and history records that too."""
+    entry = await setup_washdata_entry(
+        options={CONF_NOTIFY_UNLOAD_ENABLED: True, CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 30}
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({
+        "type": f"{DOMAIN}/set_options", "entry_id": entry.entry_id,
+        "options": {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 0},
+    })
+    res = await client.receive_json()
+    await hass.async_block_till_done()
+    assert res["success"] is True, res
+    assert entry.options[CONF_NOTIFY_UNLOAD_ENABLED] is False
+    assert CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in entry.options
+    store = hass.data[DOMAIN][entry.entry_id].profile_store
+    rows = {row.get("key"): row for row in store.get_settings_changelog()}
+    assert rows[CONF_NOTIFY_UNLOAD_ENABLED]["new"] is False

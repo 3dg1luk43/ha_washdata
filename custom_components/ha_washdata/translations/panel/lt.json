@@ -861,7 +861,7 @@
     "wipe_all_msg": "⚠️ Tai visam laikui ištrina VISUS ciklus ir profilius. To nebus galima atšaukti.",
     "wipe_all_ok": "Ištrinti viską",
     "force_stop_title": "Užbaigti ciklą",
-    "force_stop_msg": "Ar prietaisas baigė darbą? WashData išsaugo ciklą kaip užbaigtą ir išsiunčia pabaigos pranešimą. Jei programą sustabdėte anksčiau laiko, verčiau naudokite „Atšaukti“.",
+    "force_stop_msg": "Ar prietaisas baigė darbą? WashData išsaugo ciklą kaip užbaigtą ir išsiunčia pabaigos pranešimą. Ciklas, trumpesnis nei Min. ciklo trukmė, vis tiek išsaugomas kaip nutrauktas, nebent jis truko ne mažiau kaip 55 % išmoktos programos įprastos trukmės. Jei programą sustabdėte anksčiau laiko, verčiau naudokite „Atšaukti“.",
     "store_import": "Importuoti etaloninį ciklą",
     "store_share": "Bendrinti bendruomenės parduotuvėje",
     "store_share_device": "Bendrinti šį įrenginį",

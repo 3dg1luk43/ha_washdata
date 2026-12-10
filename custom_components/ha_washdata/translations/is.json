@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Óvænt villa",
       "timer_default_message": "{device}: {minutes} mín tímataki",
       "timer_pause_action_title": "Halda lotu áfram",
       "timer_pause_body_suffix": "Lotan er í bið. Opnaðu WashData-spjaldið til að halda henni áfram.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Þvingaðu lokahring“ heitir nú „Ljúka lotu“",
-      "description": "Frá og með WashData 0.6.3 þýðir hnappurinn {finish} „tækið er búið“: lotan er vistuð sem lokin, lokatilkynningin er send og WashData lærir af lotunni. Eftirfarandi ýta á hann: {users}.\n\nEf einhver þeirra ýtir á hann til að stöðva forrit fyrir tímann, láttu hana frekar ýta á hnappinn „Hætta við lotu“ á {device}. Hann vistar lotuna sem truflaða og sendir enga lokatilkynningu. Ef átt er við „Ljúka lotu“ skaltu hunsa þetta. Þetta hverfur við næstu ræsingu þegar ekkert ýtir lengur á hnappinn."
+      "description": "Frá og með WashData 0.6.3 þýðir hnappurinn {finish} „tækið er búið“: lotan er vistuð sem lokin, lokatilkynningin er send og WashData lærir af lotunni. Lota sem er styttri en Lágm. lotulengd er samt vistuð sem trufluð, nema hún hafi staðið yfir í að minnsta kosti 55% af venjulegri lengd lærðs forrits. Eftirfarandi ýta á hann: {users}.\n\nEf einhver þeirra ýtir á hann til að stöðva forrit fyrir tímann, láttu hana frekar ýta á hnappinn „Hætta við lotu“ á {device}. Hann vistar lotuna sem truflaða og sendir enga lokatilkynningu. Ef átt er við „Ljúka lotu“ skaltu hunsa þetta. Þetta hverfur við næstu ræsingu þegar ekkert ýtir lengur á hnappinn."
     }
   },
   "exceptions": {

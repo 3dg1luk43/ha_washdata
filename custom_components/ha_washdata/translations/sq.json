@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Gabim i papritur",
       "timer_default_message": "{device}: kohëmatës {minutes} min",
       "timer_pause_action_title": "Rifillo ciklin",
       "timer_pause_body_suffix": "Cikli është në pauzë. Hapni panelin WashData për të vazhduar.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Forco përfundimin e ciklit\" tani është \"Përfundo ciklin\"",
-      "description": "Që nga WashData 0.6.3, butoni {finish} do të thotë \"pajisja ka përfunduar\": cikli ruhet si i përfunduar, dërgohet njoftimi i përfundimit dhe WashData mëson prej tij. E shtypin: {users}.\n\nNëse ndonjëri prej tyre e shtyp për të ndaluar një program para kohe, ndryshojeni që të shtypë në vend të tij butonin \"Anulo ciklin\" të pajisjes {device}, i cili e ruan ciklin si të ndërprerë dhe nuk dërgon njoftimin e përfundimit. Nëse vërtet synohet \"Përfundo ciklin\", shpërfilleni këtë mesazh. Ky mesazh zhduket në nisjen e ardhshme, kur asgjë nuk e shtyp më butonin."
+      "description": "Që nga WashData 0.6.3, butoni {finish} do të thotë \"pajisja ka përfunduar\": cikli ruhet si i përfunduar, dërgohet njoftimi i përfundimit dhe WashData mëson prej tij. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar. E shtypin: {users}.\n\nNëse ndonjëri prej tyre e shtyp për të ndaluar një program para kohe, ndryshojeni që të shtypë në vend të tij butonin \"Anulo ciklin\" të pajisjes {device}, i cili e ruan ciklin si të ndërprerë dhe nuk dërgon njoftimin e përfundimit. Nëse vërtet synohet \"Përfundo ciklin\", shpërfilleni këtë mesazh. Ky mesazh zhduket në nisjen e ardhshme, kur asgjë nuk e shtyp më butonin."
     }
   },
   "exceptions": {

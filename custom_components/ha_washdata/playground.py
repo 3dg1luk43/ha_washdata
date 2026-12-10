@@ -120,6 +120,8 @@ from .profile_store import (
     MatchResult,
     ProfileStore,
     decompress_power_data,
+    filter_duration_outliers,
+    shapes_profile,
 )
 from .detector_config import (
     terminal_drop_baseline_for,
@@ -1109,6 +1111,20 @@ class _DetailSim:
             # Its "finished" event, which the cycle-end label may restate (item 727).
             "event": finished_event,
         })
+        # Register item 725 on every stored end, decided here as live decides it
+        # before the terminal state: a promoted run enters Finished, so its state
+        # events and samples agree with its outcome (PR #558 review).
+        if discard is None and match_rules.interrupted_by_minimum_only(
+            cycle_data,
+            interrupted_min_s=self.config.interrupted_min_seconds,
+            completion_min_s=self.config.completion_min_seconds,
+        ):
+            i = len(self.cycle_ends) - 1
+            label, reason = self._label_decision(cycle_data, self._last_result)
+            self.cycle_ends[i]["label"] = (label, reason)
+            if self._promote_end(i, label):
+                self.cycle_ends[i]["promoted"] = True
+                self.detector.count_end_as_finished(self._now())
         # ...and the terminal reset at its tail: the next cycle starts from "off"
         # with no live result, as live does once the cycle has been processed.
         st.current_program = "off"
@@ -1282,8 +1298,15 @@ class _DetailSim:
                     event["expected_s"] = (
                         float(st.matched_duration) if st.matched_duration else None
                     )
+                    # From the detector's cycle start, as live counts it: a quiet
+                    # prelude in the trace is not programme time (PR #558 review).
+                    started = getattr(self.detector, "current_cycle_start", None)
+                    cycle_t = (
+                        (self._now() - started).total_seconds()
+                        if isinstance(started, datetime) else self.cursor["t"]
+                    )
                     event["programme_s"] = round(
-                        self.detector.progress_elapsed_s(self.cursor["t"], self._now()), 1
+                        self.detector.progress_elapsed_s(max(0.0, cycle_t), self._now()), 1
                     )
             else:
                 self._emit("match_reverted", f"{before} -> detecting")
@@ -1826,6 +1849,29 @@ class _DetailSim:
                 "Playground detail replay failed for %s: %s", self.cycle.get("id"), exc
             )
 
+    def _profiles_without_replayed(self, label: str) -> Any:
+        """The profiles as the manager read them at this end, before the run was
+        stored: when the replayed run is one the rebuild learned ``label``'s length
+        from, that length is taken again from the other runs it learned from (None
+        with none), so the run is not compared with itself (PR #558 review). Else
+        the stored profiles."""
+        profiles = self.store.get_profiles()
+        cid = self.cycle.get("id")
+        try:
+            evidence = self.store.iter_evidence_cycles()
+            if cid is None or not any(
+                c.get("id") == cid and shapes_profile(c, label) for c in evidence
+            ):
+                return profiles
+            others = [
+                float(c["duration"]) for c in evidence
+                if c.get("id") != cid and shapes_profile(c, label)
+            ]
+            avg = float(np.mean(filter_duration_outliers(others))) if others else None
+            return {**profiles, label: {**(profiles.get(label) or {}), "avg_duration": avg}}
+        except Exception:  # pylint: disable=broad-exception-caught
+            return profiles
+
     def _promote_end(self, i: int, label: str | None) -> bool:
         """Register item 725 on stored end ``i`` labelled ``label``, as the manager
         at the cycle end, where the cycle is not stored yet: its own length stays
@@ -1835,7 +1881,7 @@ class _DetailSim:
         if label is None or not match_rules.completed_by_programme(
             {**piece, "profile_name": label},
             match_rules.programme_length_s(
-                self.store, label, self.store.get_profiles(),
+                self.store, label, self._profiles_without_replayed(label),
                 exclude_id=self.cycle.get("id"),
             ),
             interrupted_min_s=self.config.interrupted_min_seconds,
@@ -1878,28 +1924,16 @@ class _DetailSim:
                     expected=float(end["expected"] or 0.0),
                     ambiguous=end["ambiguous"],
                 )
-                label, reason = self._label_decision(primary, end["live_result"])
+                decided = end.get("label")
+                label, reason = (
+                    decided if decided is not None
+                    else self._label_decision(primary, end["live_result"])
+                )
                 outcome["would_label"] = label is not None
                 outcome["label_profile"] = label
                 outcome["label_reason"] = reason
-                if self._promote_end(idx, label):
+                if end.get("promoted"):  # item 725, decided at its end
                     outcome["status"] = "completed"
-            # Register item 725 on every other stored end too, as live judges each
-            # one (PR #558 review); the outcome follows the primary only.
-            for i in kept:
-                if i == idx or i >= len(self.cycle_ends):
-                    continue
-                piece = self.captured[i]
-                if not match_rules.interrupted_by_minimum_only(
-                    piece,
-                    interrupted_min_s=self.config.interrupted_min_seconds,
-                    completion_min_s=self.config.completion_min_seconds,
-                ):
-                    continue  # the cheap check first: no label pass for most ends
-                piece_label, _reason = self._label_decision(
-                    piece, self.cycle_ends[i]["live_result"]
-                )
-                self._promote_end(i, piece_label)
         outcome["matched_profile"] = last_match["name"]
         outcome["confidence"] = (
             round(float(last_match["conf"]), 3) if last_match["name"] else None

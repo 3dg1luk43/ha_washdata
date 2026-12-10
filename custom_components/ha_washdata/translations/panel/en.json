@@ -844,7 +844,7 @@
     "edit_group": "Edit profile group",
     "edit_phase": "Edit Phase",
     "export_select": "Export - choose data",
-    "force_stop_msg": "Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. If you stopped the program early, use Cancel instead.",
+    "force_stop_msg": "Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. A run shorter than Min Cycle Duration is still saved as interrupted, unless it ran at least 55% of a learned program's usual length. If you stopped the program early, use Cancel instead.",
     "force_stop_title": "Finish Cycle",
     "history_import": "Import power history",
     "import_wizard": "Import - choose data",

@@ -843,7 +843,7 @@
         "wipe_all_msg": "⚠️ Ez véglegesen törli az ÖSSZES ciklust és profilt. Ez nem vonható vissza.",
         "wipe_all_ok": "Minden törlése",
         "force_stop_title": "Ciklus befejezése",
-        "force_stop_msg": "Végzett a készülék? A WashData befejezettként menti a ciklust, és elküldi a befejezési értesítést. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
+        "force_stop_msg": "Végzett a készülék? A WashData befejezettként menti a ciklust, és elküldi a befejezési értesítést. A Min. ciklusidőtartam beállításnál rövidebb futást a WashData továbbra is megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának legalább 55%-át. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
         "store_import": "Referenciaciklus importálása",
         "store_share": "Megosztás a közösségi boltban",
         "store_share_device": "Eszköz megosztása",

@@ -309,3 +309,22 @@ async def test_the_promotion_uses_the_minima_of_the_end(
     await manager._async_process_cycle_end(cycle, end_minima=(150, 900))
     await hass.async_block_till_done()
     assert cycle["status"] == "completed" and cycle["status_promoted"] == "cycle_end"
+
+
+@pytest.mark.parametrize(("label", "duration", "kept"), [("Rinse", 400.0, True), ("Quick wash", 648.0, False)])
+async def test_a_promoted_end_commits_its_held_cadence(
+    hass: Any, manager: WashDataManager, label: str, duration: float, kept: bool
+) -> None:
+    """PR #558 review round 9: the cadence of an end the label promotes is kept
+    until the label decides; one that stays interrupted teaches nothing."""
+    from collections import deque
+    from datetime import datetime, timezone
+
+    lm = manager.learning_manager
+    at = datetime(2026, 5, 1, 8, 7, tzinfo=timezone.utc)
+    lm._label_held_cadence = ("tok", deque([(5.0, at)] * 40), "sensor.p")  # noqa: SLF001
+    manager.profile_store.async_match_profile = AsyncMock(return_value=_result(label))
+    await manager._async_process_cycle_end(_cycle(duration), cycle_token="tok")
+    await hass.async_block_till_done()
+    assert (lm._sample_interval_model.count == 40) is kept  # noqa: SLF001
+    assert lm._label_held_cadence is None  # noqa: SLF001

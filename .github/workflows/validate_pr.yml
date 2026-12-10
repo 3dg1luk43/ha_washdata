@@ -24,9 +24,10 @@ on:
 permissions:
   contents: read
 
-# One sweep at a time; a newer one supersedes a slow one.
+# One sweep at a time; a newer one supersedes a slow one. The daily close has its own
+# group: a sweep that superseded it could not close (PR #558 review).
 concurrency:
-  group: validate-pr-sweep
+  group: validate-pr-${{ github.event.schedule == '0 11 * * *' && 'daily' || 'sweep' }}
   cancel-in-progress: true
 
 jobs:
@@ -309,6 +310,15 @@ jobs:
               while ((m = pat.exec(bodyForExtraction)) !== null) {
                 issueNums.add(Number(m[1]));
               }
+            }
+
+            // One API call per reference on every sweep: past a budget the check is
+            // left undecided rather than spend the repository's hourly API budget
+            // (PR #558 review).
+            const MAX_REFERENCE_LOOKUPS = 20;
+            if (issueNums.size > MAX_REFERENCE_LOOKUPS) {
+              console.log(`#${prNumber}: ${issueNums.size} references, over ${MAX_REFERENCE_LOOKUPS} - not checked.`);
+              return;
             }
 
             // Resolve referenced issues: keep those that exist and are real issues

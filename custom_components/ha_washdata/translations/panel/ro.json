@@ -769,7 +769,7 @@
     "wipe_all_msg": "⚠️ Aceasta șterge definitiv TOATE ciclurile și profilurile. Această acțiune nu poate fi anulată.",
     "wipe_all_ok": "Ștergeți tot",
     "force_stop_title": "Finalizați ciclul",
-    "force_stop_msg": "A terminat aparatul? WashData salvează ciclul ca finalizat și trimite notificarea de finalizare. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
+    "force_stop_msg": "A terminat aparatul? WashData salvează ciclul ca finalizat și trimite notificarea de finalizare. Un ciclu mai scurt decât Durata Minimă a Ciclului este salvat în continuare ca întrerupt, cu excepția cazului în care a atins cel puțin 55% din durata obișnuită a unui program învățat. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
     "store_import": "Importați ciclu de referință",
     "store_share": "Partajați în magazinul comunității",
     "store_share_device": "Partajați acest dispozitiv",

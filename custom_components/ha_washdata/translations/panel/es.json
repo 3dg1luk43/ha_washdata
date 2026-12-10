@@ -769,7 +769,7 @@
     "wipe_all_msg": "⚠️ Esto elimina permanentemente TODOS los ciclos y perfiles. Esto no se puede deshacer.",
     "wipe_all_ok": "Borrar todo",
     "force_stop_title": "Finalizar ciclo",
-    "force_stop_msg": "¿Ha terminado el electrodoméstico? WashData guarda el ciclo como terminado y envía la notificación de fin. Si detuvo el programa antes de tiempo, use Cancelar en su lugar.",
+    "force_stop_msg": "¿Ha terminado el electrodoméstico? WashData guarda el ciclo como terminado y envía la notificación de fin. Un ciclo más corto que la Duración mínima del ciclo se sigue guardando como interrumpido, salvo que haya alcanzado al menos el 55 % de la duración habitual de un programa aprendido. Si detuvo el programa antes de tiempo, use Cancelar en su lugar.",
     "store_import": "Importar ciclo de referencia",
     "store_share": "Compartir en la tienda de la comunidad",
     "store_share_device": "Compartir este dispositivo",

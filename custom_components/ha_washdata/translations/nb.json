@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Uventet feil",
       "timer_default_message": "{device}: {minutes} min. timer",
       "timer_pause_action_title": "Fortsett syklus",
       "timer_pause_body_suffix": "Syklusen er satt på pause. Åpne WashData-panelet for å fortsette.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Tving sluttsyklus\" heter nå \"Fullfør syklus\"",
-      "description": "Fra WashData 0.6.3 betyr knappen {finish} \"apparatet er ferdig\": syklusen lagres som ferdig, varselet om at den er ferdig sendes, og WashData lærer av syklusen. Disse trykker på den: {users}.\n\nHvis en av dem trykker på den for å stoppe et program før tiden, så la den heller trykke på knappen \"Avbryt syklus\" for {device}. Den lagrer syklusen som avbrutt og sender ikke noe varsel om at syklusen er ferdig. Hvis det er \"Fullfør syklus\" som menes, kan du se bort fra dette. Dette forsvinner ved neste oppstart når ingenting lenger trykker på knappen."
+      "description": "Fra WashData 0.6.3 betyr knappen {finish} \"apparatet er ferdig\": syklusen lagres som ferdig, varselet om at den er ferdig sendes, og WashData lærer av syklusen. En syklus som er kortere enn Min. syklusvarighet, lagres fortsatt som avbrutt, med mindre den har kjørt minst 55 % av et lært programs vanlige varighet. Disse trykker på den: {users}.\n\nHvis en av dem trykker på den for å stoppe et program før tiden, så la den heller trykke på knappen \"Avbryt syklus\" for {device}. Den lagrer syklusen som avbrutt og sender ikke noe varsel om at syklusen er ferdig. Hvis det er \"Fullfør syklus\" som menes, kan du se bort fra dette. Dette forsvinner ved neste oppstart når ingenting lenger trykker på knappen."
     }
   },
   "exceptions": {

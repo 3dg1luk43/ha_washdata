@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Váratlan hiba",
       "timer_default_message": "{device}: {minutes} perces időzítő",
       "timer_pause_action_title": "Ciklus folytatása",
       "timer_pause_body_suffix": "A ciklus szünetel. A folytatáshoz nyissa meg a WashData-panelt.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: a „Ciklus kényszeres befejezése” mostantól „Ciklus befejezése”",
-      "description": "A WashData 0.6.3-as verziója óta a {finish} gomb azt jelenti, hogy „a készülék végzett”: a WashData befejezettként menti a ciklust, elküldi a befejezési értesítést, és tanul belőle. A gombot ezek nyomják meg: {users}.\n\nHa valamelyik közülük egy program idő előtti leállítására nyomja meg, állítsa át úgy, hogy helyette a(z) {device} „Ciklus megszakítása” gombját nyomja meg, amely megszakítottként menti a ciklust, és nem küld befejezési értesítést. Ha valóban a „Ciklus befejezése” a cél, hagyja figyelmen kívül ezt az üzenetet. Az üzenet a következő indításkor eltűnik, ha már semmi sem nyomja meg a gombot."
+      "description": "A WashData 0.6.3-as verziója óta a {finish} gomb azt jelenti, hogy „a készülék végzett”: a WashData befejezettként menti a ciklust, elküldi a befejezési értesítést, és tanul belőle. A Min. ciklusidőtartam beállításnál rövidebb futást a WashData továbbra is megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának legalább 55%-át. A gombot ezek nyomják meg: {users}.\n\nHa valamelyik közülük egy program idő előtti leállítására nyomja meg, állítsa át úgy, hogy helyette a(z) {device} „Ciklus megszakítása” gombját nyomja meg, amely megszakítottként menti a ciklust, és nem küld befejezési értesítést. Ha valóban a „Ciklus befejezése” a cél, hagyja figyelmen kívül ezt az üzenetet. Az üzenet a következő indításkor eltűnik, ha már semmi sem nyomja meg a gombot."
     }
   },
   "exceptions": {

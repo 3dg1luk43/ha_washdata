@@ -284,3 +284,50 @@ def test_the_closer_acts_on_labels_this_run_refreshed() -> None:
     assert "github.event.schedule == '0 11 * * *'" in close["if"]
     assert {"cron": "0 11 * * *"} in data["on"]["schedule"]
     assert not (WF / "close_incomplete_prs.yml").exists()
+
+
+def test_a_maintainer_reopen_without_a_notice_is_kept() -> None:
+    """PR #558 review round 10: a recent template-less issue reopened by a maintainer
+    with no bot notice on it (closed by hand, or before the bot ran) was closed by
+    the next sweep; the event path leaves such a reopen open."""
+    out = _run(*GATE, [_issue(713, FREE_FORM_521, events=[
+        {"event": "closed", "actor": {"login": "o"}},
+        {"event": "reopened", "actor": {"login": "o"}},
+    ])])
+    assert out["writes"] == []
+
+
+def test_the_author_reopening_without_a_notice_is_still_closed() -> None:
+    out = _run(*GATE, [_issue(714, FREE_FORM_521, events=[
+        {"event": "reopened", "actor": {"login": "contributor"}},
+    ], user={"login": "contributor", "type": "User"})])
+    assert out["items"]["714"]["state"] == "closed"
+
+
+@pytest.mark.parametrize("field, version", [
+    ("0.6.2", "0.6.2"), ("0.6.2.", "0.6.2"), ("ha_washdata 0.6.2.", "0.6.2"),
+    ("v0.6.3-beta.1", "0.6.3-beta.1"), ("0.6.x", None), ("0.6.2.1", "0.6.2.1"),
+])
+def test_the_version_field_accepts_a_full_stop(field: str, version: str | None) -> None:
+    """PR #558 review round 10: "0.6.2." read as no version number."""
+    import re
+
+    src = _script("issue_validator.yml", "validate-bug-report")
+    pattern = re.search(r"const VERSION_RE = /(.+)/i;", src).group(1)
+    m = re.search(pattern, field, re.I)
+    assert (m.group(1) if m else None) == version
+
+
+def test_the_daily_close_is_not_superseded_by_a_sweep() -> None:
+    """PR #558 review round 10: one concurrency group let a :07/:37 sweep cancel
+    the 11:00 run, the only one that may close."""
+    group = _wf("validate_pr.yml")["concurrency"]["group"]
+    assert "0 11 * * *" in group
+
+
+def test_a_pr_with_too_many_references_is_left_alone() -> None:
+    """PR #558 review round 10: every reference is one API call on every sweep; a
+    body full of them could spend the repository's hourly budget."""
+    body = _filled().replace("Closes #7", " ".join(f"#{n}" for n in range(100, 130)))
+    out = _run("validate_pr.yml", "check-issue-link", [_pr(720, body, user={"login": "c", "type": "User"})])
+    assert out["writes"] == []

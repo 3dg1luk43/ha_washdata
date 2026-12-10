@@ -843,7 +843,7 @@
     "wipe_all_msg": "⚠️ See kustutab jäädavalt KÕIK tsüklid ja profiilid. Seda ei saa tagasi võtta.",
     "wipe_all_ok": "Pühi kõik",
     "force_stop_title": "Märgi tsükkel lõpetatuks",
-    "force_stop_msg": "Kas seade on lõpetanud? WashData salvestab tsükli lõpetatuna ja saadab lõpetamise teavituse. Kui peatasite programmi enne lõppu, kasutage selle asemel nuppu Tühista.",
+    "force_stop_msg": "Kas seade on lõpetanud? WashData salvestab tsükli lõpetatuna ja saadab lõpetamise teavituse. Tsükkel, mis on lühem kui Min Tsükli Kestus, salvestatakse ikkagi katkestatuna, välja arvatud juhul, kui see kestis vähemalt 55% mõne õpitud programmi tavapärasest kestusest. Kui peatasite programmi enne lõppu, kasutage selle asemel nuppu Tühista.",
     "store_import": "Impordi võrdlustsükkel",
     "store_share": "Jaga kogukonna poodi",
     "store_share_device": "Jaga seda seadet",

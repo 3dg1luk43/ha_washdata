@@ -347,3 +347,27 @@ async def test_a_phone_with_no_single_owner_keeps_stop_reminding(
     manager = hass.data[DOMAIN][entry.entry_id]
     actions = _nags(calls)[0].data["data"]["actions"]
     assert actions[-1]["action"] == manager._unload_dismiss_action_id
+
+
+async def test_a_door_opened_while_ha_was_down_wins_over_the_arrival(
+    hass: HomeAssistant, setup_washdata_entry, freezer, hass_storage
+) -> None:
+    """PR #558 review round 10: Anna got home and the door opened while HA was
+    down. The startup arrival check ran before the door check and reminded her
+    about a load already taken out."""
+    from custom_components.ha_washdata.const import CONF_DOOR_SENSOR_ENTITY
+
+    door = "binary_sensor.washer_door"
+    hass.states.async_set(door, "off")
+    entry, manager, calls = await _reminded(
+        hass, setup_washdata_entry, freezer, **{CONF_DOOR_SENSOR_ENTITY: door}
+    )
+    await _tap(hass, _home_id(manager, ANNA))
+
+    async def _home_and_open() -> None:
+        await _move(hass, ANNA, "home")
+        hass.states.async_set(door, "on")
+
+    manager = await _restart(hass, entry, hass_storage, between=_home_and_open)
+    assert len(_nags(calls[ANNA])) == 1
+    assert manager.check_state() != STATE_CLEAN

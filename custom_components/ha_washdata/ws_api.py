@@ -57,6 +57,7 @@ from .const import (
     ANTI_CREASE_FINALIZE_RATIO_MAX,
     CONF_CURVE_PREROLL_SECONDS,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     CONF_DOOR_SENSOR_ENTITY,
     CONF_UNLOAD_CONFIRM_ENTITY,
     CONF_ANTI_WRINKLE_MAX_POWER,
@@ -1234,14 +1235,19 @@ def panel_in_sidebar(hass: HomeAssistant) -> bool:
     return _panel_data(hass).get("panel", {}).get("show_in_sidebar", True) is not False
 
 
-async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> None:
-    """#547: store the sidebar choice and apply it to the registered panel now."""
+async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
+    """#547: store the sidebar choice and apply it to the registered panel now.
+
+    False when the panel is registered and re-registering it failed (the choice
+    stays stored, so submitting it again retries); True otherwise, including no
+    panel yet, which applies it at its registration (PR #558 review).
+    """
     await async_load_panel_config(hass)
     _panel_data(hass).setdefault("panel", {})["show_in_sidebar"] = bool(shown)
     await _save_panel_data(hass)
     from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel
 
-    async_update_panel_sidebar(hass, bool(shown))
+    return async_update_panel_sidebar(hass, bool(shown)) is not False
 
 
 async def _save_panel_data(hass: HomeAssistant) -> None:
@@ -2557,6 +2563,7 @@ async def ws_set_options(
         # drops above: a 0.75 ratio cleared to "" saved without a row and could
         # not be reverted (PR #529 review). Nothing is collected without an override.
         dropped_reset_keys: set[str] = set()
+        implied_keys: set[str] = set()  # written by a rule, not sent (recorded too)
 
         # Smart-Termination duration ratio (#393): fraction of expected duration, so it
         # is meaningless outside [0.50, 1.00] - clamp valid submissions to the range.
@@ -2635,6 +2642,12 @@ async def ws_set_options(
                 if float(new_options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES]) <= 0:
                     new_options.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
                     dropped_reset_keys.add(CONF_NOTIFY_UNLOAD_DELAY_MINUTES)
+                    # Sent without the switch (a settings-history Revert of the old
+                    # 0), it was "off": the switch goes off, recorded with it (PR
+                    # #558 review). Beside an explicit switch the switch decides.
+                    if CONF_NOTIFY_UNLOAD_ENABLED not in msg["options"]:
+                        new_options[CONF_NOTIFY_UNLOAD_ENABLED] = False
+                        implied_keys.add(CONF_NOTIFY_UNLOAD_ENABLED)
             except (TypeError, ValueError, OverflowError):
                 pass  # the numeric check below drops it
 
@@ -2719,7 +2732,7 @@ async def ws_set_options(
         written_merged = {**entry.data, **new_options}
         submitted_post = {
             k: written_merged.get(k)
-            for k in msg["options"]
+            for k in [*msg["options"], *sorted(implied_keys)]
             if k in new_options or k in dropped_null_keys or k in dropped_invalid_keys
             or k in dropped_reset_keys
         }

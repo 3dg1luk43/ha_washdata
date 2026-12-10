@@ -769,7 +769,7 @@
     "wipe_all_msg": "⚠️ Questo elimina definitivamente TUTTI i cicli e i profili. L'operazione non può essere annullata.",
     "wipe_all_ok": "Cancella tutto",
     "force_stop_title": "Termina ciclo",
-    "force_stop_msg": "L'elettrodomestico ha finito? WashData salva il ciclo come completato e invia la notifica di fine. Se hai fermato il programma in anticipo, usa invece Annulla.",
+    "force_stop_msg": "L'elettrodomestico ha finito? WashData salva il ciclo come completato e invia la notifica di fine. Un ciclo più breve di Durata minima ciclo viene comunque salvato come interrotto, a meno che non abbia raggiunto almeno il 55% della durata abituale di un programma appreso. Se hai fermato il programma in anticipo, usa invece Annulla.",
     "store_import": "Importa ciclo di riferimento",
     "store_share": "Condividi nello store della community",
     "store_share_device": "Condividi questo dispositivo",

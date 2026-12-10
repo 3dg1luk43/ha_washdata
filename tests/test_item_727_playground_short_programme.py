@@ -122,3 +122,42 @@ def test_a_replay_never_writes_the_profile_groups() -> None:
     assert "error" not in d
     assert store._data["profile_groups"]["G"]["members"] is members
     assert members == ["Rinse", "Gone"]
+
+
+def test_a_learned_length_taken_from_the_replayed_run_is_not_its_yardstick() -> None:
+    """PR #558 review (round 9): the replayed 420 s run is the programme's only
+    counted example (stored completed), so the median is empty and the learned
+    length the rebuild took from it is 420 s. Live asked before the run was stored
+    and had no length to compare: the replay must not certify it with its own."""
+    replayed = {**_cycle("replayed", 420.0), "status": "completed"}
+    store = ProfileStore(MagicMock(), "sim")
+    store._data["profiles"] = {"Rinse": {"avg_duration": 420.0}}
+    store._data["past_cycles"] = [replayed]
+    d = _replay(replayed, store)
+    assert "error" not in d
+    assert d["outcome"]["status"] == "interrupted"
+
+
+def test_a_learned_length_from_other_runs_still_promotes() -> None:
+    replayed = {**_cycle("replayed", 420.0), "status": "completed"}
+    store = ProfileStore(MagicMock(), "sim")
+    store._data["profiles"] = {"Rinse": {"avg_duration": 450.0}}
+    store._data["past_cycles"] = [replayed, {**_cycle("other", 480.0), "status": "completed"}]
+    d = _replay(replayed, store)
+    assert d["outcome"]["status"] == "completed"  # 420 s of the other run's 480 s
+
+
+@pytest.mark.parametrize("seconds, state", [(400.0, "finished"), (200.0, "interrupted")])
+def test_the_replay_timeline_agrees_with_the_promotion(seconds: float, state: str) -> None:
+    """PR #558 review (round 9): a promoted end entered Interrupted in the replay's
+    state events and samples while its outcome read completed; live shows Finished."""
+    replayed = _cycle("replayed", seconds)
+    d = _replay(replayed, _store(replayed, [480.0, 560.0]))
+    terminal = [
+        e["detail"].split("->")[1] for e in d["events"]
+        if e["type"] == "state" and e["detail"].split("->")[1] in ("finished", "interrupted")
+    ]
+    assert terminal and terminal[0] == state
+    after = [p["state"] for p in d.get("series") or [] if p["t"] >= seconds]
+    assert after and after[-1] in (state, "off")
+    assert ({"finished", "interrupted"} - {state}).isdisjoint(after)

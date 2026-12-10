@@ -77,3 +77,22 @@ def test_a_quiet_tail_still_opens_the_clock() -> None:
     det._match_prefix_ambiguous_full_shape = False
     det._shape_clock_memo = None
     assert det._anticrease_shape_clock(rows[-1][0], 3390.0) is True
+
+
+def test_a_lowered_stop_threshold_is_read_at_once() -> None:
+    """PR #558 review round 10: the verdict was held for EVAL_S whatever the Stop
+    Threshold it was read at; an options reload lowering Stop kept a quiet verdict
+    the new threshold refuses."""
+    det = _detector()
+    rows = [(T0 + timedelta(seconds=s), 2000.0 if s < 1500 else 100.0) for s in range(0, 3000, 10)]
+    rows += [(T0 + timedelta(seconds=s), 1.0) for s in range(3000, 3400, 10)]
+    det._power_readings = rows
+    det._current_cycle_start = T0
+    det._matched_tail_evidence = (False, False)
+    det._expected_duration = 3000.0
+    det._match_ambiguous = False
+    det._match_prefix_ambiguous_full_shape = False
+    det._shape_clock_memo = None
+    assert det._anticrease_shape_clock(rows[-1][0], 3390.0) is True
+    det._config.stop_threshold_w = 0.3
+    assert det._anticrease_shape_clock(rows[-1][0] + timedelta(seconds=1), 3391.0) is False

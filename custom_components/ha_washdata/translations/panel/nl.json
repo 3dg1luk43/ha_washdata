@@ -845,7 +845,7 @@
     "wipe_all_msg": "⚠️ Hiermee worden ALLE cycli en profielen permanent verwijderd. Dit kan niet ongedaan worden gemaakt.",
     "wipe_all_ok": "Alles wissen",
     "force_stop_title": "Cyclus voltooien",
-    "force_stop_msg": "Is het apparaat klaar? WashData slaat de cyclus op als voltooid en verstuurt de eindmelding. Hebt u het programma voortijdig gestopt, gebruik dan Annuleren.",
+    "force_stop_msg": "Is het apparaat klaar? WashData slaat de cyclus op als voltooid en verstuurt de eindmelding. Een cyclus korter dan de Min. cyclusduur wordt nog steeds opgeslagen als onderbroken, tenzij hij minstens 55% van de gebruikelijke duur van een geleerd programma heeft gedraaid. Hebt u het programma voortijdig gestopt, gebruik dan Annuleren.",
     "store_import": "Referentiecyclus importeren",
     "store_share": "Delen in communitystore",
     "store_share_device": "Dit apparaat delen",

@@ -879,6 +879,19 @@ def _cut_short_sources(runs: list[tuple[Any, Any]]) -> list[Any]:
         return [("run", k) for k in range(len(runs))]
 
 
+def shapes_profile(cycle: Any, profile_name: str) -> bool:
+    """Whether an evidence cycle is one ``profile_name``'s envelope rebuild learns
+    from, its length and learned ``avg_duration`` included. Never raises."""
+    try:
+        return (
+            cycle.get("profile_name") == profile_name
+            and cycle.get("status") in ("completed", "force_stopped")
+            and cycle.get("duration", 0) > 60
+        )
+    except (AttributeError, TypeError):
+        return False
+
+
 def filter_duration_outliers(durations: list[float]) -> list[float]:
     """Return a robust duration set with extreme outliers removed.
 
@@ -3729,7 +3742,8 @@ class ProfileStore:
         """Clear pending suggestions and persist: all of them, only ``keys`` (what
         an Apply wrote), or all but the entries ``keep`` accepts (Dismiss keeps the
         corrections, register item 720)."""
-        current = self._data.get("suggestions") or {}
+        # A non-map (an import stored a list) reads as empty and is replaced (PR #558 review).
+        current = self.get_suggestions()
         if keys is not None:
             drop = set(keys)
             self._data["suggestions"] = {k: v for k, v in current.items() if k not in drop}
@@ -5023,16 +5037,20 @@ class ProfileStore:
     # ------------------------------------------------------------------
 
     def get_profile_median_duration(
-        self, profile_name: str, exclude_id: str | None = None
+        self, profile_name: str, exclude_id: str | None = None, *, completed_only: bool = False
     ) -> float | None:
         """Median cycle duration (s) for this profile across all labeled cycles,
-        without the cycle ``exclude_id`` (the Playground's replayed one). Never raises."""
+        without the cycle ``exclude_id`` (the Playground's replayed one).
+        ``completed_only``: finished runs only, the programme length item 725
+        compares to (an underrun must not qualify another, PR #558 review). Never
+        raises."""
         try:
             durations = [
                 float(c["duration"])
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
                 and (exclude_id is None or c.get("id") != exclude_id)
+                and (not completed_only or c.get("status") == "completed")
             ]
             return float(np.median(durations)) if len(durations) >= 2 else None
         except Exception:  # noqa: BLE001
@@ -5641,18 +5659,22 @@ class ProfileStore:
                 # history is replaced, or the task is logged again. The stored ids
                 # too: a split and a delete together leave the count where it was.
                 past = self.get_past_cycles()
-                key = (
-                    when.isoformat(), odometer, len(past),
-                    hash(tuple(c.get("id") for c in past if isinstance(c, dict))),
-                    self.status_generation, getattr(self, "_start_edit_gen", 0),
-                    getattr(self, "_data_generation", 0),
-                )
+                try:
+                    key: tuple[Any, ...] | None = (
+                        when.isoformat(), odometer, len(past),
+                        hash(tuple(c.get("id") for c in past if isinstance(c, dict))),
+                        self.status_generation, getattr(self, "_start_edit_gen", 0),
+                        getattr(self, "_data_generation", 0),
+                    )
+                except TypeError:
+                    key = None  # an imported id that cannot be hashed: scan, no cache
                 cached = self._legacy_maintenance_cache.get(task_id)
-                if cached is not None and cached[0] == key:
+                if key is not None and cached is not None and cached[0] == key:
                     cycles = cached[1]
                 else:
                     cycles = self._cycles_after(when)
-                    self._legacy_maintenance_cache[task_id] = (key, cycles)
+                    if key is not None:
+                        self._legacy_maintenance_cache[task_id] = (key, cycles)
             return cycles, self._days_since(when)
         origin = self._maintenance_origin(task_id)
         if origin is not None:
@@ -8829,13 +8851,7 @@ class ProfileStore:
         self._cohesion_cache_generation += 1
         # 1. Gather Data (Main Thread)
         def _eligible(seq: list[CycleDict]) -> list[CycleDict]:
-            return [
-                c
-                for c in seq
-                if c.get("profile_name") == profile_name
-                and c.get("status") in ("completed", "force_stopped")
-                and c.get("duration", 0) > 60
-            ]
+            return [c for c in seq if shapes_profile(c, profile_name)]
 
         # Real cycles drive usage stats (energy/count). Imported reference cycles and
         # backfilled history cycles additionally shape the curves + matching duration,

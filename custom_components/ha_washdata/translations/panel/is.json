@@ -845,7 +845,7 @@
     "wipe_all_msg": "⚠️ Þetta eyðir varanlega ÖLLUM lotum og prófílum. Þetta er ekki hægt að afturkalla.",
     "wipe_all_ok": "Þurrka út allt",
     "force_stop_title": "Ljúka lotu",
-    "force_stop_msg": "Er tækið búið? WashData vistar lotuna með stöðuna Lokið og sendir lokatilkynninguna. Ef þú stöðvaðir kerfið of snemma skaltu frekar nota Hætta við.",
+    "force_stop_msg": "Er tækið búið? WashData vistar lotuna með stöðuna Lokið og sendir lokatilkynninguna. Lota sem er styttri en Lágm. lotulengd er samt vistuð með stöðuna Truflað, nema hún hafi staðið yfir í að minnsta kosti 55% af venjulegri lengd lærðs kerfis. Ef þú stöðvaðir kerfið of snemma skaltu frekar nota Hætta við.",
     "store_import": "Flytja inn viðmiðunarlotu",
     "store_share": "Deila í samfélagsverslun",
     "store_share_device": "Deila þessu tæki",

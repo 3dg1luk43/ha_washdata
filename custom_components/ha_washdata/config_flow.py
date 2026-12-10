@@ -295,8 +295,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 # the write and the re-registration, so a failed one is retried by
                 # submitting it again (PR #558 review).
                 shown = user_input.get("show_in_sidebar")
-                if isinstance(shown, bool):
-                    await async_set_panel_in_sidebar(self.hass, shown)
+                if isinstance(shown, bool) and not await async_set_panel_in_sidebar(
+                    self.hass, shown
+                ):
+                    errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
+            if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 new_options = _merge_structural_options(entry, user_input)
                 if new_name and new_name != entry.title:

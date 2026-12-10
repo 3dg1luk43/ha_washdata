@@ -861,7 +861,7 @@
     "wipe_all_msg": "⚠️ To trajno izbriše VSE cikle in profile. Tega dejanja ni mogoče razveljaviti.",
     "wipe_all_ok": "Izbriši vse",
     "force_stop_title": "Zaključi cikel",
-    "force_stop_msg": "Je naprava končala? WashData shrani cikel kot zaključen in pošlje obvestilo o koncu. Če ste program ustavili predčasno, raje uporabite Prekliči.",
+    "force_stop_msg": "Je naprava končala? WashData shrani cikel kot zaključen in pošlje obvestilo o koncu. Tek, krajši od nastavitve „Min. trajanje cikla“, se še vedno shrani kot prekinjen, razen če je trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil. Če ste program ustavili predčasno, raje uporabite Prekliči.",
     "store_import": "Uvozi referenčni cikel",
     "store_share": "Deli v skupnostno trgovino",
     "store_share_device": "Deli nastavitve naprave",

@@ -7502,7 +7502,13 @@ class HaWashdataPanel extends HTMLElement {
       this._bpCatalog = this._bpDisabled || (this._bpError && !list.length) ? null : list;
       this._bpCatalogError = this._bpError && !list.length;
     } catch (_) {
-      if (Array.isArray(this._bpCatalog)) return;
+      if (Array.isArray(this._bpCatalog)) {
+        // Kept, but the installed copies may have changed since: unknown, so Add
+        // reviews and confirms a replacement again (PR #558 review).
+        this._bpCatalog = this._bpCatalog.map(b => ({ ...b, installed: null }));
+        this._bpError = true;
+        return;
+      }
       this._bpCatalog = null; this._bpCatalogError = true; this._bpError = true;
     }
   }
@@ -15151,7 +15157,7 @@ class HaWashdataPanel extends HTMLElement {
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
-        message: this._tText('modal.force_stop_msg', {}, 'Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. If you stopped the program early, use Cancel instead.'),
+        message: this._tText('modal.force_stop_msg', {}, 'Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. A run shorter than Min Cycle Duration is still saved as interrupted, unless it ran at least 55% of a learned program\'s usual length. If you stopped the program early, use Cancel instead.'),
         okLabel: this._tText('btn.force_stop', {}, 'Finish'),
         okPrimary: true,
         onOk: async () => {

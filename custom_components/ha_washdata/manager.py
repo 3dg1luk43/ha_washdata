@@ -323,8 +323,9 @@ _QUIET_HOURS_EVENT_TYPES = frozenset(
 
 # Held notifications persisted across a restart (audit MANAGER-16). Not persisted:
 # a live update (the next tick replaces it), a cycle timer (its Resume action is
-# wired for one session) and the unload nag (the Clean state it belongs to is not
-# restored, and the door may have opened meanwhile). Start and pre-complete belong
+# wired for one session) and the unload nag: the Clean record says one was held
+# (``held``), and the restored Clean state sends it again through the current
+# gates, so a door opened or a switch turned off meanwhile is honoured. Start and pre-complete belong
 # to the cycle under way, so they are restored only while one still is.
 _NOTIFY_QUEUE_TRANSIENT_EVENTS = frozenset(
     {NOTIFY_EVENT_LIVE, NOTIFY_EVENT_TIMER, NOTIFY_EVENT_CLEAN}
@@ -838,6 +839,9 @@ class WashDataManager:
         self._unload_nag_dismissed: bool = False
         self._last_unload_nag_time: datetime | None = None
         self._unload_nag_count: int = 0  # repeat-mode safety bound (#374)
+        # A reminder held for quiet hours or presence when HA restarted: the held
+        # copy is not saved, so it is sent again through the current gates.
+        self._held_reminder_resend: bool = False
         self._remove_unload_action_listener: Any | None = None
         # Register item 760: people who tapped "Remind me at home", with when, and
         # the listener on their presence.
@@ -3300,10 +3304,11 @@ class WashDataManager:
         _stop_level_changed = self._pin_trace_summary_levels()
         if _stop_level_changed:
             self._spawn_tracked(self.profile_store.async_warm_trace_summaries())
-            if self.profile_store.device_type == DEVICE_TYPE_WASHING_MACHINE:
+            if self.device_type == DEVICE_TYPE_WASHING_MACHINE:
                 # A washer's quiet tail (`tail_ref`) is also found by the Stop
                 # Threshold (#541): built at the old one, the countdown would keep
-                # subtracting the old tail until the next cycle rebuilt it.
+                # subtracting the old tail until the next cycle rebuilt it. The new
+                # type, not the store's, which is set below (PR #558 review).
                 self._spawn_tracked(self.profile_store.async_rebuild_all_envelopes())
 
         self.profile_store.dtw_bandwidth = float(
@@ -4248,6 +4253,10 @@ class WashDataManager:
             ),
             "nag_count": int(self._unload_nag_count),
             "nag_dismissed": bool(self._unload_nag_dismissed),
+            # Held for quiet hours or presence, not delivered (PR #558 review).
+            "held": bool(
+                self._clean_reminder_held() or self._held_reminder_resend
+            ),
             "nag_home_waits": {
                 person: dt_util.as_utc(since).isoformat()
                 for person, since in self._active_home_waits().items()
@@ -4363,6 +4372,10 @@ class WashDataManager:
             else 0
         )
         self._unload_nag_dismissed = record.get("nag_dismissed") is True
+        # Recorded as sent when it was held; the held copy did not survive.
+        self._held_reminder_resend = (
+            record.get("held") is True and self._notified_clean_laundry
+        )
         waits = record.get("nag_home_waits")
         self._unload_home_waits = {}
         if isinstance(waits, dict):
@@ -4405,6 +4418,12 @@ class WashDataManager:
             # The delivered reminder's "Unloaded" (and "Stop reminding") must
             # still work (item 752).
             self._ensure_unload_action_listener()
+        # The door first: one opened while HA was down took the load out, so an
+        # arrival read after it reminds nobody (PR #558 review).
+        if self._door_sensor_entity:
+            self._remove_clean_door_recheck = async_at_started(
+                self.hass, self._recheck_restored_clean_door
+            )
         if self._unload_home_waits:
             # Item 760: arrivals still remind; one while HA was down counts.
             self._track_unload_home_arrivals()
@@ -4416,10 +4435,6 @@ class WashDataManager:
             since_complete / 60,
             "sent" if self._notified_clean_laundry else "pending",
         )
-        if self._door_sensor_entity:
-            self._remove_clean_door_recheck = async_at_started(
-                self.hass, self._recheck_restored_clean_door
-            )
         return True
 
     @callback
@@ -5545,7 +5560,11 @@ class WashDataManager:
                 and self._last_unload_nag_time is not None
                 and (now - self._last_unload_nag_time).total_seconds() >= delay_s
             )
-            if first_due or repeat_due:
+            # A reminder that was held when HA restarted goes out again, as the
+            # same reminder (not counted twice).
+            resend_due = self._held_reminder_resend and self._notified_clean_laundry
+            bump = 1 if (first_due or repeat_due) else 0
+            if first_due or repeat_due or resend_due:
                 if self._notify_finish_services or self._notify_actions:
                     msg, extra_vars = self._unload_reminder_payload(time_since_complete)
                     sent = self._dispatch_notification(
@@ -5553,10 +5572,12 @@ class WashDataManager:
                         event_type=NOTIFY_EVENT_CLEAN,
                         extra_vars=extra_vars,
                     )
+                    if sent or self._last_dispatch_deferred:
+                        self._held_reminder_resend = False
                     if sent:
                         self._notified_clean_laundry = True
                         self._last_unload_nag_time = now
-                        self._unload_nag_count += 1
+                        self._unload_nag_count += bump
                         self._ensure_unload_action_listener()
                         self._logger.info(
                             "Sent clean laundry nag notification (%.0f min after "
@@ -5570,12 +5591,13 @@ class WashDataManager:
                         # enqueue a duplicate nag every minute for the whole window.
                         self._notified_clean_laundry = True
                         self._last_unload_nag_time = now
-                        self._unload_nag_count += 1
+                        self._unload_nag_count += bump
                         self._ensure_unload_action_listener()
                 else:
+                    self._held_reminder_resend = False
                     self._notified_clean_laundry = True
                     self._last_unload_nag_time = now
-                    self._unload_nag_count += 1
+                    self._unload_nag_count += bump
                 # A restart must not send it again (#500).
                 self._persist_clean_state()
 
@@ -6678,7 +6700,18 @@ class WashDataManager:
         # at the end of the async pipeline, which the ghost and pump-out branches
         # below return before.
         try:
-            self.learning_manager.close_cycle_cadence(cycle_data)
+            # An end only the Completion Minimum made interrupted keeps its
+            # intervals for the cycle-end label, which can count it as finished
+            # (item 725, PR #558 review); keyed by this cycle's token.
+            promotable = match_rules.interrupted_by_minimum_only(
+                cycle_data,
+                interrupted_min_s=self.detector.config.interrupted_min_seconds,
+                completion_min_s=self.detector.config.completion_min_seconds,
+            )
+            self.learning_manager.close_cycle_cadence(
+                cycle_data,
+                hold_key=self._ranking_snapshot_cycle_id if promotable else None,
+            )
         except Exception:  # pylint: disable=broad-exception-caught
             self._logger.debug("Cadence commit failed", exc_info=True)
 
@@ -7754,6 +7787,10 @@ class WashDataManager:
             ):
                 _promoted = True
                 cycle_data["status"] = "completed"
+                try:
+                    self.learning_manager.commit_label_held_cadence(cycle_token)
+                except Exception:  # noqa: BLE001 - cadence must never break the end
+                    self._logger.debug("Cadence commit failed", exc_info=True)
                 # Register item 727a: a later unlabel, or a relabel to a programme
                 # it is an underrun of, makes it interrupted again.
                 cycle_data["status_promoted"] = "cycle_end"
@@ -7773,6 +7810,7 @@ class WashDataManager:
                     self.detector.count_end_as_finished(utc_now())
                     self._notify_update()
         if not _promoted:
+            self.learning_manager.drop_label_held_cadence(cycle_token)
             self._settle_end_hold(cycle_token)
 
         # Attach extensive debug data if available (and configured). From the
@@ -8376,11 +8414,9 @@ class WashDataManager:
     ) -> None:
         """Park a finish-type notification until the quiet window ends."""
         if event_type == NOTIFY_EVENT_CLEAN:
-            # One held unload reminder: each repeat replaces the last.
-            self._quiet_pending_notifications = [
-                n for n in self._quiet_pending_notifications
-                if n.get("event_type") != NOTIFY_EVENT_CLEAN
-            ]
+            # One held unload reminder across both holds: each repeat replaces the
+            # last, wherever it waits (PR #558 review).
+            self._drop_held_clean_reminders()
         self._quiet_pending_notifications.append(
             {
                 "message": message,
@@ -9012,9 +9048,20 @@ class WashDataManager:
         # wake someone and deliver them at the end of the window. Live-progress ticks
         # and the start notification are never delayed. Guarded by allow_deferral so a
         # quiet-window flush (allow_deferral=False) cannot re-defer.
+        # An unload reminder with nobody home waits for an arrival, which delivers
+        # it inside quiet hours too: nobody is woken, the person just came home
+        # (maintainer decision, PR #558 review). Quiet hours hold it only while
+        # someone is home.
+        clean_waits_for_arrival = (
+            event_type == NOTIFY_EVENT_CLEAN
+            and allow_presence_deferral
+            and self._presence_gating
+            and not self._is_any_notify_person_home()
+        )
         if (
             allow_deferral
             and event_type in _QUIET_HOURS_EVENT_TYPES
+            and not clean_waits_for_arrival
             and self._in_quiet_hours()
         ):
             self._queue_quiet_hours_notification(
@@ -9032,12 +9079,15 @@ class WashDataManager:
             if not self._is_any_notify_person_home():
                 # One held live card, and one held unload reminder: each repeat
                 # replaces the last, so an arrival gets one, not a burst.
-                if event_type in (NOTIFY_EVENT_LIVE, NOTIFY_EVENT_CLEAN):
+                if event_type == NOTIFY_EVENT_LIVE:
                     self._pending_notifications = [
                         entry
                         for entry in self._pending_notifications
                         if entry.get("event_type") != event_type
                     ]
+                elif event_type == NOTIFY_EVENT_CLEAN:
+                    # One held unload reminder across both holds (PR #558 review).
+                    self._drop_held_clean_reminders()
                 self._pending_notifications.append(
                     {
                         "message": message,
@@ -10772,6 +10822,7 @@ class WashDataManager:
         self._unload_nag_dismissed = False
         self._last_unload_nag_time = None
         self._unload_nag_count = 0
+        self._held_reminder_resend = False
 
     def _check_pre_completion_notification(self) -> None:
         """Check and send pre-completion notification."""

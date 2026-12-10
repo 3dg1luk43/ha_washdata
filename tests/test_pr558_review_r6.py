@@ -395,3 +395,81 @@ async def test_an_actions_only_delivery_restarts_the_clock(
     assert (dt_util.utcnow() - manager._last_unload_nag_time).total_seconds() < 5
     await _jump(hass, freezer, timedelta(minutes=2))
     assert manager.check_state() == STATE_CLEAN
+
+
+# ─── Round 9: one held reminder across both holds; held across a restart ──────
+
+
+def _quiet_now() -> dict[str, Any]:
+    hour = dt_util.as_local(dt_util.utcnow()).hour
+    return {CONF_NOTIFY_QUIET_START_HOUR: hour, CONF_NOTIFY_QUIET_END_HOUR: (hour + 3) % 24}
+
+
+async def test_an_arrival_in_quiet_hours_delivers_the_one_held_reminder(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """Round 9 (maintainer decision): with nobody home the reminder waits for an
+    arrival, and the arrival delivers it, inside quiet hours too; quiet hours do
+    not keep a second copy for their end."""
+    _, manager, calls = await _away_and_held(
+        hass, setup_washdata_entry, freezer, **{CONF_NOTIFY_UNLOAD_REPEAT: True}, **_quiet_now()
+    )
+    await _feed(hass, freezer, 0, 1200)  # more repeats due, all inside quiet hours
+    assert _held(manager._pending_notifications) == 1
+    assert _held(manager._quiet_pending_notifications) == 0
+    hass.states.async_set(ANNA, "home", {})
+    await hass.async_block_till_done()
+    assert len(_nags(calls)) == 1
+    manager._flush_quiet_hours_notifications()
+    await hass.async_block_till_done()
+    assert len(_nags(calls)) == 1
+
+
+async def test_a_reminder_moving_between_holds_leaves_no_copy(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """Held for nobody home, then quiet hours with someone home: one copy, in the
+    quiet-hours hold."""
+    _, manager, calls = await _away_and_held(hass, setup_washdata_entry, freezer, **_quiet_now())
+    assert _held(manager._pending_notifications) == 1
+    manager._is_any_notify_person_home = lambda: True  # Anna is back, unseen yet
+    manager._dispatch_notification("NAG again", event_type=NOTIFY_EVENT_CLEAN)
+    assert _held(manager._pending_notifications) == 0
+    assert _held(manager._quiet_pending_notifications) == 1
+
+
+async def test_a_held_reminder_survives_a_restart(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """Round 9: a one-shot reminder parked by quiet hours was recorded as sent,
+    and the parked copy was not saved: after a restart it never arrived."""
+    entry, manager, calls = await _away_and_held(
+        hass, setup_washdata_entry, freezer, **{CONF_NOTIFY_PEOPLE: []}, **_quiet_now()
+    )
+    await _feed(hass, freezer, 0, 900)  # the reminder falls due inside quiet hours
+    assert _held(manager._quiet_pending_notifications) == 1
+    assert not _nags(calls)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    manager = hass.data[DOMAIN][entry.entry_id]
+    assert manager.check_state() == STATE_CLEAN
+    await _jump(hass, freezer, timedelta(seconds=90))  # the next expiry tick
+    assert _held(manager._quiet_pending_notifications) == 1
+    manager._flush_quiet_hours_notifications()
+    await hass.async_block_till_done()
+    assert len(_nags(calls)) == 1
+
+
+async def test_a_delivered_held_reminder_is_not_sent_again_after_a_restart(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    entry, manager, calls = await _away_and_held(hass, setup_washdata_entry, freezer)
+    await _feed(hass, freezer, 0, 600)
+    assert _held(manager._pending_notifications) == 1
+    assert manager.profile_store.get_clean_state()["held"] is True
+    hass.states.async_set(ANNA, "home", {})
+    await hass.async_block_till_done()
+    assert len(_nags(calls)) == 1
+    # What a restart reads: HA does not unload the entry on a restart, so only the
+    # write-through counts.
+    assert manager.profile_store.get_clean_state()["held"] is False

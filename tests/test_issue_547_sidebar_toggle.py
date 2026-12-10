@@ -122,3 +122,33 @@ async def test_submitting_the_same_choice_retries_a_failed_apply(
     await _options(hass, entry, show_in_sidebar=False)
     await hass.async_block_till_done()
     assert _panel(hass).sidebar_title is None
+
+
+async def test_a_failed_sidebar_change_is_reported_on_the_form(
+    hass: Any, setup_washdata_entry: Any
+) -> None:
+    """PR #558 review round 10: a re-registration that failed returned False, which
+    was discarded, and the form completed as if the sidebar had changed."""
+    from unittest.mock import patch
+
+    entry = await setup_washdata_entry()
+    with patch(
+        "custom_components.ha_washdata.frontend.async_update_panel_sidebar", return_value=False
+    ):
+        result = await _options(hass, entry, show_in_sidebar=False)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
+    assert panel_in_sidebar(hass) is False  # kept for the retry
+
+
+async def test_no_registered_panel_applies_the_choice_later(
+    hass: Any, setup_washdata_entry: Any
+) -> None:
+    from unittest.mock import patch
+
+    entry = await setup_washdata_entry()
+    with patch(
+        "custom_components.ha_washdata.frontend.async_update_panel_sidebar", return_value=None
+    ):
+        result = await _options(hass, entry, show_in_sidebar=False)
+    assert result["type"] is FlowResultType.CREATE_ENTRY

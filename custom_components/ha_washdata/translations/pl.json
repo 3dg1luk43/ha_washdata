@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Nieoczekiwany błąd",
       "timer_default_message": "{device}: timer {minutes} min",
       "timer_pause_action_title": "Wznów cykl",
       "timer_pause_body_suffix": "Cykl jest wstrzymany. Otwórz panel WashData, aby wznowić.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Wymuś zakończenie cyklu” to teraz „Zakończ cykl”",
-      "description": "Od WashData 0.6.3 przycisk {finish} oznacza „urządzenie skończyło pracę”: cykl zostaje zapisany jako ukończony, wysyłane jest powiadomienie o zakończeniu, a WashData uczy się na jego podstawie. Naciskają go: {users}.\n\nJeśli automatyzacja lub skrypt naciska go, aby przedwcześnie zatrzymać program, niech zamiast niego naciska przycisk „Anuluj cykl” urządzenia {device}, który zapisuje cykl jako przerwany i nie wysyła powiadomienia o zakończeniu. Jeśli chodzi właśnie o „Zakończ cykl”, zignoruj ten komunikat. Zniknie on przy następnym uruchomieniu, gdy nic już nie będzie naciskać tego przycisku."
+      "description": "Od WashData 0.6.3 przycisk {finish} oznacza „urządzenie skończyło pracę”: cykl zostaje zapisany jako ukończony, wysyłane jest powiadomienie o zakończeniu, a WashData uczy się na jego podstawie. Przebieg krótszy niż Minimalny Czas Trwania Cyklu nadal jest zapisywany jako przerwany, chyba że trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył. Naciskają go: {users}.\n\nJeśli automatyzacja lub skrypt naciska go, aby przedwcześnie zatrzymać program, niech zamiast niego naciska przycisk „Anuluj cykl” urządzenia {device}, który zapisuje cykl jako przerwany i nie wysyła powiadomienia o zakończeniu. Jeśli chodzi właśnie o „Zakończ cykl”, zignoruj ten komunikat. Zniknie on przy następnym uruchomieniu, gdy nic już nie będzie naciskać tego przycisku."
     }
   },
   "exceptions": {

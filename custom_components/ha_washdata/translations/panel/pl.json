@@ -861,7 +861,7 @@
     "wipe_all_msg": "⚠️ To trwale usuwa WSZYSTKIE cykle i profile. Tej operacji nie można cofnąć.",
     "wipe_all_ok": "Wyczyść wszystko",
     "force_stop_title": "Zakończ cykl",
-    "force_stop_msg": "Czy urządzenie skończyło pracę? WashData zapisze cykl jako zakończony i wyśle powiadomienie o zakończeniu. Jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj.",
+    "force_stop_msg": "Czy urządzenie skończyło pracę? WashData zapisze cykl jako zakończony i wyśle powiadomienie o zakończeniu. Przebieg krótszy niż Minimalny Czas Trwania Cyklu nadal jest zapisywany jako przerwany, chyba że trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył. Jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj.",
     "store_import": "Importuj cykl referencyjny",
     "store_share": "Udostępnij w sklepie społecznościowym",
     "store_share_device": "Udostępnij konfigurację urządzenia",

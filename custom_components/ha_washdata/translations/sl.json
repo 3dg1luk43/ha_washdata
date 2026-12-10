@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Nepričakovana napaka",
       "timer_default_message": "{device}: časovnik {minutes} min",
       "timer_pause_action_title": "Nadaljuj cikel",
       "timer_pause_body_suffix": "Cikel je zaustavljen. Odprite ploščo WashData za nadaljevanje.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Prisilni konec cikla“ je zdaj „Zaključek cikla“",
-      "description": "Od različice WashData 0.6.3 gumb {finish} pomeni „naprava je končala“: cikel se shrani kot končan, pošlje se obvestilo o koncu in WashData se iz njega uči. Pritiskajo ga: {users}.\n\nČe ga avtomatizacija ali skripta pritiska, da bi predčasno ustavila program, naj namesto tega pritiska gumb „Preklic cikla“ naprave {device}, ki cikel shrani kot prekinjen in ne pošlje obvestila o koncu. Če je mišljen „Zaključek cikla“, to prezrite. Sporočilo izgine ob naslednjem zagonu, ko gumba ne pritiska nič več."
+      "description": "Od različice WashData 0.6.3 gumb {finish} pomeni „naprava je končala“: cikel se shrani kot končan, pošlje se obvestilo o koncu in WashData se iz njega uči. Tek, krajši od nastavitve „Min. trajanje cikla“, se še vedno shrani kot prekinjen, razen če je trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil. Pritiskajo ga: {users}.\n\nČe ga avtomatizacija ali skripta pritiska, da bi predčasno ustavila program, naj namesto tega pritiska gumb „Preklic cikla“ naprave {device}, ki cikel shrani kot prekinjen in ne pošlje obvestila o koncu. Če je mišljen „Zaključek cikla“, to prezrite. Sporočilo izgine ob naslednjem zagonu, ko gumba ne pritiska nič več."
     }
   },
   "exceptions": {

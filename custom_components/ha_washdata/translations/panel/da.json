@@ -845,7 +845,7 @@
     "wipe_all_msg": "⚠️ Dette sletter permanent ALLE cyklusser og profiler. Dette kan ikke fortrydes.",
     "wipe_all_ok": "Slet alt",
     "force_stop_title": "Afslut cyklus",
-    "force_stop_msg": "Er apparatet færdigt? WashData gemmer cyklussen som afsluttet og sender slutnotifikationen. Hvis du stoppede programmet før tid, så brug Annuller i stedet.",
+    "force_stop_msg": "Er apparatet færdigt? WashData gemmer cyklussen som afsluttet og sender slutnotifikationen. En cyklus, der er kortere end Minimum cyklusvarighed, gemmes stadig som afbrudt, medmindre den har kørt mindst 55 % af et lært programs sædvanlige varighed. Hvis du stoppede programmet før tid, så brug Annuller i stedet.",
     "store_import": "Importér referencecyklus",
     "store_share": "Del i fællesskabsbutikken",
     "store_share_device": "Del dette apparat",

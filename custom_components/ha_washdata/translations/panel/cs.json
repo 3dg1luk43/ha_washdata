@@ -861,7 +861,7 @@
     "wipe_all_msg": "⚠️ Tímto trvale smažete VŠECHNY cykly a profily. Tuto akci nelze vrátit zpět.",
     "wipe_all_ok": "Vymazat vše",
     "force_stop_title": "Dokončit cyklus",
-    "force_stop_msg": "Dokončil už spotřebič program? WashData uloží cyklus jako dokončený a odešle oznámení o dokončení. Pokud jste program zastavili předčasně, použijte raději Zrušit.",
+    "force_stop_msg": "Dokončil už spotřebič program? WashData uloží cyklus jako dokončený a odešle oznámení o dokončení. Chod kratší než „Min. délka cyklu“ se i tak uloží jako přerušený, pokud neběžel alespoň 55 % obvyklé délky programu, který se WashData naučila. Pokud jste program zastavili předčasně, použijte raději Zrušit.",
     "store_import": "Importovat referenční cyklus",
     "store_share": "Sdílet do komunitního obchodu",
     "store_share_device": "Sdílet nastavení zařízení",

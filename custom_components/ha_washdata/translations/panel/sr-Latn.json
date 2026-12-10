@@ -852,7 +852,7 @@
     "wipe_all_msg": "⚠️ Ovo trajno briše SVE cikluse i profile. Ovo se ne može poništiti.",
     "wipe_all_ok": "Obriši sve",
     "force_stop_title": "Završi ciklus",
-    "force_stop_msg": "Da li je uređaj završio? WashData čuva ciklus kao završen i šalje obaveštenje o završetku. Ako ste program zaustavili pre vremena, umesto toga koristite Otkaži.",
+    "force_stop_msg": "Da li je uređaj završio? WashData čuva ciklus kao završen i šalje obaveštenje o završetku. Rad kraći od podešavanja „Min. trajanje ciklusa“ i dalje se čuva kao prekinut, osim ako je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio. Ako ste program zaustavili pre vremena, umesto toga koristite Otkaži.",
     "store_import": "Uvezi referentni ciklus",
     "store_share": "Podeli u prodavnicu zajednice",
     "store_share_device": "Podeli podešavanja uređaja",

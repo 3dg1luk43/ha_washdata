@@ -427,6 +427,10 @@ class LearningManager:
         # no-update timeouts would be re-suggested from it every five minutes.
         # Bounded like the model itself: only its last 200 survive a commit anyway.
         self._pending_intervals: deque[tuple[float, datetime]] = deque(maxlen=_CYCLE_MAX_INTERVALS)
+        # An end only the Completion Minimum made interrupted: its intervals wait
+        # for the cycle-end label, which can count it as finished (item 725).
+        # ``(key, intervals, sensor)``; a newer close replaces it.
+        self._label_held_cadence: tuple[Any, deque[tuple[float, datetime]], str | None] | None = None
         # Which sensor reported the held intervals and the in-memory model's: a
         # sensor swap is deferred while a cycle runs, so the selected sensor is not
         # always the one reporting (PR #529 review).
@@ -700,7 +704,9 @@ class LearningManager:
         """Drop held intervals without committing them (a new start from idle)."""
         self._pending_intervals.clear()
 
-    def close_cycle_cadence(self, cycle_data: dict[str, Any] | None) -> bool:
+    def close_cycle_cadence(
+        self, cycle_data: dict[str, Any] | None, *, hold_key: Any = None
+    ) -> bool:
         """Commit or drop the update intervals held for the cycle that just ended.
 
         Committed only when the cycle ended on its own (``status == "completed"``
@@ -711,13 +717,17 @@ class LearningManager:
         its trace is cut at the last activity, its intervals run to the press. Called for EVERY cycle
         end, persisted or not, so one cycle's intervals can never leak into the
         next. Returns whether anything was committed.
+
+        ``hold_key``: the end is interrupted only by the Completion Minimum, and
+        its label can still count it as finished (register item 725): its
+        intervals are kept for :meth:`commit_label_held_cadence` under that key
+        instead of dropped (PR #558 review).
         """
         # Handed over whole, not copied: a long cycle holds up to 20000 rows.
         pending = self._pending_intervals
         self._pending_intervals = deque(maxlen=_CYCLE_MAX_INTERVALS)
+        self._label_held_cadence = None
         if not pending or not isinstance(cycle_data, dict):
-            return False
-        if cycle_data.get("status") != "completed":
             return False
         if cycle_data.get("termination_reason") in (
             TerminationReason.USER,
@@ -726,6 +736,29 @@ class LearningManager:
         ):
             return False
         sensor = self._pending_sensor or self._power_sensor()
+        if cycle_data.get("status") != "completed":
+            if hold_key is not None and cycle_data.get("status") == "interrupted":
+                self._label_held_cadence = (hold_key, pending, sensor)
+            return False
+        return self._commit_intervals(pending, sensor)
+
+    def commit_label_held_cadence(self, key: Any) -> bool:
+        """Commit the intervals held for ``key``: its label counted it as finished."""
+        held = self._label_held_cadence
+        self._label_held_cadence = None
+        if held is None or held[0] != key:
+            return False
+        return self._commit_intervals(held[1], held[2])
+
+    def drop_label_held_cadence(self, key: Any) -> None:
+        """Drop the intervals held for ``key``: it stays interrupted."""
+        if self._label_held_cadence is not None and self._label_held_cadence[0] == key:
+            self._label_held_cadence = None
+
+    def _commit_intervals(
+        self, pending: deque[tuple[float, datetime]], sensor: str | None
+    ) -> bool:
+        """Commit one cycle's intervals to the cadence model and its summary."""
         if sensor != self._model_sensor:
             self._sample_interval_model = StatisticalModel(max_samples=200)
             self._model_sensor = sensor
@@ -874,6 +907,7 @@ class LearningManager:
         self._sample_interval_model = StatisticalModel(max_samples=200)
         self._model_sensor = None
         self._pending_intervals.clear()
+        self._label_held_cadence = None
         # The labelled-cycle count the model and detection passes wait to exceed
         # describes the history just replaced: kept, those passes stayed off until
         # the new history outgrew the old one (review of PR #529).
@@ -932,14 +966,15 @@ class LearningManager:
         # alone made them a random walk - audit SUGGEST-06. The batch pass below
         # derives them across cycles.)
 
-        # 1. Operational (off delay, watchdog, timeouts): the cycle is stored now,
+        # 1. Thresholds no cycle can end or start under (#458, #527). Every cycle
+        # end, whatever its status: a force-stopped cycle is the evidence these
+        # passes exist for. Before the operational pass, as in a refresh: a pump's
+        # Off Delay waits for no correction (PR #558 review).
+        self.run_threshold_correctives()
+
+        # 1b. Operational (off delay, watchdog, timeouts): the cycle is stored now,
         # so the off-delay pause scan includes it.
         self.run_due_operational_pass()
-
-        # 1b. Thresholds no cycle can end or start under (#458, #527). Every cycle
-        # end, whatever its status: a force-stopped cycle is the evidence these
-        # passes exist for.
-        self.run_threshold_correctives()
 
         # 2. Check if we should request feedback
         self._maybe_request_feedback(
@@ -1220,7 +1255,7 @@ class LearningManager:
             return False
 
     async def _async_run_all_passes(self, *, raise_errors: bool = False) -> None:
-        """Every suggestion pass, in cycle-end order, each with its owner.
+        """Every suggestion pass, the two corrections first, each with its owner.
 
         Stops as soon as a refresh (or a history wipe) supersedes the options it
         started on: every later pass would be discarded (PR #529 review). Each
@@ -1253,12 +1288,15 @@ class LearningManager:
         async def _detection() -> None:
             await self._async_run_detection_suggestions(gen, raise_errors=raise_errors)
 
+        # The corrections first: the operational pass offers a pump's Off Delay only
+        # while none is stored, so one this refresh withdraws no longer holds it
+        # back until the next (PR #558 review).
         passes: tuple[tuple[str, Callable[[], Awaitable[None]]], ...] = (
-            (OWNER_OPERATIONAL, _operational),
             (OWNER_STANDBY_FLOOR, functools.partial(
                 _owned, OWNER_STANDBY_FLOOR, "generate_standby_floor_suggestions")),
             (OWNER_START_THRESHOLD, functools.partial(
                 _owned, OWNER_START_THRESHOLD, "generate_start_threshold_suggestions")),
+            (OWNER_OPERATIONAL, _operational),
             (OWNER_MODEL, functools.partial(_owned, OWNER_MODEL, "generate_model_suggestions")),
             (OWNER_DETECTION, _detection),
         )

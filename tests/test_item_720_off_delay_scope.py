@@ -68,3 +68,28 @@ def test_a_stored_one_is_not_live_beside_a_correction() -> None:
     entry = {"value": 75, "owner": "operational"}
     stored = {CONF_OFF_DELAY: entry, CONF_STOP_THRESHOLD_W: _FIX}
     assert is_live_suggestion(CONF_OFF_DELAY, entry, stored, "pump") is False
+
+
+async def test_a_refresh_that_withdraws_a_correction_offers_the_off_delay(
+    hass: Any, setup_washdata_entry: Any, monkeypatch: Any
+) -> None:
+    """PR #558 review (round 9, B17): a pump's stored Stop correction made obsolete
+    by a manual Stop. One refresh withdraws it and offers the pause-based Off Delay
+    in the same run, rather than holding it back until the next one."""
+    from unittest.mock import patch
+
+    from custom_components.ha_washdata.const import DOMAIN
+
+    entry = await setup_washdata_entry(device_type="pump", options={CONF_OFF_DELAY: 180})
+    await hass.async_block_till_done()
+    lm = hass.data[DOMAIN][entry.entry_id].learning_manager
+    lm.profile_store._data.setdefault("suggestions", {})[CONF_STOP_THRESHOLD_W] = dict(_FIX)  # noqa: SLF001
+    monkeypatch.setattr(SuggestionEngine, "generate_standby_floor_suggestions", lambda self: {})
+    monkeypatch.setattr(SuggestionEngine, "generate_start_threshold_suggestions", lambda self: {})
+    monkeypatch.setattr(SuggestionEngine, "_suggest_off_delay_from_pauses", lambda self, *a, **k: _PAUSES)
+    monkeypatch.setattr(SuggestionEngine, "check_correction", lambda self, values: CorrectionVerdict(True, "ok"))
+    with patch.object(lm, "cadence", return_value=(10.0, 5.0)):
+        await lm.async_refresh_suggestions()
+    stored = lm.profile_store.get_suggestions() or {}
+    assert CONF_STOP_THRESHOLD_W not in stored
+    assert (stored.get(CONF_OFF_DELAY) or {}).get("value") == 75

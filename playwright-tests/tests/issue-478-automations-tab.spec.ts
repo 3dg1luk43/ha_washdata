@@ -774,3 +774,20 @@ test.describe('phone', () => {
     }
   });
 });
+
+test('PR #558 review: a failed refresh forgets what was installed', async ({ page }) => {
+  // The installed copy may have changed since the last answer: unknown, so Add
+  // reviews the YAML again instead of skipping it as installed.
+  await openTab(page, { ...DRYER_OPTIONS, 'ha_washdata/blueprints/list': withDryer('same') });
+  const dryer = card(page, 'dryer_anti_crease_power_cut');
+  await expect(dryer.locator('.wd-bp-status')).toHaveText('Installed');
+  await page.evaluate(() => {
+    (window as any).__ws_handlers['ha_washdata/blueprints/list'] = () => { throw { code: 'timeout', message: 'down' }; };
+  });
+  await clickTab(page, 'status');
+  await clickTab(page, 'automations');
+  await expect(dryer).toBeVisible();
+  await expect(dryer.locator('.wd-bp-status')).toHaveCount(0, { timeout: 8_000 });
+  await dryer.locator('[data-action="auto-bp-use"]').click();
+  await expect(review(page)).toHaveCount(1);
+});

@@ -61,7 +61,9 @@ def _start(cycle: Any) -> datetime | None:
 def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
     """When the next run that counts leaves one of the attribute windows (30, 90,
     365 days), or the history first spans ``USAGE_MIN_SPAN_DAYS`` (a rate appears),
-    or None: a cached attribute set is current until then. Never raises."""
+    or within the hour while the history cuts a window short (its span, and so its
+    rate, grows with the clock; PR #558 review), or None: a cached attribute set is
+    current until then. Never raises."""
     try:
         now = now.astimezone(timezone.utc)
         starts = [s for s in (_start(c) for c in (cycles or []) if isinstance(c, dict)) if s]
@@ -69,6 +71,10 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
             first + timedelta(days=USAGE_MIN_SPAN_DAYS)
             for first in (min(starts),) if starts
             if first + timedelta(days=USAGE_MIN_SPAN_DAYS) > now
+        ] + [
+            now + timedelta(hours=1)
+            for first in (min(starts),) if starts
+            if first > now - timedelta(days=365)
         ] + [
             s + timedelta(days=w)
             for c in (cycles or [])

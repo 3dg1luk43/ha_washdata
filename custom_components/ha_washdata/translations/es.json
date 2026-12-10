@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Error inesperado",
       "timer_default_message": "{device}: temporizador de {minutes} min",
       "timer_pause_action_title": "Reanudar ciclo",
       "timer_pause_body_suffix": "El ciclo está en pausa. Abre el panel de WashData para reanudarlo.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: «Forzar fin de ciclo» ahora es «Finalizar ciclo»",
-      "description": "Desde WashData 0.6.3, el botón {finish} significa «el electrodoméstico ha terminado»: el ciclo se guarda como finalizado, se envía la notificación de fin y WashData aprende de él. Lo presionan: {users}.\n\nSi alguno lo presiona para detener un programa antes de tiempo, cámbialo para que presione en su lugar el botón «Cancelar ciclo» de {device}, que guarda el ciclo como interrumpido y no envía la notificación de fin. Si su intención es «Finalizar ciclo», ignora este aviso. Desaparece en el próximo inicio cuando ya nada presione el botón."
+      "description": "Desde WashData 0.6.3, el botón {finish} significa «el electrodoméstico ha terminado»: el ciclo se guarda como finalizado, se envía la notificación de fin y WashData aprende de él. Un ciclo más corto que la «Duración mínima del ciclo» se sigue guardando como interrumpido, salvo que haya alcanzado al menos el 55 % de la duración habitual de un programa aprendido. Lo presionan: {users}.\n\nSi alguno lo presiona para detener un programa antes de tiempo, cámbialo para que presione en su lugar el botón «Cancelar ciclo» de {device}, que guarda el ciclo como interrumpido y no envía la notificación de fin. Si su intención es «Finalizar ciclo», ignora este aviso. Desaparece en el próximo inicio cuando ya nada presione el botón."
     }
   },
   "exceptions": {

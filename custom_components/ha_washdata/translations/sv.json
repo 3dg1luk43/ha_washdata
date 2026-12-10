@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Oväntat fel",
       "timer_default_message": "{device}: timer {minutes} min",
       "timer_pause_action_title": "Återuppta cykeln",
       "timer_pause_body_suffix": "Cykeln är pausad. Öppna WashData-panelen för att fortsätta.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Tvinga cykelavslut\" heter nu \"Slutför cykeln\"",
-      "description": "Från och med WashData 0.6.3 betyder knappen {finish} \"apparaten är klar\": cykeln sparas som färdig, aviseringen om att den är klar skickas och WashData lär sig av cykeln. Följande trycker på den: {users}.\n\nOm någon av dem trycker på den för att stoppa ett program i förtid, låt den i stället trycka på knappen \"Avbryt cykeln\" för {device}. Den sparar cykeln som avbruten och skickar ingen avisering om att cykeln är klar. Om det är \"Slutför cykeln\" som avses kan du ignorera detta. Detta försvinner vid nästa start när inget längre trycker på knappen."
+      "description": "Från och med WashData 0.6.3 betyder knappen {finish} \"apparaten är klar\": cykeln sparas som färdig, aviseringen om att den är klar skickas och WashData lär sig av cykeln. En cykel som är kortare än Min. cykelvaraktighet sparas fortfarande som avbruten, såvida den inte har pågått minst 55 % av ett inlärt programs vanliga varaktighet. Följande trycker på den: {users}.\n\nOm någon av dem trycker på den för att stoppa ett program i förtid, låt den i stället trycka på knappen \"Avbryt cykeln\" för {device}. Den sparar cykeln som avbruten och skickar ingen avisering om att cykeln är klar. Om det är \"Slutför cykeln\" som avses kan du ignorera detta. Detta försvinner vid nästa start när inget längre trycker på knappen."
     }
   },
   "exceptions": {

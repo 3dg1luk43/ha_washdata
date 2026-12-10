@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Eroare neașteptată",
       "timer_default_message": "{device}: cronometru de {minutes} min",
       "timer_pause_action_title": "Reluați ciclul",
       "timer_pause_body_suffix": "Ciclul este în pauză. Deschideți panoul WashData pentru a relua.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Forțați sfârșitul ciclului” se numește acum „Finalizați ciclul”",
-      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care salvează ciclul ca întrerupt și nu trimite notificarea de finalizare. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
+      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Un ciclu mai scurt decât „Durata Minimă a Ciclului” este salvat în continuare ca întrerupt, cu excepția cazului în care a atins cel puțin 55% din durata obișnuită a unui program învățat. Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care salvează ciclul ca întrerupt și nu trimite notificarea de finalizare. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
     }
   },
   "exceptions": {

@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Neočekivana pogreška",
       "timer_default_message": "{device}: {minutes} min tajmer",
       "timer_pause_action_title": "Nastavi ciklus",
       "timer_pause_body_suffix": "Ciklus je pauziran. Otvorite WashData panel za nastavak.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Prisilni završetak ciklusa“ sada je „Završi ciklus“",
-      "description": "Od verzije WashData 0.6.3 gumb {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavijest o završetku i WashData uči iz njega. Pritišću ga: {users}.\n\nAko ga neka automatizacija ili skripta pritišće kako bi prijevremeno zaustavila program, neka umjesto toga pritišće gumb „Otkaži ciklus“ uređaja {device}, koji ciklus sprema kao prekinut i ne šalje obavijest o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim gumb više ništa ne pritišće."
+      "description": "Od verzije WashData 0.6.3 gumb {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavijest o završetku i WashData uči iz njega. Rad kraći od postavke „Min. trajanje ciklusa“ i dalje se sprema kao prekinut, osim ako je trajao barem 55 % uobičajenog trajanja programa koji je WashData naučio. Pritišću ga: {users}.\n\nAko ga neka automatizacija ili skripta pritišće kako bi prijevremeno zaustavila program, neka umjesto toga pritišće gumb „Otkaži ciklus“ uređaja {device}, koji ciklus sprema kao prekinut i ne šalje obavijest o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim gumb više ništa ne pritišće."
     }
   },
   "exceptions": {

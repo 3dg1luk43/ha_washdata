@@ -275,6 +275,8 @@ def quiet_tail_end_s(offsets: Any, watts: Any, quiet_w: float) -> float | None:
         end = float(sustained[-1][1])
         if span - end < _TAIL_MIN_S or end < (1.0 - _TAIL_MAX_TRIM) * span:
             return None
+        if _sustained_after(t, p, q, end):
+            return None
         median = tw_median(t, p, end, span)
         if median is None or median > q:
             return None
@@ -283,19 +285,38 @@ def quiet_tail_end_s(offsets: Any, watts: Any, quiet_w: float) -> float | None:
         return None
 
 
+def _sustained_after(t: Any, p: Any, q: float, end: float) -> bool:
+    """Whether, step-hold, power stays above ``q`` for ``SHAPE_TAIL_SUSTAIN_S`` or
+    more after ``end``: a run of readings above it lasts until the first at or
+    below it, however sparse. The capped holds of :func:`quiet_tail_end_s` cut such
+    a run into short bursts, and its drum read as tail (PR #558 review). Short
+    pulses stay allowed. ``t`` sorted, from the first reading."""
+    start: float | None = None
+    i0 = max(int(np.searchsorted(t, end, side="right")) - 1, 0)
+    for x, w in zip(t[i0:].tolist(), p[i0:].tolist()):
+        if w > q:
+            if start is None:
+                start = max(float(x), end)
+        elif start is not None:
+            if float(x) - start >= SHAPE_TAIL_SUSTAIN_S:
+                return True
+            start = None
+    return start is not None and float(t[-1]) - start >= SHAPE_TAIL_SUSTAIN_S
+
+
 def short_pulses(t: Any, p: Any, quiet_w: float, max_s: float) -> int:
     """Drum pulses in a step-hold trace (#541): bursts above ``quiet_w`` that ended
-    (a later reading at or below it) and lasted at most ``max_s``, readings above it
-    within ``SHAPE_TAIL_BRIDGE_S`` of each other joined into one burst. Never raises."""
+    (a later reading at or below it) and lasted at most ``max_s``. A burst runs from
+    its first reading above ``quiet_w`` to the first at or below it, however sparse
+    the reports between (step-hold: the power stayed up; PR #558 review). Never
+    raises."""
     try:
         count = 0
         start: float | None = None
-        last_hi = 0.0
         for x, w in zip(np.asarray(t, dtype=float).tolist(), np.asarray(p, dtype=float).tolist()):
             if w > quiet_w:
-                if start is None or x - last_hi > SHAPE_TAIL_BRIDGE_S:
+                if start is None:
                     start = x
-                last_hi = x
             elif start is not None:
                 if x - start <= max_s:
                     count += 1
@@ -519,7 +540,13 @@ def member_tail_reference(
             p = np.asarray(watts, dtype=float)
             if t.shape != p.shape:
                 continue
-            t = t - t[0]
+            # In time order, finite only, as the end finders read it (PR #558 review).
+            ok = np.isfinite(t) & np.isfinite(p)
+            t, p = t[ok], p[ok]
+            if t.size < 3:
+                continue
+            order = np.argsort(t, kind="mergesort")
+            t, p = t[order] - t[order][0], p[order]
             if float(t[-1]) - end < TAIL_PULSE_MIN_TAIL_S:
                 continue
             tails5 += 1

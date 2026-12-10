@@ -812,16 +812,17 @@ def _sidebar_kwargs(shown: bool) -> dict[str, Any]:
     return {"sidebar_title": None, "sidebar_icon": None}
 
 
-def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool:
+def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
     """#547: show or hide the registered panel in the sidebar, without a restart.
 
     Re-registers the same panel with ``update=True``; HA fires ``panels_updated``
-    so open browsers redraw the sidebar. False when no panel is registered (the
-    choice is stored and applied at the next registration). Never raises.
+    so open browsers redraw the sidebar. True when applied; None when no panel is
+    registered (the choice is stored and applied at the next registration); False
+    when the re-registration failed (PR #558 review). Never raises.
     """
     kwargs = hass.data.get(PANEL_KWARGS_KEY)
     if not hass.data.get(PANEL_REGISTERED_KEY) or not isinstance(kwargs, dict):
-        return False
+        return None
     try:
         from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
 

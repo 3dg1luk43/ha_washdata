@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Onverwachte fout",
       "timer_default_message": "{device}: timer van {minutes} min.",
       "timer_pause_action_title": "Hervat cyclus",
       "timer_pause_body_suffix": "De cyclus is gepauzeerd. Open het WashData-paneel om te hervatten.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: 'Cyclus geforceerd beëindigen' heet nu 'Voltooi cyclus'",
-      "description": "Sinds WashData 0.6.3 betekent de knop {finish} 'het apparaat is klaar': de cyclus wordt als voltooid opgeslagen, de klaarmelding wordt verstuurd en WashData leert van de cyclus. Hij wordt ingedrukt door: {users}.\n\nAls een ervan hem indrukt om een programma voortijdig te stoppen, laat die dan in plaats daarvan de knop 'Annuleer cyclus' van {device} indrukken. Die slaat de cyclus op als onderbroken en verstuurt geen klaarmelding. Als 'Voltooi cyclus' bedoeld is, negeer dit dan. Dit verdwijnt bij de volgende start zodra niets de knop meer indrukt."
+      "description": "Sinds WashData 0.6.3 betekent de knop {finish} 'het apparaat is klaar': de cyclus wordt als voltooid opgeslagen, de klaarmelding wordt verstuurd en WashData leert van de cyclus. Een cyclus korter dan de Min. cyclusduur wordt nog steeds als onderbroken opgeslagen, tenzij hij minstens 55% van de gebruikelijke duur van een geleerd programma heeft gedraaid. Hij wordt ingedrukt door: {users}.\n\nAls een ervan hem indrukt om een programma voortijdig te stoppen, laat die dan in plaats daarvan de knop 'Annuleer cyclus' van {device} indrukken. Die slaat de cyclus op als onderbroken en verstuurt geen klaarmelding. Als 'Voltooi cyclus' bedoeld is, negeer dit dan. Dit verdwijnt bij de volgende start zodra niets de knop meer indrukt."
     }
   },
   "exceptions": {

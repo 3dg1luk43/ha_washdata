@@ -835,7 +835,7 @@
         "wipe_all_msg": "⚠️ Kjo fshin përgjithmonë TË GJITHA ciklet dhe profilet. Kjo nuk mund të zhbëhet.",
         "wipe_all_ok": "Fshi Gjithçka",
         "force_stop_title": "Përfundo ciklin",
-        "force_stop_msg": "A ka përfunduar pajisja? WashData e ruan ciklin si të përfunduar dhe dërgon njoftimin e përfundimit. Nëse e ndalët programin para kohe, përdorni Anulo.",
+        "force_stop_msg": "A ka përfunduar pajisja? WashData e ruan ciklin si të përfunduar dhe dërgon njoftimin e përfundimit. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar. Nëse e ndalët programin para kohe, përdorni Anulo.",
         "store_import": "Importo ciklin referues",
         "store_share": "Ndaj në dyqanin e komunitetit",
         "store_share_device": "Ndaj këtë pajisje",

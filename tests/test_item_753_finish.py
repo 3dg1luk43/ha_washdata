@@ -235,3 +235,18 @@ def test_the_external_trigger_keeps_its_rule(run) -> None:
     assert end["termination_reason"] == TerminationReason.EXTERNAL
     assert end["end_gate"] == EndGate.EXTERNAL
     assert end["duration"] >= WASH_S + 2400 - 10  # unmatched: no cap, as before
+
+
+@pytest.mark.parametrize("press_at, trusted", [(191.0, False), (211.0, True)])
+def test_an_accepted_pulse_is_not_quiet_for_the_finish(run, press_at, trusted) -> None:
+    """PR #558 review (round 9): 170 s quiet, a 20 s dryer pulse the end gates do not
+    count as quiet (#474), then quiet again. Finish wants the Off Delay (180 s) on
+    the same clock, so at 191 s it is 171 s of quiet, not trusted; at 211 s it is."""
+    r = run("dryer")
+    r.feed(500.0, WASH_S)
+    r.feed(0.0, WASH_S + 170)
+    r.feed(60.0, WASH_S + 190)  # readings at +170 and +180, low again at +190
+    r.feed(0.0, WASH_S + 191, step=1.0)
+    assert r.det._quiet_pulse_spans  # noqa: SLF001 - the pulse was accepted
+    end = r.press(WASH_S + press_at)
+    assert (end["termination_reason"] == TerminationReason.USER_FINISH) is trusted

@@ -1115,11 +1115,12 @@ class CycleDetector:
         # `_anticrease_programme_ended`'s throttle: (cycle start, the reading it
         # last read the trace at, the programme end it found or None, whether that
         # read opened the gate).
-        self._programme_end_memo: tuple[Any, datetime, datetime | None, bool] | None = None
+        self._programme_end_memo: tuple[Any, datetime, datetime | None, bool, float] | None = None
         # Element 19 (#541): (pulsed, item9_armed), or None (item 9 alone).
         self._matched_tail_evidence: tuple[bool, bool] | None = None
         # `_anticrease_shape_clock`'s throttle: (cycle start, last read, verdict).
-        self._shape_clock_memo: tuple[Any, datetime, bool] | None = None
+        # (cycle start, read at, verdict, Stop Threshold it was read at)
+        self._shape_clock_memo: tuple[Any, datetime, bool, float] | None = None
         # Register item 498: the longest pause in the catalogue of every match
         # revoked this cycle, which bounds a verified pause the revoke orphaned
         # (`_release_orphaned_pause`). 0.0: no evidence, the floor applies.
@@ -5780,8 +5781,11 @@ class CycleDetector:
             return False
         start = self._current_cycle_start
         memo = self._shape_clock_memo
+        stop_w = float(self._config.stop_threshold_w)
+        # Held only at the Stop Threshold it was read at: an options reload changes
+        # it in place (PR #558 review).
         if (
-            memo is not None and memo[0] == start
+            memo is not None and memo[0] == start and memo[3] == stop_w
             and timestamp < memo[1] + timedelta(seconds=ANTI_CREASE_PROGRAMME_END_EVAL_S)
         ):
             return memo[2]
@@ -5803,10 +5807,8 @@ class CycleDetector:
             median = spin_rhythm.tw_median(
                 offsets, watts, last - ANTI_CREASE_PROGRAMME_END_QUIET_S, last
             )
-            ok = median is not None and median <= (
-                ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * float(self._config.stop_threshold_w)
-            )
-        self._shape_clock_memo = (start, timestamp, ok)
+            ok = median is not None and median <= ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * stop_w
+        self._shape_clock_memo = (start, timestamp, ok, stop_w)
         if ok:
             self._logger.debug(
                 "Anti-crease clock on a quiet trace: '%s' (expected %.0fs, elapsed %.0fs).",
@@ -5851,8 +5853,9 @@ class CycleDetector:
             return False
         start = self._current_cycle_start
         memo = self._programme_end_memo
-        if memo is not None and memo[0] == start:
-            _start, last_read, end_ts, ok = memo
+        # Read at the current Stop Threshold only (PR #558 review): see the shape clock.
+        if memo is not None and memo[0] == start and memo[4] == float(self._config.stop_threshold_w):
+            _start, last_read, end_ts, ok, _stop = memo
             # An end found, its tail still short: read again when it can be long
             # enough. Otherwise every EVAL_S, and a positive read holds until then:
             # the 180 s window of `_is_anticrease_tail` passes or fails with the
@@ -5912,7 +5915,7 @@ class CycleDetector:
                 shift += length
             end_ts = (start or t0) + timedelta(seconds=off + shift)
         ok = found is not None and found[1] >= ANTI_CREASE_PROGRAMME_END_QUIET_S
-        self._programme_end_memo = (start, timestamp, end_ts, ok)
+        self._programme_end_memo = (start, timestamp, end_ts, ok, stop)
         if not ok:
             return False
         self._logger.debug(
@@ -7408,7 +7411,8 @@ class CycleDetector:
         """Whether a Finish at ``now`` describes a finished run (register item 753).
 
         The appliance must be quiet: its last reading below Stop, nothing at or
-        above Stop for the Off Delay from the first low reading, and no verified pause (a programme or user
+        above Stop for the Off Delay from the first low reading (an accepted short
+        pulse's span not counted, as in the end gates), and no verified pause (a programme or user
         pause is not an end). A dishwasher can be quiet for an hour of silent
         drying before its pump-out, so it also needs that pump-out seen or the
         matched programme's trusted length reached.
@@ -7426,7 +7430,14 @@ class CycleDetector:
             if ts <= last_active:
                 break
             quiet_from = ts
-        if (now - quiet_from).total_seconds() < float(self._config.off_delay):
+        # A short pulse the end gates accepted (#474) is not quiet for them, so not
+        # for Finish either; the quiet on both sides of it counts (PR #558 review).
+        quiet_s = (now - quiet_from).total_seconds()
+        for p_start, p_end in self._quiet_pulse_spans:
+            lo, hi = max(p_start, quiet_from), min(p_end, now)
+            if hi > lo:
+                quiet_s -= (hi - lo).total_seconds()
+        if quiet_s < float(self._config.off_delay):
             return False
         if self._config.device_type != DEVICE_TYPE_DISHWASHER:
             return True

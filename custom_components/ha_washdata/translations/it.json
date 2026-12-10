@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Errore imprevisto",
       "timer_default_message": "{device}: timer di {minutes} min",
       "timer_pause_action_title": "Riprendi ciclo",
       "timer_pause_body_suffix": "Il ciclo è in pausa. Apri il pannello WashData per riprendere.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: «Termina ciclo forzatamente» ora è «Termina ciclo»",
-      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che salva il ciclo come interrotto e non invia la notifica di fine. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
+      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Un ciclo più breve di «Durata minima ciclo» viene comunque salvato come interrotto, a meno che non abbia raggiunto almeno il 55% della durata abituale di un programma appreso. Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che salva il ciclo come interrotto e non invia la notifica di fine. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
     }
   },
   "exceptions": {

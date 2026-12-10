@@ -769,7 +769,7 @@
     "wipe_all_msg": "⚠️ Isto elimina permanentemente TODOS os ciclos e perfis. Esta ação não pode ser anulada.",
     "wipe_all_ok": "Apagar tudo",
     "force_stop_title": "Concluir ciclo",
-    "force_stop_msg": "O aparelho terminou? O WashData guarda o ciclo como concluído e envia a notificação de fim. Se parou o programa antes do fim, use antes Cancelar.",
+    "force_stop_msg": "O aparelho terminou? O WashData guarda o ciclo como concluído e envia a notificação de fim. Um ciclo mais curto do que a Duração Mínima do Ciclo continua a ser guardado como interrompido, exceto se tiver atingido pelo menos 55% da duração habitual de um programa aprendido. Se parou o programa antes do fim, use antes Cancelar.",
     "store_import": "Importar ciclo de referência",
     "store_share": "Partilhar na loja da comunidade",
     "store_share_device": "Partilhar este dispositivo",

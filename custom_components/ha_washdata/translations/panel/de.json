@@ -845,7 +845,7 @@
     "wipe_all_msg": "⚠️ Dies löscht dauerhaft ALLE Zyklen und Profile. Dies kann nicht rückgängig gemacht werden.",
     "wipe_all_ok": "Alles löschen",
     "force_stop_title": "Zyklus abschließen",
-    "force_stop_msg": "Ist das Gerät fertig? WashData speichert den Zyklus als abgeschlossen und sendet die Fertig-Benachrichtigung. Wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen.",
+    "force_stop_msg": "Ist das Gerät fertig? WashData speichert den Zyklus als abgeschlossen und sendet die Fertig-Benachrichtigung. Ein Zyklus, der kürzer als die Mindestzyklusdauer ist, wird weiterhin als unterbrochen gespeichert, es sei denn, er lief mindestens 55 % der üblichen Dauer eines gelernten Programms. Wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen.",
     "store_import": "Referenzzyklus importieren",
     "store_share": "Im Community-Store teilen",
     "store_share_device": "Dieses Gerät teilen",

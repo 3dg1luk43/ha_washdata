@@ -120,14 +120,21 @@ jobs:
                 owner, repo, issue_number: issue.number, per_page: 100,
               });
               const alreadyNoticed = comments.some(c => c.body && c.body.includes(MARKER));
-              if (alreadyNoticed && context.eventName === 'schedule') {
-                // Closed before and open again: someone reopened it on purpose. A
-                // notice with no close (the close failed) is retried, without a
-                // second notice (PR #558 review).
+              if (context.eventName === 'schedule') {
                 const events = await github.paginate(github.rest.issues.listEvents, {
                   owner, repo, issue_number: issue.number, per_page: 100,
                 });
-                if (events.some(e => e.event === 'closed')) {
+                // Reopened by someone other than its author: a maintainer keeping
+                // it, as the event path decides, notice or not (PR #558 review).
+                const author = (issue.user || {}).login;
+                if (events.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
+                  console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
+                  continue;
+                }
+                // Noticed, closed and open again: someone reopened it on purpose. A
+                // notice with no close (the close failed) is retried, without a
+                // second notice (PR #558 review).
+                if (alreadyNoticed && events.some(e => e.event === 'closed')) {
                   console.log(`#${issue.number}: closed before and open again - leaving it.`);
                   continue;
                 }
@@ -441,8 +448,9 @@ jobs:
             const version = fieldLine('WashData Integration Version');
             // The first version number in the field, wherever it sits: "ha_washdata
             // 0.6.2" read the word as the version (0.0.0), so the current release
-            // looked newer and the report was flagged outdated (#560).
-            const VERSION_RE = /(?:^|[^\w.])v?(\d+(?:\.\d+)+(?:-[0-9a-z]+(?:\.[0-9a-z]+)*)?)(?![\w.])/i;
+            // looked newer and the report was flagged outdated (#560). A full stop
+            // ending the sentence is not part of it; "0.6.x" is no version.
+            const VERSION_RE = /(?:^|[^\w.])v?(\d+(?:\.\d+)+(?:-[0-9a-z]+(?:\.[0-9a-z]+)*)?)(?!\w|\.\w)/i;
             const versionMatch = (version || '').match(VERSION_RE);
             if (!version || version === 'vX.Y.Z' || version === '_No response_') {
               problems.push('**WashData Integration Version** is missing. You can find it in HACS or Settings → Integrations.');

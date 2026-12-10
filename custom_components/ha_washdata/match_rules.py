@@ -1219,16 +1219,16 @@ def programme_length_s(
 ) -> float | None:
     """The labelled programme's length :func:`completed_by_programme` compares to.
 
-    The median over its labelled cycles (``get_profile_median_duration``, the
-    underrun badge's basis), else its ``avg_duration``. ``exclude_id``: a stored
-    cycle left out of the median, the Playground's replayed one (the manager asks
-    before the cycle is stored, register item 727). Never raises.
+    The median over its labelled cycles that finished (``get_profile_median_duration``
+    with ``completed_only``: an underrun must not qualify another, PR #558 review),
+    else its ``avg_duration``. ``exclude_id``: a stored cycle left out of the
+    median, the Playground's replayed one (the manager asks before the cycle is
+    stored, register item 727). Never raises.
     """
     try:
-        if exclude_id is None:
-            median = store.get_profile_median_duration(profile)
-        else:
-            median = store.get_profile_median_duration(profile, exclude_id=exclude_id)
+        median = store.get_profile_median_duration(
+            profile, exclude_id=exclude_id, completed_only=True
+        )
         if isinstance(median, (int, float)) and not isinstance(median, bool):
             got = profile_duration(median)
             if got is not None:

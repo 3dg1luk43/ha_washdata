@@ -289,3 +289,36 @@ def test_a_correction_is_not_held_back_by_the_cooldown() -> None:
     applied = lm.suggestion_engine.apply_suggestions.call_args.args[0]
     assert CONF_STOP_THRESHOLD_W in applied
     assert CONF_WATCHDOG_INTERVAL not in applied
+
+
+def test_a_promoted_short_end_keeps_its_cadence() -> None:
+    """PR #558 review round 9: an end only the Completion Minimum made
+    interrupted closed its cadence as interrupted, so a run its label later
+    promoted to completed (item 725) contributed nothing."""
+    lm = _learning()
+    _feed(lm, 5.0, 40)
+    short = {"status": "interrupted", "termination_reason": "timeout", "duration": 420.0}
+    assert lm.close_cycle_cadence(short, hold_key="c1") is False
+    assert lm._sample_interval_model.count == 0
+    assert lm.commit_label_held_cadence("c1") is True
+    assert lm._sample_interval_model.count == 40
+
+
+def test_an_unpromoted_or_superseded_short_end_teaches_nothing() -> None:
+    lm = _learning()
+    _feed(lm, 5.0, 40)
+    short = {"status": "interrupted", "termination_reason": "timeout", "duration": 420.0}
+    lm.close_cycle_cadence(short, hold_key="c1")
+    lm.drop_label_held_cadence("c1")
+    assert lm.commit_label_held_cadence("c1") is False
+    _feed(lm, 5.0, 10)
+    lm.close_cycle_cadence(short, hold_key="c2")
+    _feed(lm, 300.0, 10)
+    lm.close_cycle_cadence({"status": "force_stopped", "termination_reason": "force_stopped"})
+    assert lm.commit_label_held_cadence("c2") is False  # a newer end replaced it
+    assert lm._sample_interval_model.count == 0
+    # A hand end is never held.
+    _feed(lm, 5.0, 10)
+    lm.close_cycle_cadence({"status": "interrupted", "termination_reason": "user_finish"},
+                           hold_key="c3")
+    assert lm.commit_label_held_cadence("c3") is False

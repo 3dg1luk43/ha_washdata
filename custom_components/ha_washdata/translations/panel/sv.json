@@ -845,7 +845,7 @@
     "wipe_all_msg": "⚠️ Detta raderar permanent ALLA cykler och profiler. Detta kan inte ångras.",
     "wipe_all_ok": "Radera allt",
     "force_stop_title": "Slutför cykel",
-    "force_stop_msg": "Är apparaten klar? WashData sparar cykeln som klar och skickar slutaviseringen. Om du stoppade programmet i förtid, använd Avbryt i stället.",
+    "force_stop_msg": "Är apparaten klar? WashData sparar cykeln som klar och skickar slutaviseringen. En cykel som är kortare än Min. cykelvaraktighet sparas fortfarande som avbruten, såvida den inte har pågått minst 55 % av ett inlärt programs vanliga varaktighet. Om du stoppade programmet i förtid, använd Avbryt i stället.",
     "store_import": "Importera referenscykel",
     "store_share": "Dela till gemenskapsbutiken",
     "store_share_device": "Dela den här apparaten",

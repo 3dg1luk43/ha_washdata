@@ -127,3 +127,20 @@ async def test_the_sensor_follows_a_run_leaving_the_window_without_power_events(
 
     assert await _at(timedelta(seconds=31)) == 1
     assert await _at(timedelta(hours=2)) == 0
+
+
+def test_a_rate_over_a_short_history_is_refreshed_within_the_hour() -> None:
+    """PR #558 review round 10: with two runs a week apart, the weekly rate read 1.0
+    at the second start and 0.9 twelve hours later, but the cache held the 1.0
+    until the date changed. A window the history cuts short grows by the hour."""
+    from custom_components.ha_washdata.usage_stats import usage_next_change  # noqa: PLC0415
+
+    now = datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc)
+    runs = [
+        {"status": "completed", "start_time": (now - timedelta(days=7)).isoformat()},
+        {"status": "completed", "start_time": now.isoformat()},
+    ]
+    assert usage_stats(runs, now, None)["per_week"] == 1.0
+    assert usage_stats(runs, now + timedelta(hours=12), None)["per_week"] == 0.9
+    nxt = usage_next_change(runs, now)
+    assert nxt is not None and nxt <= now + timedelta(hours=1)

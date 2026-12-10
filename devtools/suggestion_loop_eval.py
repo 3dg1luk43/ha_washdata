@@ -891,10 +891,11 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
         lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
 
     try:
-        if cad is not None:
-            gate(eng.for_job().generate_operational_suggestions(*cad), owner=OWNER_OPERATIONAL)
+        # LearningManager._async_run_all_passes order: the corrections first.
         gate(eng.for_job().generate_standby_floor_suggestions(), owner=OWNER_STANDBY_FLOOR)
         gate(eng.for_job().generate_start_threshold_suggestions(), owner=OWNER_START_THRESHOLD)
+        if cad is not None:
+            gate(eng.for_job().generate_operational_suggestions(*cad), owner=OWNER_OPERATIONAL)
         gate(eng.for_job().generate_model_suggestions(), owner=OWNER_MODEL)
         gate(eng.for_job().generate_detection_suggestions(), owner=OWNER_DETECTION)
     finally:
@@ -1072,11 +1073,14 @@ class _LabelledLengths:
     def __init__(self, cycles: list[dict]) -> None:
         self._cycles = cycles
 
-    def get_profile_median_duration(self, profile: str, exclude_id: Any = None) -> float | None:
+    def get_profile_median_duration(
+        self, profile: str, exclude_id: Any = None, *, completed_only: bool = False
+    ) -> float | None:
         durations = [
             float(c["duration"]) for c in self._cycles
             if isinstance(c, dict) and c.get("profile_name") == profile and c.get("duration")
             and (exclude_id is None or c.get("id") != exclude_id)
+            and (not completed_only or c.get("status") == "completed")
         ]
         return float(np.median(durations)) if len(durations) >= 2 else None
 

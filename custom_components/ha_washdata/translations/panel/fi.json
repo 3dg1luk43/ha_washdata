@@ -843,7 +843,7 @@
     "wipe_all_msg": "⚠️ Tämä poistaa pysyvästi KAIKKI syklit ja profiilit. Tätä ei voi kumota.",
     "wipe_all_ok": "Pyyhi kaikki",
     "force_stop_title": "Merkitse sykli valmiiksi",
-    "force_stop_msg": "Onko laite valmis? WashData tallentaa syklin valmiina ja lähettää valmistumisilmoituksen. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
+    "force_stop_msg": "Onko laite valmis? WashData tallentaa syklin valmiina ja lähettää valmistumisilmoituksen. Ajo, joka on lyhyempi kuin Syklin vähimmäiskesto, tallennetaan silti keskeytettynä, paitsi jos se kesti vähintään 55 % opitun ohjelman tavallisesta kestosta. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
     "store_import": "Tuo viitesykli",
     "store_share": "Jaa yhteisökauppaan",
     "store_share_device": "Jaa tämä laite",

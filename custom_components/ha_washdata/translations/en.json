@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Unexpected error",
       "invalid_power": "Power threshold must be greater than 0",
       "timer_default_message": "{device}: {minutes} min timer",
       "timer_pause_action_title": "Resume Cycle",
@@ -724,7 +725,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: Force End Cycle is now Finish Cycle",
-      "description": "Since WashData 0.6.3 the {finish} button means \"the appliance has finished\": the cycle is saved as finished, the finish notification is sent and WashData learns from it. It is pressed by: {users}.\n\nIf one of them presses it to stop a program early, make it press the Cancel Cycle button of {device} instead, which saves the cycle as interrupted and sends no finish notification. If Finish is what it means, ignore this. This goes away at the next start once nothing presses the button."
+      "description": "Since WashData 0.6.3 the {finish} button means \"the appliance has finished\": the cycle is saved as finished, the finish notification is sent and WashData learns from it. A run shorter than Min Cycle Duration is still saved as interrupted, unless it ran at least 55% of a learned program's usual length. It is pressed by: {users}.\n\nIf one of them presses it to stop a program early, make it press the Cancel Cycle button of {device} instead, which saves the cycle as interrupted and sends no finish notification. If Finish is what it means, ignore this. This goes away at the next start once nothing presses the button."
     }
   },
   "exceptions": {

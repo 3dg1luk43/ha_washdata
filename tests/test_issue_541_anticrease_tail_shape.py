@@ -128,6 +128,10 @@ def test_a_change_only_plug_reporting_a_pulse_does_not_end_the_programme_late() 
     """Each pulse a 50 W report and the drop back 20 s later, then nothing for 100 s:
     two pulses stay two pulses, not one stretch of activity."""
     t, p = _trace(SPIN_END)
+    # The trace ends on the first pulse's 50 W report: its drop 20 s later, as for
+    # every pulse below (else step-hold reads 140 s of drum, PR #558 review).
+    t.append(SPIN_END + 20.0)
+    p.append(1.0)
     x = SPIN_END + 120.0
     for _ in range(15):
         t += [x, x + 20.0]
@@ -377,3 +381,57 @@ def test_the_reporters_soak_runs_are_not_closed_early(tmp_path, monkeypatch) -> 
         row = rows[cid]
         assert row["ac_final_s"] is not None, row
         assert row["first_end_s"] - row["prog_end_s"] <= 360.0, row
+
+
+@pytest.mark.parametrize("t, p, pulses", [
+    # PR #558 review (round 9): one burst reported every 20 s is 45 s long, no pulse.
+    ([0, 20, 40, 45], [20, 20, 20, 0], 0),
+    ([0, 5, 10, 45], [20, 20, 20, 0], 0),
+    # A sparse plug's genuine burst of at most 30 s still counts.
+    ([0, 15, 25], [60, 60, 3], 1),
+    ([0, 20, 40, 55, 70], [60, 3, 60, 60, 3], 2),
+    # The second burst runs 40 s (40 -> 80): only the first is a pulse.
+    ([0, 20, 40, 60, 80], [60, 3, 60, 60, 3], 1),
+])
+def test_a_sparse_report_does_not_shorten_a_burst(t, p, pulses) -> None:
+    assert sr.short_pulses(t, p, 10.0, 30.0) == pulses
+
+
+def test_the_pulse_habit_does_not_depend_on_the_row_order() -> None:
+    """PR #558 review round 10: the end finders sort the trace, the pulse count read
+    the last ROW as the latest reading; an import keeping its list order moved one
+    quiet reading earlier and the same member lost its pulse habit."""
+    t, p = _trace(SPIN_END + 250, step=3.0)
+    t.append(SPIN_END + 400)
+    p.append(1.0)
+    ordered = sr.member_tail_reference([(t, p, t[-1])], quiet_w=STOP)
+    t2, p2 = t[:-1], p[:-1]
+    t2.insert(len(t2) - 20, t[-1])
+    p2.insert(len(p2) - 20, p[-1])
+    shuffled = sr.member_tail_reference([(t2, p2, t[-1])], quiet_w=STOP)
+    assert ordered["pulsed"] == 1
+    assert shuffled == ordered
+
+
+def _sparse_tail_trace() -> tuple[list[float], list[float]]:
+    t = [float(x) for x in range(0, 561, 10)]
+    p = [2300.0 if x < 200 else 200.0 for x in t]
+    t += [590.0, 650.0, 710.0]
+    p += [100.0, 100.0, 100.0]
+    t += [float(x) for x in range(770, 1001, 10)]
+    p += [1.0] * (len(t) - len(p))
+    return t, p
+
+
+def test_sparse_activity_after_the_end_is_not_the_tail() -> None:
+    """PR #558 review round 10: 100 W read at 590, 650 and 710 s, quiet from 770.
+    Each capped hold looked like a short burst, so the end landed at 620 s and the
+    120 s of drum after it counted as tail."""
+    t, p = _sparse_tail_trace()
+    assert sr.quiet_tail_end_s(t, p, 5.0) is None
+
+
+def test_short_pulses_after_the_end_are_still_a_tail() -> None:
+    t, p = _trace(SPIN_END + 600, step=3.0)
+    end = sr.quiet_tail_end_s(t, p, STOP)
+    assert end is not None and abs(end - SPIN_END) < 10

@@ -56,6 +56,7 @@
       }
     },
     "error": {
+      "unknown": "Uventet fejl",
       "timer_default_message": "{device}: timer på {minutes} min",
       "timer_pause_action_title": "Genoptag cyklus",
       "timer_pause_body_suffix": "Cyklussen er sat på pause. Åbn WashData-panelet for at genoptage.",
@@ -525,7 +526,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Tving afslutningscyklus\" hedder nu \"Afslut cyklus\"",
-      "description": "Siden WashData 0.6.3 betyder knappen {finish} \"apparatet er færdigt\": cyklussen gemmes som færdig, notifikationen om færdig cyklus sendes, og WashData lærer af cyklussen. Følgende trykker på den: {users}.\n\nHvis en af dem trykker på den for at stoppe et program før tid, så lad den i stedet trykke på knappen \"Annuller cyklus\" for {device}. Den gemmer cyklussen som afbrudt og sender ingen notifikation om færdig cyklus. Hvis det er \"Afslut cyklus\", der menes, kan du ignorere dette. Det forsvinder ved næste start, når intet længere trykker på knappen."
+      "description": "Siden WashData 0.6.3 betyder knappen {finish} \"apparatet er færdigt\": cyklussen gemmes som færdig, notifikationen om færdig cyklus sendes, og WashData lærer af cyklussen. En cyklus, der er kortere end Minimum cyklusvarighed, gemmes stadig som afbrudt, medmindre den har kørt mindst 55 % af et lært programs sædvanlige varighed. Følgende trykker på den: {users}.\n\nHvis en af dem trykker på den for at stoppe et program før tid, så lad den i stedet trykke på knappen \"Annuller cyklus\" for {device}. Den gemmer cyklussen som afbrudt og sender ingen notifikation om færdig cyklus. Hvis det er \"Afslut cyklus\", der menes, kan du ignorere dette. Det forsvinder ved næste start, når intet længere trykker på knappen."
     }
   },
   "exceptions": {

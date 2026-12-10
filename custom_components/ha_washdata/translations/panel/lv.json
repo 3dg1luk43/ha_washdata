@@ -852,7 +852,7 @@
     "wipe_all_msg": "⚠️ Tas neatgriezeniski dzēš VISUS ciklus un profilus. Šo nevar atsaukt.",
     "wipe_all_ok": "Dzēst visu",
     "force_stop_title": "Pabeigt ciklu",
-    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData saglabā ciklu kā pabeigtu un nosūta beigu paziņojumu. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
+    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData saglabā ciklu kā pabeigtu un nosūta beigu paziņojumu. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, joprojām tiek saglabāts kā pārtraukts, ja vien tas nav ilgis vismaz 55% no kādas iemācītas programmas parastā ilguma. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
     "store_import": "Importēt atsauces ciklu",
     "store_share": "Kopīgot kopienas veikalā",
     "store_share_device": "Kopīgot šo ierīci",
