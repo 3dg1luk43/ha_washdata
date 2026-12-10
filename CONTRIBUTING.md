@@ -23,7 +23,8 @@ Closed automatically:
   everything it asks for or reply
 - a PR with no linked issue, 3 days after the bot's warning (a PR whose linked issue is not yet
   accepted waits for the maintainer instead, as long as its template is filled in)
-- a PR whose template is left empty, 5 days after the warning, or deleted, at once
+- a PR whose template is left empty, 5 days after the warning, or deleted, within half an hour
+  (open PRs are checked every 30 minutes)
 
 If a bot or the maintainer closed your issue and the problem is still there, comment `/reopen` on it.
 

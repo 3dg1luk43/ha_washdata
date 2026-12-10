@@ -72,6 +72,7 @@ Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
 ### Developer
 
+- Issue and PR checks: the PR check had not run since 2026-12-07 (GitHub now blocks `pull_request_target` on public repositories), so PRs without the template stayed open; it now checks the open PRs every 30 minutes. A free-form issue or PR with one heading that looks like the template's is closed too, an issue whose check GitHub lost is caught within 6 hours, and the issue form's version check reads "ha_washdata 0.6.2" as 0.6.2 instead of calling it outdated ([#560](https://github.com/3dg1luk43/ha_washdata/issues/560)).
 - `end_gate_eval.py` prints the ends per gate for each device type (rows carry `end_gate`; the `--check` baseline is unchanged).
 - `tests/fixtures/store_id_vectors.json` holds store id vectors generated from the store's `lib/ids.js`; the store repo tests the same file, so the two id functions cannot drift apart again.
 - The numbers behind retiring the end-setting suggestions are in `devtools/end_setting_suggestion_summary.json`; the scripts that produced them are in the git commit that added it. `min_off_gap_eval.py` no longer has a SHIPPED row. `devtools/testbox/check_safety_fix.sh` checks the safety-fix wiring on a real Home Assistant, `check_sidebar_toggle.sh` the sidebar option and the old-chart cleanup.

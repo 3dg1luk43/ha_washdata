@@ -1,0 +1,265 @@
+# WashData - Home Assistant integration for appliance cycle monitoring via smart plugs.
+# Copyright (C) 2026 Lukas Bandura
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""Register item 766: the issue and PR template gates.
+
+* Since 2026-12-02 GitHub blocks ``pull_request_target`` on public repositories by
+  default, so every run of validate_pr.yml ended in ``startup_failure`` and no PR
+  was checked (PR #559 had no template and stayed open). The validator now sweeps
+  the open PRs on a schedule.
+* One generic heading ("## Testing" in a PR, "## Expected Behavior" in an issue)
+  counted as "the template was used", so a free-form body escaped the close.
+* A run lost on GitHub's side (#521: a run with no jobs) left a templateless issue
+  open for good. A scheduled sweep catches it.
+
+The shipped github-script text is extracted from the workflow YAML and run by
+``devtools/workflow_script_harness.mjs`` against an in-memory repository.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+WF = REPO / ".github" / "workflows"
+HARNESS = REPO / "devtools" / "workflow_script_harness.mjs"
+NOW = "2026-12-10T12:00:00Z"
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("node") is None, reason="node is required to run the workflow scripts"
+)
+
+
+def _wf(name: str) -> dict:
+    data = yaml.safe_load((WF / name).read_text(encoding="utf-8"))
+    # PyYAML reads the bare key `on` as True.
+    data["on"] = data.pop(True, data.get("on"))
+    return data
+
+
+def _script(name: str, job: str) -> str:
+    return _wf(name)["jobs"][job]["steps"][0]["with"]["script"]
+
+
+def _run(name: str, job: str, items: list[dict], *, event: str = "schedule",
+         payload: dict | None = None) -> dict[str, Any]:
+    spec = {
+        "script": _script(name, job), "eventName": event, "payload": payload or {},
+        "owner": "o", "repo": "r", "now": NOW, "items": items,
+    }
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+        json.dump(spec, fh)
+        path = fh.name
+    try:
+        proc = subprocess.run(
+            ["node", str(HARNESS), path], capture_output=True, text=True, timeout=60,
+            check=False,
+        )
+    finally:
+        Path(path).unlink(missing_ok=True)
+    assert proc.returncode == 0, f"harness failed:\n{proc.stderr}"
+    return json.loads(proc.stdout)
+
+
+TEMPLATE = (REPO / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+
+
+def _pr(number: int, body: str, **kw: Any) -> dict:
+    return {"number": number, "body": body, "pull_request": {"url": "x"}, **kw}
+
+
+def _filled(body: str = TEMPLATE) -> str:
+    return (
+        body.replace("Closes #<!-- must already have the `accepted` label -->", "Closes #7")
+        .replace("<!-- What problem does this solve, and how? -->",
+                 "Fixes the dryer countdown in heater pauses by comparing the same minute.")
+        .replace("- [ ] Bug fix", "- [x] Bug fix")
+    )
+
+
+FREE_FORM_559 = (
+    "## Problem\nNotification actions are checked with `cv.SCRIPT_SCHEMA` only.\n\n"
+    "## Fix\nBoth validation steps now run once.\n\n## Tests\nAdded tests.\n"
+)
+
+
+# --- validate_pr.yml -------------------------------------------------------------
+
+def test_the_pr_validator_does_not_use_pull_request_target() -> None:
+    on = _wf("validate_pr.yml")["on"]
+    assert "pull_request_target" not in on
+    assert "schedule" in on and "workflow_dispatch" in on
+
+
+def test_a_pr_without_the_template_is_closed() -> None:
+    out = _run("validate_pr.yml", "check-completeness", [_pr(559, FREE_FORM_559)])
+    assert out["items"]["559"]["state"] == "closed"
+    assert any("template was not used" in c for c in out["items"]["559"]["comments"])
+
+
+def test_a_generic_testing_heading_is_not_the_template() -> None:
+    body = "## Description\nAdds a thing.\n\n## Testing\nRan it.\n"
+    out = _run("validate_pr.yml", "check-completeness", [_pr(600, body)])
+    assert out["items"]["600"]["state"] == "closed"
+
+
+def test_a_filled_template_passes() -> None:
+    out = _run("validate_pr.yml", "check-completeness", [_pr(601, _filled())])
+    assert out["items"]["601"] == {"state": "open", "labels": [], "comments": []}
+
+
+def test_an_unfilled_template_is_warned_once_across_sweeps() -> None:
+    first = _run("validate_pr.yml", "check-completeness", [_pr(602, TEMPLATE)])
+    item = first["items"]["602"]
+    assert item["state"] == "open" and item["labels"] == ["needs description"]
+    assert len(item["comments"]) == 1
+    again = _run("validate_pr.yml", "check-completeness", [_pr(
+        602, TEMPLATE, labels=item["labels"],
+        comments=[{"body": item["comments"][0]}],
+    )])
+    assert again["writes"] == []
+
+
+def test_owner_and_bot_prs_are_skipped() -> None:
+    out = _run("validate_pr.yml", "check-completeness", [
+        _pr(603, FREE_FORM_559, user={"login": "o", "type": "User"}),
+        _pr(604, "bump", user={"login": "dependabot[bot]", "type": "Bot"}),
+        _pr(605, FREE_FORM_559, user={"login": "gitlocalize-app[bot]", "type": "Bot"}),
+    ])
+    assert out["writes"] == []
+
+
+def test_a_closed_pr_is_not_swept() -> None:
+    out = _run("validate_pr.yml", "check-completeness", [_pr(606, FREE_FORM_559, state="closed")])
+    assert out["writes"] == []
+
+
+def test_the_issue_link_check_runs_over_every_open_pr() -> None:
+    accepted = {"number": 7, "body": "", "labels": ["accepted"]}
+    out = _run("validate_pr.yml", "check-issue-link", [
+        accepted,
+        _pr(610, _filled(), files=["custom_components/ha_washdata/manager.py"]),
+        _pr(611, _filled().replace("Closes #7", "Closes nothing"),
+            files=["custom_components/ha_washdata/manager.py"]),
+    ])
+    assert out["items"]["610"]["labels"] == []
+    assert out["items"]["611"]["labels"] == ["needs accepted issue"]
+    assert out["failed"] is None
+
+
+def test_one_pr_failing_does_not_stop_the_sweep() -> None:
+    """A PR whose check throws is reported; the others are still checked."""
+    out = _run("validate_pr.yml", "check-completeness", [
+        _pr(620, None),  # a null body
+        _pr(621, FREE_FORM_559),
+    ])
+    assert out["items"]["621"]["state"] == "closed"
+
+
+def test_dispatch_checks_one_pr() -> None:
+    out = _run("validate_pr.yml", "check-completeness",
+               [_pr(630, FREE_FORM_559), _pr(631, FREE_FORM_559)],
+               event="workflow_dispatch", payload={"inputs": {"pr": "630"}})
+    assert out["items"]["630"]["state"] == "closed"
+    assert out["items"]["631"]["state"] == "open"
+
+
+# --- issue_validator.yml: the template gate ---------------------------------------
+
+GATE = ("issue_validator.yml", "close-templateless-issues")
+MARKER = "<!-- templateless-issue-autoclose -->"
+FREE_FORM_521 = (
+    "**Environment**\n- Home Assistant 2026.10.4\n- WashData v0.5.9.1\n\n"
+    "**What I see**\nHA Core's memory grows by 200 MB per day.\n"
+)
+
+
+def _issue(number: int, body: str, **kw: Any) -> dict:
+    return {"number": number, "body": body, "created_at": "2026-12-09T08:00:00Z", **kw}
+
+
+def _opened(issue: dict, action: str = "opened", sender: str = "contributor") -> dict:
+    payload_issue = {
+        "number": issue["number"], "body": issue["body"], "state": "open",
+        "labels": [{"name": n} for n in issue.get("labels", [])],
+        "user": {"login": "contributor", "type": "User"},
+        "author_association": "CONTRIBUTOR",
+    }
+    return {"action": action, "issue": payload_issue, "sender": {"login": sender}}
+
+
+def test_one_generic_heading_is_not_an_issue_template() -> None:
+    issue = _issue(700, "## Expected Behavior\nIt should not leak.\n\nMore text.\n")
+    out = _run(*GATE, [issue], event="issues", payload=_opened(issue))
+    assert out["items"]["700"]["state"] == "closed"
+
+
+def test_a_web_form_body_is_kept() -> None:
+    body = ("### Describe the Bug\n\nIt splits.\n\n### Device Type\n\nDryer\n\n"
+            "### WashData Integration Version\n\n0.6.2\n")
+    issue = _issue(701, body)
+    out = _run(*GATE, [issue], event="issues", payload=_opened(issue))
+    assert out["writes"] == []
+
+
+def test_a_template_label_alone_keeps_it() -> None:
+    issue = _issue(702, FREE_FORM_521, labels=["bug"])
+    out = _run(*GATE, [issue], event="issues", payload=_opened(issue))
+    assert out["writes"] == []
+
+
+def test_a_reopen_by_someone_else_is_respected() -> None:
+    issue = _issue(703, FREE_FORM_521, comments=[{"body": MARKER + " closed"}])
+    out = _run(*GATE, [issue], event="issues",
+               payload=_opened(issue, action="reopened", sender="o"))
+    assert out["writes"] == []
+
+
+def test_the_sweep_closes_a_templateless_issue_a_lost_run_left_open() -> None:
+    out = _run(*GATE, [_issue(704, FREE_FORM_521)])
+    assert out["items"]["704"]["state"] == "closed"
+    assert any(MARKER in c for c in out["items"]["704"]["comments"])
+
+
+def test_the_sweep_leaves_noticed_owned_old_and_template_issues_alone() -> None:
+    out = _run(*GATE, [
+        _issue(705, FREE_FORM_521, comments=[{"body": MARKER + " closed earlier"}]),
+        _issue(706, FREE_FORM_521, author_association="OWNER", user={"login": "o", "type": "User"}),
+        _issue(707, FREE_FORM_521, created_at="2026-11-20T08:00:00Z"),
+        _issue(708, FREE_FORM_521, labels=["feature request"]),
+        _issue(709, FREE_FORM_521, user={"login": "x[bot]", "type": "Bot"}),
+        _issue(710, FREE_FORM_521, labels=["accepted"]),
+        _pr(711, FREE_FORM_559),
+    ])
+    assert out["writes"] == []
+
+
+def test_the_issue_gate_runs_on_a_schedule() -> None:
+    data = _wf("issue_validator.yml")
+    assert "schedule" in data["on"]
+    gate = data["jobs"]["close-templateless-issues"]["if"]
+    assert "schedule" in gate
+    # Every other job keeps to its own events.
+    for job in ("restore-template-label", "validate-bug-report"):
+        assert "schedule" not in data["jobs"][job]["if"]

@@ -1,20 +1,30 @@
 name: Validate Pull Request
 
+# A sweep of the open PRs, not a pull_request_target trigger: since 2026-12-02 GitHub
+# blocks pull_request_target on public repositories without an Actions policy, and
+# every run here ended in startup_failure, so no PR was checked (register item 766).
+# A fork PR's own `pull_request` run gets a read-only token (it cannot comment, label
+# or close) and waits for approval from a first-time contributor, so the checks run
+# from the default branch on a schedule instead. Every write is idempotent (bot
+# markers, labels), so a sweep repeats nothing already done. Run by hand for one PR
+# with the `pr` input.
 on:
-  pull_request_target:
-    types: [opened, edited, reopened, synchronize]
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to check now (blank: every open PR)"
+        required: false
+        default: ""
 
-# Default to read-only; the jobs below opt into the write scopes they need so
-# the elevated pull_request_target token is not granted to every step.
+# Default to read-only; the jobs below opt into the write scopes they need.
 permissions:
   contents: read
 
-# pull_request_target re-fires on every edit/synchronize. Bots (e.g. CodeRabbit
-# editing the PR body) can trigger several events in quick succession, which
-# previously produced overlapping runs that each posted a duplicate comment.
-# Serialize per PR and cancel superseded runs so only the latest state is acted on.
+# One sweep at a time; a newer one supersedes a slow one.
 concurrency:
-  group: validate-pr-${{ github.event.pull_request.number }}
+  group: validate-pr-sweep
   cancel-in-progress: true
 
 jobs:
@@ -31,21 +41,37 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const pr = context.payload.pull_request;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            // The open PRs (or the one asked for by hand), checked one by one so one
+            // failing PR does not stop the rest.
+            const wanted = String(((context.payload || {}).inputs || {}).pr || '').trim();
+            const prs = wanted
+              ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
+              : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+            const failures = [];
+            for (const pr of prs) {
+              try {
+                await checkCompleteness(pr);
+              } catch (e) {
+                failures.push(`#${pr.number}: ${e.message}`);
+              }
+            }
+            if (failures.length) core.setFailed(`Completeness check failed for ${failures.join('; ')}`);
+
+            async function checkCompleteness(pr) {
             const prNumber = pr.number;
             const prAuthor = pr.user.login;
             const prBody = pr.body || '';
 
             const GITLOCALIZE_BOT = 'gitlocalize-app[bot]';
-            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT) {
-              console.log(`Author is repo owner or GitLocalize bot (${prAuthor}), skipping completeness check.`);
+            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT || pr.user.type === 'Bot') {
+              console.log(`#${prNumber}: author is the repo owner or a bot (${prAuthor}), skipping completeness check.`);
               return;
             }
 
             if (pr.state === 'closed') {
-              console.log('PR is closed - skipping completeness check.');
+              console.log(`#${prNumber}: closed - skipping completeness check.`);
               return;
             }
 
@@ -86,8 +112,15 @@ jobs:
             // Distinguish "template deleted wholesale" from "template present but
             // incomplete". If none of the template's section headings survive, the
             // contributor removed the template entirely - a firmer, distinct message.
-            const TEMPLATE_HEADINGS = [/##\s*Description/i, /##\s*Type of Change/i, /##\s*Checklist/i, /##\s*Testing/i];
-            const templatePresent = TEMPLATE_HEADINGS.some(re => re.test(prBody));
+            // Only what is the template's own: its Type of Change heading, or a line of
+            // its checklist. "## Description" or "## Testing" alone is how many
+            // free-form PR bodies are written, and counted as the template.
+            const TEMPLATE_MARKS = [
+              /^#{2,3}[ \t]*Type of Change\b/im,
+              /The linked issue already had the `accepted` label/i,
+              /Rebuilt panel artifacts if I touched/i,
+            ];
+            const templatePresent = TEMPLATE_MARKS.some(re => re.test(prBody));
 
             if (!templatePresent) {
               // Template deleted entirely: close immediately, no grace period.
@@ -128,7 +161,10 @@ jobs:
             ].join('\n');
 
             if (existing) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              // The sweep repeats every half hour: rewrite the notice only when it changed.
+              if (existing.body !== body) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              }
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
               try {
@@ -137,6 +173,7 @@ jobs:
                 console.warn(`Could not add label "${LABEL}": ${e.message}. Make sure the label exists in the repo.`);
               }
             }
+            }  // checkCompleteness
 
   check-issue-link:
     name: Check Linked Accepted Issue
@@ -151,24 +188,38 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const pr = context.payload.pull_request;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            const wanted = String(((context.payload || {}).inputs || {}).pr || '').trim();
+            const prs = wanted
+              ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
+              : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+            const failures = [];
+            for (const pr of prs) {
+              try {
+                await checkIssueLink(pr);
+              } catch (e) {
+                failures.push(`#${pr.number}: ${e.message}`);
+              }
+            }
+            if (failures.length) core.setFailed(`Issue link check failed for ${failures.join('; ')}`);
+
+            async function checkIssueLink(pr) {
             const prNumber = pr.number;
             const prAuthor = pr.user.login;
             const prBody = pr.body || '';
 
             const GITLOCALIZE_BOT = 'gitlocalize-app[bot]';
-            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT) {
-              console.log(`Author is repo owner or GitLocalize bot (${prAuthor}), skipping issue link check.`);
+            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT || pr.user.type === 'Bot') {
+              console.log(`#${prNumber}: author is the repo owner or a bot (${prAuthor}), skipping issue link check.`);
               return;
             }
 
-            // Re-fetch current state: the event payload's state may be stale if
-            // another job (check-pr-template, close_incomplete_prs) ran first.
+            // Re-fetch current state: the completeness job of the same sweep may have
+            // closed it moments ago.
             const { data: currentPr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             if (currentPr.state === 'closed') {
-              console.log('PR is currently closed - skipping issue link check.');
+              console.log(`#${prNumber}: closed - skipping issue link check.`);
               return;
             }
 
@@ -228,8 +279,7 @@ jobs:
                 if (!removed) labelsCleared = false;
               }
               if (!labelsCleared) {
-                core.setFailed('Could not remove the auto-close label from this exempt PR. The notice is kept; re-run this check.');
-                return;
+                throw new Error('could not remove the auto-close label from this exempt PR; the notice is kept, the next sweep retries');
               }
               const prComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: prNumber, per_page: 100 });
               const notice = prComments.find(c => c.body && c.body.includes(BOT_MARKER));
@@ -280,12 +330,16 @@ jobs:
             const NEEDS_ISSUE_LABEL = 'needs accepted issue';
             const AWAITING_LABEL = 'awaiting maintainer';
 
+            // Only real changes: the sweep repeats every half hour.
+            const hasLabel = new Set((currentPr.labels || []).map(l => (typeof l === 'string' ? l : l.name)));
             const removeLabelSafe = async (name) => {
+              if (!hasLabel.has(name)) return;
               try {
                 await github.rest.issues.removeLabel({ owner, repo, issue_number: prNumber, name });
               } catch (_) {}
             };
             const addLabelSafe = async (name) => {
+              if (hasLabel.has(name)) return;
               try {
                 await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [name] });
               } catch (e) {
@@ -298,7 +352,10 @@ jobs:
             const existingNotice = prComments.find(c => c.body && c.body.includes(BOT_MARKER));
             const upsertNotice = async (body) => {
               if (existingNotice) {
-                await github.rest.issues.updateComment({ owner, repo, comment_id: existingNotice.id, body });
+                // Rewritten only when it changed: the sweep repeats every half hour.
+                if (existingNotice.body !== body) {
+                  await github.rest.issues.updateComment({ owner, repo, comment_id: existingNotice.id, body });
+                }
               } else {
                 await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
               }
@@ -377,3 +434,4 @@ jobs:
               '> ⏳ This PR will be **automatically closed in 3 days** if no issue is linked. Linking an issue moves it off the auto-close track, but note the issue must reach the `accepted` label before the PR is reviewed - a PR opened in parallel with a brand-new issue is not considered until then.',
             ].join('\n'));
             console.log(`PR #${prNumber} flagged - no accepted issue linked (3-day grace started).`);
+            }  // checkIssueLink
