@@ -93,3 +93,32 @@ test('coming back to Maintenance through the Cycles tab shows current usage', as
   await clickTab(page, 'history');
   await expect(page.locator('.wd-usage-line')).toContainText('About 4.1 cycles a week', { timeout: 8_000 });
 });
+
+test('a maintenance reply for the previous device does not replace the current one', async ({ page }) => {
+  // PR #558 review round 14: with the cache gone, a slow reply for device A landing
+  // after a switch to B overwrote B's maintenance data (success and failure alike).
+  await openMaintenance(page);
+  await expect(page.locator('.wd-usage-line')).toBeVisible({ timeout: 8_000 });
+  const shown = await page.evaluate(async () => {
+    const el = document.querySelector('ha-washdata-panel') as any;
+    const w = window as any;
+    const eid = el._devices[el._selIdx].entry_id;
+    const results: unknown[] = [];
+    for (const fail of [false, true]) {
+      let release: (v: unknown) => void = () => {};
+      let reject: (e: unknown) => void = () => {};
+      w.__ws_handlers['ha_washdata/get_maintenance_log'] = () =>
+        new Promise((res, rej) => { release = res; reject = rej; });
+      const pending = el._fetchMaintenance(eid);
+      const sel = el._selIdx;
+      el._selIdx = 99;                       // the user picked another device
+      el._maintenance = { marker: 'device B' };
+      if (fail) reject(new Error('late failure for A')); else release({ marker: 'device A' });
+      await pending;
+      results.push(el._maintenance);
+      el._selIdx = sel;
+    }
+    return results;
+  });
+  expect(shown).toEqual([{ marker: 'device B' }, { marker: 'device B' }]);
+});

@@ -200,6 +200,7 @@ from custom_components.ha_washdata.signal_processing import integrate_cycle_wh  
 from custom_components.ha_washdata.time_utils import (  # noqa: E402
     SYNTHETIC_OFFSETS_KEY,
     offset_key,
+    set_synthetic_offsets,
     synthetic_offset_keys,
 )
 
@@ -1143,7 +1144,12 @@ def relabel_hand_ends(
         # (production stores them on purpose): only the quiet test reads real
         # readings (PR #558 review).
         whole = device_type == DEVICE_TYPE_DISHWASHER
-        kept = list(_cycle_readings(c)) if whole else pts[: last + 1]
+        # Elsewhere cut at the last activity, keeping every row up to it, synthetic
+        # ones too (an outage's keepalive zeroes), as the live Finish keeps them; the
+        # quiet test and the cut point read real readings (PR #558 review).
+        kept = list(_cycle_readings(c)) if whole else [
+            (t, p) for t, p in _cycle_readings(c) if t <= pts[last][0]
+        ]
         new = dict(c)
         new["power_data"] = [[float(t), float(p)] for t, p in kept]
         new["duration"] = float(kept[-1][0])
@@ -1155,7 +1161,9 @@ def relabel_hand_ends(
         new["termination_reason"] = TerminationReason.USER_FINISH
         new["end_gate"] = EndGate.USER_FINISH
         if not whole:
-            new.pop(SYNTHETIC_OFFSETS_KEY, None)
+            # Only the offsets of rows still in the trace (none: the field goes).
+            set_synthetic_offsets(new, c.get(SYNTHETIC_OFFSETS_KEY)
+                                  if isinstance(c.get(SYNTHETIC_OFFSETS_KEY), list) else None)
         if interrupted_min_s is not None and completion_min_s is not None:
             short = new["duration"] < max(float(interrupted_min_s), float(completion_min_s))
             new["status"] = "interrupted" if short else "completed"

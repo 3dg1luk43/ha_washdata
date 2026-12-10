@@ -14646,6 +14646,7 @@ class ProfileStore:
         # ── Step 5: envelopes -- carry for definition-only profiles, rebuild the rest ─
         src_envs = data_dict.get("envelopes") if isinstance(data_dict.get("envelopes"), dict) else {}
         local_envs = self._data.setdefault("envelopes", {})
+        carried: set[str] = set()
         for orig, new_name in name_remap.items():
             if new_name in touched:
                 continue  # will be rebuilt from imported cycles
@@ -14655,11 +14656,15 @@ class ProfileStore:
             # discarded — otherwise matching keeps using the old shape).
             if orig in src_envs and (new_name not in local_envs or new_name in overwritten):
                 local_envs[new_name] = src_envs[orig]  # keep it matchable without raw traces
+                carried.add(new_name)
         for p in sorted(touched):
             await self.async_rebuild_envelope(p)
-        # A programme the file defines keeps the carry above; a local one whose
-        # references went is rebuilt from what still shapes it, its sample re-pointed.
-        for p in sorted(ref_orphans - touched - set(name_remap.values())):
+        # A programme given the file's envelope above keeps it; any other whose
+        # references went is rebuilt from what still shapes it (none: its envelope
+        # goes), its sample re-pointed. The file defining it is not enough: with no
+        # envelope carried, the old one was built from the removed references (PR
+        # #558 review).
+        for p in sorted(ref_orphans - touched - carried):
             if p not in local_profiles:
                 continue
             await self.async_rebuild_envelope(p)

@@ -109,86 +109,96 @@ jobs:
               candidates = [issue];
             }
 
+            // One issue's API failure must not end the sweep: the rest are still
+            // checked, and the run fails at the end, naming it (PR #558 review).
+            const failures = [];
             for (const issue of candidates) {
-              const verdict = usedTemplate(issue);
-              if (verdict.used) {
-                console.log(`#${issue.number}: template detected (label=${verdict.hasTemplateLabel}, headings=${verdict.headings}) - leaving open.`);
-                continue;
-              }
+              try {
+                const verdict = usedTemplate(issue);
+                if (verdict.used) {
+                  console.log(`#${issue.number}: template detected (label=${verdict.hasTemplateLabel}, headings=${verdict.headings}) - leaving open.`);
+                  continue;
+                }
 
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner, repo, issue_number: issue.number, per_page: 100,
-              });
-              const notices = comments.filter(c => c.body && c.body.includes(MARKER));
-              const alreadyNoticed = notices.length > 0;
-              if (context.eventName === 'schedule') {
-                // The listing is minutes old by now: a maintainer may have labelled
-                // it, the author restored the template or closed it (PR #558 review).
-                // Read first, events after: a reopen that left it open is then in
-                // the events read below (PR #558 review).
-                const fresh = (await github.rest.issues.get({
-                  owner, repo, issue_number: issue.number,
-                })).data;
-                if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
-                  console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
-                  continue;
-                }
-                // A maintainer's comment is a touch too: /fine clears the only label
-                // and says it is queued for review (PR #558 review).
-                if (comments.some(c => EXEMPT.includes(c.author_association) &&
-                    (c.user || {}).type !== 'Bot')) {
-                  console.log(`#${issue.number}: a maintainer commented - leaving it.`);
-                  continue;
-                }
-                const events = await github.paginate(github.rest.issues.listEvents, {
+                const comments = await github.paginate(github.rest.issues.listComments, {
                   owner, repo, issue_number: issue.number, per_page: 100,
                 });
-                // Reopened by someone other than its author: a maintainer keeping
-                // it, as the event path decides, notice or not (PR #558 review).
-                const author = (issue.user || {}).login;
-                if (events.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
-                  console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
-                  continue;
+                const notices = comments.filter(c => c.body && c.body.includes(MARKER));
+                const alreadyNoticed = notices.length > 0;
+                if (context.eventName === 'schedule') {
+                  // The listing is minutes old by now: a maintainer may have labelled
+                  // it, the author restored the template or closed it (PR #558 review).
+                  // Read first, events after: a reopen that left it open is then in
+                  // the events read below (PR #558 review).
+                  const fresh = (await github.rest.issues.get({
+                    owner, repo, issue_number: issue.number,
+                  })).data;
+                  if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
+                    console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
+                    continue;
+                  }
+                  // A maintainer's comment is a touch too: /fine clears the only label
+                  // and says it is queued for review (PR #558 review).
+                  if (comments.some(c => EXEMPT.includes(c.author_association) &&
+                      (c.user || {}).type !== 'Bot')) {
+                    console.log(`#${issue.number}: a maintainer commented - leaving it.`);
+                    continue;
+                  }
+                  const events = await github.paginate(github.rest.issues.listEvents, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  // Reopened by someone other than its author: a maintainer keeping
+                  // it, as the event path decides, notice or not (PR #558 review).
+                  const author = (issue.user || {}).login;
+                  if (events.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
+                    console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
+                    continue;
+                  }
+                  // Noticed, closed and open again: someone reopened it on purpose. A
+                  // notice with no close after it (the close failed) is retried,
+                  // without a second notice; a close from before the notice does not
+                  // count (PR #558 review).
+                  const noticedAt = alreadyNoticed
+                    ? Math.min(...notices.map(c => Date.parse(c.created_at) || 0)) : null;
+                  if (alreadyNoticed && events.some(e =>
+                    e.event === 'closed' && (Date.parse(e.created_at) || 0) >= noticedAt)) {
+                    console.log(`#${issue.number}: closed before and open again - leaving it.`);
+                    continue;
+                  }
                 }
-                // Noticed, closed and open again: someone reopened it on purpose. A
-                // notice with no close after it (the close failed) is retried,
-                // without a second notice; a close from before the notice does not
-                // count (PR #558 review).
-                const noticedAt = alreadyNoticed
-                  ? Math.min(...notices.map(c => Date.parse(c.created_at) || 0)) : null;
-                if (alreadyNoticed && events.some(e =>
-                  e.event === 'closed' && (Date.parse(e.created_at) || 0) >= noticedAt)) {
-                  console.log(`#${issue.number}: closed before and open again - leaving it.`);
-                  continue;
+
+                if (!alreadyNoticed) {
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: issue.number,
+                    body: [
+                      MARKER,
+                      `Hi @${issue.user.login}, this issue was opened **without using one of our issue templates**, so it has been closed automatically.`,
+                      '',
+                      'Free-form issues cannot be triaged: the templates collect the details we need (version, device, logs, reproduction steps) before anything can be investigated. **Issues that skip the template entirely are not dealt with.**',
+                      '',
+                      'Please open a new issue using one of the templates and fill it in:',
+                      `- [🐛 Bug Report](https://github.com/${owner}/${repo}/issues/new?template=bug_report.yml)`,
+                      `- [✨ Feature Request](https://github.com/${owner}/${repo}/issues/new?template=feature_request.yml)`,
+                      `- [📚 Documentation](https://github.com/${owner}/${repo}/issues/new?template=documentation.yml)`,
+                      '',
+                      `> Just have a question or want to float an idea? Use [Discussions](https://github.com/${owner}/${repo}/discussions) instead. Translation fixes go to [GitLocalize](https://gitlocalize.com/repo/10819).`,
+                    ].join('\n'),
+                  });
                 }
-              }
 
-              if (!alreadyNoticed) {
-                await github.rest.issues.createComment({
-                  owner, repo, issue_number: issue.number,
-                  body: [
-                    MARKER,
-                    `Hi @${issue.user.login}, this issue was opened **without using one of our issue templates**, so it has been closed automatically.`,
-                    '',
-                    'Free-form issues cannot be triaged: the templates collect the details we need (version, device, logs, reproduction steps) before anything can be investigated. **Issues that skip the template entirely are not dealt with.**',
-                    '',
-                    'Please open a new issue using one of the templates and fill it in:',
-                    `- [🐛 Bug Report](https://github.com/${owner}/${repo}/issues/new?template=bug_report.yml)`,
-                    `- [✨ Feature Request](https://github.com/${owner}/${repo}/issues/new?template=feature_request.yml)`,
-                    `- [📚 Documentation](https://github.com/${owner}/${repo}/issues/new?template=documentation.yml)`,
-                    '',
-                    `> Just have a question or want to float an idea? Use [Discussions](https://github.com/${owner}/${repo}/discussions) instead. Translation fixes go to [GitLocalize](https://gitlocalize.com/repo/10819).`,
-                  ].join('\n'),
-                });
+                if (issue.state === 'open') {
+                  await github.rest.issues.update({
+                    owner, repo, issue_number: issue.number,
+                    state: 'closed', state_reason: 'not_planned',
+                  });
+                }
+                console.log(`#${issue.number}: closed - no issue template used.`);
+              } catch (e) {
+                failures.push(`#${issue.number}: ${e.message}`);
               }
-
-              if (issue.state === 'open') {
-                await github.rest.issues.update({
-                  owner, repo, issue_number: issue.number,
-                  state: 'closed', state_reason: 'not_planned',
-                });
-              }
-              console.log(`#${issue.number}: closed - no issue template used.`);
+            }
+            if (failures.length) {
+              core.setFailed(`Template gate failed for ${failures.join('; ')}`);
             }
 
   handle-fine-command:

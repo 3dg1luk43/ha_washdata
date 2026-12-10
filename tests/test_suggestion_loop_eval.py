@@ -735,3 +735,24 @@ def test_apply_all_writes_the_coerced_value_the_handler_writes(monkeypatch):
     assert refused is None
     assert seen == {"stop_threshold_w": 0.001}
     assert updates == {"stop_threshold_w": 0.001}
+
+
+def test_relabel_keeps_the_synthetic_readings_inside_the_kept_trace() -> None:
+    """PR #558 review round 14: the cut was built from the real readings only, so a
+    keepalive zero inside the run went too and the outage read as a steady 400 W:
+    more energy than the live Finish stores (it keeps them up to the last activity)."""
+    from custom_components.ha_washdata.signal_processing import integrate_cycle_wh
+
+    rows = [[0.0, 400.0], [300.0, 400.0], [360.0, 0.0], [420.0, 0.0], [480.0, 400.0],
+            [600.0, 400.0], [660.0, 0.5], [900.0, 0.5]]
+    c = {"id": "s", "status": "completed", "termination_reason": "user",
+         "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:15:00+00:00",
+         "duration": 900.0, "power_data": rows, "energy_wh": 999.0,
+         loop.SYNTHETIC_OFFSETS_KEY: [360.0, 420.0]}
+    out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "quiet")
+    assert n == 1
+    kept = out[0]["power_data"]
+    assert kept == rows[:6]
+    assert out[0][loop.SYNTHETIC_OFFSETS_KEY] == [360.0, 420.0]
+    assert out[0]["energy_wh"] == round(integrate_cycle_wh(
+        np.array([t for t, _p in kept]), np.array([p for _t, p in kept])), 3)

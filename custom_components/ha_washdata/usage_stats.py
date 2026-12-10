@@ -46,7 +46,12 @@ def _start(cycle: Any) -> datetime | None:
             # A legacy numeric start (epoch seconds), as ``pump_runs_today`` reads it.
             when = datetime.fromtimestamp(float(raw), tz=timezone.utc)
         elif isinstance(raw, str) and raw:
-            when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            try:
+                when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            except ValueError:
+                # Epoch seconds as text, which the store also reads as a start
+                # (``profile_store._parse_start_dt``, PR #558 review).
+                when = datetime.fromtimestamp(float(raw), tz=timezone.utc)
         else:
             return None
         # In UTC, so a window is elapsed time: a local wall clock 30 days back is

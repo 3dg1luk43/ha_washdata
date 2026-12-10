@@ -301,17 +301,19 @@ def test_an_infinite_delay_does_not_raise(raw: float) -> None:
     _fold_unload_reminder_payload(payload, {})
 
 
+@pytest.mark.parametrize("typed", [0, 0.5])
 async def test_a_typed_delay_of_0_saves_the_default(
-    hass: HomeAssistant, setup_washdata_entry, hass_ws_client
+    hass: HomeAssistant, setup_washdata_entry, hass_ws_client, typed: float
 ) -> None:
     """PR #558 review round 8: a delay of 0 is the retired "off", which the
     manager still reads as off, under a switch that says on. Saved, the default
-    applies, as the migration and imports already do."""
+    applies, as the migration and imports already do. Round 14: 0.5 is 0 too, in the
+    whole minutes the manager reads; it was stored and silenced the reminder."""
     entry = await setup_washdata_entry(options={CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 30})
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({
         "type": f"{DOMAIN}/set_options", "entry_id": entry.entry_id,
-        "options": {CONF_NOTIFY_UNLOAD_ENABLED: True, CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 0},
+        "options": {CONF_NOTIFY_UNLOAD_ENABLED: True, CONF_NOTIFY_UNLOAD_DELAY_MINUTES: typed},
     })
     res = await client.receive_json()
     await hass.async_block_till_done()

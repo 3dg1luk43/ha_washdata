@@ -110,3 +110,12 @@ async def test_the_cycle_count_sensor_carries_them(hass: Any, setup_washdata_ent
     assert attrs["stored_cycles"] == 13
     assert attrs["cycles_last_30_days"] == 10  # 0.1, 3.1, ... 27.1 days ago
     assert attrs["median_days_between_cycles_90d"] == 3.0
+
+
+@pytest.mark.parametrize("start", [1764604800, "1764604800", "1764604800.0"])
+def test_an_epoch_start_counts_as_text_too(start: Any) -> None:
+    """The store reads an epoch string as a start (``_parse_start_dt``); here it was
+    dropped, so an imported run kept with such a start was missing from the counts
+    (PR #558 review)."""
+    now = datetime(2025, 12, 20, tzinfo=timezone.utc)
+    assert usage_stats([{"start_time": start, "status": "completed"}], now, None)["count"] == 1

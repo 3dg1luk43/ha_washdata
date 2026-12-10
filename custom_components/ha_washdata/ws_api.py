@@ -2663,7 +2663,8 @@ async def ws_set_options(
         # migration and imports do (PR #558 review).
         if CONF_NOTIFY_UNLOAD_DELAY_MINUTES in new_options:
             try:
-                if float(new_options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES]) <= 0:
+                # Whole minutes, as the manager reads it: 0.5 is 0 there (PR #558 review).
+                if int(float(new_options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES])) <= 0:
                     new_options.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
                     dropped_reset_keys.add(CONF_NOTIFY_UNLOAD_DELAY_MINUTES)
                     # Sent without the switch (a settings-history Revert of the old

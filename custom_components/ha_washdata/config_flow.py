@@ -100,13 +100,15 @@ async def _record_structural_changes(
     hass: Any,
     entry: config_entries.ConfigEntry,
     new_options: dict[str, Any],
-    before: dict[str, Any] | None,
+    before: dict[str, Any] | None = None,
 ) -> None:
     """Record the structural fields this flow changes in the settings history, as a
     hand edit: otherwise the source map kept naming an earlier writer of the same
     value (Min Power 4 W by Apply, then 5 W and back to 4 W here; PR #558 review).
-    Awaited right after the write, under the options lock, with ``before`` read just
-    before it, as every other writer records (PR #558 review)."""
+    Under the options lock (PR #558 review). ``before`` (read just before the write)
+    only once the options are written: the reconfigure flow writes first; the options
+    flow records before HA writes its result, and with ``before`` the recorder read
+    the old options as the new ones (a Min Power change lost its Stop row)."""
     # pylint: disable-next=import-outside-toplevel
     from .ws_api import _record_option_changes
 
@@ -252,7 +254,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # pylint: disable=a
                     # lock a panel save takes; the history row after (PR #558 review).
                     before = _options_before(entry)
                     new_options = _merge_structural_options(entry, user_input)
-                    # NB: intentionally do NOT write entry.data here — post-3.6 the
+                    # NB: intentionally do NOT write entry.data here: post-3.6 the
                     # structural fields live in options and the display name is
                     # carried by the entry title (see
                     # test_reconfigure_saves_and_aborts_on_valid_input). Update only
@@ -336,15 +338,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 # pylint: disable-next=import-outside-toplevel
-                from .ws_api import _entry_options_lock, _options_before
+                from .ws_api import _entry_options_lock
 
                 async with _entry_options_lock(self.hass, entry.entry_id):
                     # Under the lock a panel save takes, so none lands between this
                     # history row and the flow's own write (PR #558 review): HA
                     # writes ``data`` when the step returns, with nothing awaited.
                     await _record_structural_changes(
-                        self.hass, entry, _merge_structural_options(entry, user_input),
-                        _options_before(entry),
+                        self.hass, entry, _merge_structural_options(entry, user_input)
                     )
                     # Merged after that await: a write landing during it is kept.
                     new_options = _merge_structural_options(entry, user_input)

@@ -12,9 +12,12 @@
  *           items: [{ number, body, title, labels, state, user, author_association,
  *                     created_at, pull_request, files, comments, events, after_list,
  *                     before_get, fail }] }
- *   after_list: applied right after the item is first listed (issues or PRs).
+ *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
- *   fail: { method: status } makes that call on the item throw (a 503, say).
+ *   fail: { method: status } makes that call on the item throw (a 503, say), before
+ *         any side effect. Methods: get, pullsGet, listComments, listEvents, listFiles,
+ *         addLabels, removeLabel, createComment, updateComment, deleteComment, update,
+ *         pullsUpdate. Retry delays (setTimeout) fire at once.
  *   out : { writes: [...], items: {number: {state, labels, comments}}, logs, failed }
  */
 import fs from 'node:fs';
@@ -74,8 +77,9 @@ const failIf = (it, method) => {
   }
   return it;
 };
-const applyAfterList = () => {
-  for (const it of items.values()) {
+// Only the items the listing returned: a hook on another item waits for its own.
+const applyAfterList = listed => {
+  for (const it of listed) {
     if (it.after_list) {
       Object.assign(it, it.after_list);
       it.after_list = null;
@@ -103,20 +107,20 @@ const github = {
     issues: {
       get: async ({ issue_number }) => ({ data: issueView(readByNumber(issue_number, 'get')) }),
       listForRepo: async ({ state = 'open', since }) => {
-        const data = [...items.values()]
+        const listed = [...items.values()]
           .filter(it => state === 'all' || it.state === state)
-          .filter(it => !since || it.created_at >= since)
-          .map(issueView);
-        applyAfterList();
+          .filter(it => !since || it.created_at >= since);
+        const data = listed.map(issueView);
+        applyAfterList(listed);
         return { data };
       },
       addLabels: async ({ issue_number, labels }) => {
-        const it = need(issue_number);
+        const it = failIf(need(issue_number), 'addLabels');
         for (const l of labels) if (!it.labels.includes(l)) it.labels.push(l);
         writes.push({ op: 'addLabels', number: it.number, labels });
       },
       removeLabel: async ({ issue_number, name }) => {
-        const it = need(issue_number);
+        const it = failIf(need(issue_number), 'removeLabel');
         if (!it.labels.includes(name)) {
           const e = new Error('Label does not exist');
           e.status = 404;
@@ -128,7 +132,7 @@ const github = {
       listComments: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listComments').comments] }),
       listEvents: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listEvents').events] }),
       createComment: async ({ issue_number, body }) => {
-        const it = need(issue_number);
+        const it = failIf(need(issue_number), 'createComment');
         it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });
         writes.push({ op: 'createComment', number: it.number, body });
       },
@@ -136,6 +140,7 @@ const github = {
         for (const it of items.values()) {
           const c = it.comments.find(x => x.id === comment_id);
           if (c) {
+            failIf(it, 'updateComment');
             c.body = body;
             writes.push({ op: 'updateComment', number: it.number, body });
             return;
@@ -147,6 +152,7 @@ const github = {
         for (const it of items.values()) {
           const i = it.comments.findIndex(x => x.id === comment_id);
           if (i >= 0) {
+            failIf(it, 'deleteComment');
             it.comments.splice(i, 1);
             writes.push({ op: 'deleteComment', number: it.number });
             return;
@@ -154,22 +160,22 @@ const github = {
         }
       },
       update: async ({ issue_number, state }) => {
-        const it = need(issue_number);
+        const it = failIf(need(issue_number), 'update');
         if (state) it.state = state;
         writes.push({ op: 'update', number: it.number, state });
       },
     },
     pulls: {
       list: async ({ state = 'open' }) => {
-        const data = [...items.values()]
-          .filter(it => it.pull_request && (state === 'all' || it.state === state))
-          .map(prView);
-        applyAfterList();
+        const listed = [...items.values()]
+          .filter(it => it.pull_request && (state === 'all' || it.state === state));
+        const data = listed.map(prView);
+        applyAfterList(listed);
         return { data };
       },
       get: async ({ pull_number }) => ({ data: prView(readByNumber(pull_number, 'pullsGet')) }),
       update: async ({ pull_number, state }) => {
-        const it = need(pull_number);
+        const it = failIf(need(pull_number), 'pullsUpdate');
         if (state) it.state = state;
         writes.push({ op: 'closePr', number: it.number, state });
       },
@@ -198,6 +204,9 @@ const origLog = console.log;
 const origWarn = console.warn;
 console.log = (...a) => logs.push(a.map(String).join(' '));
 console.warn = (...a) => logs.push(`warn: ${a.map(String).join(' ')}`);
+const origSetTimeout = globalThis.setTimeout;
+// A retry's back-off fires at once: the script's waits are not what is tested.
+globalThis.setTimeout = (fn, _ms, ...args) => origSetTimeout(fn, 0, ...args);
 try {
   if (spec.now) {
     const fixed = new Date(spec.now).getTime();
@@ -211,6 +220,7 @@ try {
 } finally {
   console.log = origLog;
   console.warn = origWarn;
+  globalThis.setTimeout = origSetTimeout;
 }
 const out = {};
 for (const it of items.values()) {

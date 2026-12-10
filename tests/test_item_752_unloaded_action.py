@@ -249,3 +249,31 @@ async def test_an_expired_clean_state_drops_its_queued_reminder(
     manager._reset_terminal_to_off()
     queued = manager._quiet_pending_notifications + manager._pending_notifications
     assert not any(n.get("event_type") == NOTIFY_EVENT_CLEAN for n in queued)
+
+
+async def test_unloaded_still_works_after_a_restart_once_repeats_were_stopped(
+    hass: HomeAssistant, setup_washdata_entry, freezer, hass_storage
+) -> None:
+    """PR #558 review round 14: "Stop reminding" ends the repeats only; a card that
+    still offers Unloaded (one sent on someone's arrival home) must work after a
+    restart, but the restored load had no listener once repeats were stopped."""
+    entry, manager, _ = await _reminded(
+        hass, setup_washdata_entry, freezer, **{CONF_NOTIFY_UNLOAD_REPEAT: True}
+    )
+    action = manager._unload_done_action_id
+    await _tap(hass, manager._unload_dismiss_action_id)
+    assert manager._unload_nag_dismissed is True
+    key = f"{STORAGE_KEY}.{entry.entry_id}.active"
+    on_disk = copy.deepcopy(hass_storage.get(key))
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    hass_storage[key] = on_disk
+    freezer.tick(timedelta(seconds=1200))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    manager = hass.data[DOMAIN][entry.entry_id]
+    assert manager.check_state() == STATE_CLEAN
+    assert manager._unload_nag_dismissed is True  # the repeats stay stopped
+
+    await _tap(hass, action)
+    assert manager.is_clean_state is False

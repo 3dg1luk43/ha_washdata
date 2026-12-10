@@ -4422,9 +4422,12 @@ class WashDataManager:
         if self._trigger_ended_program is None and isinstance(program, str):
             self._trigger_ended_program = program
         self._start_state_expiry_timer()
-        if self._notified_clean_laundry and not self._unload_nag_dismissed:
+        if self._notified_clean_laundry:
             # The delivered reminder's "Unloaded" (and "Stop reminding") must
-            # still work (item 752).
+            # still work (item 752), also once the repeats were stopped: a card sent
+            # on an arrival home still offers Unloaded, and the live listener stays
+            # after a dismissal too (PR #558 review). The dismissal keeps the
+            # repeats off.
             self._ensure_unload_action_listener()
         # The door first: one opened while HA was down took the load out, so an
         # arrival read after it reminds nobody (PR #558 review).
@@ -10393,7 +10396,7 @@ class WashDataManager:
         channel = bool(self._notify_finish_services or self._notify_actions)
         if (
             self._notify_unload_repeat
-            # Only hold while a delivery channel exists — otherwise no reminder (and
+            # Only hold while a delivery channel exists; otherwise no reminder (and
             # no dismiss button) is ever sent (dispatch is gated on the same
             # condition), so the hold would strand the Clean state forever.
             # Also bounded by NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS: the "Stop

@@ -239,3 +239,37 @@ test('an edit typed while Apply fix is in flight survives a later section switch
   await page.locator('button[data-sec="detection"]').first().click();
   await expect(stopIn).toHaveValue('3');
 });
+
+test('an edit changed and changed back while Apply fix is in flight is kept', async ({ page }) => {
+  // PR #558 review round 14: the cleanup compared pending values, so 0.5 -> 0.6 ->
+  // 0.5 typed during the request looked untouched and the applied value replaced it.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+  });
+  await showSuggested(page);
+  const stopIn = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await stopIn.fill('0.5');
+  await page.locator('button[data-sec]:not([data-sec="detection"])').first().click();
+  await page.locator('button[data-sec="detection"]').first().click();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__applyQ = [];
+    w.__ws_handlers['ha_washdata/apply_suggestions'] = () => new Promise(r => w.__applyQ.push(r));
+  });
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    defaults: OPTION_DEFAULTS,
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__applyQ.length)).toBe(1);
+  await stopIn.fill('0.6');
+  await stopIn.fill('0.5');
+  await page.evaluate(() => (window as any).__applyQ.forEach((r: any) =>
+    r({ success: true, applied: ['stop_threshold_w', 'start_threshold_w'] })));
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  await page.waitForTimeout(300);
+  await page.locator('button[data-sec]:not([data-sec="detection"])').first().click();
+  await page.locator('button[data-sec="detection"]').first().click();
+  await expect(stopIn).toHaveValue('0.5');
+});

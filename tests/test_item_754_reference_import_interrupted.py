@@ -101,3 +101,29 @@ async def test_a_replace_with_only_interrupted_cycles_keeps_the_references(hass)
             cycle_destination="reference", local_device_type="washing_machine",
         )
     assert len(store.get_reference_cycles()) == 1
+
+
+async def test_a_replaced_programme_with_no_usable_trace_loses_its_old_envelope(hass) -> None:
+    """PR #558 review round 14: a replace removed Cotton 40's references, the file
+    carried no envelope and its Cotton 40 trace was interrupted (skipped), yet the
+    rebuild left every programme the file defines alone: the envelope built from
+    the removed references stayed in matching."""
+    store = _store(hass)
+    await store.async_import_data_selective(
+        _payload([_cyc("done", "completed", "timeout")]),
+        selection={"categories": ["profiles", "real_cycles"]},
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    assert "Cotton 40" in store._data["envelopes"]  # noqa: SLF001
+    payload = _payload([
+        _cyc("cancelled", "interrupted", "user_cancel"),
+        {**_cyc("eco", "completed", "timeout"), "profile_name": "Eco"},
+    ])
+    payload["data"]["profiles"]["Eco"] = {"avg_duration": 3600}
+    await store.async_import_data_selective(
+        payload, selection={"categories": ["profiles", "real_cycles"]}, mode="replace",
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    assert not [r for r in store.get_reference_cycles() if r.get("profile_name") == "Cotton 40"]
+    assert "Cotton 40" not in store._data["envelopes"]  # noqa: SLF001
+    assert "Eco" in store._data["envelopes"]  # noqa: SLF001

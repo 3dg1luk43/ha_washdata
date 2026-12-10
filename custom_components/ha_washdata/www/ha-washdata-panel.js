@@ -4526,10 +4526,14 @@ class HaWashdataPanel extends HTMLElement {
   }
 
   async _fetchMaintenance(eid) {
+    // A reply for a device the user has since left is dropped: with no cache, a slow
+    // one replaced the current device's records (PR #558 review).
     try {
       const r = await this._ws({ type: `${_DOMAIN}/get_maintenance_log`, entry_id: eid });
+      if (!this._isActiveEntry(eid)) return;
       this._maintenance = r || {};
     } catch (err) {
+      if (!this._isActiveEntry(eid)) return;
       console.warn('[WashData panel] maintenance fetch error -', _wsErrText(err), err);
       this._maintenance = { _error: String(err && err.message || err) };
     }
@@ -14112,6 +14116,10 @@ class HaWashdataPanel extends HTMLElement {
       const el = e.target && e.target.closest ? e.target.closest('[data-opt]') : null;
       if (el && el.dataset.opt) {
         this._dirtyOptKeys.add(el.dataset.opt);
+        // Counted per key: Apply keeps an edit typed while it ran even when the
+        // value ends where it started (0.5 -> 0.6 -> 0.5, PR #558 review).
+        this._optEditRev = this._optEditRev || {};
+        this._optEditRev[el.dataset.opt] = (this._optEditRev[el.dataset.opt] || 0) + 1;
         // The user's edit is newer than a cascade fix of the same key: Save merges
         // the cascade last and would submit the older value (PR #558 review).
         if (this._cascadePending) delete this._cascadePending[el.dataset.opt];
@@ -15239,6 +15247,7 @@ class HaWashdataPanel extends HTMLElement {
       try {
         // The edits as sent: one typed while Apply runs is newer than the applied value.
         const sentPending = JSON.parse(JSON.stringify(this._pendingSettings || {}));
+        const sentRev = { ...(this._optEditRev || {}) };
         const res = await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys, values });
         if (res && res.success === false && (res.changed || []).length) {
           // A suggestion changed after the preview: nothing was written. Show the
@@ -15265,7 +15274,8 @@ class HaWashdataPanel extends HTMLElement {
         if (this._isActiveEntry(eid)) {
           for (const k of (res && res.applied) || []) {
             const pending = this._pendingSettings || {};
-            if (k in pending && (!(k in sentPending)
+            const editedSince = ((this._optEditRev || {})[k] || 0) !== (sentRev[k] || 0);
+            if (k in pending && (editedSince || !(k in sentPending)
                 || JSON.stringify(pending[k]) !== JSON.stringify(sentPending[k]))) continue;
             delete this._pendingSettings[k];
             this._dirtyOptKeys.delete(k);

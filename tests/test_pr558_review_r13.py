@@ -314,3 +314,39 @@ async def test_the_newest_history_row_matches_the_saved_value(
     rows = [r for r in store.get_settings_changelog() if r.get("key") == CONF_MIN_POWER]
     assert rows, store.get_settings_changelog()
     assert rows[0]["new"] == entry.options[CONF_MIN_POWER]
+
+
+@pytest.mark.parametrize("flow", ["reconfigure", "options"])
+async def test_a_min_power_change_under_an_unset_stop_records_the_stop_it_moved(
+    hass, setup_washdata_entry, flow,
+) -> None:
+    """The options flow recorded with ``before`` while HA had not written yet, so the
+    recorder read the old options as the new ones and left out the Stop row a Min
+    Power change makes under an unset Stop (PR #558 review round 14)."""
+    from homeassistant.const import CONF_NAME
+
+    from custom_components.ha_washdata.const import (
+        CONF_DEVICE_TYPE,
+        CONF_MIN_POWER,
+        CONF_POWER_SENSOR,
+        CONF_STOP_THRESHOLD_W,
+    )
+
+    entry = await setup_washdata_entry(options={CONF_MIN_POWER: 4.0})
+    assert CONF_STOP_THRESHOLD_W not in entry.options
+    store = hass.data[DOMAIN][entry.entry_id].profile_store
+    form = {CONF_NAME: "Washer", CONF_DEVICE_TYPE: "washing_machine",
+            CONF_POWER_SENSOR: "sensor.washer_power", CONF_MIN_POWER: 10.0}
+    if flow == "reconfigure":
+        res = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        await hass.config_entries.flow.async_configure(res["flow_id"], form)
+    else:
+        res = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(res["flow_id"], form)
+    await hass.async_block_till_done()
+    assert entry.options[CONF_MIN_POWER] == 10.0
+    stop_rows = [r for r in store.get_settings_changelog()
+                 if r.get("key") == CONF_STOP_THRESHOLD_W]
+    assert stop_rows, store.get_settings_changelog()

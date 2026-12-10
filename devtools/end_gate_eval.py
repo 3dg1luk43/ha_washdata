@@ -192,7 +192,8 @@ is the trace's value at that instant, after any tail ``--tumble-tail`` /
 ``--halt-at`` / ``--standby-tail`` added. The yardsticks stay the unmodified
 trace's. Every row also records how anti-wrinkle was entered (``aw_entry``, the
 reason of the finish that went there) and how often the trace's own tail left it
-as a new cycle (``aw_restarts``, item 560).
+for a start probe (``aw_restarts``, item 560: every anti_wrinkle -> starting, a
+probe that falls back as a false start included).
 
 **Option overrides (register item 469).** ``--set KEY=VALUE`` layers an option onto
 every replayed export as Apply all would save it (the active-span yardstick keeps
@@ -1388,7 +1389,9 @@ def _replay_export(
         if cadence is not None:
             standby_fields["cadence_s"] = [cadence[0], cadence[1]]
         # Item 560: how anti-wrinkle was entered (the reason of the finish that went
-        # there) and how often the trace's own tail left it as a new cycle.
+        # there) and how often the trace's own tail left it for a start probe (every
+        # anti_wrinkle -> starting; a probe that then falls back as a false start
+        # counts too, PR #558 review).
         aw_entry: str | None = None
         last_reason: str | None = None
         for ev in events:
@@ -1839,7 +1842,9 @@ def _print_summary(rows: list[dict[str, Any]]) -> None:
 
 
 def gate_counts(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
-    """Detected ends per device type and gate (item 753), ``ALL`` first."""
+    """Detected rows per device type by the gate that ended each row's primary piece
+    (the longest kept one, as ``Playground.finalize`` reports it; item 753), ``ALL``
+    first. A row split into pieces counts once, under that piece's gate."""
     out: dict[str, dict[str, int]] = {}
     for r in rows:
         if not r.get("detected"):
@@ -1855,14 +1860,16 @@ def _print_gate_counts(rows: list[dict[str, Any]]) -> None:
     counts = gate_counts(rows)
     if not counts:
         return
-    print("\nEnds per gate (the gate that ended each detected cycle):")
+    print("\nEnds per gate (one per detected row: the gate of its longest kept piece; "
+          "split pieces not counted):")
     for scope, by_gate in counts.items():
         parts = ", ".join(f"{g} {n}" for g, n in sorted(by_gate.items(), key=lambda kv: (-kv[1], kv[0])))
         print(f"  {scope:<16}{parts}")
 
 
 def _print_aw_restarts(rows: list[dict[str, Any]]) -> None:
-    """Item 560: rows whose own tail left anti-wrinkle as a new cycle, by entry."""
+    """Item 560: rows whose own tail left anti-wrinkle for a start probe (a false
+    start included), by entry."""
     entered = [r for r in rows if r.get("aw_entry")]
     if not entered:
         return
@@ -1872,7 +1879,8 @@ def _print_aw_restarts(rows: list[dict[str, Any]]) -> None:
         n[0] += 1
         n[1] += int(bool(r.get("aw_restarts")))
     print(
-        "\nanti-wrinkle re-opened by the trace's own tail (item 560): "
+        "\nanti-wrinkle left for a start probe by the trace's own tail (item 560; "
+        "false starts included): "
         + ", ".join(f"entered by {k}: {v[1]} of {v[0]}" for k, v in sorted(by.items()))
     )
 

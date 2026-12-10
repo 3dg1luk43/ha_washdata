@@ -471,3 +471,50 @@ def test_the_closer_leaves_a_pr_with_too_many_references_alone() -> None:
             labels=["needs accepted issue"], events=[labelled]),
     ], payload={"schedule": "0 11 * * *"})
     assert out["items"]["651"]["state"] == "open"
+
+
+# --- PR #558 review round 14 -------------------------------------------------------
+
+def test_one_failing_issue_does_not_stop_the_sweep() -> None:
+    """A 503 on one candidate ended the scheduled sweep: every later templateless
+    issue waited six hours for the next run."""
+    out = _run(*GATE, [_issue(720, FREE_FORM_521, fail={"listComments": 503}),
+                       _issue(721, FREE_FORM_521)])
+    assert out["items"]["721"]["state"] == "closed"
+    assert out["items"]["720"]["state"] == "open"
+    assert out["failed"] and "720" in out["failed"]
+
+
+def test_a_failed_close_is_reported_and_the_sweep_goes_on() -> None:
+    out = _run(*GATE, [_issue(722, FREE_FORM_521, fail={"update": 503}),
+                       _issue(723, FREE_FORM_521)])
+    assert out["items"]["723"]["state"] == "closed"
+    assert out["items"]["722"]["state"] == "open"
+    assert sum(MARKER in c for c in out["items"]["722"]["comments"]) == 1
+    assert out["failed"] and "722" in out["failed"]
+
+
+def test_a_label_that_cannot_be_removed_keeps_the_warning() -> None:
+    """The harness ignored `fail` on writes, so the exempt-PR path that keeps the
+    notice when the label cannot be removed was never exercised."""
+    out = _run("validate_pr.yml", "check-issue-link", [_pr(
+        660, _filled().replace("Closes #7", "Closes nothing"),
+        files=["custom_components/ha_washdata/translations/de.json"],
+        labels=["needs accepted issue"],
+        comments=[{"body": "<!-- pr-validator-issue-link-bot --> needs an issue"}],
+        fail={"removeLabel": 503},
+    )])
+    assert out["items"]["660"]["labels"] == ["needs accepted issue"]
+    assert len(out["items"]["660"]["comments"]) == 1
+    assert not [w for w in out["writes"] if w["op"] in ("removeLabel", "deleteComment")]
+    assert out["failed"] and "660" in out["failed"]
+
+
+def test_a_hook_on_an_unlisted_item_waits_for_its_own_listing() -> None:
+    """Listing the PRs also ran an issue's `after_list`: the issue turned accepted
+    though the listing never returned it, and the PR read it as accepted."""
+    out = _run("validate_pr.yml", "check-issue-link", [
+        {"number": 7, "body": "", "labels": [], "after_list": {"labels": ["accepted"]}},
+        _pr(661, _filled(), files=["custom_components/ha_washdata/manager.py"]),
+    ])
+    assert out["items"]["661"]["labels"] == ["awaiting maintainer"]

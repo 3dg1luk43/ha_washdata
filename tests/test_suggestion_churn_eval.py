@@ -289,3 +289,26 @@ def test_each_pass_reads_the_changelog_its_prefix_had(tmp_path: Path, monkeypatc
     # follows every end.
     assert seen == [(1, ["2026-02-01"]), (2, ["2026-02-01"]),
                     (3, ["2026-02-02", "2026-02-01"])], seen
+
+
+def test_the_correctives_run_before_the_operational_pass(tmp_path: Path, monkeypatch) -> None:
+    """PR #558 review round 14: the walk ran the operational pass first; production
+    runs the threshold correctives first (``LearningManager.process_cycle_end``), and
+    a correction still stored holds back a pump's Off Delay, so the replay offered it
+    a cycle late."""
+    (tmp_path / "synth").mkdir()
+    (tmp_path / "synth" / "export.json").write_text(json.dumps(_export()))
+    order: list[tuple[str, int]] = []  # (pass, stored cycles when it ran)
+    for name in ("generate_standby_floor_suggestions", "generate_start_threshold_suggestions",
+                 "generate_operational_suggestions"):
+        def spy(self, *a, _n=name, **k):
+            order.append((_n, len(self.profile_store.get_past_cycles())))
+            return {}
+        monkeypatch.setattr(suggestion_engine.SuggestionEngine, name, spy)
+    churn.run(tmp_path, ("shipped",), None, jobs=1)
+    ops = [i for i, (n, _c) in enumerate(order) if n == "generate_operational_suggestions"]
+    assert ops
+    for i in ops:
+        same_end = [n for n, c in order[:i] if c == order[i][1]]
+        assert same_end[-2:] == ["generate_standby_floor_suggestions",
+                                 "generate_start_threshold_suggestions"], order
