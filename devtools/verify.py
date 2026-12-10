@@ -178,7 +178,10 @@ def _need_corpus() -> str | None:
 
 
 def _pytest_workers(cores: int) -> list[str]:
-    return ["-n", str(cores)] if cores > 1 else ["--serial"]
+    """Always xdist, at least two workers: the suites are run and kept green on
+    xdist, and a 1-core grant used to run one process (``--serial``), where a test
+    hung after ~3600 others and grew to 17 GB (PR #558 round 13)."""
+    return ["-n", str(max(2, cores))]
 
 
 def _e2e(build: str) -> Callable[[int, Path], list[Command]]:
