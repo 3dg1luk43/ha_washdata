@@ -787,7 +787,8 @@
     "bp_replace_title": "Remplacer le modèle installé ?",
     "bp_replace_library_msg": "Home Assistant a une autre version de « {name} ». La remplacer par celle de la bibliothèque de modèles ? Les automatisations qui l'utilisent changent avec elle.",
     "cancel_cycle_title": "Annuler le cycle",
-    "cancel_cycle_msg": "Annuler le cycle ? Il est enregistré comme interrompu : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage."
+    "cancel_cycle_msg": "Annuler le cycle ? Il est enregistré comme interrompu : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage.",
+    "cancel_start_msg": "Annuler le démarrage ? Rien n'est enregistré : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage."
   },
   "msg": {
     "usage_too_short": "Pas encore assez d'historique pour indiquer la fréquence d'utilisation.",

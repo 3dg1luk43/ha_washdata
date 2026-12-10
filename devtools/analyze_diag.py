@@ -101,7 +101,7 @@ def _cadence_intervals(cycles: list[dict[str, Any]]) -> list[list[float]]:
         # user's label promoted (item 727a) was interrupted when live closed its
         # cadence, so live never counted it; one the cycle-end label promoted
         # (item 725) had its held intervals committed (PR #558 review).
-        if not learning.counts_for_cadence(c) or c.get("status_promoted") == "user_label":
+        if not learning.counts_for_cadence(c):
             continue
         out.append(slo.stored_cycle_intervals(c)[-_MAX_PER_CYCLE:])
     return out

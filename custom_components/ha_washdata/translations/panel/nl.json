@@ -863,7 +863,8 @@
     "bp_replace_title": "Het geïnstalleerde sjabloon vervangen?",
     "bp_replace_library_msg": "Home Assistant heeft een andere versie van \"{name}\". Vervangen door de versie uit de sjabloonbibliotheek? Automatiseringen die het gebruiken, veranderen mee.",
     "cancel_cycle_title": "Cyclus annuleren",
-    "cancel_cycle_msg": "De cyclus annuleren? Hij wordt opgeslagen als onderbroken: geen eindmelding, geen uitlaadherinnering, en WashData leert er niet van."
+    "cancel_cycle_msg": "De cyclus annuleren? Hij wordt opgeslagen als onderbroken: geen eindmelding, geen uitlaadherinnering, en WashData leert er niet van.",
+    "cancel_start_msg": "De start annuleren? Er wordt niets opgeslagen: geen eindmelding, geen uitlaadherinnering, en WashData leert er niet van."
   },
   "msg": {
     "usage_too_short": "Nog niet genoeg geschiedenis om te tonen hoe vaak het apparaat draait.",

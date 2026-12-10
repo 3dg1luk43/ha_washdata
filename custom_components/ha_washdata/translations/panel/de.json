@@ -863,7 +863,8 @@
     "bp_replace_title": "Installierte Vorlage ersetzen?",
     "bp_replace_library_msg": "Home Assistant hat eine andere Version von \"{name}\". Durch die Version aus der Vorlagenbibliothek ersetzen? Automatisierungen, die sie verwenden, ändern sich mit ihr.",
     "cancel_cycle_title": "Zyklus abbrechen",
-    "cancel_cycle_msg": "Den Zyklus abbrechen? Er wird als unterbrochen gespeichert: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus."
+    "cancel_cycle_msg": "Den Zyklus abbrechen? Er wird als unterbrochen gespeichert: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus.",
+    "cancel_start_msg": "Den Start abbrechen? Es wird nichts gespeichert: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus."
   },
   "msg": {
     "usage_too_short": "Noch zu wenig Verlauf, um zu zeigen, wie oft das Gerät läuft.",

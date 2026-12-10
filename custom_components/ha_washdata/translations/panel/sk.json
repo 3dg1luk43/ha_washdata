@@ -881,7 +881,8 @@
     "bp_replace_title": "Nahradiť nainštalovanú šablónu?",
     "bp_replace_library_msg": "Home Assistant má inú verziu \"{name}\". Nahradiť ju verziou z knižnice šablón? Automatizácie, ktoré ju používajú, sa zmenia s ňou.",
     "cancel_cycle_title": "Zrušiť cyklus",
-    "cancel_cycle_msg": "Zrušiť cyklus? Uloží sa ako prerušený: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí."
+    "cancel_cycle_msg": "Zrušiť cyklus? Uloží sa ako prerušený: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí.",
+    "cancel_start_msg": "Zrušiť spustenie? Nič sa neuloží: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí."
   },
   "msg": {
     "usage_too_short": "Zatiaľ nie je dosť histórie na zobrazenie, ako často spotrebič beží.",

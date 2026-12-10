@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { bootPanel, clickTab } from '../helpers/panel';
+import { bootPanel, clickTab, setHandler } from '../helpers/panel';
 
 // #542: one quiet line under the lifetime total on the Maintenance tab says how
 // often the appliance runs; the period is chosen there and remembered per browser.
@@ -79,4 +79,17 @@ test('the period choice holds when the browser refuses storage', async ({ page }
   await page.locator('#wd-usage-range').selectOption('30');
   await expect(page.locator('#wd-usage-range')).toHaveValue('30');
   await expect(page.locator('.wd-usage-line')).toContainText('About 4.4 cycles a week (19.1 a month)');
+});
+
+test('coming back to Maintenance through the Cycles tab shows current usage', async ({ page }) => {
+  // PR #558 review round 12: the main Cycles tab reused the first snapshot, so a
+  // device that had since passed seven days of history still said "not enough".
+  const early = win(null, null, null, 90);
+  await setHandler(page, 'ha_washdata/get_maintenance_log', { ...LOG, usage: { '30': early, '90': early, '365': early, all: early } });
+  await openMaintenance(page);
+  await expect(page.locator('.wd-usage-line')).toContainText('Not enough history yet', { timeout: 8_000 });
+  await setHandler(page, 'ha_washdata/get_maintenance_log', LOG);
+  await clickTab(page, 'status');
+  await clickTab(page, 'history');
+  await expect(page.locator('.wd-usage-line')).toContainText('About 4.1 cycles a week', { timeout: 8_000 });
 });

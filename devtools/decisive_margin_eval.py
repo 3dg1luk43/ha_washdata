@@ -300,7 +300,10 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 if commit_t is None:
                     commit_t = float(ev.get("t") or 0.0)
             elif etype == "match_changed":
-                target = detail.split(" -> ", 1)[1].rsplit(" (conf=", 1)[0]
+                # The event's own field (PR #558 review): a source name holding
+                # " -> " split the detail at the wrong arrow. An older Playground's
+                # event falls back to the detail's last arrow.
+                target = ev.get("target") or detail.rsplit(" -> ", 1)[-1].rsplit(" (conf=", 1)[0]
                 shown.append(target)
                 t_s = float(ev.get("t") or 0.0)
                 # The length the matcher adopted and the programme time at the

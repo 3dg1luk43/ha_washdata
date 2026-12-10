@@ -10,7 +10,11 @@
  * Usage: node workflow_script_harness.mjs <spec.json>
  *   spec: { script, eventName, payload, owner, repo, now,
  *           items: [{ number, body, title, labels, state, user, author_association,
- *                     created_at, pull_request, files, comments, events, after_list }] }
+ *                     created_at, pull_request, files, comments, events, after_list,
+ *                     before_get, fail }] }
+ *   after_list: applied right after the item is first listed (issues or PRs).
+ *   before_get: applied right before the item is first read by number.
+ *   fail: { method: status } makes that call on the item throw (a 503, say).
  *   out : { writes: [...], items: {number: {state, labels, comments}}, logs, failed }
  */
 import fs from 'node:fs';
@@ -37,11 +41,14 @@ for (const it of spec.items || []) {
     events: (it.events || []).map(e => ({ ...e })),
     comments: (it.comments || []).map(c => ({
       id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
+      author_association: c.author_association || 'NONE',
       created_at: c.created_at || spec.now || '2026-12-10T00:00:00Z',
     })),
     // Applied right after the item is first listed: a change made while the
     // script runs (a maintainer adds a label after the sweep lists the issue).
     after_list: it.after_list || null,
+    before_get: it.before_get || null,
+    fail: it.fail || {},
   });
 }
 const writes = [];
@@ -57,6 +64,32 @@ const need = n => {
   }
   return it;
 };
+// A call the spec makes fail on this item (a 503 from GitHub, say).
+const failIf = (it, method) => {
+  const status = it.fail[method];
+  if (status) {
+    const e = new Error(`HTTP ${status}: ${method} #${it.number}`);
+    e.status = status;
+    throw e;
+  }
+  return it;
+};
+const applyAfterList = () => {
+  for (const it of items.values()) {
+    if (it.after_list) {
+      Object.assign(it, it.after_list);
+      it.after_list = null;
+    }
+  }
+};
+const readByNumber = (n, method) => {
+  const it = need(n);
+  if (it.before_get) {
+    Object.assign(it, it.before_get);
+    it.before_get = null;
+  }
+  return failIf(it, method);
+};
 const issueView = it => ({
   number: it.number, title: it.title, body: it.body, state: it.state,
   user: it.user, author_association: it.author_association, created_at: it.created_at,
@@ -68,18 +101,13 @@ const prView = it => ({ ...issueView(it), head: { sha: `sha${it.number}` } });
 const github = {
   rest: {
     issues: {
-      get: async ({ issue_number }) => ({ data: issueView(need(issue_number)) }),
+      get: async ({ issue_number }) => ({ data: issueView(readByNumber(issue_number, 'get')) }),
       listForRepo: async ({ state = 'open', since }) => {
         const data = [...items.values()]
           .filter(it => state === 'all' || it.state === state)
           .filter(it => !since || it.created_at >= since)
           .map(issueView);
-        for (const it of items.values()) {
-          if (it.after_list) {
-            Object.assign(it, it.after_list);
-            it.after_list = null;
-          }
-        }
+        applyAfterList();
         return { data };
       },
       addLabels: async ({ issue_number, labels }) => {
@@ -132,19 +160,21 @@ const github = {
       },
     },
     pulls: {
-      list: async ({ state = 'open' }) => ({
-        data: [...items.values()]
+      list: async ({ state = 'open' }) => {
+        const data = [...items.values()]
           .filter(it => it.pull_request && (state === 'all' || it.state === state))
-          .map(prView),
-      }),
-      get: async ({ pull_number }) => ({ data: prView(need(pull_number)) }),
+          .map(prView);
+        applyAfterList();
+        return { data };
+      },
+      get: async ({ pull_number }) => ({ data: prView(readByNumber(pull_number, 'pullsGet')) }),
       update: async ({ pull_number, state }) => {
         const it = need(pull_number);
         if (state) it.state = state;
         writes.push({ op: 'closePr', number: it.number, state });
       },
       listFiles: async ({ pull_number }) => ({
-        data: need(pull_number).files.map(filename => ({ filename })),
+        data: failIf(need(pull_number), 'listFiles').files.map(filename => ({ filename })),
       }),
     },
     repos: {

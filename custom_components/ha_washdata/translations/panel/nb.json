@@ -863,7 +863,8 @@
     "bp_replace_title": "Erstatte den installerte malen?",
     "bp_replace_library_msg": "Home Assistant har en annen versjon av \"{name}\". Erstatte den med den fra malbiblioteket? Automasjoner som bruker den, endres med den.",
     "cancel_cycle_title": "Avbryt syklus",
-    "cancel_cycle_msg": "Avbryte syklusen? Den lagres som avbrutt: ingen ferdigvarsel, ingen utlastingspåminnelse, og WashData lærer ikke av den."
+    "cancel_cycle_msg": "Avbryte syklusen? Den lagres som avbrutt: ingen ferdigvarsel, ingen utlastingspåminnelse, og WashData lærer ikke av den.",
+    "cancel_start_msg": "Avbryte starten? Ingenting lagres: ingen ferdigvarsel, ingen utlastingspåminnelse, og WashData lærer ikke av den."
   },
   "msg": {
     "usage_too_short": "Ikke nok historikk ennå til å vise hvor ofte apparatet kjører.",

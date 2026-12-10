@@ -51,3 +51,16 @@ def test_programme_time_runs_from_the_cycle_start_not_the_trace_start() -> None:
     (event,) = [e for e in sim.events if e["type"] == "match_changed"]
     assert event["programme_s"] == 400.0
     assert event["t"] == 700.0  # the event itself stays on the trace clock
+
+
+def test_a_switch_event_names_its_target_whatever_the_source_is_called() -> None:
+    """PR #558 review round 12: "Wash -> Dry" switching to "Spin" read the target
+    as "Dry -> Spin" from the event's text."""
+    sim = _sim(stalled_s=0.0)
+    sim.switch = SwitchState(current_program="Spin", matched_duration=600.0, last_confidence=0.8)
+    result = types.SimpleNamespace(
+        is_confident_mismatch=False, is_ambiguous=False, best_profile="Spin", candidates=[]
+    )
+    sim._report_tick("Wash -> Dry", False, False, result)  # noqa: SLF001
+    (event,) = [e for e in sim.events if e["type"] == "match_changed"]
+    assert event["target"] == "Spin"

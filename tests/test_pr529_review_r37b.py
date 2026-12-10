@@ -189,9 +189,9 @@ async def test_an_apply_that_writes_nothing_says_so(
     store = hass.data[DOMAIN][entry.entry_id].profile_store
     client = await hass_ws_client(hass)
 
-    async def withdraw_all(_hass: Any, _manager: Any, _visible: Any, updates: dict) -> bool:
+    async def withdraw_all(_hass: Any, _manager: Any, _visible: Any, updates: dict) -> list:
         updates.clear()
-        return True
+        return []
 
     store.set_suggestion(CONF_WATCHDOG_INTERVAL, 120, reason="r", flags={"owner": OWNER_OPERATIONAL})
     with patch.object(ws_api, "_drop_unsafe_end_gate_updates", side_effect=withdraw_all):

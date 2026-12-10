@@ -787,7 +787,8 @@
     "bp_replace_title": "¿Reemplazar la plantilla instalada?",
     "bp_replace_library_msg": "Home Assistant tiene otra versión de «{name}». ¿Reemplazarla por la de la biblioteca de plantillas? Las automatizaciones que la usan cambian con ella.",
     "cancel_cycle_title": "Cancelar ciclo",
-    "cancel_cycle_msg": "¿Cancelar el ciclo? Se guarda como interrumpido: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él."
+    "cancel_cycle_msg": "¿Cancelar el ciclo? Se guarda como interrumpido: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él.",
+    "cancel_start_msg": "¿Cancelar el inicio? No se guarda nada: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él."
   },
   "msg": {
     "usage_too_short": "Aún no hay suficiente historial para mostrar con qué frecuencia se usa.",

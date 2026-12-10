@@ -47,6 +47,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
     DEVICE_TYPE_WASHING_MACHINE,
     CADENCE_RECENT_CYCLES,
     CORRECTION_KEYS,
@@ -2953,6 +2954,7 @@ def unwrap_import_payload(payload: Any) -> tuple[dict[str, Any], dict[str, Any]]
         "version": version,
         "entry_data": _strip_redacted_dict(payload.get("entry_data", {})),
         "entry_options": _strip_redacted_dict(payload.get("entry_options", {})),
+        "options_version": payload.get("options_version"),
         "device_fingerprint": fingerprint if isinstance(fingerprint, dict) else {},
         "exported_at": payload.get("exported_at"),
         "supplied_keys": supplied_keys,
@@ -13578,6 +13580,10 @@ class ProfileStore:
             out_entry_options = _shareable_settings(opts) if "settings" in cats else {}
         return {
             "version": STORAGE_VERSION,
+            # The config-entry schema of ``entry_options``: an import tells an
+            # export from before a settings change by it (PR #558 review: a
+            # pre-0.6.3 unload reminder has no switch).
+            "options_version": [CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION],
             "entry_id": self.entry_id,
             "exported_at": dt_util.now().isoformat(),
             "device_fingerprint": device_fingerprint,
@@ -13996,6 +14002,7 @@ class ProfileStore:
         return {
             "entry_data": meta.get("entry_data", {}),
             "entry_options": meta.get("entry_options", {}),
+            "options_version": meta.get("options_version"),
             "restore_point_saved": restore_point_saved,
             # The stored cycles are now the payload's, run under its options: the
             # options write records its Stop row as Undo Import's (PR #529 review).
@@ -14491,6 +14498,16 @@ class ProfileStore:
                 len(wiped_references),
             )
             self._data["reference_cycles"] = wiped_references
+        # The programmes whose references the replace removed: rebuilt below (Step
+        # 5), or a skipped interrupted trace left them their deleted references'
+        # envelope (PR #558 review).
+        ref_orphans: set[str] = set()
+        if wiped_references and self._data.get("reference_cycles") is not wiped_references:
+            kept_ids = {c.get("id") for c in self._data.get("reference_cycles") or []}
+            ref_orphans = {
+                str(c["profile_name"]) for c in wiped_references
+                if isinstance(c, dict) and c.get("profile_name") and c.get("id") not in kept_ids
+            }
 
         # ── Step 3b: backfill cycles (this machine's recovered history) ────────
         # Additive in both modes (see the docstring), deduped against every stored
@@ -14634,6 +14651,15 @@ class ProfileStore:
                 local_envs[new_name] = src_envs[orig]  # keep it matchable without raw traces
         for p in sorted(touched):
             await self.async_rebuild_envelope(p)
+        # A programme the file defines keeps the carry above; a local one whose
+        # references went is rebuilt from what still shapes it, its sample re-pointed.
+        for p in sorted(ref_orphans - touched - set(name_remap.values())):
+            if p not in local_profiles:
+                continue
+            await self.async_rebuild_envelope(p)
+            sid = local_profiles[p].get("sample_cycle_id") if isinstance(local_profiles[p], dict) else None
+            if sid and self.find_stored_cycle(sid)[0] is None:
+                local_profiles[p]["sample_cycle_id"] = self._own_sample_cycle_id(p)
         # A profile definition carries the SOURCE store's sample id, and imported
         # cycles get fresh ids. Dangling, it made `cleanup_orphaned_profiles` delete a
         # definition-only import at the next maintenance or label edit; on a round

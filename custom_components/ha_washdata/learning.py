@@ -206,11 +206,14 @@ _LABEL_HELD_MAX = 4
 def counts_for_cadence(cycle: dict[str, Any]) -> bool:
     """Whether a stored cycle's intervals reached the cadence model live
     (:meth:`LearningManager.close_cycle_cadence`): completed, and not ended by a
-    Finish, by hand or by a force stop. Replay harnesses read it too."""
+    Finish, by hand or by a force stop. A run the user's label promoted later
+    (``status_promoted == "user_label"``) had its intervals dropped at its end; one
+    promoted by the cycle-end label committed them. Replay harnesses read it too."""
     return (
         isinstance(cycle, dict)
         and cycle.get("status") == "completed"
         and cycle.get("termination_reason") not in _CADENCE_EXCLUDED_REASONS
+        and cycle.get("status_promoted") != "user_label"
     )
 
 
@@ -768,9 +771,13 @@ class LearningManager:
         return self._commit_intervals(pending, sensor)
 
     def commit_label_held_cadence(self, key: Any) -> bool:
-        """Commit the intervals held for ``key``: its label counted it as finished."""
+        """Commit the intervals held for ``key``: its label counted it as finished.
+        Not when the power sensor changed meanwhile: they describe the old one, and
+        its summary would replace the new sensor's rows (PR #558 review)."""
         held = self._label_held_cadence.pop(key, None)
         if held is None:
+            return False
+        if held[1] != self._power_sensor():
             return False
         return self._commit_intervals(held[0], held[1])
 

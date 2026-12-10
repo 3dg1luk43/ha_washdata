@@ -850,6 +850,33 @@ class StoreClient:
         self, brand: str | None = None, appliance_type: str | None = None,
         model_query: str | None = None, *, include_pending: bool = False, page_size: int = 500,
     ) -> list[dict[str, Any]]:
+        """Devices of a brand and type. The brand is matched under the cleaned name
+        an upload writes (``De’Longhi`` as ``de'longhi``) and, when that differs,
+        also under the raw one, where entries from before the cleaning live (PR
+        #558 review)."""
+        cleaned = clean_english(brand).strip(" \t\r\n") if brand else brand
+        if not brand or not cleaned or cleaned.lower() == brand.lower():
+            return await self._search_devices(
+                brand, appliance_type, model_query,
+                include_pending=include_pending, page_size=page_size,
+            )
+        found: dict[Any, dict[str, Any]] = {}
+        for name in (cleaned, brand):
+            for r in await self._search_devices(
+                name, appliance_type, model_query,
+                include_pending=include_pending, page_size=page_size,
+            ):
+                found.setdefault(r.get("id"), r)
+        out = sorted(
+            found.values(),
+            key=lambda r: (-_favorite_count(r.get("favoriteCount")), str(r.get("id"))),
+        )
+        return out[:page_size]
+
+    async def _search_devices(
+        self, brand: str | None = None, appliance_type: str | None = None,
+        model_query: str | None = None, *, include_pending: bool = False, page_size: int = 500,
+    ) -> list[dict[str, Any]]:
         # Cache the full per-brand/type device list (the model_query prefix filter is applied
         # in memory below), so one Firestore query serves every model prefix. page_size is a
         # full-catalog ceiling, not a UI page size: the in-memory filter can only match what

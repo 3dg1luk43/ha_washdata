@@ -4371,7 +4371,9 @@ class HaWashdataPanel extends HTMLElement {
           });
         } catch (_) { this._setupStatus = null; }
       } else if (this._tab === 'history' && this._historySub === 'maintenance') {
-        if (!this._maintenance) await this._fetchMaintenance(eid);
+        // Always fresh: usage is computed at request time, so a cached copy goes
+        // stale (PR #558 review). The page re-renders here anyway.
+        await this._fetchMaintenance(eid);
       } else if (this._tab === 'history') {
         await this._fetchCycles(eid);
         if (!this._profiles.length) await this._fetchProfiles(eid);
@@ -5913,7 +5915,7 @@ class HaWashdataPanel extends HTMLElement {
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
         ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
-        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
+        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
       </div>`;
     })();
 
@@ -15195,7 +15197,10 @@ class HaWashdataPanel extends HTMLElement {
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
-        message: this._tText('modal.cancel_cycle_msg', {}, 'Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.'),
+        // A start still being confirmed is dropped, not saved (PR #558 review).
+        message: (btn && btn.dataset.state === 'starting')
+          ? this._tText('modal.cancel_start_msg', {}, 'Cancel the start? Nothing is saved: no finish notification, no unload reminder, and WashData does not learn from it.')
+          : this._tText('modal.cancel_cycle_msg', {}, 'Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.'),
         okLabel: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
         dismissLabel: this._tText('btn.keep_cycle', {}, 'Keep Cycle'),
         onOk: async () => {
@@ -15232,6 +15237,8 @@ class HaWashdataPanel extends HTMLElement {
   _applyAllSuggestions(eid, keys, values) {
     this._busyRun('save-settings', async () => {
       try {
+        // The edits as sent: one typed while Apply runs is newer than the applied value.
+        const sentPending = JSON.parse(JSON.stringify(this._pendingSettings || {}));
         const res = await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys, values });
         if (res && res.success === false && (res.changed || []).length) {
           // A suggestion changed after the preview: nothing was written. Show the
@@ -15254,6 +15261,9 @@ class HaWashdataPanel extends HTMLElement {
         // new value and the next Save would write it back (PR #558 review).
         if (this._isActiveEntry(eid)) {
           for (const k of (res && res.applied) || []) {
+            const pending = this._pendingSettings || {};
+            if (k in pending && (!(k in sentPending)
+                || JSON.stringify(pending[k]) !== JSON.stringify(sentPending[k]))) continue;
             delete this._pendingSettings[k];
             this._dirtyOptKeys.delete(k);
           }

@@ -238,8 +238,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # pylint: disable=a
                 errors["base"] = "unknown"
 
             if not errors:
+                await _record_structural_changes(
+                    self.hass, entry, _merge_structural_options(entry, user_input)
+                )
+                # Merged after that await, with nothing awaited before the write: a
+                # panel save landing during it is kept (PR #558 review).
                 new_options = _merge_structural_options(entry, user_input)
-                await _record_structural_changes(self.hass, entry, new_options)
                 # NB: intentionally do NOT write entry.data here — post-3.6 the
                 # structural fields live in options and the display name is carried
                 # by the entry title (see test_reconfigure_saves_and_aborts_on_valid_input).
@@ -317,8 +321,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
+                await _record_structural_changes(
+                    self.hass, entry, _merge_structural_options(entry, user_input)
+                )
+                # After the await, as in the reconfigure flow (PR #558 review).
                 new_options = _merge_structural_options(entry, user_input)
-                await _record_structural_changes(self.hass, entry, new_options)
                 if new_name and new_name != entry.title:
                     # HA convention: the entry title carries the display name; do NOT
                     # write it into entry.data (matches the reconfigure flow).

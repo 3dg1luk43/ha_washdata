@@ -342,3 +342,50 @@ async def test_a_reverted_delay_of_0_turns_the_reminder_off(
     store = hass.data[DOMAIN][entry.entry_id].profile_store
     rows = {row.get("key"): row for row in store.get_settings_changelog()}
     assert rows[CONF_NOTIFY_UNLOAD_ENABLED]["new"] is False
+
+
+async def test_import_of_an_old_door_export_turns_the_reminder_on(hass: HomeAssistant) -> None:
+    """PR #558 review round 12: a pre-0.6.3 export of a door-sensor device holds a
+    45 min delay and no flag (the door made the route). Nothing marked it as old, so
+    the fold skipped it and the reminder stayed off where the migration turns it on."""
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api.async_apply_imported_entry_options(
+        hass, entry, {"entry_options": {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 45}}, "import_config",
+    )
+    assert entry.options.get(CONF_NOTIFY_UNLOAD_ENABLED) is True
+    assert entry.options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] == 45
+
+
+async def test_import_of_a_current_export_leaves_the_switch_unset(hass: HomeAssistant) -> None:
+    """A 0.6.3 export carries its options schema: a delay with the switch unset is
+    a reminder left off, and stays so."""
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api.async_apply_imported_entry_options(
+        hass, entry,
+        {"entry_options": {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 45},
+         "options_version": [3, CONFIG_ENTRY_MINOR_VERSION]},
+        "import_config",
+    )
+    assert CONF_NOTIFY_UNLOAD_ENABLED not in entry.options
+
+
+async def test_import_of_an_old_export_without_unload_settings_leaves_the_switch(
+    hass: HomeAssistant,
+) -> None:
+    """No delay in the old export (its default): nothing about the reminder to
+    infer, the device's own switch stays."""
+    entry = _entry(hass, {CONF_DOOR_SENSOR_ENTITY: DOOR}, minor=CONFIG_ENTRY_MINOR_VERSION)
+    await ws_api.async_apply_imported_entry_options(
+        hass, entry, {"entry_options": {CONF_OFF_DELAY: 300}}, "import_config",
+    )
+    assert CONF_NOTIFY_UNLOAD_ENABLED not in entry.options
+
+
+def test_an_export_carries_its_options_schema() -> None:
+    from unittest.mock import MagicMock
+
+    from custom_components.ha_washdata.const import CONFIG_ENTRY_VERSION
+    from custom_components.ha_washdata.profile_store import ProfileStore
+    store = ProfileStore(MagicMock(), "e")
+    out = store.export_data({}, {})
+    assert out["options_version"] == [CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION]

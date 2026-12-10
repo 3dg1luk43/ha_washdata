@@ -264,17 +264,22 @@ def _migrated(hass: HomeAssistant, **extra: Any) -> MockConfigEntry:
     }, minor=CONFIG_ENTRY_MINOR_VERSION, data={CONF_POWER_SENSOR: "sensor.power"})
 
 
-async def test_the_hidden_list_survives_a_save_and_goes_with_the_actions(
+async def test_the_hidden_list_survives_a_save_and_a_revert_of_the_actions(
     hass: HomeAssistant,
 ) -> None:
+    """PR #558 review round 12: Convert or Remove emptied the actions and deleted
+    the hidden list with them, so a settings-history Revert brought the actions
+    back without their people. The list stays, inert while no action reads it."""
     entry = _migrated(hass)
     await _save(hass, entry, {CONF_OFF_DELAY: 300})
     assert entry.options[CONF_NOTIFY_ACTION_PEOPLE] == [ALEX]
 
-    # Convert or Remove of the old actions empties them: the hidden list goes too.
     await _save(hass, entry, {CONF_NOTIFY_ACTIONS: []})
-    assert CONF_NOTIFY_ACTION_PEOPLE not in entry.options
+    assert entry.options[CONF_NOTIFY_ACTION_PEOPLE] == [ALEX]
     assert entry.options[CONF_OFF_DELAY] == 300
+
+    await _save(hass, entry, {CONF_NOTIFY_ACTIONS: ACTIONS})  # the Revert
+    assert entry.options[CONF_NOTIFY_ACTION_PEOPLE] == [ALEX]
 
 
 async def test_a_submitted_hidden_list_is_ignored(hass: HomeAssistant) -> None:

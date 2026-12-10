@@ -872,7 +872,8 @@
     "bp_replace_title": "Aizstāt instalēto veidni?",
     "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to.",
     "cancel_cycle_title": "Atcelt ciklu",
-    "cancel_cycle_msg": "Atcelt ciklu? Tas tiek saglabāts kā pārtraukts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tā nemācās."
+    "cancel_cycle_msg": "Atcelt ciklu? Tas tiek saglabāts kā pārtraukts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tā nemācās.",
+    "cancel_start_msg": "Atcelt palaišanu? Nekas netiek saglabāts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tās nemācās."
   },
   "msg": {
     "usage_too_short": "Vēl nav pietiekami daudz vēstures, lai parādītu, cik bieži ierīce darbojas.",

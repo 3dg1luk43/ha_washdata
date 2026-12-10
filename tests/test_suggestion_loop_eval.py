@@ -695,3 +695,19 @@ def test_relabel_keeps_a_hand_end_with_no_reading_after_the_last_activity() -> N
     assert n == 0
     _out, n_all = loop.relabel_hand_ends([c], 2.0, 10.0, "all")
     assert n_all == 1
+
+
+def test_relabel_keeps_a_dishwasher_s_synthetic_tail_end() -> None:
+    """PR #558 review round 12: real readings to 660 s, a stored synthetic end at
+    900 s. Quiet mode accepted it by the stored end, then the dishwasher's "whole"
+    trace was rebuilt from the real readings only: 660 s, less energy."""
+    from custom_components.ha_washdata.time_utils import SYNTHETIC_OFFSETS_KEY
+    c = {"id": "d", "status": "completed", "termination_reason": "user",
+         "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:15:00+00:00",
+         "duration": 900.0, "power_data": [[0.0, 400.0], [600.0, 400.0], [660.0, 0.5], [900.0, 0.5]],
+         SYNTHETIC_OFFSETS_KEY: [900.0], "energy_wh": 999.0}
+    out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "quiet", device_type="dishwasher")
+    assert n == 1
+    (d,) = out
+    assert d["duration"] == 900.0 and d["power_data"][-1] == [900.0, 0.5]
+    assert d.get(SYNTHETIC_OFFSETS_KEY) == [900.0]

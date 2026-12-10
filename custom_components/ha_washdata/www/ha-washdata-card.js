@@ -322,7 +322,12 @@ class WashDataCard extends HTMLElement {
       if (lang && lang !== "en") tasks.push(loadPanelLang(lang));
     }
     Promise.all(tasks)
-      .then(() => this._update())
+      .then(() => {
+        // The maintenance section's signature already holds the language: without
+        // this its English fallbacks stayed after the dictionary loaded.
+        this._maintSig = null;
+        this._update();
+      })
       .catch(() => {
         /* card degrades gracefully to English fallbacks + theme colors */
       });

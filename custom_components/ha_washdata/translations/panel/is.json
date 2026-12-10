@@ -863,7 +863,8 @@
     "bp_replace_title": "Skipta út uppsettu sniðmáti?",
     "bp_replace_library_msg": "Home Assistant er með aðra útgáfu af \"{name}\". Skipta henni út fyrir þá úr sniðmátasafninu? Sjálfvirkni sem notar hana breytist með henni.",
     "cancel_cycle_title": "Hætta við lotu",
-    "cancel_cycle_msg": "Hætta við lotuna? Hún verður vistuð sem trufluð: engin lokatilkynning, engin losunaráminning og WashData lærir ekki af henni."
+    "cancel_cycle_msg": "Hætta við lotuna? Hún verður vistuð sem trufluð: engin lokatilkynning, engin losunaráminning og WashData lærir ekki af henni.",
+    "cancel_start_msg": "Hætta við ræsinguna? Ekkert verður vistað: engin lokatilkynning, engin losunaráminning og WashData lærir ekki af henni."
   },
   "msg": {
     "usage_too_short": "Ekki næg saga enn til að sýna hversu oft tækið er í gangi.",

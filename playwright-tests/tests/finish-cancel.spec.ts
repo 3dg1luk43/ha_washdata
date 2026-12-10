@@ -45,6 +45,18 @@ test.describe('panel status card', () => {
     await assertWsNotCalled(page, 'ha_washdata/cancel_cycle');
   });
 
+  test('Cancel on a start still being confirmed does not promise a saved record', async ({ page }) => {
+    // PR #558 review round 12: a Starting probe is dropped, not saved as interrupted.
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'starting' }),
+      'ha_washdata/cancel_cycle': { ok: true },
+    });
+    await page.locator(cancel).click();
+    const modal = getModal(page);
+    await expect(modal).toContainText('Nothing is saved');
+    await expect(modal).not.toContainText('saved as interrupted');
+  });
+
   test('Cancel confirms, then sends cancel_cycle', async ({ page }) => {
     await bootPanel(page, {
       'ha_washdata/get_devices': device({ detector_state: 'running' }),

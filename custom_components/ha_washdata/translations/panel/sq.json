@@ -855,7 +855,8 @@
         "bp_replace_title": "Zëvendësohet shabloni i instaluar?",
         "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të.",
         "cancel_cycle_title": "Anulo ciklin",
-        "cancel_cycle_msg": "Të anulohet cikli? Ruhet si i ndërprerë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej tij."
+        "cancel_cycle_msg": "Të anulohet cikli? Ruhet si i ndërprerë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej tij.",
+        "cancel_start_msg": "Të anulohet nisja? Nuk ruhet asgjë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej saj."
     },
     "msg": {
         "usage_too_short": "Ende nuk ka historik të mjaftueshëm për të treguar sa shpesh punon.",

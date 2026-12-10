@@ -863,7 +863,8 @@
     "bp_replace_title": "Korvataanko asennettu malli?",
     "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana.",
     "cancel_cycle_title": "Peruuta sykli",
-    "cancel_cycle_msg": "Peruutetaanko sykli? Se tallennetaan keskeytettynä: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä."
+    "cancel_cycle_msg": "Peruutetaanko sykli? Se tallennetaan keskeytettynä: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä.",
+    "cancel_start_msg": "Peruutetaanko käynnistys? Mitään ei tallenneta: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä."
   },
   "msg": {
     "usage_too_short": "Historiaa ei ole vielä tarpeeksi käyttötiheyden näyttämiseen.",

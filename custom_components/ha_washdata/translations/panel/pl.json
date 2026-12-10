@@ -881,7 +881,8 @@
     "bp_replace_title": "Zastąpić zainstalowany szablon?",
     "bp_replace_library_msg": "Home Assistant ma inną wersję \"{name}\". Zastąpić ją wersją z biblioteki szablonów? Automatyzacje, które go używają, zmienią się razem z nim.",
     "cancel_cycle_title": "Anuluj cykl",
-    "cancel_cycle_msg": "Anulować cykl? Zostanie zapisany jako przerwany: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć."
+    "cancel_cycle_msg": "Anulować cykl? Zostanie zapisany jako przerwany: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć.",
+    "cancel_start_msg": "Anulować uruchomienie? Nic nie zostanie zapisane: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć."
   },
   "msg": {
     "usage_too_short": "Historia jest jeszcze za krótka, by pokazać, jak często urządzenie pracuje.",

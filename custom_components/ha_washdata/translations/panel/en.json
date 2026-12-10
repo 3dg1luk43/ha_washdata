@@ -874,7 +874,8 @@
     "bp_replace_title": "Replace the installed template?",
     "bp_replace_library_msg": "Home Assistant has a different version of \"{name}\". Replace it with the one from the template library? Automations that use it change with it.",
     "cancel_cycle_title": "Cancel Cycle",
-    "cancel_cycle_msg": "Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it."
+    "cancel_cycle_msg": "Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.",
+    "cancel_start_msg": "Cancel the start? Nothing is saved: no finish notification, no unload reminder, and WashData does not learn from it."
   },
   "msg": {
     "usage_too_short": "Not enough history yet to show how often it runs.",

@@ -881,7 +881,8 @@
     "bp_replace_title": "Pakeisti įdiegtą šabloną?",
     "bp_replace_library_msg": "Home Assistant turi kitą \"{name}\" versiją. Pakeisti ją versija iš šablonų bibliotekos? Ją naudojančios automatikos pasikeis kartu.",
     "cancel_cycle_title": "Atšaukti ciklą",
-    "cancel_cycle_msg": "Atšaukti ciklą? Jis išsaugomas kaip nutrauktas: jokio pabaigos pranešimo, jokio iškrovimo priminimo, o WashData iš jo nesimoko."
+    "cancel_cycle_msg": "Atšaukti ciklą? Jis išsaugomas kaip nutrauktas: jokio pabaigos pranešimo, jokio iškrovimo priminimo, o WashData iš jo nesimoko.",
+    "cancel_start_msg": "Atšaukti paleidimą? Nieko neišsaugoma: jokio pabaigos pranešimo, jokio iškrovimo priminimo, o WashData iš jo nesimoko."
   },
   "msg": {
     "usage_too_short": "Dar per mažai istorijos, kad būtų galima parodyti, kaip dažnai prietaisas veikia.",

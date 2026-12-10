@@ -863,7 +863,8 @@
     "bp_replace_title": "Asenda installitud mall?",
     "bp_replace_library_msg": "Home Assistantil on \"{name}\" teistsugune versioon. Kas asendada see mallide kogu versiooniga? Seda kasutavad automatiseerimised muutuvad koos sellega.",
     "cancel_cycle_title": "Tühista tsükkel",
-    "cancel_cycle_msg": "Kas tühistada tsükkel? See salvestatakse katkestatuna: lõpetamise teavitust ega mahalaadimise meeldetuletust ei saadeta ja WashData sellest ei õpi."
+    "cancel_cycle_msg": "Kas tühistada tsükkel? See salvestatakse katkestatuna: lõpetamise teavitust ega mahalaadimise meeldetuletust ei saadeta ja WashData sellest ei õpi.",
+    "cancel_start_msg": "Kas tühistada käivitus? Midagi ei salvestata: lõpetamise teavitust ega mahalaadimise meeldetuletust ei saadeta ja WashData sellest ei õpi."
   },
   "msg": {
     "usage_too_short": "Ajalugu pole veel piisavalt, et näidata, kui sageli see töötab.",

@@ -122,6 +122,24 @@ jobs:
               const notices = comments.filter(c => c.body && c.body.includes(MARKER));
               const alreadyNoticed = notices.length > 0;
               if (context.eventName === 'schedule') {
+                // The listing is minutes old by now: a maintainer may have labelled
+                // it, the author restored the template or closed it (PR #558 review).
+                // Read first, events after: a reopen that left it open is then in
+                // the events read below (PR #558 review).
+                const fresh = (await github.rest.issues.get({
+                  owner, repo, issue_number: issue.number,
+                })).data;
+                if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
+                  console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
+                  continue;
+                }
+                // A maintainer's comment is a touch too: /fine clears the only label
+                // and says it is queued for review (PR #558 review).
+                if (comments.some(c => EXEMPT.includes(c.author_association) &&
+                    (c.user || {}).type !== 'Bot')) {
+                  console.log(`#${issue.number}: a maintainer commented - leaving it.`);
+                  continue;
+                }
                 const events = await github.paginate(github.rest.issues.listEvents, {
                   owner, repo, issue_number: issue.number, per_page: 100,
                 });
@@ -141,15 +159,6 @@ jobs:
                 if (alreadyNoticed && events.some(e =>
                   e.event === 'closed' && (Date.parse(e.created_at) || 0) >= noticedAt)) {
                   console.log(`#${issue.number}: closed before and open again - leaving it.`);
-                  continue;
-                }
-                // The listing is minutes old by now: a maintainer may have labelled
-                // it, the author restored the template or closed it (PR #558 review).
-                const fresh = (await github.rest.issues.get({
-                  owner, repo, issue_number: issue.number,
-                })).data;
-                if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
-                  console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
                   continue;
                 }
               }

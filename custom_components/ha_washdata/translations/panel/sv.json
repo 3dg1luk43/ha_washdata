@@ -863,7 +863,8 @@
     "bp_replace_title": "Ersätta den installerade mallen?",
     "bp_replace_library_msg": "Home Assistant har en annan version av \"{name}\". Ersätta den med den från mallbiblioteket? Automatiseringar som använder den ändras med den.",
     "cancel_cycle_title": "Avbryt cykel",
-    "cancel_cycle_msg": "Avbryta cykeln? Den sparas som avbruten: ingen slutavisering, ingen lossningspåminnelse, och WashData lär sig inte av den."
+    "cancel_cycle_msg": "Avbryta cykeln? Den sparas som avbruten: ingen slutavisering, ingen lossningspåminnelse, och WashData lär sig inte av den.",
+    "cancel_start_msg": "Avbryta starten? Inget sparas: ingen slutavisering, ingen lossningspåminnelse, och WashData lär sig inte av den."
   },
   "msg": {
     "usage_too_short": "Inte tillräckligt med historik än för att visa hur ofta apparaten körs.",

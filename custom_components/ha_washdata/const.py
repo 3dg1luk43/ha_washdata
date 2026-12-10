@@ -79,7 +79,8 @@ class EndGate(StrEnum):
 #: Ends that automations see as ``user``: the door and External End Trigger ends,
 #: which carried it until 0.6.1 and are stored under their own reason so the
 #: statistics count them as ends the appliance reached, and every hand end (item
-#: 753), whose ``status`` tells a Cancel (``interrupted``) from a Finish.
+#: 753). ``cycle_data.end_gate`` tells a Cancel (``user_cancel``) from a Finish
+#: (``user_finish``); ``status`` does not when a short Finish stays interrupted.
 AUTOMATION_USER_REASONS = frozenset({
     TerminationReason.DOOR, TerminationReason.EXTERNAL,
     TerminationReason.USER_FINISH, TerminationReason.USER_CANCEL,

@@ -65,7 +65,6 @@ jobs:
             async function checkCompleteness(pr) {
             const prNumber = pr.number;
             const prAuthor = pr.user.login;
-            const prBody = pr.body || '';
 
             const GITLOCALIZE_BOT = 'gitlocalize-app[bot]';
             if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT || pr.user.type === 'Bot') {
@@ -73,7 +72,11 @@ jobs:
               return;
             }
 
-            if (pr.state === 'closed') {
+            // The listing is minutes old by now: the author may have completed the
+            // template or closed the PR since (PR #558 review).
+            const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+            const prBody = current.body || '';
+            if (current.state === 'closed') {
               console.log(`#${prNumber}: closed - skipping completeness check.`);
               return;
             }
@@ -253,7 +256,9 @@ jobs:
                 exemptReason = 'Localization-only PR (translations/strings.json)';
               }
             } catch (e) {
-              console.warn(`Could not fetch changed files: ${e.message}`);
+              // Unknown is not "not exempt": this sweep leaves the PR as it is and
+              // reports the failure (PR #558 review).
+              throw new Error(`could not fetch changed files: ${e.message}`);
             }
 
             if (exemptReason) {
@@ -333,7 +338,11 @@ jobs:
                 if (issue.data.labels.some(l => l.name === 'accepted')) {
                   hasAccepted = true;
                 }
-              } catch (_) {}
+              } catch (e) {
+                // 404: not a real issue. Anything else is unknown, not "no issue":
+                // this sweep leaves the PR as it is (PR #558 review).
+                if (e.status !== 404) throw new Error(`could not read #${num}: ${e.message}`);
+              }
             }
 
             // Labels: NEEDS_ISSUE drives the scheduled 3-day auto-close; AWAITING parks

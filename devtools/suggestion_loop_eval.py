@@ -924,11 +924,16 @@ def apply_all(
         val = item["value"]
         visible[key] = item
         updates[key] = int(float(val)) if key in ws_api._SUGGESTION_INT_KEYS else float(val)  # noqa: SLF001
-    if updates and not ev.run_coro(ws_api._drop_unsafe_end_gate_updates(  # noqa: SLF001
-        ev._InlineHass(), mgr, visible, updates  # noqa: SLF001
-    )):
-        # The handler writes nothing and reports an error; here it is a harness bug.
-        raise RuntimeError(f"apply_all: the end-gate check failed on {sorted(updates)}")
+    if updates:
+        withdrawn = ev.run_coro(ws_api._drop_unsafe_end_gate_updates(  # noqa: SLF001
+            ev._InlineHass(), mgr, visible, updates  # noqa: SLF001
+        ))
+        if withdrawn is None:
+            # The handler writes nothing and reports an error; here a harness bug.
+            raise RuntimeError(f"apply_all: the end-gate check failed on {sorted(updates)}")
+        # The handler then deletes what it withdrew (nothing replaced it meanwhile).
+        if withdrawn:
+            ev.run_coro(ws_api._withdraw_judged(mgr.profile_store, visible, withdrawn))  # noqa: SLF001
     # Item 515: the handler refuses an apply that would leave stop >= start.
     pair = ws_api.inverted_threshold_pair(merged, {**merged, **updates}, device_type)
     if pair is not None:
@@ -1134,7 +1139,11 @@ def relabel_hand_ends(
         if mode == "quiet" and quiet < off_delay_s:
             out.append(c)
             continue
-        kept = pts if device_type == DEVICE_TYPE_DISHWASHER else pts[: last + 1]
+        # A dishwasher's stored trace is kept whole, its synthetic end markers too
+        # (production stores them on purpose): only the quiet test reads real
+        # readings (PR #558 review).
+        whole = device_type == DEVICE_TYPE_DISHWASHER
+        kept = list(_cycle_readings(c)) if whole else pts[: last + 1]
         new = dict(c)
         new["power_data"] = [[float(t), float(p)] for t, p in kept]
         new["duration"] = float(kept[-1][0])
@@ -1145,7 +1154,8 @@ def relabel_hand_ends(
         ), 3)
         new["termination_reason"] = TerminationReason.USER_FINISH
         new["end_gate"] = EndGate.USER_FINISH
-        new.pop(SYNTHETIC_OFFSETS_KEY, None)
+        if not whole:
+            new.pop(SYNTHETIC_OFFSETS_KEY, None)
         if interrupted_min_s is not None and completion_min_s is not None:
             short = new["duration"] < max(float(interrupted_min_s), float(completion_min_s))
             new["status"] = "interrupted" if short else "completed"

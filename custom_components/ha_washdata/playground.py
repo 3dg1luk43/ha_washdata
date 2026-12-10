@@ -1292,6 +1292,9 @@ class _DetailSim:
                     f"{before} -> {program} (conf={float(st.last_confidence):.2f})",
                 )
                 if event is not None:
+                    # The programme switched to, as a field: a name may itself
+                    # contain " -> " (PR #558 review).
+                    event["target"] = str(program)
                     # What a harness needs to call the switch spent (PR #558
                     # review): the length adopted and the programme time at the
                     # switch, a banked stall left out (item 514).
@@ -1871,7 +1874,14 @@ class _DetailSim:
             # review: the raw durations promoted a run live kept interrupted).
             built = self.store._rebuild_envelope_sync(others) if others else None  # noqa: SLF001
             durations = list(built[1]) if built else []
-            avg = float(np.mean(filter_duration_outliers(durations))) if durations else None
+            if durations:
+                avg = float(np.mean(filter_duration_outliers(durations)))
+            else:
+                # No other run shapes it: the length set by hand, as the store's
+                # rebuild restores it (PR #558 review), else none.
+                avg = match_rules.profile_duration(
+                    (profiles.get(label) or {}).get("set_duration")
+                )
             return {**profiles, label: {**(profiles.get(label) or {}), "avg_duration": avg}}
         except Exception:  # pylint: disable=broad-exception-caught
             return profiles

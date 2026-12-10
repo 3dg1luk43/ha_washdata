@@ -284,3 +284,57 @@ async def test_a_share_that_waited_through_a_reload_shares_nothing(
     assert calls == []
     assert res["success"] is False
     assert res["error"]["code"] == "entry_reloaded"
+
+
+@pytest.mark.parametrize("command", ["store_upload_cycle", "store_upload_device"])
+async def test_a_share_whose_appliance_changed_while_it_waited_shares_nothing(
+    hass, setup_washdata_entry, hass_ws_client, monkeypatch, command
+):
+    """PR #558 review round 12: confirmed for model A, queued behind Process History;
+    a settings save (no reload of the manager) set model B, and the cycles went up
+    under B."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import store as store_mod, ws_api
+    from custom_components.ha_washdata.const import (
+        CONF_STORE_BRAND, CONF_STORE_MODEL, DOMAIN,
+    )
+
+    entry = await setup_washdata_entry(options={
+        CONF_STORE_BRAND: "Bosch", CONF_STORE_MODEL: "WAT28660",
+    })
+    monkeypatch.setattr(store_mod, "online_features_enabled", lambda _hass: True)
+    mgr = hass.data[DOMAIN][entry.entry_id]
+    calls: list[tuple] = []
+
+    async def _share(*a, **_k):
+        calls.append(a)
+        return {"ok": True}
+
+    monkeypatch.setattr(mgr.store_bridge, "share_cycle", _share)
+    monkeypatch.setattr(mgr.store_bridge, "share_device", _share)
+    client = await hass_ws_client(hass)
+    body = {"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id}
+    body.update(
+        {"local_cycle_id": "c1", "program": "Jeans 30"} if command == "store_upload_cycle"
+        else {"items": []}
+    )
+    real_target = ws_api._store_share_target  # noqa: SLF001
+    swapped: list[int] = []
+
+    def target(h, eid):
+        t = real_target(h, eid)
+        if swapped and t is not None:
+            return (*t[:3], "WAT99999", t[4])
+        return t
+
+    monkeypatch.setattr(ws_api, "_store_share_target", target)
+    async with ws_api._entry_write_lock(hass, entry.entry_id):  # noqa: SLF001
+        await client.send_json_auto_id(body)
+        for _ in range(5):
+            await asyncio.sleep(0)
+        swapped.append(1)  # the settings save: model B
+    res = await client.receive_json()
+    assert calls == []
+    assert res["success"] is False
+    assert res["error"]["code"] == "share_target_changed"

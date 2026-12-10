@@ -542,8 +542,23 @@ def _fold_unload_reminder(options: dict[str, Any], data: dict[str, Any]) -> bool
     return enabled
 
 
+#: The config-entry schema (version, minor) that gave the unload reminder its
+#: switch (the 3.16 -> 3.17 step, item 752).
+UNLOAD_SWITCH_OPTIONS_VERSION = (3, 17)
+
+
+def options_predate_unload_switch(options_version: Any) -> bool:
+    """Whether an export's ``entry_options`` predate the unload reminder's switch.
+    An export without the marker (``options_version``, written since 0.6.3) does."""
+    try:
+        return tuple(int(v) for v in options_version[:2]) < UNLOAD_SWITCH_OPTIONS_VERSION
+    except (TypeError, ValueError, IndexError):
+        return True
+
+
 def _fold_unload_reminder_payload(
-    payload: dict[str, Any], bindings: dict[str, Any], *, legacy: bool = False
+    payload: dict[str, Any], bindings: dict[str, Any], *, legacy: bool = False,
+    predates: bool = False,
 ) -> None:
     """Fold a pre-0.6.3 export's or restore point's unload settings, in place (752).
 
@@ -556,6 +571,12 @@ def _fold_unload_reminder_payload(
     and confirmation entity (``bindings``): an import never carries the exporter's.
     The switch is written either way, so "off" lands too (a legacy restore writes
     it only when on: it replaces the options whole).
+
+    ``predates``: an export known to predate the switch (no or an older
+    ``options_version``). Its positive delay was on wherever this device has a
+    route, as the migration reads it (PR #558 review: a door-sensor device's
+    export holds the delay and no flag); only "on" is written, since the
+    exporter's own route is not in the export. Without a delay it says nothing.
     """
     if CONF_NOTIFY_UNLOAD_ENABLED in payload:
         return
@@ -563,8 +584,10 @@ def _fold_unload_reminder_payload(
         zero = int(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1)) <= 0
     except (TypeError, ValueError, OverflowError):
         zero = False
-    if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero:
+    delay_on = predates and not zero and CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload
+    if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero and not delay_on:
         return
+    legacy = legacy or (delay_on and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload)
     view = {
         **payload,
         CONF_DOOR_SENSOR_ENTITY: bindings.get(CONF_DOOR_SENSOR_ENTITY),

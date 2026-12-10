@@ -320,3 +320,19 @@ test('an armed Mark done does not confirm on another appliance', async ({ page }
   const calls = await page.evaluate(() => (window as any).__svcCalls());
   expect(calls.map((c: any) => c.data.device_id)).toEqual(['d2']);
 });
+
+test('maintenance text follows the language once its translations load', async ({ page }) => {
+  // PR #558 review round 12: the first render used the English fallback while the
+  // German file was still loading; the render signature already held "de", so the
+  // load's re-render skipped the section and it stayed English.
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route('**/panel-translations/de.json*', async (route) => { await gate; await route.continue(); });
+  const data: any = device('running', [SALT], ALL);
+  data.language = 'de';
+  await mount(page, { ...DETAIL, maintenance: 'due' }, data);
+  const sub = card(page).locator('#maint .mrow .secondary');
+  await expect(sub).toHaveText('32 / 30 cycles');
+  release();
+  await expect(sub).toHaveText('32 / 30 Zyklen');
+});

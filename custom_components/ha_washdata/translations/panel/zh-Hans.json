@@ -854,7 +854,8 @@
         "bp_replace_title": "替换已安装的模板？",
         "bp_replace_library_msg": "Home Assistant 中已有另一个版本的“{name}”。要用模板库中的版本替换吗？使用它的自动化也会随之改变。",
         "cancel_cycle_title": "中止周期",
-        "cancel_cycle_msg": "要中止周期吗？它将保存为已中断：不发送完成通知，不发送卸载提醒，WashData 也不会从中学习。"
+        "cancel_cycle_msg": "要中止周期吗？它将保存为已中断：不发送完成通知，不发送卸载提醒，WashData 也不会从中学习。",
+        "cancel_start_msg": "要中止启动吗？不会保存任何内容：不发送完成通知，不发送卸载提醒，WashData 也不会从中学习。"
     },
     "msg": {
         "usage_too_short": "历史记录尚不足以显示其使用频率。",

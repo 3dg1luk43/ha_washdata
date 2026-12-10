@@ -787,7 +787,8 @@
     "bp_replace_title": "Înlocuiți șablonul instalat?",
     "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el.",
     "cancel_cycle_title": "Anulați ciclul",
-    "cancel_cycle_msg": "Anulați ciclul? Este salvat ca întrerupt: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din el."
+    "cancel_cycle_msg": "Anulați ciclul? Este salvat ca întrerupt: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din el.",
+    "cancel_start_msg": "Anulați pornirea? Nu se salvează nimic: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din ea."
   },
   "msg": {
     "usage_too_short": "Nu există încă suficient istoric pentru a arăta cât de des funcționează.",

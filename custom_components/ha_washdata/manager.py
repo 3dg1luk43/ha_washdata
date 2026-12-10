@@ -2900,6 +2900,13 @@ class WashDataManager:
             self._async_cut_backfill_tails()
         )
 
+    async def _async_rebuild_envelopes_and_save(self) -> None:
+        """Rebuild every envelope after a reload changed what shapes them, then
+        save: the rebuild changes the store in memory only, so without a write a
+        restart read the old envelopes back (PR #558 review)."""
+        if await self.profile_store.async_rebuild_all_envelopes():
+            await self.profile_store.async_save()
+
     def _pin_trace_summary_levels(self) -> bool:
         """Pin the stop levels the live statistics ask at onto the store: the stop
         threshold (pause catalogue, hazard gate, prefix term) and the near-stop
@@ -3309,7 +3316,7 @@ class WashDataManager:
                 # Threshold (#541): built at the old one, the countdown would keep
                 # subtracting the old tail until the next cycle rebuilt it. The new
                 # type, not the store's, which is set below (PR #558 review).
-                self._spawn_tracked(self.profile_store.async_rebuild_all_envelopes())
+                self._spawn_tracked(self._async_rebuild_envelopes_and_save())
 
         self.profile_store.dtw_bandwidth = float(
             config_entry.options.get(CONF_DTW_BANDWIDTH, DEFAULT_DTW_BANDWIDTH)
@@ -3351,7 +3358,7 @@ class WashDataManager:
             # Tracked, not fire-and-forget: this writes to the ProfileStore, so a
             # reload/unload mid-rebuild must be able to cancel it before the store is
             # swapped out (see _spawn_tracked).
-            self._spawn_tracked(self.profile_store.async_rebuild_all_envelopes())
+            self._spawn_tracked(self._async_rebuild_envelopes_and_save())
 
         # Pump Monitor setting
         self._pump_stuck_duration = int(

@@ -64,8 +64,8 @@ python3 devtools/generate_ws_types.py   # after changing ws_schema.py
 python3 devtools/docs_check.py          # doc anchors, constants, register ids, deep-dive identifiers, em-dash ratchet vs code
 python3 devtools/sync_translations.py   # after adding/removing HA-layer keys (structure only, network-free)
 
-cd playwright-tests && npx playwright test [tests/settings.spec.ts] [--ui]
-cd devtools/testbox && ./up.sh --fresh && ./smoke.sh    # the box: one cycle end-to-end + 22 checks (~4 min)
+(cd playwright-tests && npx playwright test [tests/settings.spec.ts] [--ui])
+(cd devtools/testbox && ./up.sh --fresh && ./smoke.sh)    # the box: one cycle end-to-end + 22 checks (~4 min)
 ```
 
 The private recordings are `cycle_data/` (gitignored, on the maintainer's machine only). Tests that

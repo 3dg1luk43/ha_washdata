@@ -977,6 +977,13 @@ class CycleDetector:
         # manager injected to advance the quiet timers. Deliberately not reset per
         # cycle: it describes the sensor, not the run.
         self._last_real_reading_time: datetime | None = None
+        # Its power: Finish trusts only quiet the sensor itself reported (PR #558
+        # review: injected readings alone made a trusted Finish).
+        self._last_real_power: float | None = None
+        # The last real reading from before a restart: only Finish reads it, while
+        # the sensor has not reported since. ``_last_real_reading_time`` stays None
+        # until it does (items 742/744: no standby close on a sensor not yet heard).
+        self._real_reading_before_restart: tuple[datetime, float] | None = None
         # When the power sensor's state became unavailable / unknown / non-numeric
         # (register item 266): set by the manager, cleared by the next real
         # reading. Sensor state like the field above, so not reset per cycle.
@@ -1009,6 +1016,11 @@ class CycleDetector:
         self._quiet_pulse_spans: list[tuple[datetime, datetime]] = []
         # (last activity, seconds): the accepted pulses of the current quiet run.
         self._quiet_pulse_run: tuple[datetime | None, float] = (None, 0.0)
+        # The Stop Threshold the last reading was judged under, and when it was
+        # last seen lowered: quiet measured under a higher Stop is not quiet under
+        # the lower one, so Finish counts its quiet from there (PR #558 review).
+        self._stop_w_seen: float | None = None
+        self._stop_lowered_at: datetime | None = None
         self._last_process_time: datetime | None = None
 
         # New State Machine trackers
@@ -1117,7 +1129,9 @@ class CycleDetector:
         # `_anticrease_programme_ended`'s throttle: (cycle start, the reading it
         # last read the trace at, the programme end it found or None, whether that
         # read opened the gate).
-        self._programme_end_memo: tuple[Any, datetime, datetime | None, bool, float] | None = None
+        self._programme_end_memo: (
+            tuple[Any, datetime, datetime | None, bool, float, float] | None
+        ) = None
         # Element 19 (#541): (pulsed, item9_armed), or None (item 9 alone).
         self._matched_tail_evidence: tuple[bool, bool] | None = None
         # `_anticrease_shape_clock`'s throttle: (cycle start, last read, verdict).
@@ -3240,11 +3254,13 @@ class CycleDetector:
         # credited 3960 s of quiet and split the wash; audit DETECT-01). UTC has no
         # transitions, and mixed-zone comparisons elsewhere stay correct.
         timestamp = dt_util.as_utc(timestamp)
+        self._note_stop_threshold(timestamp)
         outage_since = self._sensor_outage_since
         if synthetic and self._record_synthetic:
             self._synthetic_ts.add(timestamp)
         if not synthetic:
             self._last_real_reading_time = timestamp
+            self._last_real_power = power
             if outage_since is not None:
                 # The sensor spoke: the outage is over (item 266).
                 self._sensor_outage_since = None
@@ -5862,8 +5878,13 @@ class CycleDetector:
         start = self._current_cycle_start
         memo = self._programme_end_memo
         # Read at the current Stop Threshold only (PR #558 review): see the shape clock.
-        if memo is not None and memo[0] == start and memo[4] == float(self._config.stop_threshold_w):
-            _start, last_read, end_ts, ok, _stop = memo
+        # And at the current ceiling: a verdict read under a higher one may have
+        # passed a reading the lowered ceiling rejects.
+        if (
+            memo is not None and memo[0] == start
+            and memo[4] == float(self._config.stop_threshold_w) and memo[5] == ceiling
+        ):
+            _start, last_read, end_ts, ok, _stop, _ceiling = memo
             # An end found, its tail still short: read again when it can be long
             # enough. Otherwise every EVAL_S, and a positive read holds until then:
             # the 180 s window of `_is_anticrease_tail` passes or fails with the
@@ -5923,7 +5944,7 @@ class CycleDetector:
                 shift += length
             end_ts = (start or t0) + timedelta(seconds=off + shift)
         ok = found is not None and found[1] >= ANTI_CREASE_PROGRAMME_END_QUIET_S
-        self._programme_end_memo = (start, timestamp, end_ts, ok, stop)
+        self._programme_end_memo = (start, timestamp, end_ts, ok, stop, ceiling)
         if not ok:
             return False
         self._logger.debug(
@@ -7032,10 +7053,13 @@ class CycleDetector:
     def _terminal_spike_seen(self) -> bool:
         """An end spike late enough to be the terminal pump-out: from 90% of the
         expected length (see :meth:`_dishwasher_tail_cap`). Finish reads the same
-        test (PR #558 review): an 87% drain can be the pre-rinse one."""
-        return bool(getattr(self, "_end_spike_seen", False)) and getattr(
-            self, "_end_spike_duration", 0.0
-        ) >= self._expected_duration * 0.90
+        test (PR #558 review): an 87% drain can be the pre-rinse one. No expected
+        length (unmatched), no test: any drain passed 90% of 0."""
+        return (
+            self._expected_duration > 0
+            and bool(getattr(self, "_end_spike_seen", False))
+            and getattr(self, "_end_spike_duration", 0.0) >= self._expected_duration * 0.90
+        )
 
     def _dishwasher_tail_cap(
         self, start_time: datetime, expected_end: datetime, last_active: datetime
@@ -7311,15 +7335,19 @@ class CycleDetector:
         # no tail to take a floor from: its readings are the running load, and a
         # 250 W draw set a 400 W floor that held a 300 W next load off for the 2 h
         # safety exit. The ordinary exit level and burst length apply (PR #558 review).
+        # The same for an External End fired while the appliance still drew.
         untrusted_finish = (
             end_gate == EndGate.USER_FINISH and termination_reason == TerminationReason.USER
+        )
+        active_external = end_gate == EndGate.EXTERNAL and bool(self._power_readings) and (
+            float(self._power_readings[-1][1]) >= float(self._config.stop_threshold_w)
         )
         aw_floor = (
             min(
                 self._anticrease_tail_floor(timestamp),
                 float(self._config.anti_wrinkle_max_power),
             )
-            if target == STATE_ANTI_WRINKLE and not untrusted_finish
+            if target == STATE_ANTI_WRINKLE and not (untrusted_finish or active_external)
             else None
         )
         self.reset(target_state=target, timestamp=timestamp)
@@ -7428,6 +7456,17 @@ class CycleDetector:
             )
         self._arm_stop_lockout(now)
 
+    def _note_stop_threshold(self, timestamp: datetime) -> None:
+        """Remember the Stop Threshold this reading is judged under, and when it
+        was lowered (an options reload assigns it in place)."""
+        try:
+            stop = float(self._config.stop_threshold_w)
+        except (TypeError, ValueError):
+            return
+        if self._stop_w_seen is not None and stop < self._stop_w_seen:
+            self._stop_lowered_at = timestamp
+        self._stop_w_seen = stop
+
     def _finish_trusted(self, now: datetime) -> bool:
         """Whether a Finish at ``now`` describes a finished run (register item 753).
 
@@ -7445,6 +7484,19 @@ class CycleDetector:
             return False
         if readings[-1][1] >= self._config.stop_threshold_w:
             return False
+        # The sensor itself reported the quiet: its last report came after the
+        # last activity and below Stop. Injected readings alone (a keepalive, a
+        # no-update zero) are the manager's assumption, not a quiet appliance.
+        real_at, real_w = self._last_real_reading_time, self._last_real_power
+        if real_at is None and self._real_reading_before_restart is not None:
+            real_at, real_w = self._real_reading_before_restart
+        if (
+            real_at is None or real_w is None or real_at <= last_active
+            or real_w >= self._config.stop_threshold_w
+        ):
+            return False
+        # Stop lowered since the last reading: nothing has been read under it yet.
+        self._note_stop_threshold(now)
         # The quiet starts at the first reading after the last activity: a
         # change-only plug's high reading held until that one (#508).
         quiet_from = last_active
@@ -7452,6 +7504,10 @@ class CycleDetector:
             if ts <= last_active:
                 break
             quiet_from = ts
+        # Quiet read under a higher Stop is not quiet under this one: it counts
+        # from the first reading under the lowered Stop (PR #558 review).
+        if self._stop_lowered_at is not None and self._stop_lowered_at > quiet_from:
+            quiet_from = self._stop_lowered_at
         # A short pulse the end gates accepted (#474) is not quiet for them, so not
         # for Finish either; the quiet on both sides of it counts (PR #558 review).
         # Every pulse of this quiet run, including those aged out of the span list.
@@ -7684,6 +7740,18 @@ class CycleDetector:
             "user_pause_spans": [[at, length] for at, length in self._user_pause_spans],
             "user_pause_since": (
                 self._user_pause_since.isoformat() if self._user_pause_since else None
+            ),
+            # PR #558 review: the accepted pulse time of the current quiet run and
+            # the Stop history Finish reads; without them a restart counted the
+            # pulses as quiet and forgot a lowered Stop.
+            "quiet_pulse_run": (
+                [self._quiet_pulse_run[0].isoformat(), self._quiet_pulse_run[1]]
+                if self._quiet_pulse_run[0] is not None else None
+            ),
+            "stop_w_seen": self._stop_w_seen,
+            "last_real_reading": self._last_real_reading_for_snapshot(),
+            "stop_lowered_at": (
+                self._stop_lowered_at.isoformat() if self._stop_lowered_at else None
             ),
         }
 
@@ -7988,6 +8056,29 @@ class CycleDetector:
             )
             self._lock_flat_band(band)
 
+    def _last_real_reading_for_snapshot(self) -> list[Any] | None:
+        """The last real reading, or the one from before a restart while the sensor
+        has not reported since, as ``[iso, watts]``."""
+        if self._last_real_reading_time is not None and self._last_real_power is not None:
+            return [self._last_real_reading_time.isoformat(), self._last_real_power]
+        if self._real_reading_before_restart is not None:
+            at, watts = self._real_reading_before_restart
+            return [at.isoformat(), watts]
+        return None
+
+    @staticmethod
+    def _restored_stamped_value(raw: Any) -> tuple[datetime | None, float]:
+        """A snapshot's ``[iso time, non-negative number]`` pair (``quiet_pulse_run``,
+        ``last_real_reading``); an older or malformed one is ``(None, 0.0)``."""
+        try:
+            at = dt_util.parse_datetime(raw[0]) if raw else None
+            secs = float(raw[1]) if at else 0.0
+        except (TypeError, ValueError, IndexError):
+            return (None, 0.0)
+        if at is None or not math.isfinite(secs) or secs < 0:
+            return (None, 0.0)
+        return (dt_util.as_utc(at), secs)
+
     def restore_state_snapshot(self, snapshot: dict[str, Any]) -> bool:
         """Restore state from snapshot; False when it could not be restored.
 
@@ -8205,6 +8296,16 @@ class CycleDetector:
             _since_dt = dt_util.parse_datetime(_since) if isinstance(_since, str) else None
             self._user_pause_since = dt_util.as_utc(_since_dt) if _since_dt else None
             self._seed_stall_run()
+            self._quiet_pulse_run = self._restored_stamped_value(snapshot.get("quiet_pulse_run"))
+            real_at, real_w = self._restored_stamped_value(snapshot.get("last_real_reading"))
+            self._real_reading_before_restart = (real_at, real_w) if real_at is not None else None
+            seen = snapshot.get("stop_w_seen")
+            self._stop_w_seen = (
+                float(seen) if isinstance(seen, (int, float)) and math.isfinite(seen) else None
+            )
+            _lowered = snapshot.get("stop_lowered_at")
+            _lowered_dt = dt_util.parse_datetime(_lowered) if isinstance(_lowered, str) else None
+            self._stop_lowered_at = dt_util.as_utc(_lowered_dt) if _lowered_dt else None
 
         except Exception:  # pylint: disable=broad-exception-caught
             self.restore_error = traceback.format_exc()

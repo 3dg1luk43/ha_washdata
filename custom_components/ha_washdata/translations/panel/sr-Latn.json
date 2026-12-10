@@ -872,7 +872,8 @@
     "bp_replace_title": "Zameniti instaliran predložak?",
     "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zameniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste menjaju se sa njim.",
     "cancel_cycle_title": "Otkaži ciklus",
-    "cancel_cycle_msg": "Otkazati ciklus? Čuva se kao prekinut: bez obaveštenja o završetku, bez podsetnika za istovar i WashData iz njega ne uči."
+    "cancel_cycle_msg": "Otkazati ciklus? Čuva se kao prekinut: bez obaveštenja o završetku, bez podsetnika za istovar i WashData iz njega ne uči.",
+    "cancel_start_msg": "Otkazati pokretanje? Ništa se ne čuva: bez obaveštenja o završetku, bez podsetnika za istovar i WashData iz njega ne uči."
   },
   "msg": {
     "usage_too_short": "Još nema dovoljno istorije za prikaz koliko često uređaj radi.",

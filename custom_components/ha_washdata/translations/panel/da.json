@@ -863,7 +863,8 @@
     "bp_replace_title": "Erstat den installerede skabelon?",
     "bp_replace_library_msg": "Home Assistant har en anden version af \"{name}\". Erstat den med den fra skabelonbiblioteket? Automatiseringer, der bruger den, ændres med den.",
     "cancel_cycle_title": "Annuller cyklus",
-    "cancel_cycle_msg": "Annuller cyklussen? Den gemmes som afbrudt: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den."
+    "cancel_cycle_msg": "Annuller cyklussen? Den gemmes som afbrudt: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den.",
+    "cancel_start_msg": "Annuller starten? Der gemmes intet: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den."
   },
   "msg": {
     "usage_too_short": "Der er endnu ikke nok historik til at vise, hvor ofte apparatet kører.",

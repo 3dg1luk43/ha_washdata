@@ -863,7 +863,8 @@
         "bp_replace_title": "Cseréljük az installált sablont?",
         "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak.",
         "cancel_cycle_title": "Ciklus megszakítása",
-        "cancel_cycle_msg": "Megszakítja a ciklust? Megszakítottként lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle."
+        "cancel_cycle_msg": "Megszakítja a ciklust? Megszakítottként lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle.",
+        "cancel_start_msg": "Megszakítja az indulást? Semmi sem lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle."
     },
     "msg": {
         "usage_too_short": "Még nincs elég előzmény ahhoz, hogy látszódjon, milyen gyakran fut.",

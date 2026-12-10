@@ -372,3 +372,76 @@ def test_a_pr_with_too_many_references_is_left_alone() -> None:
     body = _filled().replace("Closes #7", " ".join(f"#{n}" for n in range(100, 130)))
     out = _run("validate_pr.yml", "check-issue-link", [_pr(720, body, user={"login": "c", "type": "User"})])
     assert out["writes"] == []
+
+
+# --- PR #558 review round 12 -------------------------------------------------------
+
+def test_a_reopen_just_before_the_sweep_rereads_the_issue_is_kept() -> None:
+    """A maintainer closed and reopened the issue after the sweep listed its events
+    but before it re-read the issue: the fresh issue was open, the old event list
+    showed no reopen, and the sweep closed it."""
+    reopen = {"events": [
+        {"event": "closed", "actor": {"login": "o"}, "created_at": "2026-12-10T11:59:00Z"},
+        {"event": "reopened", "actor": {"login": "o"}, "created_at": "2026-12-10T11:59:30Z"},
+    ]}
+    out = _run(*GATE, [_issue(715, FREE_FORM_521, before_get=reopen)])
+    assert out["writes"] == []
+
+
+def test_an_issue_a_maintainer_cleared_with_fine_is_kept() -> None:
+    """/fine removes the only label; the next sweep found an unlabelled template-less
+    issue and closed it."""
+    out = _run(*GATE, [_issue(716, FREE_FORM_521, comments=[
+        {"body": "/fine", "user": {"login": "o", "type": "User"}, "author_association": "OWNER"},
+        {"body": "Cleared by @o - issue marked as fine and queued for review."},
+    ])])
+    assert out["writes"] == []
+
+
+def test_the_sweep_still_closes_an_issue_only_the_author_commented_on() -> None:
+    out = _run(*GATE, [_issue(717, FREE_FORM_521, comments=[
+        {"body": "any news?", "user": {"login": "contributor", "type": "User"},
+         "author_association": "CONTRIBUTOR"},
+    ])])
+    assert out["items"]["717"]["state"] == "closed"
+
+
+def test_a_pr_whose_template_was_completed_after_the_listing_is_not_closed() -> None:
+    """The contributor restored the template after pulls.list returned; the old body
+    closed the corrected PR."""
+    out = _run("validate_pr.yml", "check-completeness",
+               [_pr(640, FREE_FORM_559, after_list={"body": _filled()})])
+    assert out["items"]["640"]["state"] == "open"
+    assert out["writes"] == []
+
+
+def test_a_failed_file_listing_leaves_the_pr_unchanged() -> None:
+    """A 500 from listFiles dropped the localisation exemption, so a translation PR
+    got "needs accepted issue" and a false closure warning."""
+    out = _run("validate_pr.yml", "check-issue-link", [_pr(
+        641, _filled().replace("Closes #7", "Closes nothing"),
+        files=["custom_components/ha_washdata/translations/de.json"],
+        fail={"listFiles": 500},
+    )])
+    assert out["writes"] == []
+    assert out["failed"] and "641" in out["failed"]
+
+
+def test_a_failed_issue_lookup_leaves_the_pr_unchanged() -> None:
+    """A 503 on the only accepted issue was taken as "no issue": the PR got
+    "needs accepted issue" and a false closure warning."""
+    out = _run("validate_pr.yml", "check-issue-link", [
+        {"number": 7, "body": "", "labels": ["accepted"], "fail": {"get": 503}},
+        _pr(642, _filled(), files=["custom_components/ha_washdata/manager.py"]),
+    ])
+    assert out["writes"] == []
+    assert out["failed"] and "642" in out["failed"]
+
+
+def test_a_reference_that_is_not_an_issue_still_counts_as_none() -> None:
+    out = _run("validate_pr.yml", "check-issue-link", [
+        _pr(643, _filled().replace("Closes #7", "Closes #9999"),
+            files=["custom_components/ha_washdata/manager.py"]),
+    ])
+    assert out["items"]["643"]["labels"] == ["needs accepted issue"]
+    assert out["failed"] is None
