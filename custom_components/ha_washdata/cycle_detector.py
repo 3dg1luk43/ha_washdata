@@ -984,6 +984,9 @@ class CycleDetector:
         # the sensor has not reported since. ``_last_real_reading_time`` stays None
         # until it does (items 742/744: no standby close on a sensor not yet heard).
         self._real_reading_before_restart: tuple[datetime, float] | None = None
+        # Spans HA was down for (snapshot save to restore): no reading could arrive,
+        # so Finish does not count them as quiet (PR #558 review). Newest last.
+        self._unobserved_spans: list[tuple[datetime, datetime]] = []
         # When the power sensor's state became unavailable / unknown / non-numeric
         # (register item 266): set by the manager, cleared by the next real
         # reading. Sensor state like the field above, so not reset per cycle.
@@ -5521,7 +5524,8 @@ class CycleDetector:
             and memo[1] == len(spans)
             and 0 < memo[2] <= n
             and readings[memo[2] - 1][0] == memo[3]
-            and all(float(p) <= memo[4] for _ts, p in itertools.islice(readings, memo[2], None))
+            # A slice: islice walks the whole prefix to reach the new readings.
+            and all(float(p) <= memo[4] for _ts, p in readings[memo[2]:])
         ):
             self._terminal_event_memo = (*memo[:2], n, readings[-1][0], *memo[4:])
             return memo[5]
@@ -5583,7 +5587,13 @@ class CycleDetector:
             return False  # below stop the keepalives reach the readings path
         if self._state not in (STATE_RUNNING, STATE_ENDING):
             return False
-        return self._maybe_finalize_standby_band(timestamp, power, held=True)
+        if not self._maybe_finalize_standby_band(timestamp, power, held=True):
+            return False
+        # The watch that follows starts here: the next reading must not credit it
+        # the silence before the close (PR #558 review). The last real reading's
+        # time is left alone.
+        self._last_process_time = timestamp
+        return True
 
     def _maybe_finalize_standby_band(
         self, timestamp: datetime, power: float, held: bool = False
@@ -7519,6 +7529,11 @@ class CycleDetector:
         run_from, pulse_s = self._quiet_pulse_run
         if run_from is not None and run_from == last_active:
             quiet_s -= pulse_s
+        # Nor is the time HA was down: no reading could arrive (PR #558 review).
+        for gap_from, gap_to in self._unobserved_spans:
+            lo, hi = max(gap_from, quiet_from), min(gap_to, now)
+            if hi > lo:
+                quiet_s -= (hi - lo).total_seconds()
         if quiet_s < float(self._config.off_delay):
             return False
         if self._config.device_type != DEVICE_TYPE_DISHWASHER:
@@ -7757,6 +7772,10 @@ class CycleDetector:
             "stop_lowered_at": (
                 self._stop_lowered_at.isoformat() if self._stop_lowered_at else None
             ),
+            "snapshot_at": utc_now().isoformat(),
+            "unobserved_spans": [
+                [a.isoformat(), b.isoformat()] for a, b in self._unobserved_spans
+            ],
         }
 
     @property
@@ -8086,6 +8105,38 @@ class CycleDetector:
             return (None, 0.0)
         return (dt_util.as_utc(at), secs)
 
+    @staticmethod
+    def _restored_time(raw: Any) -> datetime | None:
+        """A snapshot's ISO time as UTC; an older or malformed one is None, so it
+        never costs the cycle the rest of the snapshot (PR #558 review)."""
+        if not isinstance(raw, str):
+            return None
+        try:
+            at = dt_util.parse_datetime(raw)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return dt_util.as_utc(at) if at is not None else None
+
+    def _restored_unobserved_spans(
+        self, snapshot: dict[str, Any], readings: list[tuple[datetime, float]]
+    ) -> list[tuple[datetime, datetime]]:
+        """The snapshot's spans plus this restart's: from the save (else the last
+        reading) to now. At most the newest eight."""
+        spans: list[tuple[datetime, datetime]] = []
+        raw = snapshot.get("unobserved_spans")
+        for pair in raw if isinstance(raw, list) else []:
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                a, b = self._restored_time(pair[0]), self._restored_time(pair[1])
+                if a is not None and b is not None and a < b:
+                    spans.append((a, b))
+        since = self._restored_time(snapshot.get("snapshot_at"))
+        if since is None and readings:
+            since = readings[-1][0]
+        back = utc_now()
+        if since is not None and since < back:
+            spans.append((since, back))
+        return spans[-8:]
+
     def restore_state_snapshot(self, snapshot: dict[str, Any]) -> bool:
         """Restore state from snapshot; False when it could not be restored.
 
@@ -8212,14 +8263,10 @@ class CycleDetector:
                 self._sanitize_positive(snapshot.get("anti_wrinkle_idle_time")) or 0.0
                 if in_tail else 0.0
             )
-            _hold = snapshot.get("anticrease_tail_hold_until")
-            _hold_dt = (
-                dt_util.parse_datetime(_hold)
-                if self._state in (STATE_ANTI_WRINKLE, STATE_OFF) and isinstance(_hold, str)
-                else None
-            )
             self._anticrease_tail_hold_until = (
-                dt_util.as_utc(_hold_dt) if _hold_dt is not None else None
+                self._restored_time(snapshot.get("anticrease_tail_hold_until"))
+                if self._state in (STATE_ANTI_WRINKLE, STATE_OFF)
+                else None
             )
             self._anti_wrinkle_candidate_start = None
             self._anti_wrinkle_candidate_peak = 0.0
@@ -8299,13 +8346,14 @@ class CycleDetector:
             self._user_pause_spans = self._sanitize_stall_spans(
                 snapshot.get("user_pause_spans")
             )
-            _since = snapshot.get("user_pause_since")
-            _since_dt = dt_util.parse_datetime(_since) if isinstance(_since, str) else None
-            self._user_pause_since = dt_util.as_utc(_since_dt) if _since_dt else None
+            self._user_pause_since = self._restored_time(snapshot.get("user_pause_since"))
             self._seed_stall_run()
             self._quiet_pulse_run = self._restored_stamped_value(snapshot.get("quiet_pulse_run"))
             real_at, real_w = self._restored_stamped_value(snapshot.get("last_real_reading"))
             self._real_reading_before_restart = (real_at, real_w) if real_at is not None else None
+            self._unobserved_spans = self._restored_unobserved_spans(
+                snapshot, list(self._power_readings)
+            )
             seen = snapshot.get("stop_w_seen")
             try:
                 seen_w = (
@@ -8316,9 +8364,7 @@ class CycleDetector:
             except OverflowError:
                 seen_w = None
             self._stop_w_seen = seen_w if seen_w is not None and math.isfinite(seen_w) else None
-            _lowered = snapshot.get("stop_lowered_at")
-            _lowered_dt = dt_util.parse_datetime(_lowered) if isinstance(_lowered, str) else None
-            self._stop_lowered_at = dt_util.as_utc(_lowered_dt) if _lowered_dt else None
+            self._stop_lowered_at = self._restored_time(snapshot.get("stop_lowered_at"))
 
         except Exception:  # pylint: disable=broad-exception-caught
             self.restore_error = traceback.format_exc()

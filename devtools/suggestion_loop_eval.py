@@ -541,7 +541,7 @@ class _ManagerTap:
 
     _ACTIVE = (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
 
-    def __init__(self, sim: Any) -> None:
+    def __init__(self, sim: Any, promote: bool = True) -> None:
         det = sim.detector
         self.pending: list[float] = []
         self.committed: list[list[float]] = []  # one group per cycle end, as live
@@ -570,8 +570,16 @@ class _ManagerTap:
 
         def on_cycle_end(data: dict) -> None:
             self.ends.append(float(sim.cursor["t"]))
+            completed = data.get("status") == "completed"
+            n_ends = len(sim.cycle_ends)
+            orig_end(data)
+            # The Playground decides an item 725 promotion in its end handler; live
+            # then commits the held cadence too (PR #558 review).
+            promoted = promote and len(sim.cycle_ends) > n_ends and bool(
+                sim.cycle_ends[-1].get("promoted")
+            )
             # learning.close_cycle_cadence's rule.
-            if data.get("status") == "completed" and data.get("termination_reason") not in (
+            if (completed or promoted) and data.get("termination_reason") not in (
                 TerminationReason.USER, TerminationReason.USER_FINISH, TerminationReason.FORCE_STOPPED,
             ):
                 # Live keeps the newest `_CYCLE_MAX_INTERVALS` (a bounded deque).
@@ -581,7 +589,6 @@ class _ManagerTap:
 
                 self.committed.append(self.pending[-_CYCLE_MAX_INTERVALS:])
             self.pending.clear()
-            orig_end(data)
 
         det.process_reading = process_reading
         det._on_state_change = on_state_change  # noqa: SLF001
@@ -658,7 +665,7 @@ def finish_replay(sim: Any, cfg: Any, src: dict, recorded_stop: float, idle_hold
 
 def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: dict,
                throttle_s: float | None, recorded_stop: float,
-               idle_hold: bool = False) -> dict[str, Any] | None:
+               idle_hold: bool = False, promote: bool = True) -> dict[str, Any] | None:
     """One stored cycle through the Playground replay under ``cfg``, manager tap attached.
 
     After the recorded trace the Playground appends 0 W, so every cycle can end. That
@@ -668,7 +675,9 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
     live the cycle runs until a watchdog force-ends it. Whether it is standby or a
     drying phase that later drops to 0 W the trace cannot say, so by default the
     replay keeps the 0 W tail and only counts the case; ``idle_hold`` takes the
-    pessimistic reading and records the force-end instead.
+    pessimistic reading and records the force-end instead. ``promote=False``
+    replays the 0.6.0 manager: no item 725 promotion of a short programme run at
+    its end.
 
     Returns what the detector emitted (``captured``), when each end was detected
     (``ends``, seconds from ``base``), why the manager would not store each end
@@ -689,13 +698,15 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
     )
     if not sim.ready:
         return None
-    tap = _ManagerTap(sim)
+    tap = _ManagerTap(sim, promote)
     sim.step(0, sim.n_readings)
     src_readings, _pts, src_base = playground._readings_from_cycle(src)  # noqa: SLF001
     work = [ts for ts, p in src_readings if p >= recorded_stop]
     idle_above = finish_replay(sim, cfg, src, recorded_stop, idle_hold, lambda: run_tail(sim, cfg))
     return {
         "captured": copy.deepcopy(sim.captured), "ends": list(tap.ends),
+        # Item 725, kept only in the Playground's end records (index-aligned).
+        "promoted": [promote and bool(e.get("promoted")) for e in sim.cycle_ends],
         "discarded": list(sim.discarded), "committed": list(tap.committed), "base": sim.base, "idle_above_stop": idle_above,
         "work_end": (work[-1] - src_base).total_seconds() if work else None,
     }
@@ -791,6 +802,10 @@ def assemble(
                 m["ghosts"] += 1
                 continue
             cd = copy.deepcopy(cd)
+            if i < len(rep.get("promoted") or []) and rep["promoted"][i]:
+                # As live stores a run promoted at its end (item 725, PR #558 review).
+                cd["status"] = "completed"
+                cd["status_promoted"] = "cycle_end"
             cd["energy_wh"] = round(energy, 3)
             if i < len(ends):
                 end_at[id(cd)] = float(ends[i])
@@ -1188,11 +1203,12 @@ class DeviceLoop:
 
     def __init__(self, corpus: Path, path: str, rounds: int, legacy: tuple[str, ...],
                  keep_locks: bool, lock_probe: bool, idle_hold: bool = False,
-                 relabel: str | None = None) -> None:
+                 relabel: str | None = None, promote: bool = True) -> None:
         dev = ev.load_device(corpus, path)
         assert dev is not None, path
         self.path, self.rounds, self.legacy, self.lock_probe = path, rounds, legacy, lock_probe
         self.idle_hold = idle_hold
+        self.promote = promote
         self.title = ev.public_key(dev.path)
         self.base = ev.base_data(dev)
         self.entry_data, self.options = ev.entry_dicts(dev, {})
@@ -1420,6 +1436,7 @@ def _replay_task(path: str, options: dict, idx: int, throttle_s: float | None) -
     rep = replay_one(
         dev.past[idx], dev.detector_config(options), match_mgr.profile_store, prebuilt,
         {**dev.entry_data, **options}, throttle_s, dev.recorded_stop, dev.idle_hold,
+        dev.promote,
     )
     return (idx, rep, _MEMO_STATS["hit"] - hit0, _MEMO_STATS["miss"] - miss0,
             time.process_time() - t0)
@@ -1692,14 +1709,14 @@ def _unmatched_arm(loops: list["DeviceLoop"], jobs: int) -> None:
 def run(corpus: Path, rounds: int = DEFAULT_ROUNDS, jobs: int = 1, only: list[str] | None = None,
         legacy: tuple[str, ...] = (), keep_locks: bool = False, lock_probe: bool = True,
         idle_hold: bool = False, unmatched: bool = True,
-        relabel: str | None = None) -> list[dict]:
+        relabel: str | None = None, promote: bool = True) -> list[dict]:
     """Run the loop on every selected device; one result per device."""
     paths = device_paths(corpus, only)
     # Biggest first: their round-0 replays start before anything else is queued.
     paths.sort(key=lambda p: -(corpus / p).stat().st_size)
     with _isolated(), legacy_patch(tuple(legacy)):
         loops = [DeviceLoop(corpus, p, rounds, tuple(legacy), keep_locks, lock_probe, idle_hold,
-                            relabel)
+                            relabel, promote)
                  for p in paths]
         _DEVICES.clear()
         _DEVICES.update({loop.path: loop for loop in loops})
@@ -1891,6 +1908,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-lock-probe", action="store_true")
     ap.add_argument("--idle-hold", action="store_true",
                     help="a kept tail at/above the new stop threshold is standby: force-end, no 0 W tail")
+    ap.add_argument("--no-promotion", action="store_true",
+                    help="the 0.6.0 manager: no item 725 promotion of a short programme run")
     ap.add_argument("--no-unmatched", action="store_true",
                     help="skip the unmatched replay of the export's vs the fixed point's options")
     ap.add_argument("--corpus", default=str(REPO / "cycle_data"))
@@ -1915,7 +1934,7 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.time()
     results = run(corpus, a.rounds, a.jobs, a.device, tuple(a.legacy), a.keep_locks,
                   not a.no_lock_probe, a.idle_hold, unmatched=not a.no_unmatched,
-                  relabel=a.relabel_hand_ends)
+                  relabel=a.relabel_hand_ends, promote=not a.no_promotion)
     if not results:
         print("no device with enough re-detectable history")
         return 2

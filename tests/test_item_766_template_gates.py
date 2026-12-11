@@ -518,3 +518,28 @@ def test_a_hook_on_an_unlisted_item_waits_for_its_own_listing() -> None:
         _pr(661, _filled(), files=["custom_components/ha_washdata/manager.py"]),
     ])
     assert out["items"]["661"]["labels"] == ["awaiting maintainer"]
+
+
+# --- PR #558 review round 15 -------------------------------------------------------
+
+def test_a_deleted_issue_reference_does_not_fail_the_check() -> None:
+    """GitHub answers 410 for a deleted issue, permanently. The check failed the PR
+    every day, and with it the closer that needs both checks."""
+    out = _run("validate_pr.yml", "check-issue-link", [
+        {"number": 7, "body": "", "labels": ["accepted"]},
+        {"number": 8, "body": "", "fail": {"get": 410}},
+        _pr(644, _filled().replace("Closes #7", "Closes #7, see #8"),
+            files=["custom_components/ha_washdata/manager.py"]),
+    ])
+    assert out["failed"] is None
+    assert out["items"]["644"]["labels"] == []
+
+
+def test_the_closer_closes_a_stale_pr_whose_only_issue_was_deleted() -> None:
+    labelled = {"event": "labeled", "label": {"name": "needs accepted issue"},
+                "created_at": "2026-12-01T00:00:00Z"}
+    out = _run("validate_pr.yml", "close-stale", [
+        {"number": 8, "body": "", "fail": {"get": 410}},
+        _pr(645, "Closes #8", labels=["needs accepted issue"], events=[labelled]),
+    ], payload={"schedule": "0 11 * * *"})
+    assert out["items"]["645"]["state"] == "closed"

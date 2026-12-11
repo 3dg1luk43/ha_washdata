@@ -881,7 +881,7 @@ class WashDataCard extends HTMLElement {
       "background:rgba(128,128,128,.12);color:var(--primary-text-color)}" +
       ".mdone:hover{background:rgba(128,128,128,.22)}" +
       ".mdone.confirm{background:var(--warning-color,#ff9800);color:var(--text-primary-color,#fff)}" +
-      ".mdone[disabled]{opacity:.5;pointer-events:none}" +
+      ".mdone[aria-disabled=\"true\"]{opacity:.5;pointer-events:none}" +
       ".mlink{border:none;background:none;padding:0;color:var(--primary-color);font:inherit;cursor:pointer}";
   }
 
@@ -951,8 +951,11 @@ class WashDataCard extends HTMLElement {
       const due = t.due === undefined ? true : !!t.due;
       const armed = this._maintArmed === t.id;
       const busy = this._maintBusy === t.id;
+      // Busy is aria-disabled, not disabled: a disabled button drops keyboard focus,
+      // and nothing gave it back after the call (PR #558 review). _onMarkDone ignores
+      // a press while busy.
       const btn = flags.markDone
-        ? '<button class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '" aria-live="polite"' + (busy ? " disabled" : "") + ">" +
+        ? '<button class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '" aria-live="polite"' + (busy ? ' aria-disabled="true"' : "") + ">" +
           esc(armed ? this._t("card.maintenance.confirm", null, "Tap again to confirm") : this._t("card.maintenance.mark_done", null, "Mark done")) + "</button>"
         : "";
       const err = this._maintError && this._maintError.task === t.id

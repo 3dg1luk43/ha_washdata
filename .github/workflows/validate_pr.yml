@@ -339,9 +339,10 @@ jobs:
                   hasAccepted = true;
                 }
               } catch (e) {
-                // 404: not a real issue. Anything else is unknown, not "no issue":
-                // this sweep leaves the PR as it is (PR #558 review).
-                if (e.status !== 404) throw new Error(`could not read #${num}: ${e.message}`);
+                // 404: not a real issue; 410: deleted, for good. Anything else is
+                // unknown, not "no issue": this sweep leaves the PR as it is (PR #558
+                // review).
+                if (e.status !== 404 && e.status !== 410) throw new Error(`could not read #${num}: ${e.message}`);
               }
             }
 
@@ -563,9 +564,10 @@ jobs:
                   if (issue.data.pull_request) continue; // a PR reference, not an issue
                   if (issue.data.labels.some(l => l.name === 'accepted')) return true;
                 } catch (e) {
-                  // 404 = not a real issue (fine). Anything else is an API failure and
-                  // must not be read as "definitely not accepted".
-                  if (e.status !== 404) lookupFailed = true;
+                  // 404 = not a real issue, 410 = deleted for good (fine). Anything
+                  // else is an API failure and must not be read as "definitely not
+                  // accepted".
+                  if (e.status !== 404 && e.status !== 410) lookupFailed = true;
                 }
               }
               return lookupFailed ? undefined : false;

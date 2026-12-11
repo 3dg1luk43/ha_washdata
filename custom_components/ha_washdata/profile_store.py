@@ -34,7 +34,7 @@ import threading
 import time
 import uuid
 from array import array
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, TypeAlias, cast
@@ -1521,6 +1521,18 @@ class StoreRetiredError(RuntimeError):
         ),
     ) -> None:
         super().__init__(message)
+
+
+def raw_cycle_durations(cycles: Iterable[CycleDict]) -> list[float]:
+    """The lengths a rebuild with no envelope falls back to: each run's duration
+    correction, else its duration, runs over a minute only. Shared with the
+    Playground's replay (PR #558 review)."""
+    out: list[float] = []
+    for c in cycles:
+        d = float(c.get("manual_duration") or c.get("duration", 0))
+        if d > 60:
+            out.append(d)
+    return out
 
 
 class WashDataStore(Store[JSONDict]):
@@ -8920,11 +8932,7 @@ class ProfileStore:
             # Still update profile min/max/avg from raw cycle durations so that
             # a duration correction via feedback is immediately reflected in stats.
             if labeled_cycles and profile_name in self._data.get("profiles", {}):
-                raw_durs = [
-                    float(c.get("manual_duration") or c.get("duration", 0))
-                    for c in labeled_cycles
-                ]
-                raw_durs = [d for d in raw_durs if d > 60]
+                raw_durs = raw_cycle_durations(labeled_cycles)
                 if raw_durs:
                     raw_arr_fallback = np.array(raw_durs, dtype=float)
                     self._data["profiles"][profile_name]["min_duration"] = float(np.min(raw_arr_fallback))
@@ -9224,6 +9232,17 @@ class ProfileStore:
         marker = self._data.get(CUT_SHORT_REBUILD_KEY)
         return not (type(marker) is int and marker >= CUT_SHORT_RULE_REVISION)
 
+    def traced_evidence_profiles(self) -> set[str]:
+        """The profiles with a traced evidence cycle: the ones an envelope rebuild can
+        build from. One known only by its saved envelope (an import without its
+        cycles) is not among them; rebuilding it would delete that envelope."""
+        profiles = set(self._data.get("profiles") or {})
+        return {
+            str(c.get("profile_name"))
+            for c in self.iter_evidence_cycles()
+            if isinstance(c, dict) and c.get("profile_name") and c.get("power_data")
+        } & profiles
+
     async def async_rebuild_for_cut_short_rule(self, device_type: str | None = None) -> int:
         """Rebuild, once, every profile that has traced evidence cycles (#531).
 
@@ -9250,12 +9269,7 @@ class ProfileStore:
                 )
 
             def _names() -> set[str]:
-                profiles = set(self._data.get("profiles") or {})
-                return {
-                    str(c.get("profile_name"))
-                    for c in self.iter_evidence_cycles()
-                    if isinstance(c, dict) and c.get("profile_name") and c.get("power_data")
-                } & profiles
+                return self.traced_evidence_profiles()
 
             failed: list[str] = []
             done: set[str] = set()
@@ -12773,8 +12787,11 @@ class ProfileStore:
                     if origin == "past":
                         labelled_past = cycle
         elif avg_duration is not None and avg_duration > 0:
+            # The entered length is also the hand-set one a no-evidence rebuild
+            # returns to, as an edit stores it (PR #558 review).
             profile_data = {
                 "avg_duration": float(avg_duration),
+                "set_duration": float(avg_duration),
             }
 
         # Create profile with minimal data (will be updated when cycles are labeled)
@@ -13298,6 +13315,11 @@ class ProfileStore:
             if cycle.get("label_source") == "manual":
                 stats["skipped"] += 1
                 continue
+            # A Cancel is never labelled, at its end or here (item 753, PR #558
+            # review): it would count toward the programme's statistics.
+            if cycle.get("termination_reason") == TerminationReason.USER_CANCEL:
+                stats["skipped"] += 1
+                continue
 
             # Reconstruct power data for matching
             power_data = decompress_power_data(cycle)
@@ -13317,6 +13339,14 @@ class ProfileStore:
                 else self._data.get("past_cycles", [])
             )
             if not any(c is cycle for c in pool):
+                stats["skipped"] += 1
+                continue
+            # Nor one the user labelled while it matched (the label handler takes no
+            # write lock): a manual label, or any label when this pass only fills
+            # unlabelled cycles (PR #558 review).
+            if cycle.get("label_source") == "manual" or (
+                not overwrite and cycle.get("profile_name")
+            ):
                 stats["skipped"] += 1
                 continue
 
@@ -14681,7 +14711,10 @@ class ProfileStore:
         # definition-only import at the next maintenance or label edit; on a round
         # trip it can name a local cycle of another programme. Re-point it at one of
         # the profile's own cycles, else clear it (the carried envelope still matches).
-        for new_name in sorted(set(name_remap.values())):
+        # Every programme this import rebuilt or took references from too: a replace
+        # whose rebuild found nothing to shape it left its sample on a removed
+        # reference, and the orphan cleanup then deleted it (PR #558 review).
+        for new_name in sorted(set(name_remap.values()) | touched | ref_orphans):
             prof = local_profiles.get(new_name)
             if not isinstance(prof, dict):
                 continue

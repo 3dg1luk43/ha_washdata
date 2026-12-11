@@ -336,3 +336,23 @@ test('maintenance text follows the language once its translations load', async (
   release();
   await expect(sub).toHaveText('32 / 30 Zyklen');
 });
+
+for (const fails of [true, false]) {
+  test(`keyboard focus stays on Mark done after a ${fails ? 'failed' : 'successful'} call`, async ({ page }) => {
+    // PR #558 review round 15: the busy render disabled the focused button, focus
+    // fell to the page, and nothing put it back after the call returned.
+    const data = device('off', [SALT], ALL);
+    await mount(page, { ...DETAIL, maintenance: 'all' }, fails ? { ...data, svcError: 'Unauthorized' } : data);
+    const btn = card(page).locator('button[data-task="salt"]');
+    await btn.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as any).__svcCalls().length)).toBe(1);
+    if (fails) await expect(card(page).locator('.mrow .merror')).toHaveText('Failed: Unauthorized');
+    await expect.poll(() => page.evaluate(() => {
+      const el = document.querySelector('ha-washdata-card') as any;
+      const a = el && el.shadowRoot && el.shadowRoot.activeElement;
+      return a && a.dataset ? a.dataset.task : null;
+    })).toBe('salt');
+  });
+}

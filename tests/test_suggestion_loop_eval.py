@@ -756,3 +756,27 @@ def test_relabel_keeps_the_synthetic_readings_inside_the_kept_trace() -> None:
     assert out[0][loop.SYNTHETIC_OFFSETS_KEY] == [360.0, 420.0]
     assert out[0]["energy_wh"] == round(integrate_cycle_wh(
         np.array([t for t, _p in kept]), np.array([p for _t, p in kept])), 3)
+
+
+def test_a_promoted_replay_is_stored_as_finished() -> None:
+    """PR #558 review round 15: the Playground marks a promotion (item 725) only in
+    its end record, and the replay dropped that, so the loop stored the run as
+    interrupted where live stores it completed (``status_promoted="cycle_end"``)."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    start = datetime(2026, 10, 1, 10, 0, tzinfo=timezone.utc)
+    trace = [[0.0, 900.0], [200.0, 900.0], [400.0, 0.0]]
+    rep = {"captured": [{"start_time": start.isoformat(), "duration": 400.0,
+                         "status": "interrupted", "termination_reason": "timeout",
+                         "power_data": trace}],
+           "ends": [400.0], "base": start, "committed": [], "work_end": None,
+           "promoted": [True]}
+    store = SimpleNamespace(_add_cycle_data=lambda cd, target, id_pool: target.append(cd))
+    out, _iv, m = loop.assemble(
+        [{"id": "r", "profile_name": "Rinse", "power_data": trace}], {0: rep}, store,
+        SimpleNamespace(stop_threshold_w=2.0), {}, "dishwasher", (),
+    )
+    assert out[0]["status"] == "completed"
+    assert out[0]["status_promoted"] == "cycle_end"
+    assert m["interrupted"] == 0

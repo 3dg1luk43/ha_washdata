@@ -2900,12 +2900,18 @@ class WashDataManager:
             self._async_cut_backfill_tails()
         )
 
-    async def _async_rebuild_envelopes_and_save(self) -> None:
+    async def _async_rebuild_envelopes_and_save(self, *, traced_only: bool = False) -> None:
         """Rebuild every envelope after a reload changed what shapes them, then
         save: the rebuild changes the store in memory only, so without a write a
         restart read the old envelopes back (PR #558 review). Saved even when none
-        was rebuilt: a profile left with no evidence loses its envelope then."""
-        await self.profile_store.async_rebuild_all_envelopes()
+        was rebuilt: a profile left with no evidence loses its envelope then.
+        ``traced_only`` (a Stop change, where the evidence is unchanged): only the
+        profiles with traced runs, so an imported envelope with no runs is kept."""
+        if traced_only:
+            for name in sorted(self.profile_store.traced_evidence_profiles()):
+                await self.profile_store.async_rebuild_envelope(name)
+        else:
+            await self.profile_store.async_rebuild_all_envelopes()
         await self.profile_store.async_save()
 
     def _pin_trace_summary_levels(self) -> bool:
@@ -3316,8 +3322,10 @@ class WashDataManager:
                 # A washer's quiet tail (`tail_ref`) is also found by the Stop
                 # Threshold (#541): built at the old one, the countdown would keep
                 # subtracting the old tail until the next cycle rebuilt it. The new
-                # type, not the store's, which is set below (PR #558 review).
-                self._spawn_tracked(self._async_rebuild_envelopes_and_save())
+                # type, not the store's, which is set below (PR #558 review). Only
+                # the profiles with traced runs: one known only by its imported
+                # envelope has nothing to rebuild from and would lose it.
+                self._spawn_tracked(self._async_rebuild_envelopes_and_save(traced_only=True))
 
         self.profile_store.dtw_bandwidth = float(
             config_entry.options.get(CONF_DTW_BANDWIDTH, DEFAULT_DTW_BANDWIDTH)
@@ -4726,6 +4734,14 @@ class WashDataManager:
                         break
                 self._flush_pending_notifications(person_entity_id, person_name)
         else:
+            # The last person removed: a reminder held for presence counted as sent,
+            # so dropping it would lose it. The next tick sends it again through the
+            # gates still set (quiet hours, the reminder switch).
+            if self._notified_clean_laundry and any(
+                n.get("event_type") == NOTIFY_EVENT_CLEAN
+                for n in self._pending_notifications
+            ):
+                self._held_reminder_resend = True
             self._pending_notifications = []
 
     @callback

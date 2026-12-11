@@ -121,6 +121,7 @@ from .profile_store import (
     ProfileStore,
     decompress_power_data,
     filter_duration_outliers,
+    raw_cycle_durations,
     shapes_profile,
 )
 from .detector_config import (
@@ -1875,8 +1876,13 @@ class _DetailSim:
             # review: the raw durations promoted a run live kept interrupted).
             built = self.store._rebuild_envelope_sync(others) if others else None  # noqa: SLF001
             durations = list(built[1]) if built else []
+            # No envelope built (no other run keeps a trace): the rebuild's own
+            # fallback, the runs' recorded lengths (PR #558 review).
+            raw = raw_cycle_durations(others) if not built else []
             if durations:
                 avg = float(np.mean(filter_duration_outliers(durations)))
+            elif raw:
+                avg = float(np.mean(raw))
             else:
                 # No other run shapes it: the length set by hand, as the store's
                 # rebuild restores it (PR #558 review), else none.
@@ -2222,7 +2228,9 @@ def _run_rows(
             cycle, base_config, settings_override, store, options, price,
             compute_series=False, prebuilt=prebuilt,
         )
-        if "error" in detail:
+        # An aborted replay stopped on an error part way: its partial outcome is
+        # not one the manager would reach, so it is not scored (PR #558 review).
+        if "error" in detail or (detail.get("outcome") or {}).get("aborted"):
             continue
         rows.append(_detail_to_row(detail))
     return rows

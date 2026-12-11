@@ -127,3 +127,30 @@ async def test_a_replaced_programme_with_no_usable_trace_loses_its_old_envelope(
     assert not [r for r in store.get_reference_cycles() if r.get("profile_name") == "Cotton 40"]
     assert "Cotton 40" not in store._data["envelopes"]  # noqa: SLF001
     assert "Eco" in store._data["envelopes"]  # noqa: SLF001
+
+
+async def test_a_replace_never_leaves_a_sample_pointing_at_a_removed_reference(hass) -> None:
+    """PR #558 review round 15: the replace removed the programme's references and
+    its rebuild found nothing to shape it (real runs only), but the sample repair
+    walked only the programmes the file defined: the sample kept naming the removed
+    reference, and the next orphan cleanup deleted the programme."""
+    store = _store(hass)
+    await store.async_import_data_selective(
+        _payload([_cyc("done", "completed", "timeout")]),
+        selection={"categories": ["profiles", "real_cycles"]},
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    old = store.get_profiles()["Cotton 40"].get("sample_cycle_id")
+    assert old and store.find_stored_cycle(old)[0] is not None
+    store.evidence_sources = ("real_cycles",)
+    assert store.evidence_sources == ("real_cycles",)
+    await store.async_import_data_selective(
+        _payload([_cyc("cancelled", "interrupted", "user_cancel"),
+                  _cyc("done2", "completed", "timeout")]),
+        selection={"categories": ["real_cycles"]}, mode="replace",
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    sid = store.get_profiles()["Cotton 40"].get("sample_cycle_id")
+    assert sid is None or store.find_stored_cycle(sid)[0] is not None
+    assert store.cleanup_orphaned_profiles() == 0
+    assert "Cotton 40" in store.get_profiles()

@@ -180,11 +180,12 @@ def test_a_real_quiet_report_survives_a_restart_for_finish(run) -> None:  # noqa
 
 # --- Manager -----------------------------------------------------------------------
 
-@pytest.mark.parametrize("rebuilt", [1, 0])
-async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry, rebuilt) -> None:
+@pytest.mark.parametrize("traced", [{"Eco"}, set()])
+async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry, traced) -> None:
     """The washer rebuild after a Stop change updated the envelopes in memory
     only: with no other write pending, a restart read the old tail back. Round
-    13: a rebuild that only removed envelopes counts 0 and must be saved too."""
+    13: saved also when nothing was rebuilt. Round 15: only the profiles with
+    traced runs are rebuilt (an imported envelope with no runs is kept)."""
     from unittest.mock import AsyncMock
 
     from custom_components.ha_washdata.const import CONF_STOP_THRESHOLD_W, DOMAIN
@@ -195,21 +196,21 @@ async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry, rebu
     manager = hass.data[DOMAIN][entry.entry_id]
     calls: list[str] = []
 
-    async def rebuild() -> int:
-        calls.append("rebuild")
-        return rebuilt
+    async def rebuild(name: str) -> None:
+        calls.append(f"rebuild {name}")
 
     async def save(**_kw) -> None:
         calls.append("save")
 
-    manager.profile_store.async_rebuild_all_envelopes = rebuild
+    manager.profile_store.traced_evidence_profiles = lambda: set(traced)
+    manager.profile_store.async_rebuild_envelope = rebuild
     manager.profile_store.async_save = save
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_STOP_THRESHOLD_W: 4.0}
     )
     await hass.async_block_till_done()
-    assert "rebuild" in calls
-    assert "save" in calls[calls.index("rebuild"):]
+    assert [c for c in calls if c.startswith("rebuild")] == [f"rebuild {n}" for n in sorted(traced)]
+    assert "save" in calls[len(traced):]
 
 
 # --- Playground --------------------------------------------------------------------
