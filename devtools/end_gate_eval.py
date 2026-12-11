@@ -599,6 +599,9 @@ def _parse_cadence(spec: str) -> tuple[float, float]:
         raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}") from err
     if gap < Decimal("0.1"):
         raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}")
+    # Nor a gap the floats round away: the row estimate divides by it (PR #558 review).
+    if not out[0] - out[1] > 0:
+        raise ValueError(f"--cadence needs S - J >= 0.1 in floats too, got {spec!r}")
     return out
 
 
@@ -1544,8 +1547,14 @@ def _replay_export(
             **standby_fields,
         }))
     if failed:
-        print(f"{path.name}: {failed} replay(s) failed part way, left out", file=sys.stderr)
+        print(_failed_note(path, failed), file=sys.stderr)
     return rows
+
+
+def _failed_note(path: Path, failed: int) -> str:
+    """The stderr note on an export's failed replays, under its public key: some
+    file names carry a contributor's name (PR #558 review)."""
+    return f"{_export_key(path)}: {failed} replay(s) failed part way, left out"
 
 
 def _summarise(rows: list[dict[str, Any]], device_type: str | None = None) -> dict[str, Any]:
@@ -2501,6 +2510,18 @@ def _arm_stamp(args: Any, overrides: dict[str, Any]) -> dict[str, Any]:
     for key in ("new_entry", "no_programs", "as_type"):
         if getattr(args, key, None):
             arm[key] = getattr(args, key)
+    # The two tail replacements change the trace itself (PR #558 review).
+    if getattr(args, "halt_at", None) is not None:
+        arm["halt"] = {
+            "at": args.halt_at, "min": getattr(args, "halt_min", None),
+            "level": getattr(args, "halt_level", None),
+            "user_pause": bool(getattr(args, "user_pause", False)),
+        }
+    if getattr(args, "standby_tail", None) is not None:
+        arm["standby"] = {
+            k: getattr(args, f"standby_{k}", None)
+            for k in ("tail", "cadence", "min", "lift", "floor")
+        }
     return arm
 
 
@@ -2686,7 +2707,17 @@ def main(argv: list[str] | None = None) -> int:
             # Nor rows of another arm (PR #558 review); older rows carry no stamp.
             if any(isinstance(r, dict) and r.get("arm") for r in supplied or []):
                 ap.error("--rows holds rows replayed with --set/--export/--new-entry/"
-                         "--no-programs/--as-type; --check compares the shipped arm")
+                         "--no-programs/--as-type/--halt-at/--standby-tail; --check "
+                         "compares the shipped arm")
+            # Rows from before the stamp still carry the tail they replayed with.
+            if any(
+                isinstance(r, dict) and (
+                    r.get("halt_start_s") is not None or r.get("standby_start_s") is not None
+                )
+                for r in supplied or []
+            ):
+                ap.error("--rows holds rows replayed with --halt-at/--standby-tail; "
+                         "--check compares unmodified replays")
             return _check_baseline(baseline, supplied)
         # Replay exactly what the baseline measured, whatever else was passed.
         flags = baseline.get("flags") or {}

@@ -7471,7 +7471,7 @@ class CycleDetector:
             )
             self._ignore_power_until_idle = False
 
-    def user_stop(self, *, gate: EndGate = EndGate.USER_FINISH) -> None:
+    def user_stop(self, *, gate: EndGate = EndGate.USER_FINISH, drawing: bool = False) -> None:
         """Finish pressed (register item 753), or the External End Trigger.
 
         Finish means "it finished, WashData missed it": the stored end is the
@@ -7486,7 +7486,9 @@ class CycleDetector:
         kept to the trigger and capped only below Stop (audit DETECT-06).
         Nothing while an ended run waits for its label (item 725): it has ended,
         and a reset would hide the Finished the label can still give it (PR #558
-        review).
+        review). ``drawing``: the power sensor reads at or above Stop now (a report
+        the sampling throttle dropped), so the press is no finished run whatever
+        the readings say (PR #558 review).
         """
         if self._state == STATE_OFF or (
             self._state == STATE_INTERRUPTED and self._end_label_pending
@@ -7521,7 +7523,7 @@ class CycleDetector:
         else:
             reason = (
                 TerminationReason.USER_FINISH
-                if self._finish_trusted(now)
+                if not drawing and self._finish_trusted(now)
                 else TerminationReason.USER
             )
             cap = (

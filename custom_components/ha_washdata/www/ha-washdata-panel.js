@@ -3635,10 +3635,22 @@ class HaWashdataPanel extends HTMLElement {
   // D3: fetch the next page and append (deduping by id so optimistic removals or
   // overlaps never double up). Preserves the current client-side sort/filter.
   async _loadMoreCycles(entryId) {
-    // One request advances both cursors; a list with nothing left just gets an
-    // empty window back.
-    const res = await this._ws({ type: `${_DOMAIN}/get_device_cycles`, entry_id: entryId, limit: _CYCLE_PAGE_SIZE, offset: this._cycleOffset, imported_offset: this._importedOffset });
-    if (!this._isActiveEntry(entryId)) return;
+    let res;
+    for (;;) {
+      // A delete batch moves rows up server-side before its cursor step lands:
+      // wait for it (PR #558 review).
+      while (this._cycleDeletes && this._cycleDeletes.size) {
+        await Promise.allSettled([...this._cycleDeletes]);
+      }
+      const epoch = this._cycleDeleteEpoch || 0;
+      // One request advances both cursors; a list with nothing left just gets an
+      // empty window back.
+      res = await this._ws({ type: `${_DOMAIN}/get_device_cycles`, entry_id: entryId, limit: _CYCLE_PAGE_SIZE, offset: this._cycleOffset, imported_offset: this._importedOffset });
+      if (!this._isActiveEntry(entryId)) return;
+      // A batch sent while this page was read may or may not be in it: read again
+      // from the stepped cursor (the id dedup keeps any overlap out).
+      if ((this._cycleDeleteEpoch || 0) === epoch) break;
+    }
     const more = res.cycles || [];
     const have = new Set(this._cycles.map(c => c.id));
     for (const c of more) if (!have.has(c.id)) this._cycles.push(c);
@@ -3809,18 +3821,31 @@ class HaWashdataPanel extends HTMLElement {
     // and a sequential loop sent only the first of a bulk delete (#552).
     const commit = async () => {
       const failed = [];
-      const results = await Promise.allSettled(removed.map(item =>
+      // "Load more" waits for this batch, and reads again if one overlapped its page
+      // (PR #558 review). The deletes are still all sent before the first await.
+      this._cycleDeleteEpoch = (this._cycleDeleteEpoch || 0) + 1;
+      const sent = Promise.allSettled(removed.map(item =>
         this._ws({ type: `${_DOMAIN}/delete_cycle`, entry_id: eid, cycle_id: item.rec.id })));
-      results.forEach((r, i) => {
-        const item = removed[i];
-        if (r.status === 'rejected') { failed.push(item); return; }
-        // A deleted row was inside the loaded window, so everything after it moved
-        // up one place server-side; step the cursor back or "Load more" skips a row.
-        if (this._isActiveEntry(eid)) {
-          if (item.ref) this._importedOffset = Math.max(0, this._importedOffset - 1);
-          else this._cycleOffset = Math.max(0, this._cycleOffset - 1);
-        }
-      });
+      let settle = () => {};
+      const batch = new Promise(r => { settle = r; });
+      (this._cycleDeletes ??= new Set()).add(batch);
+      let results;
+      try {
+        results = await sent;
+        results.forEach((r, i) => {
+          const item = removed[i];
+          if (r.status === 'rejected') { failed.push(item); return; }
+          // A deleted row was inside the loaded window, so everything after it moved
+          // up one place server-side; step the cursor back or "Load more" skips a row.
+          if (this._isActiveEntry(eid)) {
+            if (item.ref) this._importedOffset = Math.max(0, this._importedOffset - 1);
+            else this._cycleOffset = Math.max(0, this._cycleOffset - 1);
+          }
+        });
+      } finally {
+        this._cycleDeletes.delete(batch);
+        settle();
+      }
       // The server rebuilt affected envelopes on delete; refresh the profile list
       // so the card power-signature curve reflects the removed cycle(s).
       if (failed.length < removed.length && this._isActiveEntry(eid)) {
@@ -14138,7 +14163,7 @@ class HaWashdataPanel extends HTMLElement {
         this._markOptEdited(el.dataset.opt);
         // The user's edit is newer than a cascade fix of the same key: Save merges
         // the cascade last and would submit the older value (PR #558 review).
-        if (this._cascadePending) delete this._cascadePending[el.dataset.opt];
+        this._dropCascade(el.dataset.opt);
       }
     };
     // Colour field (#454): the swatch and the text box are two views of one value.
@@ -14192,7 +14217,7 @@ class HaWashdataPanel extends HTMLElement {
         // Newer than a cascade value kept for the key: that one goes (PR #558 review).
         if (inp && !isNaN(val)) {
           inp.value = val; this._markOptEdited(key);
-          if (this._cascadePending) delete this._cascadePending[key];
+          this._dropCascade(key);
           this._cascadeConflictFix(sr, settingsForm, key);
         }
       });
@@ -14308,7 +14333,7 @@ class HaWashdataPanel extends HTMLElement {
       // it up, so Revert can still restore the untouched saved values.
       this._pendingSettings[k] = isNaN(numV) ? v : numV;
       this._markOptEdited(k);   // #406: staging a suggestion is a user edit
-      if (this._cascadePending) delete this._cascadePending[k];
+      this._dropCascade(k);
       this._stagedSuggestions = true;
       // Live-only: drop the accepted suggestion so the category dot and the
       // "N tuning suggestions" count update immediately. Not persisted - a
@@ -17177,7 +17202,7 @@ class HaWashdataPanel extends HTMLElement {
         if (inp) {
           inp.value = fixErr.fixVal;
           this._markOptEdited(key);  // programmatic write: no event to mark it
-          if (this._cascadePending) delete this._cascadePending[key];  // the form's is newer
+          this._dropCascade(key);  // the form's is newer
         } else {
           // Off-screen: mutate this._opts so validation fallback sees the new value.
           // But snapshot the untouched last-saved baseline FIRST (once), so Revert
@@ -17201,6 +17226,20 @@ class HaWashdataPanel extends HTMLElement {
       const n = autoChanged.size, s = n > 1 ? 's' : '';
       this._showToast(this._tText('conflict.cascade_toast', {n}, `Other settings adjusted for consistency: ${n}`), 'success');
     }
+  }
+
+  // A kept cascade value the user's own edit replaces goes, and the saved baseline
+  // gets that key's saved value back: an off-screen cascade wrote it into _opts, so a
+  // save that sends nothing for it (the edit matches the saved value) showed the
+  // cascade value as saved (PR #558 review). Other cascade keys stay.
+  _dropCascade(key) {
+    if (!this._cascadePending || !(key in this._cascadePending)) return;
+    delete this._cascadePending[key];
+    const base = this._preCascadeOpts;
+    if (!base) return;
+    const opts = { ...(this._opts || {}) };
+    if (key in base) opts[key] = base[key]; else delete opts[key];
+    this._opts = opts;
   }
 
   // #406: reduce a collected form payload to the keys that actually differ from the

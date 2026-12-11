@@ -405,3 +405,27 @@ test('a conflict fix replaces an older cascade value for its key', async ({ page
   expect(pending.stop_threshold_w).toBeUndefined();
   expect(pending.zz_other).toBe(11);
 });
+
+test('an edit that drops a cascade value puts back the saved one', async ({ page }) => {
+  // PR #558 review round 22: removing a kept cascade value left it in the saved
+  // baseline, so after "No changes to save" the field showed the cascade value as
+  // saved while the backend still held the old one. Other cascade keys stay.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  await showSuggested(page);
+  const input = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await expect(input).toBeVisible();
+  const got = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const saved = el._opts.stop_threshold_w;
+    el._preCascadeOpts = JSON.parse(JSON.stringify(el._opts));
+    el._opts = { ...el._opts, stop_threshold_w: 9, zz_other: 11 };
+    el._cascadePending = { stop_threshold_w: 9, zz_other: 11 };
+    const inp = el.shadowRoot.querySelector('#wd-settings-form input[data-opt="stop_threshold_w"]');
+    inp.value = String(saved);
+    inp.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    return { saved, now: el._opts.stop_threshold_w, other: el._opts.zz_other, pending: el._cascadePending };
+  });
+  expect(got.now).toBe(got.saved);
+  expect(got.other).toBe(11);
+  expect(got.pending).toEqual({ zz_other: 11 });
+});

@@ -810,7 +810,8 @@ def test_relabel_without_promotion_leaves_a_short_hand_end_interrupted() -> None
     """PR #558 review round 18: --no-promotion still promoted a relabelled short run
     that ran its programme's length."""
     c = {**_hand_end(10, "s"), "profile_name": "Quick"}
-    profiles = {"Quick": {"avg_duration": 29 * 60.0}}
+    # Set by hand: an average learned from the run itself is not its length (round 22).
+    profiles = {"Quick": {"set_duration": 29 * 60.0}}
     on, _n = loop.relabel_hand_ends(
         [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0, profiles=profiles,
     )
@@ -902,7 +903,9 @@ def test_an_id_less_hand_end_is_not_its_own_labelled_run() -> None:
     pts = [[float(t * 60), 400.0] for t in range(4)] + [
         [float(t * 60), 0.5] for t in range(4, 15)
     ]
-    c = {"id": None, "profile_name": "Quick", "status": "completed",
+    # Stored interrupted, so it shaped no average: 300 s is the programme's own
+    # (round 22: an average the run itself shaped is not its length).
+    c = {"id": None, "profile_name": "Quick", "status": "interrupted",
          "termination_reason": "user", "start_time": "2026-05-01T08:00:00+00:00",
          "duration": pts[-1][0], "power_data": pts, "energy_wh": 10.0}
     out, n = loop.relabel_hand_ends(

@@ -308,8 +308,9 @@ mid-cycle switching (use `end_gate_eval.py`, `prefix_guard_eval.py`, `decisive_m
 - **Every auto-label goes through `profile_store.label_verdict(result, floor)`**: a winner,
   `label_confidence >= floor` (the caller's auto-label threshold), margin >= `MATCH_LABEL_MIN_MARGIN`,
   and no `is_ambiguous`. Both cycle-end gates and `auto_label_cycles` use it. At cycle end the
-  manager runs one complete-cycle match and labels from it (MATCH-DECIDE-02); the live program is
-  display only. No second cycle-end label path.
+  manager runs one complete-cycle match and labels from it (MATCH-DECIDE-02); under ten readings
+  there is none and the live match stands in, otherwise the live program is display only. No
+  second cycle-end label path.
 - The prefix-fit guard was removed (item 491); only `is_prefix_ambiguous_full_shape` (#288,
   anti-crease finalise) remains, composed only by `profile_store._match_prefix_ambiguity`;
   MatchContext element 7 is a retired always-False slot (leave it). Do not re-add a prefix guard

@@ -1242,12 +1242,13 @@ def programme_length_s(
 
     The median over its labelled cycles that finished, one is enough
     (``get_profile_median_duration`` with ``completed_only``: an underrun must not
-    qualify another, PR #558 review). Without one, the median of its natural ends
-    (``natural_only``): a programme whose runs all end under the Completion
-    Minimum is item 725's own case, and withholding a length there let the
-    minimum ratchet over it (``tests/test_suggestion_loop_fixed_point.py``).
-    Never a stop or a force end. Then the length set by hand (``set_duration``),
-    and ``avg_duration`` only while no stored cycle in any list carries the label,
+    qualify another, PR #558 review). Without one, the length set by hand
+    (``set_duration``): the user's statement outranks runs that never completed
+    (PR #558 review). Then the median of its natural ends (``natural_only``): a
+    programme whose runs all end under the Completion Minimum is item 725's own
+    case, and withholding a length there let the minimum ratchet over it
+    (``tests/test_suggestion_loop_fixed_point.py``). Never a stop or a force end.
+    Then ``avg_duration`` only while no stored cycle in any list carries the label,
     so it is still the length entered with the program: an imported reference or
     backfilled run shapes it too (PR #558 review). Else None, so nothing is
     promoted. ``exclude_id``: a stored cycle left out of the
@@ -1257,22 +1258,28 @@ def programme_length_s(
     raises.
     """
     try:
-        # The finished median, else the natural ends', each only if usable: a
-        # finished run stored with duration "0" must not hide the natural ends.
-        for which in ({"completed_only": True}, {"natural_only": True}):
+        def _median(**which: bool) -> float | None:
+            # Only if usable: a finished run stored with duration "0" must not hide
+            # the natural ends.
             median = store.get_profile_median_duration(
                 profile, exclude_id=exclude_id, min_count=1, **which
             )
             if isinstance(median, (int, float)) and not isinstance(median, bool):
-                got = profile_duration(median)
-                if got is not None:
-                    return got
+                return profile_duration(median)
+            return None
+
+        got = _median(completed_only=True)
+        if got is not None:
+            return got
         if callable(profiles):
             profiles = profiles()
         prof = (profiles.get(profile) if isinstance(profiles, dict) else None) or {}
         stated = profile_duration(prof.get("set_duration"))
         if stated is not None:
             return stated
+        got = _median(natural_only=True)
+        if got is not None:
+            return got
         others = store.get_profile_labeled_count(
             profile, exclude_id=exclude_id, every_list=True
         )

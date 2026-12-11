@@ -123,8 +123,6 @@ from .profile_store import (
     MatchResult,
     ProfileStore,
     decompress_power_data,
-    filter_duration_outliers,
-    raw_cycle_durations,
     shapes_profile,
 )
 from .detector_config import (
@@ -1887,40 +1885,22 @@ class _DetailSim:
 
     def _profiles_without_replayed(self, label: str) -> Any:
         """The profiles as the manager read them at this end, before the run was
-        stored: when the replayed run is one the rebuild learned ``label``'s length
-        from, that length is taken again from the other runs it learned from (None
-        with none), so the run is not compared with itself (PR #558 review). Else
-        the stored profiles."""
+        stored: when the replayed run is one the rebuild learned ``label``'s
+        ``avg_duration`` from, that average is unavailable, so the run is not
+        compared with itself (PR #558 review). Nothing is rebuilt: promotion reads
+        the average only while no other stored run carries the label
+        (:func:`match_rules.programme_length_s`), and then no run is left to learn it
+        from (PR #558 review). The length set by hand stays. Else the stored
+        profiles."""
         profiles = self.store.get_profiles()
         cid = self.cycle.get("id")
         try:
-            evidence = self.store.iter_evidence_cycles()
             if cid is None or not any(
-                c.get("id") == cid and shapes_profile(c, label) for c in evidence
+                c.get("id") == cid and shapes_profile(c, label)
+                for c in self.store.iter_evidence_cycles()
             ):
                 return profiles
-            others = [
-                c for c in evidence if c.get("id") != cid and shapes_profile(c, label)
-            ]
-            # The live rebuild's own durations (a duration correction, the trace
-            # span, degenerate runs left out), without saving an envelope (PR #558
-            # review: the raw durations promoted a run live kept interrupted).
-            built = self.store._rebuild_envelope_sync(others) if others else None  # noqa: SLF001
-            durations = list(built[1]) if built else []
-            # No envelope built (no other run keeps a trace): the rebuild's own
-            # fallback, the runs' recorded lengths (PR #558 review).
-            raw = raw_cycle_durations(others) if not built else []
-            if durations:
-                avg = float(np.mean(filter_duration_outliers(durations)))
-            elif raw:
-                avg = float(np.mean(raw))
-            else:
-                # No other run shapes it: the length set by hand, as the store's
-                # rebuild restores it (PR #558 review), else none.
-                avg = match_rules.profile_duration(
-                    (profiles.get(label) or {}).get("set_duration")
-                )
-            return {**profiles, label: {**(profiles.get(label) or {}), "avg_duration": avg}}
+            return {**profiles, label: {**(profiles.get(label) or {}), "avg_duration": None}}
         except Exception:  # pylint: disable=broad-exception-caught
             return profiles
 

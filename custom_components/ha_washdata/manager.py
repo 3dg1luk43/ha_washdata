@@ -2921,7 +2921,13 @@ class WashDataManager:
         profiles with traced runs, so an imported envelope with no runs is kept."""
         if traced_only:
             for name in sorted(self.profile_store.traced_evidence_profiles()):
+                saved = self.profile_store.get_envelope(name)
                 await self.profile_store.async_rebuild_envelope(name)
+                # Its runs are unchanged: a build that made no curve of them (offsets
+                # that collapse, say) is no reason to lose the one it had (PR #558
+                # review).
+                if saved is not None:
+                    self.profile_store.restore_missing_envelope(name, saved)
         else:
             await self.profile_store.async_rebuild_all_envelopes()
         await self.profile_store.async_save()
@@ -4455,8 +4461,10 @@ class WashDataManager:
             # repeats off.
             self._ensure_unload_action_listener()
         # The door first: one opened while HA was down took the load out, so an
-        # arrival read after it reminds nobody (PR #558 review).
+        # arrival read after it reminds nobody (PR #558 review). Pending from here:
+        # an arrival before HA has started waits for that check (PR #558 review).
         if self._door_sensor_entity:
+            self._clean_door_recheck_pending = True
             self._remove_clean_door_recheck = async_at_started(
                 self.hass, self._recheck_restored_clean_door
             )
@@ -4482,16 +4490,25 @@ class WashDataManager:
         reset delay. Read once HA has started, when the sensor has reported.
         """
         self._remove_clean_door_recheck = None
-        if self._is_shutdown or not self._is_clean_state or not self._door_sensor_entity:
+        if self._is_shutdown:
             return
+        if not self._is_clean_state or not self._door_sensor_entity:
+            self._clean_door_recheck_pending = False
+            self._release_arrivals_awaiting_door()
+            return
+        if not self._clean_door_recheck_pending:
+            return  # the door listener already took its first usable state
         door = self.hass.states.get(self._door_sensor_entity)
         if door is None or door.state in ("unavailable", "unknown"):
             # Not reported yet: the door listener ignores the sensor coming back,
             # so it reads this check when the sensor first has a usable state.
-            self._clean_door_recheck_pending = True
             return
+        self._clean_door_recheck_pending = False
         if door.state == "on":  # binary_sensor: on = open
             self.mark_unloaded("door open after restart", how="door")
+            return
+        # Closed: the arrivals held for this check go out (PR #558 review).
+        self._release_arrivals_awaiting_door()
 
     def _maybe_arm_door_end_dwell_if_open(self) -> None:
         """Arm the end-dwell timer in an active state with the door already open.
@@ -12562,7 +12579,15 @@ class WashDataManager:
         # - Clearing active cycle persistence
         # - Post-processing/Merging
         # - Notifications
-        self.detector.user_stop()
+        # The sensor's own state, not only the readings: the sampling throttle can
+        # drop the report of a draw, and a Finish then is no finished run (PR #558
+        # review). It only takes the trust away; a low state adds no quiet.
+        live = self._live_power_state()
+        try:
+            drawing = live is not None and live[0] >= float(self.detector.config.stop_threshold_w)
+        except (TypeError, ValueError):
+            drawing = False
+        self.detector.user_stop(drawing=drawing)
 
         # We DO NOT clear manager state manually here (e.g. self._current_program)
         # because we want the UI to show the "Clean" state with the just-finished

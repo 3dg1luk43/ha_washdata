@@ -9289,6 +9289,17 @@ class ProfileStore:
         marker = self._data.get(CUT_SHORT_REBUILD_KEY)
         return not (type(marker) is int and marker >= CUT_SHORT_RULE_REVISION)
 
+    def restore_missing_envelope(self, profile_name: str, envelope: JSONDict) -> bool:
+        """Put ``envelope`` back for a profile that still exists and has none now
+        (a rebuild that made no curve of unchanged runs). True when restored."""
+        if profile_name not in (self._data.get("profiles") or {}):
+            return False
+        envelopes = self._data.setdefault("envelopes", {})
+        if not isinstance(envelopes, dict) or isinstance(envelopes.get(profile_name), dict):
+            return False
+        envelopes[profile_name] = envelope
+        return True
+
     def traced_evidence_profiles(self) -> set[str]:
         """The profiles with a traced evidence cycle: the ones an envelope rebuild can
         build from. One known only by its saved envelope (an import without its
@@ -14234,13 +14245,22 @@ class ProfileStore:
             # the wipe guard checks usability, not mere presence, for reference-bound cycles.
             return any(_usable_reference_pairs(c.get("power_data")) is not None for c in cs)
 
+        def _real_duration(c: dict[str, Any]) -> float | None:
+            # A real-history record's length, finite and positive, else None: "abc"
+            # stored as one broke every median of its programme (PR #558 review).
+            try:
+                dur = float(c.get("duration"))  # type: ignore[arg-type]
+            except (TypeError, ValueError, OverflowError):
+                return None
+            return dur if math.isfinite(dur) and dur > 0 else None
+
         def _any_real_importable(cs: list[dict[str, Any]]) -> bool:
-            # A real-history record is skipped in Step 3 if it lacks start_time/duration (the
-            # fields _add_cycle_data requires), so the wipe guard requires at least one record
-            # that carries both -- otherwise an all-malformed selection wipes past_cycles and
-            # refills nothing.
+            # A real-history record is skipped in Step 3 if it lacks start_time or a usable
+            # duration (the fields _add_cycle_data requires), so the wipe guard requires at
+            # least one record that carries both -- otherwise an all-malformed selection
+            # wipes past_cycles and refills nothing.
             return any(
-                c.get("start_time") is not None and c.get("duration") is not None for c in cs
+                c.get("start_time") is not None and _real_duration(c) is not None for c in cs
             )
 
         # Replace-mode anti-data-loss guard: never wipe a destination unless the file has a
@@ -14250,23 +14270,25 @@ class ProfileStore:
         # one usable trace so an all-degenerate selection can't wipe-then-add-nothing. Profiles
         # are never wiped (per-name overwrite/copy), so a profiles-only replace needs no guard.
         if mode == "replace":
-            # Step 2 skips a reference with no programme name, so it refills
-            # nothing either (PR #558 review).
-            if "reference_cycles" in cats and not _any_usable(
-                [c for c in selected_refs if c.get("profile_name")]
-            ):
+            # Both categories can write the reference list: the guard reads what
+            # either brings it (PR #558 review). Step 2 skips a reference with no
+            # programme name, and Step 3 an interrupted cycle bound for reference
+            # storage (item 754), so neither refills it.
+            to_refs: list[dict[str, Any]] = []
+            if "reference_cycles" in cats:
+                to_refs += [c for c in selected_refs if c.get("profile_name")]
+            if "real_cycles" in cats and cycle_destination == "reference":
+                to_refs += [c for c in selected_past if c.get("status") != "interrupted"]
+            if (
+                "reference_cycles" in cats
+                or ("real_cycles" in cats and cycle_destination == "reference")
+            ) and not _any_usable(to_refs):
                 raise ValueError(
                     "Import payload has no usable reference cycles — aborting to prevent data loss"
+                    if "reference_cycles" in cats
+                    else "Import payload has no usable cycles — aborting to prevent data loss"
                 )
             if "real_cycles" in cats:
-                # Step 3 skips an interrupted cycle bound for reference storage
-                # (item 754), so it cannot refill the wiped destination either.
-                if cycle_destination == "reference" and not _any_usable(
-                    [c for c in selected_past if c.get("status") != "interrupted"]
-                ):
-                    raise ValueError(
-                        "Import payload has no usable cycles — aborting to prevent data loss"
-                    )
                 if cycle_destination == "real_history" and not _any_real_importable(selected_past):
                     raise ValueError(
                         "Import payload contains no real cycles — aborting to prevent data loss"
@@ -14585,10 +14607,14 @@ class ProfileStore:
                     orig_id = str(c.get("id") or "")
                     if orig_id and orig_id in known_ids:
                         continue  # already imported / round-trip -> skip duplicate
-                    if c.get("start_time") is None or c.get("duration") is None:
-                        continue  # malformed real record (add_cycle needs both) -> skip, don't raise
-                    _ensure_profile(target, c.get("duration") or 0)
+                    duration = _real_duration(c)
+                    if c.get("start_time") is None or duration is None:
+                        # Malformed real record (add_cycle needs both) -> skip, don't raise.
+                        malformed_skipped += 1
+                        continue
+                    _ensure_profile(target, duration)
                     cyc = dict(c)
+                    cyc["duration"] = duration
                     cyc["profile_name"] = target or None
                     meta_c = dict(cyc.get("meta") or {})
                     if orig_id:

@@ -197,7 +197,7 @@ from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
     recorded_stop_changes,
     select_clean_cycles,
 )
-from custom_components.ha_washdata.profile_store import ProfileStore  # noqa: E402
+from custom_components.ha_washdata.profile_store import ProfileStore, shapes_profile  # noqa: E402
 from custom_components.ha_washdata.signal_processing import integrate_cycle_wh  # noqa: E402
 from custom_components.ha_washdata.time_utils import (  # noqa: E402
     SYNTHETIC_OFFSETS_KEY,
@@ -1158,6 +1158,17 @@ class _LabelledLengths:
         return _LabelledLengths([c for c in self._cycles if c is not cycle], self._imported)
 
 
+def _without_learned(profiles: dict | None, cycle: dict, label: str) -> dict:
+    """``profiles`` with ``label``'s learned ``avg_duration`` gone when ``cycle`` is
+    a run it was learned from: the held-out run must not set its own length (PR
+    #558 review). A length set by hand stays."""
+    profiles = profiles or {}
+    prof = profiles.get(label)
+    if not isinstance(prof, dict) or not shapes_profile(cycle, label):
+        return profiles
+    return {**profiles, label: {**prof, "avg_duration": None}}
+
+
 def relabel_hand_ends(
     cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
     device_type: str | None = None, *, interrupted_min_s: float | None = None,
@@ -1252,7 +1263,8 @@ def relabel_hand_ends(
             if promote and short and label and match_rules.completed_by_programme(
                 new,
                 match_rules.programme_length_s(
-                    lengths.without(c), label, profiles or {}, exclude_id=new.get("id")
+                    lengths.without(c), label, _without_learned(profiles, c, label),
+                    exclude_id=new.get("id"),
                 ),
                 interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
             ):

@@ -563,6 +563,10 @@ class StoreBridge:
                 legacy_profile_id(store_type, brand, model, program), downsampled, program,
             )
             if prior and prior.get("error"):
+                # A lookup that failed after a cancel was asked for reports the cancel
+                # (PR #558 review).
+                if should_cancel is not None and should_cancel():
+                    return dict(cancelled)
                 return {"error": prior["error"]}
             if prior:
                 already_ids.append(str(prior["cycle_id"]))

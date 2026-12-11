@@ -331,28 +331,48 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         return None  # a self-referencing YAML value: this item is not judged
 
 
-def _same(have: Any, want: Any, ordered: bool = False) -> bool:
+#: Mappings HA renders in order, each entry after the ones before it.
+_ORDERED_KEYS = ("variables", "trigger_variables")
+
+
+def _same(
+    have: Any, want: Any, ordered: bool = False,
+    _done: set[tuple[int, int, bool]] | None = None,
+) -> bool:
     """Equal with the types: ``True == 1`` read a value changed from true to 1 as
     installed (PR #558 review). Both sides come through the same loader and schema.
-    ``ordered``: a mapping whose order counts, a ``variables`` one (HA renders
-    each variable after the ones before it)."""
+    ``ordered``: a mapping whose order counts, a ``variables`` or
+    ``trigger_variables`` one (HA renders each variable after the ones before it).
+    A pair of containers found equal is not compared again: YAML aliases share one
+    value many times over, and walking each reference took exponential time (PR
+    #558 review). Both sides are alive for the whole call, so their ids hold."""
     if type(have) is not type(want):
         return False
+    if not isinstance(have, (dict, list, tuple)):
+        return bool(have == want)
+    done = set() if _done is None else _done
+    key = (id(have), id(want), ordered)
+    if key in done:
+        return True
     if isinstance(have, dict):
         # The keys with their types too: ``{True: ...}`` finds ``{1: ...}``. Each
         # key is looked up once, not scanned for (PR #558 review): a dict holds one
         # of ``True`` / ``1``, so the stored key is the one to compare.
         if len(have) != len(want):
             return False
-        if ordered and not all(map(_same, have, want)):
+        if ordered and not all(_same(h, w, False, done) for h, w in zip(have, want)):
             return False
         index = {w: w for w in want}
-        return all(k in index and _same(k, index[k]) for k in have) and all(
-            _same(have[k], want[k], k == "variables") for k in have
+        equal = all(k in index and _same(k, index[k], False, done) for k in have) and all(
+            _same(have[k], want[k], k in _ORDERED_KEYS, done) for k in have
         )
-    if isinstance(have, (list, tuple)):
-        return len(have) == len(want) and all(map(_same, have, want))
-    return bool(have == want)
+    else:
+        equal = len(have) == len(want) and all(
+            _same(h, w, False, done) for h, w in zip(have, want)
+        )
+    if equal:
+        done.add(key)
+    return equal
 
 
 def _with_installed(folder: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:

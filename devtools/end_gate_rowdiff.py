@@ -50,7 +50,7 @@ def _harness() -> Any:
 EG = _harness()
 
 VERDICTS = (
-    "new early", "new cut", "early fixed", "cut fixed", "both early, moved",
+    "new early", "new cut", "detection lost", "early fixed", "cut fixed", "both early, moved",
     "sooner", "later", "reason changed", "gate changed", "aw restarts changed",
     "pieces changed",
 )
@@ -122,6 +122,10 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
         return "new early"
     if ac and not bc:
         return "new cut"
+    # An undetected run counts no cut and may stay "early": never a fix (PR #558
+    # review). Older rows carry no ``detected``.
+    if b.get("detected", True) and not a.get("detected", True):
+        return "detection lost"
     if be and not ae:
         return "early fixed"
     if bc and not ac:
