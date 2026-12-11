@@ -74,3 +74,27 @@ def test_an_export_that_cannot_be_selected_is_reported(monkeypatch, capsys) -> N
     monkeypatch.setattr(rt, "_harness", lambda: _stub_harness([dev], None))
     assert rt.main(["small", "abc"]) == 2
     assert "not replayed" in capsys.readouterr().err
+
+
+def test_an_aborted_cycles_probe_is_not_printed_with_the_next(monkeypatch) -> None:
+    """PR #558 review round 19: a cycle that fired the probe and then returned no
+    row left its fire for the next cycle's printout."""
+    monkeypatch.setattr(rt, "_install_fire_probe", lambda: None)
+    monkeypatch.setattr(rt, "_FIRES", [])
+    dev = types.SimpleNamespace(path="w/export.json")
+    cycles = [{"id": "a1"}, {"id": "a2"}]
+    harness = _stub_harness([dev], ({}, "washing_machine", cycles))
+
+    def _replay(_path, *_a, only, **_k):
+        (ci,) = only
+        harness._simulate(None, None, None, None, None)
+        rt._FIRES.append({"ts": ci})
+        return [] if ci == 0 else [(None, {"row": ci})]
+
+    printed: list = []
+    harness._replay_export = _replay
+    harness._simulate = lambda *a: None
+    monkeypatch.setattr(rt, "_harness", lambda: harness)
+    monkeypatch.setattr(rt, "_print_row", lambda *_a: printed.append(list(rt._FIRES)))
+    assert rt.main(["w/export", "a1,a2"]) == 0
+    assert printed == [[{"ts": 1}]]

@@ -53,7 +53,7 @@ class _Client(FakeClient):
         self.uploaded = {"meta": meta}
         return _real_id(meta, points)
 
-    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None):
+    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None):
         self.uploaded_bundle = {"items": items}
         ids = [_real_id({**device_meta, "program": it["program"]}, it["points"]) for it in items]
         return {"ok": True, "cycle_ids": ids, "created": len(ids), "duplicates": 0, "errors": [], "results": ids}
@@ -448,3 +448,114 @@ async def test_a_bundle_cancelled_mid_upload_stops_between_items() -> None:
     assert client.upload_reference_cycle.await_count == 1
     assert res["cancelled"] is True and res["cycle_ids"] == ["c1"]
     assert res["results"] == ["c1", None]
+
+
+async def test_an_unload_mid_bundle_keeps_the_markers_of_what_went_up(bridge):  # noqa: F811
+    """PR #558 review round 19: an entry unload cancels the share task mid-bundle;
+    the items the store already took lost their markers, so a renamed program
+    could share them again."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+
+    br, ps, (c1, c2) = await _setup(bridge)
+
+    async def _first_then_unload(rt, uid, name, device_meta, items, should_cancel=None, committed=None):
+        first = _real_id({**device_meta, "program": items[0]["program"]}, items[0]["points"])
+        if committed is not None:
+            committed.append(first)
+        raise asyncio.CancelledError
+
+    br._client.upload_device_bundle = _first_then_unload  # noqa: SLF001
+    with pytest.raises(asyncio.CancelledError):
+        await br.share_device("Bosch", "WAT28660", "washer", [
+            {"local_cycle_id": c1, "program": "Jeans 30"},
+            {"local_cycle_id": c2, "program": "Jeans 30"},
+        ])
+    cyc1, _ = ps.find_stored_cycle(c1)
+    cyc2, _ = ps.find_stored_cycle(c2)
+    assert cyc1["store_share"]["profile_id"] == _pid("Jeans 30")
+    assert not cyc2.get("store_share")
+
+
+async def test_a_bundle_records_each_item_as_the_store_takes_it() -> None:
+    from unittest.mock import AsyncMock, MagicMock  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata.store_client import StoreClient
+
+    client = StoreClient(MagicMock(), "pid", "key")
+    client.ensure_id_token = AsyncMock(return_value="T")
+    client._english_skips = AsyncMock(return_value={})  # noqa: SLF001
+    committed: list = []
+    seen: list = []
+
+    async def _upload(*_a, **_k):
+        seen.append(list(committed))
+        return {"id": f"c{len(seen)}", "created": True}
+
+    client.upload_reference_cycle = _upload
+    items = [{"program": "Cotton", "points": [[0, 1.0]]}, {"program": "Eco", "points": [[0, 1.0]]}]
+    await client.upload_device_bundle(
+        "rt", "u1", None, {"applianceType": "washer", "brand": "Bosch", "model": "WAT"},
+        items, committed=committed,
+    )
+    assert seen == [[], ["c1"]] and committed == ["c1", "c2"]
+
+
+async def test_an_unload_mid_bundle_reports_what_went_up(
+    hass, setup_washdata_entry, hass_ws_client, monkeypatch
+):
+    """PR #558 review round 19: the unload finished the share task cancelled with no
+    result, so the cycles the store already took were reported as nothing."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import store as store_mod, task_registry
+    from custom_components.ha_washdata.const import (
+        CONF_STORE_BRAND, CONF_STORE_MODEL, DOMAIN,
+    )
+
+    entry = await setup_washdata_entry(options={
+        CONF_STORE_BRAND: "Bosch", CONF_STORE_MODEL: "WAT28660",
+    })
+    monkeypatch.setattr(store_mod, "online_features_enabled", lambda _hass: True)
+    mgr = hass.data[DOMAIN][entry.entry_id]
+    halfway = asyncio.Event()
+
+    async def _share(*_a, committed=None, **_k):
+        if committed is not None:
+            committed.extend(["s1", None])
+        halfway.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(mgr.store_bridge, "share_device", _share)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({
+        "type": f"{DOMAIN}/store_upload_device", "entry_id": entry.entry_id, "items": [],
+    })
+    res = await client.receive_json()
+    reg = task_registry.get_registry(hass)
+    task = reg.get(res["result"]["task_id"])
+    await asyncio.wait_for(halfway.wait(), 5)
+    await asyncio.gather(*reg.cancel_entry_tasks(entry.entry_id), return_exceptions=True)
+    assert task.state == task_registry.STATE_CANCELLED
+    assert (task.result or {}).get("cycle_ids") == ["s1"]
+
+
+async def test_a_bundle_cancelled_while_it_is_prepared_stops_there(bridge):  # noqa: F811
+    """PR #558 review round 19: cancelled during the existing-copy lookups, the
+    preparation still looked up every item, and an all-duplicate bundle then
+    finished as a success."""
+    br, _ps, (c1, c2) = await _setup(bridge)
+    await br.share_cycle(c1, "Jeans 30", "Bosch", "WAT28660", "washer")
+    await br.share_cycle(c2, "Jeans 30", "Bosch", "WAT28660", "washer")
+    br._client.exists_calls.clear()  # noqa: SLF001
+    asked: list[int] = []
+
+    def _cancel() -> bool:
+        asked.append(1)
+        return len(br._client.exists_calls) >= 1  # noqa: SLF001
+
+    res = await br.share_device("Bosch", "WAT28660", "washer", [
+        {"local_cycle_id": c1, "program": "30 Jeans"},
+        {"local_cycle_id": c2, "program": "30 Jeans"},
+    ], should_cancel=_cancel)
+    assert res.get("cancelled") is True
+    assert len(br._client.exists_calls) == 1  # noqa: SLF001

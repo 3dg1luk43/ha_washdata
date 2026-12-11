@@ -406,3 +406,16 @@ def test_a_replay_that_kept_no_end_shows_no_live_programme(monkeypatch) -> None:
     assert cl._live_end(None, mgr, {}) == ("A", 5000.0)  # noqa: SLF001
     out["outcome"] = {"detected": True, "matched_profile": None}
     assert cl._live_end(None, mgr, {}) == (None, None)  # noqa: SLF001
+
+
+def test_the_summary_leaves_an_incomplete_arm_out_of_the_rates() -> None:
+    """PR #558 review round 19: one labelled cycle and a failed replay read as 50%
+    labelled in the device-type and total rates."""
+    lines: list[str] = []
+    doc = _doc([_row(True, "A"), {**_row(False, None), "live_error": True}])
+    doc["devices"].append({"path": "u/other.json", "dev": "washing_machine", "seeds": 2,
+                           "arms": {"gate": [_row(True, "A"), _row(True, "A")]}})
+    cl.summarize(doc, out=lines.append)
+    total = next(x for x in lines if x.startswith("TOTAL gate:"))
+    assert "n 2 " in total and "labelled 100.0%" in total
+    assert any("incomplete" in x for x in lines if x.startswith("u/washer.json"))

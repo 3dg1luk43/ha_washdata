@@ -334,3 +334,22 @@ async def test_a_bundle_of_an_older_appliance_reads_its_brand_before_the_name_ch
         )
     assert out["ok"] is True and out["cycle_ids"] == ["c1"], out
     assert up.await_count == 1
+
+
+def test_only_a_profile_its_rebuild_can_learn_from_is_rebuilt_automatically() -> None:
+    """PR #558 review round 19: a profile with only interrupted traces kept its
+    imported envelope through a profiles-only import, but was selected for the
+    Stop-change rebuild, whose evidence filter skips interrupted runs: the rebuild
+    deleted the imported curve."""
+    from unittest.mock import MagicMock
+
+    from custom_components.ha_washdata.profile_store import ProfileStore
+
+    store = ProfileStore(MagicMock(), "r19")
+    pts = [[0.0, 500.0], [60.0, 500.0], [600.0, 0.0]]
+    store._data["profiles"] = {"Eco": {}, "Quick": {}}  # noqa: SLF001
+    store._data["past_cycles"] = [  # noqa: SLF001
+        {"id": "a", "profile_name": "Eco", "status": "interrupted", "duration": 600.0, "power_data": pts},
+        {"id": "b", "profile_name": "Quick", "status": "completed", "duration": 600.0, "power_data": pts},
+    ]
+    assert store.traced_evidence_profiles() == {"Quick"}

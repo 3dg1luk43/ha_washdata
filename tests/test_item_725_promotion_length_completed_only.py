@@ -123,3 +123,24 @@ def test_a_length_set_by_hand_still_counts_beside_imported_runs() -> None:
     store = _store({"Quick": {"avg_duration": 200.0, "set_duration": 700.0}}, [])
     store._data["reference_cycles"] = [_run("ref", 200.0, "completed")]
     assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) == 700.0
+
+
+# --- PR #558 review round 19 -------------------------------------------------------
+
+def test_a_first_label_beside_an_imported_run_is_not_taken_as_named() -> None:
+    """The first-label fallback counted only observed runs: with a reference run
+    carrying the label, a 250 s timeout was its own length and was promoted."""
+    run = _run("c", 250.0, "interrupted")
+    store = _store({"Quick": {}}, [run])
+    store._data["reference_cycles"] = [_run("ref", 200.0, "completed")]
+    assert store.settle_promotion(run, may_promote=True) is None
+    assert run["status"] == "interrupted"
+
+
+def test_an_unusable_finished_median_falls_back_to_the_natural_ends() -> None:
+    """A finished run stored with duration "0" gave a 0 s median, which failed the
+    length check and skipped the natural-end median."""
+    store = _store({"Quick": {}}, [
+        _run("a", "0", "completed"), _run("b", 300.0, "interrupted"),
+    ])
+    assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) == 300.0

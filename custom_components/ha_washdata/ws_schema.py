@@ -842,6 +842,8 @@ class StoreUploadDeviceResponse(TypedDict, total=False):
     duplicates: int
     results: list
     errors: list
+    # Cancelled from its task pill or by an entry unload: cycle_ids is what went up.
+    cancelled: bool
     error: str
     detail: str | None
     # With error "not_english" (item 751): the name or text the store refused, and its cap.

@@ -2223,6 +2223,11 @@ def _sweep_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     compared with the current settings on the same runs (PR #558 review)."""
     summary = _rows_summary(rows)
     summary["scored"] = sorted(str(r.get("cycle_id")) for r in rows)
+    # A trim during the sweep keeps the id and changes the trace: each run's stored
+    # length is compared too (PR #558 review).
+    summary["inputs"] = sorted(
+        f"{r.get('cycle_id')}@{r.get('stored_duration_s')}" for r in rows
+    )
     return summary
 
 
@@ -2428,9 +2433,11 @@ def _sweep_regresses(summary: Any, baseline: Any) -> bool:
     if not isinstance(summary, dict) or not isinstance(baseline, dict):
         return False
     scored, base_scored = summary.get("scored"), baseline.get("scored")
+    inputs, base_inputs = summary.get("inputs"), baseline.get("inputs")
     return (
         # Aborts on other cycles leave the count and change what was scored.
         (isinstance(scored, list) and isinstance(base_scored, list) and scored != base_scored)
+        or (isinstance(inputs, list) and isinstance(base_inputs, list) and inputs != base_inputs)
         or int(summary.get("cycles") or 0) < int(baseline.get("cycles") or 0)
         or int(summary.get("early_end") or 0) > int(baseline.get("early_end") or 0)
         or int(summary.get("split") or 0) > int(baseline.get("split") or 0)

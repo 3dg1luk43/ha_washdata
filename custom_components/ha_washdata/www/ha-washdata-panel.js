@@ -15274,6 +15274,9 @@ class HaWashdataPanel extends HTMLElement {
         const sentPending = JSON.parse(JSON.stringify(this._pendingSettings || {}));
         const sentRev = { ...(this._optEditRev || {}) };
         const res = await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys, values });
+        // Every toast below repaints the form on screen, which may be another
+        // device's by now: keep its edits as pending first (PR #558 review).
+        this._snapshotFormToPending(this.shadowRoot);
         if (res && res.success === false && (res.changed || []).length) {
           // A suggestion changed after the preview: nothing was written. Show the
           // list as it now stands so the next Apply previews the new values.
@@ -15290,9 +15293,6 @@ class HaWashdataPanel extends HTMLElement {
           await this._fetchSuggestions(eid);
           return;
         }
-        // An edit typed while Apply ran is only in the form: keep it as pending
-        // before the toast re-renders the form (PR #558 review).
-        if (this._isActiveEntry(eid)) this._snapshotFormToPending(this.shadowRoot);
         this._showToast(this._t('toast.suggestions_applied', {}, 'Suggestions applied; integration reloading'));
         // A key Apply wrote is saved now: an unsaved edit of it would show over the
         // new value and the next Save would write it back (PR #558 review).
@@ -15330,6 +15330,7 @@ class HaWashdataPanel extends HTMLElement {
         this._cascadePending = keptCascade;
         this._preCascadeOpts = Object.keys(keptCascade).length ? JSON.parse(JSON.stringify(saved)) : null;
       } catch (e) {
+        this._snapshotFormToPending(this.shadowRoot);
         this._showToast(this._tText('toast.apply_failed', {error: e.message || e}, 'Apply failed: ' + (e.message || e)), 'error');
         // A refusal can come after the suggestions were cleared (cycles_changed):
         // show the list as it stands, not the one a second Apply finds empty.

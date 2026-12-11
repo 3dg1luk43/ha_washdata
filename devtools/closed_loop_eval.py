@@ -258,10 +258,15 @@ def summarize(doc: dict, out: Callable[[str], Any] = print) -> None:
         line = [d["path"][:50], d.get("dev", "?"), f"seeds {d.get('seeds')}"]
         for arm, rows in d["arms"].items():
             t = tally(rows)
+            line.append(f"{arm} {t['ok']}/{t['n']} @50 {t['ok50']} lab {t['lab']} wrong {t['wrong']}"
+                        + (f" q {t['q']}" if "q" in t else "")
+                        + (" incomplete (live replay failed)" if t.get("live_error") else ""))
+            if t.get("live_error"):
+                # Its learning stopped at the failure: kept in the JSON, left out of
+                # the rates (PR #558 review).
+                continue
             by_type[(d.get("dev", "?"), arm)] = _add(by_type[(d.get("dev", "?"), arm)], t)
             tot[arm] = _add(tot[arm], t)
-            line.append(f"{arm} {t['ok']}/{t['n']} @50 {t['ok50']} lab {t['lab']} wrong {t['wrong']}"
-                        + (f" q {t['q']}" if "q" in t else ""))
         out(" | ".join(line))
     for (dtype, arm), t in sorted(by_type.items()):
         out(f"{dtype} {arm}: {fmt_tally(t)}")

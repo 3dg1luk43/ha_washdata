@@ -239,3 +239,25 @@ async def test_a_confirm_skips_the_brand_read_once_this_client_approved_it():
     c._brand_status_overrides["bosch"] = ("approved", "2026-12-11T00:00:00Z")  # noqa: SLF001
     assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "approved"
     assert len(_commits(s)) == 1 and len(s.gets) == 2  # device + config, no brand read
+
+
+async def test_a_brand_flip_on_retry_drops_the_cached_catalogue():
+    """PR #558 review round 19: the retried brand flip left a cached pending brand
+    in the catalogue cache, so the settings badge kept reading pending."""
+    s = _confirm_session(
+        {"confirmCount": {"integerValue": "7"}, "status": {"stringValue": "approved"},
+         "brand_lc": {"stringValue": "bosch"}},
+        brand_fields={"status": {"stringValue": "pending"}, "approvedDeviceCount": {"integerValue": "5"}},
+    )
+    s.queue_post(_Resp(200, {}))  # brand status flip
+    c = _client(s)
+    dropped: list[int] = []
+    real = c._invalidate_catalog_cache  # noqa: SLF001
+
+    def _spy() -> None:
+        dropped.append(len(_commits(s)))
+        real()
+
+    c._invalidate_catalog_cache = _spy  # noqa: SLF001
+    await c.confirm_device("rt", "u1", "d1")
+    assert len(_commits(s)) == 2 and dropped[-1] == 2  # after the flip

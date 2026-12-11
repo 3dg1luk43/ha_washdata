@@ -182,3 +182,11 @@ def test_a_stopped_trace_drops_its_synthetic_filler() -> None:
     cycle[SYNTHETIC_OFFSETS_KEY] = [90.0, 120.0]
     (cut,) = _cut_stopped_traces([cycle], 4.0)
     assert [o for o, _p in cut] == [0.0, 60.0, 150.0, 210.0]
+
+
+def test_a_short_watchdog_end_filed_interrupted_is_still_a_stopped_trace() -> None:
+    """PR #558 review round 19: a watchdog end under Completion Minimum is stored
+    interrupted with reason force_stopped; the selector read only the status."""
+    watchdog = _cycle(TerminationReason.FORCE_STOPPED, "interrupted", power_data=_trace(3.4))
+    cancel = _cycle(CANCEL, "interrupted", power_data=_trace(3.4))
+    assert len(_cut_stopped_traces([watchdog, cancel], 4.0)) == 1

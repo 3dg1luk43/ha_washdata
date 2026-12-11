@@ -1257,17 +1257,16 @@ def programme_length_s(
     raises.
     """
     try:
-        median = store.get_profile_median_duration(
-            profile, exclude_id=exclude_id, completed_only=True, min_count=1
-        )
-        if not isinstance(median, (int, float)) or isinstance(median, bool):
+        # The finished median, else the natural ends', each only if usable: a
+        # finished run stored with duration "0" must not hide the natural ends.
+        for which in ({"completed_only": True}, {"natural_only": True}):
             median = store.get_profile_median_duration(
-                profile, exclude_id=exclude_id, natural_only=True, min_count=1
+                profile, exclude_id=exclude_id, min_count=1, **which
             )
-        if isinstance(median, (int, float)) and not isinstance(median, bool):
-            got = profile_duration(median)
-            if got is not None:
-                return got
+            if isinstance(median, (int, float)) and not isinstance(median, bool):
+                got = profile_duration(median)
+                if got is not None:
+                    return got
         if callable(profiles):
             profiles = profiles()
         prof = (profiles.get(profile) if isinstance(profiles, dict) else None) or {}

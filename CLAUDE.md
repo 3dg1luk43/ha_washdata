@@ -227,7 +227,7 @@ file without `trace_codec.decode_store_payload`**.
 
 | | `past_cycles` | `reference_cycles` | `backfill_cycles` |
 |---|---|---|---|
-| origin | observed live | community-store download | replayed from raw history (#344) |
+| origin | observed live | community-store download, or a config import into references | replayed from raw history (#344) |
 | trust | real | reference shape only in a profile with none of your own (`_effective_golden_flags`, STORE-04); quality-gated, deduped | auto-detected, unverified |
 | shapes envelopes and matching once labelled | yes | yes | yes |
 | lifetime energy and count, ML training, feedback queue | yes | no | no |

@@ -31,3 +31,14 @@ def test_the_polled_trace_stays_ordered_at_the_last_reading() -> None:
     times = [t for t, _p in polled["power_data"]]
     assert times == sorted(times) and len(set(times)) == len(times)
     assert times[-1] == 30.27
+
+
+def test_a_cadence_past_the_row_budget_is_refused(monkeypatch) -> None:
+    """PR #558 review round 19: a sparse month-long trace at 0.1 s asked for ~26
+    million rows before anything checked the size."""
+    import pytest  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.setattr(end_gate_eval, "_CADENCE_MAX_ROWS", 100)
+    assert len(end_gate_eval._with_cadence(_cycle(90.0), 1.0, 0.0, "c")["power_data"]) <= 101  # noqa: SLF001
+    with pytest.raises(ValueError, match="cadence"):
+        end_gate_eval._with_cadence(_cycle(1000.0), 1.0, 0.0, "c")  # noqa: SLF001

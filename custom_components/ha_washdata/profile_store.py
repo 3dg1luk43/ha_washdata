@@ -5082,6 +5082,8 @@ class ProfileStore:
                     and c.get("termination_reason") in COMPLETION_BY_PROGRAMME_REASONS
                 ))
             ]
+            # A stored "0" or a NaN is no length (PR #558 review).
+            durations = [d for d in durations if math.isfinite(d) and d > 0]
             return float(np.median(durations)) if len(durations) >= max(1, min_count) else None
         except Exception:  # noqa: BLE001
             return None
@@ -9280,10 +9282,13 @@ class ProfileStore:
         build from. One known only by its saved envelope (an import without its
         cycles) is not among them; rebuilding it would delete that envelope."""
         profiles = set(self._data.get("profiles") or {})
+        # Only a cycle the rebuild learns from (``shapes_profile``): one with only
+        # interrupted traces would rebuild to nothing (PR #558 review).
         return {
             str(c.get("profile_name"))
             for c in self.iter_evidence_cycles()
             if isinstance(c, dict) and c.get("profile_name") and c.get("power_data")
+            and shapes_profile(c, c.get("profile_name"))
         } & profiles
 
     async def async_rebuild_for_cut_short_rule(self, device_type: str | None = None) -> int:
@@ -13104,7 +13109,7 @@ class ProfileStore:
                 self, str(label), profiles, exclude_id=cycle.get("id")
             )
             if programme is None and not self.get_profile_labeled_count(
-                str(label), exclude_id=cycle.get("id")
+                str(label), exclude_id=cycle.get("id"), every_list=True
             ):
                 # Nothing to compare: the run is the programme as named. Runs that
                 # all stopped short leave no length, so nothing is promoted.

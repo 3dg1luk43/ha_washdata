@@ -941,8 +941,11 @@ class WashDataCard extends HTMLElement {
     const st = roles.maintenance ? hass.states[roles.maintenance] : null;
     const tasks = this._maintTasks();
     const allTasks = (st && st.attributes && Array.isArray(st.attributes.tasks)) ? st.attributes.tasks : [];
+    // The device too: a rebind to another appliance with the same tasks repaints,
+    // so the first one's error is not left on it (PR #558 review).
     const sig = JSON.stringify([!!st, tasks, allTasks.length, flags.maintenance, flags.markDone,
-      this._maintArmed, this._maintBusy || null, this._maintError || null, this._lang()]);
+      this._maintArmed, this._maintBusy || null, this._maintError || null, this._lang(),
+      roles._deviceId || null]);
     if (sig === this._maintSig) return;
     this._maintSig = sig;
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));

@@ -833,3 +833,15 @@ def test_the_relabel_gate_compares_the_cycles_each_arm_kept() -> None:
     assert len(loop.compare_relabel([res(["a", "b"], [])], [res(["a"], [])])) == 1
     bad = loop.compare_relabel([res([], [{"idx": 1}])], [res([], [{"idx": 2}])])
     assert len(bad) == 1
+
+
+def test_relabel_reads_imported_runs_before_the_stated_length() -> None:
+    """PR #558 review round 19: the every-list count saw only the export's own runs,
+    so an imported reference run left `avg_duration` in play and the run was promoted."""
+    c = {**_hand_end(10, "s"), "profile_name": "Quick"}
+    ref = {"id": "ref", "profile_name": "Quick", "status": "completed", "duration": 1740.0}
+    out, _n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0,
+        profiles={"Quick": {"avg_duration": 1740.0}}, imported=[ref],
+    )
+    assert out[0]["status"] == "interrupted"

@@ -596,6 +596,11 @@ def _parse_cadence(spec: str) -> tuple[float, float]:
     return out
 
 
+# Rows one polled cycle may grow to (about 28 h at 0.1 s): a sparse trace spanning
+# weeks would otherwise allocate tens of millions before anything checks it.
+_CADENCE_MAX_ROWS = 1_000_000
+
+
 def _with_cadence(
     cycle: dict[str, Any], step: float, jitter: float, seed: str
 ) -> dict[str, Any]:
@@ -606,11 +611,18 @@ def _with_cadence(
     the trace ends where it did. The jitter is seeded by ``seed`` (the cycle id),
     so a run is reproducible. Applied after ``--tumble-tail`` / ``--halt-at`` /
     ``--standby-tail``, so their tails are polled at the same cadence. Read in time
-    order: the sampler only moves forward (PR #558 review).
+    order: the sampler only moves forward (PR #558 review). Raises ``ValueError``
+    when the trace would pass ``_CADENCE_MAX_ROWS`` rows at that cadence.
     """
     pts = sorted(_cycle_readings(cycle), key=lambda p: p[0])
     if len(pts) < 2:
         return cycle
+    rows = (pts[-1][0] - pts[0][0]) / (step - jitter) + 1
+    if rows > _CADENCE_MAX_ROWS:
+        raise ValueError(
+            f"--cadence {step:g}s would poll {rows:.0f} rows (budget {_CADENCE_MAX_ROWS}); "
+            "use a longer interval"
+        )
     rng = np.random.default_rng(int(hashlib.sha256(seed.encode()).hexdigest()[:8], 16))
     t_end = pts[-1][0]
     out: list[list[float]] = []
@@ -899,6 +911,18 @@ def _simulate(
         return _simulate_all_events(cycle, cfg, store, opts, prebuilt)
     finally:
         playground.MAX_EVENTS_PER_CYCLE = cap
+
+
+def _simulate_or_fail(
+    cycle: dict[str, Any], cfg: Any, store: Any, opts: Any, prebuilt: Any
+) -> Any | None:
+    """The replay's payload, or None when it raised or stopped part way: both are
+    counted as failed, never as a cycle that ran and never closed (PR #558 review)."""
+    try:
+        sim = _simulate(cycle, cfg, store, opts, prebuilt)
+    except Exception:  # noqa: BLE001 - a raised tail step is a failed replay
+        return None
+    return None if _replay_failed(sim) else sim
 
 
 def _replay_failed(sim: Any) -> bool:
@@ -1336,16 +1360,17 @@ def _replay_export(
             )
             standby_s = (s0, s1)
         if cadence is not None:
-            replayed = _with_cadence(replayed, cadence[0], cadence[1], str(cyc.get("id")))
+            try:
+                replayed = _with_cadence(replayed, cadence[0], cadence[1], str(cyc.get("id")))
+            except ValueError as exc:
+                print(f"skipped cycle {cyc.get('id')}: {exc}", file=sys.stderr)
+                continue
         _AC.clear()
         if user_pause and halt_s is not None:
             _b = playground._cycle_base_time(replayed)  # noqa: SLF001
             _AC["user_pause"] = (_b + timedelta(seconds=halt_s[0]), _b + timedelta(seconds=halt_s[1]))
-        try:
-            sim = _simulate(replayed, cfg, fold_store, opts, fold_prebuilt)
-        except Exception:
-            continue
-        if _replay_failed(sim):
+        sim = _simulate_or_fail(replayed, cfg, fold_store, opts, fold_prebuilt)
+        if sim is None:
             # Counted apart: a replay that could not run to its end is not one
             # that ran and never closed (PR #558 review).
             failed += 1

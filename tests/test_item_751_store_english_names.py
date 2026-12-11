@@ -168,7 +168,7 @@ class _Refusing(FakeClient):
     async def upload_reference_cycle(self, *a, **k):
         return None
 
-    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None):
+    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None):
         return {"ok": False, "error": "not_english", "value": "Хлопок", "max": 60, "cycle_ids": [],
                 "created": 0, "duplicates": 0, "errors": ["not English"], "results": [None] * len(items)}
 

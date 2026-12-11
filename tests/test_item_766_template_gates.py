@@ -623,3 +623,29 @@ def test_a_check_names_the_prs_it_failed_on() -> None:
     )])
     assert json.loads(out["outputs"]["failed"]) == [672]
     assert out["outputs"]["done"] == "true"
+
+
+def test_a_trimmed_template_keeps_its_grace_period() -> None:
+    """PR #558 review round 19: Description, Testing and one checklist line of the
+    template kept, Type of Change and the two marked lines gone, closed at once."""
+    body = (
+        "Closes #<!-- must already have the `accepted` label -->\n\n## Description\n\n"
+        "<!-- What problem does this solve, and how? -->\n\n## Testing\n\n"
+        "- [ ] Manually verified\n\n## Checklist\n\n"
+        "- [ ] No hardcoded UI strings - user-facing text is in `strings.json` / `translations/`\n"
+    )
+    out = _run("validate_pr.yml", "check-completeness", [_pr(603, body)])
+    item = out["items"]["603"]
+    assert item["state"] == "open" and item["labels"] == ["needs description"]
+
+
+def test_a_link_removed_before_the_reread_is_not_restored() -> None:
+    """PR #558 review round 19: the author cleared the body after the sweep listed
+    it; the empty re-read fell back to the listed body and its link."""
+    accepted = {"number": 7, "body": "", "labels": ["accepted"]}
+    out = _run("validate_pr.yml", "check-issue-link", [
+        accepted,
+        _pr(612, _filled(), files=["custom_components/ha_washdata/manager.py"],
+            before_get={"body": None}),
+    ])
+    assert out["items"]["612"]["labels"] == ["needs accepted issue"]

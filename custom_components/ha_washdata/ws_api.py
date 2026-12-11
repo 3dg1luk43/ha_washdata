@@ -1818,6 +1818,7 @@ async def _store_upload_task(
     from .const import sanitize_shared_settings  # pylint: disable=import-outside-toplevel
 
     reg = task_registry.get_registry(hass)
+    committed: list[str | None] = []
     try:
         async with _entry_write_lock(hass, entry_id):
             # Cancelled from its task pill while it waited for the lock (PR #558
@@ -1837,7 +1838,7 @@ async def _store_upload_task(
             res = await manager.store_bridge.share_device(
                 brand, model, appliance, items,
                 include_phases=include_phases, settings=settings,
-                should_cancel=lambda: task.cancel_requested,
+                should_cancel=lambda: task.cancel_requested, committed=committed,
             )
         reg.finish(
             task,
@@ -1845,6 +1846,14 @@ async def _store_upload_task(
             else task_registry.STATE_DONE,
             result=res,
         )
+    except asyncio.CancelledError:
+        # An entry unload cancelled it mid-bundle (PR #558 review): the task already
+        # reads cancelled; what the store took stays on its result (marked by the bridge).
+        reg.finish(task, state=task_registry.STATE_CANCELLED, result={
+            "cancelled": True, "ok": False, "cycle_ids": [c for c in committed if c],
+            "errors": [],
+        })
+        raise
     except Exception as exc:  # pylint: disable=broad-exception-caught
         reg.finish(task, state=task_registry.STATE_ERROR, error=str(exc))
 

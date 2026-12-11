@@ -113,6 +113,7 @@ def main(argv: list[str]) -> int:
     rc = 1
     for ci in cis:
         current[:] = [ci]
+        _FIRES.clear()  # an aborted cycle's fires are not the next one's (PR #558 review)
         rows = eg._replay_export(  # noqa: SLF001
             path, False, True, all_formats=True, only=frozenset({ci}), memo=True, **flags,
         )

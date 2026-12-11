@@ -490,3 +490,94 @@ def test_a_held_dryer_end_left_interrupted_has_no_watch() -> None:
     _short_run(det)
     det.settle_end_label()
     assert det.state == STATE_INTERRUPTED
+
+
+def _held_dryer_end(**cfg: Any) -> tuple[CycleDetector, Any]:
+    """A short dryer run whose end waits for its final label."""
+    from datetime import datetime, timedelta, timezone
+
+    det = _dryer(lambda _c: det.hold_end_for_label())
+    for key, value in cfg.items():
+        setattr(det._config, key, value)  # noqa: SLF001
+    _short_run(det)
+    assert det.state == STATE_INTERRUPTED
+    return det, datetime(2026, 12, 2, 8, 0, tzinfo=timezone.utc) + timedelta(seconds=1600)
+
+
+def test_a_late_promotion_with_anti_wrinkle_turned_off_finishes() -> None:
+    """PR #558 review round 19: Anti-Wrinkle turned off while the label waited; the
+    promotion still entered the watch with the feature off."""
+    det, at = _held_dryer_end()
+    det._config.anti_wrinkle_enabled = False  # noqa: SLF001 - the options update in place
+    assert det.count_end_as_finished(at) is True
+    assert det.state == STATE_FINISHED
+
+
+def test_a_late_promotion_keeps_a_new_loads_start_probe() -> None:
+    """PR #558 review round 19: an 800 W start above the 400 W watch ceiling was
+    taken for a tumble and reset, so the new load lost its first reading."""
+    from custom_components.ha_washdata.cycle_detector import STATE_STARTING
+
+    det, at = _held_dryer_end()
+    det.process_reading(800.0, at)
+    assert det.state == STATE_STARTING
+    assert det.count_end_as_finished(at) is True
+    assert det.state == STATE_STARTING
+    assert det._power_readings[0] == (at, 800.0)  # noqa: SLF001
+    assert det._probe_terminal_from[0] == STATE_FINISHED  # noqa: SLF001
+
+
+@pytest.mark.parametrize("when", ["inside the end", "after the end"])
+def test_a_promoted_programme_end_close_keeps_its_hold(when: str) -> None:
+    """PR #558 review round 19: a programme-end close promoted after the end
+    callback entered the watch without the hold the direct path sets."""
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.ha_washdata.const import ANTI_CREASE_PROGRAMME_END_HOLD_S
+    from custom_components.ha_washdata.cycle_detector import STATE_ANTI_WRINKLE
+
+    base = datetime(2026, 12, 2, 8, 0, tzinfo=timezone.utc)
+    close = base + timedelta(seconds=410)
+
+    def on_end(_cycle: dict[str, Any]) -> None:
+        det.hold_end_for_label()
+        if when == "inside the end":
+            det.count_end_as_finished(close)
+
+    det = _dryer(on_end)
+    for t in range(0, 401, 10):
+        det.process_reading(1500.0, base + timedelta(seconds=t))
+    det._is_anticrease_tail = lambda _ts: True  # noqa: SLF001
+    det._anticrease_programme_end_armed = lambda: True  # noqa: SLF001
+    assert det._maybe_finalize_anticrease_tail(close) is True  # noqa: SLF001
+    if when == "after the end":
+        assert det.state == STATE_INTERRUPTED
+        det.count_end_as_finished(close + timedelta(seconds=20))
+    assert det.state == STATE_ANTI_WRINKLE
+    assert det._anticrease_tail_hold_until == close + timedelta(  # noqa: SLF001
+        seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S
+    )
+
+
+async def test_an_older_end_settling_leaves_a_newer_ends_tumble_buffer(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review round 19: cycle A still matching when cycle B ended held;
+    A settling cleared the buffer B's promotion replays."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    end = dt_util.utcnow()
+    older = _cycle(400.0)
+    older["end_time"] = (end - timedelta(minutes=5)).isoformat()
+
+    async def _match(*_a: Any, **_k: Any) -> Any:
+        manager._hold_tumbles_for_end("B")
+        manager._track_tumble(300.0, end + timedelta(seconds=2))
+        return _result("Rinse")
+
+    manager.profile_store.async_match_profile = AsyncMock(side_effect=_match)
+    await manager._async_process_cycle_end(older, cycle_token="A", end_minima=(150, 900))
+    await hass.async_block_till_done()
+    assert manager._end_tumble_buffer == [(300.0, end + timedelta(seconds=2))]

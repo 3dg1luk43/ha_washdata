@@ -23,6 +23,7 @@ brand/model stay per-device. Nothing here runs unless online features are enable
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections.abc import Callable
@@ -499,6 +500,7 @@ class StoreBridge:
         self, brand: str, model: str, appliance_type: str, items: list[dict[str, Any]],
         include_phases: list[str] | None = None, settings: dict[str, Any] | None = None,
         should_cancel: Callable[[], bool] | None = None,
+        committed: list[str | None] | None = None,
     ) -> dict[str, Any]:
         """Share a device bundle. ``items`` = ``[{local_cycle_id, program}]`` (the
         panel's tree selection). Resolves each local cycle's trace + stats and uploads
@@ -534,7 +536,13 @@ class StoreBridge:
         if any(len(p) > 1 for p in programs_of.values()):
             return {"error": "invalid_selection"}
         seen: set[str] = set()
+        cancelled = {"cancelled": True, "ok": False, "cycle_ids": [], "created": 0,
+                     "duplicates": 0, "errors": []}
         for it in items or []:
+            # Each existing-copy lookup can wait on the store under the entry's
+            # write lock: a cancel stops the preparation here (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                return dict(cancelled)
             cid = it.get("local_cycle_id")
             program = str(it.get("program") or "").strip()
             if not cid or not program or str(cid) in seen:
@@ -567,6 +575,8 @@ class StoreBridge:
                 "sampleIntervalSec": float(cyc.get("sampling_interval") or 0.0),
             })
             local_refs.append((cid, p_id, program))
+        if should_cancel is not None and should_cancel():
+            return dict(cancelled)
         if not bundle_items:
             if already_ids:
                 # Everything selected is already in the store under an earlier name: the
@@ -595,18 +605,28 @@ class StoreBridge:
         if isinstance(settings, dict) and settings:
             device_meta["settings"] = dict(settings)
         if should_cancel is not None and should_cancel():
-            return {"cancelled": True, "ok": False, "cycle_ids": [], "created": 0,
-                    "duplicates": 0, "errors": []}
-        async with self._client.write_lock:  # see share_cycle
-            res = await self._client.upload_device_bundle(
-                acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta, bundle_items,
-                should_cancel=should_cancel,
-            )
-            # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
-            # tell a partial upload (some cycle_ids present) from a total failure.
-            # Only a pre-flight gate short-circuits with an {"error": ...} marker above.
-            if not res.get("ok") and not res.get("cycle_ids"):
-                res = {**res, "detail": self._client.last_error()}
+            return dict(cancelled)
+        taken: list[str | None] = committed if committed is not None else []
+        try:
+            async with self._client.write_lock:  # see share_cycle
+                res = await self._client.upload_device_bundle(
+                    acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta,
+                    bundle_items, should_cancel=should_cancel, committed=taken,
+                )
+                # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
+                # tell a partial upload (some cycle_ids present) from a total failure.
+                # Only a pre-flight gate short-circuits with an {"error": ...} marker above.
+                if not res.get("ok") and not res.get("cycle_ids"):
+                    res = {**res, "detail": self._client.last_error()}
+        except asyncio.CancelledError:
+            # An entry unload cancels the task mid-bundle (PR #558 review): what the
+            # store already took keeps its marker, or a renamed program shares it again.
+            await self._mark_shared([
+                (local_id, store_id, p_id, program)
+                for (local_id, p_id, program), store_id in zip(local_refs, taken)
+                if store_id
+            ])
+            raise
         await self._mark_shared([
             (local_id, store_id, p_id, program)
             for (local_id, p_id, program), store_id in zip(local_refs, res.get("results") or [])

@@ -302,6 +302,10 @@ def main(argv: list[str] | None = None) -> int:
     print_md(out)
     if args.json:
         Path(args.json).write_text(json.dumps(out, indent=1))
+    if not out.get("paired"):
+        # Nothing compared is not "no changes" (PR #558 review).
+        print("no cycle paired between the two exports", file=sys.stderr)
+        return 1
     return 0
 
 

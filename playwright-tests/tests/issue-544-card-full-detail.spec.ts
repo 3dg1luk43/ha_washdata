@@ -340,6 +340,24 @@ test('an armed Mark done does not confirm on another appliance', async ({ page }
   expect(calls.map((c: any) => c.data.device_id)).toEqual(['d2']);
 });
 
+test('a failed Mark done does not stay on another appliance', async ({ page }) => {
+  // PR #558 review round 19: the render signature held no device, so a rebind to
+  // another appliance with the same tasks kept the first one's error on screen.
+  await mount(page, { ...DETAIL, maintenance: 'due' }, { ...device('off', [SALT], ALL), svcError: 'Unauthorized' });
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.click();
+  await btn.click();
+  await expect(card(page).locator('.mrow .merror')).toHaveText('Failed: Unauthorized');
+  await page.evaluate(() => {
+    const c = (window as any).__card;
+    const h = c._hass;
+    const entities: Record<string, any> = {};
+    for (const [k, v] of Object.entries(h.entities)) entities[k] = { ...(v as any), device_id: 'd2' };
+    c.hass = { ...h, entities, devices: { ...h.devices, d2: { name: 'Other dishwasher' } } };
+  });
+  await expect(card(page).locator('.mrow .merror')).toHaveCount(0);
+});
+
 test('maintenance text follows the language once its translations load', async ({ page }) => {
   // PR #558 review round 12: the first render used the English fallback while the
   // German file was still loading; the render signature already held "de", so the

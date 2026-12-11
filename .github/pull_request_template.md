@@ -6,7 +6,7 @@
 > PR", and wait for the `accepted` label so scope is agreed before you write anything.
 >
 > Closed automatically: PRs linking no issue (after 3 days) and PRs with this template deleted
-> (within half an hour) or unfilled (after 5 days). A PR linked to an issue that is not yet accepted waits for the
+> (at the next check, normally every 30 minutes) or unfilled (after 5 days). A PR linked to an issue that is not yet accepted waits for the
 > maintainer. **Translation PRs** (only `translations/` and
 > `strings.json`) are exempt from the accepted-issue requirement, but still have to fill this
 > template in. GitLocalize's own PRs are exempt from both. Automation templates go to

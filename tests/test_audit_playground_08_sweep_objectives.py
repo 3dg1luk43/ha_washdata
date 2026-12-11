@@ -206,3 +206,18 @@ async def test_the_sweep_task_scores_the_current_settings_on_the_last_n():
     assert result["current_metric"] is not None
     # 900 s waits far longer than the live 300 s here: never the pick.
     assert result["best_value"] != 900.0
+
+
+def test_a_value_scored_on_a_cycle_trimmed_mid_sweep_is_never_best():
+    """PR #558 review round 19: a trim during the sweep kept the cycle's id, so the
+    candidate replayed another trace under the same scored ids."""
+    store = _store([_washer_cycle("a"), _washer_cycle("b")])
+    base = playground.sweep_baseline(store, None, _CFG, "end_lag", {}, None)
+    cyc = store._data["past_cycles"][0]  # noqa: SLF001
+    cyc["power_data"] = [p for p in cyc["power_data"] if p[0] <= 1200.0] + [[1210.0, 0.0]]
+    cyc["duration"] = 1210.0
+    out = playground.run_playground_sweep(
+        store, None, _CFG, "off_delay", [120], "end_lag", {}, None, 2
+    )
+    assert out["points"][0]["summary"]["scored"] == base["summary"]["scored"]
+    assert playground._sweep_regresses(out["points"][0]["summary"], base["summary"])  # noqa: SLF001

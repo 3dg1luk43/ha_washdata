@@ -1064,7 +1064,7 @@ class CycleDetector:
         self._end_cb_finish: bool = False
         # An end held for its label that would go into the anti-crease watch once
         # counted finished: (tail floor or None,), else None (PR #558 review).
-        self._held_end_anti_wrinkle: tuple[float | None] | None = None
+        self._held_end_anti_wrinkle: tuple[Any, ...] | None = None  # (tail floor, programme-end hold deadline?)
         self._end_hold_requested: bool = False
         self._end_label_pending: bool = False
         self._expected_duration: float = 0.0
@@ -6406,10 +6406,12 @@ class CycleDetector:
         )
         # The tail floor (register item 393a) is set by _finish_cycle, capped at
         # anti_wrinkle_max_power (items 560, 753); writing it again here undid the cap.
+        hold_until = timestamp + timedelta(seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S)
         if self._state == STATE_ANTI_WRINKLE and at_programme_end:
-            self._anticrease_tail_hold_until = timestamp + timedelta(
-                seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S
-            )
+            self._anticrease_tail_hold_until = hold_until
+        elif at_programme_end and self._held_end_anti_wrinkle is not None:
+            # Promoted after the end callback, the same hold (PR #558 review).
+            self._held_end_anti_wrinkle = (self._held_end_anti_wrinkle[0], hold_until)
         return True
 
     def _is_terminal_drop(self) -> bool:
@@ -7319,17 +7321,9 @@ class CycleDetector:
         # pressed during its anti-crease tumbles keeps the watch, so the next
         # tumble does not open a cycle.
         anti_wrinkle_end = (
-            (
-                termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
-                or end_gate == EndGate.USER_FINISH
-            )
-            and self._config.anti_wrinkle_enabled
-            and self._config.device_type in (
-                DEVICE_TYPE_WASHING_MACHINE,
-                DEVICE_TYPE_DRYER,
-                DEVICE_TYPE_WASHER_DRYER,
-            )
-        )
+            termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
+            or end_gate == EndGate.USER_FINISH
+        ) and self._anti_wrinkle_applies()
         target = STATE_FINISHED
         if status == "interrupted" and not self._end_cb_finish:
             target = STATE_INTERRUPTED
@@ -7379,6 +7373,14 @@ class CycleDetector:
         # Counted finished after the end, it enters the watch then (PR #558 review).
         self._held_end_anti_wrinkle = (aw_floor,) if held_watch else None
 
+    def _anti_wrinkle_applies(self) -> bool:
+        """Anti-Wrinkle is on, for a type that has the watch."""
+        return bool(self._config.anti_wrinkle_enabled) and self._config.device_type in (
+            DEVICE_TYPE_WASHING_MACHINE,
+            DEVICE_TYPE_DRYER,
+            DEVICE_TYPE_WASHER_DRYER,
+        )
+
     # Stub methods for compatibility or simpler logic
     def hold_end_for_label(self) -> None:
         """Item 725: show the interrupted end being finished as ending until the
@@ -7409,6 +7411,21 @@ class CycleDetector:
             return True
         watch, self._held_end_anti_wrinkle = self._held_end_anti_wrinkle, None
         back = self._probe_terminal_from
+        probing = (
+            self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED
+        )
+        # The options can change while the label waits; and a start above the
+        # watch's ceiling is a new load, not a tumble: its probe is kept, returning
+        # to Finished (PR #558 review).
+        if watch is not None and (
+            not self._anti_wrinkle_applies()
+            or (
+                probing
+                and max((float(p) for _t, p in self._power_readings), default=0.0)
+                > float(self._config.anti_wrinkle_max_power)
+            )
+        ):
+            watch = None
         if watch is not None and (
             self._state == STATE_INTERRUPTED
             or (self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED)
@@ -7418,6 +7435,8 @@ class CycleDetector:
             self.reset(target_state=STATE_ANTI_WRINKLE, timestamp=timestamp)
             if watch[0] is not None and self._state == STATE_ANTI_WRINKLE:
                 self._anticrease_tail_floor_w = watch[0]
+            if len(watch) > 1 and self._state == STATE_ANTI_WRINKLE:
+                self._anticrease_tail_hold_until = watch[1]
             return True
         if self._state == STATE_INTERRUPTED:
             self._transition_to(STATE_FINISHED, timestamp)

@@ -918,6 +918,7 @@ class WashDataManager:
         # Raw readings seen while an interrupted end waits for its final label: a
         # promotion replays them into the tracker it arms only then (PR #558 review).
         self._end_tumble_buffer: list[tuple[float, datetime]] | None = None
+        self._end_tumble_token: str | None = None  # the held end the buffer is for
         self._maintenance_triggers = trigger_rules.MaintenanceDueTracker()
         self._maintenance_checked: tuple[datetime, int] | None = None
         self._tumble_held: dict[str, Any] | None = None
@@ -6857,7 +6858,7 @@ class WashDataManager:
             completion_min_s=end_minima[1],
         ):
             self.detector.hold_end_for_label()
-            self._hold_tumbles_for_end()
+            self._hold_tumbles_for_end(end_token)
         if not self._is_shutdown:
             self._cycle_end_task = self._spawn_tracked(
                 self._async_process_cycle_end(
@@ -7832,6 +7833,7 @@ class WashDataManager:
         if cycle_data.get("status") == "interrupted":
             # A later label judges it by the minima it was filed by (PR #558 review).
             cycle_data["status_minima"] = [_floor, _minimum]
+        own_tumbles = getattr(self, "_end_tumble_token", None) == cycle_token
         if label_gate_ok:
             _label = cycle_data.get("profile_name")
             if match_rules.completed_by_programme(
@@ -7862,10 +7864,15 @@ class WashDataManager:
                     # A finished end arms the still-tumbling tracker (#478) at
                     # the end; a promoted one only now, with what it missed
                     # meanwhile (PR #558 review).
-                    self._arm_tumble_tracker(cycle_data, replay=self._end_tumble_buffer)
+                    self._arm_tumble_tracker(
+                        cycle_data,
+                        replay=self._end_tumble_buffer if own_tumbles else [],
+                    )
                     self.detector.count_end_as_finished(utc_now())
                     self._notify_update()
-        self._end_tumble_buffer = None
+        # A newer end held meanwhile owns the buffer now (PR #558 review).
+        if own_tumbles:
+            self._end_tumble_buffer = None
         if not _promoted:
             self.learning_manager.drop_label_held_cadence(cycle_token)
             self._settle_end_hold(cycle_token)
@@ -11689,14 +11696,16 @@ class WashDataManager:
             self._logger.debug("Could not arm the tumble tracker", exc_info=True)
             return
         if replay is not None:
+            if replay is self._end_tumble_buffer:
+                self._end_tumble_buffer = None  # the replay is not buffered again
             replay = list(replay)
-            self._end_tumble_buffer = None  # the replay is not buffered again
         for power, at in replay or ():
             self._track_tumble(power, at)
 
-    def _hold_tumbles_for_end(self) -> None:
-        """Keep the raw readings from now until the held end is settled."""
+    def _hold_tumbles_for_end(self, token: str | None = None) -> None:
+        """Keep the raw readings from now until the held end ``token`` is settled."""
         self._end_tumble_buffer = []
+        self._end_tumble_token = token
 
     def _track_tumble(self, power: float, now: datetime) -> None:
         """Feed a raw reading to the tumble tracker; send still_tumbling at the end

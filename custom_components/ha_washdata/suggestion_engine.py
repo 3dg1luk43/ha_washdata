@@ -1566,7 +1566,10 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
     for cycle in cycles:
         if not isinstance(cycle, dict) or not (
             cycle.get("status") == "force_stopped"
-            or cycle.get("termination_reason") == TerminationReason.USER
+            # A watchdog end under Completion Minimum is stored interrupted.
+            or cycle.get("termination_reason") in (
+                TerminationReason.USER, TerminationReason.FORCE_STOPPED,
+            )
         ):
             continue
         # In time order: an imported trace can list rows out of order, and the cut

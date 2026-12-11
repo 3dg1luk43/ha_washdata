@@ -1097,13 +1097,17 @@ class _LabelledLengths:
     ``get_profile_labeled_count``, for ``match_rules.programme_length_s`` (a copy
     of the rule fell behind it, PR #558 review)."""
 
-    def __init__(self, cycles: list[dict]) -> None:
+    def __init__(self, cycles: list[dict], imported: list[dict] | None = None) -> None:
         self._cycles = cycles
+        self._imported = imported or []
 
     def get_past_cycles(self) -> list[dict]:
         return [c for c in self._cycles if isinstance(c, dict)]
 
-    iter_stored_cycles = get_past_cycles  # an export's replay holds only its own runs
+    def iter_stored_cycles(self) -> list[dict]:
+        """Every list, as the live store's: reference and backfill runs carry a
+        label too (PR #558 review); the medians stay on the past runs."""
+        return self.get_past_cycles() + [c for c in self._imported if isinstance(c, dict)]
     get_profile_median_duration = ProfileStore.get_profile_median_duration
     get_profile_labeled_count = ProfileStore.get_profile_labeled_count
 
@@ -1112,7 +1116,7 @@ def relabel_hand_ends(
     cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
     device_type: str | None = None, *, interrupted_min_s: float | None = None,
     completion_min_s: float | None = None, profiles: dict | None = None,
-    promote: bool = True,
+    promote: bool = True, imported: list[dict] | None = None,
 ) -> tuple[list[dict], int]:
     """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
 
@@ -1133,7 +1137,7 @@ def relabel_hand_ends(
     """
     from custom_components.ha_washdata import match_rules  # noqa: PLC0415
 
-    lengths = _LabelledLengths(cycles)
+    lengths = _LabelledLengths(cycles, imported)
     out: list[dict] = []
     n = 0
     for c in cycles:
@@ -1231,6 +1235,8 @@ class DeviceLoop:
                 interrupted_min_s=float(cfg0.interrupted_min_seconds),
                 completion_min_s=float(cfg0.completion_min_seconds),
                 profiles=self.base.get("profiles"), promote=promote,
+                imported=list(self.base.get("reference_cycles") or [])
+                + list(self.base.get("backfill_cycles") or []),
             )
         self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm

@@ -338,3 +338,33 @@ def test_the_harness_replay_keeps_every_event(monkeypatch) -> None:
     end_gate_eval._simulate({}, None, None, {}, None)  # noqa: SLF001
     assert seen and seen[0] > 10**6
     assert playground.MAX_EVENTS_PER_CYCLE == before
+
+
+def test_rowdiff_exits_non_zero_when_nothing_pairs(tmp_path) -> None:
+    """PR #558 review round 19: two exports with disjoint cycles compared nothing
+    and exited 0, like a comparison with no changes."""
+    import json as _json  # pylint: disable=import-outside-toplevel
+
+    rd = _rd()
+    b, a, same = tmp_path / "b.json", tmp_path / "a.json", tmp_path / "s.json"
+    b.write_text(_json.dumps([_row("c1")]))
+    a.write_text(_json.dumps([_row("c2")]))
+    same.write_text(_json.dumps([_row("c1")]))
+    assert rd.main([str(b), str(a)]) != 0
+    assert rd.main([str(b), str(same)]) == 0
+
+
+def test_a_replay_that_raises_is_counted_as_failed(monkeypatch) -> None:
+    """PR #558 review round 19: a raised replay was skipped before the failure
+    count, so the report gave no warning that its row was left out."""
+    from devtools import end_gate_eval
+
+    def _boom(*_a, **_k):
+        raise RuntimeError("tail step")
+
+    monkeypatch.setattr(end_gate_eval, "_simulate", _boom)
+    assert end_gate_eval._simulate_or_fail({}, None, None, {}, None) is None  # noqa: SLF001
+    monkeypatch.setattr(end_gate_eval, "_simulate", lambda *_a: {"outcome": {"aborted": True}})
+    assert end_gate_eval._simulate_or_fail({}, None, None, {}, None) is None  # noqa: SLF001
+    monkeypatch.setattr(end_gate_eval, "_simulate", lambda *_a: {"outcome": {"detected": False}})
+    assert end_gate_eval._simulate_or_fail({}, None, None, {}, None) == {"outcome": {"detected": False}}  # noqa: SLF001

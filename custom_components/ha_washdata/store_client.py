@@ -1624,6 +1624,7 @@ class StoreClient:
         self, refresh_token: str, uid: str, uploader_name: str | None,
         device_meta: dict[str, Any], items: list[dict[str, Any]],
         should_cancel: Callable[[], bool] | None = None,
+        committed: list[str | None] | None = None,
     ) -> dict[str, Any]:
         """Upload a whole-device bundle: one item per selected reference cycle.
 
@@ -1637,10 +1638,12 @@ class StoreClient:
         ``results`` is one store cycle id (or None on failure) per item, in item order.
         ``should_cancel``: read before each item's upload; once True the rest are not
         sent and the result carries ``cancelled`` with what was already committed
-        (PR #558 review). Never raises.
+        (PR #558 review). ``committed``, when given, is filled with ``results`` as
+        each item finishes, so a caller cancelled mid-bundle (an entry unload) still
+        knows what the store took. Never raises.
         """
         cycle_ids: list[str] = []
-        results: list[str | None] = []
+        results: list[str | None] = committed if committed is not None else []
         errors: list[str] = []
         created = 0
         duplicates = 0
@@ -1765,6 +1768,8 @@ class StoreClient:
             self._brand_status_overrides[brand_lc] = (
                 "approved", time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
             )
+            # get_brand reads the cache, not the overrides (PR #558 review).
+            self._invalidate_catalog_cache()
 
     async def confirm_device(self, refresh_token: str, uid: str, device_id: str) -> dict[str, Any] | None:
         """Confirm a device (one per user). Bumps the honest confirmCount in the same
