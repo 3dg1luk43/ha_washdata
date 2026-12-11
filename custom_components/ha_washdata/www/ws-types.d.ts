@@ -101,6 +101,7 @@ export interface DeviceInfo {
   recording: boolean;
   is_user_paused: boolean;
   unload_pending: boolean;
+  end_label_pending: boolean;
   manual_program: boolean;
   armed_program: string | null;
   options: Record<string, unknown>;
@@ -499,6 +500,12 @@ export interface StoreDeviceProfilesResponse {
   items?: unknown[];
   error?: string;
   disabled?: boolean;
+}
+
+export interface StoreDeviceTaskResponse {
+  task_id?: string;
+  disabled?: boolean;
+  error?: string;
 }
 
 export interface StoreDownloadDeviceResponse {
@@ -1477,8 +1484,8 @@ export interface WashDataWsResponses {
   "ha_washdata/store_get_device_profiles": StoreDeviceProfilesResponse;
   "ha_washdata/store_get_catalog_entry": StoreCatalogEntryResponse;
   "ha_washdata/store_refresh_catalog": StoreRefreshCatalogResponse;
-  "ha_washdata/store_upload_device": StartTaskResponse;
-  "ha_washdata/store_download_device": StartTaskResponse;
+  "ha_washdata/store_upload_device": StoreDeviceTaskResponse;
+  "ha_washdata/store_download_device": StoreDeviceTaskResponse;
   "ha_washdata/get_shareable_cycles": GetShareableCyclesResponse;
   "ha_washdata/blueprints/list": BlueprintsListResponse;
 }

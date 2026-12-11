@@ -405,6 +405,47 @@ async def test_a_tumble_during_the_final_match_counts_for_a_promoted_run(
     assert len(tumbles) == 1 and tumbles[0].kwargs["burst_seconds"] == 18
 
 
+
+async def test_a_tumble_during_the_final_match_counts_while_an_older_finish_is_watched(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review round 18: within four hours of an earlier finish its tracker
+    is still armed, so the readings during the final match went to it and the
+    promoted run replayed an empty buffer."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.ha_washdata import trigger_rules
+
+    cycle = _cycle(400.0)
+    end = dt_util.utcnow()
+    cycle["end_time"] = end.isoformat()
+    manager.detector.config.start_threshold_w = 50.0
+    manager.detector.config.stop_threshold_w = 5.0
+    manager._current_power = 0.0
+    manager._tumble_tracker.arm(end - timedelta(minutes=30), 0.0, 50.0)
+
+    async def _match(*_a: Any, **_k: Any) -> Any:
+        manager._track_tumble(300.0, end + timedelta(seconds=2))
+        manager._track_tumble(0.0, end + timedelta(seconds=20))
+        return _result("Rinse")
+
+    manager.profile_store.async_match_profile = AsyncMock(side_effect=_match)
+    manager._hold_tumbles_for_end()
+    with patch.object(trigger_rules, "trigger_offered", return_value=True), patch.object(
+        manager, "_fire_device_trigger"
+    ) as fire:
+        await manager._async_process_cycle_end(cycle, end_minima=(150, 900))
+        await hass.async_block_till_done()
+    assert cycle["status"] == "completed"
+    own = [
+        c for c in fire.call_args_list
+        if c.args and c.args[0] == "still_tumbling" and c.kwargs["minutes_since_finish"] < 1
+    ]
+    assert len(own) == 1 and own[0].kwargs["burst_seconds"] == 18
+    assert manager._end_tumble_buffer is None
+
 def _dryer(on_end: Any, states: list[str] | None = None) -> CycleDetector:
     return CycleDetector(
         config=CycleDetectorConfig(

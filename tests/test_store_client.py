@@ -1110,6 +1110,22 @@ async def test_get_profiles_is_pending_inclusive_by_default():
     assert status["fieldFilter"]["value"]["stringValue"] == "approved"
 
 
+
+@pytest.mark.asyncio
+async def test_a_counter_bump_and_the_index_are_compared_as_instants():
+    """PR #558 review round 18: "19:16:54Z" sorts after "19:16:54.111Z" as text, so
+    an increment the index (built 111 ms later) already counted was added again."""
+    s = _Session()
+    s.queue_get(_Resp(200, _INDEX))
+    c = _client(s)
+    c._note_count_bumps([c._counter_bump("devices/washer__bosch__wat", "favoriteCount", "lastProfileId", "p1")])
+    rel = "devices/washer__bosch__wat"
+    assert "." in c._count_bumps[rel][0][0]  # kept to the millisecond
+    c._count_bumps = {rel: [("2026-10-02T19:16:54Z", "favoriteCount")]}
+    s.queue_post(_Resp(200, []))
+    items = await c.search_devices(appliance_type="washer")
+    assert next(i for i in items if i["id"] == "washer__bosch__wat")["favoriteCount"] == 5
+
 # ── published catalog index (audit STORE-07) ───────────────────────────────────
 
 _INDEX = {

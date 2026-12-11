@@ -699,6 +699,10 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
     )
     if not sim.ready:
         return None
+    if not promote:
+        # Before the end handler decides it: the detector's terminal state follows
+        # the promotion (PR #558 review).
+        sim._promote_end = lambda _i, _label: False  # noqa: SLF001
     tap = _ManagerTap(sim, promote)
     sim.step(0, sim.n_readings)
     src_readings, _pts, src_base = playground._readings_from_cycle(src)  # noqa: SLF001
@@ -1099,6 +1103,7 @@ class _LabelledLengths:
     def get_past_cycles(self) -> list[dict]:
         return [c for c in self._cycles if isinstance(c, dict)]
 
+    iter_stored_cycles = get_past_cycles  # an export's replay holds only its own runs
     get_profile_median_duration = ProfileStore.get_profile_median_duration
     get_profile_labeled_count = ProfileStore.get_profile_labeled_count
 
@@ -1107,6 +1112,7 @@ def relabel_hand_ends(
     cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
     device_type: str | None = None, *, interrupted_min_s: float | None = None,
     completion_min_s: float | None = None, profiles: dict | None = None,
+    promote: bool = True,
 ) -> tuple[list[dict], int]:
     """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
 
@@ -1137,7 +1143,9 @@ def relabel_hand_ends(
         if mode == "quiet" and device_type == DEVICE_TYPE_DISHWASHER:
             out.append(c)
             continue
-        pts = _real_readings(c)
+        # In time order: an imported trace can store its rows out of order and
+        # the quiet is found by position (PR #558 review).
+        pts = sorted(_real_readings(c), key=lambda row: row[0])
         last = max((i for i, (_t, p) in enumerate(pts) if p >= stop_w), default=None)
         if last is None or last < 1:
             out.append(c)
@@ -1164,9 +1172,8 @@ def relabel_hand_ends(
         # Elsewhere cut at the last activity, keeping every row up to it, synthetic
         # ones too (an outage's keepalive zeroes), as the live Finish keeps them; the
         # quiet test and the cut point read real readings (PR #558 review).
-        kept = list(_cycle_readings(c)) if whole else [
-            (t, p) for t, p in _cycle_readings(c) if t <= pts[last][0]
-        ]
+        ordered = sorted(_cycle_readings(c), key=lambda row: row[0])
+        kept = ordered if whole else [(t, p) for t, p in ordered if t <= pts[last][0]]
         new = dict(c)
         new["power_data"] = [[float(t), float(p)] for t, p in kept]
         new["duration"] = float(kept[-1][0])
@@ -1186,7 +1193,7 @@ def relabel_hand_ends(
             new["status"] = "interrupted" if short else "completed"
             new.pop("status_promoted", None)
             label = new.get("profile_name")
-            if short and label and match_rules.completed_by_programme(
+            if promote and short and label and match_rules.completed_by_programme(
                 new,
                 match_rules.programme_length_s(
                     lengths, label, profiles or {}, exclude_id=new.get("id")
@@ -1223,7 +1230,7 @@ class DeviceLoop:
                 device_type=cfg0.device_type,
                 interrupted_min_s=float(cfg0.interrupted_min_seconds),
                 completion_min_s=float(cfg0.completion_min_seconds),
-                profiles=self.base.get("profiles"),
+                profiles=self.base.get("profiles"), promote=promote,
             )
         self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm
@@ -1406,13 +1413,21 @@ class DeviceLoop:
             after = last.get(idx)
             if not label or label == "noise" or before != [1, "completed"] or after is None:
                 continue
-            row = {"id": src.get("id"), "label": label, "after": after}
+            row = {"id": src.get("id"), "idx": idx, "label": label, "after": after}
             if after[0] == 0 or after[1] != "completed":
                 erased.append(row)
             elif after[0] > 1:
                 fragmented.append(row)
+        # The labelled runs this arm ends whole and completed, by source identity:
+        # the relabel gate compares them across arms (PR #558 review).
+        kept = sorted(
+            str(self.past[idx].get("id") or f"#{idx}") for idx, after in last.items()
+            if self.past[idx].get("profile_name") not in (None, "", "noise")
+            and after == [1, "completed"]
+        )
         return {
             "device": self.title, "device_type": self.device_type, "cycles": len(self.past),
+            "kept": kept,
             "replayable": sum(1 for c in self.past if _replayable(c)),
             "rounds": self.history, "keys": keys,
             "fixed_point": not final_updates and not (self.history and self.history[-1].get("refused")),
@@ -1861,7 +1876,9 @@ def _arm_view(r: dict) -> dict[str, Any]:
     return {
         "device_type": r.get("device_type"), "offered": offered, "corrections": corrections,
         "erased": len(r.get("erased") or []),
-        "erased_ids": {d.get("id") for d in r.get("erased") or []},
+        # An id-less legacy cycle by its source position (PR #558 review).
+        "erased_ids": {str(d.get("id") or f"#{d.get('idx')}") for d in r.get("erased") or []},
+        "kept": set(r.get("kept") or []),
         "standby_advisory": bool(rounds[-1].get("standby_advisory")),
         "relabelled": int(r.get("relabelled") or 0),
     }
@@ -1896,6 +1913,9 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
         more = sorted(str(i) for i in a["erased_ids"] - b["erased_ids"])
         if more:
             bad.append(f"{r['device']}: erased {more}, which the baseline kept")
+        lost = sorted(b["kept"] - a["kept"] - a["erased_ids"])
+        if lost:
+            bad.append(f"{r['device']}: {lost} not kept whole, which the baseline kept")
     return bad
 
 

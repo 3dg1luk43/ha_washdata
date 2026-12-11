@@ -144,6 +144,25 @@ def test_a_value_that_ends_early_splits_or_misses_cycles_is_never_best():
     assert [p["guarded"] for p in points] == [True, True, True, False]
 
 
+
+def test_a_value_scored_on_other_cycles_is_never_best():
+    """PR #558 review round 18: replays that aborted on different cycles left the
+    same count, so a gain measured on another set of cycles passed the guard."""
+    base = _base(600.0, scored=["a", "b"])
+    points = [_pt(60, 500.0, scored=["a", "c"]), _pt(300, 600.0, scored=["a", "b"])]
+    out = playground.finalize_sweep_1d("off_delay", "end_lag", points, 300, base)
+    assert out["keep_current"] is True and [p["guarded"] for p in points] == [True, False]
+
+
+def test_the_sweep_summaries_name_the_cycles_they_scored():
+    store = _store([_washer_cycle("a"), _washer_cycle("b")])
+    base = playground.sweep_baseline(store, None, _CFG, "end_lag", {}, None)
+    assert base["summary"]["scored"] == ["a", "b"]
+    out = playground.run_playground_sweep(
+        store, None, _CFG, "off_delay", [120], "end_lag", {}, None, 2
+    )
+    assert out["points"][0]["summary"]["scored"] == ["a", "b"]
+
 def test_without_a_baseline_a_tie_still_prefers_the_current_value():
     points = [_pt(60, 0.8), _pt(120, 0.8)]
     out = playground.finalize_sweep_1d("off_delay", "match_accuracy", points, 120)

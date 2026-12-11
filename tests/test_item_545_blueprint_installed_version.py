@@ -199,3 +199,12 @@ def test_a_value_that_changed_type_is_another_version(tmp_path) -> None:
     target.write_text(with_bool, encoding="utf-8")
     assert blueprint_catalog.installed_state(str(tmp_path), blueprint_catalog.describe("good", with_bool, META)) == "same"
     assert blueprint_catalog.installed_state(str(tmp_path), blueprint_catalog.describe("good", with_int, META)) == "different"
+
+
+def test_an_installed_copy_that_is_not_utf8_is_another_version(tmp_path) -> None:
+    """PR #558 review round 18: a readable file HA cannot decode read as unknown,
+    while one with invalid YAML reads as different."""
+    target = tmp_path / PATH
+    target.parent.mkdir(parents=True)
+    target.write_bytes(V1.encode("utf-8") + b"\n# \xff\xfe\n")
+    assert blueprint_catalog.installed_state(str(tmp_path), blueprint_catalog.describe("good", V1, META)) == "different"

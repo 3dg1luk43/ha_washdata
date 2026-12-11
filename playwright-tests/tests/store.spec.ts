@@ -439,12 +439,8 @@ test('share-device tree enumerates all reference cycles and uploads the selectio
   await bootPanel(page, {
     ...storeHandlers(),
     'ha_washdata/get_shareable_cycles': SHAREABLE,
-    // The upload runs as a registry task: the reply is its id, the bundle its result.
-    'ha_washdata/store_upload_device': { task_id: 'up1' },
-    'ha_washdata/get_task_result': {
-      id: 'up1', state: 'done',
-      result: { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
-    },
+    // A registry task in the mock as live: this payload is the task's result.
+    'ha_washdata/store_upload_device': { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
   });
   await clickTab(page, 'settings');
   await page.locator('[data-action="store-share-device"]').click();
@@ -464,7 +460,68 @@ test('share-device tree enumerates all reference cycles and uploads the selectio
   expect(items.every((i) => i.local_cycle_id && i.program)).toBe(true);
   // The program with a local phase map bundles its phases by default.
   expect(calls[0].include_phases).toEqual(['Cotton 40°C']);
-  await assertWsCalled(page, 'ha_washdata/get_task_result');
+  await expect(page.locator('.wd-toast-success')).toContainText('Shared 3', { timeout: 5_000 });
+});
+
+test('a share that finished during the wait reads its result, not the bare event (PR #558 review)', async ({ page }) => {
+  // The live task subscription's terminal event carries no result; read from the
+  // cache, a successful upload showed "Share failed: upload_failed".
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
+  });
+  await page.evaluate(() => {
+    const w = window as any;
+    const payload = w.__ws_handlers['ha_washdata/store_upload_device'];
+    // Finishes after the panel's first poll, so the event is what it reads next.
+    w.__ws_handlers['ha_washdata/store_upload_device'] = () =>
+      new Promise((res) => setTimeout(() => res(payload), 300));
+    const emit = w.__emit_task;
+    w.__emit_task = (t: any) => { const { result, ...bare } = t; emit(bare); };
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await expect(page.locator('.wd-sd-group')).toHaveCount(2, { timeout: 8_000 });
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  await expect(page.locator('.wd-toast-success')).toContainText('Shared 3', { timeout: 6_000 });
+  await expect(page.locator('.wd-toast-error')).toHaveCount(0);
+});
+
+test('a share cancelled from its task pill shows no failure (PR #558 review)', async ({ page }) => {
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': { ok: true, cycle_ids: [], created: 0, duplicates: 0, errors: [] },
+  });
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__ws_handlers['ha_washdata/store_upload_device'] = () => new Promise(() => {});
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await expect(page.locator('.wd-sd-group')).toHaveCount(2, { timeout: 8_000 });
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  await assertWsCalled(page, 'ha_washdata/store_upload_device');
+  await page.evaluate(() => {
+    const w = window as any;
+    const t = w.__ws_tasks.find((x: any) => x.kind === 'store_upload');
+    const cancelled = { ...t, state: 'cancelled', has_result: false, finished_at: Date.now() / 1000 };
+    w.__task_results[t.id] = cancelled;
+    w.__emit_task(cancelled);
+  });
+  // The toast is set within one poll (1 s) and lives 3.5 s; the share modal stays
+  // open on failure, so read the panel's toast state rather than the DOM.
+  await page.waitForTimeout(2500);
+  const toast = await page.evaluate(() => {
+    const el = document.querySelector('ha-washdata-panel') as any;
+    return el && el._toast ? el._toast.cls : null;
+  });
+  expect(toast).not.toBe('wd-toast-error');
 });
 
 test('share tree can bundle device settings via the include-settings toggle', async ({ page }) => {

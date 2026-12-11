@@ -1225,7 +1225,9 @@ async def async_load_panel_config(hass: HomeAssistant) -> None:
                 cfg["prefs"] = loaded["prefs"]
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.warning("Failed to load panel config, using defaults: %s", exc)
-    hass.data[_PANEL_DATA_KEY] = {"store": store, "data": cfg}
+    # A concurrent load may have published first, and a write may already have
+    # gone to its holder: keep it (PR #558 review).
+    hass.data.setdefault(_PANEL_DATA_KEY, {"store": store, "data": cfg})
 
     if _LOG_BUFFER_KEY not in hass.data:
         handler = _RingLogHandler()
@@ -1818,6 +1820,11 @@ async def _store_upload_task(
     reg = task_registry.get_registry(hass)
     try:
         async with _entry_write_lock(hass, entry_id):
+            # Cancelled from its task pill while it waited for the lock (PR #558
+            # review): nothing was sent yet.
+            if task.cancel_requested:
+                reg.finish(task, state=task_registry.STATE_CANCELLED)
+                return
             target, reason = _store_share_recheck(hass, entry_id, confirmed)
             if target is None:
                 reg.finish(task, state=task_registry.STATE_DONE, result={"error": reason})
@@ -1830,8 +1837,14 @@ async def _store_upload_task(
             res = await manager.store_bridge.share_device(
                 brand, model, appliance, items,
                 include_phases=include_phases, settings=settings,
+                should_cancel=lambda: task.cancel_requested,
             )
-        reg.finish(task, state=task_registry.STATE_DONE, result=res)
+        reg.finish(
+            task,
+            state=task_registry.STATE_CANCELLED if res.get("cancelled")
+            else task_registry.STATE_DONE,
+            result=res,
+        )
     except Exception as exc:  # pylint: disable=broad-exception-caught
         reg.finish(task, state=task_registry.STATE_ERROR, error=str(exc))
 
@@ -2124,6 +2137,8 @@ def ws_get_devices(
             "recording": False,
             "is_user_paused": False,
             "unload_pending": False,
+            # Set below while the run that ended waits for its final label (item 725).
+            "end_label_pending": False,
             "manual_program": False,
             "armed_program": None,
             # Defaulted here rather than only in the manager branch below: both are

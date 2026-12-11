@@ -152,3 +152,33 @@ async def test_no_registered_panel_applies_the_choice_later(
     ):
         result = await _options(hass, entry, show_in_sidebar=False)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_a_slow_panel_config_load_keeps_the_holder_a_faster_one_published(hass) -> None:
+    """PR #558 review round 18: two loads overlap at startup (panel registration
+    and the options flow); the slower one replaced the holder the faster one had
+    published, reverting a Hide submitted in between."""
+    import asyncio
+    from unittest.mock import patch
+
+    from custom_components.ha_washdata import ws_api
+
+    gate = asyncio.Event()
+    calls = 0
+
+    async def _load(self):  # noqa: ANN001
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            await gate.wait()
+        return {"panel": {}}
+
+    with patch.object(ws_api.Store, "async_load", _load):
+        slow = hass.async_create_task(ws_api.async_load_panel_config(hass))
+        await asyncio.sleep(0)
+        await ws_api.async_load_panel_config(hass)
+        holder = hass.data[ws_api._PANEL_DATA_KEY]
+        holder["data"]["panel"]["hidden_marker"] = True  # the submission's write
+        gate.set()
+        await slow
+    assert hass.data[ws_api._PANEL_DATA_KEY] is holder

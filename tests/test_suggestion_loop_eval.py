@@ -791,3 +791,45 @@ def test_the_quiet_arm_leaves_a_dishwasher_hand_end_alone() -> None:
     quiet = _hand_end(10, "q")
     out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "quiet", device_type="dishwasher")
     assert n == 0 and out[0] is quiet
+
+
+def test_relabel_reads_a_hand_end_in_time_order() -> None:
+    """PR #558 review round 18: rows stored out of order were read by position, so
+    330 s of quiet measured 50 s and the hand end was skipped."""
+    c = {
+        "id": "o", "termination_reason": "user", "status": "force_stopped",
+        "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:06:00+00:00",
+        "power_data": [[0.0, 100.0], [20.0, 100.0], [310.0, 0.0], [30.0, 0.0]],
+    }
+    out, n = loop.relabel_hand_ends([c], 2.0, 100.0, "quiet")
+    assert n == 1
+    assert out[0]["power_data"] == [[0.0, 100.0], [20.0, 100.0]] and out[0]["duration"] == 20.0
+
+
+def test_relabel_without_promotion_leaves_a_short_hand_end_interrupted() -> None:
+    """PR #558 review round 18: --no-promotion still promoted a relabelled short run
+    that ran its programme's length."""
+    c = {**_hand_end(10, "s"), "profile_name": "Quick"}
+    profiles = {"Quick": {"avg_duration": 29 * 60.0}}
+    on, _n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0, profiles=profiles,
+    )
+    assert on[0]["status"] == "completed" and on[0]["status_promoted"] == "cycle_end"
+    off, _n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0,
+        profiles=profiles, promote=False,
+    )
+    assert off[0]["status"] == "interrupted" and "status_promoted" not in off[0]
+
+
+def test_the_relabel_gate_compares_the_cycles_each_arm_kept() -> None:
+    """PR #558 review round 18: a cycle the arm stored interrupted from round zero
+    was never in its erased list, and two id-less erased cycles compared equal."""
+    def res(kept: list[str], erased: list[dict]) -> dict:
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": kept,
+                "erased": erased, "rounds": [{"applied": {}, "standby_advisory": False}]}
+
+    assert loop.compare_relabel([res(["a", "b"], [])], [res(["a", "b"], [])]) == []
+    assert len(loop.compare_relabel([res(["a", "b"], [])], [res(["a"], [])])) == 1
+    bad = loop.compare_relabel([res([], [{"idx": 1}])], [res([], [{"idx": 2}])])
+    assert len(bad) == 1

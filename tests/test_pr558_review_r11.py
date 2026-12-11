@@ -389,6 +389,19 @@ def test_the_shape_tail_is_measured_on_the_cycle_clock() -> None:
     assert ref["median_s"] == pytest.approx(base["median_s"], abs=11.0)
 
 
+def test_a_reading_without_power_does_not_set_the_tail_origin() -> None:
+    """Round 18: a leading ``[0, NaN]`` pair is dropped by the shape finder, which
+    then measures from 120 s; the origin still came from it (520 s, not 400 s)."""
+    def member() -> tuple[list[float], list[float], float]:
+        t = np.arange(120.0, 1601.0, 10.0)
+        p = np.where(t < 400, 2200.0, np.where(t < 1200, 150.0, 0.5))
+        return [0.0, *t.tolist()], [float("nan"), *p.tolist()], 1600.0
+
+    ref = spin_rhythm.member_tail_reference([member(), member()], 1.0)
+    assert ref is not None
+    assert ref["median_s"] == pytest.approx(400.0, abs=11.0)
+
+
 # --- Store bridge --------------------------------------------------------------------
 
 async def test_the_brand_is_read_under_its_cleaned_id() -> None:

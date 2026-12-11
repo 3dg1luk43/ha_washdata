@@ -435,7 +435,7 @@ class _UploadRecorder:
         self.sent.append(args)
         return "store-cycle"
 
-    async def upload_device_bundle(self, *args: Any) -> dict[str, Any]:
+    async def upload_device_bundle(self, *args: Any, **_kw: Any) -> dict[str, Any]:
         self.sent.append(args)
         return {"ok": True, "cycle_ids": ["store-cycle"]}
 

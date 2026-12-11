@@ -498,6 +498,7 @@ class StoreBridge:
     async def share_device(
         self, brand: str, model: str, appliance_type: str, items: list[dict[str, Any]],
         include_phases: list[str] | None = None, settings: dict[str, Any] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         """Share a device bundle. ``items`` = ``[{local_cycle_id, program}]`` (the
         panel's tree selection). Resolves each local cycle's trace + stats and uploads
@@ -505,6 +506,9 @@ class StoreBridge:
         ``include_phases`` that has local phase ranges, the phase map (seconds) is
         attached to that program's bundle items so it lands on the store profile doc.
         Returns ``{ok, cycle_ids, created, duplicates, errors}`` or ``{error}``.
+        ``should_cancel`` (the registry task's flag) is read before the upload and
+        between its items; a cancelled share returns ``{cancelled: True}`` with what
+        was already committed, which is marked shared as usual.
         """
         acct = store_account.get_account(self._hass)
         if not acct.get("refresh_token"):
@@ -590,9 +594,13 @@ class StoreBridge:
         # to the allow-list by the WS layer, which owns entry.options).
         if isinstance(settings, dict) and settings:
             device_meta["settings"] = dict(settings)
+        if should_cancel is not None and should_cancel():
+            return {"cancelled": True, "ok": False, "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": []}
         async with self._client.write_lock:  # see share_cycle
             res = await self._client.upload_device_bundle(
                 acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta, bundle_items,
+                should_cancel=should_cancel,
             )
             # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
             # tell a partial upload (some cycle_ids present) from a total failure.

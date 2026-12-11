@@ -67,3 +67,30 @@ def test_a_pause_both_settings_close_at_every_wait_is_no_new_split() -> None:
     """A pause at 0 W throughout: both close it at any wait up to its end."""
     eng = _engine([_cycle(f"c{i}", late_w=0.0) for i in range(3)])
     assert eng.check_correction({CONF_OFF_DELAY: 170}).ok is True
+
+
+def test_the_settings_in_force_are_scanned_at_their_own_pulse_ceiling() -> None:
+    """PR #558 review round 18: both keyed scans took the judged pulse ceiling, so
+    a dryer pause the settings in force break at a 100 W pulse read as one pause
+    there too, and a judged ceiling that bridges it was no new matched split."""
+    from custom_components.ha_washdata.const import CONF_ANTI_WRINKLE_MAX_POWER
+
+    pts = [(float(t), 1000.0) for t in range(0, 600, 10)]
+    pts += [(float(t), 0.0) for t in range(600, 900, 10)]
+    pts += [(900.0, 100.0), (910.0, 100.0)]
+    pts += [(float(t), 0.0) for t in range(920, 1200, 10)]
+    pts += [(float(t), 1000.0) for t in range(1200, 1500, 10)] + [(1500.0, 0.0)]
+    options = {
+        CONF_STOP_THRESHOLD_W: 5.0, CONF_START_THRESHOLD_W: 6.0, CONF_OFF_DELAY: 120,
+        CONF_MIN_OFF_GAP: 600, CONF_END_ENERGY_THRESHOLD: 0.05, CONF_ANTI_WRINKLE_MAX_POWER: 50.0,
+    }
+    store = MagicMock()
+    store.get_past_cycles.return_value = []
+    store.get_profiles.return_value = {}
+    store.get_suggestions.return_value = {}
+    eng = SuggestionEngine(None, "entry1", store, device_type="dryer").for_job(options=dict(options))
+    base = {k: v for k, v in options.items() if k != CONF_ANTI_WRINKLE_MAX_POWER}
+    judged = {**base, CONF_ANTI_WRINKLE_MAX_POWER: 150.0}
+    assert eng._new_matched_split_moments([pts], base, judged) == frozenset({(0, True)})  # noqa: SLF001
+    # The same ceiling on both sides: nothing new.
+    assert eng._new_matched_split_moments([pts], judged, judged) == frozenset()  # noqa: SLF001

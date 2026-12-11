@@ -643,9 +643,11 @@ class _TailRefView:
                 ]
                 members = self._store._envelope_members(cycles) if cycles else None  # noqa: SLF001
                 if members is not None:
+                    # At 0 W the live store reads no tail by its shape (round 18).
+                    quiet = self._stop_w if self._stop_w > 0 else None
                     env = {
                         **env,
-                        "tail_ref": spin_rhythm.member_tail_reference(members[1], self._stop_w),
+                        "tail_ref": spin_rhythm.member_tail_reference(members[1], quiet),
                     }
             except Exception:  # pylint: disable=broad-exception-caught
                 pass
@@ -664,7 +666,7 @@ def _tail_ref_store(store: Any, base_config: Any, config: Any) -> Any:
             or getattr(config, "device_type", None) != DEVICE_TYPE_WASHING_MACHINE
             or getattr(store, "energy_mode", None) != "integrated"
             or not callable(getattr(type(store), "_envelope_members", None))
-            or not (math.isfinite(stop) and stop > 0)
+            or not (math.isfinite(stop) and stop >= 0)
         ):
             return store
         return _TailRefView(store, stop)
@@ -2216,6 +2218,14 @@ def _detail_to_row(detail: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _sweep_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """:func:`_rows_summary` plus the ids of the runs scored: a sweep value is
+    compared with the current settings on the same runs (PR #558 review)."""
+    summary = _rows_summary(rows)
+    summary["scored"] = sorted(str(r.get("cycle_id")) for r in rows)
+    return summary
+
+
 def _rows_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(rows)
     detected = sum(1 for r in rows if r["detected"])
@@ -2417,8 +2427,11 @@ def _sweep_regresses(summary: Any, baseline: Any) -> bool:
     review)."""
     if not isinstance(summary, dict) or not isinstance(baseline, dict):
         return False
+    scored, base_scored = summary.get("scored"), baseline.get("scored")
     return (
-        int(summary.get("cycles") or 0) < int(baseline.get("cycles") or 0)
+        # Aborts on other cycles leave the count and change what was scored.
+        (isinstance(scored, list) and isinstance(base_scored, list) and scored != base_scored)
+        or int(summary.get("cycles") or 0) < int(baseline.get("cycles") or 0)
         or int(summary.get("early_end") or 0) > int(baseline.get("early_end") or 0)
         or int(summary.get("split") or 0) > int(baseline.get("split") or 0)
         or int(summary.get("detected") or 0) < int(baseline.get("detected") or 0)
@@ -2442,7 +2455,7 @@ def sweep_baseline(
         metric = objective_metric(rows, objective)
         return {
             "metric": round(metric, 4) if metric is not None else None,
-            "summary": _rows_summary(rows),
+            "summary": _sweep_summary(rows),
         }
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug("Playground sweep baseline failed: %s", exc)
@@ -2640,7 +2653,7 @@ def run_playground_sweep(
 
     def _metric_for(override: dict[str, Any]) -> tuple[float | None, dict[str, Any]]:
         rows = _run_rows(store, selected, base_config, override, options, price, prebuilt)
-        return objective_metric(rows, objective), _rows_summary(rows)
+        return objective_metric(rows, objective), _sweep_summary(rows)
 
     current_x = _sim_config_summary(base_config).get(
         _OVERRIDE_FIELD_MAP.get(param, (param,))[0]

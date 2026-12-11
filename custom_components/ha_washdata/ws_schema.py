@@ -126,6 +126,9 @@ class DeviceInfo(TypedDict):
     is_user_paused: bool
     # A finished load waits to be taken out (item 752): Mark Unloaded applies.
     unload_pending: bool
+    # The run that ended waits for its final label (item 725): shown as ending,
+    # with nothing for Finish or Cancel to act on.
+    end_label_pending: bool
     manual_program: bool
     armed_program: str | None
     options: dict[str, Any]
@@ -677,6 +680,15 @@ class StartTaskResponse(TypedDict):
     task_id: str
 
 
+class StoreDeviceTaskResponse(TypedDict, total=False):
+    """A store device share or download: ``task_id`` once it starts, else the
+    reason it did not (``disabled`` offline, ``error`` e.g. no_appliance_declared)."""
+
+    task_id: str
+    disabled: bool
+    error: str
+
+
 class HistoryImportBeginResponse(TypedDict):
     """Staging slot opened for a CSV upload (issue #344)."""
 
@@ -1048,8 +1060,8 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "store_get_device_profiles": StoreDeviceProfilesResponse,
     "store_get_catalog_entry": StoreCatalogEntryResponse,
     "store_refresh_catalog": StoreRefreshCatalogResponse,
-    "store_upload_device": StartTaskResponse,
-    "store_download_device": StartTaskResponse,
+    "store_upload_device": StoreDeviceTaskResponse,
+    "store_download_device": StoreDeviceTaskResponse,
     "get_shareable_cycles": GetShareableCyclesResponse,
     "blueprints/list": BlueprintsListResponse,
 }

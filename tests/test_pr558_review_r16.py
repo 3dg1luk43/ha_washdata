@@ -305,3 +305,32 @@ async def test_a_recording_of_an_older_appliance_stays_under_its_brand() -> None
                    for n, w in zip(names, writes))
     cyc = next(w for w in writes if "/cycles/" in w.get("update", {}).get("name", ""))
     assert cyc["update"]["fields"]["brand_lc"] == {"stringValue": "de’longhi"}
+
+
+async def test_a_bundle_of_an_older_appliance_reads_its_brand_before_the_name_check() -> None:
+    """PR #558 review round 18: a single share resolves the appliance's raw brand id
+    first; the bundle preflight checked the cleaned id, found no such brand and
+    refused the accented name a single share of the same appliance accepts."""
+    from unittest.mock import AsyncMock, patch
+    from urllib.parse import unquote
+
+    from custom_components.ha_washdata import store_client as sc
+    from tests.test_store_client import _client, _Session
+
+    d_id = sc.device_id("washer", "Café d’Or", "X1")
+    docs = {f"devices/{d_id}": {"brand_lc": "café d’or"}, "brands/café d’or": {"brand": "Café d’Or"}}
+
+    async def _fetch(path: str, **_kw):
+        return docs.get(unquote(path)), True
+
+    c = _client(_Session())
+    up = AsyncMock(return_value={"id": "c1", "created": True})
+    with patch.object(c, "ensure_id_token", AsyncMock(return_value="T")), patch.object(
+        c, "_fetch_doc", side_effect=_fetch
+    ), patch.object(c, "upload_reference_cycle", up):
+        out = await c.upload_device_bundle(
+            "refresh", "uid", "Alice", {"applianceType": "washer", "brand": "Café d’Or", "model": "X1"},
+            [{"program": "Cotton 40", "points": [[0, 1], [60, 0]], "stats": {}, "qc": 2}],
+        )
+    assert out["ok"] is True and out["cycle_ids"] == ["c1"], out
+    assert up.await_count == 1

@@ -311,6 +311,8 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
             text = handle.read(INSTALLED_MAX_BYTES + 1)
     except FileNotFoundError:
         return "none"
+    except UnicodeDecodeError:
+        return "different"  # readable, but not a copy HA can load (round 18)
     except (OSError, ValueError):
         return None
     if len(text) > INSTALLED_MAX_BYTES:

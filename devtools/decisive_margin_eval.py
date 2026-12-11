@@ -274,6 +274,10 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 fold_prebuilt = playground._build_match_snapshots(fold)  # noqa: SLF001
             except Exception:  # noqa: BLE001
                 fold_prebuilt = None
+        # Every event: a replay that filled the Playground's 300 lost its late
+        # ENDING switches and was still scored (PR #558 review).
+        cap = playground.MAX_EVENTS_PER_CYCLE
+        playground.MAX_EVENTS_PER_CYCLE = max(cap, 10**7)
         try:
             sim = playground.simulate_cycle_detail(
                 cyc, cfg, None, fold, opts, price=None,
@@ -281,6 +285,8 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             )
         except Exception:  # noqa: BLE001
             continue
+        finally:
+            playground.MAX_EVENTS_PER_CYCLE = cap
         if eg._replay_failed(sim):  # noqa: SLF001
             # An error, or stopped on one part way: no trajectory to score (PR #558 review).
             continue

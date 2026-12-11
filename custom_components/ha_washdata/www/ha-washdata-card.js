@@ -183,6 +183,8 @@ class WashDataCard extends HTMLElement {
     if (layout === "glance" && !(Array.isArray(config.entities) && config.entities.length) && !config.entity) {
       throw new Error("Please define entities for the glance layout");
     }
+    // A resume stamp belongs to the appliance it was taken on (PR #558 review).
+    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._wasStill = false; }
     this._cfg = { ...config, layout };
     // An armed Mark done belongs to the appliance and config it was armed on; so do
     // a failed one's message and a call still running (PR #558 review).

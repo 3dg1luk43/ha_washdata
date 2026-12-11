@@ -2872,19 +2872,24 @@ class SuggestionEngine:
         cur, new = _read(base), _read(judged)
         if cur is None or new is None:
             return frozenset()
-        pulse_max_w = _num(judged.get(CONF_ANTI_WRINKLE_MAX_POWER))
-        if pulse_max_w is None:
-            pulse_max_w = _num(self._entry_options().get(CONF_ANTI_WRINKLE_MAX_POWER))
-        if pulse_max_w is None:
-            pulse_max_w = DEFAULT_ANTI_WRINKLE_MAX_POWER
-        pulses = pulse_max_w if self.device_type in QUIET_PULSE_DEVICE_TYPES else None
+        def _pulses(values: dict[str, Any]) -> float | None:
+            # Each side at its own ceiling (PR #558 review): the values', else the
+            # stored option, else the default, as the pair check reads it.
+            if self.device_type not in QUIET_PULSE_DEVICE_TYPES:
+                return None
+            ceiling = _num(values.get(CONF_ANTI_WRINKLE_MAX_POWER))
+            if ceiling is None:
+                ceiling = _num(self._entry_options().get(CONF_ANTI_WRINKLE_MAX_POWER))
+            return DEFAULT_ANTI_WRINKLE_MAX_POWER if ceiling is None else ceiling
+
+        cur_pulses, new_pulses = _pulses(base), _pulses(judged)
         out: set[tuple[int, bool]] = set()
         for i, points in enumerate(evidence):
             cur_needs = dict(end_gate_pause_needs_keyed(
-                points, cur[0], cur[1], cur[3], strict=True, pulse_max_w=pulses,
+                points, cur[0], cur[1], cur[3], strict=True, pulse_max_w=cur_pulses,
             ))
             for resume, need in end_gate_pause_needs_keyed(
-                points, new[0], new[1], new[3], strict=True, pulse_max_w=pulses,
+                points, new[0], new[1], new[3], strict=True, pulse_max_w=new_pulses,
             ):
                 if need <= 0 or need < new[1]:
                     continue  # the judged values never close this pause matched

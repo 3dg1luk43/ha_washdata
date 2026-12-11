@@ -547,8 +547,10 @@ def member_tail_reference(
                     # Found on the first reading's clock, ``dur`` is on the cycle's:
                     # a trace that first reports 120 s in read a tail 120 s too long
                     # (PR #558 review). The heater-relative figures stay as shipped.
+                    # The finite pairs the finder reads (round 18).
                     arr = np.asarray(offsets, dtype=float)
-                    fin = arr[np.isfinite(arr)]
+                    pw = np.asarray(watts, dtype=float)
+                    fin = arr[np.isfinite(arr) & np.isfinite(pw)] if pw.shape == arr.shape else arr[:0]
                     origin = float(fin.min()) if fin.size else 0.0
             hr_tails.append(0.0 if hr_end is None else max(0.0, dur - hr_end))
             if end is None:

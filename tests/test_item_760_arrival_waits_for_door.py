@@ -80,3 +80,18 @@ async def test_a_door_that_never_reports_holds_the_arrival_ten_minutes(
     assert len(_nags(calls[ANNA])) == 1
     await _feed(hass, freezer, 0, 90)
     assert len(_nags(calls[ANNA])) == 2
+
+
+async def test_someone_who_left_while_the_door_was_silent_is_reminded_on_their_next_arrival(
+    hass: HomeAssistant, setup_washdata_entry, freezer, hass_storage
+) -> None:
+    """PR #558 review round 18: Anna got home after a restart and left again before
+    the door reported closed; the held arrival still reminded her, away."""
+    manager, calls = await _home_with_the_door_down(hass, setup_washdata_entry, freezer, hass_storage)
+    await _move(hass, ANNA, "not_home")
+    hass.states.async_set(DOOR, "off")
+    await hass.async_block_till_done()
+    assert len(_nags(calls[ANNA])) == 1
+    assert manager.check_state() == STATE_CLEAN
+    await _move(hass, ANNA, "home")
+    assert len(_nags(calls[ANNA])) == 2

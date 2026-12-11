@@ -3253,6 +3253,10 @@ class HaWashdataPanel extends HTMLElement {
     for (let i = 0; i < 7200 && taskId; i++) {
       const known = (this._tasks || {})[taskId];
       let snap = known && known.state !== 'running' ? known : null;
+      // A subscription event carries no result: fetch the stored one (PR #558 review).
+      if (snap && snap.result === undefined && snap.state !== 'error') {
+        try { snap = (await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId })) || snap; } catch (_) { /* keep the event */ }
+      }
       if (!snap) snap = await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId });
       if (snap && snap.state && snap.state !== 'running') {
         if (snap.state === 'error') throw new Error(snap.error || 'error');
@@ -16675,7 +16679,10 @@ class HaWashdataPanel extends HTMLElement {
           try {
             const started = await this._ws({ type: `${_DOMAIN}/store_upload_device`, entry_id: eid, items, include_phases: includePhases, include_settings: !!m.includeSettings });
             // A registry task now (PR #558 review); its result is the old reply.
-            const r = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}).result : started;
+            const snap = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}) : null;
+            const r = snap ? snap.result : started;
+            // Cancelled from its task pill: nothing to report unless some cycles went up.
+            const cancelled = !!(snap && snap.state === 'cancelled');
             // Pre-flight gate error (not connected / no appliance): keep the modal open.
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
@@ -16690,6 +16697,7 @@ class HaWashdataPanel extends HTMLElement {
             const dup = (r && r.duplicates) || 0;
             const created = (r && r.created != null) ? r.created : n;
             if (!n) {
+              if (cancelled) return;
               // Nothing uploaded: surface the first error and keep the modal for retry.
               const why = (r && r.errors && r.errors[0]) || (r && r.detail) || 'upload_failed';
               this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error');

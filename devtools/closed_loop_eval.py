@@ -285,6 +285,10 @@ def compare_docs(before: dict, after: dict, out: Callable[[str], Any] = print) -
             if [r["truth"] for r in brows] != [r["truth"] for r in rows]:
                 out(f"{d['path'][:50]} {arm}: sequences differ, not paired")
                 continue
+            if any(r.get("live_error") for r in (*brows, *rows)):
+                # Even on the last cycle: its lab=None is no label change (PR #558 review).
+                out(f"{d['path'][:50]} {arm}: a live replay failed, not paired")
+                continue
             pairs += 1
             tb, ta = tally(brows), tally(rows)
             delta = {k: ta[k] - tb.get(k, 0) for k in ta}

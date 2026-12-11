@@ -5109,11 +5109,16 @@ class ProfileStore:
     # A4: Profile warm-up mode helper
     # ------------------------------------------------------------------
 
-    def get_profile_labeled_count(self, profile_name: str, exclude_id: str | None = None) -> int:
-        """Number of labeled cycles for this profile, without ``exclude_id``. Never raises."""
+    def get_profile_labeled_count(
+        self, profile_name: str, exclude_id: str | None = None, *, every_list: bool = False,
+    ) -> int:
+        """Number of labeled cycles for this profile, without ``exclude_id``.
+        ``every_list``: imported reference and backfilled runs too
+        (``iter_stored_cycles``). Never raises."""
         try:
+            pool = self.iter_stored_cycles() if every_list else self.get_past_cycles()
             return sum(
-                1 for c in self.get_past_cycles()
+                1 for c in pool
                 if c.get("profile_name") == profile_name
                 and (exclude_id is None or c.get("id") != exclude_id)
             )

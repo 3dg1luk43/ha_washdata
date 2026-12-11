@@ -35,6 +35,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
@@ -292,6 +293,14 @@ def _decode_doc(doc: dict[str, Any]) -> dict[str, Any]:
     name = doc.get("name", "")
     out["id"] = name.rsplit("/", 1)[-1] if "/" in name else name
     return out
+
+
+def _instant(stamp: Any) -> float | None:
+    """An ISO-8601 UTC stamp as epoch seconds, else None."""
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _favorite_count(value: Any) -> int | float:
@@ -1313,7 +1322,9 @@ class StoreClient:
         """Record the parent counters a committed create moved (:meth:`_counter_bump`
         writes), for :meth:`_with_count_bumps`. Only a create the store accepted
         calls this, so a duplicate upload adds nothing."""
-        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
+        # To the millisecond: the index stamp carries fractions (PR #558 review).
+        now = time.time()
+        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)) + f".{int(now % 1 * 1000):03d}Z"
         for write in counters:
             try:
                 rel = str(write["update"]["name"]).split("/documents/", 1)[1]
@@ -1331,8 +1342,13 @@ class StoreClient:
         device showed no programme until the next build, PR #558 review), at no
         read. Rows in ``fresh`` (the delta, read from Firestore after the write)
         already carry them; bumps the index has caught up with are dropped."""
+        built = _instant(generated_at)
         for rel in list(self._count_bumps):
-            later = [(at, f) for at, f in self._count_bumps[rel] if at > generated_at]
+            # As instants, not text: "54Z" sorts after "54.111Z" (PR #558 review).
+            later = [
+                (at, f) for at, f in self._count_bumps[rel]
+                if built is None or (_instant(at) or math.inf) > built
+            ]
             if not later:
                 self._count_bumps.pop(rel, None)
                 continue
@@ -1481,16 +1497,10 @@ class StoreClient:
         # An appliance shared before the names were cleaned keeps its raw brand id
         # (``de’longhi``): its recordings and counts stay there, not under a second
         # brand (PR #558 review). Read only when the cleaning changed the id.
-        legacy_brand = False
-        if brand_id(str(meta["brand"]).strip(" \t\r\n")) != b_id:
-            existing, reached = await self._fetch_doc(f"devices/{_seg(d_id)}")
-            if not reached:
-                self._last_error = "could not reach the store"
-                self._refusal = {"error": STORE_UNREACHABLE}
-                return _out(None, False)
-            old_b = existing.get("brand_lc") if isinstance(existing, dict) else None
-            if isinstance(old_b, str) and old_b and old_b != b_id:
-                b_id, legacy_brand = old_b, True
+        resolved = await self._appliance_brand_id(meta["brand"], b_id, d_id)
+        if resolved is None:
+            return _out(None, False)
+        b_id, legacy_brand = resolved
         qc_code = qc if qc in (1, 2, 3) else 3
         try:
             pts = [[float(p[0]), float(p[1])] for p in (points or [])[:10000] if len(p) >= 2]
@@ -1591,9 +1601,29 @@ class StoreClient:
             return _out(None, False)
         return _out(cyc_id, created)
 
+    async def _appliance_brand_id(
+        self, raw_brand: Any, b_id: str, d_id: str,
+    ) -> tuple[str, bool] | None:
+        """``(brand id, legacy)``: an appliance shared before the names were cleaned
+        keeps its raw brand id (``de’longhi``), so its recordings and counts stay
+        there, not under a second brand (PR #558 review). Read only when the cleaning
+        changed the id; None, with the refusal set, when the store was unreachable."""
+        if brand_id(str(raw_brand or "").strip(" \t\r\n")) == b_id:
+            return b_id, False
+        existing, reached = await self._fetch_doc(f"devices/{_seg(d_id)}")
+        if not reached:
+            self._last_error = "could not reach the store"
+            self._refusal = {"error": STORE_UNREACHABLE}
+            return None
+        old_b = existing.get("brand_lc") if isinstance(existing, dict) else None
+        if isinstance(old_b, str) and old_b and old_b != b_id:
+            return old_b, True
+        return b_id, False
+
     async def upload_device_bundle(
         self, refresh_token: str, uid: str, uploader_name: str | None,
         device_meta: dict[str, Any], items: list[dict[str, Any]],
+        should_cancel: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         """Upload a whole-device bundle: one item per selected reference cycle.
 
@@ -1605,7 +1635,9 @@ class StoreClient:
         ``created`` counts newly-uploaded cycles, ``duplicates`` counts ones whose
         identical trace was already in the store (both still land in ``cycle_ids``);
         ``results`` is one store cycle id (or None on failure) per item, in item order.
-        Never raises.
+        ``should_cancel``: read before each item's upload; once True the rest are not
+        sent and the result carries ``cancelled`` with what was already committed
+        (PR #558 review). Never raises.
         """
         cycle_ids: list[str] = []
         results: list[str | None] = []
@@ -1626,6 +1658,13 @@ class StoreClient:
         brand = clean_english(device_meta.get("brand") or "").strip(" \t\r\n")
         model = clean_english(device_meta.get("model") or "").strip(" \t\r\n")
         d_id = device_id(appliance, brand, model)
+        # The appliance's own brand id, as a single share reads it (PR #558 review).
+        resolved = await self._appliance_brand_id(device_meta.get("brand"), brand_id(brand), d_id)
+        if resolved is None:
+            return {"ok": False, **(self._refusal or {}), "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": [self._last_error or "upload failed"],
+                    "results": [None] * len(items or [])}
+        b_id = resolved[0]
         for it in items or []:
             program = clean_english(it.get("program") or "").strip(" \t\r\n")
             empty = next((v for v in (brand, model, program) if not normalize_token(v)), None)
@@ -1638,12 +1677,16 @@ class StoreClient:
                         "results": [None] * len(items or [])}
             phases = it.get("phases")
             names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
-            docs = self._english_docs(brand_id(brand), d_id, profile_id(d_id, program), brand, model, program, "", names)
+            docs = self._english_docs(b_id, d_id, profile_id(d_id, program), brand, model, program, "", names)
             if await self._english_skips(docs, known) is None:
                 return {"ok": False, **(self._refusal or {"error": "upload_failed"}), "cycle_ids": [],
                         "created": 0, "duplicates": 0, "errors": [self._last_error or "upload failed"],
                         "results": [None] * len(items or [])}
+        cancelled = False
         for it in items or []:
+            if should_cancel is not None and should_cancel():
+                cancelled = True
+                break
             meta = {
                 "applianceType": device_meta.get("applianceType"),
                 "brand": device_meta.get("brand"),
@@ -1671,9 +1714,12 @@ class StoreClient:
                     duplicates += 1
             else:
                 errors.append(self._last_error or f"failed to upload {it.get('program')!r}")
-        return {"ok": not errors, "cycle_ids": cycle_ids,
-                "created": created, "duplicates": duplicates, "errors": errors,
-                "results": results}
+        out = {"ok": not errors and not cancelled, "cycle_ids": cycle_ids,
+               "created": created, "duplicates": duplicates, "errors": errors,
+               "results": results + [None] * (len(items or []) - len(results))}
+        if cancelled:
+            out["cancelled"] = True
+        return out
 
     # ── community catalog: confirm + rate a device (authed) ──────────────────────
 

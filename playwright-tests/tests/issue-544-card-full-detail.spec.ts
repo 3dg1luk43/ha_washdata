@@ -229,6 +229,25 @@ test('no finish time while paused by the user, and a resume restarts it', async 
   await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
 });
 
+test('a resume on one appliance does not move another appliance\'s finish time', async ({ page }) => {
+  // PR #558 review round 18: the resume stamp outlived setConfig, so appliance B
+  // counted down from appliance A's resume.
+  await mount(page, { ...DETAIL, show_finish_time: true }, device('user_paused', [], ALL));
+  const other = device('running', [], ALL) as any;
+  const rename = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace('.dw_', '.b_'), { ...v, ...(v.device_id ? { device_id: 'd2' } : {}) }]));
+  const statesB = rename(other.states);
+  statesB['sensor.b_time_remaining'] = { ...statesB['sensor.b_time_remaining'], state: '20', last_changed: new Date(NOW.getTime() - 5 * 60000).toISOString() };
+  statesB['sensor.b_state'] = { ...statesB['sensor.b_state'], last_changed: new Date(NOW.getTime() - 10 * 60000).toISOString() };
+  await page.evaluate(({ resumed, sB, eB }: any) => {
+    const c = (window as any).__card;
+    const h = c._hass;
+    c.hass = { ...h, states: { ...h.states, 'sensor.dw_state': resumed } };  // A resumes now
+    c.setConfig({ entity: 'sensor.b_state', layout: 'detail', show_finish_time: true });
+    c.hass = { ...c._hass, states: sB, entities: eB, devices: { d2: { name: 'Other' } } };
+  }, { resumed: { state: 'running', attributes: {}, last_changed: NOW.toISOString() }, sB: statesB, eB: rename(other.entities) });
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:15 PM');
+});
+
 test('idle: the last cycle, and the cycle count with its pace', async ({ page }) => {
   await mount(page, { ...DETAIL, show_last_cycle: true, show_usage: true }, device('off', [], ALL));
   const meta = card(page).locator('#meta');

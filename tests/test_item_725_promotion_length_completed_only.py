@@ -98,3 +98,28 @@ def test_a_new_programme_named_from_the_run_still_takes_it_as_named() -> None:
     store = _store({"Quick": {}}, [run])
     assert store.settle_promotion(run, may_promote=True) == match_rules.PROMOTE
     assert run["status"] == "completed"
+
+
+# --- PR #558 review round 18 -------------------------------------------------------
+
+def test_an_imported_reference_run_does_not_set_the_length() -> None:
+    """A 200 s reference run shaped `avg_duration`; with no labelled run of the
+    user's own the fallback read it, and a 400 s natural end under a 600 s minimum
+    was promoted against it."""
+    store = _store({"Quick": {"avg_duration": 200.0}}, [])
+    store._data["reference_cycles"] = [_run("ref", 200.0, "completed")]
+    assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) is None
+
+
+def test_a_backfilled_force_stop_does_not_set_the_length() -> None:
+    store = _store({"Quick": {"avg_duration": 200.0}}, [])
+    store._data["backfill_cycles"] = [
+        _run("bf", 200.0, "force_stopped", termination_reason="force_stopped"),
+    ]
+    assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) is None
+
+
+def test_a_length_set_by_hand_still_counts_beside_imported_runs() -> None:
+    store = _store({"Quick": {"avg_duration": 200.0, "set_duration": 700.0}}, [])
+    store._data["reference_cycles"] = [_run("ref", 200.0, "completed")]
+    assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) == 700.0

@@ -10759,6 +10759,12 @@ class WashDataManager:
             self._arrivals_awaiting_door.setdefault(person, utc_now())
             return
         self._arrivals_awaiting_door.pop(person, None)
+        if door_checked:
+            # Left again while the door was silent: wait for the next arrival
+            # (PR #558 review).
+            state = self.hass.states.get(person)
+            if state is None or state.state != STATE_HOME:
+                return
         since = self._unload_home_waits.pop(person, None)
         if since is None:
             return
@@ -11682,6 +11688,9 @@ class WashDataManager:
         except Exception:  # pylint: disable=broad-exception-caught
             self._logger.debug("Could not arm the tumble tracker", exc_info=True)
             return
+        if replay is not None:
+            replay = list(replay)
+            self._end_tumble_buffer = None  # the replay is not buffered again
         for power, at in replay or ():
             self._track_tumble(power, at)
 
@@ -11692,11 +11701,13 @@ class WashDataManager:
     def _track_tumble(self, power: float, now: datetime) -> None:
         """Feed a raw reading to the tumble tracker; send still_tumbling at the end
         of a tumble. Passive: detection never sees it. Never raises."""
+        # Buffered for a held end even while an earlier finish is still watched
+        # (PR #558 review): that tracker is not this run's.
+        buffer = getattr(self, "_end_tumble_buffer", None)
+        if buffer is not None and len(buffer) < 4096:
+            buffer.append((power, now))
         tracker = getattr(self, "_tumble_tracker", None)
         if tracker is None or not tracker.armed:
-            buffer = getattr(self, "_end_tumble_buffer", None)
-            if buffer is not None and len(buffer) < 4096:
-                buffer.append((power, now))
             return
         try:
             cfg = self.detector.config

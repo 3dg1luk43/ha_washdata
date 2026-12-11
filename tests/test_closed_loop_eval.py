@@ -116,6 +116,16 @@ def test_compare_pairs_rows_and_counts_flips() -> None:
     assert any(x.startswith("TOTAL gate:") for x in lines)
 
 
+
+def test_compare_refuses_an_arm_whose_last_live_replay_failed() -> None:
+    """PR #558 review round 18: a failed final replay keeps the truth sequence, so
+    its lab=None was paired and reported as a label change."""
+    lines: list[str] = []
+    before = _doc([_row(True, "A")])
+    after = _doc([{**_row(True, None), "live_error": True}])
+    assert cl.compare_docs(before, after, out=lines.append) == 2
+    assert any("live replay failed" in x for x in lines)
+
 def test_compare_refuses_unpaired_sequences_and_reports_nothing_to_pair() -> None:
     lines: list[str] = []
     before = _doc([_row(True, "A", truth="A")])

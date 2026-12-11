@@ -1246,9 +1246,11 @@ def programme_length_s(
     (``natural_only``): a programme whose runs all end under the Completion
     Minimum is item 725's own case, and withholding a length there let the
     minimum ratchet over it (``tests/test_suggestion_loop_fixed_point.py``).
-    Never a stop or a force end: those shortened ``avg_duration`` (PR #558
-    review), which is read only when no other cycle carries the label (a stated
-    length); else None, so nothing is promoted. ``exclude_id``: a stored cycle left out of the
+    Never a stop or a force end. Then the length set by hand (``set_duration``),
+    and ``avg_duration`` only while no stored cycle in any list carries the label,
+    so it is still the length entered with the program: an imported reference or
+    backfilled run shapes it too (PR #558 review). Else None, so nothing is
+    promoted. ``exclude_id``: a stored cycle left out of the
     median, the Playground's replayed one (the manager asks before the cycle is
     stored, register item 727). ``profiles`` may be a callable returning them, called
     only when the median is missing (the Playground's costs an envelope build). Never
@@ -1266,13 +1268,18 @@ def programme_length_s(
             got = profile_duration(median)
             if got is not None:
                 return got
-        others = store.get_profile_labeled_count(profile, exclude_id=exclude_id)
-        if not isinstance(others, int) or isinstance(others, bool) or others:
-            return None
         if callable(profiles):
             profiles = profiles()
-        prof = profiles.get(profile) if isinstance(profiles, dict) else None
-        return profile_duration((prof or {}).get("avg_duration"))
+        prof = (profiles.get(profile) if isinstance(profiles, dict) else None) or {}
+        stated = profile_duration(prof.get("set_duration"))
+        if stated is not None:
+            return stated
+        others = store.get_profile_labeled_count(
+            profile, exclude_id=exclude_id, every_list=True
+        )
+        if not isinstance(others, int) or isinstance(others, bool) or others:
+            return None
+        return profile_duration(prof.get("avg_duration"))
     except Exception:  # noqa: BLE001 - a length lookup must never break the cycle end
         return None
 

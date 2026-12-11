@@ -53,7 +53,7 @@ class _Client(FakeClient):
         self.uploaded = {"meta": meta}
         return _real_id(meta, points)
 
-    async def upload_device_bundle(self, rt, uid, name, device_meta, items):
+    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None):
         self.uploaded_bundle = {"items": items}
         ids = [_real_id({**device_meta, "program": it["program"]}, it["points"]) for it in items]
         return {"ok": True, "cycle_ids": ids, "created": len(ids), "duplicates": 0, "errors": [], "results": ids}
@@ -388,3 +388,63 @@ async def test_a_reload_during_the_upload_keeps_the_marker(bridge):  # noqa: F81
     cycle, _origin = live.find_stored_cycle(cids[0])
     assert cycle.get("store_share", {}).get("cycle_id") == res["store_cycle_id"]
     live._store.async_save.assert_awaited()
+
+
+async def test_a_bundle_upload_cancelled_while_it_waited_shares_nothing(
+    hass, setup_washdata_entry, hass_ws_client, monkeypatch
+):
+    """PR #558 review round 18: cancelled from its task pill while Process History
+    held the lock, the queued bundle still went up once the lock opened."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import store as store_mod, task_registry, ws_api
+    from custom_components.ha_washdata.const import (
+        CONF_STORE_BRAND, CONF_STORE_MODEL, DOMAIN,
+    )
+
+    entry = await setup_washdata_entry(options={
+        CONF_STORE_BRAND: "Bosch", CONF_STORE_MODEL: "WAT28660",
+    })
+    monkeypatch.setattr(store_mod, "online_features_enabled", lambda _hass: True)
+    mgr = hass.data[DOMAIN][entry.entry_id]
+    calls: list[str] = []
+
+    async def _share(*_a, **_k):
+        calls.append("shared")
+        return {"ok": True}
+
+    monkeypatch.setattr(mgr.store_bridge, "share_device", _share)
+    client = await hass_ws_client(hass)
+    reg = task_registry.get_registry(hass)
+    async with ws_api._entry_write_lock(hass, entry.entry_id):  # noqa: SLF001
+        await client.send_json_auto_id({
+            "type": f"{DOMAIN}/store_upload_device", "entry_id": entry.entry_id, "items": [],
+        })
+        res = await client.receive_json()
+        task = reg.get(res["result"]["task_id"])
+        assert reg.cancel(task.id)
+    for _ in range(200):
+        if task.state != task_registry.STATE_RUNNING:
+            break
+        await asyncio.sleep(0)
+    assert calls == []
+    assert task.state == task_registry.STATE_CANCELLED
+
+
+async def test_a_bundle_cancelled_mid_upload_stops_between_items() -> None:
+    from unittest.mock import AsyncMock, MagicMock  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata.store_client import StoreClient
+
+    client = StoreClient(MagicMock(), "pid", "key")
+    client.ensure_id_token = AsyncMock(return_value="T")
+    client._english_skips = AsyncMock(return_value={})  # noqa: SLF001
+    client.upload_reference_cycle = AsyncMock(return_value={"id": "c1", "created": True})
+    items = [{"program": "Cotton", "points": [[0, 1.0]]}, {"program": "Eco", "points": [[0, 1.0]]}]
+    res = await client.upload_device_bundle(
+        "rt", "u1", None, {"applianceType": "washer", "brand": "Bosch", "model": "WAT"},
+        items, should_cancel=lambda: client.upload_reference_cycle.await_count >= 1,
+    )
+    assert client.upload_reference_cycle.await_count == 1
+    assert res["cancelled"] is True and res["cycle_ids"] == ["c1"]
+    assert res["results"] == ["c1", None]

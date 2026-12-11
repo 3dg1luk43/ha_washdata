@@ -77,3 +77,23 @@ def test_an_unchanged_stop_reads_the_stored_envelope() -> None:
     sim = _sim(store, {CONF_STOP_THRESHOLD_W: 2.0})
     assert sim.store.get_envelope("Cottons") is store.get_envelope("Cottons")
     assert _sim(store, None).store.get_envelope("Cottons") is store.get_envelope("Cottons")
+
+
+def test_a_zero_stop_reads_no_shape_tail_as_live_builds_none() -> None:
+    """PR #558 review round 18: at 0 W the live store finds no tail by its shape,
+    but the replay kept the stored envelope built at the base Stop."""
+    store = _store()
+    store.stop_threshold_w = 5.0
+    members = store._envelope_members(store._data["past_cycles"])[1]  # noqa: SLF001
+    store._data["envelopes"]["Cottons"]["tail_ref"] = spin_rhythm.member_tail_reference(members, 5.0)  # noqa: SLF001
+    assert store.get_envelope("Cottons")["tail_ref"]["with_tail"] == 3
+    cfg = CycleDetectorConfig(
+        min_power=2.0, off_delay=120, device_type="washing_machine",
+        start_threshold_w=6.0, stop_threshold_w=5.0,
+    )
+    sim = playground._DetailSim(  # noqa: SLF001
+        _cycle("replayed"), cfg, {CONF_STOP_THRESHOLD_W: 0.0}, store, {}, None, compute_series=False,
+    )
+    ref = sim.store.get_envelope("Cottons")["tail_ref"]
+    assert ref == spin_rhythm.member_tail_reference(members, None)
+    assert ref is None or ref["with_tail"] == 0
