@@ -103,10 +103,14 @@ jobs:
             const existing = comments.find(c => c.body && c.body.includes(BOT_MARKER));
 
             if (isComplete) {
-              // Remove warning label if present
+              // Remove warning label if present. Only "not there" is fine: a label
+              // left on the PR keeps it on the closer's track, so the warning stays
+              // and the next sweep retries (PR #558 review).
               try {
                 await github.rest.issues.removeLabel({ owner, repo, issue_number: prNumber, name: LABEL });
-              } catch (_) {}
+              } catch (e) {
+                if (e.status !== 404) throw e;
+              }
               // Remove warning comment if present
               if (existing) {
                 await github.rest.issues.deleteComment({ owner, repo, comment_id: existing.id });
@@ -358,7 +362,9 @@ jobs:
               if (!hasLabel.has(name)) return;
               try {
                 await github.rest.issues.removeLabel({ owner, repo, issue_number: prNumber, name });
-              } catch (_) {}
+              } catch (e) {
+                if (e.status !== 404) throw e; // the closer reads the label: retry next sweep
+              }
             };
             const addLabelSafe = async (name) => {
               if (hasLabel.has(name)) return;

@@ -328,7 +328,12 @@ def _same(have: Any, want: Any) -> bool:
     if type(have) is not type(want):
         return False
     if isinstance(have, dict):
-        return have.keys() == want.keys() and all(_same(have[k], want[k]) for k in have)
+        # The keys with their types too: ``{True: ...}`` finds ``{1: ...}``.
+        return (
+            len(have) == len(want)
+            and all(k in want and _same(k, next(w for w in want if w == k)) for k in have)
+            and all(_same(have[k], want[k]) for k in have)
+        )
     if isinstance(have, (list, tuple)):
         return len(have) == len(want) and all(map(_same, have, want))
     return bool(have == want)

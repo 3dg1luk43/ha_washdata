@@ -138,8 +138,12 @@ jobs:
                     continue;
                   }
                   // A maintainer's comment is a touch too: /fine clears the only label
-                  // and says it is queued for review (PR #558 review).
-                  if (comments.some(c => EXEMPT.includes(c.author_association) &&
+                  // and says it is queued for review (PR #558 review). Read after the
+                  // issue, so one posted while the sweep ran is seen.
+                  const freshComments = await github.paginate(github.rest.issues.listComments, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  if (freshComments.some(c => EXEMPT.includes(c.author_association) &&
                       (c.user || {}).type !== 'Bot')) {
                     console.log(`#${issue.number}: a maintainer commented - leaving it.`);
                     continue;

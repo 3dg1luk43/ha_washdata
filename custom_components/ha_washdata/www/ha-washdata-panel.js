@@ -15285,6 +15285,9 @@ class HaWashdataPanel extends HTMLElement {
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });
         // Another device selected meanwhile: its settings stay as they are (PR #558).
         if (!this._isActiveEntry(eid)) return;
+        // An edit typed while the settings were fetched again is only in the form:
+        // keep it before the repaint (dirty keys only, PR #558 review).
+        this._snapshotFormToPending(this.shadowRoot);
         // A cascade edit Apply did not write stays staged over the new saved values,
         // or the next Save would lose it (PR #558 review).
         // A key the user edited since is theirs: its cascade value goes (PR #558 review).

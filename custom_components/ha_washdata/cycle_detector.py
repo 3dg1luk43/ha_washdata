@@ -7428,8 +7428,13 @@ class CycleDetector:
         ``gate=EndGate.EXTERNAL`` (register 640) keeps its own rule: stored under
         ``TerminationReason.EXTERNAL``, a natural end in the statistics, the tail
         kept to the trigger and capped only below Stop (audit DETECT-06).
+        Nothing while an ended run waits for its label (item 725): it has ended,
+        and a reset would hide the Finished the label can still give it (PR #558
+        review).
         """
-        if self._state == STATE_OFF:
+        if self._state == STATE_OFF or (
+            self._state == STATE_INTERRUPTED and self._end_label_pending
+        ):
             return
         now = utc_now()
         start = self._current_cycle_start or now

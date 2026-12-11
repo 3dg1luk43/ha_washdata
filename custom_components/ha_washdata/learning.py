@@ -1302,9 +1302,13 @@ class LearningManager:
             cad = self.cadence()
             if cad is not None:
                 p95, median = cad
+                job = self.suggestion_engine.for_job()
+                if raise_errors:
+                    # A pump's Off Delay goes through the same correction check
+                    # (PR #558 review).
+                    job._raise_check_errors = True  # noqa: SLF001
                 await self._run_pass(
-                    self.suggestion_engine.for_job().generate_operational_suggestions,
-                    OWNER_OPERATIONAL, gen, p95, median,
+                    job.generate_operational_suggestions, OWNER_OPERATIONAL, gen, p95, median,
                 )
             else:
                 # A power sensor with no cadence yet: entries measured on the old

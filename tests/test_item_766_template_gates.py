@@ -543,3 +543,50 @@ def test_the_closer_closes_a_stale_pr_whose_only_issue_was_deleted() -> None:
         _pr(645, "Closes #8", labels=["needs accepted issue"], events=[labelled]),
     ], payload={"schedule": "0 11 * * *"})
     assert out["items"]["645"]["state"] == "closed"
+
+
+# --- PR #558 review round 16 -------------------------------------------------------
+
+def test_a_completed_pr_whose_label_cannot_be_removed_keeps_its_warning() -> None:
+    """The label removal failed quietly and the warning went: the daily closer then
+    closed the corrected PR on the label alone."""
+    out = _run("validate_pr.yml", "check-completeness", [_pr(
+        662, _filled(), labels=["needs description"],
+        comments=[{"body": "<!-- pr-validator-completeness-bot --> please fill it in"}],
+        fail={"removeLabel": 500},
+    )])
+    assert len(out["items"]["662"]["comments"]) == 1
+    assert out["failed"] and "662" in out["failed"]
+
+
+def test_an_accepted_pr_whose_label_cannot_be_removed_keeps_its_notice() -> None:
+    out = _run("validate_pr.yml", "check-issue-link", [
+        {"number": 7, "body": "", "labels": ["accepted"]},
+        _pr(663, _filled(), files=["custom_components/ha_washdata/manager.py"],
+            labels=["needs accepted issue"],
+            comments=[{"body": "<!-- pr-validator-issue-link-bot --> needs an issue"}],
+            fail={"removeLabel": 500}),
+    ])
+    assert len(out["items"]["663"]["comments"]) == 1
+    assert out["failed"] and "663" in out["failed"]
+
+
+def test_a_label_already_gone_still_clears_the_warning() -> None:
+    out = _run("validate_pr.yml", "check-completeness", [_pr(
+        664, _filled(), labels=["needs description"],
+        comments=[{"body": "<!-- pr-validator-completeness-bot --> please fill it in"}],
+        fail={"removeLabel": 404},
+    )])
+    assert out["items"]["664"]["comments"] == []
+    assert out["failed"] is None
+
+
+def test_a_maintainer_comment_just_before_the_reread_keeps_the_issue() -> None:
+    """The comments were listed before the issue was read again: a maintainer's
+    reply posted in between was not seen and the issue was closed."""
+    owner_reply = {"comments": [
+        {"body": "Looking into it.", "user": {"login": "o", "type": "User"},
+         "author_association": "OWNER"},
+    ]}
+    out = _run(*GATE, [_issue(718, FREE_FORM_521, before_get=owner_reply)])
+    assert out["writes"] == []

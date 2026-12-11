@@ -888,8 +888,15 @@ class StoreClient:
 
         def _finish(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if model_query:
-                p = model_query.lower()
-                rows = [r for r in rows if str(r.get("model_lc", "")).startswith(p)]
+                # Raw for rows from before the cleaning, cleaned for an upload's
+                # (``X–100`` stored as ``x-100``; PR #558 review). Lowered after
+                # cleaning: it can change case (``℃`` to ``°C``).
+                raw_p, clean_p = model_query.lower(), clean_english(model_query).lower()
+                rows = [
+                    r for r in rows
+                    for m in (str(r.get("model_lc", "")),)
+                    if m.startswith(raw_p) or clean_english(m).lower().startswith(clean_p)
+                ]
             return rows
 
         from_index = await self._devices_from_index(brand, appliance_type, include_pending, page_size)
@@ -1423,6 +1430,19 @@ class StoreClient:
         b_id = brand_id(brand)
         d_id = device_id(appliance, brand, model)
         p_id = profile_id(d_id, program)
+        # An appliance shared before the names were cleaned keeps its raw brand id
+        # (``de’longhi``): its recordings and counts stay there, not under a second
+        # brand (PR #558 review). Read only when the cleaning changed the id.
+        legacy_brand = False
+        if brand_id(str(meta["brand"]).strip(" \t\r\n")) != b_id:
+            existing, reached = await self._fetch_doc(f"devices/{_seg(d_id)}")
+            if not reached:
+                self._last_error = "could not reach the store"
+                self._refusal = {"error": STORE_UNREACHABLE}
+                return _out(None, False)
+            old_b = existing.get("brand_lc") if isinstance(existing, dict) else None
+            if isinstance(old_b, str) and old_b and old_b != b_id:
+                b_id, legacy_brand = old_b, True
         qc_code = qc if qc in (1, 2, 3) else 3
         try:
             pts = [[float(p[0]), float(p[1])] for p in (points or [])[:10000] if len(p) >= 2]
@@ -1441,6 +1461,9 @@ class StoreClient:
         ), _known if _known is not None else {})
         if skip is None:
             return _out(None, False)
+        if legacy_brand:
+            # Both exist (the appliance was read): nothing to create.
+            skip |= {f"brands/{b_id}", f"devices/{d_id}"}
 
         # 1-3: brand/device/profile (create-if-missing; rules deny updating existing).
         ok = True

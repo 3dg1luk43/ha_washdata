@@ -113,7 +113,10 @@ async def test_english_names_cost_no_read_and_are_stored_cleaned():
     res = await c.upload_reference_cycle(
         "rt", "u1", "A", _meta(brand="De’Longhi", program="Eco – 40", description="Don’t overload…"),
         PTS, {}, 2, return_status=True)
-    assert res["id"] and s.gets == []
+    # One read only: a brand the cleaning changes looks up its appliance, which may
+    # be under the raw brand from before the cleaning (PR #558 review round 16).
+    d_id = sc.device_id("washer", "De'Longhi", "WAT28660")
+    assert res["id"] and [u.rsplit("/", 2)[-2:] for u, _ in s.gets] == [["devices", d_id]]
     written = _writes(s)
     brand = written[f"brands/{sc.brand_id("De'Longhi")}"][0]["update"]["fields"]["brand"]
     prof = next(w for k, v in written.items() if k.startswith("profiles/") for w in v if "update" in w)

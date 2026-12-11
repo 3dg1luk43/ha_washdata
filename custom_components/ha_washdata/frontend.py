@@ -750,6 +750,25 @@ LEGACY_SVG_PATTERNS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _warn_linked_charts(path: str, folders: dict[str, tuple[str, ...]]) -> None:
+    """Name a link that holds old charts: never deleted through it (PR #558 review)."""
+    try:
+        found = any(
+            name.endswith(".svg") and name.startswith(prefixes)
+            for sub, prefixes in folders.items()
+            for folder in (os.path.join(path, sub) if sub else path,)
+            if os.path.isdir(folder)
+            for name in os.listdir(folder)
+        )
+    except OSError:
+        return
+    if found:
+        _LOGGER.warning(
+            "%s is a link, so WashData left the old charts in it, which Home "
+            "Assistant may serve without a login (#548); delete them by hand", path,
+        )
+
+
 def remove_legacy_svgs(config_dir: str) -> int:
     """Delete the 0.4.x SVG charts under ``<config>/www/ha_washdata``; return how many.
 
@@ -761,11 +780,17 @@ def remove_legacy_svgs(config_dir: str) -> int:
     removed = 0
     base = os.path.join(config_dir, "www", "ha_washdata")
     try:
-        if os.path.islink(base) or not os.path.isdir(base):
+        if os.path.islink(base):
+            _warn_linked_charts(base, LEGACY_SVG_PATTERNS)
+            return 0
+        if not os.path.isdir(base):
             return 0
         for sub, prefixes in LEGACY_SVG_PATTERNS.items():
             folder = os.path.join(base, sub)
-            if os.path.islink(folder) or not os.path.isdir(folder):
+            if os.path.islink(folder):
+                _warn_linked_charts(folder, {"": prefixes})
+                continue
+            if not os.path.isdir(folder):
                 continue
             try:
                 names = os.listdir(folder)

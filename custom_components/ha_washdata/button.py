@@ -298,9 +298,13 @@ class WashDataPauseCycleButton(ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Only available when a cycle is active and not already user-paused."""
+        """Only available when a cycle is active and not already user-paused. The
+        detector's own state too, as the press checks it: an ended run waiting for
+        its label shows as ending (item 725, PR #558 review)."""
+        live = (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING)
         return (
-            self._manager.check_state() in (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING)
+            self._manager.check_state() in live
+            and self._manager.detector.state in live
             and not self._manager.is_user_paused
         )
 

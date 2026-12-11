@@ -6728,6 +6728,7 @@ class WashDataManager:
         # them, so they can never ride into the next cycle (#458). It used to run
         # at the end of the async pipeline, which the ghost and pump-out branches
         # below return before.
+        hold_key: str | None = None
         try:
             # An end only the Completion Minimum made interrupted keeps its
             # intervals for the cycle-end label, which can count it as finished
@@ -6737,10 +6738,8 @@ class WashDataManager:
                 interrupted_min_s=self.detector.config.interrupted_min_seconds,
                 completion_min_s=self.detector.config.completion_min_seconds,
             )
-            self.learning_manager.close_cycle_cadence(
-                cycle_data,
-                hold_key=self._ranking_snapshot_cycle_id if promotable else None,
-            )
+            hold_key = self._ranking_snapshot_cycle_id if promotable else None
+            self.learning_manager.close_cycle_cadence(cycle_data, hold_key=hold_key)
         except Exception:  # pylint: disable=broad-exception-caught
             self._logger.debug("Cadence commit failed", exc_info=True)
 
@@ -6786,6 +6785,9 @@ class WashDataManager:
                 # A pump-out belongs to the cycle before it, not to noise.
                 self._handle_noise_cycle(max_power)
             self._discard_cycle_cleanup()
+            # Never labelled, so never counted as finished (PR #558 review).
+            if hold_key is not None:
+                self.learning_manager.drop_label_held_cadence(hold_key)
             # Nothing is stored, so the pass the cadence commit left due runs now.
             try:
                 self.learning_manager.run_due_operational_pass()
@@ -7635,6 +7637,9 @@ class WashDataManager:
                 )
         finally:
             self._settle_end_hold(cycle_token)  # item 725: never left held
+            # Nor its intervals: the label committed them or they go (a no-op
+            # when it ran; PR #558 review).
+            self.learning_manager.drop_label_held_cadence(cycle_token)
             if not self._is_shutdown:
                 await self._async_close_cycle_end(
                     cycle_token, failed, cycle_status=cycle_data.get("status"),
@@ -10607,20 +10612,22 @@ class WashDataManager:
     ) -> list[Any] | None:
         """The repeating reminder's buttons for one phone; None to skip the phone.
 
-        Its owner away: "Remind me at home" in place of "Stop reminding". Its
-        owner waiting to get home: skipped. Anyone else, and one-shot mode (no
+        Its owner waiting to get home: skipped, in either mode (repeats turned
+        off while a wait runs, PR #558 review). Its owner away: "Remind me at
+        home" in place of "Stop reminding". Anyone else, and one-shot mode (no
         "Stop reminding"), as sent.
         """
+        if not isinstance(actions, list):
+            return actions
+        person = self._recipient_person(notify_service) if self._unload_home_waits else None
+        if person is not None and person in self._active_home_waits():
+            return None
         dismiss = self._unload_dismiss_action_id
-        if not isinstance(actions, list) or not any(
-            isinstance(a, dict) and a.get("action") == dismiss for a in actions
-        ):
+        if not any(isinstance(a, dict) and a.get("action") == dismiss for a in actions):
             return actions
         person = self._recipient_person(notify_service)
         if person is None:
             return actions
-        if person in self._active_home_waits():
-            return None
         state = self.hass.states.get(person)
         home_id = self._unload_home_action_id(person)
         if (

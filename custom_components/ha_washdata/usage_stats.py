@@ -67,7 +67,8 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
     """When the next run that counts leaves one of the attribute windows (30, 90,
     365 days), or the history first spans ``USAGE_MIN_SPAN_DAYS`` (a rate appears),
     or within the hour while the history cuts a window short (its span, and so its
-    rate, grows with the clock; PR #558 review), or None: a cached attribute set is
+    rate, grows with the clock; PR #558 review), or a run stamped ahead of the clock
+    reaches its start, or None: a cached attribute set is
     current until then. Never raises."""
     try:
         now = now.astimezone(timezone.utc)
@@ -87,6 +88,12 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
             for s in (_start(c),) if s is not None
             for w in (30, 90, 365)
             if s + timedelta(days=w) >= now  # still counted at that instant (lo <= s)
+        ] + [
+            # A run stamped ahead of the clock is counted from its start (s <= now).
+            s
+            for c in (cycles or [])
+            if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
+            for s in (_start(c),) if s is not None and s > now
         ]
         return min(due) if due else None
     except Exception:  # noqa: BLE001 - a cache bound must never break a sensor

@@ -273,3 +273,35 @@ test('an edit changed and changed back while Apply fix is in flight is kept', as
   await page.locator('button[data-sec="detection"]').first().click();
   await expect(stopIn).toHaveValue('0.5');
 });
+
+test('an edit typed while Apply fix reloads the settings is kept', async ({ page }) => {
+  // PR #558 review round 16: the form was read into pending before the settings
+  // were fetched again, so an edit typed during that fetch was repainted away.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__optsQ = [];
+    w.__ws_handlers['ha_washdata/apply_suggestions'] = () => ({
+      success: true, applied: ['stop_threshold_w', 'start_threshold_w'],
+    });
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.evaluate((opts) => {
+    const w = window as any;
+    w.__ws_handlers['ha_washdata/get_options'] = () => new Promise(r => w.__optsQ.push(() => r(opts)));
+  }, { options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 }, defaults: OPTION_DEFAULTS });
+  await page.locator('[data-maction="ok"]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__optsQ.length)).toBe(1);
+  const stopIn = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await stopIn.fill('0.8');
+  await page.locator('#wd-settings-form input[data-opt="start_threshold_w"]').first().focus();
+  await page.evaluate(() => (window as any).__optsQ.forEach((r: any) => r()));
+  await page.waitForTimeout(300);
+  await expect(stopIn).toHaveValue('0.8');
+  await page.locator('button[data-sec]:not([data-sec="detection"])').first().click();
+  await page.locator('button[data-sec="detection"]').first().click();
+  await expect(stopIn).toHaveValue('0.8');
+});

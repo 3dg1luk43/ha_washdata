@@ -2383,11 +2383,14 @@ def _sweep_min_gain(objective: str, n_cycles: int) -> float:
 def _sweep_regresses(summary: Any, baseline: Any) -> bool:
     """Does ``summary`` lose what the current setting has? The hard guard: a value
     that ends more cycles early, splits more of them, or detects fewer can never be
-    recommended, whatever its objective says (audit PLAYGROUND-08)."""
+    recommended, whatever its objective says (audit PLAYGROUND-08). Nor can one
+    scored on fewer runs: a replay that aborted is left out of its rates (PR #558
+    review)."""
     if not isinstance(summary, dict) or not isinstance(baseline, dict):
         return False
     return (
-        int(summary.get("early_end") or 0) > int(baseline.get("early_end") or 0)
+        int(summary.get("cycles") or 0) < int(baseline.get("cycles") or 0)
+        or int(summary.get("early_end") or 0) > int(baseline.get("early_end") or 0)
         or int(summary.get("split") or 0) > int(baseline.get("split") or 0)
         or int(summary.get("detected") or 0) < int(baseline.get("detected") or 0)
     )

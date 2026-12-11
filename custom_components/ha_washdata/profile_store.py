@@ -1529,8 +1529,11 @@ def raw_cycle_durations(cycles: Iterable[CycleDict]) -> list[float]:
     Playground's replay (PR #558 review)."""
     out: list[float] = []
     for c in cycles:
-        d = float(c.get("manual_duration") or c.get("duration", 0))
-        if d > 60:
+        try:
+            d = float(c.get("manual_duration") or c.get("duration", 0))
+        except (TypeError, ValueError, OverflowError):
+            continue  # a value no float holds: an imported or hand-edited store
+        if math.isfinite(d) and d > 60:
             out.append(d)
     return out
 
