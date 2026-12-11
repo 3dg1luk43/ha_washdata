@@ -6,6 +6,8 @@
     "last_cycle_plain": "Последен цикъл",
     "cycles_total": "Цикли: {count}",
     "per_week": "Цикли седмично: около {per_week}",
+    "per_week_one": "Цикли седмично: около {per_week}",
+    "per_week_other": "Цикли седмично: около {per_week}",
     "ended": "Приключи {when}",
     "min": "мин",
     "entity_not_found": "Обектът не е намерен",
@@ -40,7 +42,8 @@
       "record_stop": "Спиране на запис",
       "program": "Програма",
       "open_panel": "Отваряне на WashData",
-      "cancel": "Отмени"
+      "cancel": "Отмени",
+      "unload": "Маркирай като разтоварено"
     },
     "editor": {
       "show_power": "Показване на текущата мощност",
@@ -301,6 +304,8 @@
     "review_next": "Следващ цикъл",
     "apply_fix": "Приложете поправката",
     "cancel_cycle": "Отмени",
+    "mark_unloaded": "Маркирай като разтоварено",
+    "mark_unloaded_tip": "Извадили сте съдържанието: спри напомнянето за разтоварване и изчисти известието му",
     "cancel_cycle_tip": "Спрели сте програмата преждевременно: приключи цикъла без известие за завършване и без WashData да се учи от него",
     "keep_cycle": "Запази цикъла"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Все още няма достатъчно история, за да се покаже колко често работи уредът.",
     "usage_rate": "Цикли седмично: около {per_week} (месечно: {per_month})",
+    "usage_rate_one": "Цикли седмично: около {per_week} (месечно: {per_month})",
+    "usage_rate_other": "Цикли седмично: около {per_week} (месечно: {per_month})",
     "usage_gap": ", обикновено на всеки {days} дни",
     "usage_gap_one": ", обикновено на всеки {days} ден",
     "usage_gap_other": ", обикновено на всеки {days} дни",
@@ -1814,6 +1821,9 @@
     "cycle_labelled": "Цикъл с етикет",
     "cycle_paused": "Цикълът на пауза",
     "cycle_resumed": "Цикълът е възобновен",
+    "marked_unloaded": "Маркирано като разтоварено",
+    "unload_nothing_waiting": "Нищо не чака разтоварване",
+    "mark_unloaded_failed": "Маркирането като разтоварено е неуспешно: {error}",
     "cycle_trimmed": "Цикълът е изрязан",
     "cycles_merged": "Обединени цикли",
     "envelope_rebuilt": "Преустроен плик",

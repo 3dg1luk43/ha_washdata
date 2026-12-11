@@ -61,3 +61,12 @@ test('idle device offers no cycle controls', async ({ page }) => {
   await expect(page.locator(resume)).toHaveCount(0);
   await expect(page.locator(stop)).toHaveCount(0);
 });
+
+test('a run waiting for its final label offers no cycle controls', async ({ page }) => {
+  // PR #558 review round 17: it shows as ending, but Finish and Cancel act on nothing.
+  await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'ending', end_label_pending: true }) });
+  await expect(page.locator('.wd-badge').first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator(pause)).toHaveCount(0);
+  await expect(page.locator(stop)).toHaveCount(0);
+  await expect(page.locator('[data-action="cancel-cycle"]')).toHaveCount(0);
+});

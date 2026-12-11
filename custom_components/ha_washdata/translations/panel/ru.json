@@ -6,6 +6,10 @@
     "last_cycle_plain": "Последний цикл",
     "cycles_total": "Циклов: {count}",
     "per_week": "Циклов в неделю: около {per_week}",
+    "per_week_one": "Циклов в неделю: около {per_week}",
+    "per_week_few": "Циклов в неделю: около {per_week}",
+    "per_week_many": "Циклов в неделю: около {per_week}",
+    "per_week_other": "Циклов в неделю: около {per_week}",
     "ended": "Завершён {when}",
     "min": "мин",
     "entity_not_found": "Объект не найден",
@@ -40,7 +44,8 @@
       "record_stop": "Остановить запись",
       "program": "Программа",
       "open_panel": "Открыть WashData",
-      "cancel": "Отменить"
+      "cancel": "Отменить",
+      "unload": "Отметить как выгруженное"
     },
     "editor": {
       "show_power": "Показывать текущую мощность",
@@ -309,6 +314,8 @@
     "review_next": "Следующий цикл",
     "apply_fix": "Применить исправление",
     "cancel_cycle": "Отменить",
+    "mark_unloaded": "Отметить как выгруженное",
+    "mark_unloaded_tip": "Вы вынули содержимое: остановить напоминание о выгрузке и убрать его уведомление",
     "cancel_cycle_tip": "Вы остановили программу досрочно: завершить цикл без уведомления о завершении и без обучения на нём",
     "keep_cycle": "Оставить цикл"
   },
@@ -887,6 +894,10 @@
   "msg": {
     "usage_too_short": "Пока недостаточно истории, чтобы показать, как часто работает прибор.",
     "usage_rate": "Циклов в неделю: около {per_week} (в месяц: {per_month})",
+    "usage_rate_one": "Циклов в неделю: около {per_week} (в месяц: {per_month})",
+    "usage_rate_few": "Циклов в неделю: около {per_week} (в месяц: {per_month})",
+    "usage_rate_many": "Циклов в неделю: около {per_week} (в месяц: {per_month})",
+    "usage_rate_other": "Циклов в неделю: около {per_week} (в месяц: {per_month})",
     "usage_gap": ", обычно раз в {days} дней",
     "usage_gap_one": ", обычно раз в {days} день",
     "usage_gap_few": ", обычно раз в {days} дня",
@@ -1852,6 +1863,9 @@
     "cycle_labelled": "Цикл помечен",
     "cycle_paused": "Цикл приостановлен",
     "cycle_resumed": "Цикл возобновлён",
+    "marked_unloaded": "Отмечено как выгруженное",
+    "unload_nothing_waiting": "Нечего выгружать",
+    "mark_unloaded_failed": "Не удалось отметить как выгруженное: {error}",
     "cycle_trimmed": "Цикл обрезан",
     "cycles_merged": "Циклы объединены",
     "envelope_rebuilt": "Огибающая перестроена",

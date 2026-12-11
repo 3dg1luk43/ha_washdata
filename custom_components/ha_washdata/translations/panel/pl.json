@@ -6,6 +6,10 @@
     "last_cycle_plain": "Ostatni cykl",
     "cycles_total": "Cykle: {count}",
     "per_week": "Cykle w tygodniu: ok. {per_week}",
+    "per_week_one": "Cykle w tygodniu: ok. {per_week}",
+    "per_week_few": "Cykle w tygodniu: ok. {per_week}",
+    "per_week_many": "Cykle w tygodniu: ok. {per_week}",
+    "per_week_other": "Cykle w tygodniu: ok. {per_week}",
     "ended": "Zakończono {when}",
     "min": "min",
     "entity_not_found": "Nie znaleziono encji",
@@ -40,7 +44,8 @@
       "record_stop": "Zatrzymaj nagrywanie",
       "program": "Program",
       "open_panel": "Otwórz WashData",
-      "cancel": "Anuluj"
+      "cancel": "Anuluj",
+      "unload": "Oznacz jako rozładowane"
     },
     "editor": {
       "show_power": "Pokaż bieżącą moc",
@@ -309,6 +314,8 @@
     "review_next": "Następny cykl",
     "apply_fix": "Zastosuj poprawkę",
     "cancel_cycle": "Anuluj",
+    "mark_unloaded": "Oznacz jako rozładowane",
+    "mark_unloaded_tip": "Wyjęto wsad: zatrzymaj przypomnienie o rozładunku i usuń jego powiadomienie",
     "cancel_cycle_tip": "Program zatrzymano przed czasem: zakończ cykl bez powiadomienia o zakończeniu i bez uczenia się na nim",
     "keep_cycle": "Zachowaj cykl"
   },
@@ -887,6 +894,10 @@
   "msg": {
     "usage_too_short": "Historia jest jeszcze za krótka, by pokazać, jak często urządzenie pracuje.",
     "usage_rate": "Cykle w tygodniu: ok. {per_week} (w miesiącu: {per_month})",
+    "usage_rate_one": "Cykle w tygodniu: ok. {per_week} (w miesiącu: {per_month})",
+    "usage_rate_few": "Cykle w tygodniu: ok. {per_week} (w miesiącu: {per_month})",
+    "usage_rate_many": "Cykle w tygodniu: ok. {per_week} (w miesiącu: {per_month})",
+    "usage_rate_other": "Cykle w tygodniu: ok. {per_week} (w miesiącu: {per_month})",
     "usage_gap": ", zwykle co {days} dni",
     "usage_gap_one": ", zwykle co {days} dzień",
     "usage_gap_few": ", zwykle co {days} dni",
@@ -1924,6 +1935,9 @@
     "cycle_labelled": "Cykl oznaczony",
     "cycle_paused": "Cykl wstrzymany",
     "cycle_resumed": "Cykl wznowiony",
+    "marked_unloaded": "Oznaczono jako rozładowane",
+    "unload_nothing_waiting": "Nic nie czeka na rozładunek",
+    "mark_unloaded_failed": "Nie udało się oznaczyć jako rozładowane: {error}",
     "cycle_trimmed": "Cykl przycięty",
     "cycles_merged": "Cykle połączyły się",
     "envelope_rebuilt": "Koperta odnowiona",

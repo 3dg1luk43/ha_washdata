@@ -6,6 +6,8 @@
         "last_cycle_plain": "Последен циклус",
         "cycles_total": "Циклуси: {count}",
         "per_week": "Циклуси неделно: околу {per_week}",
+        "per_week_one": "Циклуси неделно: околу {per_week}",
+        "per_week_other": "Циклуси неделно: околу {per_week}",
         "ended": "Завршено {when}",
         "min": "мин",
         "entity_not_found": "Ентитетот не е пронајден",
@@ -40,7 +42,8 @@
             "record_stop": "Запри снимање",
             "program": "Програма",
             "open_panel": "Отвори WashData",
-            "cancel": "Откажи"
+            "cancel": "Откажи",
+            "unload": "Означи како истоварено"
         },
         "editor": {
             "show_power": "Прикажи тековна моќност",
@@ -301,6 +304,8 @@
         "review_next": "Следен циклус",
         "apply_fix": "Примени ја поправката",
         "cancel_cycle": "Откажи",
+        "mark_unloaded": "Означи како истоварено",
+        "mark_unloaded_tip": "Ја извадивте содржината: запри го потсетникот за истовар и отстрани го неговото известување",
         "cancel_cycle_tip": "Ја запревте програмата предвреме: заврши го циклусот без известување за завршување и без WashData да учи од него",
         "keep_cycle": "Задржи го циклусот"
     },
@@ -869,6 +874,8 @@
     "msg": {
         "usage_too_short": "Сè уште нема доволно историја за да се прикаже колку често работи апаратот.",
         "usage_rate": "Циклуси неделно: околу {per_week} (месечно: {per_month})",
+        "usage_rate_one": "Циклуси неделно: околу {per_week} (месечно: {per_month})",
+        "usage_rate_other": "Циклуси неделно: околу {per_week} (месечно: {per_month})",
         "usage_gap": ", обично на секои {days} дена",
         "usage_gap_one": ", обично на секој {days} ден",
         "usage_gap_other": ", обично на секои {days} дена",
@@ -1814,6 +1821,9 @@
         "cycle_labelled": "Циклус означен",
         "cycle_paused": "Циклусот е паузиран",
         "cycle_resumed": "Циклусот продолжи",
+        "marked_unloaded": "Означено како истоварено",
+        "unload_nothing_waiting": "Ништо не чека на истовар",
+        "mark_unloaded_failed": "Означувањето како истоварено не успеа: {error}",
         "cycle_trimmed": "Циклусот е скратен",
         "cycles_merged": "Циклусите се споија",
         "envelope_rebuilt": "Пликот повторно изграден",

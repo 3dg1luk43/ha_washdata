@@ -4202,7 +4202,8 @@ class WashDataManager:
         no-op, which is what an automation that fires on every button press needs.
 
         ``how`` names the path for the ``unloaded`` trigger (#478): ``door``,
-        ``confirm_entity``, ``button``, ``service`` or ``manual``.
+        ``confirm_entity``, ``button``, ``service``, ``notification``, ``panel``
+        or ``manual``.
 
         Returns True when a Clean state was actually cleared.
         """

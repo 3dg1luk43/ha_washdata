@@ -6,6 +6,9 @@
     "last_cycle_plain": "Pēdējais cikls",
     "cycles_total": "Cikli: {count}",
     "per_week": "Cikli nedēļā: aptuveni {per_week}",
+    "per_week_zero": "Cikli nedēļā: aptuveni {per_week}",
+    "per_week_one": "Cikli nedēļā: aptuveni {per_week}",
+    "per_week_other": "Cikli nedēļā: aptuveni {per_week}",
     "ended": "Beidzās {when}",
     "min": "min",
     "entity_not_found": "Entītija nav atrasta",
@@ -40,7 +43,8 @@
       "record_stop": "Apturēt ierakstīšanu",
       "program": "Programma",
       "open_panel": "Atvērt WashData",
-      "cancel": "Atcelt"
+      "cancel": "Atcelt",
+      "unload": "Atzīmēt kā izkrautu"
     },
     "editor": {
       "show_power": "Rādīt pašreizējo jaudu",
@@ -305,6 +309,8 @@
     "review_next": "Nākamais cikls",
     "apply_fix": "Lietot labojumu",
     "cancel_cycle": "Atcelt",
+    "mark_unloaded": "Atzīmēt kā izkrautu",
+    "mark_unloaded_tip": "Jūs izņēmāt saturu: apturēt izkraušanas atgādinājumu un notīrīt tā paziņojumu",
     "cancel_cycle_tip": "Jūs apturējāt programmu pirms laika: beigt ciklu bez beigu paziņojuma un nemācīties no tā",
     "keep_cycle": "Ļaut ciklam turpināties"
   },
@@ -878,6 +884,9 @@
   "msg": {
     "usage_too_short": "Vēl nav pietiekami daudz vēstures, lai parādītu, cik bieži ierīce darbojas.",
     "usage_rate": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_rate_zero": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_rate_one": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_rate_other": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
     "usage_gap": ", parasti ik pēc {days} dienām",
     "usage_gap_zero": ", parasti ik pēc {days} dienām",
     "usage_gap_one": ", parasti ik pēc {days} dienas",
@@ -1834,6 +1843,9 @@
     "cycle_labelled": "Cikls marķēts",
     "cycle_paused": "Cikls apturēts",
     "cycle_resumed": "Cikls ir atsākts",
+    "marked_unloaded": "Atzīmēts kā izkrauts",
+    "unload_nothing_waiting": "Nekas negaida izkraušanu",
+    "mark_unloaded_failed": "Neizdevās atzīmēt kā izkrautu: {error}",
     "cycle_trimmed": "Cikls apgriezts",
     "cycles_merged": "Cikli apvienoti",
     "envelope_rebuilt": "Aploksne pārbūvēta",

@@ -605,9 +605,10 @@ def _with_cadence(
     before it), from the first reading to the last; the last reading is kept so
     the trace ends where it did. The jitter is seeded by ``seed`` (the cycle id),
     so a run is reproducible. Applied after ``--tumble-tail`` / ``--halt-at`` /
-    ``--standby-tail``, so their tails are polled at the same cadence.
+    ``--standby-tail``, so their tails are polled at the same cadence. Read in time
+    order: the sampler only moves forward (PR #558 review).
     """
-    pts = _cycle_readings(cycle)
+    pts = sorted(_cycle_readings(cycle), key=lambda p: p[0])
     if len(pts) < 2:
         return cycle
     rng = np.random.default_rng(int(hashlib.sha256(seed.encode()).hexdigest()[:8], 16))
@@ -890,6 +891,27 @@ def _simulate(
     watchdog's longest silence) after its last reading, where it is force-ended as
     the Playground's tail does. A cycle the tail closes replays exactly as before.
     """
+    # Every event of this replay: the Playground keeps 300 per cycle, and a replay
+    # that filled them lost its close and read as never closed (PR #558 review).
+    cap = playground.MAX_EVENTS_PER_CYCLE
+    playground.MAX_EVENTS_PER_CYCLE = max(cap, 10**7)
+    try:
+        return _simulate_all_events(cycle, cfg, store, opts, prebuilt)
+    finally:
+        playground.MAX_EVENTS_PER_CYCLE = cap
+
+
+def _replay_failed(sim: Any) -> bool:
+    """A replay that returned an error, or stopped on one part way (``aborted``):
+    not a measured outcome, so it gives no row (PR #558 review)."""
+    return not isinstance(sim, dict) or "error" in sim or bool(
+        (sim.get("outcome") or {}).get("aborted")
+    )
+
+
+def _simulate_all_events(
+    cycle: dict[str, Any], cfg: Any, store: Any, opts: dict[str, Any], prebuilt: Any,
+) -> dict[str, Any]:
     from custom_components.ha_washdata.const import EndGate  # noqa: PLC0415
     sim = playground._DetailSim(  # noqa: SLF001
         cycle, cfg, None, store, opts or {}, None, False, prebuilt,
@@ -1062,13 +1084,17 @@ def _mark_truth_uncertain(
     aliases = _appliance_aliases() if aliases is None else aliases
 
     def _own_clock(r: dict[str, Any], t: Any) -> float | None:
-        # --halt-at shifts every reading after the plateau by the plateau's length,
-        # which differs per row (it scales with the row's own span): undo it so
-        # siblings are compared on the stored trace's clock.
+        # A mid-cycle --halt-at shifts every reading after the plateau by the
+        # plateau's length, which differs per row (it scales with the row's own
+        # span): undo it so siblings are compared on the stored trace's clock. An
+        # appended one (--halt-at 1) moved nothing (PR #558 review).
         if t is None:
             return None
         h0, h1 = r.get("halt_start_s"), r.get("halt_end_s")
-        if h0 is not None and h1 is not None and float(t) > float(h0):
+        if (
+            h0 is not None and h1 is not None and r.get("halt_shifts", True)
+            and float(t) > float(h0)
+        ):
             return float(t) - (float(h1) - float(h0))
         return float(t)
 
@@ -1268,6 +1294,7 @@ def _replay_export(
     )
     cycles = base["past_cycles"]
     rows: list[tuple[int, dict[str, Any]]] = []
+    failed = 0
     for ci, cyc in enumerate(cycles):
         if only is not None and ci not in only:
             continue
@@ -1318,7 +1345,10 @@ def _replay_export(
             sim = _simulate(replayed, cfg, fold_store, opts, fold_prebuilt)
         except Exception:
             continue
-        if "error" in sim:
+        if _replay_failed(sim):
+            # Counted apart: a replay that could not run to its end is not one
+            # that ran and never closed (PR #558 review).
+            failed += 1
             continue
         out = sim.get("outcome") or {}
         final = out.get("final_duration_s")
@@ -1358,6 +1388,8 @@ def _replay_export(
         stall_fields = {
             "halt_start_s": round(halt_s[0], 1) if halt_s else None,
             "halt_end_s": round(halt_s[1], 1) if halt_s else None,
+            # Only a mid-cycle plateau moved the readings after it.
+            "halt_shifts": bool(halt_s and halt is not None and halt[0] < 1.0),
             "stall_on_s": round(ons[0], 1) if ons else None,
             "stall_n": len(ons),
             "stall_in_halt": any(in_halt(t) for t in ons),
@@ -1469,6 +1501,8 @@ def _replay_export(
             **stall_fields,
             **standby_fields,
         }))
+    if failed:
+        print(f"{path.name}: {failed} replay(s) failed part way, left out", file=sys.stderr)
     return rows
 
 
@@ -1964,22 +1998,44 @@ def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
           " uncertain-truth rows left out.")
 
 
+def _rows_by_key(
+    rows: list[dict[str, Any]],
+) -> tuple[dict[tuple[Any, Any], dict[str, Any]], set[tuple[Any, Any]]]:
+    """Rows by ``(export, id)`` and the keys two or more rows share (a missing id,
+    or two ids with one 12-character prefix). A shared key is left out rather than
+    paired with whichever row came last (PR #558 review)."""
+    by: dict[tuple[Any, Any], dict[str, Any]] = {}
+    shared: set[tuple[Any, Any]] = set()
+    for r in rows:
+        k = (r["export"], r["id"])
+        if k in by:
+            shared.add(k)
+        by[k] = r
+    for k in shared:
+        by.pop(k, None)
+    return by, shared
+
+
 def _compare(before_path: str, after_path: str) -> None:
     before = json.loads(Path(before_path).read_text())
     after = json.loads(Path(after_path).read_text())
-    b_by_id = {(r["export"], r["id"]): r for r in before}
-    a_by_id = {(r["export"], r["id"]): r for r in after}
+    b_by_id, b_amb = _rows_by_key(before)
+    a_by_id, a_amb = _rows_by_key(after)
     common = sorted(set(b_by_id) & set(a_by_id))
-    print(f"paired cycles: {len(common)}  (before {len(before)}, after {len(after)})\n")
+    amb = f", {len(b_amb | a_amb)} ambiguous keys not paired" if b_amb | a_amb else ""
+    print(f"paired cycles: {len(common)}  (before {len(before)}, after {len(after)}{amb})\n")
 
     devices = sorted({b_by_id[k]["device_type"] for k in common})
     for scope in [None, *devices]:
+        keys = [k for k in common if scope is None or b_by_id[k]["device_type"] == scope]
+        if not keys:
+            continue
         bs = _summarise([b_by_id[k] for k in common], scope)
         as_ = _summarise([a_by_id[k] for k in common], scope)
-        if not bs["n"] or not as_["n"]:
-            continue
         name = scope or "ALL"
-        print(f"=== {name} (n={as_['n']})")
+        # Paired counts whenever there are pairs: an arm that closes nothing has
+        # n=0 and no lag figures, but its early ends still count (PR #558 review).
+        print(f"=== {name} (n={len(keys)})")
         # The programme-truth figures too: they are the ones --check gates on.
         for key, unit in (
             ("median_lag_min", " min"), ("mean_lag_min", " min"), ("p90_lag_min", " min"),
@@ -1988,9 +2044,8 @@ def _compare(before_path: str, after_path: str) -> None:
             ("prog_p90_lag_min", " min"), ("prog_early_1min_n", ""),
             ("prog_early_5min_n", ""), ("prog_split_n", ""),
         ):
-            if key in bs and key in as_:
+            if bs["n"] and as_["n"] and key in bs and key in as_:
                 print(f"    {key:<20} {bs[key]:>8}{unit} -> {as_[key]:>8}{unit}")
-        keys = [k for k in common if scope is None or b_by_id[k]["device_type"] == scope]
         only_b = sum(1 for k in keys if _prog_early(b_by_id[k]) and not _prog_early(a_by_id[k]))
         only_a = sum(1 for k in keys if _prog_early(a_by_id[k]) and not _prog_early(b_by_id[k]))
         print(f"    {'paired early ends':<20} before only {only_b}, after only {only_a}"

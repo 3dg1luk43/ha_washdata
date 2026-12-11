@@ -6,6 +6,10 @@
     "last_cycle_plain": "Zadnji cikel",
     "cycles_total": "Cikli: {count}",
     "per_week": "Ciklov na teden: približno {per_week}",
+    "per_week_one": "Ciklov na teden: približno {per_week}",
+    "per_week_two": "Ciklov na teden: približno {per_week}",
+    "per_week_few": "Ciklov na teden: približno {per_week}",
+    "per_week_other": "Ciklov na teden: približno {per_week}",
     "ended": "Končano {when}",
     "min": "min",
     "entity_not_found": "Entiteta ni najdena",
@@ -40,7 +44,8 @@
       "record_stop": "Ustavi snemanje",
       "program": "Program",
       "open_panel": "Odpri WashData",
-      "cancel": "Prekliči"
+      "cancel": "Prekliči",
+      "unload": "Označi kot raztovorjeno"
     },
     "editor": {
       "show_power": "Pokaži trenutno moč",
@@ -309,6 +314,8 @@
     "review_next": "Naslednji cikel",
     "apply_fix": "Uporabi popravek",
     "cancel_cycle": "Prekliči",
+    "mark_unloaded": "Označi kot raztovorjeno",
+    "mark_unloaded_tip": "Vsebino ste vzeli ven: ustavi opomnik za raztovarjanje in odstrani njegovo obvestilo",
     "cancel_cycle_tip": "Program ste ustavili predčasno: končaj cikel brez obvestila o koncu in brez učenja iz njega",
     "keep_cycle": "Obdrži cikel"
   },
@@ -887,6 +894,10 @@
   "msg": {
     "usage_too_short": "Zgodovine je še premalo za prikaz, kako pogosto naprava deluje.",
     "usage_rate": "Ciklov na teden: približno {per_week} (na mesec: {per_month})",
+    "usage_rate_one": "Ciklov na teden: približno {per_week} (na mesec: {per_month})",
+    "usage_rate_two": "Ciklov na teden: približno {per_week} (na mesec: {per_month})",
+    "usage_rate_few": "Ciklov na teden: približno {per_week} (na mesec: {per_month})",
+    "usage_rate_other": "Ciklov na teden: približno {per_week} (na mesec: {per_month})",
     "usage_gap": ", običajno enkrat na {days} dni",
     "usage_gap_one": ", običajno enkrat na {days} dan",
     "usage_gap_two": ", običajno enkrat na {days} dneva",
@@ -1924,6 +1935,9 @@
     "cycle_labelled": "Cikel označen",
     "cycle_paused": "Cikel v premoru",
     "cycle_resumed": "Cikel nadaljujem",
+    "marked_unloaded": "Označeno kot raztovorjeno",
+    "unload_nothing_waiting": "Nič ne čaka na raztovarjanje",
+    "mark_unloaded_failed": "Ni bilo mogoče označiti kot raztovorjeno: {error}",
     "cycle_trimmed": "Cikel obrezan",
     "cycles_merged": "Cikli združeni",
     "envelope_rebuilt": "Ovojnica obnovljena",

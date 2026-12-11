@@ -6,6 +6,8 @@
     "last_cycle_plain": "Viimane tsükkel",
     "cycles_total": "Tsükleid: {count}",
     "per_week": "Umbes {per_week} tsüklit nädalas",
+    "per_week_one": "Umbes {per_week} tsükkel nädalas",
+    "per_week_other": "Umbes {per_week} tsüklit nädalas",
     "ended": "Lõppes {when}",
     "min": "min",
     "entity_not_found": "Olemit ei leitud",
@@ -40,7 +42,8 @@
       "record_stop": "Lõpeta salvestamine",
       "program": "Programm",
       "open_panel": "Ava WashData",
-      "cancel": "Tühista"
+      "cancel": "Tühista",
+      "unload": "Märgi mahalaadituks"
     },
     "editor": {
       "show_power": "Näita praegust võimsust",
@@ -301,6 +304,8 @@
     "review_next": "Järgmine tsükkel",
     "apply_fix": "Rakenda parandus",
     "cancel_cycle": "Tühista",
+    "mark_unloaded": "Märgi mahalaadituks",
+    "mark_unloaded_tip": "Võtsite sisu välja: lõpeta mahalaadimise meeldetuletus ja eemalda selle teavitus",
     "cancel_cycle_tip": "Peatasite programmi enne lõppu: lõpeta tsükkel ilma lõpetamise teavituseta ja ilma, et WashData sellest õpiks",
     "keep_cycle": "Jäta tsükkel käima"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Ajalugu pole veel piisavalt, et näidata, kui sageli see töötab.",
     "usage_rate": "Umbes {per_week} tsüklit nädalas ({per_month} kuus)",
+    "usage_rate_one": "Umbes {per_week} tsükkel nädalas ({per_month} kuus)",
+    "usage_rate_other": "Umbes {per_week} tsüklit nädalas ({per_month} kuus)",
     "usage_gap": ", tavaliselt iga {days} päeva järel",
     "usage_gap_one": ", tavaliselt iga {days} päeva järel",
     "usage_gap_other": ", tavaliselt iga {days} päeva järel",
@@ -1834,6 +1841,9 @@
     "cycle_labelled": "Tsükkel märgistatud",
     "cycle_paused": "Tsükkel peatatud",
     "cycle_resumed": "Tsükkel jätkus",
+    "marked_unloaded": "Märgitud mahalaadituks",
+    "unload_nothing_waiting": "Midagi ei oota mahalaadimist",
+    "mark_unloaded_failed": "Mahalaadituks märkimine ebaõnnestus: {error}",
     "cycle_trimmed": "Tsükkel kärbitud",
     "cycles_merged": "Tsüklid liidetud",
     "envelope_rebuilt": "Ümbrik ümber ehitatud",

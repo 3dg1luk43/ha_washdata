@@ -356,3 +356,73 @@ for (const fails of [true, false]) {
     })).toBe('salt');
   });
 }
+
+// PR #558 review round 16: the sensor update after a successful Mark done removed
+// the focused button (no longer due) and focus fell to the page.
+async function markDoneThenUpdate(page: any, stillDue: string[]) {
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => (window as any).__svcCalls().length)).toBe(1);
+  await page.evaluate((keep: string[]) => {
+    const el = (window as any).__card;
+    const h = el._hass; const st = h.states;
+    const tasks = st['binary_sensor.dw_maintenance_due'].attributes.tasks.map((t: any) => ({ ...t, due: keep.includes(t.id) }));
+    const due = tasks.filter((t: any) => t.due);
+    const attrs = { due_tasks: due, due_task_ids: due.map((t: any) => t.id), tasks };
+    el.hass = { ...h, states: { ...st, 'binary_sensor.dw_maintenance_due': { state: due.length ? 'on' : 'off', attributes: attrs } } };
+  }, stillDue);
+}
+
+const focusedIn = (page: any) => page.evaluate(() => {
+  const a = (window as any).__card.shadowRoot.activeElement;
+  return a ? (a.dataset && a.dataset.task) || a.id : null;
+});
+
+test('marking the last due task done leaves keyboard focus on the card', async ({ page }) => {
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', [SALT], ALL));
+  await markDoneThenUpdate(page, []);
+  await expect(card(page).locator('#maint')).toBeHidden();
+  await expect.poll(() => focusedIn(page)).toBe('title');
+});
+
+test('marking one of two due tasks done moves keyboard focus to the other', async ({ page }) => {
+  const both = [{ ...SALT, due: true }, { ...FILTER, due: true }];
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', both, both));
+  await markDoneThenUpdate(page, ['filter_clean']);
+  await expect(card(page).locator('button[data-task="salt"]')).toHaveCount(0);
+  await expect.poll(() => focusedIn(page)).toBe('filter_clean');
+});
+
+test('a resume back to ending restarts the finish time too', async ({ page }) => {
+  // PR #558 review round 17: a pause taken in ending resumes to ending, and only a
+  // return to running counted as the resume, so "Done at" stayed away.
+  await mount(page, { ...DETAIL, show_finish_time: true }, device('user_paused', [], ALL));
+  await expect(card(page).locator('#meta')).not.toContainText('Done at');
+  await page.evaluate((now: string) => {
+    const el = (window as any).__card;
+    const h = el._hass;
+    const st = { ...h.states };
+    st['sensor.dw_time_remaining'] = { ...st['sensor.dw_time_remaining'], last_changed: new Date(Date.parse(now) - 30 * 60000).toISOString() };
+    st['sensor.dw_state'] = { ...st['sensor.dw_state'], state: 'ending', last_changed: now, last_updated: now };
+    el.hass = { ...h, states: st };
+  }, NOW.toISOString());
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
+});
+
+test('a plain change to ending keeps the countdown base', async ({ page }) => {
+  const d = device('ending', [], ALL) as any;
+  d.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 5 * 60000).toISOString();
+  d.states['sensor.dw_state'].last_changed = NOW.toISOString();
+  await mount(page, { ...DETAIL, show_finish_time: true }, d);
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:40 PM');
+});
+
+test('a pace of one cycle a week is singular', async ({ page }) => {
+  // PR #558 review round 17: the card's text had no plural forms.
+  const d = device('off', [], ALL) as any;
+  d.states['sensor.dw_cycle_count'].attributes.cycles_per_week_90d = 1;
+  await mount(page, { ...DETAIL, show_usage: true }, d);
+  await expect(card(page).locator('#meta')).toContainText('About 1 cycle a week');
+});

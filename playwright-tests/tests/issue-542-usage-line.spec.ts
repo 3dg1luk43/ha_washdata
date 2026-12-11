@@ -122,3 +122,19 @@ test('a maintenance reply for the previous device does not replace the current o
   });
   expect(shown).toEqual([{ marker: 'device B' }, { marker: 'device B' }]);
 });
+
+test('a pace of one cycle a week is singular', async ({ page }) => {
+  // PR #558 review round 17: the line had no plural forms.
+  // Booted with this log and the loaded-translation path (the helper serves an
+  // empty dict by default, so the English fallback would be read instead).
+  const msg = {
+    usage_rate: 'About {per_week} cycles a week ({per_month} a month)',
+    usage_rate_one: 'About {per_week} cycle a week ({per_month} a month)',
+    usage_rate_other: 'About {per_week} cycles a week ({per_month} a month)',
+  };
+  await page.goto('/');
+  await bootPanel(page, { 'ha_washdata/get_maintenance_log': { ...LOG, usage: { ...LOG.usage, '90': win(1, 4.3, 7, 90) } } },
+    undefined, { translations: { en: { msg } } });
+  await openMaintenance(page);
+  await expect(page.locator('.wd-usage-line')).toContainText('About 1 cycle a week (4.3 a month)', { timeout: 8_000 });
+});

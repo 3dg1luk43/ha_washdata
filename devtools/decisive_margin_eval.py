@@ -281,7 +281,8 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             )
         except Exception:  # noqa: BLE001
             continue
-        if "error" in sim:
+        if eg._replay_failed(sim):  # noqa: SLF001
+            # An error, or stopped on one part way: no trajectory to score (PR #558 review).
             continue
         shown: list[str | None] = []
         commit_t = None

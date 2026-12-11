@@ -2238,6 +2238,11 @@ def is_correction_entry(key: str, entry: Any) -> bool:
     return bool(entry.get("cascade")) and key in CORRECTION_KEYS
 
 
+#: Settings no suggestion pass writes since the end-setting optimisers retired
+#: (item 720); a stored entry for one is never live.
+RETIRED_SUGGESTION_KEYS = frozenset({CONF_MIN_OFF_GAP, CONF_MIN_POWER, CONF_END_ENERGY_THRESHOLD})
+
+
 def is_live_suggestion(
     key: str, entry: Any, stored: dict[str, Any] | None, device_type: str | None
 ) -> bool:
@@ -2253,6 +2258,10 @@ def is_live_suggestion(
     """
     try:
         if not isinstance(entry, dict) or entry.get("value") is None:
+            return False
+        # No pass writes these any more (item 720): one stored before 0.6.3 goes at
+        # the setup purge even while its owner still runs (PR #558 review).
+        if key in RETIRED_SUGGESTION_KEYS:
             return False
         if entry.get("cascade"):
             return _has_correction_owner_entry(stored) if key in CORRECTION_KEYS else True

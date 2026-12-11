@@ -417,7 +417,9 @@ def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None]
     """What the live matcher showed when ``cycle`` ended: the Playground replay (the
     real detector, matcher and ``match_rules``) against the store built so far.
     ``(programme, its expected duration)``, ``(None, None)`` if none was committed,
-    None if the replay failed (counted apart, not as no commit: PR #558 review)."""
+    None if the replay failed (counted apart, not as no commit: PR #558 review).
+    A replay that kept no end showed no programme at one: ``(None, None)``; the
+    last match it names belongs to a discarded piece (PR #558 review)."""
     from custom_components.ha_washdata import playground  # noqa: PLC0415
 
     opts = {**mgr.config_entry.data, **mgr.config_entry.options}
@@ -428,6 +430,8 @@ def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None]
     outcome = sim.get("outcome") or {}
     if outcome.get("aborted"):
         return None  # stopped on an error part way: a failure, not a live result
+    if not outcome.get("detected"):
+        return (None, None)
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
 
@@ -474,13 +478,21 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
         extra: dict[str, bool] = {}
         if lm is not None:
             live = _live_end(st, mgr, c) if live_commit else None
+            if live_commit and live is None:
+                # A failed replay: stop the arm here, marked, so no later row rests
+                # on a learning step no live run took (PR #558 review). Compare
+                # refuses to pair arms of different lengths.
+                rows.append({"ok": res.best_profile == truth, "ok50": bool(
+                    res50 and res50.best_profile == truth), "lab": None, "truth": truth,
+                    "reason": reason, "best": res.best_profile, "lc": round(conf, 4),
+                    "mg": round(float(res.ambiguity_margin or 0.0), 4),
+                    "q": False, "ans": False, "live_error": True})
+                break
             lab, raised, answered = await _shipped_step(
                 lm, st, data, c2, idx, res, verdict, conf, dur, truth, arm, rng, live=live)
             extra = {"q": raised, "ans": answered}
             if live is not None:
                 extra["live"] = live[0]
-            elif live_commit:
-                extra["live_error"] = True
         else:
             lab = arm_label(arm, verdict, res.best_profile, conf, floor, truth)
             if lab:

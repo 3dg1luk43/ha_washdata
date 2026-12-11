@@ -6,6 +6,8 @@
     "last_cycle_plain": "Seneste cyklus",
     "cycles_total": "Cykler: {count}",
     "per_week": "Omkring {per_week} cyklusser om ugen",
+    "per_week_one": "Omkring {per_week} cyklus om ugen",
+    "per_week_other": "Omkring {per_week} cyklusser om ugen",
     "ended": "Afsluttet {when}",
     "min": "min",
     "entity_not_found": "Entitet ikke fundet",
@@ -40,7 +42,8 @@
       "record_stop": "Stop optagelse",
       "program": "Program",
       "open_panel": "Åbn WashData",
-      "cancel": "Annuller"
+      "cancel": "Annuller",
+      "unload": "Markér som aflæsset"
     },
     "editor": {
       "show_power": "Vis aktuel effekt",
@@ -301,6 +304,8 @@
     "review_next": "Næste cyklus",
     "apply_fix": "Anvend rettelse",
     "cancel_cycle": "Annuller",
+    "mark_unloaded": "Markér som aflæsset",
+    "mark_unloaded_tip": "Du har taget vasken ud: stop aflæsningspåmindelsen og ryd dens notifikation",
     "cancel_cycle_tip": "Du stoppede programmet før tid: afslut cyklussen uden slutnotifikation og uden at WashData lærer af den",
     "keep_cycle": "Lad cyklussen køre"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Der er endnu ikke nok historik til at vise, hvor ofte apparatet kører.",
     "usage_rate": "Omkring {per_week} cyklusser om ugen ({per_month} om måneden)",
+    "usage_rate_one": "Omkring {per_week} cyklus om ugen ({per_month} om måneden)",
+    "usage_rate_other": "Omkring {per_week} cyklusser om ugen ({per_month} om måneden)",
     "usage_gap": ", typisk med {days} dages mellemrum",
     "usage_gap_one": ", typisk med {days} dags mellemrum",
     "usage_gap_other": ", typisk med {days} dages mellemrum",
@@ -1905,6 +1912,9 @@
     "cycle_labelled": "Cyklus mærket",
     "cycle_paused": "Cyklus sat på pause",
     "cycle_resumed": "Cyklus genoptaget",
+    "marked_unloaded": "Markeret som aflæsset",
+    "unload_nothing_waiting": "Intet venter på at blive aflæsset",
+    "mark_unloaded_failed": "Kunne ikke markere som aflæsset: {error}",
     "cycle_trimmed": "Cyklus beskåret",
     "cycles_merged": "Cykler slået sammen",
     "envelope_rebuilt": "Konvolut genopbygget",

@@ -231,7 +231,7 @@ file without `trace_codec.decode_store_payload`**.
 | trust | real | reference shape only in a profile with none of your own (`_effective_golden_flags`, STORE-04); quality-gated, deduped | auto-detected, unverified |
 | shapes envelopes and matching once labelled | yes | yes | yes |
 | lifetime energy and count, ML training, feedback queue | yes | no | no |
-| shareable to the community store | golden only | no | never |
+| shareable to the community store | labelled and golden, or a manual recording (`meta.source == "recorder"`) | no | never |
 | kept | every cycle, full trace (item 463) | all | all (capped per import) |
 
 **Two views, not interchangeable:**

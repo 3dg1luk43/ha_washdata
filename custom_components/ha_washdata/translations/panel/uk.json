@@ -6,6 +6,10 @@
     "last_cycle_plain": "Останній цикл",
     "cycles_total": "Циклів: {count}",
     "per_week": "Циклів на тиждень: близько {per_week}",
+    "per_week_one": "Циклів на тиждень: близько {per_week}",
+    "per_week_few": "Циклів на тиждень: близько {per_week}",
+    "per_week_many": "Циклів на тиждень: близько {per_week}",
+    "per_week_other": "Циклів на тиждень: близько {per_week}",
     "ended": "Завершено {when}",
     "min": "хв",
     "entity_not_found": "Сутність не знайдено",
@@ -40,7 +44,8 @@
       "record_stop": "Зупинити запис",
       "program": "Програма",
       "open_panel": "Відкрити WashData",
-      "cancel": "Скасувати"
+      "cancel": "Скасувати",
+      "unload": "Позначити як вивантажене"
     },
     "editor": {
       "show_power": "Показувати поточну потужність",
@@ -309,6 +314,8 @@
     "review_next": "Наступний цикл",
     "apply_fix": "Застосувати виправлення",
     "cancel_cycle": "Скасувати",
+    "mark_unloaded": "Позначити як вивантажене",
+    "mark_unloaded_tip": "Ви вийняли вміст: зупинити нагадування про вивантаження і прибрати його сповіщення",
     "cancel_cycle_tip": "Ви зупинили програму достроково: завершити цикл без сповіщення про завершення і без навчання на ньому",
     "keep_cycle": "Залишити цикл"
   },
@@ -887,6 +894,10 @@
   "msg": {
     "usage_too_short": "Поки що недостатньо історії, щоб показати, як часто працює прилад.",
     "usage_rate": "Циклів на тиждень: близько {per_week} (на місяць: {per_month})",
+    "usage_rate_one": "Циклів на тиждень: близько {per_week} (на місяць: {per_month})",
+    "usage_rate_few": "Циклів на тиждень: близько {per_week} (на місяць: {per_month})",
+    "usage_rate_many": "Циклів на тиждень: близько {per_week} (на місяць: {per_month})",
+    "usage_rate_other": "Циклів на тиждень: близько {per_week} (на місяць: {per_month})",
     "usage_gap": ", зазвичай раз на {days} днів",
     "usage_gap_one": ", зазвичай раз на {days} день",
     "usage_gap_few": ", зазвичай раз на {days} дні",
@@ -1852,6 +1863,9 @@
     "cycle_labelled": "Цикл позначено",
     "cycle_paused": "Цикл призупинено",
     "cycle_resumed": "Цикл відновлено",
+    "marked_unloaded": "Позначено як вивантажене",
+    "unload_nothing_waiting": "Нема чого вивантажувати",
+    "mark_unloaded_failed": "Не вдалося позначити як вивантажене: {error}",
     "cycle_trimmed": "Цикл обрізано",
     "cycles_merged": "Цикли об'єднано",
     "envelope_rebuilt": "Конверт відновлено",

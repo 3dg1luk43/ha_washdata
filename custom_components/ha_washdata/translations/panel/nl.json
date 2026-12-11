@@ -6,6 +6,8 @@
     "last_cycle_plain": "Laatste cyclus",
     "cycles_total": "Cycli: {count}",
     "per_week": "Ongeveer {per_week} cycli per week",
+    "per_week_one": "Ongeveer {per_week} cyclus per week",
+    "per_week_other": "Ongeveer {per_week} cycli per week",
     "ended": "Beëindigd {when}",
     "min": "min",
     "entity_not_found": "Entiteit niet gevonden",
@@ -40,7 +42,8 @@
       "record_stop": "Opname stoppen",
       "program": "Programma",
       "open_panel": "WashData openen",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "unload": "Markeren als uitgeladen"
     },
     "editor": {
       "show_power": "Huidig vermogen tonen",
@@ -301,6 +304,8 @@
     "review_next": "Volgende cyclus",
     "apply_fix": "Correctie toepassen",
     "cancel_cycle": "Annuleren",
+    "mark_unloaded": "Markeren als uitgeladen",
+    "mark_unloaded_tip": "U hebt de lading eruit gehaald: stop de uitlaadherinnering en wis de bijbehorende melding",
     "cancel_cycle_tip": "U hebt het programma voortijdig gestopt: beëindig de cyclus zonder eindmelding en zonder dat WashData ervan leert",
     "keep_cycle": "Cyclus laten doorlopen"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Nog niet genoeg geschiedenis om te tonen hoe vaak het apparaat draait.",
     "usage_rate": "Ongeveer {per_week} cycli per week ({per_month} per maand)",
+    "usage_rate_one": "Ongeveer {per_week} cyclus per week ({per_month} per maand)",
+    "usage_rate_other": "Ongeveer {per_week} cycli per week ({per_month} per maand)",
     "usage_gap": ", meestal om de {days} dagen",
     "usage_gap_one": ", meestal om de {days} dag",
     "usage_gap_other": ", meestal om de {days} dagen",
@@ -1905,6 +1912,9 @@
     "cycle_labelled": "Cyclus gelabeld",
     "cycle_paused": "Cyclus onderbroken",
     "cycle_resumed": "Cyclus hervat",
+    "marked_unloaded": "Gemarkeerd als uitgeladen",
+    "unload_nothing_waiting": "Er hoeft niets uitgeladen te worden",
+    "mark_unloaded_failed": "Markeren als uitgeladen mislukt: {error}",
     "cycle_trimmed": "Cyclus bijgesneden",
     "cycles_merged": "Cycli samengevoegd",
     "envelope_rebuilt": "Envelop opnieuw opgebouwd",

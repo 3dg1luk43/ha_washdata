@@ -228,6 +228,8 @@
     "review_next": "Ciclul următor",
     "apply_fix": "Aplicați corecția",
     "cancel_cycle": "Anulare",
+    "mark_unloaded": "Marcați ca descărcat",
+    "mark_unloaded_tip": "Ați scos încărcătura: opriți mementoul de descărcare și ștergeți notificarea acestuia",
     "cancel_cycle_tip": "Ați oprit programul mai devreme: încheiați ciclul fără notificare de finalizare și fără ca WashData să învețe din el",
     "keep_cycle": "Continuați ciclul"
   },
@@ -793,6 +795,9 @@
   "msg": {
     "usage_too_short": "Nu există încă suficient istoric pentru a arăta cât de des funcționează.",
     "usage_rate": "Aproximativ {per_week} cicluri pe săptămână ({per_month} pe lună)",
+    "usage_rate_one": "Aproximativ {per_week} ciclu pe săptămână ({per_month} pe lună)",
+    "usage_rate_few": "Aproximativ {per_week} cicluri pe săptămână ({per_month} pe lună)",
+    "usage_rate_other": "Aproximativ {per_week} de cicluri pe săptămână ({per_month} pe lună)",
     "usage_gap": ", de obicei o dată la {days} de zile",
     "usage_gap_one": ", de obicei o dată la {days} zi",
     "usage_gap_few": ", de obicei o dată la {days} zile",
@@ -1748,6 +1753,9 @@
     "cycle_labelled": "Ciclu etichetat",
     "cycle_paused": "Ciclu în pauză",
     "cycle_resumed": "Ciclu reluat",
+    "marked_unloaded": "Marcat ca descărcat",
+    "unload_nothing_waiting": "Nu există nimic de descărcat",
+    "mark_unloaded_failed": "Nu s-a putut marca ca descărcat: {error}",
     "cycle_trimmed": "Ciclu tăiat",
     "cycles_merged": "Cicluri îmbinate",
     "envelope_rebuilt": "Plic reconstruit",
@@ -2184,6 +2192,9 @@
     "last_cycle_plain": "Ultimul ciclu",
     "cycles_total": "Cicluri: {count}",
     "per_week": "Aproximativ {per_week} cicluri pe săptămână",
+    "per_week_one": "Aproximativ {per_week} ciclu pe săptămână",
+    "per_week_few": "Aproximativ {per_week} cicluri pe săptămână",
+    "per_week_other": "Aproximativ {per_week} de cicluri pe săptămână",
     "ended": "Finalizat {when}",
     "min": "min",
     "entity_not_found": "Entitate negăsită",
@@ -2218,7 +2229,8 @@
       "record_stop": "Opriți înregistrarea",
       "program": "Program",
       "open_panel": "Deschide WashData",
-      "cancel": "Anulare"
+      "cancel": "Anulare",
+      "unload": "Marcați ca descărcat"
     },
     "editor": {
       "show_power": "Afișează puterea actuală",

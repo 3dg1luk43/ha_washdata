@@ -4072,8 +4072,8 @@ class HaWashdataPanel extends HTMLElement {
     } else if (!u.count) {
       text = this._t('msg.usage_none', {}, 'No cycles in this period.');
     } else {
-      text = this._t('msg.usage_rate', { per_week: num(u.per_week), per_month: num(u.per_month) },
-        `About ${num(u.per_week)} cycles a week (${num(u.per_month)} a month)`);
+      text = this._t('msg.usage_rate', { per_week: num(u.per_week), per_month: num(u.per_month), count: shown(u.per_week) },
+        `About ${num(u.per_week)} ${shown(u.per_week) === 1 ? 'cycle' : 'cycles'} a week (${num(u.per_month)} a month)`);
       if (u.median_gap_days != null) {
         // The gap is a median, so "typically", not "on average".
         text += this._t('msg.usage_gap', { count: shown(u.median_gap_days), days: num(u.median_gap_days) },
@@ -5265,6 +5265,15 @@ class HaWashdataPanel extends HTMLElement {
     this._render();
   }
 
+  // A user edit of a setting: dirty, and counted per key, so an Apply in flight
+  // can tell an edit made while it ran from one it sent (PR #558 review).
+  _markOptEdited(key) {
+    if (!key) return;
+    this._dirtyOptKeys.add(key);
+    this._optEditRev = this._optEditRev || {};
+    this._optEditRev[key] = (this._optEditRev[key] || 0) + 1;
+  }
+
   // Snapshot the cycle-detail Review form into the modal state so any re-render
   // (e.g. toggling a comparison overlay, which triggers an async envelope fetch)
   // keeps unsaved profile/quality/golden/tags/notes. Mirrors the reads in the
@@ -5908,18 +5917,23 @@ class HaWashdataPanel extends HTMLElement {
 
     const cycleCtrlHtml = (() => {
       if (!this._canEdit()) return '';
-      const cycleActive = _ACTIVE_STATES.includes(state);
+      // A run that ended and waits for its final label shows as ending; Finish and
+      // Cancel act on nothing there (PR #558 review).
+      const cycleActive = _ACTIVE_STATES.includes(state) && !dev.end_label_pending;
       const showPause = cycleActive && !isUserPaused;
       const showResume = isUserPaused;
       const showStop = cycleActive || isUserPaused;
       // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
       const showCancel = showStop && state !== 'anti_wrinkle';
-      if (!showPause && !showResume && !showStop) return '';
+      // The finished load waits to be taken out (item 752).
+      const showUnload = !!dev.unload_pending;
+      if (!showPause && !showResume && !showStop && !showUnload) return '';
       return `<div class="wd-cycle-ctrl" style="margin-top:0">
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
         ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
         ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
+        ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
       </div>`;
     })();
 
@@ -13294,7 +13308,7 @@ class HaWashdataPanel extends HTMLElement {
     // _snapshotFormToPending keep them across a section switch.
     const stageAppliance = (key, value) => {
       this._pendingSettings[key] = value;
-      this._dirtyOptKeys.add(key);
+      this._markOptEdited(key);
     };
     const brandInput = sr.getElementById('wd-store-brand');
     if (brandInput) brandInput.addEventListener('change', () => {
@@ -14115,11 +14129,9 @@ class HaWashdataPanel extends HTMLElement {
     const markDirty = (e) => {
       const el = e.target && e.target.closest ? e.target.closest('[data-opt]') : null;
       if (el && el.dataset.opt) {
-        this._dirtyOptKeys.add(el.dataset.opt);
         // Counted per key: Apply keeps an edit typed while it ran even when the
         // value ends where it started (0.5 -> 0.6 -> 0.5, PR #558 review).
-        this._optEditRev = this._optEditRev || {};
-        this._optEditRev[el.dataset.opt] = (this._optEditRev[el.dataset.opt] || 0) + 1;
+        this._markOptEdited(el.dataset.opt);
         // The user's edit is newer than a cascade fix of the same key: Save merges
         // the cascade last and would submit the older value (PR #558 review).
         if (this._cascadePending) delete this._cascadePending[el.dataset.opt];
@@ -14139,7 +14151,7 @@ class HaWashdataPanel extends HTMLElement {
       if (!txt || !sw) return;
       if (t === sw) {
         txt.value = String(sw.value).toUpperCase();
-        this._dirtyOptKeys.add(txt.dataset.opt);
+        this._markOptEdited(txt.dataset.opt);
       } else if (t === txt && _COLOR_HEX_RE.test(txt.value.trim())) {
         sw.value = txt.value.trim().toLowerCase();
       }
@@ -14162,7 +14174,7 @@ class HaWashdataPanel extends HTMLElement {
         // clear not having worked.
         const sw = btn.parentElement.querySelector('.wd-color-sw');
         if (sw) sw.value = _colorSwatchDefault(txt.placeholder);
-        this._dirtyOptKeys.add(txt.dataset.opt);
+        this._markOptEdited(txt.dataset.opt);
         this._liveValidateSettings(sr);
       });
       // Conflict fix-button delegation: apply the fix then cascade any downstream conflicts.
@@ -14173,7 +14185,7 @@ class HaWashdataPanel extends HTMLElement {
         const inp = settingsForm.querySelector(`[data-opt="${key}"]`);
         // Setting .value fires no event, so mark it dirty explicitly - the user
         // clicking "Use X" is an edit and must survive the next re-render.
-        if (inp && !isNaN(val)) { inp.value = val; this._dirtyOptKeys.add(key); this._cascadeConflictFix(sr, settingsForm, key); }
+        if (inp && !isNaN(val)) { inp.value = val; this._markOptEdited(key); this._cascadeConflictFix(sr, settingsForm, key); }
       });
       // Run initial validation in case the current saved opts already conflict.
       this._liveValidateSettings(sr);
@@ -14286,7 +14298,7 @@ class HaWashdataPanel extends HTMLElement {
       // baseline) — the render overlays pending over opts, and _saveSettings picks
       // it up, so Revert can still restore the untouched saved values.
       this._pendingSettings[k] = isNaN(numV) ? v : numV;
-      this._dirtyOptKeys.add(k);   // #406: staging a suggestion is a user edit
+      this._markOptEdited(k);   // #406: staging a suggestion is a user edit
       if (this._cascadePending) delete this._cascadePending[k];
       this._stagedSuggestions = true;
       // Live-only: drop the accepted suggestion so the category dot and the
@@ -15175,6 +15187,15 @@ class HaWashdataPanel extends HTMLElement {
         })
         .catch(e => this._showToast(this._tText('toast.pause_failed', {error: e.message || e}, 'Pause failed: ' + (e.message || e)), 'error'));
 
+    } else if (a === 'mark-unloaded') {
+      this._ws({ type: `${_DOMAIN}/mark_unloaded`, entry_id: eid })
+        .then(r => {
+          if (r && r.ok === false) { this._showToast(this._t('toast.unload_nothing_waiting', {}, 'Nothing is waiting to be unloaded')); return this._fetchAll(); }
+          this._showToast(this._t('toast.marked_unloaded', {}, 'Marked as unloaded'));
+          return this._fetchAll();
+        })
+        .catch(e => this._showToast(this._tText('toast.mark_unloaded_failed', {error: e.message || e}, 'Mark unloaded failed: ' + (e.message || e)), 'error'));
+
     } else if (a === 'resume-cycle') {
       this._ws({ type: `${_DOMAIN}/resume_cycle`, entry_id: eid })
         .then(r => {
@@ -15275,8 +15296,10 @@ class HaWashdataPanel extends HTMLElement {
           for (const k of (res && res.applied) || []) {
             const pending = this._pendingSettings || {};
             const editedSince = ((this._optEditRev || {})[k] || 0) !== (sentRev[k] || 0);
-            if (k in pending && (editedSince || !(k in sentPending)
-                || JSON.stringify(pending[k]) !== JSON.stringify(sentPending[k]))) continue;
+            // Only an edit made while Apply ran is newer than the applied value: a
+            // key first staged after the response from a stale form is not.
+            if (k in pending && (editedSince || ((k in sentPending)
+                && JSON.stringify(pending[k]) !== JSON.stringify(sentPending[k])))) continue;
             delete this._pendingSettings[k];
             this._dirtyOptKeys.delete(k);
           }
@@ -15337,7 +15360,8 @@ class HaWashdataPanel extends HTMLElement {
         okLabel: a === 'sug-apply-fix' ? this._t('btn.apply_fix', {}, 'Apply fix') : this._t('btn.apply_all', {}, 'Apply all'),
         onOk: () => this._applyAllSuggestions(eid, keys, values),
       };
-      this._render();
+      // The preview repaints the form: keep an edit only it holds (PR #558 review).
+      this._renderPreservingFormEdits();
 
     } else if (a === 'sug-show-all') {
       this._settingsSugOnly = false; this._render();
@@ -17136,7 +17160,7 @@ class HaWashdataPanel extends HTMLElement {
         const inp = form.querySelector(`[data-opt="${key}"]`);
         if (inp) {
           inp.value = fixErr.fixVal;
-          this._dirtyOptKeys.add(key);  // programmatic write: no event to mark it
+          this._markOptEdited(key);  // programmatic write: no event to mark it
         } else {
           // Off-screen: mutate this._opts so validation fallback sees the new value.
           // But snapshot the untouched last-saved baseline FIRST (once), so Revert

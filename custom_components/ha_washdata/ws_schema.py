@@ -124,6 +124,8 @@ class DeviceInfo(TypedDict):
     feedback_count: int
     recording: bool
     is_user_paused: bool
+    # A finished load waits to be taken out (item 752): Mark Unloaded applies.
+    unload_pending: bool
     manual_program: bool
     armed_program: str | None
     options: dict[str, Any]
@@ -1014,6 +1016,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "resume_cycle": OkResponse,
     "terminate_cycle": OkResponse,
     "cancel_cycle": OkResponse,
+    "mark_unloaded": OkResponse,
     "get_playground_settings": GetPlaygroundSettingsResponse,
     "save_playground_preset": PlaygroundPresetsResponse,
     "delete_playground_preset": PlaygroundPresetsResponse,
@@ -1303,6 +1306,7 @@ WS_COMMANDS: dict[str, dict] = {
     "resume_cycle": {"params": [_entry()]},
     "terminate_cycle": {"params": [_entry()]},
     "cancel_cycle": {"params": [_entry()]},
+    "mark_unloaded": {"params": [_entry()]},
     "get_playground_settings": {"params": [
         _entry(),
         _p("include_suggestions", "bool", False),

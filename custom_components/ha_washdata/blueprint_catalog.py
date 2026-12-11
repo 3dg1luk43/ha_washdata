@@ -328,11 +328,14 @@ def _same(have: Any, want: Any) -> bool:
     if type(have) is not type(want):
         return False
     if isinstance(have, dict):
-        # The keys with their types too: ``{True: ...}`` finds ``{1: ...}``.
-        return (
-            len(have) == len(want)
-            and all(k in want and _same(k, next(w for w in want if w == k)) for k in have)
-            and all(_same(have[k], want[k]) for k in have)
+        # The keys with their types too: ``{True: ...}`` finds ``{1: ...}``. Each
+        # key is looked up once, not scanned for (PR #558 review): a dict holds one
+        # of ``True`` / ``1``, so the stored key is the one to compare.
+        if len(have) != len(want):
+            return False
+        index = {w: w for w in want}
+        return all(k in index and _same(k, index[k]) for k in have) and all(
+            _same(have[k], want[k]) for k in have
         )
     if isinstance(have, (list, tuple)):
         return len(have) == len(want) and all(map(_same, have, want))

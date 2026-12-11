@@ -6,6 +6,7 @@
         "last_cycle_plain": "마지막 주기",
         "cycles_total": "주기 수: {count}",
         "per_week": "주기 주당 약 {per_week}회",
+        "per_week_other": "주기 주당 약 {per_week}회",
         "ended": "{when} 종료",
         "min": "분",
         "entity_not_found": "엔티티를 찾을 수 없음",
@@ -40,7 +41,8 @@
             "record_stop": "기록 중지",
             "program": "프로그램",
             "open_panel": "WashData 열기",
-            "cancel": "취소"
+            "cancel": "취소",
+            "unload": "꺼냄으로 표시"
         },
         "editor": {
             "show_power": "현재 전력 표시",
@@ -297,6 +299,8 @@
         "review_next": "다음 사이클",
         "apply_fix": "수정 적용",
         "cancel_cycle": "취소",
+        "mark_unloaded": "꺼냄으로 표시",
+        "mark_unloaded_tip": "내용물을 꺼낸 경우: 꺼내기 알림을 중지하고 표시된 알림을 지웁니다",
         "cancel_cycle_tip": "프로그램을 일찍 멈춘 경우: 완료 알림 없이, 학습에 사용하지 않고 사이클을 종료합니다",
         "keep_cycle": "사이클 계속"
     },
@@ -860,6 +864,7 @@
     "msg": {
         "usage_too_short": "사용 빈도를 표시할 만큼 기록이 아직 충분하지 않습니다.",
         "usage_rate": "사이클 주당 약 {per_week}회 (월 {per_month}회)",
+        "usage_rate_other": "사이클 주당 약 {per_week}회 (월 {per_month}회)",
         "usage_gap": ", 보통 {days}일마다",
         "usage_gap_other": ", 보통 {days}일마다",
         "usage_none": "이 기간에는 사이클이 없습니다.",
@@ -1814,6 +1819,9 @@
         "cycle_labelled": "라벨이 붙은 사이클",
         "cycle_paused": "주기가 일시중지됨",
         "cycle_resumed": "사이클 재개",
+        "marked_unloaded": "꺼냄으로 표시했습니다",
+        "unload_nothing_waiting": "꺼내기를 기다리는 내용물이 없습니다",
+        "mark_unloaded_failed": "꺼냄 표시 실패: {error}",
         "cycle_trimmed": "사이클을 잘랐습니다",
         "cycles_merged": "사이클이 병합되었습니다.",
         "envelope_rebuilt": "봉투 재구축",

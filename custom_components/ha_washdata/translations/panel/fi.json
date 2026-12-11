@@ -6,6 +6,8 @@
     "last_cycle_plain": "Viimeisin jakso",
     "cycles_total": "Jaksoja: {count}",
     "per_week": "Noin {per_week} jaksoa viikossa",
+    "per_week_one": "Noin {per_week} jakso viikossa",
+    "per_week_other": "Noin {per_week} jaksoa viikossa",
     "ended": "Päättyi {when}",
     "min": "min",
     "entity_not_found": "Entiteettiä ei löytynyt",
@@ -40,7 +42,8 @@
       "record_stop": "Lopeta tallennus",
       "program": "Ohjelma",
       "open_panel": "Avaa WashData",
-      "cancel": "Peruuta"
+      "cancel": "Peruuta",
+      "unload": "Merkitse puretuksi"
     },
     "editor": {
       "show_power": "Näytä nykyinen teho",
@@ -301,6 +304,8 @@
     "review_next": "Seuraava sykli",
     "apply_fix": "Käytä korjausta",
     "cancel_cycle": "Peruuta",
+    "mark_unloaded": "Merkitse puretuksi",
+    "mark_unloaded_tip": "Otit kuorman pois: lopeta purkamismuistutus ja poista sen ilmoitus",
     "cancel_cycle_tip": "Pysäytit ohjelman ennen aikojaan: päätä sykli ilman valmistumisilmoitusta ja oppimatta siitä",
     "keep_cycle": "Anna syklin jatkua"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Historiaa ei ole vielä tarpeeksi käyttötiheyden näyttämiseen.",
     "usage_rate": "Noin {per_week} sykliä viikossa ({per_month} kuukaudessa)",
+    "usage_rate_one": "Noin {per_week} sykli viikossa ({per_month} kuukaudessa)",
+    "usage_rate_other": "Noin {per_week} sykliä viikossa ({per_month} kuukaudessa)",
     "usage_gap": ", yleensä {days} päivän välein",
     "usage_gap_one": ", yleensä {days} päivän välein",
     "usage_gap_other": ", yleensä {days} päivän välein",
@@ -1906,6 +1913,9 @@
     "cycle_labelled": "Sykli merkitty",
     "cycle_paused": "Jakso keskeytetty",
     "cycle_resumed": "Kierto jatkui",
+    "marked_unloaded": "Merkitty puretuksi",
+    "unload_nothing_waiting": "Mikään ei odota purkamista",
+    "mark_unloaded_failed": "Puretuksi merkitseminen epäonnistui: {error}",
     "cycle_trimmed": "Sykli leikattu",
     "cycles_merged": "Syklit yhdistettiin",
     "envelope_rebuilt": "Kirjekuori uusittu",

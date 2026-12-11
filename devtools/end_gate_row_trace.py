@@ -86,10 +86,17 @@ def main(argv: list[str]) -> int:
     devices, _clones = eg._corpus_module().load_corpus(corpus)  # noqa: SLF001
     paths = [corpus / d.path for d in devices]
     path = next(
-        p for p in paths
-        if export_sub in str(p) or export_sub in eg._export_key(p)  # noqa: SLF001
+        (p for p in paths
+         if export_sub in str(p) or export_sub in eg._export_key(p)),  # noqa: SLF001
+        None,
     )
+    if path is None:
+        print(f"no export matches {export_sub!r}", file=sys.stderr)
+        return 2
     found = eg._export_doc(path, True, None)  # noqa: SLF001
+    if found is None:
+        print(f"{path.name}: not replayed (no device type, or too few cycles)", file=sys.stderr)
+        return 2
     _doc, device_type, cycles = found
     wanted = cid.split(",")
     cis = [i for i, c in enumerate(cycles) if any(str(c.get("id")).startswith(w) for w in wanted)]

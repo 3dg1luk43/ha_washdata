@@ -6,6 +6,10 @@
     "last_cycle_plain": "Posledný cyklus",
     "cycles_total": "Cykly: {count}",
     "per_week": "Cyklov týždenne: približne {per_week}",
+    "per_week_one": "Cyklov týždenne: približne {per_week}",
+    "per_week_few": "Cyklov týždenne: približne {per_week}",
+    "per_week_many": "Cyklov týždenne: približne {per_week}",
+    "per_week_other": "Cyklov týždenne: približne {per_week}",
     "ended": "Dokončené {when}",
     "min": "min",
     "entity_not_found": "Entita sa nenašla",
@@ -40,7 +44,8 @@
       "record_stop": "Zastaviť záznam",
       "program": "Program",
       "open_panel": "Otvoriť WashData",
-      "cancel": "Zrušiť"
+      "cancel": "Zrušiť",
+      "unload": "Označiť ako vyložené"
     },
     "editor": {
       "show_power": "Zobraziť aktuálny výkon",
@@ -309,6 +314,8 @@
     "review_next": "Ďalší cyklus",
     "apply_fix": "Použiť opravu",
     "cancel_cycle": "Zrušiť",
+    "mark_unloaded": "Označiť ako vyložené",
+    "mark_unloaded_tip": "Náplň ste vybrali: zastaviť pripomienku vyloženia a odstrániť jej oznámenie",
     "cancel_cycle_tip": "Program ste zastavili predčasne: ukončiť cyklus bez oznámenia o dokončení a bez učenia sa z neho",
     "keep_cycle": "Ponechať cyklus"
   },
@@ -887,6 +894,10 @@
   "msg": {
     "usage_too_short": "Zatiaľ nie je dosť histórie na zobrazenie, ako často spotrebič beží.",
     "usage_rate": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_one": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_few": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_many": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_other": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
     "usage_gap": ", obvykle raz za {days} dní",
     "usage_gap_one": ", obvykle raz za {days} deň",
     "usage_gap_few": ", obvykle raz za {days} dni",
@@ -1924,6 +1935,9 @@
     "cycle_labelled": "Cyklus označený",
     "cycle_paused": "Cyklus pozastavený",
     "cycle_resumed": "Cyklus obnovený",
+    "marked_unloaded": "Označené ako vyložené",
+    "unload_nothing_waiting": "Nič nečaká na vyloženie",
+    "mark_unloaded_failed": "Nepodarilo sa označiť ako vyložené: {error}",
     "cycle_trimmed": "Cyklus orezaný",
     "cycles_merged": "Cykly zlúčené",
     "envelope_rebuilt": "Obálka prebudovaná",

@@ -228,6 +228,8 @@
     "review_next": "Próximo ciclo",
     "apply_fix": "Aplicar correção",
     "cancel_cycle": "Cancelar",
+    "mark_unloaded": "Marcar como descarregado",
+    "mark_unloaded_tip": "Você retirou a carga: parar o lembrete de descarga e limpar a notificação dele",
     "cancel_cycle_tip": "Você parou o programa antes do fim: encerrar o ciclo sem notificação de fim e sem aprender com ele",
     "keep_cycle": "Continuar ciclo"
   },
@@ -793,6 +795,8 @@
   "msg": {
     "usage_too_short": "Ainda não há histórico suficiente para mostrar com que frequência é usado.",
     "usage_rate": "Cerca de {per_week} ciclos por semana ({per_month} por mês)",
+    "usage_rate_one": "Cerca de {per_week} ciclo por semana ({per_month} por mês)",
+    "usage_rate_other": "Cerca de {per_week} ciclos por semana ({per_month} por mês)",
     "usage_gap": ", normalmente a cada {days} dias",
     "usage_gap_one": ", normalmente a cada {days} dia",
     "usage_gap_many": ", normalmente a cada {days} dias",
@@ -1748,6 +1752,9 @@
     "cycle_labelled": "Ciclo rotulado",
     "cycle_paused": "Ciclo pausado",
     "cycle_resumed": "Ciclo retomado",
+    "marked_unloaded": "Marcado como descarregado",
+    "unload_nothing_waiting": "Não há nada esperando para ser descarregado",
+    "mark_unloaded_failed": "Falha ao marcar como descarregado: {error}",
     "cycle_trimmed": "Ciclo recortado",
     "cycles_merged": "Ciclos mesclados",
     "envelope_rebuilt": "Envelope reconstruído",
@@ -2184,6 +2191,8 @@
     "last_cycle_plain": "Último ciclo",
     "cycles_total": "Ciclos: {count}",
     "per_week": "Cerca de {per_week} ciclos por semana",
+    "per_week_one": "Cerca de {per_week} ciclo por semana",
+    "per_week_other": "Cerca de {per_week} ciclos por semana",
     "ended": "Concluído {when}",
     "min": "min",
     "entity_not_found": "Entidade não encontrada",
@@ -2218,7 +2227,8 @@
       "record_stop": "Parar gravação",
       "program": "Programa",
       "open_panel": "Abrir WashData",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "unload": "Marcar como descarregado"
     },
     "editor": {
       "show_power": "Mostrar potência atual",

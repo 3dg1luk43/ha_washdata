@@ -143,7 +143,10 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
             and config.get("entity_id") in ids
         ):
             return True
-        if (config.get("action") or config.get("service")) == "button.press":
+        act = config.get("action") or config.get("service") or config.get("service_template")
+        # A templated action naming the button is counted, as a templated target
+        # is (PR #558 review): never rendered here, so a real press is not missed.
+        if act == "button.press" or (isinstance(act, str) and ("{{" in act or "{%" in act)):
             target = config.get("target") if isinstance(config.get("target"), dict) else {}
             data = config.get("data") if isinstance(config.get("data"), dict) else {}
             # The legacy ``data_template`` key HA still accepts (PR #558 review).

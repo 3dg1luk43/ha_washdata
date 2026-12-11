@@ -578,12 +578,17 @@ def _fold_unload_reminder_payload(
     export holds the delay and no flag); only "on" is written, since the
     exporter's own route is not in the export. Without a delay it says nothing.
     """
-    if CONF_NOTIFY_UNLOAD_ENABLED in payload:
-        return
     try:
-        zero = int(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1)) <= 0
+        # Whole minutes, as the manager reads it: 0.5 is 0 there.
+        zero = int(float(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1))) <= 0
     except (TypeError, ValueError, OverflowError):
         zero = False
+    if CONF_NOTIFY_UNLOAD_ENABLED in payload:
+        # Beside the switch a delay under a minute is still the manager's "off":
+        # the default applies, as a Settings save drops it (PR #558 review).
+        if zero:
+            payload[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] = None
+        return
     delay_on = predates and not zero and CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload
     if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero and not delay_on:
         return

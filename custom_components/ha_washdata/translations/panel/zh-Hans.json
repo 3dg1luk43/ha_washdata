@@ -6,6 +6,7 @@
         "last_cycle_plain": "上次周期",
         "cycles_total": "周期数：{count}",
         "per_week": "每周约 {per_week} 个周期",
+        "per_week_other": "每周约 {per_week} 个周期",
         "ended": "{when} 结束",
         "min": "分钟",
         "entity_not_found": "未找到实体",
@@ -40,7 +41,8 @@
             "record_stop": "停止录制",
             "program": "程序",
             "open_panel": "打开 WashData",
-            "cancel": "中止"
+            "cancel": "中止",
+            "unload": "标记为已卸载"
         },
         "editor": {
             "show_power": "显示当前功率",
@@ -297,6 +299,8 @@
         "review_next": "下一个周期",
         "apply_fix": "应用修复",
         "cancel_cycle": "中止",
+        "mark_unloaded": "标记为已卸载",
+        "mark_unloaded_tip": "您已取出物品：停止卸载提醒并清除其通知",
         "cancel_cycle_tip": "您提前停止了程序：结束周期，不发送完成通知，也不从中学习",
         "keep_cycle": "保持运行"
     },
@@ -860,6 +864,7 @@
     "msg": {
         "usage_too_short": "历史记录尚不足以显示其使用频率。",
         "usage_rate": "每周约 {per_week} 个周期（每月 {per_month} 个）",
+        "usage_rate_other": "每周约 {per_week} 个周期（每月 {per_month} 个）",
         "usage_gap": "，通常每 {days} 天一次",
         "usage_gap_other": "，通常每 {days} 天一次",
         "usage_none": "此期间没有周期。",
@@ -1814,6 +1819,9 @@
         "cycle_labelled": "周期已标记",
         "cycle_paused": "周期已暂停",
         "cycle_resumed": "周期已恢复",
+        "marked_unloaded": "已标记为已卸载",
+        "unload_nothing_waiting": "没有等待卸载的物品",
+        "mark_unloaded_failed": "标记为已卸载失败：{error}",
         "cycle_trimmed": "周期已裁剪",
         "cycles_merged": "周期已合并",
         "envelope_rebuilt": "包络已重建",

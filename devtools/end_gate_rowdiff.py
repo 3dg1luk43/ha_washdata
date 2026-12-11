@@ -51,7 +51,7 @@ EG = _harness()
 
 VERDICTS = (
     "new early", "new cut", "early fixed", "cut fixed", "both early, moved",
-    "sooner", "later", "reason changed", "pieces changed",
+    "sooner", "later", "reason changed", "gate changed", "pieces changed",
 )
 
 
@@ -93,7 +93,16 @@ def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
         "termination_reason", "finish_reasons", "finishes_s", "detected",
     )
     # _reasons names the first finish's closer, which no stored field compares.
-    return any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)
+    return (
+        any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)
+        or _gate_changed(b, a)
+    )
+
+
+def _gate_changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
+    """The recorded end gate, when both rows have one (an older row has none): two
+    gates can share a termination reason (PR #558 review)."""
+    return "end_gate" in b and "end_gate" in a and b["end_gate"] != a["end_gate"]
 
 
 def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
@@ -119,6 +128,8 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
         return "sooner" if fa is not None else "later"
     if _reasons(b) != _reasons(a):
         return "reason changed"
+    if _gate_changed(b, a):
+        return "gate changed"
     return "pieces changed"
 
 
@@ -155,10 +166,10 @@ def compare(
     """``ablations``: {name: rows of the after code with one item reverted}. A changed
     row is attributed to the item whose ablation alone gives the before outcome back."""
     abl_by = {
-        name: {(r["export"], r["id"]): r for r in rows} for name, rows in (ablations or {}).items()
+        name: EG._rows_by_key(rows)[0] for name, rows in (ablations or {}).items()  # noqa: SLF001
     }
-    b_by = {(r["export"], r["id"]): r for r in before}
-    a_by = {(r["export"], r["id"]): r for r in after}
+    b_by, b_amb = EG._rows_by_key(before)  # noqa: SLF001
+    a_by, a_amb = EG._rows_by_key(after)  # noqa: SLF001
     common = sorted(set(b_by) & set(a_by))
     bp = [b_by[k] for k in common]
     ap = [a_by[k] for k in common]
@@ -200,6 +211,8 @@ def compare(
     return {
         "paired": len(common),
         "unpaired": [len(before) - len(common), len(after) - len(common)],
+        # Keys two rows share (a missing or repeated id): left unpaired, not guessed.
+        "ambiguous": len(b_amb | a_amb),
         "table": table,
         "changed": changed,
         "verdicts": dict(Counter(c["verdict"] for c in changed)),
@@ -207,7 +220,8 @@ def compare(
 
 
 def print_md(out: dict[str, Any]) -> None:
-    print(f"paired rows {out['paired']} (unpaired before/after {out['unpaired']})\n")
+    amb = f", {out['ambiguous']} ambiguous keys not paired" if out.get("ambiguous") else ""
+    print(f"paired rows {out['paired']} (unpaired before/after {out['unpaired']}{amb})\n")
     print("| scope | n | prog med lag | mean | p90 | early >1 / >5 | cuts | first-finish reasons |")
     print("|---|---|---|---|---|---|---|---|")
     for scope, ba in out["table"].items():
@@ -221,7 +235,7 @@ def print_md(out: dict[str, Any]) -> None:
                 f"{s['prog_early_1min_n']} / {s['prog_early_5min_n']} | {s['prog_split_n']} | "
                 f"{_reason_cell(s['first_reasons'])} |"
             )
-    if any("standby" in ba["after"] for ba in out["table"].values()):
+    if any("standby" in ba["before"] or "standby" in ba["after"] for ba in out["table"].values()):
         print("\n| scope | n | <=5m | <=10m | <=15m | <=30m | <=60m | door | med | early | split | sb fired |")
         print("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for scope, ba in out["table"].items():

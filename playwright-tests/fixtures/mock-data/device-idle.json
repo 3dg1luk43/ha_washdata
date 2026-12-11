@@ -18,6 +18,7 @@
       "feedback_count": 0,
       "recording": false,
       "is_user_paused": false,
+      "unload_pending": false,
       "manual_program": false,
       "armed_program": null,
       "envelope_position": null,

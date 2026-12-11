@@ -6,6 +6,8 @@
     "last_cycle_plain": "Síðasta lota",
     "cycles_total": "Lotur: {count}",
     "per_week": "Um {per_week} lotur á viku",
+    "per_week_one": "Um {per_week} lotu á viku",
+    "per_week_other": "Um {per_week} lotur á viku",
     "ended": "Lauk {when}",
     "min": "mín.",
     "entity_not_found": "Eining fannst ekki",
@@ -40,7 +42,8 @@
       "record_stop": "Stöðva upptöku",
       "program": "Prógramm",
       "open_panel": "Opna WashData",
-      "cancel": "Hætta við"
+      "cancel": "Hætta við",
+      "unload": "Merkja sem losað"
     },
     "editor": {
       "show_power": "Sýna núverandi afl",
@@ -301,6 +304,8 @@
     "review_next": "Næsta lota",
     "apply_fix": "Notaðu leiðréttingu",
     "cancel_cycle": "Hætta við",
+    "mark_unloaded": "Merkja sem losað",
+    "mark_unloaded_tip": "Þú tókst þvottinn út: stöðvaðu losunaráminninguna og hreinsaðu tilkynningu hennar",
     "cancel_cycle_tip": "Þú stöðvaðir kerfið of snemma: endaðu lotuna án lokatilkynningar og án þess að WashData læri af henni",
     "keep_cycle": "Láta lotuna halda áfram"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Ekki næg saga enn til að sýna hversu oft tækið er í gangi.",
     "usage_rate": "Um {per_week} lotur á viku ({per_month} á mánuði)",
+    "usage_rate_one": "Um {per_week} lotu á viku ({per_month} á mánuði)",
+    "usage_rate_other": "Um {per_week} lotur á viku ({per_month} á mánuði)",
     "usage_gap": ", yfirleitt á {days} daga fresti",
     "usage_gap_one": ", yfirleitt á {days} dags fresti",
     "usage_gap_other": ", yfirleitt á {days} daga fresti",
@@ -1905,6 +1912,9 @@
     "cycle_labelled": "Lota merkt",
     "cycle_paused": "Hlé gert á lotunni",
     "cycle_resumed": "Lota hafin aftur",
+    "marked_unloaded": "Merkt sem losað",
+    "unload_nothing_waiting": "Ekkert bíður þess að vera losað",
+    "mark_unloaded_failed": "Ekki tókst að merkja sem losað: {error}",
     "cycle_trimmed": "Lota klippt til",
     "cycles_merged": "Lotur sameinaðar",
     "envelope_rebuilt": "Umslag endurbyggt",

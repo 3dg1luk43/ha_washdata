@@ -6,6 +6,8 @@
         "last_cycle_plain": "Son döngü",
         "cycles_total": "Döngü: {count}",
         "per_week": "Haftada yaklaşık {per_week} döngü",
+        "per_week_one": "Haftada yaklaşık {per_week} döngü",
+        "per_week_other": "Haftada yaklaşık {per_week} döngü",
         "ended": "{when} bitti",
         "min": "dk",
         "entity_not_found": "Varlık bulunamadı",
@@ -40,7 +42,8 @@
             "record_stop": "Kaydı durdur",
             "program": "Program",
             "open_panel": "WashData'yı aç",
-            "cancel": "İptal et"
+            "cancel": "İptal et",
+            "unload": "Boşaltıldı olarak işaretle"
         },
         "editor": {
             "show_power": "Anlık gücü göster",
@@ -301,6 +304,8 @@
         "review_next": "Sonraki döngü",
         "apply_fix": "Düzeltmeyi uygula",
         "cancel_cycle": "İptal et",
+        "mark_unloaded": "Boşaltıldı olarak işaretle",
+        "mark_unloaded_tip": "Yükü çıkardınız: boşaltma hatırlatıcısını durdurun ve bildirimini temizleyin",
         "cancel_cycle_tip": "Programı erken durdurdunuz: döngüyü bitiş bildirimi göndermeden ve ondan öğrenmeden sonlandırın",
         "keep_cycle": "Döngü devam etsin"
     },
@@ -869,6 +874,8 @@
     "msg": {
         "usage_too_short": "Ne sıklıkla çalıştığını göstermek için henüz yeterli geçmiş yok.",
         "usage_rate": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
+        "usage_rate_one": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
+        "usage_rate_other": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
         "usage_gap": ", genellikle {days} günde bir",
         "usage_gap_one": ", genellikle {days} günde bir",
         "usage_gap_other": ", genellikle {days} günde bir",
@@ -1834,6 +1841,9 @@
         "cycle_labelled": "Döngü etiketlendi",
         "cycle_paused": "Döngü duraklatıldı",
         "cycle_resumed": "Döngü devam ettirildi",
+        "marked_unloaded": "Boşaltıldı olarak işaretlendi",
+        "unload_nothing_waiting": "Boşaltılmayı bekleyen bir şey yok",
+        "mark_unloaded_failed": "Boşaltıldı olarak işaretleme başarısız: {error}",
         "cycle_trimmed": "Döngü kırpıldı",
         "cycles_merged": "Döngüler birleştirildi",
         "envelope_rebuilt": "Zarf yeniden oluşturuldu",

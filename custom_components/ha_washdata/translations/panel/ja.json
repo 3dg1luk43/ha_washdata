@@ -6,6 +6,7 @@
         "last_cycle_plain": "前回のサイクル",
         "cycles_total": "サイクル数: {count}",
         "per_week": "週に約 {per_week} サイクル",
+        "per_week_other": "週に約 {per_week} サイクル",
         "ended": "{when}に終了",
         "min": "分",
         "entity_not_found": "エンティティが見つかりません",
@@ -40,7 +41,8 @@
             "record_stop": "記録を停止",
             "program": "プログラム",
             "open_panel": "WashData を開く",
-            "cancel": "中止"
+            "cancel": "中止",
+            "unload": "取り出し済みとしてマーク"
         },
         "editor": {
             "show_power": "現在の電力を表示",
@@ -297,6 +299,8 @@
         "review_next": "次のサイクル",
         "apply_fix": "修正を適用",
         "cancel_cycle": "中止",
+        "mark_unloaded": "取り出し済みとしてマーク",
+        "mark_unloaded_tip": "中身を取り出した場合: 取り出しリマインダーを停止し、その通知を消去します",
         "cancel_cycle_tip": "プログラムを途中で止めた場合: 完了通知を送らず、学習にも使わずにサイクルを終了します",
         "keep_cycle": "サイクルを続ける"
     },
@@ -860,6 +864,7 @@
     "msg": {
         "usage_too_short": "使用頻度を表示するのに十分な履歴がまだありません。",
         "usage_rate": "週に約 {per_week} サイクル（月に {per_month} サイクル）",
+        "usage_rate_other": "週に約 {per_week} サイクル（月に {per_month} サイクル）",
         "usage_gap": "、通常は {days} 日ごと",
         "usage_gap_other": "、通常は {days} 日ごと",
         "usage_none": "この期間のサイクルはありません。",
@@ -1814,6 +1819,9 @@
         "cycle_labelled": "サイクルラベル付き",
         "cycle_paused": "サイクルが一時停止されました",
         "cycle_resumed": "サイクルが再開されました",
+        "marked_unloaded": "取り出し済みとしてマークしました",
+        "unload_nothing_waiting": "取り出しを待っているものはありません",
+        "mark_unloaded_failed": "取り出し済みのマークに失敗しました: {error}",
         "cycle_trimmed": "サイクルをトリミングしました",
         "cycles_merged": "統合されたサイクル",
         "envelope_rebuilt": "再構築されたエンベロープ",

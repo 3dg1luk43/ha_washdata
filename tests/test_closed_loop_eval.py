@@ -343,3 +343,56 @@ def test_a_failed_live_replay_is_not_a_cycle_with_no_commit(monkeypatch) -> None
     ]
     assert cl.tally(rows)["live_error"] == 1
     assert "live replay errors 1" in cl.fmt_tally(cl.tally(rows))
+
+
+async def test_a_failed_live_replay_stops_the_arm(monkeypatch) -> None:
+    """PR #558 review round 17: the failed row still ran the shipped learning step
+    on the non-live fallback, so every later row rested on a step no live run took.
+    The arm stops at the failure, marked; compare refuses to pair a short arm."""
+    import types  # pylint: disable=import-outside-toplevel
+    from unittest.mock import AsyncMock  # pylint: disable=import-outside-toplevel
+
+    st = types.SimpleNamespace(
+        async_rebuild_envelope=AsyncMock(),
+        async_match_profile=AsyncMock(return_value=cl._no_match()),  # noqa: SLF001
+        get_profiles=lambda: {},
+    )
+    mgr = types.SimpleNamespace(_learning_confidence=0.5, device_type="washing_machine")
+    monkeypatch.setattr(cl.E, "base_data", lambda _dev: {"profiles": {}})
+    monkeypatch.setattr(cl.E, "fresh_store", lambda *_a: (st, mgr))
+    monkeypatch.setattr(cl.E, "query_points", lambda _c: [(float(i), 100.0) for i in range(40)])
+    monkeypatch.setattr(cl.E, "cycle_duration", lambda *_a: 39.0)
+    monkeypatch.setattr(cl, "_learning_pass", lambda _m: object())
+    monkeypatch.setattr(cl, "_live_end", lambda *_a: None)
+    steps: list[int] = []
+
+    async def _step(*_a, **_k):
+        steps.append(1)
+        return "A", False, False
+
+    monkeypatch.setattr(cl, "_shipped_step", _step)
+    arm = sorted(cl.ANSWER_SHARE)[0]
+    seq = [{"profile_name": "A"}, {"profile_name": "A"}]
+    _t, rows = await cl.run_arm(types.SimpleNamespace(path="x"), arm, seq, [], {}, live_commit=True)
+    assert steps == []
+    assert len(rows) == 1 and rows[0]["live_error"] is True
+
+
+def test_a_replay_that_kept_no_end_shows_no_live_programme(monkeypatch) -> None:
+    """PR #558 review round 17: with no kept end, the outcome still named the last
+    match, which then read as the programme live showed at this cycle's end."""
+    import types  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import playground  # noqa: PLC0415
+
+    mgr = types.SimpleNamespace(
+        config_entry=types.SimpleNamespace(data={}, options={}),
+        detector=types.SimpleNamespace(config=None),
+    )
+    out = {"outcome": {"detected": False, "matched_profile": "A", "expected_s": 5000.0}}
+    monkeypatch.setattr(playground, "simulate_cycle_detail", lambda *_a, **_k: out)
+    assert cl._live_end(None, mgr, {}) == (None, None)  # noqa: SLF001
+    out["outcome"] = {"detected": True, "matched_profile": "A", "expected_s": 5000.0}
+    assert cl._live_end(None, mgr, {}) == ("A", 5000.0)  # noqa: SLF001
+    out["outcome"] = {"detected": True, "matched_profile": None}
+    assert cl._live_end(None, mgr, {}) == (None, None)  # noqa: SLF001

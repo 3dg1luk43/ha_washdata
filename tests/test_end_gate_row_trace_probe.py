@@ -50,3 +50,27 @@ def test_the_probe_reads_only_the_window(monkeypatch) -> None:
     pw = np.asarray([p for _t, p in readings])
     want = spin_rhythm.tw_median(off, pw, 0.0, span)
     assert rt._FIRES[-1]["window_median_w"] == round(float(want), 1)  # noqa: SLF001
+
+
+def _stub_harness(devices: list, doc: object) -> object:
+    return types.SimpleNamespace(
+        REPO=Path("/nonexistent"),
+        _setup_replay=lambda *_a: None,
+        _parse_cadence=lambda v: v,
+        _corpus_module=lambda: types.SimpleNamespace(load_corpus=lambda _p: (devices, ())),
+        _export_key=lambda p: str(p),
+        _export_doc=lambda *_a: doc,
+    )
+
+
+def test_an_export_that_cannot_be_selected_is_reported(monkeypatch, capsys) -> None:
+    """PR #558 review round 17: a mistyped export raised StopIteration, an export
+    too small to replay a TypeError; both say why and exit 2."""
+    monkeypatch.setattr(rt, "_install_fire_probe", lambda: None)
+    monkeypatch.setattr(rt, "_harness", lambda: _stub_harness([], None))
+    assert rt.main(["nope", "abc"]) == 2
+    assert "no export matches" in capsys.readouterr().err
+    dev = types.SimpleNamespace(path="small/export.json")
+    monkeypatch.setattr(rt, "_harness", lambda: _stub_harness([dev], None))
+    assert rt.main(["small", "abc"]) == 2
+    assert "not replayed" in capsys.readouterr().err

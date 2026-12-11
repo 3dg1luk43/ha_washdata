@@ -6,6 +6,8 @@
     "last_cycle_plain": "Senaste cykel",
     "cycles_total": "Cykler: {count}",
     "per_week": "Cirka {per_week} cykler i veckan",
+    "per_week_one": "Cirka {per_week} cykel i veckan",
+    "per_week_other": "Cirka {per_week} cykler i veckan",
     "ended": "Avslutad {when}",
     "min": "min",
     "entity_not_found": "Entitet hittades inte",
@@ -40,7 +42,8 @@
       "record_stop": "Stoppa inspelning",
       "program": "Program",
       "open_panel": "Öppna WashData",
-      "cancel": "Avbryt"
+      "cancel": "Avbryt",
+      "unload": "Markera som lossad"
     },
     "editor": {
       "show_power": "Visa aktuell effekt",
@@ -301,6 +304,8 @@
     "review_next": "Nästa cykel",
     "apply_fix": "Tillämpa korrigering",
     "cancel_cycle": "Avbryt",
+    "mark_unloaded": "Markera som lossad",
+    "mark_unloaded_tip": "Du har tagit ut tvätten: stoppa lossningspåminnelsen och rensa dess avisering",
     "cancel_cycle_tip": "Du stoppade programmet i förtid: avsluta cykeln utan slutavisering och utan att WashData lär sig av den",
     "keep_cycle": "Låt cykeln fortsätta"
   },
@@ -869,6 +874,8 @@
   "msg": {
     "usage_too_short": "Inte tillräckligt med historik än för att visa hur ofta apparaten körs.",
     "usage_rate": "Cirka {per_week} cykler i veckan ({per_month} i månaden)",
+    "usage_rate_one": "Cirka {per_week} cykel i veckan ({per_month} i månaden)",
+    "usage_rate_other": "Cirka {per_week} cykler i veckan ({per_month} i månaden)",
     "usage_gap": ", vanligtvis med {days} dagars mellanrum",
     "usage_gap_one": ", vanligtvis med {days} dags mellanrum",
     "usage_gap_other": ", vanligtvis med {days} dagars mellanrum",
@@ -1905,6 +1912,9 @@
     "cycle_labelled": "Cykel märkt",
     "cycle_paused": "Cykel pausad",
     "cycle_resumed": "Cykel återupptagen",
+    "marked_unloaded": "Markerad som lossad",
+    "unload_nothing_waiting": "Inget väntar på att lossas",
+    "mark_unloaded_failed": "Kunde inte markera som lossad: {error}",
     "cycle_trimmed": "Cykel beskuren",
     "cycles_merged": "Cykler sammanslagna",
     "envelope_rebuilt": "Kuvert ombyggt",

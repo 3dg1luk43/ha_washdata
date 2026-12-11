@@ -621,7 +621,8 @@ def test_relabel_keeps_a_dishwasher_hand_end_whole() -> None:
     drying allowance (``_keep_tail_cap``), as the live Finish does, so the
     relabel does not cut it at the last activity."""
     quiet = _hand_end(10, "q")
-    out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "quiet", device_type="dishwasher")
+    # "all": the quiet arm leaves a dishwasher's hand end alone (round 17).
+    out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "all", device_type="dishwasher")
     assert n == 1
     (q,) = out
     assert q["termination_reason"] == "user_finish" and q["end_gate"] == "user_finish"
@@ -706,7 +707,7 @@ def test_relabel_keeps_a_dishwasher_s_synthetic_tail_end() -> None:
          "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:15:00+00:00",
          "duration": 900.0, "power_data": [[0.0, 400.0], [600.0, 400.0], [660.0, 0.5], [900.0, 0.5]],
          SYNTHETIC_OFFSETS_KEY: [900.0], "energy_wh": 999.0}
-    out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "quiet", device_type="dishwasher")
+    out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "all", device_type="dishwasher")
     assert n == 1
     (d,) = out
     assert d["duration"] == 900.0 and d["power_data"][-1] == [900.0, 0.5]
@@ -780,3 +781,13 @@ def test_a_promoted_replay_is_stored_as_finished() -> None:
     assert out[0]["status"] == "completed"
     assert out[0]["status_promoted"] == "cycle_end"
     assert m["interrupted"] == 0
+
+
+def test_the_quiet_arm_leaves_a_dishwasher_hand_end_alone() -> None:
+    """PR #558 review round 17: a dishwasher's Finish is trusted only with a
+    terminal pump-out or a matched trusted length, and a stored cycle holds
+    neither; the quiet arm relabelled it anyway. It is left as it was ("all"
+    stays the upper bound)."""
+    quiet = _hand_end(10, "q")
+    out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "quiet", device_type="dishwasher")
+    assert n == 0 and out[0] is quiet

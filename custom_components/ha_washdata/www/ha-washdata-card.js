@@ -47,6 +47,7 @@ const BUTTON_TKEYS = {
   resume: "resume_cycle",
   terminate: "force_end_cycle",
   cancel: "cancel_cycle",
+  unload: "mark_unloaded",
   record_start: "record_start",
   record_stop: "record_stop",
 };
@@ -55,11 +56,12 @@ const BUTTON_ICONS = {
   resume: "mdi:play",
   terminate: "mdi:flag-checkered",
   cancel: "mdi:cancel",
+  unload: "mdi:basket-check-outline",
   record_start: "mdi:record-circle-outline",
   record_stop: "mdi:stop-circle-outline",
   open_panel: "mdi:open-in-new",
 };
-const BUTTON_ORDER = ["pause", "resume", "terminate", "cancel", "record_start", "record_stop", "program", "open_panel"];
+const BUTTON_ORDER = ["pause", "resume", "terminate", "cancel", "unload", "record_start", "record_stop", "program", "open_panel"];
 
 const ACTIVE_STATES = ["running", "paused", "user_paused", "ending", "starting", "anti_wrinkle"];
 // States where button.py's PauseCycleButton is available, so the card must not
@@ -294,7 +296,17 @@ class WashDataCard extends HTMLElement {
 
   _t(key, vars, fallback) {
     const lang = this._lang();
-    let s = (lang && this._tLookup(key, lang)) || this._tLookup(key, "en") || fallback || key;
+    // Plurals as the panel picks them: a numeric `count` (else `n`) selects
+    // key_<category>, then key_other, then the plain key (PR #558 review).
+    const c = vars && (typeof vars.count === "number" ? vars.count : vars.n);
+    const plural = (l) => {
+      if (typeof c !== "number" || !isFinite(c)) return null;
+      let cat = "other";
+      try { cat = new Intl.PluralRules(l).select(c); } catch (_e) { /* unknown locale */ }
+      return this._tLookup(key + "_" + cat, l) || (cat !== "other" ? this._tLookup(key + "_other", l) : null);
+    };
+    let s = (lang && (plural(lang) || this._tLookup(key, lang)))
+      || plural("en") || this._tLookup(key, "en") || fallback || key;
     if (vars) {
       for (const [k, v] of Object.entries(vars)) {
         s = s.replace(new RegExp("\\{" + k + "\\}", "g"), () => String(v));
@@ -817,6 +829,7 @@ class WashDataCard extends HTMLElement {
       resume: "Resume",
       terminate: "Finish",
       cancel: "Cancel",
+      unload: "Mark unloaded",
       record_start: "Start recording",
       record_stop: "Stop recording",
       open_panel: "Open WashData",
@@ -931,9 +944,15 @@ class WashDataCard extends HTMLElement {
     if (sig === this._maintSig) return;
     this._maintSig = sig;
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const active = this.shadowRoot.activeElement;
+    const focusTask = active && active.dataset ? active.dataset.task : null;
     if (!tasks.length) {
       // "Due" with nothing due: no section at all. "All": say why there is nothing.
-      if (flags.maintenance === "due") { el.hidden = true; el.innerHTML = ""; return; }
+      if (flags.maintenance === "due") {
+        el.hidden = true; el.innerHTML = "";
+        if (focusTask) this._maintFocusFallback(el);
+        return;
+      }
       el.hidden = false;
       if (!st) {
         el.innerHTML = '<div class="mempty">' + esc(this._t("card.maintenance.not_found", null, "No maintenance reminders found for this appliance.")) + "</div>";
@@ -942,11 +961,10 @@ class WashDataCard extends HTMLElement {
         el.innerHTML = '<div class="mempty">' + esc(this._t("card.maintenance.no_reminders", null, "No reminders set.")) +
           (admin ? ' <button class="mlink" data-open-panel>' + esc(this._t("card.maintenance.setup", null, "Set them up in WashData")) + "</button>" : "") + "</div>";
       }
+      if (focusTask) this._maintFocusFallback(el);
       return;
     }
     el.hidden = false;
-    const active = this.shadowRoot.activeElement;
-    const focusTask = active && active.dataset ? active.dataset.task : null;
     el.innerHTML = tasks.map((t) => {
       const due = t.due === undefined ? true : !!t.due;
       const armed = this._maintArmed === t.id;
@@ -968,7 +986,18 @@ class WashDataCard extends HTMLElement {
     if (focusTask) {
       const again = Array.from(el.querySelectorAll("button[data-task]")).find((b) => b.dataset.task === focusTask);
       if (again) again.focus();
+      else this._maintFocusFallback(el);
     }
+  }
+
+  // The focused task left the list (marked done, so no longer due): focus goes to
+  // the next task, else the card's title, rather than to the page (PR #558 review).
+  _maintFocusFallback(el) {
+    const next = el && !el.hidden ? el.querySelector("button[data-task]") : null;
+    const target = next || this.shadowRoot.getElementById("title");
+    if (!target) return;
+    if (!next) target.setAttribute("tabindex", "-1");
+    target.focus();
   }
 
   _onMarkDone(taskId) {
@@ -1193,7 +1222,9 @@ class WashDataCard extends HTMLElement {
         const pw = cy.attributes && cy.attributes.cycles_per_week_90d;
         if (pw !== null && pw !== undefined && isFinite(Number(pw)) && Number(pw) > 0) {
           const n = this._fmtNumber(Number(pw), 1);
-          out.push(this._t("card.per_week", { per_week: n }, "About " + n + " cycles a week"));
+          // The plural form follows the number shown (one decimal).
+          const count = Math.round(Number(pw) * 10) / 10;
+          out.push(this._t("card.per_week", { per_week: n, count }, "About " + n + " cycles a week"));
         }
       }
     }
@@ -1215,9 +1246,16 @@ class WashDataCard extends HTMLElement {
   // countdown runs from the resume when that is later than its last change.
   _finishTime(tr, stateObj) {
     if (!tr) return null;
-    if (stateObj && String(stateObj.state).toLowerCase() === "user_paused") return null;
     // A shown stall leaves the time out, so the countdown stands still (PR #558).
-    if (stateObj && stateObj.attributes && stateObj.attributes.cycle_anomaly === "stalled") return null;
+    const still = stateObj && (String(stateObj.state).toLowerCase() === "user_paused"
+      || (stateObj.attributes && stateObj.attributes.cycle_anomaly === "stalled"));
+    if (still) { this._wasStill = true; return null; }
+    if (this._wasStill && stateObj) {
+      // The first render after a stand-still is its end, whatever state it resumed
+      // to: a pause taken in ending resumes to ending (PR #558 review).
+      this._wasStill = false;
+      this._resumeAt = Date.parse(stateObj.last_updated || stateObj.last_changed || "");
+    }
     const v = parseFloat(tr.state);
     if (!isFinite(v) || v < 0 || !/^\s*[\d.]+\s*$/.test(String(tr.state))) return null;
     const unit = (tr.attributes && tr.attributes.unit_of_measurement) || "min";
@@ -1227,7 +1265,9 @@ class WashDataCard extends HTMLElement {
     // Only a return to running ends a stand-still (a pause or a stall); any other
     // state change moved "Done at" later (PR #558 review).
     const running = stateObj && String(stateObj.state).toLowerCase() === "running";
-    const resumed = running ? Date.parse(stateObj.last_changed || "") : NaN;
+    const ran = running ? Date.parse(stateObj.last_changed || "") : NaN;
+    const resumed = Math.max(isFinite(ran) ? ran : -Infinity,
+      isFinite(this._resumeAt) ? this._resumeAt : -Infinity);
     const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();
     const t = from + (unit === "min" ? v + 0.5 : v) * per;
@@ -1272,6 +1312,11 @@ class WashDataCard extends HTMLElement {
     }
   }
 
+  _entityAvailable(entityId) {
+    const st = entityId && this._hass && this._hass.states[entityId];
+    return !!st && st.state !== "unavailable";
+  }
+
   _updateButtons(vm) {
     const acts = this.shadowRoot.getElementById("acts");
     if (!acts) return;
@@ -1282,6 +1327,8 @@ class WashDataCard extends HTMLElement {
       terminate: vm.isActive,
       // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
       cancel: vm.isActive && sk !== "anti_wrinkle",
+      // Available only while a finished load waits to be taken out (item 752).
+      unload: this._entityAvailable(vm.buttons.unload),
       record_start: !vm.isActive,
       record_stop: true,
       open_panel: true,

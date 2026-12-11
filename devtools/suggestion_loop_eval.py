@@ -1118,7 +1118,9 @@ def relabel_hand_ends(
     with it. ``quiet``: only a cycle quiet below ``stop_w`` for at least the Off
     Delay before the press (the trace's own quiet tail, or the stored end past the
     last activity for a trace the tail cap shortened); ``all``: every one, the
-    upper bound. A dishwasher's trace is kept whole: its hand end already kept
+    upper bound. ``quiet`` leaves a dishwasher's cycle as it was: the live Finish
+    also needs a terminal pump-out or a trusted program length there, which a
+    stored cycle does not hold (PR #558 review), so its quiet arm is the lower bound. A dishwasher's trace is kept whole: its hand end already kept
     the measured drying allowance (``_keep_tail_cap``), as the live Finish does.
     With the detector's minima its status follows the live Finish (PR #558 review):
     completed, interrupted under the Interrupted or Completion Minimum unless its
@@ -1133,6 +1135,9 @@ def relabel_hand_ends(
     n = 0
     for c in cycles:
         if not isinstance(c, dict) or c.get("termination_reason") != TerminationReason.USER:
+            out.append(c)
+            continue
+        if mode == "quiet" and device_type == DEVICE_TYPE_DISHWASHER:
             out.append(c)
             continue
         pts = _real_readings(c)

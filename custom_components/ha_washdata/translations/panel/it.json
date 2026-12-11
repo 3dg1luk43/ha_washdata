@@ -228,6 +228,8 @@
     "review_next": "Ciclo successivo",
     "apply_fix": "Applica correzione",
     "cancel_cycle": "Annulla",
+    "mark_unloaded": "Segna come scaricato",
+    "mark_unloaded_tip": "Hai tolto il carico: interrompi il promemoria di scarico e cancella la sua notifica",
     "cancel_cycle_tip": "Hai fermato il programma in anticipo: chiudi il ciclo senza notifica di fine e senza usarlo per l'apprendimento",
     "keep_cycle": "Continua ciclo"
   },
@@ -793,6 +795,8 @@
   "msg": {
     "usage_too_short": "Storico ancora insufficiente per mostrare quanto spesso viene usato.",
     "usage_rate": "Circa {per_week} cicli a settimana ({per_month} al mese)",
+    "usage_rate_one": "Circa {per_week} ciclo a settimana ({per_month} al mese)",
+    "usage_rate_other": "Circa {per_week} cicli a settimana ({per_month} al mese)",
     "usage_gap": ", di solito ogni {days} giorni",
     "usage_gap_one": ", di solito ogni {days} giorno",
     "usage_gap_many": ", di solito ogni {days} giorni",
@@ -1767,6 +1771,9 @@
     "cycle_labelled": "Ciclo etichettato",
     "cycle_paused": "Ciclo in pausa",
     "cycle_resumed": "Ciclo ripreso",
+    "marked_unloaded": "Segnato come scaricato",
+    "unload_nothing_waiting": "Non c'è nulla da scaricare",
+    "mark_unloaded_failed": "Impossibile segnare come scaricato: {error}",
     "cycle_trimmed": "Ciclo ritagliato",
     "cycles_merged": "Cicli uniti",
     "envelope_rebuilt": "Busta ricostruita",
@@ -2184,6 +2191,8 @@
     "last_cycle_plain": "Ultimo ciclo",
     "cycles_total": "Cicli: {count}",
     "per_week": "Circa {per_week} cicli a settimana",
+    "per_week_one": "Circa {per_week} ciclo a settimana",
+    "per_week_other": "Circa {per_week} cicli a settimana",
     "ended": "Terminato {when}",
     "min": "min",
     "entity_not_found": "Entità non trovata",
@@ -2218,7 +2227,8 @@
       "record_stop": "Interrompi registrazione",
       "program": "Programma",
       "open_panel": "Apri WashData",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "unload": "Segna come scaricato"
     },
     "editor": {
       "show_power": "Mostra potenza attuale",

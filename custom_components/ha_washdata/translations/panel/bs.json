@@ -6,6 +6,9 @@
         "last_cycle_plain": "Zadnji ciklus",
         "cycles_total": "Ciklusi: {count}",
         "per_week": "Oko {per_week} ciklusa sedmično",
+        "per_week_one": "Oko {per_week} ciklusa sedmično",
+        "per_week_few": "Oko {per_week} ciklusa sedmično",
+        "per_week_other": "Oko {per_week} ciklusa sedmično",
         "ended": "Završeno {when}",
         "min": "min",
         "entity_not_found": "Entitet nije pronađen",
@@ -40,7 +43,8 @@
             "record_stop": "Zaustavi snimanje",
             "program": "Program",
             "open_panel": "Otvori WashData",
-            "cancel": "Otkaži"
+            "cancel": "Otkaži",
+            "unload": "Označi kao istovareno"
         },
         "editor": {
             "show_power": "Prikaži trenutnu snagu",
@@ -305,6 +309,8 @@
         "review_next": "Sljedeći ciklus",
         "apply_fix": "Primijeni ispravku",
         "cancel_cycle": "Otkaži",
+        "mark_unloaded": "Označi kao istovareno",
+        "mark_unloaded_tip": "Izvadili ste sadržaj: zaustavi podsjetnik za istovar i ukloni njegovo obavještenje",
         "cancel_cycle_tip": "Zaustavili ste program prije vremena: završi ciklus bez obavještenja o završetku i bez učenja iz njega",
         "keep_cycle": "Zadrži ciklus"
     },
@@ -878,6 +884,9 @@
     "msg": {
         "usage_too_short": "Još nema dovoljno historije za prikaz koliko često uređaj radi.",
         "usage_rate": "Oko {per_week} ciklusa sedmično ({per_month} mjesečno)",
+        "usage_rate_one": "Oko {per_week} ciklusa sedmično ({per_month} mjesečno)",
+        "usage_rate_few": "Oko {per_week} ciklusa sedmično ({per_month} mjesečno)",
+        "usage_rate_other": "Oko {per_week} ciklusa sedmično ({per_month} mjesečno)",
         "usage_gap": ", obično svakih {days} dana",
         "usage_gap_one": ", obično svaki {days} dan",
         "usage_gap_few": ", obično svaka {days} dana",
@@ -1905,6 +1914,9 @@
         "cycle_labelled": "Ciklus označen",
         "cycle_paused": "Ciklus je pauziran",
         "cycle_resumed": "Ciklus je nastavljen",
+        "marked_unloaded": "Označeno kao istovareno",
+        "unload_nothing_waiting": "Ništa ne čeka na istovar",
+        "mark_unloaded_failed": "Označavanje kao istovareno nije uspjelo: {error}",
         "cycle_trimmed": "Ciklus je skraćen",
         "cycles_merged": "Ciklusi su spojeni",
         "envelope_rebuilt": "Koverta rekonstruisana",

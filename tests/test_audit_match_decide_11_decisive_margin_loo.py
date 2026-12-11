@@ -156,3 +156,15 @@ def test_a_switch_is_timed_on_the_envelope_length_it_adopts() -> None:
     fold = _Fold()
     assert dme._profile_expected(fold, "Eco") == 4200.0  # noqa: SLF001
     assert dme._profile_expected(fold, "Gone") is None  # noqa: SLF001
+
+
+def test_an_aborted_replay_is_left_out_of_the_switching_rows(tmp_path: Path, monkeypatch) -> None:
+    """PR #558 review round 17: a replay that stopped on an error part way gave a
+    row scored on its partial trajectory."""
+    path = tmp_path / "export.json"
+    _export(path)
+    pg = dme._eg().playground  # noqa: SLF001
+    ev = {"type": "match_changed", "t": 10.0, "detail": "A"}
+    monkeypatch.setattr(pg, "simulate_cycle_detail",
+                        lambda *_a, **_k: {"outcome": {"aborted": True}, "events": [ev]})
+    assert dme._switching_rows((str(path), False, False)) == []  # noqa: SLF001

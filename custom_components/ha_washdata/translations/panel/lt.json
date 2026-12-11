@@ -6,6 +6,10 @@
     "last_cycle_plain": "Paskutinis ciklas",
     "cycles_total": "Ciklų: {count}",
     "per_week": "Ciklų per savaitę: apie {per_week}",
+    "per_week_one": "Ciklų per savaitę: apie {per_week}",
+    "per_week_few": "Ciklų per savaitę: apie {per_week}",
+    "per_week_many": "Ciklų per savaitę: apie {per_week}",
+    "per_week_other": "Ciklų per savaitę: apie {per_week}",
     "ended": "Baigėsi {when}",
     "min": "min",
     "entity_not_found": "Objektas nerastas",
@@ -40,7 +44,8 @@
       "record_stop": "Sustabdyti įrašymą",
       "program": "Programa",
       "open_panel": "Atidaryti WashData",
-      "cancel": "Atšaukti"
+      "cancel": "Atšaukti",
+      "unload": "Pažymėti kaip iškrautą"
     },
     "editor": {
       "show_power": "Rodyti dabartinę galią",
@@ -309,6 +314,8 @@
     "review_next": "Kitas ciklas",
     "apply_fix": "Taikyti pataisymą",
     "cancel_cycle": "Atšaukti",
+    "mark_unloaded": "Pažymėti kaip iškrautą",
+    "mark_unloaded_tip": "Išėmėte turinį: sustabdyti iškrovimo priminimą ir išvalyti jo pranešimą",
     "cancel_cycle_tip": "Sustabdėte programą anksčiau laiko: užbaigti ciklą be pabaigos pranešimo ir iš jo nesimokyti",
     "keep_cycle": "Palikti ciklą veikti"
   },
@@ -887,6 +894,10 @@
   "msg": {
     "usage_too_short": "Dar per mažai istorijos, kad būtų galima parodyti, kaip dažnai prietaisas veikia.",
     "usage_rate": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_one": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_few": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_many": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_other": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
     "usage_gap": ", paprastai kas {days} dienų",
     "usage_gap_one": ", paprastai kas {days} dieną",
     "usage_gap_few": ", paprastai kas {days} dienas",
@@ -1853,6 +1864,9 @@
     "cycle_labelled": "Ciklas pažymėtas",
     "cycle_paused": "Ciklas pristabdytas",
     "cycle_resumed": "Ciklas atnaujintas",
+    "marked_unloaded": "Pažymėta kaip iškrauta",
+    "unload_nothing_waiting": "Niekas nelaukia iškrovimo",
+    "mark_unloaded_failed": "Nepavyko patvirtinti iškrovimo: {error}",
     "cycle_trimmed": "Apkarpytas ciklas",
     "cycles_merged": "Ciklai sujungti",
     "envelope_rebuilt": "Vokas perstatytas",

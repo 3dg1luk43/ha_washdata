@@ -8095,10 +8095,14 @@ class CycleDetector:
         return None
 
     @staticmethod
-    def _restored_stamped_value(raw: Any) -> tuple[datetime | None, float]:
-        """A snapshot's ``[iso time, non-negative number]`` pair (``quiet_pulse_run``,
+    def _restored_stamped_value(
+        raw: Any, *, signed: bool = False
+    ) -> tuple[datetime | None, float]:
+        """A snapshot's ``[iso time, number]`` pair (``quiet_pulse_run``,
         ``last_real_reading``); an older or malformed one is ``(None, 0.0)``, so it
-        never costs the cycle the rest of the snapshot (PR #558 review)."""
+        never costs the cycle the rest of the snapshot (PR #558 review). Negative
+        only when ``signed``: a reading in watts can be (a plug at -0.2 W), a
+        pulse length cannot."""
         if not isinstance(raw, (list, tuple)) or len(raw) < 2:
             return (None, 0.0)
         try:
@@ -8106,7 +8110,7 @@ class CycleDetector:
             secs = float(raw[1]) if at else 0.0
         except (TypeError, ValueError, OverflowError):
             return (None, 0.0)
-        if at is None or not math.isfinite(secs) or secs < 0:
+        if at is None or not math.isfinite(secs) or (secs < 0 and not signed):
             return (None, 0.0)
         return (dt_util.as_utc(at), secs)
 
@@ -8126,7 +8130,9 @@ class CycleDetector:
         self, snapshot: dict[str, Any], readings: list[tuple[datetime, float]]
     ) -> list[tuple[datetime, datetime]]:
         """The snapshot's spans plus this restart's: from the save (else the last
-        reading) to now. At most the newest eight."""
+        reading) to now. At most eight: past that the two oldest merge, so the
+        quiet seen between them counts as unseen too. Dropping one would count its
+        downtime as quiet (PR #558 review); merging only makes Finish wait."""
         spans: list[tuple[datetime, datetime]] = []
         raw = snapshot.get("unobserved_spans")
         for pair in raw if isinstance(raw, list) else []:
@@ -8140,7 +8146,10 @@ class CycleDetector:
         back = utc_now()
         if since is not None and since < back:
             spans.append((since, back))
-        return spans[-8:]
+        spans.sort()
+        while len(spans) > 8:
+            spans[0:2] = [(spans[0][0], max(spans[0][1], spans[1][1]))]
+        return spans
 
     def restore_state_snapshot(self, snapshot: dict[str, Any]) -> bool:
         """Restore state from snapshot; False when it could not be restored.
@@ -8354,7 +8363,9 @@ class CycleDetector:
             self._user_pause_since = self._restored_time(snapshot.get("user_pause_since"))
             self._seed_stall_run()
             self._quiet_pulse_run = self._restored_stamped_value(snapshot.get("quiet_pulse_run"))
-            real_at, real_w = self._restored_stamped_value(snapshot.get("last_real_reading"))
+            real_at, real_w = self._restored_stamped_value(
+                snapshot.get("last_real_reading"), signed=True
+            )
             self._real_reading_before_restart = (real_at, real_w) if real_at is not None else None
             self._unobserved_spans = self._restored_unobserved_spans(
                 snapshot, list(self._power_readings)

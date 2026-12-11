@@ -4,7 +4,7 @@
 
 This document is generated from `custom_components/ha_washdata/ws_schema.py`. Every command is prefixed with `ha_washdata/` on the wire. Do not edit by hand - run `python3 devtools/generate_ws_types.py`.
 
-**115 commands.**
+**116 commands.**
 
 | Command | Request params | Response type |
 | --- | --- | --- |
@@ -89,6 +89,7 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `resume_cycle` | entry_id | `OkResponse` |
 | `terminate_cycle` | entry_id | `OkResponse` |
 | `cancel_cycle` | entry_id | `OkResponse` |
+| `mark_unloaded` | entry_id | `OkResponse` |
 | `get_playground_settings` | entry_id, include_suggestions? | `GetPlaygroundSettingsResponse` |
 | `save_playground_preset` | entry_id, name, values | `PlaygroundPresetsResponse` |
 | `delete_playground_preset` | entry_id, name | `PlaygroundPresetsResponse` |
@@ -1470,6 +1471,20 @@ _None._
 | `ok` | yes | bool |
 
 ## `ha_washdata/cancel_cycle`
+
+**Request parameters**
+
+| Param | Required | Type |
+| --- | --- | --- |
+| `entry_id` | yes | str |
+
+**Response** (`OkResponse`)
+
+| Field | Always present | Type |
+| --- | --- | --- |
+| `ok` | yes | bool |
+
+## `ha_washdata/mark_unloaded`
 
 **Request parameters**
 

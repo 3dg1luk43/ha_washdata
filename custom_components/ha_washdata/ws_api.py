@@ -41,6 +41,7 @@ from homeassistant.util import dt as dt_util
 
 from .usage_stats import usage_summary
 from .const import (
+    STATE_ENDING,
     CORRECTION_KEYS,
     EndGate,
     BACKFILL_TAIL_TRACE_KEY,
@@ -1998,6 +1999,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_get_ml_training_status, ws_trigger_ml_training, ws_revert_ml_models,
         # Cycle controls (pause / resume / finish / cancel)
         ws_pause_cycle, ws_resume_cycle, ws_terminate_cycle, ws_cancel_cycle,
+        # The load is out (item 752): the panel's route to the unload confirmation
+        ws_mark_unloaded,
         # Playground settings control panel: live values + named presets
         ws_get_playground_settings, ws_save_playground_preset, ws_delete_playground_preset,
         # Background-task registry (progress / cancel / reconnect-safe results)
@@ -2074,6 +2077,7 @@ def ws_get_devices(
             "feedback_count": 0,
             "recording": False,
             "is_user_paused": False,
+            "unload_pending": False,
             "manual_program": False,
             "armed_program": None,
             # Defaulted here rather than only in the manager branch below: both are
@@ -2111,6 +2115,11 @@ def ws_get_devices(
                     info["detector_state"] = getattr(detector, "exposed_state", detector.state)
                     # Matching it (#452: "Stalled" while a stalled cycle shows paused).
                     info["sub_state"] = getattr(detector, "exposed_sub_state", detector.sub_state)
+                    # Shown as ending while the run that ended waits for its final
+                    # label (item 725): Finish and Cancel act on nothing there.
+                    info["end_label_pending"] = (
+                        info["detector_state"] == STATE_ENDING and detector.state != STATE_ENDING
+                    )
 
                 program: str | None = getattr(manager, "_current_program", None)
                 if program in (None, "off", "unknown", "detecting...", "restored..."):
@@ -2229,6 +2238,9 @@ def ws_get_devices(
                     except Exception:  # pylint: disable=broad-exception-caught
                         pass
                 info["is_user_paused"] = bool(getattr(manager, "is_user_paused", False))
+                # A finished load waits to be taken out (item 752): the panel offers
+                # Mark Unloaded exactly while the button entity is available.
+                info["unload_pending"] = bool(getattr(manager, "is_clean_state", False))
                 recorder = getattr(manager, "recorder", None)
                 if recorder is not None:
                     info["recording"] = bool(getattr(recorder, "is_recording", False))
@@ -7892,6 +7904,25 @@ async def ws_cancel_cycle(
     _send_result(connection, msg["id"], "cancel_cycle", {"ok": bool(ok)})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_washdata/mark_unloaded", vol.Required("entry_id"): str}
+)
+@websocket_api.async_response
+async def ws_mark_unloaded(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Confirm the finished load was taken out (item 752); ok False if none waited."""
+    entry_id: str = msg["entry_id"]
+    manager = _get_manager(hass, entry_id)
+    if manager is None:
+        _err_not_found(connection, msg["id"], entry_id)
+        return
+    ok = manager.mark_unloaded("panel", how="panel")
+    _send_result(connection, msg["id"], "mark_unloaded", {"ok": bool(ok)})
+
+
 # ─── Playground (F3): headless what-if replay + DTW visualizer ──────────────────
 
 
@@ -8462,6 +8493,10 @@ async def _pg_detail_task(
         if not task.cancel_requested:
             await hass.async_add_executor_job(sim.run_tail)
         payload = await hass.async_add_executor_job(sim.finalize)
+        if not task.cancel_requested and (payload.get("outcome") or {}).get("aborted"):
+            # A step raised: what it holds is not the replay (PR #558 review).
+            reg.finish(task, state=task_registry.STATE_ERROR, error="replay_failed")
+            return
         payload["partial"] = task.cancel_requested
         reg.finish(
             task,
