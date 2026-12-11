@@ -372,3 +372,50 @@ def test_a_two_point_trace_is_no_rebuild_evidence() -> None:
          "power_data": [[0.0, 500.0], [60.0, 500.0], [600.0, 0.0]]},
     ]
     assert store.traced_evidence_profiles() == {"Quick"}
+
+
+def test_the_evidence_selector_decodes_one_trace_per_programme(monkeypatch) -> None:
+    """PR #558 review round 21: the selector decoded every trace in the history on
+    the event loop, later traces of a programme that already qualified too."""
+    from unittest.mock import MagicMock
+
+    from custom_components.ha_washdata import profile_store as ps
+
+    store = ps.ProfileStore(MagicMock(), "r21")
+    store._data["profiles"] = {"Eco": {}}  # noqa: SLF001
+    store._data["past_cycles"] = [  # noqa: SLF001
+        {"id": f"c{i}", "profile_name": "Eco", "status": "completed", "duration": 600.0,
+         "power_data": [[0.0, 500.0], [60.0, 500.0], [600.0, 0.0]]}
+        for i in range(5)
+    ]
+    calls: list[str] = []
+    real = ps.decompress_power_data
+
+    def counting(c):
+        calls.append(c["id"])
+        return real(c)
+
+    monkeypatch.setattr(ps, "decompress_power_data", counting)
+    assert store.traced_evidence_profiles() == {"Eco"}
+    assert len(calls) == 1
+
+
+async def test_an_undo_keeps_the_current_people_whatever_the_restore_point_held(
+    hass: Any, setup_washdata_entry: Any
+) -> None:
+    """PR #558 review round 21 (refused): a pre-0.6.3 restore point with
+    ``notify_only_when_home`` off and people set cannot turn the presence check on.
+    The people list is a local binding: Undo takes it from the current, already
+    migrated options, never from the restore point."""
+    from custom_components.ha_washdata import ws_api
+    from custom_components.ha_washdata.const import (
+        CONF_NOTIFY_ONLY_WHEN_HOME,
+        CONF_NOTIFY_PEOPLE,
+    )
+
+    entry = await setup_washdata_entry(options={CONF_NOTIFY_PEOPLE: []})
+    snapshot = {**entry.options, CONF_NOTIFY_ONLY_WHEN_HOME: False,
+                CONF_NOTIFY_PEOPLE: ["person.anna"]}
+    await ws_api._async_restore_entry_options(hass, entry, snapshot, legacy=True)  # noqa: SLF001
+    assert entry.options.get(CONF_NOTIFY_PEOPLE) == []
+    assert CONF_NOTIFY_ONLY_WHEN_HOME not in entry.options

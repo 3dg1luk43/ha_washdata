@@ -93,3 +93,12 @@ async def test_a_refresh_that_withdraws_a_correction_offers_the_off_delay(
     stored = lm.profile_store.get_suggestions() or {}
     assert CONF_STOP_THRESHOLD_W not in stored
     assert (stored.get(CONF_OFF_DELAY) or {}).get("value") == 75
+
+
+def test_an_off_delay_cascade_follows_the_off_delay_rule() -> None:
+    """PR #558 review round 21: a stored Off Delay entry marked cascade (an import,
+    an older store) took the cascade branch first and was listed on a washer and
+    beside a pending correction. No pass cascades Off Delay; the type rule holds."""
+    entry = {"value": 120, "cascade": True}
+    assert is_live_suggestion(CONF_OFF_DELAY, entry, {CONF_OFF_DELAY: entry}, "washing_machine") is False
+    assert is_live_suggestion(CONF_OFF_DELAY, entry, {CONF_OFF_DELAY: entry}, "pump") is True

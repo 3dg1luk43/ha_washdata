@@ -224,3 +224,30 @@ async def test_a_file_over_the_byte_cap_in_two_byte_characters_is_not_parsed(
     file.write_text(saved + pad, encoding="utf-8")
     assert len(saved + pad) <= blueprint_catalog.INSTALLED_MAX_BYTES
     assert (await _item(hass, client))["installed"] == "different"
+
+
+def test_reordered_variables_are_another_version() -> None:
+    """PR #558 review round 21: HA renders a variables action in mapping order, so
+    swapping two variables can change what the second one reads; other mappings
+    stay order-free."""
+    same = blueprint_catalog._same  # noqa: SLF001
+    lib = {"action": [{"variables": {"first": 2, "second": "{{ first | default(1) }}"}}]}
+    swapped = {"action": [{"variables": {"second": "{{ first | default(1) }}", "first": 2}}]}
+    assert not same(swapped, lib)
+    assert same({"a": 1, "b": 2}, {"b": 2, "a": 1})
+
+
+def test_a_self_referencing_template_is_left_unjudged(tmp_path, monkeypatch) -> None:
+    """PR #558 review round 21: a comparison that recursed without end raised out of
+    the item, and the whole list lost its installed states."""
+    target = tmp_path / PATH
+    target.parent.mkdir(parents=True)
+    target.write_text(V1, encoding="utf-8")
+
+    def recurse(*_a):
+        raise RecursionError
+
+    monkeypatch.setattr(blueprint_catalog, "_same", recurse)
+    assert blueprint_catalog.installed_state(
+        str(tmp_path), blueprint_catalog.describe("good", V1, META)
+    ) is None

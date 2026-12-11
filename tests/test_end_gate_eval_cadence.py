@@ -67,3 +67,44 @@ def test_check_refuses_rows_replayed_at_another_cadence(tmp_path) -> None:
     rows.write_text(json.dumps([{"id": "c1", "cadence_s": [30.0, 0.0]}]))
     with pytest.raises(SystemExit):
         end_gate_eval.main(["--check", str(base), "--rows", str(rows)])
+
+
+def test_check_refuses_rows_replayed_on_another_arm(tmp_path) -> None:
+    """PR #558 review round 21: rows a `--no-programs --json` run wrote passed
+    `--check BASE --rows`, which a direct `--check --no-programs` refuses. Every
+    option a check refuses is stamped on the rows it writes, and refused there."""
+    import argparse  # pylint: disable=import-outside-toplevel
+    import json  # pylint: disable=import-outside-toplevel
+
+    import pytest  # pylint: disable=import-outside-toplevel
+
+    ns = argparse.Namespace(new_entry=False, no_programs=True, as_type=None,
+                            export=[], cadence=None)
+    assert end_gate_eval._arm_stamp(ns, {}) == {"no_programs": True}  # noqa: SLF001
+    ns.no_programs = False
+    assert end_gate_eval._arm_stamp(ns, {}) == {}  # noqa: SLF001
+    assert end_gate_eval._arm_stamp(ns, {"off_delay": 60}) == {"set": {"off_delay": 60}}  # noqa: SLF001
+    base = tmp_path / "base.json"
+    base.write_text(json.dumps({"summary": {}, "flags": {}}))
+    rows = tmp_path / "rows.json"
+    rows.write_text(json.dumps([{"id": "c1", "arm": {"no_programs": True}}]))
+    with pytest.raises(SystemExit):
+        end_gate_eval.main(["--check", str(base), "--rows", str(rows)])
+
+
+def test_the_documented_minimum_cadence_parses() -> None:
+    """PR #558 review round 21: 0.3 - 0.2 is 0.0999... in floats, so `0.3:0.2` was
+    refused though its gap is exactly the documented 0.1 s."""
+    import pytest  # pylint: disable=import-outside-toplevel
+
+    assert end_gate_eval._parse_cadence("0.3:0.2") == (0.3, 0.2)  # noqa: SLF001
+    with pytest.raises(ValueError):
+        end_gate_eval._parse_cadence("0.3:0.21")  # noqa: SLF001
+
+
+def test_cadence_reports_keep_distinct_times() -> None:
+    """PR #558 review round 21: a trace starting at 4.45 s polled every 0.1 s gave
+    its first two reports the same rounded time, 4.5 s."""
+    cyc = {"id": "c", "power_data": [[4.45, 100.0], [6.0, 100.0], [9.0, 0.0]]}
+    times = [r[0] for r in end_gate_eval._with_cadence(cyc, 0.1, 0.0, "c")["power_data"]]  # noqa: SLF001
+    assert all(b > a for a, b in zip(times, times[1:]))

@@ -194,6 +194,7 @@ from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
     SuggestionEngine,
     _cycle_readings,
     detect_standby_above_stop,
+    recorded_stop_changes,
     select_clean_cycles,
 )
 from custom_components.ha_washdata.profile_store import ProfileStore  # noqa: E402
@@ -745,6 +746,40 @@ def _stored_end(cycle: dict) -> datetime | None:
         return None  # a corrupt length: the end is unknown, the cycle is kept
 
 
+def _standby_advisory_fires(store: Any, past: list[dict], stop_w: float) -> bool:
+    """Whether the #458 advisory fires on ``past``, with the Stop Threshold changes
+    the store's settings changelog recorded, as the device list reads it (PR #558
+    review)."""
+    return detect_standby_above_stop(
+        past, stop_w, stop_changes=recorded_stop_changes(store)
+    ) is not None
+
+
+def _kept_whole(
+    past: list[dict], outcome: dict[int, list[Any]], retained: dict[int, Any],
+) -> list[str]:
+    """The labelled runs an arm ends whole and completed, by source identity: the
+    replayed ones by their outcome, the ones kept as stored by their status."""
+    def labelled(idx: int) -> bool:
+        return past[idx].get("profile_name") not in (None, "", "noise")
+
+    ids = {
+        _row_key(past[idx].get("id"), idx) for idx, after in outcome.items()
+        if labelled(idx) and after == [1, "completed"]
+    }
+    ids |= {
+        _row_key(past[idx].get("id"), idx) for idx, status in retained.items()
+        if labelled(idx) and status == "completed"
+    }
+    return sorted(ids)
+
+
+def _row_key(cid: Any, idx: Any) -> str:
+    """A source row's identity across arms: its id for display and its position,
+    since the corpus can hold two rows with one id (PR #558 review)."""
+    return f"{cid}#{idx}" if cid else f"#{idx}"
+
+
 def assemble(
     sources: list[dict], replays: dict[int, dict[str, Any] | None], store: Any, cfg: Any,
     options: dict, device_type: str, legacy: tuple[str, ...],
@@ -770,10 +805,16 @@ def assemble(
     auto = float(options.get(CONF_AUTO_LABEL_CONFIDENCE, DEFAULT_AUTO_LABEL_CONFIDENCE))
     m["outcome"] = outcome
     m["lag"] = lag
+    # Per stored cycle kept as stored (not replayed): its status, so the arm
+    # comparison sees a retained hand end too (PR #558 review); replay counts
+    # above stay replay-only.
+    retained: dict[int, Any] = {}
+    m["retained"] = retained
     for idx, src in enumerate(sources):
         rep = replays.get(idx)
         if rep is None:
             out.append(src)
+            retained[idx] = src.get("status") if isinstance(src, dict) else None
             # A kept (not replayed) cycle still ended: the next pump-out is measured
             # from it, as live measures it from that end. Its stored end, or start +
             # duration, stands in for the detection time (live's clock reads a little
@@ -1111,6 +1152,11 @@ class _LabelledLengths:
     get_profile_median_duration = ProfileStore.get_profile_median_duration
     get_profile_labeled_count = ProfileStore.get_profile_labeled_count
 
+    def without(self, cycle: dict) -> _LabelledLengths:
+        """This view without ``cycle``, by identity: an id-less source row has no
+        ``exclude_id`` to leave it out by (PR #558 review)."""
+        return _LabelledLengths([c for c in self._cycles if c is not cycle], self._imported)
+
 
 def relabel_hand_ends(
     cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
@@ -1206,7 +1252,7 @@ def relabel_hand_ends(
             if promote and short and label and match_rules.completed_by_programme(
                 new,
                 match_rules.programme_length_s(
-                    lengths, label, profiles or {}, exclude_id=new.get("id")
+                    lengths.without(c), label, profiles or {}, exclude_id=new.get("id")
                 ),
                 interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
             ):
@@ -1363,9 +1409,9 @@ class DeviceLoop:
             "cooldown_active_after_expiry": cooldown_active, "cadence": cad,
             "replay": m, "cpu_s": round(cpu, 1), "memo_hit": memo_hit, "memo_miss": memo_miss,
             # Whether the #458 advisory fires on this round's history (item 753's arm).
-            "standby_advisory": detect_standby_above_stop(
-                new_past, float(cfg.stop_threshold_w)
-            ) is not None,
+            "standby_advisory": _standby_advisory_fires(
+                st, new_past, float(cfg.stop_threshold_w)
+            ),
         })
         if (
             rnd == 0 and m["replayed"] and not (memo_hit + memo_miss)
@@ -1432,10 +1478,9 @@ class DeviceLoop:
                 fragmented.append(row)
         # The labelled runs this arm ends whole and completed, by source identity:
         # the relabel gate compares them across arms (PR #558 review).
-        kept = sorted(
-            str(self.past[idx].get("id") or f"#{idx}") for idx, after in last.items()
-            if self.past[idx].get("profile_name") not in (None, "", "noise")
-            and after == [1, "completed"]
+        kept = _kept_whole(
+            self.past, last,
+            self.history[-1]["replay"].get("retained") or {} if self.history else {},
         )
         return {
             "device": self.title, "device_type": self.device_type, "cycles": len(self.past),
@@ -1889,7 +1934,7 @@ def _arm_view(r: dict) -> dict[str, Any]:
         "device_type": r.get("device_type"), "offered": offered, "corrections": corrections,
         "erased": len(r.get("erased") or []),
         # An id-less legacy cycle by its source position (PR #558 review).
-        "erased_ids": {str(d.get("id") or f"#{d.get('idx')}") for d in r.get("erased") or []},
+        "erased_ids": {_row_key(d.get("id"), d.get("idx")) for d in r.get("erased") or []},
         "kept": set(r.get("kept") or []),
         "standby_advisory": bool(rounds[-1].get("standby_advisory")),
         "relabelled": int(r.get("relabelled") or 0),

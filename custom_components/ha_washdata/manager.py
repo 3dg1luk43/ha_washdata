@@ -3525,7 +3525,10 @@ class WashDataManager:
         )
         if not self._notify_unload_enabled:
             # A reminder held for quiet hours or presence must not arrive after
-            # the switch went off (PR #558 review).
+            # the switch went off (PR #558 review). It was never delivered, so it
+            # is owed again if the switch comes back on for the same load.
+            if self._clean_reminder_held() and self._notified_clean_laundry:
+                self._held_reminder_resend = True
             self._drop_held_clean_reminders()
 
         # Re-subscribe to external cycle end trigger
@@ -10459,10 +10462,11 @@ class WashDataManager:
         if (
             isinstance(start, datetime)
             and (now - start).total_seconds() < _NOTIFY_QUEUE_MAX_AGE_S
-            and self._clean_reminder_held()
+            and (self._clean_reminder_held() or self._held_reminder_resend)
         ):
             # A reminder is held for quiet hours or presence: keep the load it is
-            # about until it is delivered (PR #558 review), at most a day.
+            # about until it is delivered (PR #558 review), at most a day. Across a
+            # restart the held copy is gone and the saved flag stands for it.
             return True
         channel = bool(self._notify_finish_services or self._notify_actions)
         if (

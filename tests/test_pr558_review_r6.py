@@ -473,3 +473,49 @@ async def test_a_delivered_held_reminder_is_not_sent_again_after_a_restart(
     # What a restart reads: HA does not unload the entry on a restart, so only the
     # write-through counts.
     assert manager.profile_store.get_clean_state()["held"] is False
+
+
+async def test_a_reminder_held_past_the_reset_delay_survives_a_restart(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """PR #558 review round 21: a reminder held for nobody home keeps its load past
+    the reset delay, but after a restart the held copy is gone, so the restore read
+    no hold and cleared Clean before the resend tick. The saved hold counts."""
+    entry, manager, calls = await _away_and_held(hass, setup_washdata_entry, freezer)
+    await _feed(hass, freezer, 0, 600)
+    assert _held(manager._pending_notifications) == 1
+    await _jump(hass, freezer, timedelta(hours=5))
+    assert manager.check_state() == STATE_CLEAN
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    manager = hass.data[DOMAIN][entry.entry_id]
+    assert manager.check_state() == STATE_CLEAN
+    await _jump(hass, freezer, timedelta(seconds=90))  # the resend tick holds it again
+    assert _held(manager._pending_notifications) == 1
+    hass.states.async_set(ANNA, "home", {})
+    await hass.async_block_till_done()
+    assert len(_nags(calls)) == 1
+
+
+async def test_a_held_reminder_dropped_by_the_switch_goes_out_when_it_is_back_on(
+    hass: Any, setup_washdata_entry: Any, freezer: Any
+) -> None:
+    """PR #558 review round 21: switching reminders off dropped the held one-shot
+    but left it recorded as sent, so switching them back on before the load was
+    let go never sent it. It is owed again, once."""
+    entry, manager, calls = await _away_and_held(hass, setup_washdata_entry, freezer)
+    await _feed(hass, freezer, 0, 600)
+    assert _held(manager._pending_notifications) == 1
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_NOTIFY_UNLOAD_ENABLED: False}
+    )
+    await hass.async_block_till_done()
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_NOTIFY_UNLOAD_ENABLED: True}
+    )
+    await hass.async_block_till_done()
+    manager = hass.data[DOMAIN][entry.entry_id]
+    await _jump(hass, freezer, timedelta(seconds=90))  # the next tick holds it again
+    hass.states.async_set(ANNA, "home", {})
+    await hass.async_block_till_done()
+    assert len(_nags(calls)) == 1

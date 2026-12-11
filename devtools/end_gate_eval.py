@@ -246,6 +246,7 @@ import hashlib
 import json
 import logging
 import math
+from decimal import Decimal, InvalidOperation
 import multiprocessing
 import os
 import subprocess
@@ -588,10 +589,15 @@ def _parse_cadence(spec: str) -> tuple[float, float]:
     out = (float(step), float(jitter or 0.0))
     # NaN compares false both ways, so it would pass the order checks below.
     # Rows are rounded to 0.1 s: a step that can fall under it makes duplicate
-    # offsets, and one under float resolution never advances the clock.
-    if (
-        not all(math.isfinite(v) for v in out) or out[1] < 0 or out[0] - out[1] < 0.1
-    ):
+    # offsets, and one under float resolution never advances the clock. The gap
+    # in decimal, as written: 0.3 - 0.2 is under 0.1 in floats (PR #558 review).
+    if not all(math.isfinite(v) for v in out) or out[1] < 0:
+        raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}")
+    try:
+        gap = Decimal(step.strip()) - Decimal((jitter or "0").strip())
+    except InvalidOperation as err:
+        raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}") from err
+    if gap < Decimal("0.1"):
         raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}")
     return out
 
@@ -633,6 +639,10 @@ def _with_cadence(
         while j + 1 < len(pts) and pts[j + 1][0] <= t:
             j += 1
         rt = round(t, 1)
+        if out and rt <= out[-1][0]:
+            # Two reports rounded to one time (a start between grid points):
+            # the next tenth, so every report keeps its own time (PR #558 review).
+            rt = round(out[-1][0] + 0.1, 1)
         if rt >= t_end:  # rounded past the last reading: the trace stays ordered
             break
         out.append([rt, float(pts[j][1])])
@@ -2480,6 +2490,20 @@ def _replay_parallel(
     return [row for _i, _c, row in sorted(got, key=lambda r: (r[0], r[1]))]
 
 
+def _arm_stamp(args: Any, overrides: dict[str, Any]) -> dict[str, Any]:
+    """The replay-changing options a --check refuses that this run used (cadence
+    has its own ``cadence_s``)."""
+    arm: dict[str, Any] = {}
+    if overrides:
+        arm["set"] = dict(overrides)
+    if getattr(args, "export", None):
+        arm["export"] = list(args.export)
+    for key in ("new_entry", "no_programs", "as_type"):
+        if getattr(args, key, None):
+            arm[key] = getattr(args, key)
+    return arm
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", help="write per-cycle rows here for --compare")
@@ -2659,6 +2683,10 @@ def main(argv: list[str] | None = None) -> int:
             # flag (PR #558 review); older rows carry no cadence_s.
             if any(isinstance(r, dict) and r.get("cadence_s") for r in supplied or []):
                 ap.error("--rows holds rows replayed with --cadence; --check compares unmodified replays")
+            # Nor rows of another arm (PR #558 review); older rows carry no stamp.
+            if any(isinstance(r, dict) and r.get("arm") for r in supplied or []):
+                ap.error("--rows holds rows replayed with --set/--export/--new-entry/"
+                         "--no-programs/--as-type; --check compares the shipped arm")
             return _check_baseline(baseline, supplied)
         # Replay exactly what the baseline measured, whatever else was passed.
         flags = baseline.get("flags") or {}
@@ -2748,6 +2776,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.per_appliance:
         _print_per_appliance(rows)
     if args.json:
+        # The options a --check refuses, on every row, so --check --rows can refuse
+        # them too (PR #558 review).
+        arm = _arm_stamp(args, overrides)
+        if arm:
+            for r in rows:
+                r["arm"] = arm
         Path(args.json).write_text(json.dumps(rows, indent=1))
         print(f"\nwrote {len(rows)} rows to {args.json}")
     if args.write_baseline:

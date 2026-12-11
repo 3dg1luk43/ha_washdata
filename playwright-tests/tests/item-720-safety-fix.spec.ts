@@ -381,3 +381,27 @@ test('saving an ordinary suggestion keeps the safety fix', async ({ page }) => {
     (document.querySelector('ha-washdata-panel') as any)._suggestions.map((s: any) => s.key));
   expect(keys).toEqual(['stop_threshold_w', 'start_threshold_w']);
 });
+
+test('a conflict fix replaces an older cascade value for its key', async ({ page }) => {
+  // PR #558 review round 21: an off-screen cascade value kept after Apply outranked
+  // the value the user then picked with the conflict button, so Save sent the
+  // older one. The button's value is the newer edit; other cascade keys stay.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  await showSuggested(page);
+  await expect(page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first()).toBeVisible();
+  const pending = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._cascadePending = { stop_threshold_w: 3, zz_other: 11 };
+    const form = el.shadowRoot.getElementById('wd-settings-form');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wd-conflict-fix';
+    btn.dataset.ckey = 'stop_threshold_w';
+    btn.dataset.cval = '2';
+    form.appendChild(btn);
+    btn.click();
+    return el._cascadePending;
+  });
+  expect(pending.stop_threshold_w).toBeUndefined();
+  expect(pending.zz_other).toBe(11);
+});

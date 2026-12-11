@@ -2285,6 +2285,12 @@ def is_live_suggestion(
         # the setup purge even while its owner still runs (PR #558 review).
         if key in RETIRED_SUGGESTION_KEYS:
             return False
+        # Off Delay's rule first: a stored cascade entry (an import, an older
+        # store) is held to it too; no pass cascades it (PR #558 review).
+        if key == CONF_OFF_DELAY and (
+            device_type not in OFF_DELAY_SUGGESTION_TYPES or _has_correction_owner_entry(stored)
+        ):
+            return False
         if entry.get("cascade"):
             return _has_correction_owner_entry(stored) if key in CORRECTION_KEYS else True
         owner = entry.get("owner")
@@ -2294,8 +2300,6 @@ def is_live_suggestion(
             return False
         if key in CORRECTION_KEYS and owner not in CORRECTION_OWNERS:
             return False
-        if key == CONF_OFF_DELAY:
-            return device_type in OFF_DELAY_SUGGESTION_TYPES and not _has_correction_owner_entry(stored)
         return True
     except Exception:  # pylint: disable=broad-exception-caught
         return False

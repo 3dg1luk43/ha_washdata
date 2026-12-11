@@ -154,3 +154,42 @@ async def test_a_replace_never_leaves_a_sample_pointing_at_a_removed_reference(h
     assert sid is None or store.find_stored_cycle(sid)[0] is not None
     assert store.cleanup_orphaned_profiles() == 0
     assert "Cotton 40" in store.get_profiles()
+
+
+async def test_a_programme_renamed_during_the_replace_rebuild_is_still_repaired(hass) -> None:
+    """PR #558 review round 21: the replace removed Cotton 40's references and its
+    file trace was interrupted (skipped). Renamed to Cotton C while Eco's rebuild
+    awaited, both repair loops looked for Cotton 40 by name and missed it: Cotton C
+    kept the removed reference as its sample and the old envelope, and the next
+    orphan cleanup deleted it. The repairs follow the programme through a rename."""
+    store = _store(hass)
+    await store.async_import_data_selective(
+        _payload([_cyc("done", "completed", "timeout")]),
+        selection={"categories": ["profiles", "real_cycles"]},
+        cycle_destination="reference", local_device_type="washing_machine",
+    )
+    payload = _payload([
+        _cyc("cancelled", "interrupted", "user_cancel"),
+        {**_cyc("eco", "completed", "timeout"), "profile_name": "Eco"},
+    ])
+    payload["data"]["profiles"]["Eco"] = {"avg_duration": 3600}
+    original = store.async_rebuild_envelope
+    renamed: list[str] = []
+
+    async def rebuild(name: str, *a, **kw):
+        if not renamed and "Cotton 40" in store._data["profiles"]:  # noqa: SLF001
+            renamed.append(name)
+            await store.update_profile("Cotton 40", "Cotton C")
+        return await original(name, *a, **kw)
+
+    with patch.object(store, "async_rebuild_envelope", side_effect=rebuild):
+        await store.async_import_data_selective(
+            payload, selection={"categories": ["profiles", "real_cycles"]}, mode="replace",
+            cycle_destination="reference", local_device_type="washing_machine",
+        )
+    assert renamed == ["Eco"]
+    assert "Cotton C" not in store._data["envelopes"]  # noqa: SLF001
+    sid = store.get_profiles()["Cotton C"].get("sample_cycle_id")
+    assert sid is None or store.find_stored_cycle(sid)[0] is not None
+    assert store.cleanup_orphaned_profiles() == 0
+    assert "Cotton C" in store.get_profiles()

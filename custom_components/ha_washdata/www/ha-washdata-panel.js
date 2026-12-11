@@ -14189,7 +14189,12 @@ class HaWashdataPanel extends HTMLElement {
         const inp = settingsForm.querySelector(`[data-opt="${key}"]`);
         // Setting .value fires no event, so mark it dirty explicitly - the user
         // clicking "Use X" is an edit and must survive the next re-render.
-        if (inp && !isNaN(val)) { inp.value = val; this._markOptEdited(key); this._cascadeConflictFix(sr, settingsForm, key); }
+        // Newer than a cascade value kept for the key: that one goes (PR #558 review).
+        if (inp && !isNaN(val)) {
+          inp.value = val; this._markOptEdited(key);
+          if (this._cascadePending) delete this._cascadePending[key];
+          this._cascadeConflictFix(sr, settingsForm, key);
+        }
       });
       // Run initial validation in case the current saved opts already conflict.
       this._liveValidateSettings(sr);
@@ -17172,6 +17177,7 @@ class HaWashdataPanel extends HTMLElement {
         if (inp) {
           inp.value = fixErr.fixVal;
           this._markOptEdited(key);  // programmatic write: no event to mark it
+          if (this._cascadePending) delete this._cascadePending[key];  // the form's is newer
         } else {
           // Off-screen: mutate this._opts so validation fallback sees the new value.
           // But snapshot the untouched last-saved baseline FIRST (once), so Revert

@@ -7744,6 +7744,13 @@ class CycleDetector:
 
     def get_state_snapshot(self) -> dict[str, Any]:
         """Get a snapshot of the current state for persistence."""
+        saved_at = utc_now()
+        # An outage still open is saved as a span to the snapshot: the restart's
+        # own span starts there, so a Finish after the restore deducts both and
+        # neither overlaps (PR #558 review).
+        unobserved = list(self._unobserved_spans)
+        if self._sensor_outage_since is not None and self._sensor_outage_since < saved_at:
+            unobserved.append((self._sensor_outage_since, saved_at))
         return {
             "state": self._state,
             "sub_state": self._sub_state,
@@ -7849,9 +7856,9 @@ class CycleDetector:
             "stop_lowered_at": (
                 self._stop_lowered_at.isoformat() if self._stop_lowered_at else None
             ),
-            "snapshot_at": utc_now().isoformat(),
+            "snapshot_at": saved_at.isoformat(),
             "unobserved_spans": [
-                [a.isoformat(), b.isoformat()] for a, b in self._unobserved_spans
+                [a.isoformat(), b.isoformat()] for a, b in unobserved
             ],
         }
 

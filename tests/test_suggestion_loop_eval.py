@@ -856,3 +856,70 @@ def test_relabel_leaves_a_hand_end_whose_new_end_is_out_of_range() -> None:
     out, n = loop.relabel_hand_ends([edge, ok], 2.0, 180.0, "all")
     assert out[0] is edge and n == 1
     assert out[1]["termination_reason"] == "user_finish"
+
+
+def test_a_retained_hand_end_counts_in_the_kept_comparison():
+    """PR #558 review round 21: with --no-promotion a relabelled hand end cut under
+    the Completion Minimum is interrupted in the arm and completed in the baseline,
+    but neither is replayed, so neither reached `kept`: the gate never saw the lost
+    completion. A retained row counts with its stored status; replay counts stay
+    replay-only."""
+    from types import SimpleNamespace
+
+    done = {"id": "h1", "profile_name": "Eco", "status": "completed", "duration": 3600.0}
+    cut = {**done, "status": "interrupted"}
+    store = SimpleNamespace(_add_cycle_data=lambda cd, target, id_pool: target.append(cd))
+    cfg = SimpleNamespace(stop_threshold_w=2.0)
+    _out, _iv, m = loop.assemble([done], {}, store, cfg, {}, "washing_machine", ())
+    assert m["retained"] == {0: "completed"} and m["outcome"] == {} and m["replayed"] == 0
+    assert loop._kept_whole([done], {}, m["retained"]) == ["h1#0"]  # noqa: SLF001
+    _out, _iv, m = loop.assemble([cut], {}, store, cfg, {}, "washing_machine", ())
+    assert loop._kept_whole([cut], {}, m["retained"]) == []  # noqa: SLF001
+
+
+def test_the_standby_advisory_reads_the_recorded_stop_changes(monkeypatch):
+    """PR #558 review round 21: the device list gives the advisory the Stop
+    Threshold changes the settings changelog recorded; the loop's report did not,
+    so cycles that ended under an older Stop were read under today's."""
+    seen: dict = {}
+    marker = [("2026-01-01", 5.0)]
+    monkeypatch.setattr(loop, "recorded_stop_changes", lambda store: marker)
+
+    def detect(past, stop, stop_changes=None):
+        seen["changes"] = stop_changes
+        return None
+
+    monkeypatch.setattr(loop, "detect_standby_above_stop", detect)
+    assert loop._standby_advisory_fires(object(), [], 2.0) is False  # noqa: SLF001
+    assert seen["changes"] is marker
+
+
+def test_an_id_less_hand_end_is_not_its_own_labelled_run() -> None:
+    """PR #558 review round 21: an id-less legacy hand end, the only Quick run, was
+    left in the length view (exclude_id=None): it gave no median, but its count
+    blocked the stated-length fallback, so a 180 s run of a 300 s programme stayed
+    interrupted."""
+    pts = [[float(t * 60), 400.0] for t in range(4)] + [
+        [float(t * 60), 0.5] for t in range(4, 15)
+    ]
+    c = {"id": None, "profile_name": "Quick", "status": "completed",
+         "termination_reason": "user", "start_time": "2026-05-01T08:00:00+00:00",
+         "duration": pts[-1][0], "power_data": pts, "energy_wh": 10.0}
+    out, n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "all", interrupted_min_s=120.0, completion_min_s=600.0,
+        profiles={"Quick": {"avg_duration": 300.0}},
+    )
+    assert n == 1
+    assert out[0]["duration"] == 180.0
+    assert out[0]["status"] == "completed"
+
+
+def test_rows_sharing_an_id_stay_apart_in_the_arm_comparison():
+    """PR #558 review round 21: two labelled rows with one id collapsed to one
+    entry, so one fragmenting in the arm went unseen while the other was kept."""
+    past = [{"id": "x", "profile_name": "Eco"}, {"id": "x", "profile_name": "Eco"}]
+    kept = loop._kept_whole(past, {0: [1, "completed"], 1: [1, "completed"]}, {})  # noqa: SLF001
+    assert len(kept) == 2
+    view = loop._arm_view({"erased": [{"id": "x", "idx": 1}], "rounds": [{}]})  # noqa: SLF001
+    assert view["erased_ids"] == {loop._row_key("x", 1)}  # noqa: SLF001
+    assert loop._row_key("x", 1) in kept  # noqa: SLF001

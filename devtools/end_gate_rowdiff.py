@@ -51,7 +51,8 @@ EG = _harness()
 
 VERDICTS = (
     "new early", "new cut", "early fixed", "cut fixed", "both early, moved",
-    "sooner", "later", "reason changed", "gate changed", "pieces changed",
+    "sooner", "later", "reason changed", "gate changed", "aw restarts changed",
+    "pieces changed",
 )
 
 

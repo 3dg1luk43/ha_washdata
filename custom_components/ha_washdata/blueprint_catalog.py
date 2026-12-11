@@ -325,12 +325,17 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         have = _as_saved(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506 (a SafeLoader)
     except Exception:  # pylint: disable=broad-exception-caught
         return "different"
-    return "same" if _same(have, want) else "different"
+    try:
+        return "same" if _same(have, want) else "different"
+    except RecursionError:
+        return None  # a self-referencing YAML value: this item is not judged
 
 
-def _same(have: Any, want: Any) -> bool:
+def _same(have: Any, want: Any, ordered: bool = False) -> bool:
     """Equal with the types: ``True == 1`` read a value changed from true to 1 as
-    installed (PR #558 review). Both sides come through the same loader and schema."""
+    installed (PR #558 review). Both sides come through the same loader and schema.
+    ``ordered``: a mapping whose order counts, a ``variables`` one (HA renders
+    each variable after the ones before it)."""
     if type(have) is not type(want):
         return False
     if isinstance(have, dict):
@@ -339,9 +344,11 @@ def _same(have: Any, want: Any) -> bool:
         # of ``True`` / ``1``, so the stored key is the one to compare.
         if len(have) != len(want):
             return False
+        if ordered and not all(map(_same, have, want)):
+            return False
         index = {w: w for w in want}
         return all(k in index and _same(k, index[k]) for k in have) and all(
-            _same(have[k], want[k]) for k in have
+            _same(have[k], want[k], k == "variables") for k in have
         )
     if isinstance(have, (list, tuple)):
         return len(have) == len(want) and all(map(_same, have, want))

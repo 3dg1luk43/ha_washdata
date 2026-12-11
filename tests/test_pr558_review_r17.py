@@ -419,6 +419,14 @@ def test_rowdiff_reports_a_changed_anti_wrinkle_restart_count() -> None:
     assert rd.verdict(_row(), _row(aw_restarts=1)) is None  # an older row has none
 
 
+def test_rowdiff_prints_a_restart_only_change(capsys) -> None:
+    """PR #558 review round 21: the restart verdict was missing from VERDICTS, so
+    printing a comparison holding one raised KeyError."""
+    rd = _rd()
+    rd.print_md(rd.compare([_row(aw_restarts=0)], [_row(aw_restarts=1)]))
+    assert "aw restarts changed" in capsys.readouterr().out
+
+
 def test_decisive_switching_counts_the_replays_it_skipped(capsys) -> None:
     """PR #558 review round 20: a replay that raised or failed vanished from the
     switching denominators with no count."""
@@ -437,3 +445,37 @@ def test_decisive_switching_counts_the_replays_it_skipped(capsys) -> None:
     dme._print_switching([row, {"device_type": "washing_machine", "skipped": True}], True)
     out = capsys.readouterr().out
     assert "replays skipped: 1 (washing_machine 1)" in out
+
+
+def test_a_finish_counts_no_outage_saved_open_across_a_restart_as_quiet(run) -> None:  # noqa: F811
+    """PR #558 review round 21: low, unavailable 10 s later, a snapshot 180 s into
+    the outage, HA back 10 s later and the sensor with it, Finish 1 s after: the
+    snapshot lost the open outage, so only the 10 s restart was deducted and 191 s
+    counted against the 180 s Off Delay. Saved as a span to the snapshot, it is
+    deducted too; a restart with no outage keeps the quiet seen before it."""
+    from datetime import timedelta
+
+    from custom_components.ha_washdata.const import TerminationReason
+    from custom_components.ha_washdata.cycle_detector import CycleDetector
+    from tests.test_item_753_finish import T0, WASH_S, _cfg
+
+    for outage in (True, False):
+        r = run("washing_machine", matched=False)
+        r.det._config.min_off_gap = 1200  # noqa: SLF001
+        r.feed(500.0, WASH_S)
+        r.feed(0.0, WASH_S + 10)
+        if outage:
+            r.det.mark_sensor_unavailable(T0 + timedelta(seconds=WASH_S + 20))
+        r.t = WASH_S + 200
+        snap = r.det.get_state_snapshot()
+        ends: list[dict] = []
+        det = CycleDetector(_cfg("washing_machine"), lambda *_: None, ends.append)
+        det._config.min_off_gap = 1200  # noqa: SLF001
+        r.t = WASH_S + 210
+        assert det.restore_state_snapshot(snap)
+        det.process_reading(0.0, T0 + timedelta(seconds=WASH_S + 210))
+        r.t = WASH_S + 211
+        det.user_stop()
+        assert ends
+        want = TerminationReason.USER if outage else TerminationReason.USER_FINISH
+        assert ends[0]["termination_reason"] == want, outage

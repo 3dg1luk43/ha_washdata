@@ -108,7 +108,10 @@ def run():
         return runs[-1]
 
     yield make
-    for r in runs:
+    # Newest first: each clock patch saved the one before it as the original, so
+    # stopping them oldest first left a mock of dt_util.now behind for every later
+    # test in the process (two runs in one test, PR #558 review round 21).
+    for r in reversed(runs):
         r.close()
 
 
