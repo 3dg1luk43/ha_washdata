@@ -48,8 +48,9 @@ def _cycle(cid: str, seconds: float, label: str = "Rinse") -> dict[str, Any]:
 def _store(replayed: dict[str, Any], others: list[float]) -> ProfileStore:
     store = ProfileStore(MagicMock(), "sim")
     store._data["profiles"] = {"Rinse": {"avg_duration": 520.0}}
+    # The other runs finished: they set the programme length (PR #558 review).
     store._data["past_cycles"] = [replayed] + [
-        _cycle(f"other-{i}", s) for i, s in enumerate(others)
+        {**_cycle(f"other-{i}", s), "status": "completed"} for i, s in enumerate(others)
     ]
     return store
 

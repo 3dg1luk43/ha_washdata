@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Downloaden uit de store"
+    },
+    "store_upload": {
+      "running": "Delen naar de store"
     }
   },
   "setup": {

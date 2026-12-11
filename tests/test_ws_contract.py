@@ -319,7 +319,9 @@ def test_store_share_responses_declare_every_key():
     assert ws_api._validate_ws_contract(
         "store_upload_cycle", {"store_cycle_id": "c", "already_shared": True, "program": "Eco"}
     ) == []
-    assert ws_api._validate_ws_contract(
-        "store_upload_device",
-        {"ok": True, "cycle_ids": ["c"], "created": 1, "duplicates": 0, "errors": [], "results": ["c"]},
-    ) == []
+    # The bundle upload runs as a registry task (PR #558 review): the reply is the
+    # task id and the bundle counters are the task's declared result.
+    assert ws_api._validate_ws_contract("store_upload_device", {"task_id": "t"}) == []
+    result = ws_schema.WS_TASK_RESULT_TYPES["store_upload"]
+    declared = set(result.__required_keys__) | set(result.__optional_keys__)
+    assert {"ok", "cycle_ids", "created", "duplicates", "errors", "results", "error"} <= declared

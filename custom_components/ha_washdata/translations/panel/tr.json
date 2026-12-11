@@ -2206,6 +2206,9 @@
         },
         "store_download": {
             "running": "Mağazadan indiriliyor"
+        },
+        "store_upload": {
+            "running": "Mağazada paylaşılıyor"
         }
     },
     "setup": {

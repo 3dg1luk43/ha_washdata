@@ -1477,7 +1477,7 @@ export interface WashDataWsResponses {
   "ha_washdata/store_get_device_profiles": StoreDeviceProfilesResponse;
   "ha_washdata/store_get_catalog_entry": StoreCatalogEntryResponse;
   "ha_washdata/store_refresh_catalog": StoreRefreshCatalogResponse;
-  "ha_washdata/store_upload_device": StoreUploadDeviceResponse;
+  "ha_washdata/store_upload_device": StartTaskResponse;
   "ha_washdata/store_download_device": StartTaskResponse;
   "ha_washdata/get_shareable_cycles": GetShareableCyclesResponse;
   "ha_washdata/blueprints/list": BlueprintsListResponse;
@@ -1485,4 +1485,5 @@ export interface WashDataWsResponses {
 
 export interface WashDataTaskResults {
   "store_download": StoreDownloadDeviceResponse;
+  "store_upload": StoreUploadDeviceResponse;
 }

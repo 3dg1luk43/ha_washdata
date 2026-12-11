@@ -2198,6 +2198,9 @@
         },
         "store_download": {
             "running": "Λήψη από το κατάστημα"
+        },
+        "store_upload": {
+            "running": "Κοινοποίηση στο κατάστημα"
         }
     },
     "setup": {

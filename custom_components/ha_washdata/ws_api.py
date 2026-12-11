@@ -1692,35 +1692,50 @@ def _store_share_target(
     )
 
 
+def _store_share_recheck(
+    hass: HomeAssistant, entry_id: str, confirmed: tuple[Any, dict[str, Any], str, str, str],
+) -> tuple[tuple[Any, dict[str, Any], str, str, str] | None, str | None]:
+    """``(target, None)``: the share target read again under the write lock, else
+    ``(None, reason)``.
+
+    A share can wait there behind a long write (Process History) while the entry
+    reloads: the retired manager and the selection read before the wait are not
+    what is shared (``entry_reloaded``, PR #558 review). Nor is another appliance:
+    a settings save meanwhile (same manager) that changed the brand, model or type
+    is refused, for the user to confirm the new destination
+    (``share_target_changed``, PR #558 review)."""
+    target = _store_share_target(hass, entry_id)
+    if target is None or target[0] is not confirmed[0]:
+        return None, "entry_reloaded"
+    if not target[2] or not target[3]:
+        return None, "no_appliance_declared"
+    if target[2:] != confirmed[2:]:
+        return None, "share_target_changed"
+    return target, None
+
+
+_SHARE_RECHECK_MESSAGES = {
+    "entry_reloaded": (
+        "The appliance was reloaded while the share waited. Nothing was shared; try again."
+    ),
+    "share_target_changed": (
+        "The appliance's brand, model or type changed while the share waited. "
+        "Nothing was shared; check the destination and try again."
+    ),
+}
+
+
 def _store_share_locked(
     hass: HomeAssistant, connection: Any, msg: dict[str, Any], command: str,
     confirmed: tuple[Any, dict[str, Any], str, str, str],
 ) -> tuple[Any, dict[str, Any], str, str, str] | None:
-    """The share target read again under the write lock, else None (replied).
-
-    A share can wait there behind a long write (Process History) while the entry
-    reloads: the retired manager and the selection read before the wait are not
-    what is shared (PR #558 review). Nor is another appliance: a settings save
-    meanwhile (same manager) that changed the brand, model or type is refused,
-    for the user to confirm the new destination (PR #558 review)."""
-    target = _store_share_target(hass, msg["entry_id"])
-    if target is None or target[0] is not confirmed[0]:
-        connection.send_error(
-            msg["id"], "entry_reloaded",
-            "The appliance was reloaded while the share waited. Nothing was shared; "
-            "try again.",
-        )
-        return None
-    if not target[2] or not target[3]:
-        _send_result(connection, msg["id"], command, {"error": "no_appliance_declared"})
-        return None
-    if target[2:] != confirmed[2:]:
-        connection.send_error(
-            msg["id"], "share_target_changed",
-            "The appliance's brand, model or type changed while the share waited. "
-            "Nothing was shared; check the destination and try again.",
-        )
-        return None
+    """:func:`_store_share_recheck` for a share answered in the request: the
+    target, else None (replied)."""
+    target, reason = _store_share_recheck(hass, msg["entry_id"], confirmed)
+    if reason == "no_appliance_declared":
+        _send_result(connection, msg["id"], command, {"error": reason})
+    elif reason is not None:
+        connection.send_error(msg["id"], reason, _SHARE_RECHECK_MESSAGES[reason])
     return target
 
 
@@ -1763,9 +1778,8 @@ async def ws_store_upload_device(hass, connection, msg):
     """Share a whole-device bundle. Brand/model/type come from this device's options;
     ``items`` = the panel's tree selection ``[{local_cycle_id, program}]``;
     ``include_phases`` = programs whose phase map should ride along;
-    ``include_settings`` bundles the allow-listed recognition/matching settings."""
-    from .const import sanitize_shared_settings  # pylint: disable=import-outside-toplevel
-
+    ``include_settings`` bundles the allow-listed recognition/matching settings.
+    Runs as a registry task; replies ``{task_id}``."""
     target = _store_share_target(hass, msg["entry_id"])
     if target is None:
         _send_result(connection, msg["id"], "store_upload_device", {"disabled": True})
@@ -1774,20 +1788,52 @@ async def ws_store_upload_device(hass, connection, msg):
     if not brand or not model:
         _send_result(connection, msg["id"], "store_upload_device", {"error": "no_appliance_declared"})
         return
-    async with _entry_write_lock(hass, msg["entry_id"]):  # see ws_store_upload_cycle
-        target = _store_share_locked(hass, connection, msg, "store_upload_device", target)
-        if target is None:
-            return
-        _manager, opts, brand, model, appliance = target
-        settings = None
-        if msg.get("include_settings"):
-            # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
-            settings = sanitize_shared_settings(dict(opts))
-        res = await manager.store_bridge.share_device(
-            brand, model, appliance, msg["items"],
-            include_phases=msg.get("include_phases"), settings=settings,
-        )
-    _send_result(connection, msg["id"], "store_upload_device", res)
+    # A registry task, as the download (PR #558 review): the bundle's lookups and
+    # upload ran inside this request, holding the write lock with no task to follow
+    # after a disconnect. Its result is the old reply.
+    reg = task_registry.get_registry(hass)
+    task = reg.create(
+        msg["entry_id"], "store_upload", "Sharing to the store",
+        label_key="task.store_upload.running",
+    )
+    raw = hass.async_create_task(_store_upload_task(
+        hass, task, msg["entry_id"], target, list(msg["items"]),
+        msg.get("include_phases"), bool(msg.get("include_settings")),
+    ))
+    if raw is not None:
+        reg.link_asyncio_task(task.id, raw)
+    _send_result(connection, msg["id"], "store_upload_device", {"task_id": task.id})
+
+
+async def _store_upload_task(
+    hass: HomeAssistant, task: Any, entry_id: str,
+    confirmed: tuple[Any, dict[str, Any], str, str, str], items: list[dict[str, Any]],
+    include_phases: list[str] | None, include_settings: bool,
+) -> None:
+    """The bundle share of :func:`ws_store_upload_device`, under the write lock
+    imports and reprocess hold (see ws_store_upload_cycle), the destination checked
+    again inside it."""
+    from .const import sanitize_shared_settings  # pylint: disable=import-outside-toplevel
+
+    reg = task_registry.get_registry(hass)
+    try:
+        async with _entry_write_lock(hass, entry_id):
+            target, reason = _store_share_recheck(hass, entry_id, confirmed)
+            if target is None:
+                reg.finish(task, state=task_registry.STATE_DONE, result={"error": reason})
+                return
+            manager, opts, brand, model, appliance = target
+            settings = None
+            if include_settings:
+                # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
+                settings = sanitize_shared_settings(dict(opts))
+            res = await manager.store_bridge.share_device(
+                brand, model, appliance, items,
+                include_phases=include_phases, settings=settings,
+            )
+        reg.finish(task, state=task_registry.STATE_DONE, result=res)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        reg.finish(task, state=task_registry.STATE_ERROR, error=str(exc))
 
 
 @websocket_api.websocket_command({

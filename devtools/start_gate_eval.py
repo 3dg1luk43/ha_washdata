@@ -21,7 +21,7 @@ manager feeds it:
   reading during a cycle or a genuine drop from at/above ``min_power``;
 * ``unavailable``/``unknown`` rows -> ``mark_sensor_unavailable``;
 * the watchdog's low-power keepalives, the same rule as the Playground replay
-  (``playground._DetailSim._watchdog_keepalives``, item 390);
+  (``playground._DetailSim._watchdog_ticks``, item 390);
 * the timer-based Finished -> Off expiry after ``progress_reset_delay``.
 
 Unmatched, like ``history_import`` and ``min_off_gap_eval``: the start path never

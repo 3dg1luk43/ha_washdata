@@ -63,10 +63,10 @@ def _script(name: str, job: str) -> str:
 
 
 def _run(name: str, job: str, items: list[dict], *, event: str = "schedule",
-         payload: dict | None = None) -> dict[str, Any]:
+         payload: dict | None = None, env: dict | None = None) -> dict[str, Any]:
     spec = {
         "script": _script(name, job), "eventName": event, "payload": payload or {},
-        "owner": "o", "repo": "r", "now": NOW, "items": items,
+        "owner": "o", "repo": "r", "now": NOW, "items": items, "env": env or {},
     }
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
         json.dump(spec, fh)
@@ -590,3 +590,36 @@ def test_a_maintainer_comment_just_before_the_reread_keeps_the_issue() -> None:
     ]}
     out = _run(*GATE, [_issue(718, FREE_FORM_521, before_get=owner_reply)])
     assert out["writes"] == []
+
+
+# --- PR #558 review round 17 -------------------------------------------------------
+
+def test_a_check_failing_on_one_pr_still_lets_the_others_close() -> None:
+    """r17 B29: a failure on one PR failed the whole check job, and close-stale,
+    which needed it, was skipped for every stale PR. The checks now name the PRs
+    they failed on and the closer skips only those."""
+    close = _wf("validate_pr.yml")["jobs"]["close-stale"]
+    assert "!cancelled()" in close["if"]
+    for job in ("check-completeness", "check-issue-link"):
+        assert f"needs.{job}.outputs.done == 'true'" in close["if"]
+        env = close["steps"][0]["env"]
+        assert f"needs.{job}.outputs.failed" in " ".join(env.values())
+    labelled = {"event": "labeled", "label": {"name": "needs description"},
+                "created_at": "2026-12-01T00:00:00Z"}
+    out = _run("validate_pr.yml", "close-stale", [
+        _pr(670, "", labels=["needs description"], events=[labelled]),
+        _pr(671, "", labels=["needs description"], events=[labelled]),
+    ], payload={"schedule": "0 11 * * *"},
+       env={"COMPLETENESS_FAILED": "[670]", "ISSUE_LINK_FAILED": "[]"})
+    assert out["items"]["670"]["state"] == "open"
+    assert out["items"]["671"]["state"] == "closed"
+
+
+def test_a_check_names_the_prs_it_failed_on() -> None:
+    out = _run("validate_pr.yml", "check-completeness", [_pr(
+        672, _filled(), labels=["needs description"],
+        comments=[{"body": "<!-- pr-validator-completeness-bot --> please fill it in"}],
+        fail={"removeLabel": 500},
+    )])
+    assert json.loads(out["outputs"]["failed"]) == [672]
+    assert out["outputs"]["done"] == "true"

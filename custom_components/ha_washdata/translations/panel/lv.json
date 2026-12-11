@@ -2229,6 +2229,9 @@
     },
     "store_download": {
       "running": "Lejupielāde no veikala"
+    },
+    "store_upload": {
+      "running": "Kopīgošana veikalā"
     }
   },
   "setup": {

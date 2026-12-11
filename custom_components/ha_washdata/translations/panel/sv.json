@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Laddar ned från butiken"
+    },
+    "store_upload": {
+      "running": "Delar till butiken"
     }
   },
   "setup": {

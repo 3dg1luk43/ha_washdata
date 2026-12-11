@@ -176,7 +176,26 @@ def end_gate_pause_needs(
     reading, zero energy to the live gate: nothing holds the pause (review of PR
     #529). Pure; never raises.
     """
-    needs: list[float] = []
+    return [need for _resume, need in end_gate_pause_needs_keyed(
+        points, stop_w, off_delay_s, end_energy_wh, max_gap_s,
+        strict=strict, pulse_max_w=pulse_max_w,
+    )]
+
+
+def end_gate_pause_needs_keyed(
+    points: list[tuple[float, float]],
+    stop_w: float,
+    off_delay_s: float,
+    end_energy_wh: float,
+    max_gap_s: float = 3600.0,
+    *,
+    strict: bool = False,
+    pulse_max_w: float | None = None,
+) -> list[tuple[float, float]]:
+    """:func:`end_gate_pause_needs` as ``(resume, need)``: ``resume`` the time of the
+    reading at or above the stop that ended the pause, the key that finds the same
+    pause under other settings (PR #558 review)."""
+    needs: list[tuple[float, float]] = []
     try:
         window = float(off_delay_s)
         limit = float(end_energy_wh)
@@ -249,7 +268,7 @@ def end_gate_pause_needs(
                 seg = hole
                 t0 = points[hole][0] - carried
                 seg_spans = [sp for sp in spans if sp[0] >= points[hole][0]]
-            needs.append(need)
+            needs.append((points[j][0], need))
             i = j
     except Exception:  # noqa: BLE001 - a guard must never break a suggestion pass
         if strict:
@@ -2823,6 +2842,59 @@ class SuggestionEngine:
             splits.update((i, matched) for matched, split in zip((False, True), modes) if split)
         return frozenset(splits)
 
+    def _new_matched_split_moments(
+        self, evidence: list[list[tuple[float, float]]],
+        base: dict[str, Any], judged: dict[str, Any],
+    ) -> frozenset[tuple[int, bool]]:
+        """``(index, True)`` for each trace with a pause the judged values can close
+        at a matched wait at which the settings in force cannot (PR #558 review).
+
+        A matched run waits ``clamp(W, off_delay, max(off_delay, min_off_gap))``,
+        ``W`` its programme's own (``CycleDetector._hazard_wait``), unknown here.
+        The judged values close a pause for every ``W`` up to its need ``L``
+        (:func:`end_gate_pause_needs`), so the settings in force are asked at the
+        largest such ``W``: they keep the pause whole there when their clamped
+        wait exceeds their own need. A pair the pair check already reports
+        (:meth:`_end_gate_splits`) once split under both was never reported again,
+        though a lower Off Delay moves where the gate can close. Pauses are matched
+        by the reading that ended them; one the settings in force do not have
+        holds nothing. Raises on a failed scan (strict), as the pair check.
+        """
+        def _read(values: dict[str, Any]) -> tuple[float, float, float, float, float] | None:
+            stop = _num(values.get(CONF_STOP_THRESHOLD_W))
+            off_delay = _num(values.get(CONF_OFF_DELAY))
+            energy = _num(values.get(CONF_END_ENERGY_THRESHOLD))
+            if stop is None or off_delay is None or energy is None:
+                return None
+            gap = _num(values.get(CONF_MIN_OFF_GAP)) or 0.0
+            return stop, off_delay, max(off_delay, gap), energy, gap
+
+        cur, new = _read(base), _read(judged)
+        if cur is None or new is None:
+            return frozenset()
+        pulse_max_w = _num(judged.get(CONF_ANTI_WRINKLE_MAX_POWER))
+        if pulse_max_w is None:
+            pulse_max_w = _num(self._entry_options().get(CONF_ANTI_WRINKLE_MAX_POWER))
+        if pulse_max_w is None:
+            pulse_max_w = DEFAULT_ANTI_WRINKLE_MAX_POWER
+        pulses = pulse_max_w if self.device_type in QUIET_PULSE_DEVICE_TYPES else None
+        out: set[tuple[int, bool]] = set()
+        for i, points in enumerate(evidence):
+            cur_needs = dict(end_gate_pause_needs_keyed(
+                points, cur[0], cur[1], cur[3], strict=True, pulse_max_w=pulses,
+            ))
+            for resume, need in end_gate_pause_needs_keyed(
+                points, new[0], new[1], new[3], strict=True, pulse_max_w=pulses,
+            ):
+                if need <= 0 or need < new[1]:
+                    continue  # the judged values never close this pause matched
+                widest = need if need < new[2] else math.inf
+                cur_wait = min(max(widest, cur[1]), cur[2])
+                if cur_wait > cur_needs.get(resume, 0.0):
+                    out.add((i, True))
+                    break
+        return frozenset(out)
+
     def _can_match(self) -> bool:
         """Whether a live run of this device can be matched: a profile backed by
         evidence exists (``ProfileStore.has_real_profiles``). True when unknown,
@@ -2875,6 +2947,8 @@ class SuggestionEngine:
             new = self._end_gate_splits(
                 evidence, judged, strict=True, can_match=can_match
             ) - self._end_gate_splits(evidence, base, strict=True, can_match=can_match)
+            if can_match:
+                new |= self._new_matched_split_moments(evidence, base, judged)
             return CorrectionVerdict(not new, "ok" if not new else "splits", len(new))
         except Exception:  # pylint: disable=broad-exception-caught
             if self._raise_check_errors:

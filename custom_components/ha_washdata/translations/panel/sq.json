@@ -2198,6 +2198,9 @@
         },
         "store_download": {
             "running": "Shkarkimi nga dyqani"
+        },
+        "store_upload": {
+            "running": "Ndarja në dyqan"
         }
     },
     "setup": {

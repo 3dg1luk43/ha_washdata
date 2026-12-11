@@ -273,6 +273,11 @@ def quiet_tail_end_s(offsets: Any, watts: Any, quiet_w: float) -> float | None:
         if not sustained:
             return None
         end = float(sustained[-1][1])
+        # A capped hold ends before the power did: the drum ran until the next
+        # reading (PR #558 review).
+        nxt = int(np.searchsorted(t, end, side="left"))
+        if 0 < nxt < t.size and float(t[nxt]) > end and float(p[nxt - 1]) > q:
+            end = float(t[nxt])
         if span - end < _TAIL_MIN_S or end < (1.0 - _TAIL_MAX_TRIM) * span:
             return None
         if _sustained_after(t, p, q, end):
@@ -304,24 +309,32 @@ def _sustained_after(t: Any, p: Any, q: float, end: float) -> bool:
     return start is not None and float(t[-1]) - start >= SHAPE_TAIL_SUSTAIN_S
 
 
-def short_pulses(t: Any, p: Any, quiet_w: float, max_s: float) -> int:
+def short_pulses(
+    t: Any, p: Any, quiet_w: float, max_s: float,
+    after: float = -math.inf, until: float = math.inf,
+) -> int:
     """Drum pulses in a step-hold trace (#541): bursts above ``quiet_w`` that ended
     (a later reading at or below it) and lasted at most ``max_s``. A burst runs from
     its first reading above ``quiet_w`` to the first at or below it, however sparse
-    the reports between (step-hold: the power stayed up; PR #558 review). Never
-    raises."""
+    the reports between (step-hold: the power stayed up; PR #558 review), and one
+    that rises again within ``SHAPE_TAIL_BRIDGE_S`` of that reading goes on. Only a
+    burst starting after ``after`` and ending by ``until`` counts: the whole trace
+    is scanned, so a burst already running at ``after`` keeps its own start (PR #558
+    review). ``t`` sorted. Never raises."""
     try:
-        count = 0
+        bursts: list[list[float]] = []
         start: float | None = None
         for x, w in zip(np.asarray(t, dtype=float).tolist(), np.asarray(p, dtype=float).tolist()):
             if w > quiet_w:
                 if start is None:
-                    start = x
+                    if bursts and x - bursts[-1][1] <= SHAPE_TAIL_BRIDGE_S:
+                        start = bursts.pop()[0]
+                    else:
+                        start = x
             elif start is not None:
-                if x - start <= max_s:
-                    count += 1
+                bursts.append([start, x])
                 start = None
-        return count
+        return sum(1 for a, b in bursts if a > after and b <= until and b - a <= max_s)
     except Exception:  # pylint: disable=broad-exception-caught
         return 0
 
@@ -475,7 +488,8 @@ def programme_end_quiet(
         ]
         if not spins or end - float(spins[-1][1]) > float(spin_gap_s):
             return None
-        seg = t > end + ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S
+        skip = end + ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S
+        seg = t > skip
         if math.isfinite(float(pulse_spin_frac)) and seg.any():
             level = tw_median(t, p, float(spins[-1][0]), float(spins[-1][1]))
             if level is not None and float(np.max(p[seg])) > float(pulse_spin_frac) * level:
@@ -483,7 +497,7 @@ def programme_end_quiet(
         if (
             need_pulses
             and quiet < float(no_pulse_quiet_s)
-            and short_pulses(t[seg], p[seg], float(quiet_w), ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S)
+            and short_pulses(t, p, float(quiet_w), ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S, skip)
             < ANTI_CREASE_PROGRAMME_END_MIN_PULSES
         ):
             return None
@@ -558,10 +572,9 @@ def member_tail_reference(
                 continue
             tails5 += 1
             a = end + ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S
-            seg = (t > a) & (t <= a + TAIL_PULSE_WINDOW_S)
             pulsed += short_pulses(
-                t[seg], p[seg], ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * float(quiet_w),
-                ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S,
+                t, p, ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * float(quiet_w),
+                ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S, a, a + TAIL_PULSE_WINDOW_S,
             ) >= ANTI_CREASE_PROGRAMME_END_MIN_PULSES
         if not tails:
             return None

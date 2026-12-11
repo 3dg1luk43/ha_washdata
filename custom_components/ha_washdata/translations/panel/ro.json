@@ -2140,6 +2140,9 @@
     },
     "store_download": {
       "running": "Se descarcă din magazin"
+    },
+    "store_upload": {
+      "running": "Se partajează în magazin"
     }
   },
   "setup": {

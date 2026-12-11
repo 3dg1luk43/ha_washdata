@@ -2139,6 +2139,9 @@
     },
     "store_download": {
       "running": "Baixando da loja"
+    },
+    "store_upload": {
+      "running": "Compartilhando na loja"
     }
   },
   "setup": {

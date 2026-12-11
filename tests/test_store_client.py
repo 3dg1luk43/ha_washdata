@@ -17,7 +17,7 @@
 """Phase C: store_client - id parity, decode, token exchange, reads, upload shape."""
 import base64
 import json
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -1414,3 +1414,39 @@ async def test_a_counter_bump_drops_the_cached_delta_rows():
     bump = {"transform": {"document": "x/devices/d", "fieldTransforms": []}}
     assert await c._commit_create("T", "cycles/c1", {"a": 1}, counters=[bump]) is True
     assert c._cache_get("delta:washer") is None
+
+
+@pytest.mark.asyncio
+async def test_an_upload_this_client_made_shows_in_the_indexed_counts():
+    """PR #558 review (r13 B23, r17 B25): a first programme shared to a device the
+    daily index already lists bumped its profileCount, but the browse kept the
+    indexed 0 (the delta only carries new entries): no programme chip until the next
+    build. The counts this client's own writes moved are overlaid locally, at no read;
+    a create the store refused as a duplicate moved nothing and adds nothing."""
+    s = _Session()
+    s.queue_get(_Resp(200, _INDEX))
+    s.queue_post(_Resp(200, []))
+    c = _client(s)
+    counters = [
+        c._counter_bump("devices/washer__bosch__wat", "profileCount", "lastProfileId", "p1"),
+        c._counter_bump("brands/bosch", "deviceCount", "lastDeviceId", "d1"),
+    ]
+    ok = AsyncMock(return_value=(True, ""))
+    with patch.object(c, "_commit", ok):
+        assert await c._commit_create_ex("tok", "profiles/p1", {}, counters=counters) == (True, True)
+    dup = AsyncMock(return_value=(False, "ALREADY_EXISTS"))
+    with patch.object(c, "_commit", dup):
+        assert await c._commit_create_ex("tok", "profiles/p1", {}, counters=counters) == (True, False)
+    s.queue_post(_Resp(200, []))
+    items = await c.search_devices(appliance_type="washer")
+    wat = next(i for i in items if i["id"] == "washer__bosch__wat")
+    assert wat["profileCount"] == 1
+    s.queue_post(_Resp(200, []))
+    brands = await c.list_brands(q="b")
+    assert next(b for b in brands if b["id"] == "bosch")["deviceCount"] == 2
+    # An index built after the write already counts it.
+    c._count_bumps = {k: [("2026-10-01T00:00:00Z", f) for _a, f in v] for k, v in c._count_bumps.items()}
+    c._invalidate_catalog_cache()
+    s.queue_post(_Resp(200, []))
+    items = await c.search_devices(appliance_type="washer")
+    assert next(i for i in items if i["id"] == "washer__bosch__wat").get("profileCount", 0) == 0

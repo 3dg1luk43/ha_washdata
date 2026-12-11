@@ -34,12 +34,18 @@ jobs:
   check-completeness:
     name: Check PR Description
     runs-on: ubuntu-latest
+    # The PRs this check failed on, and whether it got through the list at all:
+    # close-stale skips only those PRs, not every stale one (PR #558 review).
+    outputs:
+      failed: ${{ steps.check.outputs.failed }}
+      done: ${{ steps.check.outputs.done }}
     # Comments and labels the PR (issues API) and closes it when template is absent (pulls API).
     permissions:
       issues: write
       pull-requests: write
     steps:
       - name: Validate PR template completeness
+        id: check
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -53,13 +59,17 @@ jobs:
               ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
               : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
             const failures = [];
+            const failed = [];
             for (const pr of prs) {
               try {
                 await checkCompleteness(pr);
               } catch (e) {
                 failures.push(`#${pr.number}: ${e.message}`);
+                failed.push(pr.number);
               }
             }
+            core.setOutput('failed', JSON.stringify(failed));
+            core.setOutput('done', 'true');
             if (failures.length) core.setFailed(`Completeness check failed for ${failures.join('; ')}`);
 
             async function checkCompleteness(pr) {
@@ -188,12 +198,16 @@ jobs:
   check-issue-link:
     name: Check Linked Accepted Issue
     runs-on: ubuntu-latest
+    outputs:
+      failed: ${{ steps.check.outputs.failed }}
+      done: ${{ steps.check.outputs.done }}
     # Reads PR files/issues and may comment on and close the PR.
     permissions:
       issues: write
       pull-requests: write
     steps:
       - name: Verify PR is linked to an accepted issue
+        id: check
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -205,13 +219,17 @@ jobs:
               ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
               : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
             const failures = [];
+            const failed = [];
             for (const pr of prs) {
               try {
                 await checkIssueLink(pr);
               } catch (e) {
                 failures.push(`#${pr.number}: ${e.message}`);
+                failed.push(pr.number);
               }
             }
+            core.setOutput('failed', JSON.stringify(failed));
+            core.setOutput('done', 'true');
             if (failures.length) core.setFailed(`Issue link check failed for ${failures.join('; ')}`);
 
             async function checkIssueLink(pr) {
@@ -467,11 +485,17 @@ jobs:
   # Closes PRs past their grace period. A job of this sweep, after both checks, so
   # it closes on labels refreshed seconds ago: run on its own it closed a PR whose
   # template was completed, or whose issue was linked, after the last sweep
-  # (PR #558 review). Skipped when either check failed: it retries the next day.
+  # (PR #558 review). A PR either check failed on is skipped and retried the next
+  # day; the others still close. Skipped whole when a check did not get through
+  # the PR list (no `done`), since then no label is known to be fresh.
   close-stale:
     name: Close PRs past their grace period
     needs: [check-completeness, check-issue-link]
-    if: github.event_name == 'schedule' && github.event.schedule == '0 11 * * *'
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'schedule' && github.event.schedule == '0 11 * * *'
+      && needs.check-completeness.outputs.done == 'true'
+      && needs.check-issue-link.outputs.done == 'true' }}
     runs-on: ubuntu-latest
     # Comments via the issues API (issues: write) and closes PRs (pull-requests: write).
     permissions:
@@ -480,11 +504,19 @@ jobs:
     steps:
       - name: Find and close stale PRs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          COMPLETENESS_FAILED: ${{ needs.check-completeness.outputs.failed }}
+          ISSUE_LINK_FAILED: ${{ needs.check-issue-link.outputs.failed }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            // The PRs a check failed on this run: their labels may be stale.
+            const checkFailed = new Set([
+              ...JSON.parse(process.env.COMPLETENESS_FAILED || '[]'),
+              ...JSON.parse(process.env.ISSUE_LINK_FAILED || '[]'),
+            ].map(Number));
 
             // Each rule closes PRs carrying `label`, `graceDays` after the label was applied.
             // NOTE: `awaiting maintainer` is intentionally NOT here -- check-issue-link documents
@@ -589,6 +621,10 @@ jobs:
               const cutoff = new Date(Date.now() - rule.graceDays * 24 * 60 * 60 * 1000);
               for (const pr of prs) {
                 if (closed.has(pr.number)) continue; // already closed under an earlier rule
+                if (checkFailed.has(pr.number)) {
+                  console.log(`Skipped PR #${pr.number} - a check failed on it this run; retry next run.`);
+                  continue;
+                }
                 if (!pr.labels.some(l => l.name === rule.label)) continue;
 
                 const appliedAt = await labelAppliedAt(pr.number, rule.label);

@@ -51,6 +51,9 @@ class _Detector:
             return True
         return False
 
+    def is_waiting_low_power(self):
+        return False
+
 
 def _sim(det: _Detector) -> _DetailSim:
     sim = object.__new__(_DetailSim)
@@ -61,23 +64,40 @@ def _sim(det: _Detector) -> _DetailSim:
     sim.base = T0
     sim.cursor = {}
     sim._sample = lambda _ts: None  # noqa: SLF001
+    sim._last_end = None  # noqa: SLF001
+    # The live watchdog's own phase: started when the cycle ran, 15 s off the
+    # last report here (PR #558 review).
+    sim._wd_next = T0 + timedelta(seconds=15)  # noqa: SLF001
     return sim
 
 
 def test_an_earlier_standby_close_wins() -> None:
     det = _Detector(flat_due=T0 + timedelta(seconds=600), standby_from=T0 + timedelta(seconds=100))
-    _sim(det)._watchdog_gap_ticks(T0 + timedelta(seconds=900))  # noqa: SLF001
+    _sim(det)._watchdog_ticks(T0 + timedelta(seconds=900))  # noqa: SLF001
     assert det.calls[-1] == ("standby", T0 + timedelta(seconds=105))
 
 
 def test_an_earlier_flat_stop_still_wins() -> None:
     det = _Detector(flat_due=T0 + timedelta(seconds=100), standby_from=T0 + timedelta(seconds=300))
-    _sim(det)._watchdog_gap_ticks(T0 + timedelta(seconds=900))  # noqa: SLF001
+    _sim(det)._watchdog_ticks(T0 + timedelta(seconds=900))  # noqa: SLF001
     assert det.calls[-1] == ("flat", T0 + timedelta(seconds=105))
 
 
 def test_on_one_tick_the_flat_stop_goes_first() -> None:
     at = T0 + timedelta(seconds=105)
     det = _Detector(flat_due=at, standby_from=at)
-    _sim(det)._watchdog_gap_ticks(T0 + timedelta(seconds=900))  # noqa: SLF001
+    _sim(det)._watchdog_ticks(T0 + timedelta(seconds=900))  # noqa: SLF001
     assert det.calls[-1] == ("flat", at)
+
+
+def test_the_standby_close_is_on_the_watchdogs_own_phase() -> None:
+    """PR #558 review (r15): a 30 s watchdog ticking 5 s after each half minute
+    since the standby report, the next report 610 s after it. Live, the tick at
+    +605 s closes on the strict 600 s window; the mean phase (+585, +615) checked
+    too early and then after the report."""
+    det = _Detector(flat_due=T0 + timedelta(hours=1), standby_from=T0 + timedelta(seconds=601))
+    sim = _sim(det)
+    sim._wd_next = T0 + timedelta(seconds=5)  # noqa: SLF001
+    sim._watchdog_ticks(T0 + timedelta(seconds=610))  # noqa: SLF001
+    assert det.calls[-1] == ("standby", T0 + timedelta(seconds=605))
+    assert det.state == STATE_OFF

@@ -31,7 +31,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import store_account
-from .const import QC_EDITED, QC_MANUAL, QC_RECORDING
+from .const import DOMAIN, QC_EDITED, QC_MANUAL, QC_RECORDING
 from .store_client import (
     STORE_UNREACHABLE,
     device_id,
@@ -464,17 +464,36 @@ class StoreBridge:
         """Record ``(local id, store cycle id, store program id, program)`` on each
         shared local cycle, then save once. The share already succeeded, so a failed
         save only costs the marker."""
+        ps = self._marker_store()
         changed = False
         for local_id, store_id, p_id, program in marks:
-            changed |= self._ps.set_cycle_store_share(
+            changed |= ps.set_cycle_store_share(
                 local_id, {"cycle_id": store_id, "profile_id": p_id, "program": program}
             )
         if not changed:
             return
         try:
-            await self._ps.async_save()
+            await ps.async_save()
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Could not save the store-share markers: %s", exc)
+
+    def _marker_store(self) -> Any:
+        """The store a share's markers belong in: this bridge's, or when its entry
+        reloaded during the upload the replacement's, whose save lands (the retired
+        one's writes nothing and a rename could share the cycle again, PR #558
+        review). A replacement still loading holds none of the cycles, so the marker
+        is skipped there rather than lost to its load. Never raises."""
+        try:
+            if getattr(self._ps, "retired", False) is not True:
+                return self._ps
+            managers = self._hass.data.get(DOMAIN)
+            mgr = managers.get(self._ps.entry_id) if isinstance(managers, dict) else None
+            live = getattr(mgr, "profile_store", None)
+            if live is None or live is self._ps or getattr(live, "retired", False) is True:
+                return self._ps
+            return live
+        except Exception:  # noqa: BLE001 - the share itself already succeeded
+            return self._ps
 
     async def share_device(
         self, brand: str, model: str, appliance_type: str, items: list[dict[str, Any]],

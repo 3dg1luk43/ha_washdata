@@ -2139,6 +2139,9 @@
     },
     "store_download": {
       "running": "Scaricamento dallo store"
+    },
+    "store_upload": {
+      "running": "Condivisione nello store"
     }
   },
   "setup": {

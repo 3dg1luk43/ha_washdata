@@ -46,6 +46,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    COMPLETION_BY_PROGRAMME_REASONS,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEVICE_TYPE_WASHING_MACHINE,
@@ -5054,22 +5055,34 @@ class ProfileStore:
     # ------------------------------------------------------------------
 
     def get_profile_median_duration(
-        self, profile_name: str, exclude_id: str | None = None, *, completed_only: bool = False
+        self, profile_name: str, exclude_id: str | None = None, *,
+        completed_only: bool = False, min_count: int = 2, natural_only: bool = False,
     ) -> float | None:
         """Median cycle duration (s) for this profile across all labeled cycles,
         without the cycle ``exclude_id`` (the Playground's replayed one).
         ``completed_only``: finished runs only, the programme length item 725
-        compares to (an underrun must not qualify another, PR #558 review). Never
-        raises."""
+        compares to (an underrun must not qualify another, PR #558 review), each
+        at its corrected ``manual_duration`` when plausible, as the envelope
+        learns it. ``natural_only``: runs that ended naturally
+        (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
+        stop or a force end; the same correction. ``min_count``: fewer durations
+        give None. Never raises."""
+        corrected = completed_only or natural_only
         try:
             durations = [
-                float(c["duration"])
+                (corrected and _sane_manual_duration(
+                    c.get("manual_duration"), float(c["duration"])
+                )) or float(c["duration"])
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
                 and (exclude_id is None or c.get("id") != exclude_id)
                 and (not completed_only or c.get("status") == "completed")
+                and (not natural_only or (
+                    c.get("status") in ("completed", "interrupted")
+                    and c.get("termination_reason") in COMPLETION_BY_PROGRAMME_REASONS
+                ))
             ]
-            return float(np.median(durations)) if len(durations) >= 2 else None
+            return float(np.median(durations)) if len(durations) >= max(1, min_count) else None
         except Exception:  # noqa: BLE001
             return None
 
@@ -5096,10 +5109,14 @@ class ProfileStore:
     # A4: Profile warm-up mode helper
     # ------------------------------------------------------------------
 
-    def get_profile_labeled_count(self, profile_name: str) -> int:
-        """Number of labeled cycles for this profile. Never raises."""
+    def get_profile_labeled_count(self, profile_name: str, exclude_id: str | None = None) -> int:
+        """Number of labeled cycles for this profile, without ``exclude_id``. Never raises."""
         try:
-            return sum(1 for c in self.get_past_cycles() if c.get("profile_name") == profile_name)
+            return sum(
+                1 for c in self.get_past_cycles()
+                if c.get("profile_name") == profile_name
+                and (exclude_id is None or c.get("id") != exclude_id)
+            )
         except Exception:  # noqa: BLE001
             return 0
 
@@ -8310,17 +8327,18 @@ class ProfileStore:
             MANUAL_DURATION_SPAN_BOUNDS[0], MANUAL_DURATION_SPAN_BOUNDS[1], trace_span_s,
         )
 
-    def _rebuild_envelope_sync(
-        self, labeled_cycles: list[CycleDict]
-    ) -> tuple[Any, list[float]] | None:
-        """Sync worker to parse data and build envelope (run in executor).
-
-        Degenerate cycles (a near-flat trace whose peak is a tiny fraction of the
-        profile's typical peak - e.g. a run where the power sensor wasn't
-        reporting) are excluded so they cannot pollute the envelope average that
-        the live matcher scores against, or drag ``avg_duration`` around.
-        User-pinned golden cycles are always kept.
-        """
+    def _envelope_members(self, labeled_cycles: list[CycleDict]) -> tuple[
+        list[tuple[CycleDict, Any]],
+        list[tuple[list[float], list[float], float]],
+        list[float],
+        list[bool],
+        frozenset[str],
+    ] | None:
+        """The runs an envelope build learns from, as :meth:`_rebuild_envelope_sync`
+        reads them: ``(decoded, members, durations, golden_mask, cut_short_ids)``,
+        ``members`` the ``(offsets, watts, duration)`` triples, or None without one.
+        Also the Playground's, for its tail references at an overridden Stop
+        Threshold (PR #558 review)."""
         # First pass: decompress everything and record each cycle's peak so we
         # can judge degeneracy relative to the profile (works for both a 2000W
         # dishwasher and a low-power pump).
@@ -8473,6 +8491,23 @@ class ProfileStore:
 
         if not raw_cycles_data:
             return None
+        return decoded, raw_cycles_data, durations, golden_mask, cut_short_ids
+
+    def _rebuild_envelope_sync(
+        self, labeled_cycles: list[CycleDict]
+    ) -> tuple[Any, list[float]] | None:
+        """Sync worker to parse data and build envelope (run in executor).
+
+        Degenerate cycles (a near-flat trace whose peak is a tiny fraction of the
+        profile's typical peak - e.g. a run where the power sensor wasn't
+        reporting) are excluded so they cannot pollute the envelope average that
+        the live matcher scores against, or drag ``avg_duration`` around.
+        User-pinned golden cycles are always kept.
+        """
+        members = self._envelope_members(labeled_cycles)
+        if members is None:
+            return None
+        decoded, raw_cycles_data, durations, golden_mask, cut_short_ids = members
 
         # Run Heavy Computation. When the profile has user-verified "golden"
         # cycles, they define the reference shape (see compute_envelope_worker).
@@ -13033,8 +13068,9 @@ class ProfileStore:
         ``match_rules.promotion_change`` on ``cycle`` as now labelled, against that
         programme's length without it (``programme_length_s`` with ``exclude_id``),
         read after the caller seeded the profile. A programme with nothing to
-        compare (fewer than two other labelled runs and no learned length) takes
-        the run as named. ``may_promote``: the label is the user's, on a cycle of
+        compare (no other labelled run and no stated length) takes the run as
+        named; one whose other runs all stopped short has no length and promotes
+        nothing. ``may_promote``: the label is the user's, on a cycle of
         ``past_cycles``; the minima are the live detector's (``detector_config``,
         pushed in by the manager), and without them nothing is promoted.
         ``keep``: neither the label nor the run moved. ``set_length_s``: the
@@ -13062,18 +13098,30 @@ class ProfileStore:
             programme = match_rules.programme_length_s(
                 self, str(label), profiles, exclude_id=cycle.get("id")
             )
-            if programme is None:
+            if programme is None and not self.get_profile_labeled_count(
+                str(label), exclude_id=cycle.get("id")
+            ):
+                # Nothing to compare: the run is the programme as named. Runs that
+                # all stopped short leave no length, so nothing is promoted.
                 programme = match_rules.profile_duration(cycle.get("duration"))
         cfg = getattr(self, "detector_config", None)
+        # The minima that filed the run, not today's (PR #558 review).
+        filed = match_rules.filed_minima(cycle, (
+            getattr(cfg, "interrupted_min_seconds", None),
+            getattr(cfg, "completion_min_seconds", None),
+        ))
         change = match_rules.promotion_change(
             cycle, programme,
             may_promote=may_promote, keep=keep,
-            interrupted_min_s=getattr(cfg, "interrupted_min_seconds", None),
-            completion_min_s=getattr(cfg, "completion_min_seconds", None),
+            interrupted_min_s=filed[0],
+            completion_min_s=filed[1],
         )
         if change == match_rules.PROMOTE:
             cycle["status"] = "completed"
             cycle["status_promoted"] = "user_label"
+            # Its intervals were dropped at its end: kept apart from the marker,
+            # which a trim or merge clears (PR #558 review).
+            cycle["no_cadence"] = True
             self._logger.info(
                 "Cycle %s of %.0fs is under the Completion Minimum but ran program "
                 "'%s' to its length: counted as finished now that it is labelled.",

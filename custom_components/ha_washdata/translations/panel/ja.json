@@ -2183,6 +2183,9 @@
         },
         "store_download": {
             "running": "ストアからダウンロード中"
+        },
+        "store_upload": {
+            "running": "ストアに共有中"
         }
     },
     "setup": {

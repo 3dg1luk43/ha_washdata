@@ -117,6 +117,9 @@ def manager(hass: Any) -> WashDataManager:
     ps.get_profiles = MagicMock(return_value={
         "Rinse": {"avg_duration": RINSE_S}, "Quick wash": {"avg_duration": QUICK_S},
     })
+    # Stated lengths, no labelled run yet: the length is the profile's own.
+    ps.get_profile_median_duration = MagicMock(return_value=None)
+    ps.get_profile_labeled_count = MagicMock(return_value=0)
     ps.async_add_cycle = AsyncMock()
     ps.async_clear_active_cycle = AsyncMock()
     ps.async_rebuild_envelope = AsyncMock()
@@ -275,7 +278,11 @@ def test_the_length_is_the_underrun_badges_median() -> None:
     store.get_profile_median_duration = MagicMock(return_value=550.0)
     assert match_rules.programme_length_s(store, "Rinse", {"Rinse": {"avg_duration": 400.0}}) == 550.0
     store.get_profile_median_duration = MagicMock(return_value=None)
+    store.get_profile_labeled_count = MagicMock(return_value=0)
     assert match_rules.programme_length_s(store, "Rinse", {"Rinse": {"avg_duration": 400.0}}) == 400.0
+    # Labelled runs, none finished: their average is no programme length.
+    store.get_profile_labeled_count = MagicMock(return_value=2)
+    assert match_rules.programme_length_s(store, "Rinse", {"Rinse": {"avg_duration": 400.0}}) is None
     cyc = _ended(300.0, "Rinse")
     assert match_rules.completed_by_programme(cyc, 550.0, **LIMITS) is False  # 0.545 < 0.55
     assert match_rules.completed_by_programme(cyc, 540.0, **LIMITS) is True
@@ -292,7 +299,7 @@ async def test_a_promoted_run_arms_the_tumble_tracker(
         await manager._async_process_cycle_end(cycle)
         await hass.async_block_till_done()
     assert cycle["status"] == "completed"
-    arm.assert_called_once_with(cycle)
+    arm.assert_called_once_with(cycle, replay=None)
 
 
 async def test_the_promotion_uses_the_minima_of_the_end(
@@ -328,3 +335,117 @@ async def test_a_promoted_end_commits_its_held_cadence(
     await hass.async_block_till_done()
     assert (lm._sample_interval_model.count == 40) is kept  # noqa: SLF001
     assert "tok" not in lm._label_held_cadence  # noqa: SLF001
+
+
+async def test_an_interrupted_end_keeps_the_minima_it_was_filed_by(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review (r10 #12, r16): a later label promoted the run under the
+    minima of that day, not those that filed it."""
+    manager.profile_store.async_match_profile = AsyncMock(return_value=_result("Rinse", conf=0.1))
+    cycle = _cycle(400.0)
+    await manager._async_process_cycle_end(cycle, end_minima=(150, 900))
+    await hass.async_block_till_done()
+    assert cycle["status"] == "interrupted"
+    assert cycle["status_minima"] == [150, 900]
+
+
+def test_a_later_label_judges_the_run_by_the_minima_that_filed_it() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.ha_washdata.profile_store import ProfileStore
+
+    store = ProfileStore(MagicMock(), "minima")
+    store._data["profiles"] = {"Rinse": {"avg_duration": 180.0}}
+    run = {
+        "id": "r", "profile_name": "Rinse", "duration": 120.0, "status": "interrupted",
+        "termination_reason": TerminationReason.TIMEOUT, "status_minima": [150, 600],
+    }
+    store._data["past_cycles"] = [run]
+    # The Interrupted Minimum was lowered to 90 s after the run ended.
+    store.detector_config = SimpleNamespace(interrupted_min_seconds=90, completion_min_seconds=600)
+    assert store.settle_promotion(run, may_promote=True) is None
+    assert run["status"] == "interrupted"
+    del run["status_minima"]  # an older run: today's minima, as before
+    assert store.settle_promotion(run, may_promote=True) == match_rules.PROMOTE
+
+
+async def test_a_tumble_during_the_final_match_counts_for_a_promoted_run(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review (r10 #16, r15 B9): a burst that started and ended while the
+    final match ran reached the tumble tracker before it was armed, and was lost."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.ha_washdata import trigger_rules
+
+    cycle = _cycle(400.0)
+    end = dt_util.utcnow()
+    cycle["end_time"] = end.isoformat()
+    manager.detector.config.start_threshold_w = 50.0
+    manager.detector.config.stop_threshold_w = 5.0
+    manager._current_power = 0.0
+
+    async def _match(*_a: Any, **_k: Any) -> Any:
+        manager._track_tumble(300.0, end + timedelta(seconds=2))
+        manager._track_tumble(0.0, end + timedelta(seconds=20))
+        return _result("Rinse")
+
+    manager.profile_store.async_match_profile = AsyncMock(side_effect=_match)
+    manager._hold_tumbles_for_end()
+    with patch.object(trigger_rules, "trigger_offered", return_value=True), patch.object(
+        manager, "_fire_device_trigger"
+    ) as fire:
+        await manager._async_process_cycle_end(cycle, end_minima=(150, 900))
+        await hass.async_block_till_done()
+    assert cycle["status"] == "completed"
+    tumbles = [c for c in fire.call_args_list if c.args and c.args[0] == "still_tumbling"]
+    assert len(tumbles) == 1 and tumbles[0].kwargs["burst_seconds"] == 18
+
+
+def _dryer(on_end: Any, states: list[str] | None = None) -> CycleDetector:
+    return CycleDetector(
+        config=CycleDetectorConfig(
+            min_power=2.0, off_delay=120, min_off_gap=120, stop_threshold_w=1.0,
+            start_threshold_w=3.0, completion_min_seconds=900, interrupted_min_seconds=150,
+            device_type="dryer", anti_wrinkle_enabled=True,
+            start_energy_threshold=0.01, end_energy_threshold=0.05, start_duration_threshold=1.0,
+        ),
+        on_state_change=lambda _o, n: (states.append(n) if states is not None else None),
+        on_cycle_end=on_end,
+    )
+
+
+@pytest.mark.parametrize("when", ["inside the end", "after the end"])
+def test_a_promoted_dryer_end_keeps_the_anti_crease_watch(when: str) -> None:
+    """PR #558 review (r6): a short dryer run counted finished went to Finished,
+    not the anti-crease watch, so its later tumbles could open a cycle."""
+    from datetime import datetime, timezone
+
+    from custom_components.ha_washdata.cycle_detector import STATE_ANTI_WRINKLE
+
+    def on_end(_cycle: dict[str, Any]) -> None:
+        det.hold_end_for_label()
+        if when == "inside the end":
+            det.count_end_as_finished(datetime.now(timezone.utc))
+
+    states: list[str] = []
+    det = _dryer(on_end, states)
+    _short_run(det, seconds=400.0)
+    if when == "after the end":
+        assert det.state == STATE_INTERRUPTED
+        assert det.count_end_as_finished(datetime.now(timezone.utc)) is True
+        assert det.state == STATE_ANTI_WRINKLE
+    assert STATE_ANTI_WRINKLE in states and STATE_FINISHED not in states
+
+
+def test_a_held_dryer_end_left_interrupted_has_no_watch() -> None:
+    def on_end(_cycle: dict[str, Any]) -> None:
+        det.hold_end_for_label()
+
+    det = _dryer(on_end)
+    _short_run(det)
+    det.settle_end_label()
+    assert det.state == STATE_INTERRUPTED

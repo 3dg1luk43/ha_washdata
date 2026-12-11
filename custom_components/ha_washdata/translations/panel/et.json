@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Poest allalaadimine"
+    },
+    "store_upload": {
+      "running": "Poodi jagamine"
     }
   },
   "setup": {

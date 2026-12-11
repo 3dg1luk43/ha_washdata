@@ -2252,6 +2252,9 @@
     },
     "store_download": {
       "running": "Загрузка из магазина"
+    },
+    "store_upload": {
+      "running": "Публикация в магазине"
     }
   },
   "setup": {

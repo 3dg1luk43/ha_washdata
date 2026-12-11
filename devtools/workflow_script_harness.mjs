@@ -189,8 +189,10 @@ const github = {
   },
   paginate: async (fn, params) => (await fn(params)).data,
 };
+const outputs = {};
 const core = {
   setFailed: m => { failed = String(m); },
+  setOutput: (k, v) => { outputs[k] = String(v); },
   warning: m => logs.push(`warning: ${m}`),
   info: m => logs.push(String(m)),
 };
@@ -207,6 +209,8 @@ console.warn = (...a) => logs.push(`warn: ${a.map(String).join(' ')}`);
 const origSetTimeout = globalThis.setTimeout;
 // A retry's back-off fires at once: the script's waits are not what is tested.
 globalThis.setTimeout = (fn, _ms, ...args) => origSetTimeout(fn, 0, ...args);
+// The step's `env:` (the workflow passes job outputs to a script this way).
+for (const [k, v] of Object.entries(spec.env || {})) process.env[k] = String(v);
 try {
   if (spec.now) {
     const fixed = new Date(spec.now).getTime();
@@ -226,4 +230,4 @@ const out = {};
 for (const it of items.values()) {
   out[it.number] = { state: it.state, labels: it.labels, comments: it.comments.map(c => c.body) };
 }
-process.stdout.write(JSON.stringify({ writes, items: out, logs, failed }, null, 2));
+process.stdout.write(JSON.stringify({ writes, items: out, logs, failed, outputs }, null, 2));

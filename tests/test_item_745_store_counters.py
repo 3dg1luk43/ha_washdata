@@ -210,3 +210,32 @@ async def test_refused_brand_credit_still_promotes_the_device_and_checks_the_bra
     promote_alone, flip = _commits(s)[-2:]
     assert len(promote_alone) == 1 and promote_alone[0]["updateMask"] == {"fieldPaths": ["status"]}
     assert flip[0]["update"]["name"].endswith("/documents/brands/bosch")
+
+
+async def test_a_later_confirm_of_an_approved_device_retries_the_brand_flip():
+    """r16 B25: a brand flip that failed when its device was promoted is retried by
+    the next confirmation of that device, without a second device approval or a
+    second approvedDeviceCount credit."""
+    s = _confirm_session(
+        {"confirmCount": {"integerValue": "7"}, "status": {"stringValue": "approved"},
+         "brand_lc": {"stringValue": "bosch"}},
+        brand_fields={"status": {"stringValue": "pending"}, "approvedDeviceCount": {"integerValue": "5"}},
+    )
+    s.queue_post(_Resp(200, {}))  # brand status flip
+    c = _client(s)
+    assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "approved"
+    confirm, flip = _commits(s)
+    assert len(flip) == 1 and flip[0]["updateMask"] == {"fieldPaths": ["status"]}
+    assert flip[0]["update"]["name"].endswith("/documents/brands/bosch")
+    assert "updateTransforms" not in flip[0]
+
+
+async def test_a_confirm_skips_the_brand_read_once_this_client_approved_it():
+    s = _confirm_session(
+        {"confirmCount": {"integerValue": "7"}, "status": {"stringValue": "approved"},
+         "brand_lc": {"stringValue": "bosch"}},
+    )
+    c = _client(s)
+    c._brand_status_overrides["bosch"] = ("approved", "2026-12-11T00:00:00Z")  # noqa: SLF001
+    assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "approved"
+    assert len(_commits(s)) == 1 and len(s.gets) == 2  # device + config, no brand read

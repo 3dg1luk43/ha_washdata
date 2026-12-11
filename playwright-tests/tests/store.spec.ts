@@ -439,7 +439,12 @@ test('share-device tree enumerates all reference cycles and uploads the selectio
   await bootPanel(page, {
     ...storeHandlers(),
     'ha_washdata/get_shareable_cycles': SHAREABLE,
-    'ha_washdata/store_upload_device': { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
+    // The upload runs as a registry task: the reply is its id, the bundle its result.
+    'ha_washdata/store_upload_device': { task_id: 'up1' },
+    'ha_washdata/get_task_result': {
+      id: 'up1', state: 'done',
+      result: { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
+    },
   });
   await clickTab(page, 'settings');
   await page.locator('[data-action="store-share-device"]').click();
@@ -459,6 +464,7 @@ test('share-device tree enumerates all reference cycles and uploads the selectio
   expect(items.every((i) => i.local_cycle_id && i.program)).toBe(true);
   // The program with a local phase map bundles its phases by default.
   expect(calls[0].include_phases).toEqual(['Cotton 40°C']);
+  await assertWsCalled(page, 'ha_washdata/get_task_result');
 });
 
 test('share tree can bundle device settings via the include-settings toggle', async ({ page }) => {

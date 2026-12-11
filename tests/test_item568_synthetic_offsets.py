@@ -267,10 +267,12 @@ def test_recorded_keepalives_are_fed_once_and_as_the_watchdog_fed_them() -> None
     assert in_pause == [(57.0 + 600, 0.5, True, True), (87.0 + 600, 0.5, True, True),
                         (117.0 + 600, 0.5, True, True), (217.0 + 600, 0.5, True, False)]
 
-    # Without the list: as before, rows are reports and the emulation fills the gaps.
+    # Without the list: as before, rows are reports and the emulation fills the gaps,
+    # on the live watchdog's own phase (10 s past each half minute here, from when
+    # the run started; PR #558 review), once a report is a watchdog interval old.
     legacy = [f for f in _feeds(dict(base)) if 600.0 < f[0] < 830.0]
     assert [f for f in legacy if not f[2]] == [(t, 0.5, False, True) for t in pause]
-    assert [f[0] for f in legacy if f[2]] == [645.0, 162.0 + 600, 192.0 + 600]
+    assert [f[0] for f in legacy if f[2]] == [640.0, 760.0, 790.0]
 
 
 # --- (b) replay: a re-reporting plug is not a silent one -----------------------------

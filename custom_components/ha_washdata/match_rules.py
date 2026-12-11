@@ -1127,6 +1127,27 @@ def interrupted_by_minimum_only(
         return False
 
 
+def filed_minima(cycle: Any, fallback: tuple[Any, Any]) -> tuple[Any, Any]:
+    """The (Interrupted, Completion) minima an interrupted end was filed by.
+
+    ``status_minima`` as the manager stored it at the end; ``fallback`` (today's
+    settings) for a run without it or with an unusable one, so a later label
+    judges a run as its end did (PR #558 review). Pure, never raises.
+    """
+    try:
+        raw = cycle.get("status_minima")
+        if isinstance(raw, (list, tuple)) and len(raw) == 2:
+            floor, minimum = (float(v) for v in raw)
+            if (
+                all(math.isfinite(v) and v >= 0.0 for v in (floor, minimum))
+                and not any(isinstance(v, bool) for v in raw)
+            ):
+                return raw[0], raw[1]
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        pass
+    return fallback
+
+
 def completed_by_programme(
     cycle: Any, programme_s: Any, *, interrupted_min_s: Any, completion_min_s: Any
 ) -> bool:
@@ -1219,9 +1240,15 @@ def programme_length_s(
 ) -> float | None:
     """The labelled programme's length :func:`completed_by_programme` compares to.
 
-    The median over its labelled cycles that finished (``get_profile_median_duration``
-    with ``completed_only``: an underrun must not qualify another, PR #558 review),
-    else its ``avg_duration``. ``exclude_id``: a stored cycle left out of the
+    The median over its labelled cycles that finished, one is enough
+    (``get_profile_median_duration`` with ``completed_only``: an underrun must not
+    qualify another, PR #558 review). Without one, the median of its natural ends
+    (``natural_only``): a programme whose runs all end under the Completion
+    Minimum is item 725's own case, and withholding a length there let the
+    minimum ratchet over it (``tests/test_suggestion_loop_fixed_point.py``).
+    Never a stop or a force end: those shortened ``avg_duration`` (PR #558
+    review), which is read only when no other cycle carries the label (a stated
+    length); else None, so nothing is promoted. ``exclude_id``: a stored cycle left out of the
     median, the Playground's replayed one (the manager asks before the cycle is
     stored, register item 727). ``profiles`` may be a callable returning them, called
     only when the median is missing (the Playground's costs an envelope build). Never
@@ -1229,12 +1256,19 @@ def programme_length_s(
     """
     try:
         median = store.get_profile_median_duration(
-            profile, exclude_id=exclude_id, completed_only=True
+            profile, exclude_id=exclude_id, completed_only=True, min_count=1
         )
+        if not isinstance(median, (int, float)) or isinstance(median, bool):
+            median = store.get_profile_median_duration(
+                profile, exclude_id=exclude_id, natural_only=True, min_count=1
+            )
         if isinstance(median, (int, float)) and not isinstance(median, bool):
             got = profile_duration(median)
             if got is not None:
                 return got
+        others = store.get_profile_labeled_count(profile, exclude_id=exclude_id)
+        if not isinstance(others, int) or isinstance(others, bool) or others:
+            return None
         if callable(profiles):
             profiles = profiles()
         prof = profiles.get(profile) if isinstance(profiles, dict) else None

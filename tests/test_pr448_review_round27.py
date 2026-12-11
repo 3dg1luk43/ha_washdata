@@ -523,6 +523,7 @@ def _flush_mgr(pending):
     # and these tests keep checking the queue order (test_issue_553_* the wait).
     m._start_card_sent_at = None
     m._lifecycle_handover_pending = False
+    m._lifecycle_replaced_phones = set()  # no phone's start card was replaced
     m.log: list = []
 
     def _dispatch(message, **kw):

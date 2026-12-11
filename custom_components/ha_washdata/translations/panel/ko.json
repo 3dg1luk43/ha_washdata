@@ -2183,6 +2183,9 @@
         },
         "store_download": {
             "running": "스토어에서 다운로드 중"
+        },
+        "store_upload": {
+            "running": "스토어에 공유 중"
         }
     },
     "setup": {

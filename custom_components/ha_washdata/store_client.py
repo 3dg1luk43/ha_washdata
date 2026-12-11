@@ -449,6 +449,10 @@ class StoreClient:
         self._status_overrides: dict[str, tuple[str, str]] = {}
         # The same for brands this client promoted (brand_lc -> (status, UTC stamp)).
         self._brand_status_overrides: dict[str, tuple[str, str]] = {}
+        # Parent counters this client's creates moved ("devices/<id>" -> [(UTC stamp,
+        # field)]): an indexed row keeps its old count until the next build, and the
+        # delta only carries new entries (PR #558 review). See _with_count_bumps.
+        self._count_bumps: dict[str, list[tuple[str, str]]] = {}
         # Bumped on every catalog invalidation; a read captures it before its query and only
         # caches the result if it is unchanged afterwards, so an in-flight read that spans an
         # invalidation cannot re-cache a pre-write snapshot.
@@ -825,10 +829,13 @@ class StoreClient:
         if index is None:
             return None
         rows = {r["id"]: r for r in index["devices"]}
+        fresh: set[str] = set()
         for r in await self._index_delta("devices", index["generatedAt"], _DEVICE_LIST_FIELDS):
             r.setdefault("brand_lc", str(r.get("brand") or "").lower())
             r.setdefault("model_lc", str(r.get("model") or "").lower())
             rows[r["id"]] = r
+            fresh.add(r["id"])
+        self._with_count_bumps("devices", rows, index["generatedAt"], fresh)
         # The delta only carries entries CREATED after the build, so a device this
         # client just promoted (confirm_device) still reads "pending" from the index.
         for did, (status, at) in self._status_overrides.items():
@@ -976,9 +983,12 @@ class StoreClient:
         index = await self._catalog_index()
         if index is not None:
             rows = {r["id"]: r for r in index["brands"]}
+            fresh: set[str] = set()
             for r in await self._index_delta("brands", index["generatedAt"], _BRAND_LIST_FIELDS):
                 r.setdefault("brand_lc", str(r.get("id") or "").lower())
                 rows[r["id"]] = r
+                fresh.add(r["id"])
+            self._with_count_bumps("brands", rows, index["generatedAt"], fresh)
             # A promotion this client made, which the index learns at its next build.
             for bid, (status, at) in self._brand_status_overrides.items():
                 if bid in rows and at > index["generatedAt"]:
@@ -1299,6 +1309,42 @@ class StoreClient:
             "currentDocument": {"exists": True},
         }
 
+    def _note_count_bumps(self, counters: list[dict[str, Any]]) -> None:
+        """Record the parent counters a committed create moved (:meth:`_counter_bump`
+        writes), for :meth:`_with_count_bumps`. Only a create the store accepted
+        calls this, so a duplicate upload adds nothing."""
+        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
+        for write in counters:
+            try:
+                rel = str(write["update"]["name"]).split("/documents/", 1)[1]
+                field = str(write["updateTransforms"][0]["fieldPath"])
+            except (KeyError, IndexError, TypeError):
+                continue
+            self._count_bumps.setdefault(rel, []).append((at, field))
+
+    def _with_count_bumps(
+        self, collection: str, rows: dict[str, dict[str, Any]], generated_at: str,
+        fresh: set[str],
+    ) -> None:
+        """Add to the index rows of ``collection`` the counts this client's creates
+        moved after the index was built (a first programme shared to an indexed
+        device showed no programme until the next build, PR #558 review), at no
+        read. Rows in ``fresh`` (the delta, read from Firestore after the write)
+        already carry them; bumps the index has caught up with are dropped."""
+        for rel in list(self._count_bumps):
+            later = [(at, f) for at, f in self._count_bumps[rel] if at > generated_at]
+            if not later:
+                self._count_bumps.pop(rel, None)
+                continue
+            self._count_bumps[rel] = later
+            coll, _sep, rid = rel.partition("/")
+            if coll != collection or rid not in rows or rid in fresh:
+                continue
+            row = dict(rows[rid])
+            for _at, field in later:
+                row[field] = _favorite_count(row.get(field)) + 1
+            rows[rid] = row
+
     async def _commit_create_ex(
         self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
         counters: list[dict[str, Any]] | None = None,
@@ -1330,7 +1376,9 @@ class StoreClient:
             if ok:
                 # The counters move the parents' counts too (a recording bumps its
                 # device's cycleCount), so any create with them drops the cached
-                # catalogue rows, the index-delta ones included (PR #558 review).
+                # catalogue rows, the index-delta ones included (PR #558 review),
+                # and the indexed rows show them until the next build.
+                self._note_count_bumps(counters)
                 self._invalidate_catalog_cache()
                 return (True, True)
             if "ALREADY_EXISTS" in body:
@@ -1744,6 +1792,14 @@ class StoreClient:
                 # Promotion changes catalog visibility (pending -> approved); drop cached
                 # listings so the newly-approved device shows in approved-only searches now.
                 self._invalidate_catalog_cache()
+        elif status == "approved":
+            # The device was credited when it was promoted; a brand flip that failed
+            # then is retried here, without a second credit (r16 B25). One brand read,
+            # skipped once this client has seen the brand approved.
+            b_lc = str(dev.get("brand_lc") or "")
+            if (b_lc and "/" not in b_lc
+                    and self._brand_status_overrides.get(b_lc, ("",))[0] != "approved"):
+                await self._maybe_promote_brand(token, b_lc)
         return {"confirmed": True, "confirmCount": count, "status": status}
 
     async def rate_device(self, refresh_token: str, uid: str, device_id: str, rating: int) -> bool:

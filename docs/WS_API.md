@@ -120,7 +120,7 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `store_set_prefs` | entry_id, prefs | `StorePrefsResponse` |
 | `store_import_cycle` | entry_id, cycle_id, target_profile?, new_profile_name? | `StoreImportResponse` |
 | `store_upload_cycle` | entry_id, local_cycle_id, program, description? | `StoreUploadResponse` |
-| `store_upload_device` | entry_id, items, include_phases?, include_settings? | `StoreUploadDeviceResponse` |
+| `store_upload_device` | entry_id, items, include_phases?, include_settings? | `StartTaskResponse` |
 | `store_download_device` | entry_id, device_id, include_settings? | `StartTaskResponse` |
 | `get_shareable_cycles` | entry_id | `GetShareableCyclesResponse` |
 | `blueprints/list` | refresh? | `BlueprintsListResponse` |
@@ -2062,21 +2062,11 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `include_phases` | no | list |
 | `include_settings` | no | bool |
 
-**Response** (`StoreUploadDeviceResponse`)
+**Response** (`StartTaskResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
-| `ok` | no | bool |
-| `cycle_ids` | no | list |
-| `created` | no | number |
-| `duplicates` | no | number |
-| `results` | no | list |
-| `errors` | no | list |
-| `error` | no | str |
-| `detail` | no | str \| null |
-| `value` | no | str |
-| `max` | no | number |
-| `disabled` | no | bool |
+| `task_id` | yes | str |
 
 ## `ha_washdata/store_download_device`
 
@@ -2144,3 +2134,19 @@ A command answering `StartTaskResponse` runs as a background task; its outcome a
 | `partial` | no | bool |
 | `failed_profiles` | no | number |
 | `error` | no | str |
+
+## `store_upload` (`StoreUploadDeviceResponse`)
+
+| Field | Always present | Type |
+| --- | --- | --- |
+| `ok` | no | bool |
+| `cycle_ids` | no | list |
+| `created` | no | number |
+| `duplicates` | no | number |
+| `results` | no | list |
+| `errors` | no | list |
+| `error` | no | str |
+| `detail` | no | str \| null |
+| `value` | no | str |
+| `max` | no | number |
+| `disabled` | no | bool |

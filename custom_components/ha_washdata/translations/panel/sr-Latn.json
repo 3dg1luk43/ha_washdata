@@ -2229,6 +2229,9 @@
     },
     "store_download": {
       "running": "Preuzimanje iz prodavnice"
+    },
+    "store_upload": {
+      "running": "Objavljivanje u prodavnici"
     }
   },
   "setup": {

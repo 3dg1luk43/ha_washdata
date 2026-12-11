@@ -2139,6 +2139,9 @@
     },
     "store_download": {
       "running": "Téléchargement depuis la boutique"
+    },
+    "store_upload": {
+      "running": "Partage vers la boutique"
     }
   },
   "setup": {

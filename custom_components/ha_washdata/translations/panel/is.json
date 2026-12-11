@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Sæki úr versluninni"
+    },
+    "store_upload": {
+      "running": "Deili í verslunina"
     }
   },
   "setup": {

@@ -2139,6 +2139,9 @@
     },
     "store_download": {
       "running": "A transferir da loja"
+    },
+    "store_upload": {
+      "running": "A partilhar na loja"
     }
   },
   "setup": {

@@ -236,6 +236,27 @@ async def test_pre_upgrade_lookup_unreachable_uploads_nothing(bridge):  # noqa: 
     assert not cyc.get("store_share")
 
 
+async def _share_refusal(hass, client, command: str) -> str | None:
+    """The refusal code of a queued share: the request's error for one cycle; for a
+    bundle, a registry task now (PR #558 review), its result's ``error``."""
+    import asyncio  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import task_registry
+
+    res = await client.receive_json()
+    if command == "store_upload_cycle":
+        assert res["success"] is False
+        return res["error"]["code"]
+    assert res["success"] is True
+    task = task_registry.get_registry(hass).get(res["result"]["task_id"])
+    for _ in range(200):
+        if task.state != task_registry.STATE_RUNNING:
+            break
+        await asyncio.sleep(0)
+    assert task.state == task_registry.STATE_DONE
+    return (task.result or {}).get("error")
+
+
 @pytest.mark.parametrize("command", ["store_upload_cycle", "store_upload_device"])
 async def test_a_share_that_waited_through_a_reload_shares_nothing(
     hass, setup_washdata_entry, hass_ws_client, monkeypatch, command
@@ -278,12 +299,11 @@ async def test_a_share_that_waited_through_a_reload_shares_nothing(
             store_bridge=old.store_bridge, config_entry=entry,
         )
     try:
-        res = await client.receive_json()
+        reason = await _share_refusal(hass, client, command)
     finally:
         hass.data[DOMAIN][entry.entry_id] = old
     assert calls == []
-    assert res["success"] is False
-    assert res["error"]["code"] == "entry_reloaded"
+    assert reason == "entry_reloaded"
 
 
 @pytest.mark.parametrize("command", ["store_upload_cycle", "store_upload_device"])
@@ -334,7 +354,37 @@ async def test_a_share_whose_appliance_changed_while_it_waited_shares_nothing(
         for _ in range(5):
             await asyncio.sleep(0)
         swapped.append(1)  # the settings save: model B
-    res = await client.receive_json()
+    assert await _share_refusal(hass, client, command) == "share_target_changed"
     assert calls == []
-    assert res["success"] is False
-    assert res["error"]["code"] == "share_target_changed"
+
+
+@pytest.mark.asyncio
+async def test_a_reload_during_the_upload_keeps_the_marker(bridge):  # noqa: F811
+    """PR #558 review (r10): the entry reloaded while the upload ran. The marker went
+    to the retired store, whose save writes nothing, so the replacement never
+    learned where the cycle went and a rename could share it again."""
+    import copy
+    from unittest.mock import AsyncMock, patch
+
+    from custom_components.ha_washdata.const import DOMAIN
+    from custom_components.ha_washdata.profile_store import ProfileStore
+
+    br, ps, cids = await _setup(bridge)
+    hass = bridge[2]
+    with patch("custom_components.ha_washdata.profile_store.WashDataStore"):
+        live = ProfileStore(hass, ps.entry_id, min_duration_ratio=0.0, max_duration_ratio=3.0)
+    live._store.async_save = AsyncMock()
+    live._data = copy.deepcopy(ps._data)
+    upload = br._client.upload_reference_cycle
+
+    async def _reload_meanwhile(*a, **k):
+        ps._retired = True  # the old entry unloaded during the upload ...
+        hass.data.setdefault(DOMAIN, {})[ps.entry_id] = MagicMock(profile_store=live)
+        return await upload(*a, **k)  # ... and its replacement loaded
+
+    br._client.upload_reference_cycle = _reload_meanwhile
+    res = await br.share_cycle(cids[0], "Jeans 30", "Bosch", "WAT28660", "washer")
+    assert res.get("store_cycle_id")
+    cycle, _origin = live.find_stored_cycle(cids[0])
+    assert cycle.get("store_share", {}).get("cycle_id") == res["store_cycle_id"]
+    live._store.async_save.assert_awaited()

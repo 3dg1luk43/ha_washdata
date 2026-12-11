@@ -334,6 +334,9 @@ _NOTIFY_QUEUE_CYCLE_EVENTS = frozenset({NOTIFY_EVENT_START, "pre_complete"})
 # A saved queue older than this is dropped on restore instead of delivered: a
 # "finished" from days ago is noise. Longer than any quiet window.
 _NOTIFY_QUEUE_MAX_AGE_S = 24 * 3600
+# An arrival after a restart waits this long for the door sensor's first usable
+# state (an open door means the load is out) before it reminds anyway.
+_ARRIVAL_DOOR_WAIT_S = 600
 
 
 # Detector states in which the power sensor must not be swapped out. Every state
@@ -846,6 +849,8 @@ class WashDataManager:
         # Register item 760: people who tapped "Remind me at home", with when, and
         # the listener on their presence.
         self._unload_home_waits: dict[str, datetime] = {}
+        # Arrivals held until the door reports after a restart (PR #558 review).
+        self._arrivals_awaiting_door: dict[str, datetime] = {}
         self._remove_unload_home_listener: Any | None = None
         self._remove_home_wait_recheck: Callable[[], None] | None = None
         # The finish notification's review answers (one listener per device).
@@ -861,6 +866,9 @@ class WashDataManager:
         # replaced it, or none was sent this cycle), and whether the #446 handover
         # clear is waiting for it to have been on the phone START_CARD_MIN_VISIBLE_S.
         self._start_card_sent_at: datetime | None = None
+        # Live phones whose start card another card already replaced this cycle:
+        # the handover clears only the others (PR #558 review).
+        self._lifecycle_replaced_phones: set[str] = set()
         self._lifecycle_handover_pending = False
         # The timer that runs a waiting handover on a plug that reports nothing
         # more (the watchdog never runs the live-progress check).
@@ -907,6 +915,9 @@ class WashDataManager:
         # tasks, re-read at most every TRIGGER_MAINTENANCE_RECHECK_S.
         self._live_triggers = trigger_rules.LiveTriggerTracker()
         self._tumble_tracker = trigger_rules.TumbleTracker()
+        # Raw readings seen while an interrupted end waits for its final label: a
+        # promotion replays them into the tracker it arms only then (PR #558 review).
+        self._end_tumble_buffer: list[tuple[float, datetime]] | None = None
         self._maintenance_triggers = trigger_rules.MaintenanceDueTracker()
         self._maintenance_checked: tuple[datetime, int] | None = None
         self._tumble_held: dict[str, Any] | None = None
@@ -4025,6 +4036,7 @@ class WashDataManager:
             if new_val == "on" and self._is_clean_state:
                 self.mark_unloaded("door open after restart", how="door")
                 return
+            self._release_arrivals_awaiting_door()
         # Ignore unavailability transitions, except that a door reported open when
         # the sensor comes back may start a fresh end dwell (a lost one was
         # cancelled above), through the same hand-over and eligibility check as an
@@ -5558,6 +5570,10 @@ class WashDataManager:
 
         time_since_complete = (now - self._cycle_completed_time).total_seconds()
 
+        if self._arrivals_awaiting_door:
+            # The door never reported after the restart: remind anyway.
+            self._release_arrivals_awaiting_door(now)
+
         if self._unload_home_waits:
             # A "Remind me at home" wait lapses after a day (item 760).
             active = self._active_home_waits(now)
@@ -6841,6 +6857,7 @@ class WashDataManager:
             completion_min_s=end_minima[1],
         ):
             self.detector.hold_end_for_label()
+            self._hold_tumbles_for_end()
         if not self._is_shutdown:
             self._cycle_end_task = self._spawn_tracked(
                 self._async_process_cycle_end(
@@ -7808,12 +7825,15 @@ class WashDataManager:
         # is a short programme run to its length (a 6.7 min Rinse), so it finished:
         # stored, announced and counted as such. Before the add and the announce.
         _promoted = False
+        _floor, _minimum = end_minima or (
+            self.detector.config.interrupted_min_seconds,
+            self.detector.config.completion_min_seconds,
+        )
+        if cycle_data.get("status") == "interrupted":
+            # A later label judges it by the minima it was filed by (PR #558 review).
+            cycle_data["status_minima"] = [_floor, _minimum]
         if label_gate_ok:
             _label = cycle_data.get("profile_name")
-            _floor, _minimum = end_minima or (
-                self.detector.config.interrupted_min_seconds,
-                self.detector.config.completion_min_seconds,
-            )
             if match_rules.completed_by_programme(
                 cycle_data,
                 match_rules.programme_length_s(self.profile_store, _label, profiles),
@@ -7840,10 +7860,12 @@ class WashDataManager:
                 # this cycle's, not a newer one's.
                 if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
                     # A finished end arms the still-tumbling tracker (#478) at
-                    # the end; a promoted one only now (PR #558 review).
-                    self._arm_tumble_tracker(cycle_data)
+                    # the end; a promoted one only now, with what it missed
+                    # meanwhile (PR #558 review).
+                    self._arm_tumble_tracker(cycle_data, replay=self._end_tumble_buffer)
                     self.detector.count_end_as_finished(utc_now())
                     self._notify_update()
+        self._end_tumble_buffer = None
         if not _promoted:
             self.learning_manager.drop_label_held_cadence(cycle_token)
             self._settle_end_hold(cycle_token)
@@ -9762,6 +9784,7 @@ class WashDataManager:
             self._lifecycle_handover_pending = False
             self._cancel_lifecycle_handover_timer()
             self._start_card_sent_at = None
+            self._lifecycle_replaced_phones = set()
 
     @staticmethod
     def _is_mobile_notify_service(notify_service: str | None) -> bool:
@@ -10039,7 +10062,7 @@ class WashDataManager:
                 self._live_notification_sent_count += 1
             self._last_live_notification_time = now
 
-    def _send_tag_clear(self, tag: str) -> None:
+    def _send_tag_clear(self, tag: str, services: list[str] | None = None) -> None:
         """Send the companion app's documented ``clear_notification`` for ``tag``.
 
         This is the ONLY way to end an iOS Live Activity (HA companion docs, "Live
@@ -10048,11 +10071,12 @@ class WashDataManager:
         this. There is no ``activity`` key in that API - the one this integration
         sent on the finished notification was never acted on, which is #446.
         """
-        if not self._notify_live_services:
+        targets = self._notify_live_services if services is None else services
+        if not targets:
             return
         self._send_notification_service(
             _CLEAR_NOTIFICATION_MARKER,
-            services=self._notify_live_services,
+            services=targets,
             event_type=NOTIFY_EVENT_LIVE,
             extra_vars={"tag": tag},
         )
@@ -10082,16 +10106,21 @@ class WashDataManager:
         handover still waiting would now delete THAT card: it is dropped. One sent
         only to phones the handover does not clear (``services`` outside the live
         services) replaced nothing there, and the handover still runs (PR #558
-        review).
+        review); one sent to some of them leaves the handover to the rest.
         """
         if event_type == NOTIFY_EVENT_START:
             self._start_card_sent_at = utc_now()
+            self._lifecycle_replaced_phones = set()
             return
-        if services is not None and not set(services) & set(self._notify_live_services):
+        live = set(self._notify_live_services)
+        hit = live if services is None else set(services) & live
+        if not hit:
             return
-        self._start_card_sent_at = None
-        self._lifecycle_handover_pending = False
-        self._cancel_lifecycle_handover_timer()
+        self._lifecycle_replaced_phones |= hit
+        if not live - self._lifecycle_replaced_phones:
+            self._start_card_sent_at = None
+            self._lifecycle_handover_pending = False
+            self._cancel_lifecycle_handover_timer()
 
     def _request_lifecycle_handover(self) -> None:
         """The #446 handover, or, while the start card is younger than
@@ -10162,9 +10191,16 @@ class WashDataManager:
         fall out of it for free: an Android user still sees one entry rather than
         a stale "cycle started" beside the live one, and a Live Activity left
         running under the OLD shared tag by a pre-0.5.7 build is ended here, so
-        the upgrade heals a frozen card instead of stranding it.
+        the upgrade heals a frozen card instead of stranding it. A phone whose start
+        card another card already replaced keeps that card.
         """
-        self._send_tag_clear(self._lifecycle_tag)
+        replaced = self._lifecycle_replaced_phones
+        if not replaced:
+            self._send_tag_clear(self._lifecycle_tag)
+            return
+        rest = [s for s in self._notify_live_services if s not in replaced]
+        if rest:
+            self._send_tag_clear(self._lifecycle_tag, services=rest)
 
     def _end_live_activity(self) -> None:
         """End the iOS Live Activity at cycle end (#446).
@@ -10707,8 +10743,22 @@ class WashDataManager:
             return  # a GPS update while home
         self._unload_home_arrived(new.entity_id)
 
-    def _unload_home_arrived(self, person: str) -> None:
-        """A waiting person got home: one reminder to their phones (item 760)."""
+    def _unload_home_arrived(self, person: str, *, door_checked: bool = False) -> None:
+        """A waiting person got home: one reminder to their phones (item 760).
+
+        After a restart the door may not have reported yet: one opened while HA
+        was down means the load is out, so the arrival waits for its first usable
+        state, at most ``_ARRIVAL_DOOR_WAIT_S`` (PR #558 review).
+        """
+        if (
+            not door_checked
+            and self._clean_door_recheck_pending
+            and self._is_clean_state
+            and person in self._unload_home_waits
+        ):
+            self._arrivals_awaiting_door.setdefault(person, utc_now())
+            return
+        self._arrivals_awaiting_door.pop(person, None)
         since = self._unload_home_waits.pop(person, None)
         if since is None:
             return
@@ -10749,6 +10799,12 @@ class WashDataManager:
             allow_presence_deferral=False,
             only_services=phones,
         )
+
+    def _release_arrivals_awaiting_door(self, now: datetime | None = None) -> None:
+        """Deliver the arrivals held for the door; with ``now``, only overdue ones."""
+        for person, since in list(self._arrivals_awaiting_door.items()):
+            if now is None or (now - since).total_seconds() >= _ARRIVAL_DOOR_WAIT_S:
+                self._unload_home_arrived(person, door_checked=True)
 
     @callback
     def _recheck_home_waits(self, _hass: HomeAssistant) -> None:
@@ -10858,6 +10914,7 @@ class WashDataManager:
         self._remove_unload_dismiss_listener()
         self._drop_held_clean_reminders()
         self._unload_home_waits = {}
+        self._arrivals_awaiting_door = {}
         self._remove_unload_home_tracking()
         self._unload_nag_dismissed = False
         self._last_unload_nag_time = None
@@ -11603,8 +11660,15 @@ class WashDataManager:
         if self._has_trigger_listeners():
             self._check_maintenance_triggers()
 
-    def _arm_tumble_tracker(self, cycle_data: dict[str, Any]) -> None:
-        """Watch for tumbles after this finished cycle (still_tumbling, #478)."""
+    def _arm_tumble_tracker(
+        self,
+        cycle_data: dict[str, Any],
+        replay: list[tuple[float, datetime]] | None = None,
+    ) -> None:
+        """Watch for tumbles after this finished cycle (still_tumbling, #478).
+
+        ``replay``: the readings since the end, when it is armed late (a promoted
+        end): they are fed from the end's quiet state, as they arrived."""
         if not trigger_rules.trigger_offered(TRIGGER_STILL_TUMBLING, self.device_type):
             return
         try:
@@ -11612,17 +11676,27 @@ class WashDataManager:
             finished_at = dt_util.as_utc(end) if end is not None else utc_now()
             self._tumble_tracker.arm(
                 finished_at,
-                float(self._current_power),
+                None if replay is not None else float(self._current_power),
                 float(self.detector.config.start_threshold_w),
             )
         except Exception:  # pylint: disable=broad-exception-caught
             self._logger.debug("Could not arm the tumble tracker", exc_info=True)
+            return
+        for power, at in replay or ():
+            self._track_tumble(power, at)
+
+    def _hold_tumbles_for_end(self) -> None:
+        """Keep the raw readings from now until the held end is settled."""
+        self._end_tumble_buffer = []
 
     def _track_tumble(self, power: float, now: datetime) -> None:
         """Feed a raw reading to the tumble tracker; send still_tumbling at the end
         of a tumble. Passive: detection never sees it. Never raises."""
         tracker = getattr(self, "_tumble_tracker", None)
         if tracker is None or not tracker.armed:
+            buffer = getattr(self, "_end_tumble_buffer", None)
+            if buffer is not None and len(buffer) < 4096:
+                buffer.append((power, now))
             return
         try:
             cfg = self.detector.config

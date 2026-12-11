@@ -1062,6 +1062,9 @@ class CycleDetector:
         # ending until it is counted as finished or settled as interrupted.
         self._end_cb_active: bool = False
         self._end_cb_finish: bool = False
+        # An end held for its label that would go into the anti-crease watch once
+        # counted finished: (tail floor or None,), else None (PR #558 review).
+        self._held_end_anti_wrinkle: tuple[float | None] | None = None
         self._end_hold_requested: bool = False
         self._end_label_pending: bool = False
         self._expected_duration: float = 0.0
@@ -3208,6 +3211,7 @@ class CycleDetector:
         timestamp: datetime,
         synthetic: bool = False,
         observed: bool = True,
+        cadence: bool = True,
     ) -> None:
         """Process a new power reading using robust dt-aware logic.
 
@@ -3373,7 +3377,11 @@ class CycleDetector:
         # 1060 s. Skipping them leaves the estimate describing the plug, which is
         # the only thing it is supposed to describe; the accumulators below still
         # advance on every reading, synthetic or not.
-        if not synthetic:
+        # ``cadence=False`` is the Playground's synthetic quiet tail (PR #558 r13):
+        # a stand-in for whatever the plug sent after the recorded trace, so it
+        # advances everything a report does except this estimate, which stays the
+        # plug's own as live (its reports or the keepalives) leaves it.
+        if not synthetic and cadence:
             self._update_cadence(dt)
         self._last_process_time = timestamp
 
@@ -7307,17 +7315,11 @@ class CycleDetector:
         finally:
             self._end_cb_active = False
 
-        target = STATE_FINISHED
-        if status == "interrupted" and not self._end_cb_finish:
-            target = STATE_INTERRUPTED
-        elif status == "force_stopped":
-            target = STATE_FORCE_STOPPED
-        elif (
-            status == "completed"
-            # A Finish is a finished run whether trusted or not (item 753): a
-            # dryer pressed during its anti-crease tumbles keeps the watch, so
-            # the next tumble does not open a cycle.
-            and (
+        # A Finish is a finished run whether trusted or not (item 753): a dryer
+        # pressed during its anti-crease tumbles keeps the watch, so the next
+        # tumble does not open a cycle.
+        anti_wrinkle_end = (
+            (
                 termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
                 or end_gate == EndGate.USER_FINISH
             )
@@ -7327,7 +7329,14 @@ class CycleDetector:
                 DEVICE_TYPE_DRYER,
                 DEVICE_TYPE_WASHER_DRYER,
             )
-        ):
+        )
+        target = STATE_FINISHED
+        if status == "interrupted" and not self._end_cb_finish:
+            target = STATE_INTERRUPTED
+        elif status == "force_stopped":
+            target = STATE_FORCE_STOPPED
+        elif anti_wrinkle_end and (status == "completed" or self._end_cb_finish):
+            # Counted finished inside the end (item 725) is finished too (PR #558).
             target = STATE_ANTI_WRINKLE
 
         # Set before the transition, whose callback refreshes the entities.
@@ -7352,17 +7361,23 @@ class CycleDetector:
         active_external = end_gate == EndGate.EXTERNAL and bool(self._power_readings) and (
             float(self._power_readings[-1][1]) >= float(self._config.stop_threshold_w)
         )
+        held_watch = (
+            target == STATE_INTERRUPTED and self._end_label_pending and anti_wrinkle_end
+        )
         aw_floor = (
             min(
                 self._anticrease_tail_floor(timestamp),
                 float(self._config.anti_wrinkle_max_power),
             )
-            if target == STATE_ANTI_WRINKLE and not (untrusted_finish or active_external)
+            if (target == STATE_ANTI_WRINKLE or held_watch)
+            and not (untrusted_finish or active_external)
             else None
         )
         self.reset(target_state=target, timestamp=timestamp)
         if aw_floor is not None and self._state == STATE_ANTI_WRINKLE:
             self._anticrease_tail_floor_w = aw_floor
+        # Counted finished after the end, it enters the watch then (PR #558 review).
+        self._held_end_anti_wrinkle = (aw_floor,) if held_watch else None
 
     # Stub methods for compatibility or simpler logic
     def hold_end_for_label(self) -> None:
@@ -7376,6 +7391,7 @@ class CycleDetector:
         """Item 725: the cycle-end label kept the end interrupted; show it so."""
         self._end_hold_requested = False
         self._end_label_pending = False
+        self._held_end_anti_wrinkle = None
 
     def count_end_as_finished(self, timestamp: datetime) -> bool:
         """Show the cycle that just ended as Finished, not Interrupted (item 725).
@@ -7391,10 +7407,21 @@ class CycleDetector:
         if self._end_cb_active:
             self._end_cb_finish = True
             return True
+        watch, self._held_end_anti_wrinkle = self._held_end_anti_wrinkle, None
+        back = self._probe_terminal_from
+        if watch is not None and (
+            self._state == STATE_INTERRUPTED
+            or (self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED)
+        ):
+            # A finished end with anti-wrinkle on goes into the watch, as a natural
+            # end does; a start probe out of it was its first tumble (PR #558 review).
+            self.reset(target_state=STATE_ANTI_WRINKLE, timestamp=timestamp)
+            if watch[0] is not None and self._state == STATE_ANTI_WRINKLE:
+                self._anticrease_tail_floor_w = watch[0]
+            return True
         if self._state == STATE_INTERRUPTED:
             self._transition_to(STATE_FINISHED, timestamp)
             return True
-        back = self._probe_terminal_from
         if self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED:
             self._probe_terminal_from = (STATE_FINISHED, back[1], STATE_FINISHED.capitalize())
             if self._probe_hidden_state == STATE_INTERRUPTED:

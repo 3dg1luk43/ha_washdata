@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Wird aus dem Store heruntergeladen"
+    },
+    "store_upload": {
+      "running": "Wird im Store geteilt"
     }
   },
   "setup": {

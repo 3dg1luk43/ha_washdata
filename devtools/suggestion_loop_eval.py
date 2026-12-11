@@ -196,6 +196,7 @@ from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
     detect_standby_above_stop,
     select_clean_cycles,
 )
+from custom_components.ha_washdata.profile_store import ProfileStore  # noqa: E402
 from custom_components.ha_washdata.signal_processing import integrate_cycle_wh  # noqa: E402
 from custom_components.ha_washdata.time_utils import (  # noqa: E402
     SYNTHETIC_OFFSETS_KEY,
@@ -551,7 +552,7 @@ class _ManagerTap:
         orig_pr, orig_end, orig_state = det.process_reading, det._on_cycle_end, det._on_state_change  # noqa: SLF001
 
         def process_reading(power: float, timestamp: Any, synthetic: bool = False,
-                            observed: bool = True) -> None:
+                            observed: bool = True, cadence: bool = True) -> None:
             if (
                 not synthetic and self._last is not None and det.state in self._ACTIVE
                 and timestamp <= self._t_recorded_end
@@ -561,7 +562,7 @@ class _ManagerTap:
                     self.pending.append(delta)
             if not synthetic:
                 self._last = timestamp
-            orig_pr(power, timestamp, synthetic, observed)
+            orig_pr(power, timestamp, synthetic, observed, cadence)
 
         def on_state_change(old: str, new: str) -> None:
             if new == STATE_STARTING and old in CADENCE_RESET_FROM_STATES:
@@ -1088,22 +1089,18 @@ RELABEL_MODES = ("quiet", "all")
 
 
 class _LabelledLengths:
-    """``get_profile_median_duration`` over a cycle list, the store's rule, for
-    ``match_rules.programme_length_s``."""
+    """A cycle list read by the store's own ``get_profile_median_duration`` and
+    ``get_profile_labeled_count``, for ``match_rules.programme_length_s`` (a copy
+    of the rule fell behind it, PR #558 review)."""
 
     def __init__(self, cycles: list[dict]) -> None:
         self._cycles = cycles
 
-    def get_profile_median_duration(
-        self, profile: str, exclude_id: Any = None, *, completed_only: bool = False
-    ) -> float | None:
-        durations = [
-            float(c["duration"]) for c in self._cycles
-            if isinstance(c, dict) and c.get("profile_name") == profile and c.get("duration")
-            and (exclude_id is None or c.get("id") != exclude_id)
-            and (not completed_only or c.get("status") == "completed")
-        ]
-        return float(np.median(durations)) if len(durations) >= 2 else None
+    def get_past_cycles(self) -> list[dict]:
+        return [c for c in self._cycles if isinstance(c, dict)]
+
+    get_profile_median_duration = ProfileStore.get_profile_median_duration
+    get_profile_labeled_count = ProfileStore.get_profile_labeled_count
 
 
 def relabel_hand_ends(

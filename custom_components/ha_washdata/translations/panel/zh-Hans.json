@@ -2183,6 +2183,9 @@
         },
         "store_download": {
             "running": "正在从商店下载"
+        },
+        "store_upload": {
+            "running": "正在分享到商店"
         }
     },
     "setup": {

@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Изтегляне от магазина"
+    },
+    "store_upload": {
+      "running": "Споделяне в магазина"
     }
   },
   "setup": {

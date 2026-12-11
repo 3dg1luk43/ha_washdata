@@ -2206,6 +2206,9 @@
     },
     "store_download": {
       "running": "Ladataan kaupasta"
+    },
+    "store_upload": {
+      "running": "Jaetaan kauppaan"
     }
   },
   "setup": {

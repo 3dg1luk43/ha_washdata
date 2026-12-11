@@ -45,7 +45,8 @@ def test_an_unhashable_imported_cycle_id_still_counts_maintenance() -> None:
 
 def test_interrupted_runs_do_not_set_the_programme_length() -> None:
     """A programme set to 7200 s with two 300 s interrupted runs labelled: the
-    third is not 55% of their 300 s median, it is 4% of the programme."""
+    third is not 55% of their 300 s median. Runs that all stopped short give
+    no length at all, so nothing is promoted against them (PR #558 review)."""
     store = _store()
     store._data["profiles"] = {"Eco": {"avg_duration": 7200.0}}
     store._data["past_cycles"] = [
@@ -55,7 +56,7 @@ def test_interrupted_runs_do_not_set_the_programme_length() -> None:
     length = match_rules.programme_length_s(
         store, "Eco", store.get_profiles(), exclude_id="r2"
     )
-    assert length == 7200.0
+    assert length is None
 
 
 def test_completed_runs_still_set_the_programme_length() -> None:

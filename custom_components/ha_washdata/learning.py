@@ -207,13 +207,15 @@ def counts_for_cadence(cycle: dict[str, Any]) -> bool:
     """Whether a stored cycle's intervals reached the cadence model live
     (:meth:`LearningManager.close_cycle_cadence`): completed, and not ended by a
     Finish, by hand or by a force stop. A run the user's label promoted later
-    (``status_promoted == "user_label"``) had its intervals dropped at its end; one
-    promoted by the cycle-end label committed them. Replay harnesses read it too."""
+    had its intervals dropped at its end (``no_cadence``, kept when a trim or a
+    merge drops ``status_promoted == "user_label"``, PR #558 review); one promoted
+    by the cycle-end label committed them. Replay harnesses read it too."""
     return (
         isinstance(cycle, dict)
         and cycle.get("status") == "completed"
         and cycle.get("termination_reason") not in _CADENCE_EXCLUDED_REASONS
         and cycle.get("status_promoted") != "user_label"
+        and not cycle.get("no_cadence")
     )
 
 

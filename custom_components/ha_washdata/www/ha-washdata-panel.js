@@ -16673,7 +16673,9 @@ class HaWashdataPanel extends HTMLElement {
         const includePhases = Array.from(m.includePhases || []).filter(p => selectedProgs.has(p));
         await this._busyRun('store-share-device', async () => {
           try {
-            const r = await this._ws({ type: `${_DOMAIN}/store_upload_device`, entry_id: eid, items, include_phases: includePhases, include_settings: !!m.includeSettings });
+            const started = await this._ws({ type: `${_DOMAIN}/store_upload_device`, entry_id: eid, items, include_phases: includePhases, include_settings: !!m.includeSettings });
+            // A registry task now (PR #558 review); its result is the old reply.
+            const r = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}).result : started;
             // Pre-flight gate error (not connected / no appliance): keep the modal open.
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');

@@ -821,7 +821,8 @@ class StoreRefreshCatalogResponse(TypedDict, total=False):
 
 
 class StoreUploadDeviceResponse(TypedDict, total=False):
-    """Result of sharing a whole-device bundle (multi-profile, multi-cycle)."""
+    """Result of sharing a whole-device bundle (multi-profile, multi-cycle): the
+    ``store_upload`` task's result."""
     ok: bool
     cycle_ids: list
     # New uploads, cycles the store already had, and the per-item results.
@@ -1047,7 +1048,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "store_get_device_profiles": StoreDeviceProfilesResponse,
     "store_get_catalog_entry": StoreCatalogEntryResponse,
     "store_refresh_catalog": StoreRefreshCatalogResponse,
-    "store_upload_device": StoreUploadDeviceResponse,
+    "store_upload_device": StartTaskResponse,
     "store_download_device": StartTaskResponse,
     "get_shareable_cycles": GetShareableCyclesResponse,
     "blueprints/list": BlueprintsListResponse,
@@ -1058,6 +1059,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
 #: kinds whose result the panel reads by key are listed; the rest stay ``Any``.
 WS_TASK_RESULT_TYPES: dict[str, type] = {
     "store_download": StoreDownloadDeviceResponse,
+    "store_upload": StoreUploadDeviceResponse,
 }
 
 #: Commands whose response splats an upstream summary dict and therefore has an

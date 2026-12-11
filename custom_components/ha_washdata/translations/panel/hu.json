@@ -2206,6 +2206,9 @@
         },
         "store_download": {
             "running": "Letöltés a boltból"
+        },
+        "store_upload": {
+            "running": "Megosztás a boltba"
         }
     },
     "setup": {
