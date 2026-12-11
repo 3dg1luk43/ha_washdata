@@ -144,3 +144,15 @@ def test_an_unusable_finished_median_falls_back_to_the_natural_ends() -> None:
         _run("a", "0", "completed"), _run("b", 300.0, "interrupted"),
     ])
     assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) == 300.0
+
+
+def test_an_untrusted_hand_end_sets_no_length() -> None:
+    """PR #558 review round 20: a 650 s Finish pressed while the appliance still ran
+    (stored completed, reason user) was the only finished run, so its length let
+    a 400 s run pass the 55% test."""
+    store = _store({"Quick": {"avg_duration": 650.0}}, [
+        _run("a", 650.0, "completed", termination_reason="user"),
+    ])
+    assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) is None
+    store._data["past_cycles"].append(_run("b", 900.0, "completed"))
+    assert match_rules.programme_length_s(store, "Quick", store.get_profiles()) == 900.0

@@ -845,3 +845,14 @@ def test_relabel_reads_imported_runs_before_the_stated_length() -> None:
         profiles={"Quick": {"avg_duration": 1740.0}}, imported=[ref],
     )
     assert out[0]["status"] == "interrupted"
+
+
+def test_relabel_leaves_a_hand_end_whose_new_end_is_out_of_range() -> None:
+    """PR #558 review round 20: a start near the calendar's end raised
+    OverflowError and stopped the whole evaluation."""
+    edge = {**_hand_end(10, "e"), "start_time": "9999-12-31T23:59:00+00:00",
+            "end_time": None}
+    ok = _hand_end(10, "q")
+    out, n = loop.relabel_hand_ends([edge, ok], 2.0, 180.0, "all")
+    assert out[0] is edge and n == 1
+    assert out[1]["termination_reason"] == "user_finish"

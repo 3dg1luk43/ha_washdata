@@ -95,8 +95,14 @@ def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
     # _reasons names the first finish's closer, which no stored field compares.
     return (
         any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)
-        or _gate_changed(b, a)
+        or _gate_changed(b, a) or _restarts_changed(b, a)
     )
+
+
+def _restarts_changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
+    """The anti-wrinkle restart probes, when both rows count them: an aborted probe
+    can change nothing else (PR #558 review)."""
+    return "aw_restarts" in b and "aw_restarts" in a and b["aw_restarts"] != a["aw_restarts"]
 
 
 def _gate_changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
@@ -130,6 +136,10 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
         return "reason changed"
     if _gate_changed(b, a):
         return "gate changed"
+    if _restarts_changed(b, a) and all(
+        b.get(k) == a.get(k) for k in ("detected_count", "finishes_s")
+    ):
+        return "aw restarts changed"
     return "pieces changed"
 
 

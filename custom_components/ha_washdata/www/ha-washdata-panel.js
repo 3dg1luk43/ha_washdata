@@ -17354,7 +17354,10 @@ class HaWashdataPanel extends HTMLElement {
         this._dirtyOptKeys = new Set();
         if (this._stagedSuggestions) {
           try { await this._ws({ type: `${_DOMAIN}/clear_suggestions`, entry_id: dev.entry_id }); } catch (_) { /* non-fatal */ }
-          this._stagedSuggestions = false; this._suggestions = [];
+          // The backend keeps a correction this save did not write, as Dismiss
+          // does (PR #558 review).
+          this._stagedSuggestions = false;
+          this._suggestions = this._suggestions.filter(s => s.correction && !(s.key in changed));
         }
         this._showToast(this._t('toast.settings_saved', {}, 'Settings saved; integration reloading'));
       } catch (e) { this._showToast(this._tText('msg.toast_save_failed', {error: e.message || e}, 'Save failed: ' + (e.message || e)), 'error'); }

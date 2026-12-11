@@ -37,7 +37,8 @@ SINCE=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)
 
 # A short cycle needs the gates brought down with it (README, "Time
 # compression"). Off Delay 10 s makes a Finish trusted after 10 s of quiet;
-# Min Off Gap 600 s keeps the quiet wait from ending the cycle first.
+# Min Off Gap 600 s keeps the quiet wait from ending the cycle first. Milestones
+# off: a lifetime-count milestone names the device too (PR #558 review).
 options() {
   $HACTL set-options "$1" \
     power_sensor="$SENSOR" \
@@ -49,6 +50,7 @@ options() {
     completion_min_seconds=5 \
     notify_start_services='[]' \
     notify_live_services='[]' \
+    notify_milestones='[]' \
     notify_finish_services='["notify.mobile_app_testbox"]' > /dev/null
 }
 

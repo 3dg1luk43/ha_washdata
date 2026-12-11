@@ -217,6 +217,12 @@ CycleDict: TypeAlias = dict[str, Any]
 # `auto_label_backfill` is the #344 import's own marker: an auto-labelled backfilled cycle
 # feeds its profile's envelope immediately, so a wrong guess shifts what later cycles match
 # against and has to stay distinguishable from a confirmed label.
+#: Ends whose length is not a programme length even when stored completed: an
+#: untrusted hand end (item 753), a Cancel and a watchdog force end.
+_NOT_A_PROGRAMME_LENGTH = frozenset({
+    TerminationReason.USER, TerminationReason.USER_CANCEL, TerminationReason.FORCE_STOPPED,
+})
+
 _AUTO_LABEL_SOURCES = (
     "auto_match", "auto_label_post", "auto_label_service", "auto_label_backfill",
 )
@@ -5061,7 +5067,8 @@ class ProfileStore:
         """Median cycle duration (s) for this profile across all labeled cycles,
         without the cycle ``exclude_id`` (the Playground's replayed one).
         ``completed_only``: finished runs only, the programme length item 725
-        compares to (an underrun must not qualify another, PR #558 review), each
+        compares to (an underrun must not qualify another, PR #558 review), never
+        an untrusted hand end, a Cancel or a force end stored completed, each
         at its corrected ``manual_duration`` when plausible, as the envelope
         learns it. ``natural_only``: runs that ended naturally
         (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
@@ -5076,7 +5083,12 @@ class ProfileStore:
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
                 and (exclude_id is None or c.get("id") != exclude_id)
-                and (not completed_only or c.get("status") == "completed")
+                and (not completed_only or (
+                    c.get("status") == "completed"
+                    # A hand stop or a force end is no programme length, even
+                    # stored completed (PR #558 review).
+                    and c.get("termination_reason") not in _NOT_A_PROGRAMME_LENGTH
+                ))
                 and (not natural_only or (
                     c.get("status") in ("completed", "interrupted")
                     and c.get("termination_reason") in COMPLETION_BY_PROGRAMME_REASONS
@@ -9289,6 +9301,8 @@ class ProfileStore:
             for c in self.iter_evidence_cycles()
             if isinstance(c, dict) and c.get("profile_name") and c.get("power_data")
             and shapes_profile(c, c.get("profile_name"))
+            # The envelope build skips a trace under three points (PR #558 review).
+            and len(decompress_power_data(c)) >= 3
         } & profiles
 
     async def async_rebuild_for_cut_short_rule(self, device_type: str | None = None) -> int:

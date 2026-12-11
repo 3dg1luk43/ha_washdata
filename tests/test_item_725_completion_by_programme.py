@@ -581,3 +581,62 @@ async def test_an_older_end_settling_leaves_a_newer_ends_tumble_buffer(
     await manager._async_process_cycle_end(older, cycle_token="A", end_minima=(150, 900))
     await hass.async_block_till_done()
     assert manager._end_tumble_buffer == [(300.0, end + timedelta(seconds=2))]
+
+
+def test_a_late_promotion_into_the_watch_keeps_the_restart_lockout() -> None:
+    """PR #558 review round 20: an External End armed the 180 s restart lockout;
+    the late promotion's reset into the watch cleared it, so the power still on
+    could start a cycle before the lockout would have released."""
+    from custom_components.ha_washdata.cycle_detector import STATE_ANTI_WRINKLE
+
+    det, at = _held_dryer_end()
+    det._ignore_power_until_idle = True  # noqa: SLF001 - armed by the External End
+    det._lockout_high_seconds = 30.0  # noqa: SLF001
+    assert det.count_end_as_finished(at) is True
+    assert det.state == STATE_ANTI_WRINKLE
+    assert det._ignore_power_until_idle is True  # noqa: SLF001
+    assert det._lockout_high_seconds == 30.0  # noqa: SLF001
+    det2, at2 = _held_dryer_end()  # a low report already cleared it: not re-armed
+    assert det2.count_end_as_finished(at2) is True
+    assert det2._ignore_power_until_idle is False  # noqa: SLF001
+
+
+async def test_a_promotion_whose_cadence_was_rejected_says_so(
+    hass: Any, manager: WashDataManager
+) -> None:
+    """PR #558 review round 20: the sensor changed during the label wait, the held
+    intervals were rejected, and the stored cycle still read as a cadence source."""
+    from collections import deque
+    from datetime import datetime, timezone
+
+    from custom_components.ha_washdata.learning import counts_for_cadence
+
+    lm = manager.learning_manager
+    at = datetime(2026, 5, 1, 8, 7, tzinfo=timezone.utc)
+    lm._label_held_cadence = {"tok": (deque([(5.0, at)] * 40), "sensor.old_plug")}  # noqa: SLF001
+    manager.profile_store.async_match_profile = AsyncMock(return_value=_result("Rinse"))
+    cycle = _cycle(400.0)
+    await manager._async_process_cycle_end(cycle, cycle_token="tok")
+    await hass.async_block_till_done()
+    assert cycle["status"] == "completed"
+    assert cycle.get("no_cadence") is True and not counts_for_cadence(cycle)
+
+
+def test_a_finish_during_a_probe_keeps_the_held_ends_watch() -> None:
+    """PR #558 review round 20: a probe opened while the earlier end waited for its
+    label; Finish closed the probe, which cleared that end's held watch and its
+    pending flag, so its promotion skipped the anti-crease watch."""
+    from custom_components.ha_washdata.cycle_detector import STATE_ANTI_WRINKLE, STATE_STARTING
+
+    det, at = _held_dryer_end()
+    # The manager holds only an end the Completion Minimum alone made interrupted:
+    # a probe's few seconds are under the Interrupted Minimum, so not held.
+    det._on_cycle_end = lambda _c: None  # noqa: SLF001
+    det.process_reading(300.0, at)
+    assert det.state == STATE_STARTING
+    det.user_stop()
+    assert det.state == STATE_INTERRUPTED
+    assert det._end_label_pending is True  # noqa: SLF001
+    assert det._held_end_anti_wrinkle is not None  # noqa: SLF001
+    assert det.count_end_as_finished(at) is True
+    assert det.state == STATE_ANTI_WRINKLE

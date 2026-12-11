@@ -984,8 +984,9 @@ class CycleDetector:
         # the sensor has not reported since. ``_last_real_reading_time`` stays None
         # until it does (items 742/744: no standby close on a sensor not yet heard).
         self._real_reading_before_restart: tuple[datetime, float] | None = None
-        # Spans HA was down for (snapshot save to restore): no reading could arrive,
-        # so Finish does not count them as quiet (PR #558 review). Newest last.
+        # Spans HA was down for (snapshot save to restore) and recovered sensor
+        # outages: no reading could arrive, so Finish does not count them as quiet
+        # (PR #558 review). Newest last.
         self._unobserved_spans: list[tuple[datetime, datetime]] = []
         # When the power sensor's state became unavailable / unknown / non-numeric
         # (register item 266): set by the manager, cleared by the next real
@@ -3269,8 +3270,12 @@ class CycleDetector:
             self._last_real_reading_time = timestamp
             self._last_real_power = power
             if outage_since is not None:
-                # The sensor spoke: the outage is over (item 266).
+                # The sensor spoke: the outage is over (item 266). Nothing was
+                # observed in it, so Finish does not count it as quiet (PR #558
+                # review).
                 self._sensor_outage_since = None
+                if outage_since < timestamp:
+                    self._add_unobserved_span(outage_since, timestamp)
                 self._logger.debug(
                     "Power sensor reporting again after %.0fs unavailable; that "
                     "span was not counted as quiet",
@@ -7432,7 +7437,12 @@ class CycleDetector:
         ):
             # A finished end with anti-wrinkle on goes into the watch, as a natural
             # end does; a start probe out of it was its first tumble (PR #558 review).
+            # A hand or External End's restart lockout runs on as it was: the reset
+            # would clear it, the direct path arms it after its reset (PR #558 review).
+            lockout = (self._ignore_power_until_idle, self._lockout_high_seconds)
             self.reset(target_state=STATE_ANTI_WRINKLE, timestamp=timestamp)
+            if lockout[0]:
+                self._ignore_power_until_idle, self._lockout_high_seconds = lockout
             if watch[0] is not None and self._state == STATE_ANTI_WRINKLE:
                 self._anticrease_tail_floor_w = watch[0]
             if len(watch) > 1 and self._state == STATE_ANTI_WRINKLE:
@@ -7483,6 +7493,18 @@ class CycleDetector:
         ):
             return
         now = utc_now()
+        back = self._probe_terminal_from
+        if (
+            self._state == STATE_STARTING and self._end_label_pending
+            and back is not None and back[0] == STATE_INTERRUPTED
+        ):
+            # A probe out of an end still waiting for its label is no run yet:
+            # it goes back to that end, which keeps its held watch and its wait
+            # (PR #558 review). As Cancel does with a probe.
+            last_w = self._power_readings[-1][1] if self._power_readings else 0.0
+            self._return_probe_to_terminal(now, last_w)
+            self._arm_stop_lockout(now)
+            return
         start = self._current_cycle_start or now
         if gate == EndGate.EXTERNAL:
             below_stop = bool(self._power_readings) and (
@@ -7580,8 +7602,12 @@ class CycleDetector:
         run_from, pulse_s = self._quiet_pulse_run
         if run_from is not None and run_from == last_active:
             quiet_s -= pulse_s
-        # Nor is the time HA was down: no reading could arrive (PR #558 review).
-        for gap_from, gap_to in self._unobserved_spans:
+        # Nor is the time HA was down, or the sensor had no value: no reading
+        # could arrive (PR #558 review). An outage still open counts to the press.
+        spans = list(self._unobserved_spans)
+        if self._sensor_outage_since is not None and self._sensor_outage_since < now:
+            spans.append((self._sensor_outage_since, now))
+        for gap_from, gap_to in spans:
             lo, hi = max(gap_from, quiet_from), min(gap_to, now)
             if hi > lo:
                 quiet_s -= (hi - lo).total_seconds()
@@ -8171,6 +8197,14 @@ class CycleDetector:
         except (TypeError, ValueError, OverflowError):
             return None
         return dt_util.as_utc(at) if at is not None else None
+
+    def _add_unobserved_span(self, start: datetime, end: datetime) -> None:
+        """Record a span nothing was observed in (a recovered sensor outage), at
+        most eight kept: past that the two oldest merge, as on a restore."""
+        spans = sorted([*self._unobserved_spans, (start, end)])
+        while len(spans) > 8:
+            spans[0:2] = [(spans[0][0], max(spans[0][1], spans[1][1]))]
+        self._unobserved_spans = spans
 
     def _restored_unobserved_spans(
         self, snapshot: dict[str, Any], readings: list[tuple[datetime, float]]

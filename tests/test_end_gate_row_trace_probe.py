@@ -98,3 +98,13 @@ def test_an_aborted_cycles_probe_is_not_printed_with_the_next(monkeypatch) -> No
     monkeypatch.setattr(rt, "_print_row", lambda *_a: printed.append(list(rt._FIRES)))
     assert rt.main(["w/export", "a1,a2"]) == 0
     assert printed == [[{"ts": 1}]]
+
+
+def test_an_ambiguous_export_is_reported_not_guessed(monkeypatch, capsys) -> None:
+    """PR #558 review round 20: two exports matched the fragment and the first was
+    taken, so a cycle in the second was never found."""
+    monkeypatch.setattr(rt, "_install_fire_probe", lambda: None)
+    devs = [types.SimpleNamespace(path="a/washer.json"), types.SimpleNamespace(path="b/washer.json")]
+    monkeypatch.setattr(rt, "_harness", lambda: _stub_harness(devs, None))
+    assert rt.main(["washer", "abc"]) == 2
+    assert "ambiguous" in capsys.readouterr().err

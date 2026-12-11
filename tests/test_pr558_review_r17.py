@@ -368,3 +368,72 @@ def test_a_replay_that_raises_is_counted_as_failed(monkeypatch) -> None:
     assert end_gate_eval._simulate_or_fail({}, None, None, {}, None) is None  # noqa: SLF001
     monkeypatch.setattr(end_gate_eval, "_simulate", lambda *_a: {"outcome": {"detected": False}})
     assert end_gate_eval._simulate_or_fail({}, None, None, {}, None) == {"outcome": {"detected": False}}  # noqa: SLF001
+
+
+# --- Finish across a recovered sensor outage (round 20) ------------------------------
+
+@pytest.mark.parametrize("recovered", [True, False])
+def test_a_finish_counts_no_sensor_outage_as_quiet(run, recovered) -> None:  # noqa: F811
+    """PR #558 review round 20: low, unavailable 10 s later for 190 s, low again,
+    Finish 1 s later counted 201 s as quiet against the 180 s Off Delay and
+    trusted the run. The outage is unobserved like a restart gap; the quiet on
+    both sides still counts. An outage still open at the press is not quiet either."""
+    from datetime import timedelta
+
+    from custom_components.ha_washdata.const import TerminationReason
+    from tests.test_item_753_finish import T0, WASH_S
+
+    r = run("washing_machine", matched=False)
+    r.det._config.min_off_gap = 1200  # noqa: SLF001
+    r.feed(500.0, WASH_S)
+    r.feed(0.0, WASH_S + 10)
+    r.det.mark_sensor_unavailable(T0 + timedelta(seconds=WASH_S + 10))
+    if recovered:
+        r.det.process_reading(0.0, T0 + timedelta(seconds=WASH_S + 200))
+    end = r.press(WASH_S + 201)
+    assert end["termination_reason"] == TerminationReason.USER
+
+
+def test_a_legacy_sub_minute_string_delay_turns_the_reminder_off() -> None:
+    """PR #558 review round 20: "0.5" from a legacy export on a door-sensor device
+    raised in int(), fell back to 60 min, turned the switch on and kept the
+    string, which the manager reads as 0: on, and never reminding."""
+    from custom_components.ha_washdata import _fold_unload_reminder_payload
+    from custom_components.ha_washdata.const import CONF_DOOR_SENSOR_ENTITY
+
+    payload = {CONF_NOTIFY_UNLOAD_DELAY_MINUTES: "0.5"}
+    _fold_unload_reminder_payload(
+        payload, {CONF_DOOR_SENSOR_ENTITY: "binary_sensor.door"}, legacy=True
+    )
+    assert not payload.get(CONF_NOTIFY_UNLOAD_ENABLED)
+    assert payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES) in (None, 0) or (
+        CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in payload
+    )
+
+
+def test_rowdiff_reports_a_changed_anti_wrinkle_restart_count() -> None:
+    """PR #558 review round 20: an added anti-wrinkle restart probe that aborted
+    left every compared field equal and the row was skipped."""
+    rd = _rd()
+    assert rd.verdict(_row(aw_restarts=0), _row(aw_restarts=1)) == "aw restarts changed"
+    assert rd.verdict(_row(), _row(aw_restarts=1)) is None  # an older row has none
+
+
+def test_decisive_switching_counts_the_replays_it_skipped(capsys) -> None:
+    """PR #558 review round 20: a replay that raised or failed vanished from the
+    switching denominators with no count."""
+    import sys  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "devtools"))
+    import decisive_margin_eval as dme  # noqa: PLC0415
+
+    row = {
+        "device_type": "washing_machine", "label": "Eco", "scorable": True,
+        "commit_frac": 0.2, "commit_s": 600.0, "committed": True, "first_right": True,
+        "final_right": True, "notify_right": True, "switches": 0, "reverts": 0,
+        "wrong_to_right": 0, "right_to_wrong": 0, "changes": [],
+    }
+    dme._print_switching([row, {"device_type": "washing_machine", "skipped": True}], True)
+    out = capsys.readouterr().out
+    assert "replays skipped: 1 (washing_machine 1)" in out

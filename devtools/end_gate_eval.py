@@ -617,6 +617,8 @@ def _with_cadence(
     pts = sorted(_cycle_readings(cycle), key=lambda p: p[0])
     if len(pts) < 2:
         return cycle
+    if not all(math.isfinite(p[0]) for p in pts):
+        raise ValueError("--cadence needs finite offsets")
     rows = (pts[-1][0] - pts[0][0]) / (step - jitter) + 1
     if rows > _CADENCE_MAX_ROWS:
         raise ValueError(
@@ -634,7 +636,12 @@ def _with_cadence(
         if rt >= t_end:  # rounded past the last reading: the trace stays ordered
             break
         out.append([rt, float(pts[j][1])])
-        t += step + (float(rng.uniform(-jitter, jitter)) if jitter else 0.0)
+        nxt = t + step + (float(rng.uniform(-jitter, jitter)) if jitter else 0.0)
+        # Far from zero a step can be under float resolution: the clock would never
+        # move (PR #558 review). The budget is enforced here too.
+        if nxt <= t or len(out) > _CADENCE_MAX_ROWS:
+            raise ValueError(f"--cadence {step:g}s cannot advance the clock at {t:g} s")
+        t = nxt
     out.append([float(t_end), float(pts[-1][1])])
     polled = dict(cycle)
     polled["power_data"] = out
@@ -2647,7 +2654,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         baseline = json.loads(Path(args.check).read_text(encoding="utf-8"))
         if args.rows:
-            return _check_baseline(baseline, json.loads(Path(args.rows).read_text()))
+            supplied = json.loads(Path(args.rows).read_text())
+            # Rows a --cadence run wrote are refused as a direct --check refuses the
+            # flag (PR #558 review); older rows carry no cadence_s.
+            if any(isinstance(r, dict) and r.get("cadence_s") for r in supplied or []):
+                ap.error("--rows holds rows replayed with --cadence; --check compares unmodified replays")
+            return _check_baseline(baseline, supplied)
         # Replay exactly what the baseline measured, whatever else was passed.
         flags = baseline.get("flags") or {}
         for key, value in flags.items():

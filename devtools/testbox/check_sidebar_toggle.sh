@@ -74,6 +74,12 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API/local/ha_washdata/profiles/p
 
 echo
 echo "== #547: the sidebar entry"
+if [ "$REUSE" = 1 ]; then
+  # The setting is global and outlives a run stopped between hide and show: a
+  # reused box starts from shown (PR #558 review).
+  options "$ENTRY" true > /dev/null
+  sleep 2
+fi
 [ "$(panel_title)" = "WashData" ] && pass "shown by default" || fail "default title: $(panel_title)"
 DEV_URL=$($HACTL ws config/device_registry/list | "$PY" -c "import json,sys; print(next((d.get('configuration_url') for d in json.load(sys.stdin) if any('$ENTRY' in str(i) for i in d.get('identifiers', []))), None))")
 [ "$DEV_URL" = "homeassistant://ha-washdata?device=$ENTRY" ] && pass "the device page links to the panel" || fail "configuration_url: $DEV_URL"

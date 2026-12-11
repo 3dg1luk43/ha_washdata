@@ -208,3 +208,19 @@ def test_an_installed_copy_that_is_not_utf8_is_another_version(tmp_path) -> None
     target.parent.mkdir(parents=True)
     target.write_bytes(V1.encode("utf-8") + b"\n# \xff\xfe\n")
     assert blueprint_catalog.installed_state(str(tmp_path), blueprint_catalog.describe("good", V1, META)) == "different"
+
+
+async def test_a_file_over_the_byte_cap_in_two_byte_characters_is_not_parsed(
+    hass, setup_washdata_entry, hass_ws_client, aioclient_mock, tmp_path
+) -> None:
+    """PR #558 review round 20: the cap counted characters, so 140,000 two-byte
+    characters (280 KB) passed a 256 KiB limit and reached the parser."""
+    await _setup(hass, setup_washdata_entry, aioclient_mock, tmp_path)
+    client = await hass_ws_client(hass)
+    await _save(client, await _item(hass, client))
+    file = tmp_path / "blueprints" / "automation" / PATH
+    saved = file.read_text(encoding="utf-8")
+    pad = "# " + "é" * (blueprint_catalog.INSTALLED_MAX_BYTES // 2 + 9000) + "\n"
+    file.write_text(saved + pad, encoding="utf-8")
+    assert len(saved + pad) <= blueprint_catalog.INSTALLED_MAX_BYTES
+    assert (await _item(hass, client))["installed"] == "different"

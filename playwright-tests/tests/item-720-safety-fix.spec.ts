@@ -356,3 +356,28 @@ test('a value typed before Apply fix does not undo the fix', async ({ page }) =>
   const pending = await page.evaluate(() => (document.querySelector('ha-washdata-panel') as any)._pendingSettings || {});
   expect('stop_threshold_w' in pending).toBe(false);
 });
+
+test('saving an ordinary suggestion keeps the safety fix', async ({ page }) => {
+  // PR #558 review round 20: Save cleared every suggestion on the panel while the
+  // backend kept the correction, so its Apply fix vanished until a refresh.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/set_options': { success: true },
+    'ha_washdata/clear_suggestions': { success: true },
+  });
+  await showSuggested(page);
+  await expect(page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first())
+    .toBeVisible({ timeout: 8_000 });
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._pendingSettings.watchdog_interval = 45;
+    el._markOptEdited('watchdog_interval');
+    el._stagedSuggestions = true;
+    el._suggestions = el._suggestions.filter((s: any) => s.key !== 'watchdog_interval');
+  });
+  await page.locator('#wd-settings-save').first().click();
+  await expect(page.locator('.wd-toast')).toContainText('Settings saved', { timeout: 5_000 });
+  const keys = await page.evaluate(() =>
+    (document.querySelector('ha-washdata-panel') as any)._suggestions.map((s: any) => s.key));
+  expect(keys).toEqual(['stop_threshold_w', 'start_threshold_w']);
+});

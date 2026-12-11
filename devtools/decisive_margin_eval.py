@@ -284,11 +284,13 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 compute_series=False, prebuilt=fold_prebuilt,
             )
         except Exception:  # noqa: BLE001
-            continue
+            sim = None
         finally:
             playground.MAX_EVENTS_PER_CYCLE = cap
-        if eg._replay_failed(sim):  # noqa: SLF001
-            # An error, or stopped on one part way: no trajectory to score (PR #558 review).
+        if sim is None or eg._replay_failed(sim):  # noqa: SLF001
+            # An error, or stopped on one part way: no trajectory to score (PR #558
+            # review), counted so the sample size stays visible.
+            rows.append({"device_type": device_type, "skipped": True})
             continue
         shown: list[str | None] = []
         commit_t = None
@@ -466,8 +468,13 @@ def _print_bypass(total: Counter, loo: bool) -> None:
 
 
 def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
+    skipped = Counter(str(r.get("device_type")) for r in rows if r.get("skipped"))
+    rows = [r for r in rows if not r.get("skipped")]
     print(f"live switching replay ({'LOO' if loo else 'IN-SAMPLE (flattering)'}),"
           " labelled cycles")
+    if skipped:
+        per = ", ".join(f"{k} {v}" for k, v in sorted(skipped.items()))
+        print(f"replays skipped: {sum(skipped.values())} ({per})")
     hdr = (f"{'scope':<18}{'n':>5}{'commit':>8}{'1st right':>11}{'end right':>11}"
            f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
            f"{'min':>6}")
@@ -547,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.switching:
         rows = [r for part in _map(_switching_rows, jobs, args.jobs) for r in part]
-        if not rows:
+        if not any(not r.get("skipped") for r in rows):
             print("no replayable labelled cycles in cycle_data/", file=sys.stderr)
             return 2
         _print_switching(rows, args.loo)

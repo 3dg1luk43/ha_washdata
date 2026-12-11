@@ -649,3 +649,15 @@ def test_a_link_removed_before_the_reread_is_not_restored() -> None:
             before_get={"body": None}),
     ])
     assert out["items"]["612"]["labels"] == ["needs accepted issue"]
+
+
+def test_a_notice_whose_label_was_lost_gets_the_label() -> None:
+    """PR #558 review round 20: the notice was posted and addLabels failed (or the
+    run was cancelled between them); every later sweep found the notice and never
+    added the label close-stale selects by."""
+    first = _run("validate_pr.yml", "check-completeness", [_pr(604, TEMPLATE)])
+    notice = first["items"]["604"]["comments"][0]
+    again = _run("validate_pr.yml", "check-completeness", [_pr(
+        604, TEMPLATE, labels=[], comments=[{"body": notice}],
+    )])
+    assert again["items"]["604"]["labels"] == ["needs description"]

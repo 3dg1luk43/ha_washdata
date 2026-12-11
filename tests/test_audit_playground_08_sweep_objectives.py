@@ -221,3 +221,16 @@ def test_a_value_scored_on_a_cycle_trimmed_mid_sweep_is_never_best():
     )
     assert out["points"][0]["summary"]["scored"] == base["summary"]["scored"]
     assert playground._sweep_regresses(out["points"][0]["summary"], base["summary"])  # noqa: SLF001
+
+
+def test_a_value_scored_after_a_relabel_mid_sweep_is_never_best():
+    """PR #558 review round 20: a relabel between the baseline and a candidate
+    changed what counts as correct under the same ids and lengths."""
+    store = _store([_washer_cycle("a"), _washer_cycle("b")])
+    store._data["past_cycles"][0]["profile_name"] = "Cotton"  # noqa: SLF001
+    base = playground.sweep_baseline(store, None, _CFG, "end_lag", {}, None)
+    store._data["past_cycles"][0]["profile_name"] = "Eco"  # noqa: SLF001
+    out = playground.run_playground_sweep(
+        store, None, _CFG, "off_delay", [120], "end_lag", {}, None, 2
+    )
+    assert playground._sweep_regresses(out["points"][0]["summary"], base["summary"])  # noqa: SLF001

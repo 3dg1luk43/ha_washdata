@@ -559,3 +559,29 @@ async def test_a_bundle_cancelled_while_it_is_prepared_stops_there(bridge):  # n
     ], should_cancel=_cancel)
     assert res.get("cancelled") is True
     assert len(br._client.exists_calls) == 1  # noqa: SLF001
+
+
+async def test_a_bundle_cancelled_during_its_name_checks_reports_the_cancel() -> None:
+    """PR #558 review round 20: a cancel during a name lookup went on checking the
+    other items, and a refusal after it was shown instead of the cancel."""
+    from unittest.mock import AsyncMock, MagicMock  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata.store_client import StoreClient
+
+    client = StoreClient(MagicMock(), "pid", "key")
+    client.ensure_id_token = AsyncMock(return_value="T")
+    checks: list[int] = []
+
+    async def _skips(*_a, **_k):
+        checks.append(1)
+        return None if len(checks) == 2 else {}
+
+    client._english_skips = _skips  # noqa: SLF001
+    client.upload_reference_cycle = AsyncMock()
+    items = [{"program": "Cotton", "points": [[0, 1.0]]}, {"program": "Eco", "points": [[0, 1.0]]}]
+    res = await client.upload_device_bundle(
+        "rt", "u1", None, {"applianceType": "washer", "brand": "Bosch", "model": "WAT"},
+        items, should_cancel=lambda: len(checks) >= 1,
+    )
+    assert res.get("cancelled") is True and len(checks) == 1
+    assert client.upload_reference_cycle.await_count == 0

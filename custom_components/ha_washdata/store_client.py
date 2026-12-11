@@ -1668,7 +1668,16 @@ class StoreClient:
                     "duplicates": 0, "errors": [self._last_error or "upload failed"],
                     "results": [None] * len(items or [])}
         b_id = resolved[0]
+
+        def _cancelled_early() -> dict[str, Any]:
+            return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
+
         for it in items or []:
+            # Each check reads the store under the write lock: a cancel stops the
+            # preflight and wins over a refusal found after it (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                return _cancelled_early()
             program = clean_english(it.get("program") or "").strip(" \t\r\n")
             empty = next((v for v in (brand, model, program) if not normalize_token(v)), None)
             if empty is not None:
@@ -1681,7 +1690,10 @@ class StoreClient:
             phases = it.get("phases")
             names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
             docs = self._english_docs(b_id, d_id, profile_id(d_id, program), brand, model, program, "", names)
-            if await self._english_skips(docs, known) is None:
+            skips = await self._english_skips(docs, known)
+            if should_cancel is not None and should_cancel():
+                return _cancelled_early()
+            if skips is None:
                 return {"ok": False, **(self._refusal or {"error": "upload_failed"}), "cycle_ids": [],
                         "created": 0, "duplicates": 0, "errors": [self._last_error or "upload failed"],
                         "results": [None] * len(items or [])}

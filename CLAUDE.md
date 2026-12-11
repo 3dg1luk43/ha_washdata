@@ -232,7 +232,7 @@ file without `trace_codec.decode_store_payload`**.
 | shapes envelopes and matching once labelled | yes | yes | yes |
 | lifetime energy and count, ML training, feedback queue | yes | no | no |
 | shareable to the community store | labelled and golden, or a manual recording (`meta.source == "recorder"`) | no | never |
-| kept | every cycle, full trace (item 463) | all | all (capped per import) |
+| kept | every cycle, full trace (item 463) | all | all (60 per scan, 200 per device) |
 
 **Two views, not interchangeable:**
 

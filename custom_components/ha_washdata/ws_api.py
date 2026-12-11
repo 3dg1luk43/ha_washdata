@@ -446,11 +446,15 @@ async def _drop_unsafe_end_gate_updates(
     return sorted(set(drops))
 
 
-async def _withdraw_judged(store: Any, visible: dict[str, Any], keys: list[str]) -> bool:
+async def _withdraw_judged(
+    store: Any, visible: dict[str, Any], keys: list[str], changed: list[bool] | None = None
+) -> bool:
     """Delete the entries Apply judged and withdrew, then save; True if any went.
 
     Only the entry object Apply selected (PR #558 review): analysis can replace it
     during the check, even with the same value, and the replacement stays offered.
+    ``changed`` gets True once an entry left memory, before the save, so a caller
+    whose save raised can still announce it.
     """
     current = store.get_suggestions() or {}
     gone = False
@@ -462,6 +466,8 @@ async def _withdraw_judged(store: Any, visible: dict[str, Any], keys: list[str])
             store.delete_suggestion(key)
             gone = True
     if gone:
+        if changed is not None:
+            changed.append(True)
         await store.async_save()
     return gone
 
@@ -5676,6 +5682,8 @@ async def ws_apply_suggestions(
         connection.send_error(msg["id"], "not_found", f"Entry {entry_id!r} not found")
         return
 
+    withdrawing: list[bool] = []
+    manager = None
     try:
         updates: dict[str, Any] = {}
         withdrew = False
@@ -5822,7 +5830,7 @@ async def ws_apply_suggestions(
                         )
                         return
                     withdrew = await _withdraw_judged(
-                        manager.profile_store, visible, withdrawn
+                        manager.profile_store, visible, withdrawn, withdrawing
                     )
                 # Item 515: the reconciler keeps a stored start/stop pair ordered,
                 # but applying one of the two alone (a subset, a muted cascade, or
@@ -5926,6 +5934,10 @@ async def ws_apply_suggestions(
             {"success": bool(updates), "applied": list(updates.keys())},
         )
     except Exception as exc:  # pylint: disable=broad-exception-caught
+        # A withdrawal already out of memory is announced even though its save
+        # failed, while this manager still runs the entry (PR #558 review).
+        if withdrawing and manager is not None and _get_manager(hass, entry_id) is manager:
+            manager.notify_update()
         connection.send_error(msg["id"], "unknown_error", str(exc))
 
 

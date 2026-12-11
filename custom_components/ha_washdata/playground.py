@@ -2223,10 +2223,10 @@ def _sweep_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     compared with the current settings on the same runs (PR #558 review)."""
     summary = _rows_summary(rows)
     summary["scored"] = sorted(str(r.get("cycle_id")) for r in rows)
-    # A trim during the sweep keeps the id and changes the trace: each run's stored
-    # length is compared too (PR #558 review).
+    # A trim or a relabel during the sweep keeps the id and changes what is scored:
+    # each run's stored length and label are compared too (PR #558 review).
     summary["inputs"] = sorted(
-        f"{r.get('cycle_id')}@{r.get('stored_duration_s')}" for r in rows
+        f"{r.get('cycle_id')}@{r.get('stored_duration_s')}@{r.get('label')}" for r in rows
     )
     return summary
 

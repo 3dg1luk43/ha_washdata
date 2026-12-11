@@ -525,9 +525,11 @@ def _fold_unload_reminder(options: dict[str, Any], data: dict[str, Any]) -> bool
     manual = bool(options.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, False))
     data.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
     try:
-        delay = int(options.get(
+        # Whole minutes, as the manager and the payload fold read it: "0.5" is 0
+        # (off), not unreadable (PR #558 review).
+        delay = int(float(options.get(
             CONF_NOTIFY_UNLOAD_DELAY_MINUTES, DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
-        ))
+        )))
     except (TypeError, ValueError, OverflowError):
         delay = DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
     route = bool(

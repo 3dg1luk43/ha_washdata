@@ -167,4 +167,6 @@ def test_an_aborted_replay_is_left_out_of_the_switching_rows(tmp_path: Path, mon
     ev = {"type": "match_changed", "t": 10.0, "detail": "A"}
     monkeypatch.setattr(pg, "simulate_cycle_detail",
                         lambda *_a, **_k: {"outcome": {"aborted": True}, "events": [ev]})
-    assert dme._switching_rows((str(path), False, False)) == []  # noqa: SLF001
+    rows = dme._switching_rows((str(path), False, False))  # noqa: SLF001
+    # Left out of the scores, counted as skipped (PR #558 review round 20).
+    assert rows and all(r.get("skipped") for r in rows)

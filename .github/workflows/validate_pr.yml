@@ -190,6 +190,11 @@ jobs:
               if (existing.body !== body) {
                 await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
               }
+              // A label lost after the notice (a failed addLabels, a cancelled run)
+              // is added again: close-stale selects by it (PR #558 review).
+              if (!(current.labels || []).some(l => (typeof l === 'string' ? l : l.name) === LABEL)) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [LABEL] });
+              }
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
               try {

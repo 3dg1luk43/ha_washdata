@@ -1182,7 +1182,13 @@ def relabel_hand_ends(
         new["power_data"] = [[float(t), float(p)] for t, p in kept]
         new["duration"] = float(kept[-1][0])
         if start is not None:
-            new["end_time"] = (start + timedelta(seconds=new["duration"])).isoformat()
+            try:
+                new["end_time"] = (start + timedelta(seconds=new["duration"])).isoformat()
+            except OverflowError:
+                # Its new end is past the calendar: left as stored rather than
+                # stopping the whole evaluation (PR #558 review).
+                out.append(c)
+                continue
         new["energy_wh"] = round(integrate_cycle_wh(
             np.array([t for t, _p in kept]), np.array([p for _t, p in kept])
         ), 3)

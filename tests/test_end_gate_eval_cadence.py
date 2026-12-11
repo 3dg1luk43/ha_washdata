@@ -42,3 +42,28 @@ def test_a_cadence_past_the_row_budget_is_refused(monkeypatch) -> None:
     assert len(end_gate_eval._with_cadence(_cycle(90.0), 1.0, 0.0, "c")["power_data"]) <= 101  # noqa: SLF001
     with pytest.raises(ValueError, match="cadence"):
         end_gate_eval._with_cadence(_cycle(1000.0), 1.0, 0.0, "c")  # noqa: SLF001
+
+
+def test_a_cadence_whose_clock_cannot_advance_is_refused() -> None:
+    """PR #558 review round 20: at -1e16 s adding 0.1 s leaves the clock where it
+    is, so the sampler appended forever within the row estimate."""
+    import pytest  # pylint: disable=import-outside-toplevel
+
+    cycle = {"power_data": [[-1e16 + i * 2.0, 100.0] for i in range(16)]}
+    with pytest.raises(ValueError, match="cadence"):
+        end_gate_eval._with_cadence(cycle, 0.1, 0.0, "c")  # noqa: SLF001
+
+
+def test_check_refuses_rows_replayed_at_another_cadence(tmp_path) -> None:
+    """PR #558 review round 20: `--check BASE --rows rows.json` compared rows a
+    `--cadence` run wrote, which a direct `--check` refuses."""
+    import json  # pylint: disable=import-outside-toplevel
+
+    import pytest  # pylint: disable=import-outside-toplevel
+
+    base = tmp_path / "base.json"
+    base.write_text(json.dumps({"summary": {}, "flags": {}}))
+    rows = tmp_path / "rows.json"
+    rows.write_text(json.dumps([{"id": "c1", "cadence_s": [30.0, 0.0]}]))
+    with pytest.raises(SystemExit):
+        end_gate_eval.main(["--check", str(base), "--rows", str(rows)])

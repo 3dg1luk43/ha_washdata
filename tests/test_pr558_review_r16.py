@@ -353,3 +353,22 @@ def test_only_a_profile_its_rebuild_can_learn_from_is_rebuilt_automatically() ->
         {"id": "b", "profile_name": "Quick", "status": "completed", "duration": 600.0, "power_data": pts},
     ]
     assert store.traced_evidence_profiles() == {"Quick"}
+
+
+def test_a_two_point_trace_is_no_rebuild_evidence() -> None:
+    """PR #558 review round 20: a completed reference of two points passed the
+    selector, but the envelope build needs three, so the rebuild deleted the
+    imported envelope."""
+    from unittest.mock import MagicMock
+
+    from custom_components.ha_washdata.profile_store import ProfileStore
+
+    store = ProfileStore(MagicMock(), "r20")
+    store._data["profiles"] = {"Eco": {}, "Quick": {}}  # noqa: SLF001
+    store._data["past_cycles"] = [  # noqa: SLF001
+        {"id": "a", "profile_name": "Eco", "status": "completed", "duration": 300.0,
+         "power_data": [[0.0, 100.0], [300.0, 0.0]]},
+        {"id": "b", "profile_name": "Quick", "status": "completed", "duration": 600.0,
+         "power_data": [[0.0, 500.0], [60.0, 500.0], [600.0, 0.0]]},
+    ]
+    assert store.traced_evidence_profiles() == {"Quick"}

@@ -307,16 +307,20 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
     except Exception:  # pylint: disable=broad-exception-caught
         return None
     try:
-        with open(os.path.join(folder, path), encoding="utf-8") as handle:
-            text = handle.read(INSTALLED_MAX_BYTES + 1)
+        # In bytes: a character count let a file of two-byte characters past the
+        # cap (PR #558 review).
+        with open(os.path.join(folder, path), "rb") as handle:
+            raw = handle.read(INSTALLED_MAX_BYTES + 1)
     except FileNotFoundError:
         return "none"
-    except UnicodeDecodeError:
-        return "different"  # readable, but not a copy HA can load (round 18)
     except (OSError, ValueError):
         return None
-    if len(text) > INSTALLED_MAX_BYTES:
+    if len(raw) > INSTALLED_MAX_BYTES:
         return "different"
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "different"  # readable, but not a copy HA can load (round 18)
     try:
         have = _as_saved(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506 (a SafeLoader)
     except Exception:  # pylint: disable=broad-exception-caught

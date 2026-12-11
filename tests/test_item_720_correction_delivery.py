@@ -169,3 +169,29 @@ async def test_the_purge_drops_retired_entries_and_keeps_the_rest(hass, setup_wa
     _seed(store, CONF_WATCHDOG_INTERVAL, {"value": 45, "owner": "operational"})
     assert manager.learning_manager.purge_stale_suggestions() is True
     assert set(store.get_suggestions()) == {CONF_WATCHDOG_INTERVAL}
+
+
+@pytest.mark.asyncio
+async def test_a_withdrawal_whose_save_fails_is_still_announced(
+    hass, setup_washdata_entry, hass_ws_client, monkeypatch,
+) -> None:
+    """PR #558 review round 20: the withdrawal left memory, its save raised, and the
+    error path skipped notify_update, so the Suggested Settings sensor kept the
+    old count."""
+    entry = await setup_washdata_entry(options={CONF_STOP_THRESHOLD_W: 1.76, CONF_START_THRESHOLD_W: 2.31})
+    manager = hass.data[DOMAIN][entry.entry_id]
+    store = manager.profile_store
+    _seed(store, CONF_STOP_THRESHOLD_W, FIX_STOP)
+
+    async def _fail() -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(store, "async_save", _fail)
+    announced: list[int] = []
+    monkeypatch.setattr(manager, "notify_update", lambda: announced.append(1))
+    client = await hass_ws_client(hass)
+    res = await _ws(client, {"type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
+                             "keys": [CONF_STOP_THRESHOLD_W], "values": {CONF_STOP_THRESHOLD_W: 2.75}})
+    assert res["success"] is False
+    assert CONF_STOP_THRESHOLD_W not in store.get_suggestions()
+    assert announced

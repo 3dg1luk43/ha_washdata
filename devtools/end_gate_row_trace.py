@@ -85,14 +85,21 @@ def main(argv: list[str]) -> int:
     corpus = eg.REPO / "cycle_data"
     devices, _clones = eg._corpus_module().load_corpus(corpus)  # noqa: SLF001
     paths = [corpus / d.path for d in devices]
-    path = next(
-        (p for p in paths
-         if export_sub in str(p) or export_sub in eg._export_key(p)),  # noqa: SLF001
-        None,
-    )
-    if path is None:
+    # An exact public key wins; else the fragment must name one export (PR #558
+    # review: the first of two matches hid a cycle in the second).
+    exact = [p for p in paths if eg._export_key(p) == export_sub]  # noqa: SLF001
+    matches = exact or [
+        p for p in paths
+        if export_sub in str(p) or export_sub in eg._export_key(p)  # noqa: SLF001
+    ]
+    if not matches:
         print(f"no export matches {export_sub!r}", file=sys.stderr)
         return 2
+    if len(matches) > 1:
+        names = ", ".join(eg._export_key(p) for p in matches[:5])  # noqa: SLF001
+        print(f"{export_sub!r} is ambiguous: {len(matches)} exports ({names})", file=sys.stderr)
+        return 2
+    path = matches[0]
     found = eg._export_doc(path, True, None)  # noqa: SLF001
     if found is None:
         print(f"{path.name}: not replayed (no device type, or too few cycles)", file=sys.stderr)

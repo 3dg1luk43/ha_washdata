@@ -261,19 +261,13 @@ def _scan(job: tuple[str, bool]) -> tuple[list[str], dict[str, dict[str, int]]] 
         f"device default={floor}s  shortest real gap="
         + (f"{min(gaps):.0f}s" if gaps else "n/a")
     )
-    candidates = dict(CANDIDATES)
-
     totals: dict[str, dict[str, int]] = {}
-    for name, fn in candidates.items():
+    for name, fn in CANDIDATES.items():
         value = int(max(DEFAULT_MIN_OFF_GAP, round(fn(spans, significant) + BUFFER_S)))
-        pool = traces
-        if not pool:
-            lines.append(f"      {name:16} -> {value:>6}s   (no clean trace to replay)")
-            continue
         cfg_split = _cfg(entry_data, options, device_type, value)
         splits = 0
         split_ids: list[str] = []
-        for c in pool:
+        for c in traces:
             pts = _cycle_readings(c)
             if _is_split(_replay(cfg_split, replay_opts, pts), pts, stop):
                 splits += 1
@@ -283,17 +277,17 @@ def _scan(job: tuple[str, bool]) -> tuple[list[str], dict[str, dict[str, int]]] 
         merges = 0
         if gaps:
             probe_gap = min(gaps)
-            a = _cycle_readings(pool[0])
+            a = _cycle_readings(traces[0])
             end = a[-1][0]
             joined = list(a)
             joined += [(end + probe_gap + t, p) for t, p in a]
             if len(_replay(cfg_split, replay_opts, joined)) < 2:
                 merges = 1
-        totals[name] = {"split": splits, "merge": merges, "cycles": len(pool)}
+        totals[name] = {"split": splits, "merge": merges, "cycles": len(traces)}
         ids = (" " + ",".join(split_ids)) if split_ids else ""
         merge_txt = ("MERGED" if merges else "ok") if gaps else "n/a"
         lines.append(
-            f"      {name:16} -> {value:>6}s   splits {splits}/{len(pool)}{ids}"
+            f"      {name:16} -> {value:>6}s   splits {splits}/{len(traces)}{ids}"
             f"   merge probe: {merge_txt}"
         )
     return lines, totals

@@ -7845,9 +7845,15 @@ class WashDataManager:
                 _promoted = True
                 cycle_data["status"] = "completed"
                 try:
-                    self.learning_manager.commit_label_held_cadence(cycle_token)
+                    committed = self.learning_manager.commit_label_held_cadence(cycle_token)
                 except Exception:  # noqa: BLE001 - cadence must never break the end
+                    committed = False
                     self._logger.debug("Cadence commit failed", exc_info=True)
+                if committed is not True:
+                    # Its intervals never reached the model (another sensor since,
+                    # or none held): replay harnesses must not learn from them
+                    # (PR #558 review).
+                    cycle_data["no_cadence"] = True
                 # Register item 727a: a later unlabel, or a relabel to a programme
                 # it is an underrun of, makes it interrupted again.
                 cycle_data["status_promoted"] = "cycle_end"
