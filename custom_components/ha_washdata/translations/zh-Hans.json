@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData 设置",
-        "description": "重命名设备或更改其核心设置。其他所有设置都在侧边栏的 [WashData 面板](/ha-washdata) 中。",
+        "description": "重命名设备或更改其核心设置。其他所有设置都在 [WashData 面板](/ha-washdata) 中。",
         "data": {
           "name": "设备名称",
           "device_type": "设备类型",
           "power_sensor": "功率传感器",
-          "min_power": "最小功率阈值（W）"
+          "min_power": "最小功率阈值（W）",
+          "show_in_sidebar": "在侧边栏中显示 WashData"
+        },
+        "data_description": {
+          "show_in_sidebar": "适用于所有 WashData 设备和所有用户。关闭后，可从 WashData 设备页面（访问）或 /ha-washdata 打开 WashData，并在此处重新开启。"
         }
       }
     },
     "error": {
+      "unknown": "意外错误",
       "timer_default_message": "{device}：{minutes} 分钟定时器",
       "timer_pause_action_title": "恢复周期",
       "timer_pause_body_suffix": "周期已暂停。打开 WashData 面板以恢复。",
       "unload_dismiss_action_title": "停止提醒",
+      "unload_done_action_title": "已卸载",
+      "unload_home_action_title": "到家时提醒",
       "review_action_title": "是 {program}",
       "notify_live_waiting_message": "{device}：尚未匹配到配置文件。",
       "vs_typical_longer": "比平常长 {pct}%",
@@ -167,8 +174,8 @@
           "description": "洗衣机装置。"
         },
         "confidence_threshold": {
-          "name": "置信阈值",
-          "description": "应用标签的最小匹配置信度 (0.50-0.95)。留空则使用设备的“自动标记置信度”设置。"
+          "name": "相似度阈值",
+          "description": "应用标签的最小相似度 (0.50-0.95)。留空则使用设备的“自动标记相似度”设置。"
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "到期任务 ID"
           },
+          "tasks": {
+            "name": "所有任务"
+          },
           "due_tasks": {
             "name": "到期任务",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "强制结束循环"
+        "name": "标记循环完成"
+      },
+      "cancel_cycle": {
+        "name": "中止循环"
       },
       "pause_cycle": {
         "name": "暂停循环"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "标记为已卸载"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}：“强制结束循环”现已改为“标记循环完成”",
+      "description": "自 WashData 0.6.3 起，{finish} 按钮表示“电器已运行完毕”：循环将保存为已完成，发送完成通知，WashData 也会从中学习。短于“最短周期时长”的运行仍会保存为被打断，除非其运行时间至少达到某个已学会程序通常时长的 55%。按下此按钮的自动化和脚本：{users}。\n\n如果其中某项是为了提前停止程序而按下它，请改为按下 {device} 的“中止循环”按钮，该按钮会将循环保存为被打断，且不发送完成通知。如果本意就是“标记循环完成”，请忽略此提示。当不再有任何自动化或脚本按下此按钮后，此提示会在下次启动时消失。"
     }
   },
   "exceptions": {

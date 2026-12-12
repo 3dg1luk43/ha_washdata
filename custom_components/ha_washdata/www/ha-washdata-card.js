@@ -35,23 +35,33 @@ const ROLE_TKEYS = {
   power: "current_power",
   energy: "energy_total",
   phase: "current_phase",
+  // #544: the Detail layout's optional fields.
+  elapsed: "elapsed_time",
+  last_duration: "last_cycle_duration",
+  last_energy: "last_cycle_energy",
+  last_cost: "last_cycle_cost",
+  cycles: "cycle_count",
 };
 const BUTTON_TKEYS = {
   pause: "pause_cycle",
   resume: "resume_cycle",
   terminate: "force_end_cycle",
+  cancel: "cancel_cycle",
+  unload: "mark_unloaded",
   record_start: "record_start",
   record_stop: "record_stop",
 };
 const BUTTON_ICONS = {
   pause: "mdi:pause",
   resume: "mdi:play",
-  terminate: "mdi:stop",
+  terminate: "mdi:flag-checkered",
+  cancel: "mdi:cancel",
+  unload: "mdi:basket-check-outline",
   record_start: "mdi:record-circle-outline",
   record_stop: "mdi:stop-circle-outline",
   open_panel: "mdi:open-in-new",
 };
-const BUTTON_ORDER = ["pause", "resume", "terminate", "record_start", "record_stop", "program", "open_panel"];
+const BUTTON_ORDER = ["pause", "resume", "terminate", "cancel", "unload", "record_start", "record_stop", "program", "open_panel"];
 
 const ACTIVE_STATES = ["running", "paused", "user_paused", "ending", "starting", "anti_wrinkle"];
 // States where button.py's PauseCycleButton is available, so the card must not
@@ -173,7 +183,17 @@ class WashDataCard extends HTMLElement {
     if (layout === "glance" && !(Array.isArray(config.entities) && config.entities.length) && !config.entity) {
       throw new Error("Please define entities for the glance layout");
     }
+    // A resume stamp belongs to the appliance it was taken on (PR #558 review).
+    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._wasStill = false; }
     this._cfg = { ...config, layout };
+    // An armed Mark done belongs to the appliance and config it was armed on; so do
+    // a failed one's message and a call still running (PR #558 review).
+    if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
+    this._maintArmTimer = null;
+    this._maintArmed = null;
+    this._maintGen = (this._maintGen || 0) + 1;
+    this._maintError = null;
+    this._maintBusy = null;
     // Rebuild the shell when the structural signature changes - not only on a
     // layout switch, but also when the progress bar, sparkline, buttons, or the
     // glance entity count change (HA reuses the element and re-calls setConfig on
@@ -199,6 +219,7 @@ class WashDataCard extends HTMLElement {
       f.showSparkline ? "spark" : "",
       f.buttons.join("+"),
       layout === "glance" ? String(this._glanceEntities().length) : "",
+      f.maintenance !== "off" ? "maint:" + f.maintenance + (f.maintTop ? ":top" : ":bottom") + (f.markDone ? ":rw" : ":ro") : "",
       // _attachGestures makes the card focusable only when it has a tap action.
       c.tap_action && c.tap_action.action === "none" ? "notap" : "",
     ].join("|");
@@ -218,6 +239,15 @@ class WashDataCard extends HTMLElement {
     let rows = 2; // header + progress bar + meta chips (content-hugging card)
     if (f.buttons.length) rows += 1;
     if (f.showSparkline) rows += 1;
+    // #544: the optional chips wrap to a second line when several are on.
+    if ([f.showElapsed, f.showFinish, f.showLastCycle, f.showUsage].filter(Boolean).length >= 2) rows += 1;
+    if (f.maintenance !== "off") {
+      // ~38 px a task row and ~16 px for the section's rule and padding, 64 px a
+      // grid row. Before hass arrives, or "all" with nothing to list, one row.
+      const n = this._hass ? this._maintTasks().length : 1;
+      if (n) rows += Math.ceil((38 * n + 16) / 64);
+      else if (f.maintenance === "all") rows += 1;
+    }
     return rows;
   }
 
@@ -238,6 +268,7 @@ class WashDataCard extends HTMLElement {
       const n = Math.max(1, this._glanceEntities().length);
       return { rows: n, min_rows: 1, columns: 12, min_columns: 6 };
     }
+
     return { rows: 1, min_rows: 1, columns: 6, min_columns: 3 };
   }
 
@@ -267,10 +298,20 @@ class WashDataCard extends HTMLElement {
 
   _t(key, vars, fallback) {
     const lang = this._lang();
-    let s = (lang && this._tLookup(key, lang)) || this._tLookup(key, "en") || fallback || key;
+    // Plurals as the panel picks them: a numeric `count` (else `n`) selects
+    // key_<category>, then key_other, then the plain key (PR #558 review).
+    const c = vars && (typeof vars.count === "number" ? vars.count : vars.n);
+    const plural = (l) => {
+      if (typeof c !== "number" || !isFinite(c)) return null;
+      let cat = "other";
+      try { cat = new Intl.PluralRules(l).select(c); } catch (_e) { /* unknown locale */ }
+      return this._tLookup(key + "_" + cat, l) || (cat !== "other" ? this._tLookup(key + "_other", l) : null);
+    };
+    let s = (lang && (plural(lang) || this._tLookup(key, lang)))
+      || plural("en") || this._tLookup(key, "en") || fallback || key;
     if (vars) {
       for (const [k, v] of Object.entries(vars)) {
-        s = s.replace(new RegExp("\\{" + k + "\\}", "g"), String(v));
+        s = s.replace(new RegExp("\\{" + k + "\\}", "g"), () => String(v));
       }
     }
     return s;
@@ -295,7 +336,12 @@ class WashDataCard extends HTMLElement {
       if (lang && lang !== "en") tasks.push(loadPanelLang(lang));
     }
     Promise.all(tasks)
-      .then(() => this._update())
+      .then(() => {
+        // The maintenance section's signature already holds the language: without
+        // this its English fallbacks stayed after the dictionary loaded.
+        this._maintSig = null;
+        this._update();
+      })
       .catch(() => {
         /* card degrades gracefully to English fallbacks + theme colors */
       });
@@ -349,6 +395,10 @@ class WashDataCard extends HTMLElement {
           if (tk === want && !buttons[btn]) buttons[btn] = eid;
         }
         if (!selectEntity && eid.startsWith("select.")) selectEntity = eid;
+        // #544: the device's maintenance reminders, for the Maintenance layout.
+        if (!roles.maintenance && eid.startsWith("binary_sensor.") && tk === "maintenance_due") {
+          roles.maintenance = eid;
+        }
       }
     }
 
@@ -596,6 +646,15 @@ class WashDataCard extends HTMLElement {
       showEnergy: c.show_energy !== false,
       showAnomaly: c.show_anomaly !== false,
       showSparkline: !!c.show_sparkline,
+      // #544: Detail's extra fields and its maintenance section.
+      showPower: c.show_power !== false,
+      showElapsed: !!c.show_elapsed,
+      showFinish: !!c.show_finish_time,
+      showLastCycle: !!c.show_last_cycle,
+      showUsage: !!c.show_usage,
+      maintenance: c.maintenance === "due" || c.maintenance === "all" ? c.maintenance : "off",
+      maintTop: c.maintenance_position === "top",
+      markDone: c.maintenance_mark_done !== false,
       displayMode: c.display_mode || "time",
       buttons: Array.isArray(c.buttons) ? c.buttons.filter((b) => BUTTON_ORDER.includes(b)) : [],
     };
@@ -704,10 +763,14 @@ class WashDataCard extends HTMLElement {
       ".detail .bar{height:6px}" +
       ".detail .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}" +
       ".detail .meta:empty{display:none}" +
-      ".detail canvas{width:100%;height:34px;display:block}";
+      ".detail canvas{width:100%;height:34px;display:block}" +
+      (flags.maintenance !== "off" ? this._maintStyle() : "");
+    const maint = flags.maintenance !== "off"
+      ? '<div class="maint ' + (flags.maintTop ? "top" : "bottom") + '" id="maint" hidden></div>' : "";
     this.shadowRoot.innerHTML =
       "<style>" + style + "</style>" +
       '<ha-card id="card" class="wd-detail"><div class="detail">' +
+      (flags.maintTop ? maint : "") +
       '<div class="top">' +
       '<div class="icon-container" id="iconc"><ha-icon id="icon"></ha-icon></div>' +
       '<div class="info"><div class="primary" id="title"></div><div class="secondary" id="state"></div></div>' +
@@ -717,9 +780,11 @@ class WashDataCard extends HTMLElement {
       '<div class="meta" id="meta"></div>' +
       (flags.showSparkline ? '<canvas id="spark"></canvas>' : "") +
       (flags.buttons.length ? '<div class="acts" id="acts"></div>' : "") +
+      (flags.maintTop ? "" : maint) +
       "</div></ha-card>";
     const card = this.shadowRoot.getElementById("card");
-    this._attachGestures(card, flags.buttons.length ? card.querySelector(".top") : card);
+    this._attachGestures(card, flags.buttons.length || maint ? card.querySelector(".top") : card);
+    this._attachMaint(this.shadowRoot.getElementById("maint"));
     if (flags.buttons.length) this._buildButtons(this.shadowRoot.getElementById("acts"), flags.buttons);
   }
 
@@ -764,7 +829,9 @@ class WashDataCard extends HTMLElement {
     const map = {
       pause: "Pause",
       resume: "Resume",
-      terminate: "End cycle",
+      terminate: "Finish",
+      cancel: "Cancel",
+      unload: "Mark unloaded",
       record_start: "Start recording",
       record_stop: "Stop recording",
       open_panel: "Open WashData",
@@ -796,6 +863,183 @@ class WashDataCard extends HTMLElement {
         if (ent) this._moreInfo(ent);
       });
     });
+  }
+
+  // ── Maintenance section (#544) ───────────────────────────────────────────
+  // An optional part of the Detail layout, at its top or bottom: the device's
+  // reminders from its maintenance-due binary sensor, the due ones or every task
+  // with its progress, each with a "Mark done" that asks for a second tap before it
+  // calls ha_washdata.mark_maintenance_done. "Due" shows nothing while nothing is due.
+  _maintTasks() {
+    const hass = this._hass;
+    const mode = this._flags().maintenance;
+    if (!hass || mode === "off") return [];
+    const roles = this._resolveRoles();
+    const st = roles.maintenance ? hass.states[roles.maintenance] : null;
+    const a = (st && st.attributes) || {};
+    const list = mode === "all" ? a.tasks : a.due_tasks;
+    return Array.isArray(list) ? list.filter((t) => t && t.id) : [];
+  }
+
+  _maintStyle() {
+    return ".maint{display:flex;flex-direction:column;gap:2px;cursor:default}" +
+      ".maint.top{padding-bottom:6px;border-bottom:1px solid var(--divider-color)}" +
+      ".maint.bottom{padding-top:6px;border-top:1px solid var(--divider-color)}" +
+      ".maint:empty,.maint[hidden]{display:none}" +
+      ".mrow{display:flex;align-items:center;gap:10px;padding:3px 0}" +
+      ".mrow ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color);flex-shrink:0}" +
+      ".mrow .minfo{flex:1;min-width:0}.mrow .primary{font-size:13px}.mrow .secondary{font-size:11px;margin-top:1px}" +
+      ".mrow.due ha-icon,.mrow.due .primary{color:var(--warning-color,#ff9800)}" +
+      ".mrow .merror{color:var(--error-color,#db4437);white-space:normal}" +
+      ".mempty{color:var(--secondary-text-color);font-size:12px;padding:2px 0}" +
+      ".mdone{border:none;border-radius:10px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;flex-shrink:0;" +
+      "background:rgba(128,128,128,.12);color:var(--primary-text-color)}" +
+      ".mdone:hover{background:rgba(128,128,128,.22)}" +
+      ".mdone.confirm{background:var(--warning-color,#ff9800);color:var(--text-primary-color,#fff)}" +
+      ".mdone[aria-disabled=\"true\"]{opacity:.5;pointer-events:none}" +
+      ".mlink{border:none;background:none;padding:0;color:var(--primary-color);font:inherit;cursor:pointer}";
+  }
+
+  _attachMaint(el) {
+    if (!el) return;
+    this._maintSig = null;
+    this._maintArmed = null;
+    el.addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("button[data-task]") : null;
+      if (btn) { ev.stopPropagation(); this._onMarkDone(btn.dataset.task); return; }
+      if (ev.target && ev.target.closest && ev.target.closest("[data-open-panel]")) {
+        ev.stopPropagation();
+        this._navigate("/ha-washdata" + this._deepLinkQuery());
+      }
+    });
+    // A tap on a task must not also run the card's tap / hold / double-tap action
+    // (#468: pointerup alone reaches ha-card and runs more-info).
+    for (const type of ["pointerdown", "pointerup", "pointermove", "pointercancel"]) {
+      el.addEventListener(type, (ev) => ev.stopPropagation());
+    }
+  }
+
+  _maintProgress(t) {
+    const parts = [];
+    if (t.cycles_interval) {
+      parts.push(this._t("lbl.cycles_since_service", { since: t.cycles_since ?? 0, total: t.cycles_interval },
+        `${t.cycles_since ?? 0} / ${t.cycles_interval} cycles`));
+    }
+    if (t.days_interval) {
+      parts.push(this._t("lbl.days_since_service", { since: t.days_since ?? 0, total: t.days_interval },
+        `${t.days_since ?? 0} / ${t.days_interval} days`));
+    }
+    return parts.join(" · ");
+  }
+
+  _updateMaint() {
+    const el = this.shadowRoot.getElementById("maint");
+    if (!el) return;
+    const hass = this._hass;
+    const flags = this._flags();
+    const roles = this._resolveRoles();
+    const st = roles.maintenance ? hass.states[roles.maintenance] : null;
+    const tasks = this._maintTasks();
+    const allTasks = (st && st.attributes && Array.isArray(st.attributes.tasks)) ? st.attributes.tasks : [];
+    // The device too: a rebind to another appliance with the same tasks repaints,
+    // so the first one's error is not left on it (PR #558 review).
+    const sig = JSON.stringify([!!st, tasks, allTasks.length, flags.maintenance, flags.markDone,
+      this._maintArmed, this._maintBusy || null, this._maintError || null, this._lang(),
+      roles._deviceId || null]);
+    if (sig === this._maintSig) return;
+    this._maintSig = sig;
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const active = this.shadowRoot.activeElement;
+    const focusTask = active && active.dataset ? active.dataset.task : null;
+    if (!tasks.length) {
+      // "Due" with nothing due: no section at all. "All": say why there is nothing.
+      if (flags.maintenance === "due") {
+        el.hidden = true; el.innerHTML = "";
+        if (focusTask) this._maintFocusFallback(el);
+        return;
+      }
+      el.hidden = false;
+      if (!st) {
+        el.innerHTML = '<div class="mempty">' + esc(this._t("card.maintenance.not_found", null, "No maintenance reminders found for this appliance.")) + "</div>";
+      } else {
+        const admin = !!(hass.user && hass.user.is_admin);
+        el.innerHTML = '<div class="mempty">' + esc(this._t("card.maintenance.no_reminders", null, "No reminders set.")) +
+          (admin ? ' <button class="mlink" data-open-panel>' + esc(this._t("card.maintenance.setup", null, "Set them up in WashData")) + "</button>" : "") + "</div>";
+      }
+      if (focusTask) this._maintFocusFallback(el);
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = tasks.map((t) => {
+      const due = t.due === undefined ? true : !!t.due;
+      const armed = this._maintArmed === t.id;
+      const busy = this._maintBusy === t.id;
+      // Busy is aria-disabled, not disabled: a disabled button drops keyboard focus,
+      // and nothing gave it back after the call (PR #558 review). _onMarkDone ignores
+      // a press while busy.
+      const btn = flags.markDone
+        ? '<button class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '" aria-live="polite"' + (busy ? ' aria-disabled="true"' : "") + ">" +
+          esc(armed ? this._t("card.maintenance.confirm", null, "Tap again to confirm") : this._t("card.maintenance.mark_done", null, "Mark done")) + "</button>"
+        : "";
+      const err = this._maintError && this._maintError.task === t.id
+        && this._maintError.device === this._resolveRoles()._deviceId
+        ? '<div class="secondary merror" role="alert">' + esc(this._maintError.text) + "</div>" : "";
+      return '<div class="mrow' + (due ? " due" : "") + '"><ha-icon icon="mdi:wrench-clock"></ha-icon><div class="minfo">' +
+        '<div class="primary">' + esc(t.name || t.id) + "</div>" +
+        '<div class="secondary">' + esc(this._maintProgress(t)) + "</div>" + err + "</div>" + btn + "</div>";
+    }).join("");
+    if (focusTask) {
+      const again = Array.from(el.querySelectorAll("button[data-task]")).find((b) => b.dataset.task === focusTask);
+      if (again) again.focus();
+      else this._maintFocusFallback(el);
+    }
+  }
+
+  // The focused task left the list (marked done, so no longer due): focus goes to
+  // the next task, else the card's title, rather than to the page (PR #558 review).
+  _maintFocusFallback(el) {
+    const next = el && !el.hidden ? el.querySelector("button[data-task]") : null;
+    const target = next || this.shadowRoot.getElementById("title");
+    if (!target) return;
+    if (!next) target.setAttribute("tabindex", "-1");
+    target.focus();
+  }
+
+  _onMarkDone(taskId) {
+    if (!taskId || this._maintBusy) return;
+    const armedOn = this._resolveRoles()._deviceId;
+    this._maintError = null;
+    if (this._maintArmed !== taskId || this._maintArmedDevice !== armedOn) {
+      // First tap arms the button; a second within 4 s confirms (a stray tap resets
+      // a counter, so it is never one tap). On the same appliance: a registry move
+      // meanwhile is a first tap there (PR #558 review).
+      this._maintArmed = taskId;
+      this._maintArmedDevice = armedOn;
+      if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
+      this._maintArmTimer = setTimeout(() => { this._maintArmed = null; this._render(); }, 4000);
+      this._render();
+      return;
+    }
+    if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
+    this._maintArmed = null;
+    const deviceId = armedOn;
+    if (!deviceId || !this._hass) return;
+    this._maintBusy = taskId;
+    this._render();
+    const gen = this._maintGen;
+    Promise.resolve(this._hass.callService("ha_washdata", "mark_maintenance_done", { device_id: deviceId, task_id: taskId }))
+      // A rejection (a read-only user, PR #558 review) says why, inline; the
+      // button stays usable for a retry once the cause is fixed. Only on the
+      // config and appliance that made the call.
+      .catch((e) => {
+        if (gen !== this._maintGen) return;
+        const why = (e && (e.message || e.code)) || String(e);
+        this._maintError = { task: taskId, device: deviceId, text: this._t("msg.toast_failed", { error: why }, "Failed: " + why) };
+      })
+      .finally(() => {
+        if (gen === this._maintGen) this._maintBusy = null;
+        this._render();
+      });
   }
 
   _glanceEntities() {
@@ -879,6 +1123,10 @@ class WashDataCard extends HTMLElement {
     if (vm.missing) {
       if (titleEl) titleEl.textContent = this._t("card.entity_not_found", null, "Entity not found");
       if (stateEl) stateEl.textContent = vm.missingEntity || "";
+      // A kept shell must not keep another device's tasks (PR #558 review).
+      const maint = this.shadowRoot.getElementById("maint");
+      if (maint) { maint.hidden = true; maint.innerHTML = ""; }
+      this._maintSig = null;
       return;
     }
     titleEl.textContent = this._titleText();
@@ -923,8 +1171,9 @@ class WashDataCard extends HTMLElement {
       // #453: Math.round() printed "0 W" for an appliance drawing a fraction of a
       // watt. Below 100 W one decimal is the difference between a readable value
       // and a zero; above it the decimal is noise.
-      if (vm.isRunning && vm.powerW !== null)
+      if (flags.showPower && vm.isRunning && vm.powerW !== null)
         addChip((vm.powerW >= 100 ? Math.round(vm.powerW) : vm.powerW.toFixed(1)) + " W");
+      for (const extra of this._extraChips(vm, flags)) addChip(extra);
       if (flags.showAnomaly && vm.anomaly && vm.anomaly.kind === "stalled") {
         addChip(this._t("card.stalled", null, "Stalled"), true);  // #452
       } else if (flags.showAnomaly && vm.anomaly) {
@@ -935,6 +1184,142 @@ class WashDataCard extends HTMLElement {
 
     this._updateButtons(vm);
     if (flags.showSparkline) this._updateSparkline(vm);
+    if (flags.maintenance !== "off") this._updateMaint();
+  }
+
+  // #544: Detail's optional fields. Running: elapsed and the clock time it should
+  // be done; idle: the last cycle; either way the lifetime count and its pace.
+  _extraChips(vm, flags) {
+    const hass = this._hass;
+    const roles = this._resolveRoles();
+    const st = (r) => (r && hass.states[r]) || null;
+    const ok = (o) => o && !INACTIVE_STATES.includes(String(o.state).toLowerCase()) && o.state !== "";
+    const out = [];
+    if (vm.isActive) {
+      const el = st(roles.elapsed);
+      if (flags.showElapsed && ok(el)) out.push(this._t("card.elapsed", { time: this._fmtState(el) }, "Elapsed " + this._fmtState(el)));
+      const tr = st(roles.time);
+      const finish = flags.showFinish ? this._finishTime(tr, st(roles.state)) : null;
+      if (finish) {
+        const at = this._fmtClock(finish);
+        out.push(this._t("card.finish_at", { time: at }, "Done at " + at));
+      }
+    } else if (flags.showLastCycle) {
+      const dur = st(roles.last_duration);
+      if (ok(dur)) {
+        const a = dur.attributes || {};
+        out.push(a.program
+          ? this._t("card.last_cycle", { program: a.program }, "Last cycle: " + a.program)
+          : this._t("card.last_cycle_plain", null, "Last cycle"));
+        out.push(this._fmtState(dur));
+        const en = st(roles.last_energy);
+        if (ok(en)) out.push(this._fmtState(en));
+        const co = st(roles.last_cost);
+        if (ok(co)) out.push(this._fmtState(co));
+        const ago = this._fmtAgo(a.ended_at);
+        if (ago) out.push(this._t("card.ended", { when: ago }, "Ended " + ago));
+      }
+    }
+    if (flags.showUsage) {
+      const cy = st(roles.cycles);
+      if (ok(cy)) {
+        out.push(this._t("card.cycles_total", { count: cy.state }, "Cycles: " + cy.state));
+        const pw = cy.attributes && cy.attributes.cycles_per_week_90d;
+        if (pw !== null && pw !== undefined && isFinite(Number(pw)) && Number(pw) > 0) {
+          const n = this._fmtNumber(Number(pw), 1);
+          // The plural form follows the number shown (one decimal).
+          const count = Math.round(Number(pw) * 10) / 10;
+          out.push(this._t("card.per_week", { per_week: n, count }, "About " + n + " cycles a week"));
+        }
+      }
+    }
+    return out;
+  }
+
+  _fmtNumber(v, digits) {
+    try {
+      return new Intl.NumberFormat(this._lang(), { maximumFractionDigits: digits }).format(v);
+    } catch (_e) {
+      return String(Math.round(v * 10 ** digits) / 10 ** digits);
+    }
+  }
+
+  // When the running cycle should be done: the remaining time read from when it
+  // last changed (whole minutes floor, so +0.5 min), not from now, so the clock
+  // time does not creep through each minute. Null when remaining is unknown and
+  // in a user pause, where the remaining time stands still; after a resume the
+  // countdown runs from the resume when that is later than its last change.
+  _finishTime(tr, stateObj) {
+    if (!tr) return null;
+    // A shown stall leaves the time out, so the countdown stands still (PR #558).
+    const still = stateObj && (String(stateObj.state).toLowerCase() === "user_paused"
+      || (stateObj.attributes && stateObj.attributes.cycle_anomaly === "stalled"));
+    if (still) { this._wasStill = true; return null; }
+    if (this._wasStill && stateObj) {
+      // The first render after a stand-still is its end, whatever state it resumed
+      // to: a pause taken in ending resumes to ending (PR #558 review).
+      this._wasStill = false;
+      this._resumeAt = Date.parse(stateObj.last_updated || stateObj.last_changed || "");
+    }
+    const v = parseFloat(tr.state);
+    if (!isFinite(v) || v < 0 || !/^\s*[\d.]+\s*$/.test(String(tr.state))) return null;
+    const unit = (tr.attributes && tr.attributes.unit_of_measurement) || "min";
+    const per = { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[unit];
+    if (!per) return null;
+    const changed = Date.parse(tr.last_changed || "");
+    // Only a return to running ends a stand-still (a pause or a stall); any other
+    // state change moved "Done at" later (PR #558 review).
+    const running = stateObj && String(stateObj.state).toLowerCase() === "running";
+    const ran = running ? Date.parse(stateObj.last_changed || "") : NaN;
+    const resumed = Math.max(isFinite(ran) ? ran : -Infinity,
+      isFinite(this._resumeAt) ? this._resumeAt : -Infinity);
+    const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
+    const from = isFinite(base) ? base : Date.now();
+    const t = from + (unit === "min" ? v + 0.5 : v) * per;
+    return t > Date.now() ? new Date(t) : null;  // an overrun shows no past time
+  }
+
+  // A clock time in Home Assistant's own 12 / 24 h and time-zone settings.
+  _fmtClock(date) {
+    const loc = (this._hass && this._hass.locale) || {};
+    const opts = { hour: "numeric", minute: "2-digit" };
+    if (loc.time_format === "12") opts.hour12 = true;
+    else if (loc.time_format === "24") opts.hour12 = false;
+    const tz = this._hass && this._hass.config && this._hass.config.time_zone;
+    if (loc.time_zone === "server" && tz) opts.timeZone = tz;
+    const lang = loc.time_format === "system" ? undefined : this._lang();
+    try {
+      return new Intl.DateTimeFormat(lang, opts).format(date);
+    } catch (_e) {
+      return date.toTimeString().slice(0, 5);
+    }
+  }
+
+  // "2 hours ago" in the user's language (Intl), "" for an unknown time.
+  _fmtAgo(iso) {
+    const t = iso ? Date.parse(iso) : NaN;
+    if (!isFinite(t)) return "";
+    // Never "in 3 seconds" from a little clock skew; rounded before the unit is
+    // chosen, so 59.6 min reads "1 hour ago", not "60 minutes ago".
+    const sec = Math.min(0, Math.round((t - Date.now()) / 1000));
+    const steps = [["second", 60], ["minute", 60], ["hour", 24], ["day", 7], ["week", 4.35], ["month", 12], ["year", Infinity]];
+    let v = sec;
+    let unit = "second";
+    for (const [u, n] of steps) {
+      unit = u;
+      if (Math.abs(Math.round(v)) < n) break;
+      v = v / n;
+    }
+    try {
+      return new Intl.RelativeTimeFormat(this._lang(), { numeric: "auto" }).format(Math.round(v), unit);
+    } catch (_e) {
+      return "";
+    }
+  }
+
+  _entityAvailable(entityId) {
+    const st = entityId && this._hass && this._hass.states[entityId];
+    return !!st && st.state !== "unavailable";
   }
 
   _updateButtons(vm) {
@@ -945,6 +1330,10 @@ class WashDataCard extends HTMLElement {
       pause: PAUSABLE_STATES.includes(sk),
       resume: sk === "user_paused",
       terminate: vm.isActive,
+      // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
+      cancel: vm.isActive && sk !== "anti_wrinkle",
+      // Available only while a finished load waits to be taken out (item 752).
+      unload: this._entityAvailable(vm.buttons.unload),
       record_start: !vm.isActive,
       record_stop: true,
       open_panel: true,
@@ -1306,7 +1695,14 @@ class WashDataCardEditor extends HTMLElement {
       this._form.computeLabel = (schema) => this._t("card.editor." + schema.name, this._humanize(schema.name));
     }
     this._form.schema = this._schema();
-    this._form.data = this._cfg;
+    // #544: show Detail's defaults instead of blank fields.
+    this._form.data = (this._cfg && this._cfg.layout === "detail")
+      ? {
+        show_state: true, show_program: true, show_progress_bar: true, show_phase: true,
+        show_energy: true, show_anomaly: true, show_power: true,
+        maintenance: "off", maintenance_position: "bottom", maintenance_mark_done: true, ...this._cfg,
+      }
+      : this._cfg;
     if (this._hass) this._form.hass = this._hass;
   }
 
@@ -1366,6 +1762,38 @@ class WashDataCardEditor extends HTMLElement {
         { name: "show_energy", selector: { boolean: {} } },
         { name: "show_anomaly", selector: { boolean: {} } },
         { name: "show_sparkline", selector: { boolean: {} } },
+        // #544: the full card's fields and its maintenance section.
+        { name: "show_power", selector: { boolean: {} } },
+        { name: "show_elapsed", selector: { boolean: {} } },
+        { name: "show_finish_time", selector: { boolean: {} } },
+        { name: "show_last_cycle", selector: { boolean: {} } },
+        { name: "show_usage", selector: { boolean: {} } },
+        {
+          name: "maintenance",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "off", label: this._t("card.maintenance.off", "Off") },
+                { value: "due", label: this._t("card.maintenance.show_due", "Due tasks only") },
+                { value: "all", label: this._t("card.maintenance.show_all", "All tasks with progress") },
+              ],
+            },
+          },
+        },
+        {
+          name: "maintenance_position",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "bottom", label: this._t("card.maintenance.position_bottom", "Bottom") },
+                { value: "top", label: this._t("card.maintenance.position_top", "Top") },
+              ],
+            },
+          },
+        },
+        { name: "maintenance_mark_done", selector: { boolean: {} } },
         {
           name: "buttons",
           selector: {

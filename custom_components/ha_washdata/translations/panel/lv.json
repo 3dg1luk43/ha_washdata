@@ -1,5 +1,15 @@
 {
   "card": {
+    "elapsed": "Pagājis {time}",
+    "finish_at": "Beigsies {time}",
+    "last_cycle": "Pēdējais cikls: {program}",
+    "last_cycle_plain": "Pēdējais cikls",
+    "cycles_total": "Cikli: {count}",
+    "per_week": "Cikli nedēļā: aptuveni {per_week}",
+    "per_week_zero": "Cikli nedēļā: aptuveni {per_week}",
+    "per_week_one": "Cikli nedēļā: aptuveni {per_week}",
+    "per_week_other": "Cikli nedēļā: aptuveni {per_week}",
+    "ended": "Beidzās {when}",
     "min": "min",
     "entity_not_found": "Entītija nav atrasta",
     "running_long": "Darbojas ilgi",
@@ -8,6 +18,18 @@
     "progress": "progress",
     "show_time_remaining": "Rādīt atlikušo laiku",
     "show_percentage": "Rādīt procentus",
+    "maintenance": {
+      "off": "Izslēgts",
+      "show_due": "Tikai jāveicamie uzdevumi",
+      "show_all": "Visi uzdevumi ar progresu",
+      "no_reminders": "Nav iestatītu atgādinājumu.",
+      "not_found": "Šai ierīcei nav atrasts neviens apkopes atgādinājums.",
+      "setup": "Iestatiet tos WashData panelī",
+      "mark_done": "Atzīmēt kā izpildītu",
+      "confirm": "Pieskarieties vēlreiz, lai apstiprinātu",
+      "position_top": "Augšā",
+      "position_bottom": "Apakšā"
+    },
     "layout": {
       "tile": "Elements (kompakts)",
       "detail": "Detalizēts (bagātīgs)",
@@ -16,13 +38,23 @@
     "btn": {
       "pause": "Pauzēt",
       "resume": "Turpināt",
-      "terminate": "Beigt ciklu",
+      "terminate": "Pabeigt",
       "record_start": "Sākt ierakstīšanu",
       "record_stop": "Apturēt ierakstīšanu",
       "program": "Programma",
-      "open_panel": "Atvērt WashData"
+      "open_panel": "Atvērt WashData",
+      "cancel": "Atcelt",
+      "unload": "Atzīmēt kā izkrautu"
     },
     "editor": {
+      "show_power": "Rādīt pašreizējo jaudu",
+      "show_elapsed": "Rādīt pagājušo laiku",
+      "show_finish_time": "Rādīt beigu laiku",
+      "show_last_cycle": "Rādīt pēdējo ciklu dīkstāvē",
+      "show_usage": "Rādīt ciklu skaitu un darbības biežumu",
+      "maintenance": "Apkopes uzdevumi",
+      "maintenance_position": "Apkopes novietojums",
+      "maintenance_mark_done": "Rādīt pogu \"Atzīmēt kā izpildītu\"",
       "layout": "Izkārtojums",
       "entity": "Ierīces entītija",
       "entities": "Ierīces",
@@ -116,7 +148,7 @@
     "apply_trim": "Lietot apgriešanu",
     "auto_detect_split": "Automātiska noteikšana",
     "auto_label_cycles": "Automātiskās marķēšanas cikli",
-    "auto_label_cycles_tip": "Piešķirt nosaukumu nemarķētiem cikliem, kuru atbilstības ticamība sasniedz slieksni.",
+    "auto_label_cycles_tip": "Piešķirt nosaukumu nemarķētiem cikliem, kuru līdzība sasniedz slieksni.",
     "cancel": "Atcelt",
     "clear_debug": "Notīrīt atkļūdošanas datus",
     "clear_splits": "Notīrīt",
@@ -136,8 +168,8 @@
     "done": "Gatavs",
     "edit": "Rediģēt",
     "export": "Eksportēt",
-    "force_stop": "Piespiedu apstāšanās",
-    "force_stop_tip": "Nekavējoties pārtraukt pašreizējo ciklu un atzīmēt to kā piespiedu kārtā apturētu",
+    "force_stop": "Pabeigt",
+    "force_stop_tip": "Ierīce ir beigusi darbu, bet WashData to nepamanīja: pabeigt ciklu tūlīt un saglabāt kā pabeigtu",
     "ignore": "Ignorēt",
     "import_json": "Importēt no JSON",
     "inspect": "Pārbaudīt",
@@ -274,11 +306,20 @@
     "review_something_else": "Kaut kas cits…",
     "review_not_sure": "Nezinu",
     "review_prev": "Iepriekšējais cikls",
-    "review_next": "Nākamais cikls"
+    "review_next": "Nākamais cikls",
+    "apply_fix": "Lietot labojumu",
+    "cancel_cycle": "Atcelt",
+    "mark_unloaded": "Atzīmēt kā izkrautu",
+    "mark_unloaded_tip": "Jūs izņēmāt saturu: apturēt izkraušanas atgādinājumu un notīrīt tā paziņojumu",
+    "cancel_cycle_tip": "Jūs apturējāt programmu pirms laika: beigt ciklu bez beigu paziņojuma un nemācīties no tā",
+    "keep_cycle": "Ļaut ciklam turpināties"
   },
   "note": {
     "off_delay": {
       "effective": "Pabeigts cikls patiesībā gaida {eff} s, nevis {delay} s: Min. izslēgšanas atstarpe ({gap} s) ir garāka, un priekšroka ir tai."
+    },
+    "end_setting": {
+      "default": "Noklusējums: {value}"
     }
   },
   "conflict": {
@@ -299,8 +340,8 @@
     "confidence": {
       "auto": "Jābūt vienādam vai virs atbilstības sliekšņa ({match})",
       "learning": "Jābūt vienādam vai virs atbilstības sliekšņa ({match})",
-      "match_for_auto": "Jābūt vienādam vai zem automātiskās marķēšanas pārliecības ({alc})",
-      "match_for_learning": "Jābūt vienādam vai zem mācīšanās pārliecības ({lc})"
+      "match_for_auto": "Nedrīkst pārsniegt Automātiskās marķēšanas līdzību ({alc})",
+      "match_for_learning": "Nedrīkst pārsniegt Mācīšanās līdzību ({lc})"
     },
     "duration_ratio": {
       "max": "Jābūt lielākam par minimālo ilguma attiecību ({min})",
@@ -402,6 +443,11 @@
     "poor": "⚠ Slikta profila kvalitāte"
   },
   "lbl": {
+    "usage_range": "Periods",
+    "usage_range_30": "pēdējās 30 dienas",
+    "usage_range_90": "pēdējās 90 dienas",
+    "usage_range_365": "pēdējais gads",
+    "usage_range_all": "visa vēsture",
     "envelope_position_tip": "Pozīcija atbilstošās programmas ierakstītajā līknē: {pct}%. To nosaka, salīdzinot ciklu ar profilu, tāpēc tā paliek pareiza, ja cikls ir garāks vai īsāks. Atjaunojas, kamēr ierīce ir klusa, tāpēc var atpalikt.",
     "envelope_position": "līkne {pct}%",
     "aria_playground_chart3": "Interaktīva cikla jaudas diagramma: turiet kursoru virs, lai nolasītu laiku/jaudu, ritiniet vai tuviniet ar diviem pirkstiem, velciet, lai pārvietotu",
@@ -436,7 +482,7 @@
     "cohesion_low": "⚠ zema kohēzija {pct}%",
     "compare_profiles": "Salīdziniet ar profiliem",
     "confidence": "Pārliecība",
-    "confidence_threshold": "Pārliecības slieksnis",
+    "confidence_threshold": "Līdzības slieksnis",
     "correct_duration": "Pareizais ilgums (min, pēc izvēles)",
     "correct_profile": "Pareizs profils",
     "cost": "Izmaksas",
@@ -496,12 +542,9 @@
     "pg_group_detection": "Noteikšanas trigeri",
     "pg_group_timing": "Laika noteikumi",
     "pg_idle": "Dīkstāvē",
-    "pg_poor_match": "Slikta atbilstība",
     "pg_preset": "Izmēģinājumu laukuma priekšiestatījums",
     "pg_preset_name": "Jauna priekšiestatījuma nosaukums",
     "pg_preset_none": "Atlasiet priekšiestatījumu…",
-    "pg_strong_match": "Spēcīga atbilstība",
-    "pg_weak_match": "Vāja atbilstība",
     "phase_name": "Fāzes nosaukums",
     "name": "Vārds",
     "phase_timeline": "Fāžu laika josla",
@@ -548,7 +591,6 @@
     "quality": "Kvalitāte",
     "tags": "Birkas",
     "at": "plkst.",
-    "pct_match_confidence": "{pct}% atbilstības pārliecība",
     "ha_restarted": "HA restartēts",
     "from_start": "No sākuma",
     "to_end": "Līdz beigām",
@@ -615,7 +657,6 @@
     "eta_mins": "vēl ~{n} min",
     "pg_recent_runs": "Nesenās palaišanas",
     "pg_load_run": "Pārlādēt šo palaišanu",
-    "pg_match_confidence": "Atbilstības ticamība",
     "n_imported_note": ", {n} importēti",
     "enable_online": "Iespējot tiešsaistes funkcijas",
     "anonymous": "Anonīms",
@@ -684,6 +725,7 @@
     "rate_quality": "Novērtēt kvalitāti",
     "pg_autolabel": "Automātiskā marķēšana",
     "pg_label_review": "Lūdz pārskatīšanu",
+    "pg_label_none": "Netiek marķēts",
     "pg_ev_match_reverted": "Atbilstība atsaukta",
     "pg_ev_verified_pause": "Apstiprināta pauze",
     "n_samples": "{n} paraugi",
@@ -725,7 +767,15 @@
     "bp_required": "obligāts",
     "pg_runs_as": "tiek izmantots {value}",
     "review_this_cycle": "Šis cikls",
-    "review_usual": "Parasti programmai {name}"
+    "review_usual": "Parasti programmai {name}",
+    "similarity": "Līdzība",
+    "pg_similarity": "Līdzība",
+    "match_similarity": "līdzība {value}",
+    "chg_src_suggestions": "piemērots no ieteikumiem",
+    "chg_src_store": "no Kopienas veikala",
+    "chg_src_undo_import": "atjaunots ar „Atsaukt importēšanu“",
+    "chg_src_import": "no importēšanas",
+    "sug_safety_fix": "Nepieciešams labojums"
   },
   "log": {
     "all_levels": "Visi līmeņi",
@@ -807,8 +857,8 @@
     "wipe_all_title": "Notīrīt visus datus",
     "wipe_all_msg": "⚠️ Tas neatgriezeniski dzēš VISUS ciklus un profilus. Šo nevar atsaukt.",
     "wipe_all_ok": "Dzēst visu",
-    "force_stop_title": "Piespiedu kārtā apturēt ciklu",
-    "force_stop_msg": "Piespiedu kārtā apturēt aktīvo ciklu tagad? Cikls tiks saglabāts kā pārtraukts.",
+    "force_stop_title": "Pabeigt ciklu",
+    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData saglabā ciklu kā pabeigtu un nosūta beigu paziņojumu. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, joprojām tiek saglabāts kā pārtraukts, ja vien tas nav ilgis vismaz 55% no kādas iemācītas programmas parastā ilguma. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
     "store_import": "Importēt atsauces ciklu",
     "store_share": "Kopīgot kopienas veikalā",
     "store_share_device": "Kopīgot šo ierīci",
@@ -826,9 +876,22 @@
     "undo_import_ok": "Atsaukt importēšanu",
     "undo_import_title": "Atsaukt pēdējo importēšanu",
     "bp_replace_title": "Aizstāt instalēto veidni?",
-    "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to."
+    "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to.",
+    "cancel_cycle_title": "Atcelt ciklu",
+    "cancel_cycle_msg": "Atcelt ciklu? Tas tiek saglabāts kā pārtraukts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tā nemācās.",
+    "cancel_start_msg": "Atcelt palaišanu? Nekas netiek saglabāts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tās nemācās."
   },
   "msg": {
+    "usage_too_short": "Vēl nav pietiekami daudz vēstures, lai parādītu, cik bieži ierīce darbojas.",
+    "usage_rate": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_rate_zero": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_rate_one": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_rate_other": "Cikli nedēļā: aptuveni {per_week} ({per_month} mēnesī)",
+    "usage_gap": ", parasti ik pēc {days} dienām",
+    "usage_gap_zero": ", parasti ik pēc {days} dienām",
+    "usage_gap_one": ", parasti ik pēc {days} dienas",
+    "usage_gap_other": ", parasti ik pēc {days} dienām",
+    "usage_none": "Šajā periodā nav ciklu.",
     "pg_canvas_empty3": "Izvēlieties ciklu augšā un nospiediet Palaist, lai to simulētu. Pēc tam turiet kursoru virs, lai nolasītu vērtības, ritiniet vai tuviniet ar diviem pirkstiem un velciet, lai pārvietotu.",
     "pg_preset_delete_confirm": "Vai dzēst priekšiestatījumu \"{name}\"?",
     "pg_preset_limit": "Sasniegts priekšiestatījumu ierobežojums ({n})",
@@ -847,7 +910,7 @@
     "artifact_header_other": "Šajā ciklā konstatētas {n} anomālijas",
     "artifact_pause_detail": "Jauda ~{n}s krita gandrīz līdz nullei, pēc tam atjaunojās. Visticamāk, tika atvērtas durvis vai cikls tika pauzēts.",
     "artifact_spike_detail": "Pārsniedza parasto jaudas joslu ~{n}s.",
-    "auto_label_intro": "Piešķiriet profilus nemarķētiem cikliem, kuru atbilstības pārliecība notīra slieksni.",
+    "auto_label_intro": "Piešķiriet profilus nemarķētiem cikliem, kuru līdzība sasniedz slieksni.",
     "cleanup_intro": "Visi marķētie cikli pārklāti viens uz otra. Atzīmējiet novirzes un noņemiet tiem marķējumu (paliek vēsturē, bet vairs neveido šo profilu) vai izdzēsiet tos.",
     "clear_debug_hint": "Noņemiet saglabātos atkļūdošanas datus, lai atbrīvotu vietu.",
     "collecting_data": "Notiek datu vākšana. Vēl nepieciešamie cikli, lai varētu sākt precizēšanu: {need} ({current}/{min}).",
@@ -965,7 +1028,7 @@
     "toast_delete_failed": "Dzēšana neizdevās: {error}",
     "toast_error": "Kļūda: {error}",
     "toast_failed": "Neizdevās: {error}",
-    "toast_force_stop_failed": "Piespiedu apturēšana neizdevās: {error}",
+    "toast_force_stop_failed": "Pabeigšana neizdevās: {error}",
     "toast_name_required": "Nosaukums obligāts",
     "toast_no_automation": "Šeit nevar izveidot automatizāciju",
     "toast_profile_name_required": "Profila nosaukums ir obligāts",
@@ -1093,6 +1156,7 @@
     "coverage_gap_cluster": "Nesenie nemarķētie cikli ({count}), aptuveni {min} min gari, izskatās pēc vienas programmas, kas vēl nav izveidota.",
     "pg_label_yes": "Cikla beigās tiktu marķēts kā \"{name}\"",
     "pg_label_no": "Lūgtu pārskatīšanu: {reason}",
+    "pg_label_skip": "Netiktu marķēts, un pārskatīšana netiktu lūgta: {reason}",
     "live_match_debug_tip": "Pārliecība: cik precīzi pašreizējā jaudas līkne atbilst labākajam kandidāta profilam (0-100%). Neskaidra: divu labāko kandidātu rezultāti atšķiras mazāk nekā par 5% - atzīme ir nedroša, līdz cikls beidzas.",
     "feedback_detected": "WashData noteica: {name}",
     "import_undo_hint": "Tiek glabāts atjaunošanas punkts no laika pirms pēdējās importēšanas ({when}): {profiles} profili un {cycles} cikli.",
@@ -1119,9 +1183,8 @@
     "cycle_context_none": "Recorder nesatur nolasījumus pirms un pēc šī cikla (Home Assistant pēc noklusējuma glabā vēsturi 10 dienas).",
     "cycle_context_tip": "Tikai attēlošanai: rāda jaudas sensora recorder vēsturi ap šo ciklu, ja tā vēl glabājas. Lai turpmākajiem cikliem pievienotu neizdevušos starta mēģinājumus, izmantojiet Līknes ievadsekundes (Iestatījumi > Noteikšana > Cikla sākums), kas maina saglabātos ilgumus.",
     "invalid_threshold_pair": "Apstāšanās slieksnim ({stop} W) jābūt zemākam par Starta slieksni ({start} W). Nekas netika saglabāts; mainiet abas vērtības kopā.",
-    "end_gate_check_failed": "Ieteiktos laika iestatījumus neizdevās pārbaudīt pret šīs ierīces pauzēm. Nekas netika saglabāts; mēģiniet vēlreiz.",
+    "end_gate_check_failed": "Nepieciešamo labojumu neizdevās pārbaudīt pret šīs ierīces cikliem. Nekas netika saglabāts; mēģiniet vēlreiz.",
     "analysis_superseded": "Analīzes laikā mainījās iestatījumi vai ciklu dati. Palaidiet to vēlreiz.",
-    "analysis_check_failed": "Ieteiktos laika iestatījumus neizdevās pārbaudīt pret šīs ierīces pauzēm. Palaidiet to vēlreiz.",
     "apply_cycles_changed": "Ieteikumu lietošanas laikā tika saglabāts cikls. Neviens iestatījums netika mainīts, un ieteikumi tika notīrīti. Palaidiet ieteikumu analīzi vēlreiz.",
     "bp_admin_only": "Veidnes instalē administrators.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1152,7 +1215,8 @@
     "extend_no_history": "Home Assistant nav ierakstījis šī spraudņa rādījumus pēc cikla.",
     "extend_overlaps": "Beigas nevar pārvietot aiz nākamā cikla sākuma.",
     "extend_too_far": "Beigas var pārvietot ne vairāk kā 4 h aiz ierakstītā cikla.",
-    "extend_not_live": "Pagarināt var tikai ciklu, ko ierakstījusi šī ierīce."
+    "extend_not_live": "Pagarināt var tikai ciklu, ko ierakstījusi šī ierīce.",
+    "toast_cancel_failed": "Atcelšana neizdevās: {error}"
   },
   "phase_desc": {
     "anti_crease": "Laiku pa laikam pēc pabeigšanas trumulis īsi griežas, lai samazinātu grumbiņas.",
@@ -1238,7 +1302,7 @@
       "label": "Laika grafiks un sargsuns"
     },
     "triggers": {
-      "intro": "Neobligāti papildinājumi: beigu aktivators, durvju sensors, pauzes slēdzis un izkraušanas atgādinājums.",
+      "intro": "Neobligāti papildinājumi: beigu aktivators, durvju sensors, pauzes slēdzis un izkraušanas apstiprinājums.",
       "label": "Aktivatori un durvis"
     }
   },
@@ -1268,15 +1332,15 @@
       "label": "Maks. pretgrumbu jauda"
     },
     "auto_label_confidence": {
-      "doc": "Atbilstības rezultāts cikla beigās, no kura programma tiek marķēta bez jautāšanas. Paaugstiniet to lielākai noteiktībai; samaziniet, lai automātiski marķētu vairāk ciklu. Turiet to virs Mācīšanās pārliecības.",
-      "label": "Automātiskās marķēšanas pārliecība"
+      "doc": "Līdzība cikla beigās, no kuras programma tiek marķēta bez jautāšanas. Paaugstiniet to lielākai noteiktībai; samaziniet, lai automātiski marķētu vairāk ciklu. Turiet to virs Mācīšanās līdzības.",
+      "label": "Automātiskās marķēšanas līdzība"
     },
     "auto_maintenance": {
       "doc": "Nakts uzkopšana: marķē vecus ciklus, kas tagad skaidri atbilst kādai programmai, pārbūvē programmu līknes, atsvaidzina anomāliju atzīmes un ciklu veselību un noņem atkļūdošanas pēdas, ja \"Saglabāt atkļūdošanas pēdas\" ir izslēgts. Cikli un to jaudas trases vienmēr tiek saglabāti.",
       "label": "Automātiskā apkope (nakts tīrīšana)"
     },
     "completion_min_seconds": {
-      "doc": "Cikli, kas ir īsāki par šo (testa palaišanas, durvju atvēršana, lai ieliktu zeķi), tiek saglabāti kā pārtraukti un nesaņem beigu paziņojumu.",
+      "doc": "Cikli, kas ir īsāki par šo (testa palaišanas, durvju atvēršana, lai ieliktu zeķi), tiek saglabāti kā pārtraukti un nesaņem beigu paziņojumu. Īsa programma, ko WashData ir iemācījies, tomēr tiek uzskatīta par pabeigtu, ja tā ilga vismaz 55% no tās parastā ilguma un vismaz 2,5 min (sūknim 5 s).",
       "label": "Min. cikla ilgums"
     },
     "curve_preroll_seconds": {
@@ -1339,8 +1403,8 @@
       "label": "Min. ilgums (Pārtrauca)"
     },
     "learning_confidence": {
-      "doc": "Zemākais atbilstības rezultāts pabeigta cikla marķēšanai. Skaidrs uzvarētājs tiek marķēts; ja rezultāti ir tuvi, cikls nonāk pārskatīšanas rindā sadaļā Cikli. Zem šīs vērtības nekas netiek marķēts un nekas netiek jautāts. Turiet to zem Automātiskās marķēšanas pārliecības.",
-      "label": "Mācīšanās pārliecība"
+      "doc": "Zemākā līdzība pabeigta cikla marķēšanai. Skaidrs uzvarētājs tiek marķēts; ja rezultāti ir tuvi, cikls nonāk pārskatīšanas rindā sadaļā Cikli. Zem šīs vērtības nekas netiek marķēts un nekas netiek jautāts. Turiet to zem Automātiskās marķēšanas līdzības.",
+      "label": "Mācīšanās līdzība"
     },
     "linked_device": {
       "doc": "Neobligāti. Rādīt šo WashData ierīci zem citas ierīces (piem., viedā spraudņa) Home Assistant, kā “Savienots, izmantojot ...”.",
@@ -1411,12 +1475,11 @@
       "label": "Tiešraides progresa pakalpojumi"
     },
     "notify_only_when_home": {
-      "doc": "Paziņot tikai tad, ja vismaz viena no iepriekš norādītajām personām ir mājās.",
       "label": "Paziņot tikai mājās atrodoties"
     },
     "notify_people": {
-      "doc": "person.* entītijas, ko pārbauda “Paziņot tikai mājās atrodoties”.",
-      "label": "Personas (priekš Tikai mājās)"
+      "doc": "Paziņojumi gaida, līdz vismaz viena no šīm personām būs mājās. Atstājiet tukšu, lai vienmēr paziņotu.",
+      "label": "Paziņot tikai tad, ja mājās ir kāda no šīm personām"
     },
     "notify_pre_complete_message": {
       "doc": "Katra tiešraides progresa atjauninājuma teksts. Veidnes mainīgie: {device}, {program}, {minutes} (atlikušās minūtes), {finish_time} (paredzamais beigu laiks, piem. 14:30). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
@@ -1443,15 +1506,15 @@
       "label": "Paziņojuma virsraksts"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minūtes pēc cikla beigām līdz atgādinājumam \"izkraut mašīnu\". 0 to atspējo.",
-      "label": "Izkraušanas atgādinājuma aizkave"
+      "doc": "Minūtes pēc cikla beigām līdz atgādinājumam un starp atkārtojumiem.",
+      "label": "Atgādinājuma aizkave"
     },
     "notify_unload_repeat": {
-      "doc": "Atkārtoti sūtīt izkraušanas atgādinājumu ik pēc „Izkraušanas atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē). Nepieciešama Durvju sensora entītija, Izkraušanas apstiprinājuma entītija vai „Apstiprināt izkraušanu manuāli“.",
+      "doc": "Atkārtoti sūtīt atgādinājumu ik pēc „Atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē). Ja tālruņa īpašnieks nav mājās, tā vietā tiek rādīts „Atgādināt mājās“: viņa tālruņi apklust un saņem vienu atgādinājumu, kad viņš pārnāk mājās.",
       "label": "Atkārtot, līdz izkrauts"
     },
     "off_delay": {
-      "doc": "Cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts. Ja jauda atgriežas šajā laikā, cikls turpinās. Trauku mazgājamās mašīnas žāvējot var būt dīkstāvē 20-60 min, tāpēc iestatiet to garāku.",
+      "doc": "Īsākais laiks, cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts. Ja jauda atgriežas šajā laikā, cikls turpinās. Garas pauzes, piemēram, trauku mazgājamās mašīnas žāvēšanu, sedz Min. izslēgšanas atstarpe, tāpēc šim iestatījumam nav jābūt garākam par tām.",
       "label": "Izslēgšanas aizkave"
     },
     "pause_cuts_power": {
@@ -1483,7 +1546,7 @@
       "label": "Min. ilguma attiecība"
     },
     "profile_match_threshold": {
-      "doc": "Reāllaika atbilstības rezultāts, kas ciklam vajadzīgs, pirms Viedā pabeigšana vai pretgrumbu pabeigšana drīkst to beigt agrāk. Tas nemaina rādīto programmu. Paaugstiniet to, ja vājas atbilstības beidz ciklus agri; samaziniet, ja skaidras atbilstības gaida izslēgšanas aizkavi.",
+      "doc": "Līdzība, kas reāllaika atbilstībai vajadzīga, pirms Viedā pabeigšana vai pretgrumbu pabeigšana drīkst ciklu beigt agrāk. Tā nemaina rādīto programmu. Paaugstiniet to, ja vājas atbilstības beidz ciklus agri; samaziniet, ja skaidras atbilstības gaida izslēgšanas aizkavi.",
       "label": "Atbilstības slieksnis"
     },
     "progress_reset_delay": {
@@ -1595,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Izkraušanas apstiprinājuma entītija",
-      "doc": "Neobligāti. Jebkura entītija, kas apstiprina, ka saturs ir izņemts, iekārtām bez durvju sensora (poga, input_button, kustību sensors, aina). Skaitās katra stāvokļa maiņa, izņemot izslēgšanu vai nepieejamību. Ieslēdz arī izkraušanas atgādinājumu."
-    },
-    "unload_track_without_door": {
-      "label": "Apstiprināt izkraušanu manuāli",
-      "doc": "Izmantot izkraušanas atgādinājumu bez durvju sensora vai apstiprinājuma entītijas. Apstipriniet izkraušanu ar savu automatizāciju, izmantojot pogu „Atzīmēt kā izkrautu“ vai pakalpojumu ha_washdata.mark_unloaded. Tiek ignorēts, ja ir iestatīta Durvju sensora entītija."
+      "doc": "Neobligāti. Jebkura entītija, kas apstiprina, ka saturs ir izņemts, iekārtām bez durvju sensora (poga, input_button, kustību sensors, aina). Skaitās katra stāvokļa maiņa, izņemot izslēgšanu vai nepieejamību."
     },
     "notify_icon_color": {
       "label": "Paziņojuma krāsa",
@@ -1607,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Rādīt jūsu konta vārdu kā kopīgoto ciklu augšupielādētāju. Izslēgts: kopīgo bez vārda."
+    },
+    "notify_unload_enabled": {
+      "label": "Izkraušanas atgādinājums",
+      "doc": "Pēc pabeigta cikla atgādina izņemt saturu. Darbojas patstāvīgi: pieskarieties „Izkrauts“ paziņojumā (mobilajā lietotnē) vai nospiediet pogu „Atzīmēt kā izkrautu“. Izkraušanu apstiprina arī Durvju sensora entītija vai Izkraušanas apstiprinājuma entītija (Aktivatori un durvis)."
+    },
+    "notify_unload_message": {
+      "label": "Atgādinājuma ziņojums",
+      "doc": "Atgādinājuma teksts. Mainīgie: {device}, {duration} (minūtes kopš beigām), {duration_hm} (1 h 05 min), {delay} (Atgādinājuma aizkave). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
     }
   },
   "setting_group": {
@@ -1687,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Profila pamatdati"
+    },
+    "unload_confirmation": {
+      "label": "Izkraušanas apstiprinājums"
+    },
+    "pump": {
+      "label": "Sūknis"
     }
   },
   "status": {
@@ -1697,7 +1770,7 @@
     "clear": "Viennozīmīgi",
     "completed": "Pabeigts",
     "fine_tuning": "precizēt tagad...",
-    "force_stopped": "Spēks apstājās",
+    "force_stopped": "Piespiedu kārtā apturēta",
     "idle": "Dīkstāvē",
     "interrupted": "Pārtrauca",
     "ready": "Gatavs apstrādei",
@@ -1766,10 +1839,13 @@
     "auto_label_complete": "Automātiskā etiķete ir pabeigta",
     "automation_deleted": "Automatizācija izdzēsta",
     "correction_submitted": "Labojums iesniegts",
-    "cycle_force_stopped": "Cikls piespiedu kārtā apturēts",
+    "cycle_force_stopped": "Cikls pabeigts",
     "cycle_labelled": "Cikls marķēts",
     "cycle_paused": "Cikls apturēts",
     "cycle_resumed": "Cikls ir atsākts",
+    "marked_unloaded": "Atzīmēts kā izkrauts",
+    "unload_nothing_waiting": "Nekas negaida izkraušanu",
+    "mark_unloaded_failed": "Neizdevās atzīmēt kā izkrautu: {error}",
     "cycle_trimmed": "Cikls apgriezts",
     "cycles_merged": "Cikli apvienoti",
     "envelope_rebuilt": "Aploksne pārbūvēta",
@@ -1844,7 +1920,10 @@
     "store_import_failed": "Importēšana neizdevās: {error}",
     "store_imported": "Importēts profilā {profile}",
     "store_no_appliance": "Vispirms iestatījumos norādiet ierīces zīmolu un modeli.",
+    "store_not_english": "Kopienas veikals pieņem tikai tekstu angļu valodā: burtus A-Z, ciparus un parastās pieturzīmes, ne vairāk kā {max} rakstzīmes. Mainiet \"{value}\" un kopīgojiet vēlreiz.",
+    "store_no_letter_or_digit": "Nosaukumā, ko kopīgojat kopienas veikalā, jābūt vismaz vienam burtam vai ciparam. Mainiet \"{value}\" un kopīgojiet vēlreiz.",
     "store_share_failed": "Kopīgošana neizdevās: {error}",
+    "store_already_shared": "Jau ir kopienas veikalā kā \"{program}\".",
     "store_shared": "Kopīgots kopienas veikalā - gaida pārskatīšanu.",
     "appliance_added": "Ierīce pievienota - gaida apstiprinājumu",
     "brand_added": "Zīmols pievienots - gaida apstiprinājumu",
@@ -1921,7 +2000,9 @@
     "copy_failed": "Kopēšana neizdevās. Atlasiet tekstu un kopējiet to manuāli.",
     "automation_label_failed": "Automatizācija izveidota, bet WashData etiķeti vai kategoriju nevarēja pievienot.",
     "review_answered": "Saglabāts: {program}",
-    "cycle_extended": "Cikla beigas pārvietotas; ierakstītie rādījumi pievienoti"
+    "cycle_extended": "Cikla beigas pārvietotas; ierakstītie rādījumi pievienoti",
+    "cycle_cancelled": "Cikls atcelts",
+    "cancel_no_cycle": "Nav aktīva cikla, ko atcelt"
   },
   "suggestion": {
     "observed_label": "Novērotais",
@@ -1930,21 +2011,9 @@
         "higher": "Automātiski iezīmē mazāk ciklu; vairāk nonāk pārskatīšanā",
         "lower": "Automātiski iezīmē vairāk ciklu; daži var tikt nepareizi identificēti"
       },
-      "end_energy_threshold": {
-        "higher": "Aizver tikai ciklus, kas patērēja ievērojamu enerģiju",
-        "lower": "Aizver arī īsākus vai zemas enerģijas ciklus"
-      },
       "learning_confidence": {
-        "higher": "Mācās tikai no ļoti pārliecinošām atbilstībām – lēnāks, bet uzticamāks",
+        "higher": "Mācās tikai no tuvām atbilstībām; lēnāks, bet uzticamāks",
         "lower": "Mācās no vairākiem cikliem; modelis var būt trokšņaināks"
-      },
-      "min_off_gap": {
-        "higher": "Pirms jauna cikla nepieciešams ilgāks dīkstāves periods",
-        "lower": "Īsa dīkstāve aktivizē jaunu ciklu – secīgas palaišanas var sadalīties"
-      },
-      "min_power": {
-        "higher": "Mazāk jutīgs pret dīkstāves jaudas patēriņu; var palaist garām klusus režīmus",
-        "lower": "Jutīgāks; var reģistrēt gaidīšanas jaudas patēriņu kā darbību"
       },
       "no_update_active_timeout": {
         "higher": "Vairāk laika pirms cikla atzīšanas par iestrēgušu",
@@ -1955,7 +2024,7 @@
         "lower": "Ātrāka beigu atklāšana – labi darbojas skaidrām ieslēgt/izslēgt ierīcēm"
       },
       "profile_match_threshold": {
-        "higher": "Apstiprina tikai augstas pārliecības atbilstības; vairāk ciklu paliek bez iezīmes",
+        "higher": "Apstiprina tikai tuvākas atbilstības; vairāk ciklu paliek bez iezīmes",
         "lower": "Atbilst vairākiem cikliem; daži var būt nedaudz nepareizi"
       },
       "start_threshold_w": {
@@ -1978,17 +2047,12 @@
       "match_interval_capped": "Ierobežots tā, lai {persistence} secīgas atbilstības ietilptu {pct}% no īsākās programmas ({shortest}s); tikai atjaunināšanas biežums (mediāna={median}s) būtu ieteicis garāku intervālu.",
       "match_interval_floored": "Īsākā programma ({shortest}s) ierobežotu šo vērtību līdz {cap}s, kas ir zem {minimum}s minimuma, tāpēc tiek izmantots minimums: {persistence} secīgas atbilstības aizņem {budget}s, vairāk nekā {pct}% no šīs programmas. Saskaņošana notiek tikai tad, kad pienāk rādījums (mediāna={median}s), tāpēc tas neko nemaksā.",
       "max_duration_ratio": "Pamatots ar marķēto ciklu ilgumiem (p95={p95}).",
-      "min_off_gap": "Pamatots ar {gaps} novērotiem starpciklu intervāliem (p05={p05}s). Ierīces apakšējā robeža: {floor}s.",
-      "min_off_gap_bridge": "Aprēķināts, lai pārsegtu garāko kluso posmu cikla iekšienē: {span}s + 60s buferis, no {spans} pārsegtiem intervāliem {cycles} tīros ciklos (paliek zem jūsu īsākā intervāla starp divām secīgām palaišanas reizēm, kas ir {ceiling}s).",
-      "min_power": "40% no p05 zemākās aktīvās jaudas ({p05}W) {cycles} tīros ciklos, saglabājot izslēgšanas slieksni zem reālā patēriņa.{excl}",
       "no_update_timeout": "Pamatots ar novēroto atjaunināšanas biežumu (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Izmantots ierīcei {device} raksturīgais drošais minimums ({floor}s).",
       "off_delay_generic_floor": "Izmantots vispārīgs drošais minimums ({floor}s).",
       "off_delay_pauses": "Aprēķināts, lai pārsniegtu reālās pauzes: p95 cikla iekšējā pauze {p95}s + 60s buferis, no {pauses} pauzēm {cycles} tīros ciklos (apakšējā robeža {floor}s).",
       "standby_floor": "Katrs nesens cikls vēl joprojām patērēja {idle}W, kad beidzās, tādēļ slieksnis zem šīs vērtības nekad nevar konstatēt ierīces izslēgšanos. Saglabāts virs tās; {cycles} tīrie cikli ierakstā nekad nav nokrituši zem tā ilgāk par {pause}s.",
-      "thr_batch": "Nedaudz virs zemākās aktīvās jaudas (p05) {cycles} ciklos ({p05}W), lai starti tiktu uztverti agri un apstāšanās slieksnis paliktu zem zemākās darbības jaudas.",
       "watchdog": "Saglabāts pēc iespējas zemāks, cik droši (tikai nedaudz virs p95 atjaunināšanas intervāla {p95}s un vismaz 2x paraugu ņemšanas intervāls {median}s, min. 30s), lai apstāšanās tiktu atklāta ātri bez viltus apturēšanas.",
-      "end_energy_floor": "Paaugstināts līdz minimumam, ko nosaka apstāšanās slieksnis ({stop} W) izslēgšanas aizkaves laikā ({off_delay} s); zem tā cikls var beigties tikai ar rezerves mehānismu.",
       "max_duration_ratio_default": "Atjaunota noklusējuma vērtība: zemāka augšējā robeža noraida pareizo programmu ikreiz, kad cikls ilgst ilgāk nekā parasti.",
       "min_duration_ratio_default": "Atjaunota noklusējuma vērtība: augstāka apakšējā robeža neļauj atpazīt notiekošu ciklu, līdz tas ir krietni pavirzījies uz priekšu.",
       "start_above_running": "Šīs iekārtas tipiskā zemā darbības jauda ir {low} W, bet starta slieksnis ir {start} W, tāpēc cikls šajā līmenī nekad nesākas. Starta slieksnis iestatīts uz pusi no šī līmeņa, apstāšanās slieksnis zem tā."
@@ -2048,17 +2112,17 @@
   },
   "col": {
     "profile_tip": "Atbilstošās programmas nosaukums. Bez birkas nozīmē, ka cikla beigās neatbilda neviens profils.",
-    "status_tip": "Cikla iznākums: Pabeigts (dabiskas beigas), Pārtraukts (straujš jaudas kritums), Piespiedu apturēts (manuāli) vai Nepieciešams pārskats (gaida atsauksmi).",
+    "status_tip": "Cikla iznākums: Pabeigts (beidzās pats vai ar pogu Pabeigt), Pārtrauca (straujš jaudas kritums vai Atcelt), Piespiedu kārtā apturēta (beidza drošības ierobežojums vai sargsuns) vai Nepieciešama pārskatīšana (gaida atsauksmi).",
     "date_tip": "Datums un laiks, kad cikls sākās.",
     "duration_tip": "Kopējais cikla darbības laiks no sākuma līdz beigām.",
     "energy_tip": "Kopējā patērētā enerģija (kWh), aprēķināta no jaudas laikā.",
     "cost_tip": "Šā cikla enerģijas izmaksas, fiksētas pabeigšanas brīdī. Ja ieslēgtas Laikā svērtās izmaksas, katrs brīdis tiek rēķināts pēc savas cenas; citādi pēc cenas beigās. Iestatiet cenu sadaļā Iestatījumi, lai to aizpildītu.",
-    "confidence_tip": "Profila atbilstības pārliecība (0-100%). Cik cieši cikla jaudas līkne atbilda identificētajai programmai.",
     "flags_tip": "Cikla pārskatīšanas, anomāliju un avota karodziņi. Pārvietojiet peli virs ikonas, lai skatītu detaļas.",
     "cost_dynamic_tip": "Laikā svērts: rēķināts pēc cikla laikā spēkā esošās cenas (faktiskā {price} {cur}/kWh).",
     "dbg_conf": "Pārl.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korel."
+    "dbg_corr": "Korel.",
+    "similarity_tip": "Cik ļoti cikla jaudas līkne, ilgums un enerģija līdzinās programmai, no 0 līdz 1. Tā ir līdzība, nevis varbūtība, ka programma ir pareiza."
   },
   "stat": {
     "avg": "vidēji",
@@ -2069,7 +2133,7 @@
     "last_run": "pēdējā darbība {v}",
     "score": "rezultāts {pct}%",
     "duration_cv": "ilguma CV {pct}%",
-    "avg_confidence": "vidējā pārliecība {pct}%"
+    "avg_similarity": "vidējā līdzība {value}"
   },
   "pg_evd": {
     "detected": "Detektors atpazina, ka cikls ir sācies.",
@@ -2129,7 +2193,8 @@
   "tip": {
     "add_brand": "Zīmola nav sarakstā? Pievienojiet to kopienas katalogam",
     "add_appliance": "Modeļa nav sarakstā? Pievienojiet savu ierīci kopienas katalogam",
-    "add_profile": "Pievienojiet šīs ierīces profilu kopienas vietnē"
+    "add_profile": "Pievienojiet šīs ierīces profilu kopienas vietnē",
+    "sug_safety_fix": "Labo iestatījumu, kura dēļ šīs ierīces cikli nebeidzas vai nesākas. To nevar klusināt."
   },
   "task": {
     "reprocess": {
@@ -2164,6 +2229,9 @@
     },
     "store_download": {
       "running": "Lejupielāde no veikala"
+    },
+    "store_upload": {
+      "running": "Kopīgošana veikalā"
     }
   },
   "setup": {
@@ -2218,7 +2286,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Neviena programma neatbilda",
-    "below_floor": "Zem mācīšanās pārliecības",
+    "below_floor": "Zem Mācīšanās līdzības",
     "ambiguous": "Atzīmēta kā neskaidra",
     "margin": "Pārāk tuvu otrajai vietai",
     "unknown_profile": "Programma vairs nepastāv",

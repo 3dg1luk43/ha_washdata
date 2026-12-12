@@ -196,7 +196,10 @@ async def test_playground_settings_can_skip_suggestion_computation():
     hass.async_add_executor_job = AsyncMock(side_effect=_exec)
 
     store = MagicMock()
-    store.get_suggestions = MagicMock(return_value={"off_delay": {"value": 240}})
+    # A detection-pass entry: shown on a washer (its Off Delay is not, register item 720).
+    store.get_suggestions = MagicMock(
+        return_value={"completion_min_seconds": {"value": 240, "owner": "detection"}}
+    )
     ml_engine_used = MagicMock()
     manager = MagicMock()
     manager.profile_store = store
@@ -229,6 +232,6 @@ async def test_playground_settings_can_skip_suggestion_computation():
     # Opted in (the default for every other caller): suggestions are read.
     full = await _call(True)
     assert store.get_suggestions.call_count == 1
-    assert full["classic_suggestions"].get("off_delay") == 240
+    assert full["classic_suggestions"].get("completion_min_seconds") == 240
 
 

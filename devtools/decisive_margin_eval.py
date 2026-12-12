@@ -274,27 +274,60 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 fold_prebuilt = playground._build_match_snapshots(fold)  # noqa: SLF001
             except Exception:  # noqa: BLE001
                 fold_prebuilt = None
+        # Every event: a replay that filled the Playground's 300 lost its late
+        # ENDING switches and was still scored (PR #558 review).
+        cap = playground.MAX_EVENTS_PER_CYCLE
+        playground.MAX_EVENTS_PER_CYCLE = max(cap, 10**7)
         try:
             sim = playground.simulate_cycle_detail(
                 cyc, cfg, None, fold, opts, price=None,
                 compute_series=False, prebuilt=fold_prebuilt,
             )
         except Exception:  # noqa: BLE001
-            continue
-        if "error" in sim:
+            sim = None
+        finally:
+            playground.MAX_EVENTS_PER_CYCLE = cap
+        if sim is None or eg._replay_failed(sim):  # noqa: SLF001
+            # An error, or stopped on one part way: no trajectory to score (PR #558
+            # review), counted so the sample size stays visible.
+            rows.append({"device_type": device_type, "skipped": True})
             continue
         shown: list[str | None] = []
         commit_t = None
+        # Register item 531: every displayed change with the detector state it
+        # happened in, the expected length of the programme switched to and the
+        # programme time at the switch
+        # (``[t_s, state, target or None, target_expected_s or None, programme_s]``).
+        # The first piece of a split replay only: the loop stops at its finish, and
+        # the summary says so (PR #558 review).
+        changes: list[list[Any]] = []
+        det_state = None
         for ev in sim.get("events") or []:
             etype, detail = ev.get("type"), str(ev.get("detail") or "")
-            if etype == "match_commit":
+            if etype == "state":
+                det_state = detail.split("->", 1)[-1]
+            elif etype == "match_commit":
                 shown.append(detail.rsplit(" (conf=", 1)[0])
                 if commit_t is None:
                     commit_t = float(ev.get("t") or 0.0)
             elif etype == "match_changed":
-                shown.append(detail.split(" -> ", 1)[1].rsplit(" (conf=", 1)[0])
+                # The event's own field (PR #558 review): a source name holding
+                # " -> " split the detail at the wrong arrow. An older Playground's
+                # event falls back to the detail's last arrow.
+                target = ev.get("target") or detail.rsplit(" -> ", 1)[-1].rsplit(" (conf=", 1)[0]
+                shown.append(target)
+                t_s = float(ev.get("t") or 0.0)
+                # The length the matcher adopted and the programme time at the
+                # switch, as the replay saw them (PR #558 review); an older
+                # Playground's event falls back to the profile and the offset.
+                expected = ev.get("expected_s") or _profile_expected(fold, target)
+                programme = ev.get("programme_s")
+                changes.append([t_s, det_state, target, expected,
+                                t_s if programme is None else float(programme)])
             elif etype == "match_reverted":
                 shown.append(None)
+                t_s = float(ev.get("t") or 0.0)
+                changes.append([t_s, det_state, None, None, t_s])
             elif etype == "finished":
                 break
         right = [s == label for s in shown]
@@ -338,8 +371,34 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             "commit_s": commit_t,
             "notify_right": notified == label,
             "label_reason": outcome.get("label_reason"),
+            "label": label,
+            "changes": changes,
+            "ending_changes": sum(1 for ch in changes if ch[1] == "ending"),
+            # A switch to a programme already at or past its expected length: its
+            # countdown reads 0 at once (item 531a).
+            "spent_switches": sum(
+                1 for ch in changes if ch[2] and ch[3] and ch[3] <= ch[4]
+            ),
         })
     return rows
+
+
+def _profile_expected(fold: Any, name: Any) -> float | None:
+    """The duration a switch to ``name`` adopts, in seconds, or None: the match
+    snapshot's, i.e. the envelope's ``target_duration``, else the profile's
+    ``avg_duration`` (PR #558 review: only the average was read)."""
+    from custom_components.ha_washdata import match_rules  # noqa: PLC0415
+
+    try:
+        env = fold.get_envelope(name) or {}
+        for value in (env.get("target_duration"),
+                      (fold.get_profiles().get(name) or {}).get("avg_duration")):
+            got = match_rules.profile_duration(value)
+            if got is not None:
+                return got
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return None
 
 
 def _key(path: Path) -> str:
@@ -411,8 +470,13 @@ def _print_bypass(total: Counter, loo: bool) -> None:
 
 
 def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
+    skipped = Counter(str(r.get("device_type")) for r in rows if r.get("skipped"))
+    rows = [r for r in rows if not r.get("skipped")]
     print(f"live switching replay ({'LOO' if loo else 'IN-SAMPLE (flattering)'}),"
           " labelled cycles")
+    if skipped:
+        per = ", ".join(f"{k} {v}" for k, v in sorted(skipped.items()))
+        print(f"replays skipped: {sum(skipped.values())} ({per})")
     hdr = (f"{'scope':<18}{'n':>5}{'commit':>8}{'1st right':>11}{'end right':>11}"
            f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
            f"{'min':>6}")
@@ -443,6 +507,20 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
                 f"{'-' if med is None else f'{100.0 * med:.0f}%':>9}"
                 f"{'-' if med_min is None else f'{med_min:.1f}':>6}"
             )
+    # Register item 531: displayed changes in ENDING (a) and switches to a
+    # programme already past its expected length (b), with how many were right.
+    print(f"\n{'scope':<18}{'end chg':>8}{'end sw':>7}{'end ok':>7}{'spent sw':>9}{'spent ok':>9}")
+    for scope in [None, *sorted({r["device_type"] for r in rows})]:
+        s = [r for r in rows if scope is None or r["device_type"] == scope]
+        ending = [(ch, r) for r in s for ch in r.get("changes") or [] if ch[1] == "ending"]
+        spent = [(ch, r) for r in s for ch in r.get("changes") or []
+                 if ch[2] and ch[3] and ch[3] <= (ch[4] if len(ch) > 4 else ch[0])]
+        print(
+            f"{scope or 'ALL':<18}{len(ending):>8}"
+            f"{sum(1 for ch, _r in ending if ch[2] is not None):>7}"
+            f"{sum(1 for ch, r in ending if ch[2] is not None and ch[2] == r.get('label')):>7}"
+            f"{len(spent):>9}{sum(1 for ch, r in spent if ch[2] == r.get('label')):>9}"
+        )
     print(
         "\ncommit = a programme was ever displayed; 1st/end right = the first / last"
         " displayed programme is the label;\nsw = displayed programme changed,"
@@ -451,6 +529,11 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         " verdict, else the programme displayed at the end,\nelse the complete-cycle"
         " winner);"
         " commit@ / min = median first-commit time as a fraction of the replay / in minutes."
+        "\nend chg / sw / ok = displayed changes while the detector was ENDING, of them"
+        " switches, of them to the label;\nspent sw / ok = switches to a programme whose"
+        " expected length was already reached, of them to the label (item 531)."
+        "\nAll counted on the first piece of a split replay, up to its finish, as the"
+        " notification metric reads it."
     )
 
 
@@ -475,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.switching:
         rows = [r for part in _map(_switching_rows, jobs, args.jobs) for r in part]
-        if not rows:
+        if not any(not r.get("skipped") for r in rows):
             print("no replayable labelled cycles in cycle_data/", file=sys.stderr)
             return 2
         _print_switching(rows, args.loo)

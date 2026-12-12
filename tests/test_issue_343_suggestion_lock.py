@@ -20,6 +20,8 @@ user has rejected (e.g. thresholds that break an anti-crease-tuned device).
 
 Locking a setting persists the choice, drops any pending suggestion for it, and
 prevents the surface path from ever re-surfacing it - until the user unlocks it.
+Since register item 720 the keys a correction writes (Stop, Start, ...) cannot be
+muted, so these tests mute timing settings.
 """
 
 import asyncio
@@ -58,19 +60,19 @@ def store(mock_hass):
 # ── store ──────────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_lock_adds_key_and_drops_pending_suggestion(store):
-    store._data["suggestions"] = {"start_threshold_w": {"value": 3.6}}
-    await store.set_suggestion_locked("start_threshold_w", True)
-    assert "start_threshold_w" in store.get_locked_suggestions()
+    store._data["suggestions"] = {"watchdog_interval": {"value": 120}}
+    await store.set_suggestion_locked("watchdog_interval", True)
+    assert "watchdog_interval" in store.get_locked_suggestions()
     # The pending suggestion for a locked key is removed immediately.
-    assert "start_threshold_w" not in store.get_suggestions()
+    assert "watchdog_interval" not in store.get_suggestions()
 
 
 @pytest.mark.asyncio
 async def test_unlock_removes_key(store):
-    await store.set_suggestion_locked("stop_threshold_w", True)
-    assert "stop_threshold_w" in store.get_locked_suggestions()
-    await store.set_suggestion_locked("stop_threshold_w", False)
-    assert "stop_threshold_w" not in store.get_locked_suggestions()
+    await store.set_suggestion_locked("no_update_active_timeout", True)
+    assert "no_update_active_timeout" in store.get_locked_suggestions()
+    await store.set_suggestion_locked("no_update_active_timeout", False)
+    assert "no_update_active_timeout" not in store.get_locked_suggestions()
 
 
 def test_get_locked_defaults_empty(store):
@@ -82,13 +84,13 @@ def test_get_locked_defaults_empty(store):
 def learning(mock_hass):
     entry = MagicMock()
     entry.data = {}
-    entry.options = {"start_threshold_w": 10.0, "stop_threshold_w": 5.0}
+    entry.options = {"watchdog_interval": 30, "no_update_active_timeout": 600}
     mock_hass.config_entries.async_get_entry.return_value = entry
     ps = MagicMock()
     ps.get_past_cycles.return_value = []
     ps.get_suggestion_apply_cycle_count.return_value = 0
-    ps.get_locked_suggestions.return_value = ["start_threshold_w"]
-    ps.get_suggestions.return_value = {"start_threshold_w": {"value": 3.6}}
+    ps.get_locked_suggestions.return_value = ["watchdog_interval"]
+    ps.get_suggestions.return_value = {"watchdog_interval": {"value": 120}}
     ps.delete_suggestion = MagicMock()
     mgr = LearningManager(mock_hass, "test_entry", ps, device_type="washing_machine")
     mgr.suggestion_engine.apply_suggestions = MagicMock()
@@ -97,15 +99,15 @@ def learning(mock_hass):
 
 def test_locked_suggestion_is_not_surfaced(learning):
     learning._apply_suggestions_and_notify({
-        "start_threshold_w": {"value": 3.6},   # locked -> must be dropped
-        "stop_threshold_w": {"value": 2.4},    # not locked -> surfaced
+        "watchdog_interval": {"value": 120},          # locked -> must be dropped
+        "no_update_active_timeout": {"value": 1200},  # not locked -> surfaced
     })
-    learning.profile_store.delete_suggestion.assert_any_call("start_threshold_w")
+    learning.profile_store.delete_suggestion.assert_any_call("watchdog_interval")
     # apply_suggestions received only the unlocked key.
     assert learning.suggestion_engine.apply_suggestions.call_count == 1
     surfaced = learning.suggestion_engine.apply_suggestions.call_args.args[0]
-    assert "start_threshold_w" not in surfaced
-    assert "stop_threshold_w" in surfaced
+    assert "watchdog_interval" not in surfaced
+    assert "no_update_active_timeout" in surfaced
 
 
 def test_all_locked_triggers_save(mock_hass):
@@ -119,8 +121,10 @@ def test_all_locked_triggers_save(mock_hass):
     ps = MagicMock()
     ps.get_past_cycles.return_value = []
     ps.get_suggestion_apply_cycle_count.return_value = 0
-    ps.get_locked_suggestions.return_value = ["start_threshold_w", "stop_threshold_w"]
-    ps.get_suggestions.return_value = {"start_threshold_w": {"value": 3.6}, "stop_threshold_w": {"value": 2.4}}
+    ps.get_locked_suggestions.return_value = ["watchdog_interval", "no_update_active_timeout"]
+    ps.get_suggestions.return_value = {
+        "watchdog_interval": {"value": 120}, "no_update_active_timeout": {"value": 1200},
+    }
     ps.delete_suggestion = MagicMock()
     ps.async_save = AsyncMock()
     mgr = LearningManager(mock_hass, "test_entry", ps, device_type="washing_machine")
@@ -135,8 +139,8 @@ def test_all_locked_triggers_save(mock_hass):
     mock_hass.async_create_task = MagicMock(side_effect=_record)
 
     mgr._apply_suggestions_and_notify({
-        "start_threshold_w": {"value": 3.6},
-        "stop_threshold_w": {"value": 2.4},
+        "watchdog_interval": {"value": 120},
+        "no_update_active_timeout": {"value": 1200},
     })
 
     # Both keys deleted in-memory.

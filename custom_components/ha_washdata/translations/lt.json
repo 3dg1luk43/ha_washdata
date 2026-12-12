@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData nustatymai",
-        "description": "Pervadinkite įrenginį arba pakeiskite pagrindinius nustatymus. Visa kita yra [WashData skydelyje](/ha-washdata) šoninėje juostoje.",
+        "description": "Pervadinkite įrenginį arba pakeiskite pagrindinius nustatymus. Visa kita yra [WashData skydelyje](/ha-washdata).",
         "data": {
           "name": "Įrenginio pavadinimas",
           "device_type": "Įrenginio tipas",
           "power_sensor": "Galios jutiklis",
-          "min_power": "Minimalios galios slenkstis (W)"
+          "min_power": "Minimalios galios slenkstis (W)",
+          "show_in_sidebar": "Rodyti WashData šoninėje juostoje"
+        },
+        "data_description": {
+          "show_in_sidebar": "Taikoma visiems WashData įrenginiams ir visiems naudotojams. Kai išjungta, atidarykite WashData iš WashData įrenginio puslapio (Apsilankykite) arba adresu /ha-washdata ir vėl įjunkite čia."
         }
       }
     },
     "error": {
+      "unknown": "Netikėta klaida",
       "timer_default_message": "{device}: {minutes} min. laikmatis",
       "timer_pause_action_title": "Tęsti ciklą",
       "timer_pause_body_suffix": "Ciklas pristabdytas. Atidarykite WashData skydelį, kad tęstumėte.",
       "unload_dismiss_action_title": "Nustoti priminti",
+      "unload_done_action_title": "Iškrauta",
+      "unload_home_action_title": "Priminti namuose",
       "review_action_title": "Tai buvo {program}",
       "notify_live_waiting_message": "{device}: Kol kas neatpažintas joks profilis.",
       "vs_typical_longer": "{pct}% ilgiau nei įprastai",
@@ -167,8 +174,8 @@
           "description": "WashData įrenginys."
         },
         "confidence_threshold": {
-          "name": "Patikimumo slenkstis",
-          "description": "Minimalus atitikties patikimumas (0,50-0,95) etiketėms taikyti. Palikite tuščią, kad būtų naudojamas įrenginio nustatymas „Automatinio žymėjimo pasitikėjimas“."
+          "name": "Panašumo slenkstis",
+          "description": "Minimalus panašumas (0,50-0,95) etiketėms taikyti. Palikite tuščią, kad būtų naudojamas įrenginio nustatymas „Automatinio žymėjimo panašumas“."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Reikalingų užduočių ID"
           },
+          "tasks": {
+            "name": "Visos užduotys"
+          },
           "due_tasks": {
             "name": "Reikalingos užduotys",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Priverstinai baigti ciklą"
+        "name": "Užbaigti ciklą"
+      },
+      "cancel_cycle": {
+        "name": "Atšaukti ciklą"
       },
       "pause_cycle": {
         "name": "Pristabdyti ciklą"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Pažymėti kaip iškrautą"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Priverstinai baigti ciklą“ dabar yra „Užbaigti ciklą“",
+      "description": "Nuo WashData 0.6.3 versijos mygtukas {finish} reiškia „prietaisas baigė darbą“: ciklas išsaugomas kaip baigtas, išsiunčiamas pabaigos pranešimas, o WashData iš jo mokosi. Ciklas, trumpesnis nei Min. ciklo trukmė, vis tiek išsaugomas kaip nutrauktas, nebent jis truko ne mažiau kaip 55 % išmoktos programos įprastos trukmės. Jį spaudžia: {users}.\n\nJei kuris nors iš jų jį spaudžia, kad sustabdytų programą anksčiau laiko, pakeiskite jį, kad vietoj to spaustų įrenginio {device} mygtuką „Atšaukti ciklą“, kuris išsaugo ciklą kaip nutrauktą ir nesiunčia pabaigos pranešimo. Jei iš tiesų turima omenyje „Užbaigti ciklą“, nekreipkite dėmesio į šį pranešimą. Šis pranešimas dings kito paleidimo metu, kai mygtuko niekas nebespaus."
     }
   },
   "exceptions": {

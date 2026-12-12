@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "Ustawienia WashData",
-        "description": "Zmień nazwę urządzenia lub jego podstawowe ustawienia. Wszystko inne znajdziesz w [panelu WashData](/ha-washdata) na pasku bocznym.",
+        "description": "Zmień nazwę urządzenia lub jego podstawowe ustawienia. Wszystko inne znajdziesz w [panelu WashData](/ha-washdata).",
         "data": {
           "name": "Nazwa urządzenia",
           "device_type": "Typ urządzenia",
           "power_sensor": "Czujnik mocy",
-          "min_power": "Minimalny próg mocy (W)"
+          "min_power": "Minimalny próg mocy (W)",
+          "show_in_sidebar": "Pokaż WashData na pasku bocznym"
+        },
+        "data_description": {
+          "show_in_sidebar": "Dotyczy wszystkich urządzeń WashData i wszystkich użytkowników. Gdy jest wyłączone, otwórz WashData ze strony urządzenia WashData (Odwiedź) lub pod adresem /ha-washdata i włącz to ponownie tutaj."
         }
       }
     },
     "error": {
+      "unknown": "Nieoczekiwany błąd",
       "timer_default_message": "{device}: timer {minutes} min",
       "timer_pause_action_title": "Wznów cykl",
       "timer_pause_body_suffix": "Cykl jest wstrzymany. Otwórz panel WashData, aby wznowić.",
       "unload_dismiss_action_title": "Przestań przypominać",
+      "unload_done_action_title": "Rozładowane",
+      "unload_home_action_title": "Przypomnij w domu",
       "review_action_title": "To był {program}",
       "notify_live_waiting_message": "{device}: Nie rozpoznano jeszcze żadnego profilu.",
       "vs_typical_longer": "o {pct}% dłużej niż zwykle",
@@ -167,8 +174,8 @@
           "description": "Urządzenie WashData."
         },
         "confidence_threshold": {
-          "name": "Próg pewności",
-          "description": "Minimalna pewność dopasowania (0,50–0,95), aby zastosować etykiety. Pozostaw puste, aby użyć ustawienia urządzenia „Pewność Automatycznego Etykietowania”."
+          "name": "Próg podobieństwa",
+          "description": "Minimalne podobieństwo (0,50–0,95), aby zastosować etykiety. Pozostaw puste, aby użyć ustawienia urządzenia „Podobieństwo Automatycznego Etykietowania”."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID wymaganych zadań"
           },
+          "tasks": {
+            "name": "Wszystkie zadania"
+          },
           "due_tasks": {
             "name": "Wymagane zadania",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Wymuś zakończenie cyklu"
+        "name": "Zakończ cykl"
+      },
+      "cancel_cycle": {
+        "name": "Anuluj cykl"
       },
       "pause_cycle": {
         "name": "Wstrzymaj cykl"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Oznacz jako rozładowane"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Wymuś zakończenie cyklu” to teraz „Zakończ cykl”",
+      "description": "Od WashData 0.6.3 przycisk {finish} oznacza „urządzenie skończyło pracę”: cykl zostaje zapisany jako ukończony, wysyłane jest powiadomienie o zakończeniu, a WashData uczy się na jego podstawie. Przebieg krótszy niż Minimalny Czas Trwania Cyklu nadal jest zapisywany jako przerwany, chyba że trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył. Naciskają go: {users}.\n\nJeśli automatyzacja lub skrypt naciska go, aby przedwcześnie zatrzymać program, niech zamiast niego naciska przycisk „Anuluj cykl” urządzenia {device}, który zapisuje cykl jako przerwany i nie wysyła powiadomienia o zakończeniu. Jeśli chodzi właśnie o „Zakończ cykl”, zignoruj ten komunikat. Zniknie on przy następnym uruchomieniu, gdy nic już nie będzie naciskać tego przycisku."
     }
   },
   "exceptions": {

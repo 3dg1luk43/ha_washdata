@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Forløbet {time}",
+    "finish_at": "Færdig kl. {time}",
+    "last_cycle": "Seneste cyklus: {program}",
+    "last_cycle_plain": "Seneste cyklus",
+    "cycles_total": "Cykler: {count}",
+    "per_week": "Omkring {per_week} cyklusser om ugen",
+    "per_week_one": "Omkring {per_week} cyklus om ugen",
+    "per_week_other": "Omkring {per_week} cyklusser om ugen",
+    "ended": "Afsluttet {when}",
     "min": "min",
     "entity_not_found": "Entitet ikke fundet",
     "running_long": "Kører længere",
@@ -8,6 +17,18 @@
     "progress": "fremgang",
     "show_time_remaining": "Vis resterende tid",
     "show_percentage": "Vis procent",
+    "maintenance": {
+      "off": "Fra",
+      "show_due": "Kun forfaldne opgaver",
+      "show_all": "Alle opgaver med fremskridt",
+      "no_reminders": "Ingen påmindelser angivet.",
+      "not_found": "Ingen vedligeholdelsespåmindelser fundet for dette apparat.",
+      "setup": "Opsæt dem i WashData",
+      "mark_done": "Markér som udført",
+      "confirm": "Tryk igen for at bekræfte",
+      "position_top": "Øverst",
+      "position_bottom": "Nederst"
+    },
     "layout": {
       "tile": "Felt (kompakt)",
       "detail": "Detalje (detaljeret)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Pause",
       "resume": "Genoptag",
-      "terminate": "Afslut cyklus",
+      "terminate": "Afslut",
       "record_start": "Start optagelse",
       "record_stop": "Stop optagelse",
       "program": "Program",
-      "open_panel": "Åbn WashData"
+      "open_panel": "Åbn WashData",
+      "cancel": "Annuller",
+      "unload": "Markér som aflæsset"
     },
     "editor": {
+      "show_power": "Vis aktuel effekt",
+      "show_elapsed": "Vis forløbet tid",
+      "show_finish_time": "Vis sluttidspunkt",
+      "show_last_cycle": "Vis seneste cyklus i ledig tilstand",
+      "show_usage": "Vis antal cyklusser og hvor ofte den kører",
+      "maintenance": "Vedligeholdelsesopgaver",
+      "maintenance_position": "Placering af vedligeholdelsesopgaver",
+      "maintenance_mark_done": "Vis knappen \"Markér som udført\"",
       "layout": "Layout",
       "entity": "Apparatentitet",
       "entities": "Apparater",
@@ -115,7 +146,7 @@
     "apply_trim": "Anvend beskæring",
     "auto_detect_split": "Automatisk registrering",
     "auto_label_cycles": "Auto-label cyklusser",
-    "auto_label_cycles_tip": "Navngiv umærkede cyklusser, hvis matchkonfidens når tærsklen.",
+    "auto_label_cycles_tip": "Navngiv umærkede cyklusser, hvis lighed når tærsklen.",
     "cancel": "Annuller",
     "clear_debug": "Ryd fejlretningsdata",
     "clear_splits": "Ryd",
@@ -135,8 +166,8 @@
     "done": "Færdig",
     "edit": "Rediger",
     "export": "Eksportér",
-    "force_stop": "Tving stop",
-    "force_stop_tip": "Afslut den aktuelle cyklus øjeblikkeligt og markér den som tvangsstoppet",
+    "force_stop": "Afslut",
+    "force_stop_tip": "Apparatet er færdigt, men WashData opdagede det ikke: afslut cyklussen nu som færdig",
     "ignore": "Ignorer",
     "import_json": "Importer fra JSON",
     "inspect": "Inspicer",
@@ -270,11 +301,20 @@
     "review_something_else": "Noget andet…",
     "review_not_sure": "Ikke sikker",
     "review_prev": "Forrige cyklus",
-    "review_next": "Næste cyklus"
+    "review_next": "Næste cyklus",
+    "apply_fix": "Anvend rettelse",
+    "cancel_cycle": "Annuller",
+    "mark_unloaded": "Markér som aflæsset",
+    "mark_unloaded_tip": "Du har taget vasken ud: stop aflæsningspåmindelsen og ryd dens notifikation",
+    "cancel_cycle_tip": "Du stoppede programmet før tid: afslut cyklussen uden slutnotifikation og uden at WashData lærer af den",
+    "keep_cycle": "Lad cyklussen køre"
   },
   "note": {
     "off_delay": {
       "effective": "En afsluttet cyklus venter reelt {eff} s, ikke {delay} s: Minimum slukket mellemrum ({gap} s) er længere og har forrang."
+    },
+    "end_setting": {
+      "default": "Standard: {value}"
     }
   },
   "conflict": {
@@ -287,8 +327,8 @@
     "confidence": {
       "auto": "Skal være på eller over matchningstærsklen ({match})",
       "learning": "Skal være på eller over matchningstærsklen ({match})",
-      "match_for_auto": "Skal være på eller under auto-label-konfidensniveauet ({alc})",
-      "match_for_learning": "Skal være på eller under læringskonfidensniveauet ({lc})"
+      "match_for_auto": "Skal være på eller under \"Lighed for auto-mærkning\" ({alc})",
+      "match_for_learning": "Skal være på eller under \"Lighed for læring\" ({lc})"
     },
     "duration_ratio": {
       "max": "Skal være større end den minimale varighedsratio ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Dårlig matchkvalitet"
   },
   "lbl": {
+    "usage_range": "Periode",
+    "usage_range_30": "seneste 30 dage",
+    "usage_range_90": "seneste 90 dage",
+    "usage_range_365": "seneste år",
+    "usage_range_all": "hele historikken",
     "task_name": "Opgave",
     "every_cycles": "Hver (cyklusser)",
     "every_days": "Hver (dage)",
@@ -431,7 +476,7 @@
     "cohesion_low": "⚠ lav sammenhæng {pct} %",
     "compare_profiles": "Sammenlign med profiler",
     "confidence": "Tillid",
-    "confidence_threshold": "Tillidsgrænse",
+    "confidence_threshold": "Lighedstærskel",
     "correct_duration": "Korrekt varighed (min, valgfrit)",
     "correct_profile": "Korrekt profil",
     "cost": "Omkostning",
@@ -496,12 +541,9 @@
     "pg_group_detection": "Registreringsudløsere",
     "pg_group_timing": "Tidsregler",
     "pg_idle": "Inaktiv",
-    "pg_poor_match": "Dårligt match",
     "pg_preset": "Forudindstilling til legepladsen",
     "pg_preset_name": "Navn på ny forudindstilling",
     "pg_preset_none": "Vælg en forudindstilling…",
-    "pg_strong_match": "Stærkt match",
-    "pg_weak_match": "Svagt match",
     "phase_name": "Fasenavn",
     "name": "Navn",
     "phase_timeline": "Fasetidslinje",
@@ -548,7 +590,6 @@
     "quality": "Kvalitet",
     "tags": "Mærker",
     "at": "kl.",
-    "pct_match_confidence": "{pct}% matchkonfidens",
     "ha_restarted": "HA genstartet",
     "from_start": "Fra start",
     "to_end": "Til slut",
@@ -615,7 +656,6 @@
     "eta_mins": "~{n} min tilbage",
     "pg_recent_runs": "Seneste kørsler",
     "pg_load_run": "Genindlæs denne kørsel",
-    "pg_match_confidence": "Matchsikkerhed",
     "n_imported_note": ", {n} importeret",
     "enable_online": "Aktivér onlinefunktioner",
     "anonymous": "Anonym",
@@ -685,6 +725,7 @@
     "rate_quality": "Bedøm kvalitet",
     "pg_autolabel": "Auto-mærkning",
     "pg_label_review": "Beder om gennemgang",
+    "pg_label_none": "Ikke mærket",
     "pg_ev_match_reverted": "Match trukket tilbage",
     "pg_ev_verified_pause": "Bekræftet pause",
     "n_samples": "{n} målinger",
@@ -718,7 +759,15 @@
     "bp_required": "påkrævet",
     "pg_runs_as": "bruges som {value}",
     "review_this_cycle": "Denne cyklus",
-    "review_usual": "Normalt for {name}"
+    "review_usual": "Normalt for {name}",
+    "similarity": "Lighed",
+    "pg_similarity": "Lighed",
+    "match_similarity": "lighed {value}",
+    "chg_src_suggestions": "anvendt fra forslag",
+    "chg_src_store": "fra fællesskabsbutikken",
+    "chg_src_undo_import": "gendannet med \"Fortryd import\"",
+    "chg_src_import": "fra en import",
+    "sug_safety_fix": "Rettelse"
   },
   "log": {
     "all_levels": "Alle niveauer",
@@ -800,8 +849,8 @@
     "wipe_all_title": "Slet alle data",
     "wipe_all_msg": "⚠️ Dette sletter permanent ALLE cyklusser og profiler. Dette kan ikke fortrydes.",
     "wipe_all_ok": "Slet alt",
-    "force_stop_title": "Tving stop af cyklus",
-    "force_stop_msg": "Tving den aktive cyklus til at stoppe nu? Cyklussen gemmes som afbrudt.",
+    "force_stop_title": "Afslut cyklus",
+    "force_stop_msg": "Er apparatet færdigt? WashData gemmer cyklussen som afsluttet og sender slutnotifikationen. En cyklus, der er kortere end Minimum cyklusvarighed, gemmes stadig som afbrudt, medmindre den har kørt mindst 55 % af et lært programs sædvanlige varighed. Hvis du stoppede programmet før tid, så brug Annuller i stedet.",
     "store_import": "Importér referencecyklus",
     "store_share": "Del i fællesskabsbutikken",
     "store_share_device": "Del dette apparat",
@@ -817,9 +866,20 @@
     "undo_import_ok": "Fortryd import",
     "undo_import_title": "Fortryd seneste import",
     "bp_replace_title": "Erstat den installerede skabelon?",
-    "bp_replace_library_msg": "Home Assistant har en anden version af \"{name}\". Erstat den med den fra skabelonbiblioteket? Automatiseringer, der bruger den, ændres med den."
+    "bp_replace_library_msg": "Home Assistant har en anden version af \"{name}\". Erstat den med den fra skabelonbiblioteket? Automatiseringer, der bruger den, ændres med den.",
+    "cancel_cycle_title": "Annuller cyklus",
+    "cancel_cycle_msg": "Annuller cyklussen? Den gemmes som afbrudt: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den.",
+    "cancel_start_msg": "Annuller starten? Der gemmes intet: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den."
   },
   "msg": {
+    "usage_too_short": "Der er endnu ikke nok historik til at vise, hvor ofte apparatet kører.",
+    "usage_rate": "Omkring {per_week} cyklusser om ugen ({per_month} om måneden)",
+    "usage_rate_one": "Omkring {per_week} cyklus om ugen ({per_month} om måneden)",
+    "usage_rate_other": "Omkring {per_week} cyklusser om ugen ({per_month} om måneden)",
+    "usage_gap": ", typisk med {days} dages mellemrum",
+    "usage_gap_one": ", typisk med {days} dags mellemrum",
+    "usage_gap_other": ", typisk med {days} dages mellemrum",
+    "usage_none": "Ingen cyklusser i denne periode.",
     "custom_task_limit": "Du har nået grænsen på {max} opgaver.",
     "custom_tasks_intro": "Tilføj alt andet, du vil mindes om. En opgave forfalder, når et af intervallerne er nået; lad det ene være tomt eller 0 for kun at bruge det andet.",
     "maintenance_due_sensor_hint": "Den binære sensor Vedligeholdelse forfalder er tændt, mens en opgave er forfalden, til dine egne notifikationsautomatiseringer.",
@@ -841,7 +901,7 @@
     "artifact_header_other": "{n} uregelmæssigheder opdaget i denne cyklus",
     "artifact_pause_detail": "Effekten faldt til næsten nul i ~{n}s og vendte derefter tilbage. Døren blev sandsynligvis åbnet, eller cyklussen blev sat på pause.",
     "artifact_spike_detail": "Steg over det normale effektbånd i ~{n}s.",
-    "auto_label_intro": "Tildel profiler til umærkede cyklusser, hvis matchkonfidens rydder tærsklen.",
+    "auto_label_intro": "Tildel profiler til umærkede cyklusser, hvis lighed når tærsklen.",
     "cleanup_intro": "Alle mærkede cyklusser overlejret. Sæt kryds ved afvigere, og fjern derefter deres mærkning (de bliver i historikken, men former ikke længere denne profil), eller slet dem.",
     "clear_debug_hint": "Fjern gemte fejlretningsdata for at frigøre plads.",
     "collecting_data": "Indsamler data. Cyklusser der stadig mangler, før finjustering kan starte: {need} ({current}/{min}).",
@@ -960,7 +1020,7 @@
     "toast_delete_failed": "Sletning mislykkedes: {error}",
     "toast_error": "Fejl: {error}",
     "toast_failed": "Mislykkedes: {error}",
-    "toast_force_stop_failed": "Tvangsstop mislykkedes: {error}",
+    "toast_force_stop_failed": "Kunne ikke afslutte cyklussen: {error}",
     "toast_name_required": "Navn påkrævet",
     "toast_no_automation": "Kan ikke oprette automatisering her",
     "toast_profile_name_required": "Profilnavn er påkrævet",
@@ -1082,6 +1142,7 @@
     "coverage_gap_cluster": "{count} nylige umærkede cyklusser på omkring {min} min ligner ét program, som du endnu ikke har oprettet.",
     "pg_label_yes": "Ville blive mærket \"{name}\" ved cyklussens afslutning",
     "pg_label_no": "Ville bede om gennemgang: {reason}",
+    "pg_label_skip": "Ville hverken mærke eller bede om gennemgang: {reason}",
     "live_match_debug_tip": "Tillid: hvor tæt den aktuelle effektkurve matcher den bedste kandidatprofil (0-100%). Tvetydig: de to bedste kandidater scorer inden for 5% af hinanden - etiketten er usikker, indtil cyklussen er færdig.",
     "feedback_detected": "WashData registrerede: {name}",
     "pg_outcome_stale": "Indstillingerne er ændret, siden denne simulering kørte. Den viser stadig det gamle resultat.",
@@ -1099,9 +1160,8 @@
     "hist_warn_naive_time_other": "{n} tidsstempler har ingen tidszone og blev læst som UTC. Hvis filen bruger lokal tid, er cyklusser forskudt med din UTC-forskydning, og målinger omkring et sommertidsskift kan gå tabt.",
     "hist_tail_trimmed": "{min} min ventetid efter cyklussens afslutning blev skåret fra, ligesom integrationen gør under drift",
     "invalid_threshold_pair": "Stoptærskel ({stop} W) skal være under Starttærskel ({start} W). Intet blev gemt; ændr begge sammen.",
-    "end_gate_check_failed": "De foreslåede tidsindstillinger kunne ikke kontrolleres op mod dette apparats pauser. Intet blev gemt; prøv igen.",
+    "end_gate_check_failed": "Rettelsen kunne ikke kontrolleres op mod dette apparats cyklusser. Intet blev gemt; prøv igen.",
     "analysis_superseded": "Indstillingerne eller cyklusdataene blev ændret under analysen. Kør den igen.",
-    "analysis_check_failed": "De foreslåede tidsindstillinger kunne ikke kontrolleres op mod dette apparats pauser. Kør den igen.",
     "apply_cycles_changed": "En cyklus blev gemt, mens forslagene blev anvendt. Ingen indstilling blev ændret, og forslagene blev ryddet. Kør forslagsanalysen igen.",
     "import_undo_hint": "Et gendannelsespunkt fra før den seneste import ({when}) er bevaret: {profiles} profil(er) og {cycles} cyklus(ser).",
     "replace_undo_hint": "Der gemmes først et gendannelsespunkt, så du kan fortryde denne import under Eksport/import.",
@@ -1134,7 +1194,8 @@
     "extend_no_history": "Home Assistant har ingen målinger fra dette stik efter cyklussen.",
     "extend_overlaps": "Slutningen kan ikke flyttes forbi starten af næste cyklus.",
     "extend_too_far": "Slutningen kan højst flyttes 4 t forbi den registrerede cyklus.",
-    "extend_not_live": "Kun en cyklus, som denne enhed har registreret, kan forlænges."
+    "extend_not_live": "Kun en cyklus, som denne enhed har registreret, kan forlænges.",
+    "toast_cancel_failed": "Kunne ikke annullere cyklussen: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Opvaskemaskine: sekunder under Stoptærskel siden seneste aktivitet, der skal til for at afslutte ventetiden på den sidste udpumpning efter den forventede varighed",
@@ -1239,7 +1300,7 @@
       "label": "Timing og Watchdog"
     },
     "triggers": {
-      "intro": "Valgfrie ekstrafunktioner: slutudløser, dørsensor, pausekontakt og aflæsningspåmindelse.",
+      "intro": "Valgfrie ekstrafunktioner: slutudløser, dørsensor, pausekontakt og aflæsningsbekræftelse.",
       "label": "Udløsere og døre"
     }
   },
@@ -1269,15 +1330,15 @@
       "label": "Maks. anti-rynkeeffekt"
     },
     "auto_label_confidence": {
-      "doc": "Matchscore ved cyklusslut, ved eller over hvilken programmet mærkes uden at spørge. Hæv den for mere sikkerhed; sænk den for at mærke flere cyklusser automatisk. Hold den over Læringskonfidens.",
-      "label": "Auto-mærkning konfidens"
+      "doc": "Lighed ved cyklusslut, ved eller over hvilken programmet mærkes uden at spørge. Hæv den for mere sikkerhed; sænk den for at mærke flere cyklusser automatisk. Hold den over \"Lighed for læring\".",
+      "label": "Lighed for auto-mærkning"
     },
     "auto_maintenance": {
       "doc": "Natlig oprydning: mærk gamle cyklusser, der nu tydeligt matcher et program, genopbyg programkurver, opdater anomalimarkeringer og cyklussundhed, og fjern fejlretningsspor, hvis Gem fejlretningsspor er slået fra. Cyklusser og deres effektspor beholdes altid.",
       "label": "Automatisk vedligeholdelse (natlig oprydning)"
     },
     "completion_min_seconds": {
-      "doc": "Cyklusser, der er kortere end dette (testkørsler, åbning af døren for at lægge en sok i), gemmes som Afbrudt og får ingen underretning om afslutning.",
+      "doc": "Cyklusser, der er kortere end dette (testkørsler, åbning af døren for at lægge en sok i), gemmes som Afbrudt og får ingen underretning om afslutning. Et kort program, som WashData har lært, tæller stadig som afsluttet, hvis det har kørt mindst 55 % af sin sædvanlige varighed og mindst 2,5 min (5 s på en pumpe).",
       "label": "Minimum cyklusvarighed"
     },
     "curve_preroll_seconds": {
@@ -1340,8 +1401,8 @@
       "label": "Minimum varighed (Afbrudt)"
     },
     "learning_confidence": {
-      "doc": "Laveste matchscore for at mærke en færdig cyklus. En klar vinder mærkes; et tæt løb går til gennemgangskøen under Cykler. Under denne værdi mærkes eller spørges der ikke. Hold den under Auto-mærkning konfidens.",
-      "label": "Læringskonfidens"
+      "doc": "Laveste lighed for at mærke en færdig cyklus. En klar vinder mærkes; et tæt løb går til gennemgangskøen under Cykler. Under denne værdi mærkes eller spørges der ikke. Hold den under \"Lighed for auto-mærkning\".",
+      "label": "Lighed for læring"
     },
     "linked_device": {
       "doc": "Valgfri. Vis denne WashData-enhed under en anden enhed (f.eks. smartstikket) i Home Assistant som \"Forbundet via ...\".",
@@ -1412,12 +1473,11 @@
       "label": "Live fremdriftstjenester"
     },
     "notify_only_when_home": {
-      "doc": "Giv kun besked, når mindst én af personerne ovenfor er hjemme.",
       "label": "Underret kun når hjemme"
     },
     "notify_people": {
-      "doc": "person.*-entiteter, som \"Underret kun når hjemme\" tjekker.",
-      "label": "Personer (for kun når hjemme)"
+      "doc": "Notifikationer holdes tilbage, til mindst én af disse personer er hjemme. Lad være tomt for altid at give besked.",
+      "label": "Underret kun når en af disse personer er hjemme"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst i hver live-statusopdatering. Skabelonvariabler: {device}, {program}, {minutes} (minutter tilbage), {finish_time} (forventet sluttidspunkt, f.eks. 14:30). Med enhver anden variabel bruges standardteksten.",
@@ -1444,15 +1504,15 @@
       "label": "Notifikationstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutter efter en cyklus' afslutning før påmindelsen \"tøm maskinen\". 0 slår den fra.",
-      "label": "Forsinkelse for aflæsningspåmindelse"
+      "doc": "Minutter efter en cyklus' afslutning før påmindelsen og mellem gentagelser.",
+      "label": "Påmindelsesforsinkelse"
     },
     "notify_unload_repeat": {
-      "doc": "Send aflæsningspåmindelsen igen hvert \"Forsinkelse for aflæsningspåmindelse\" minut, indtil aflæsningen er bekræftet, eller du trykker \"Stop påmindelser\" (mobilapp). Kræver en Dørsensorenhed, en Aflæsningsbekræftelsesenhed eller \"Bekræft aflæsning manuelt\".",
+      "doc": "Send påmindelsen igen hvert \"Påmindelsesforsinkelse\" minut, indtil aflæsningen er bekræftet, eller du trykker \"Stop påmindelser\" (mobilapp). Hvis telefonens ejer ikke er hjemme, vises \"Påmind mig hjemme\" i stedet: ejerens telefoner bliver stille og får én påmindelse ved hjemkomst.",
       "label": "Gentag indtil aflæsset"
     },
     "off_delay": {
-      "doc": "Hvor længe effekten skal forblive lav, før cyklussen er færdig. Kommer effekten tilbage inden for denne tid, fortsætter cyklussen. Opvaskemaskiner kan være stille i 20-60 min under tørring, så sæt den længere end det.",
+      "doc": "Den korteste tid, effekten skal forblive lav, før cyklussen er færdig. Kommer effekten tilbage inden for denne tid, fortsætter cyklussen. Lange pauser som en opvaskemaskines tørring dækkes af Minimum slukket mellemrum, så denne tid behøver ikke at vare længere end dem.",
       "label": "Slukkeforsinkelse"
     },
     "pause_cuts_power": {
@@ -1484,7 +1544,7 @@
       "label": "Minimum varighed ratio"
     },
     "profile_match_threshold": {
-      "doc": "Live-matchscore, en cyklus skal have, før smart afslutning eller anti-rynke-afslutningen må afslutte den tidligt. Ændrer ikke det viste program. Hæv den, hvis svage match afslutter cyklusser for tidligt; sænk den, hvis klare match venter hele slukkeforsinkelsen.",
+      "doc": "Lighed, et live-match skal have, før smart afslutning eller anti-rynke-afslutningen må afslutte cyklussen tidligt. Ændrer ikke det viste program. Hæv den, hvis svage match afslutter cyklusser for tidligt; sænk den, hvis klare match venter hele slukkeforsinkelsen.",
       "label": "Matchtærskel"
     },
     "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
     },
     "unload_confirm_entity": {
       "label": "Aflæsningsbekræftelsesenhed",
-      "doc": "Valgfri. En hvilken som helst entitet, der bekræfter, at vasken er taget ud, til maskiner uden dørsensor (en knap, input_button, bevægelsessensor, scene). Hver tilstandsændring tæller, undtagen at slukke eller blive utilgængelig. Aktiverer også aflæsningspåmindelsen."
-    },
-    "unload_track_without_door": {
-      "label": "Bekræft aflæsning manuelt",
-      "doc": "Kør aflæsningspåmindelsen uden dørsensor eller bekræftelsesentitet. Bekræft aflæsningen fra din egen automatisering med knappen \"Markér som aflæsset\" eller tjenesten ha_washdata.mark_unloaded. Ignoreres, når en Dørsensorenhed er angivet."
+      "doc": "Valgfri. En hvilken som helst entitet, der bekræfter, at vasken er taget ud, til maskiner uden dørsensor (en knap, input_button, bevægelsessensor, scene). Hver tilstandsændring tæller, undtagen at slukke eller blive utilgængelig."
     },
     "notify_icon_color": {
       "label": "Notifikationsfarve",
@@ -1608,6 +1664,14 @@
     },
     "share_name": {
       "doc": "Vis dit kontonavn som uploader af cyklusser, du deler. Fra: delt uden navn."
+    },
+    "notify_unload_enabled": {
+      "label": "Aflæsningspåmindelse",
+      "doc": "Minder dig om at tømme maskinen efter en færdig cyklus. Virker selvstændigt: tryk \"Tømt\" i notifikationen (mobilapp), eller tryk på knappen \"Markér som aflæsset\". En Dørsensorenhed eller en Aflæsningsbekræftelsesenhed (Udløsere og døre) bekræfter det også."
+    },
+    "notify_unload_message": {
+      "label": "Påmindelsesbesked",
+      "doc": "Teksten i påmindelsen. Variabler: {device}, {duration} (minutter siden afslutningen), {duration_hm} (1 h 05 min), {delay} (Påmindelsesforsinkelse). Med enhver anden variabel bruges standardteksten."
     }
   },
   "setting_group": {
@@ -1688,6 +1752,12 @@
     },
     "profile_evidence": {
       "label": "Profilgrundlag"
+    },
+    "unload_confirmation": {
+      "label": "Aflæsningsbekræftelse"
+    },
+    "pump": {
+      "label": "Pumpe"
     }
   },
   "status": {
@@ -1732,21 +1802,9 @@
         "higher": "Færre automatiske mærker – flere cyklusser sendes til gennemgang",
         "lower": "Flere automatiske mærker – nogle kan være forkerte"
       },
-      "end_energy_threshold": {
-        "higher": "Afslutter kun cyklusser med væsentligt energiforbrug",
-        "lower": "Afslutter også kortere eller lavenergi-cyklusser"
-      },
       "learning_confidence": {
-        "higher": "Lærer kun fra meget sikre matches – langsommere men mere pålidelig",
+        "higher": "Lærer kun fra tætte match; langsommere men mere pålidelig",
         "lower": "Lærer fra flere cyklusser – modellen kan blive mere upræcis"
-      },
-      "min_off_gap": {
-        "higher": "Længere pause krævet, inden ny cyklus begynder",
-        "lower": "Kort pause er nok – successive kørsler kan adskilles"
-      },
-      "min_power": {
-        "higher": "Mindre følsom over for standby-forbrug – meget stille programmer kan overses",
-        "lower": "Mere følsom – standby-forbrug kan opfattes som aktivitet"
       },
       "no_update_active_timeout": {
         "higher": "Mere tid, inden en fastlåst cyklus tvinges stoppet",
@@ -1757,7 +1815,7 @@
         "lower": "Hurtigere slutdetektering – velegnet til apparater med klart til/fra-adfærd"
       },
       "profile_match_threshold": {
-        "higher": "Kun meget sikre matches bekræftes – flere cyklusser forbliver umærkede",
+        "higher": "Kun tættere match bekræftes; flere cyklusser forbliver umærkede",
         "lower": "Flere cyklusser matches – nogle kan være lidt forkerte"
       },
       "start_threshold_w": {
@@ -1780,17 +1838,12 @@
       "match_interval_capped": "Begrænset, så {persistence} på hinanden følgende match kan være inden for {pct}% af det korteste program ({shortest}s); opdateringskadencen alene (median={median}s) ville have foreslået et længere interval.",
       "match_interval_floored": "Det korteste program ({shortest}s) ville begrænse dette til {cap}s, under minimummet på {minimum}s, så minimummet bruges: {persistence} match i træk tager {budget}s, over {pct}% af det program. Matchning kører kun, når en måling kommer (median={median}s), så det koster intet.",
       "max_duration_ratio": "Baseret på varigheder for mærkede cyklusser (p95={p95}).",
-      "min_off_gap": "Baseret på {gaps} observerede mellemrum mellem cyklusser (p05={p05}s). Enhedsgulv: {floor}s.",
-      "min_off_gap_bridge": "Dimensioneret til at bygge bro over den længste stille periode i en cyklus: {span}s + 60s buffer, fra {spans} dækkede mellemrum på tværs af {cycles} rene cyklusser (holder sig under dit korteste mellemrum på {ceiling}s mellem to kørsler).",
-      "min_power": "40% af den laveste aktive effekt ved p05 ({p05}W) på tværs af {cycles} rene cyklusser, hvilket holder sluk-tærsklen under reelt forbrug.{excl}",
       "no_update_timeout": "Baseret på observeret opdateringskadence (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Brugte et enhedsspecifikt sikkert minimum for {device} ({floor}s).",
       "off_delay_generic_floor": "Brugte et generisk sikkert minimum ({floor}s).",
       "off_delay_pauses": "Dimensioneret til at vare længere end reelle pauser: p95 for pause i cyklussen {p95}s + 60s buffer, fra {pauses} pauser på tværs af {cycles} rene cyklusser (gulv {floor}s).",
       "standby_floor": "Alle nylige cyklusser trak stadig {idle}W, da de sluttede, så en tærskel derunder aldrig vil kunne registrere, at apparatet slukker. Holdt over denne grænse; de {cycles} rene cyklusser i oversigten pauserede aldrig under den i mere end {pause}s.",
-      "thr_batch": "Lige over den laveste aktive effekt (p05) over {cycles} cyklusser ({p05}W), så starter fanges tidligt, og stoptærsklen holdes under den laveste køreeffekt.",
       "watchdog": "Holdt så lavt som forsvarligt (lige over p95-opdateringsmellemrummet på {p95}s og mindst 2x samplingintervallet på {median}s, min. 30s), så stilstande fanges hurtigt uden falske stop.",
-      "end_energy_floor": "Hævet til den nedre grænse, som stoptærsklen ({stop} W) i løbet af slukkeforsinkelsen ({off_delay} s) giver; under den kan cyklussen kun afsluttes via en reservevej.",
       "max_duration_ratio_default": "Tilbage til standardværdien: et lavere loft afviser det rigtige program, når en kørsel varer længere end normalt.",
       "min_duration_ratio_default": "Tilbage til standardværdien: en højere bundgrænse forhindrer en igangværende cyklus i at blive genkendt, før den er godt i gang.",
       "start_above_running": "Dette apparats typiske lave køreeffekt er {low} W, men starttærsklen er {start} W, så en kørsel på det niveau registreres aldrig. Start sat til halvdelen af det niveau, stop derunder."
@@ -1855,10 +1908,13 @@
     "auto_label_complete": "Auto-etiket fuldført",
     "automation_deleted": "Automatisering slettet",
     "correction_submitted": "Rettelse indsendt",
-    "cycle_force_stopped": "Cyklus tvunget standset",
+    "cycle_force_stopped": "Cyklus afsluttet",
     "cycle_labelled": "Cyklus mærket",
     "cycle_paused": "Cyklus sat på pause",
     "cycle_resumed": "Cyklus genoptaget",
+    "marked_unloaded": "Markeret som aflæsset",
+    "unload_nothing_waiting": "Intet venter på at blive aflæsset",
+    "mark_unloaded_failed": "Kunne ikke markere som aflæsset: {error}",
     "cycle_trimmed": "Cyklus beskåret",
     "cycles_merged": "Cykler slået sammen",
     "envelope_rebuilt": "Konvolut genopbygget",
@@ -1933,7 +1989,10 @@
     "store_import_failed": "Import mislykkedes: {error}",
     "store_imported": "Importeret til {profile}",
     "store_no_appliance": "Angiv først dit apparats mærke og model i Indstillinger.",
+    "store_not_english": "Fællesskabsbutikken accepterer kun engelsk: bogstaver A-Z, cifre og almindelig tegnsætning, højst {max} tegn. Ret \"{value}\" og del igen.",
+    "store_no_letter_or_digit": "Et navn i fællesskabsbutikken skal indeholde mindst ét bogstav eller ciffer. Ret \"{value}\" og del igen.",
     "store_share_failed": "Deling mislykkedes: {error}",
+    "store_already_shared": "Findes allerede i fællesskabsbutikken som \"{program}\".",
     "store_shared": "Delt i fællesskabsbutikken, afventer gennemgang.",
     "appliance_added": "Apparat tilføjet, afventer godkendelse",
     "brand_added": "Mærke tilføjet, afventer godkendelse",
@@ -2009,7 +2068,9 @@
     "copy_failed": "Kopiering mislykkedes. Vælg teksten og kopiér manuelt.",
     "automation_label_failed": "Automatisering oprettet, men WashData-etiketten eller kategorien kunne ikke tilføjes.",
     "review_answered": "Gemt: {program}",
-    "cycle_extended": "Cyklussens slutning flyttet; de registrerede målinger blev tilføjet"
+    "cycle_extended": "Cyklussens slutning flyttet; de registrerede målinger blev tilføjet",
+    "cycle_cancelled": "Cyklus annulleret",
+    "cancel_no_cycle": "Ingen aktiv cyklus at annullere"
   },
   "trend": {
     "down": "Trend nedad",
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Navnet på det matchede program. Uden mærke betyder, at ingen profil matchede ved cyklussens afslutning.",
-    "status_tip": "Cyklusresultat: Fuldført (naturlig afslutning), Afbrudt (pludseligt effektfald), Tvunget stoppet (manuelt) eller Kræver gennemgang (feedback afventer).",
+    "status_tip": "Cyklusresultat: Afsluttet (sluttede af sig selv eller via Afslut), Afbrudt (et pludseligt effektfald eller Annuller), Tvunget stoppet (afsluttet af en sikkerhedsgrænse eller watchdoggen) eller Trænger til gennemgang (feedback afventer).",
     "date_tip": "Dato og klokkeslæt, hvor cyklussen startede.",
     "duration_tip": "Samlet kørselstid for cyklussen fra start til slut.",
     "energy_tip": "Samlet energiforbrug (kWh), beregnet ud fra effekt over tid.",
     "cost_tip": "Energiomkostning for denne cyklus, fastlåst ved afslutning. Med Tidsvægtede omkostninger slået til beregnes hvert øjeblik til sin egen pris; ellers til prisen ved slutningen. Angiv en pris i Indstillinger for at udfylde dette.",
-    "confidence_tip": "Profilmatchkonfidens (0-100 %). Hvor tæt cyklussens effektkurve matchede det identificerede program.",
     "flags_tip": "Gennemgangs-, anomali- og kildeflags for cyklussen. Hold musen over et ikon for detaljer.",
     "cost_dynamic_tip": "Tidsvægtet: beregnet til den pris, der gjaldt under cyklussen (effektivt {price} {cur}/kWh).",
     "dbg_conf": "Tillid",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Hvor meget cyklussens effektkurve, varighed og energi ligner programmets, fra 0 til 1. Et mål for lighed, ikke sandsynligheden for at programmet er det rigtige."
   },
   "stat": {
     "avg": "gns.",
@@ -2049,7 +2110,7 @@
     "last_run": "sidste kørsel {v}",
     "score": "score {pct}%",
     "duration_cv": "varigheds-CV {pct}%",
-    "avg_confidence": "gns. konfidens {pct}%"
+    "avg_similarity": "gns. lighed {value}"
   },
   "pg_evd": {
     "detected": "Registreringen opdagede, at en cyklus var startet.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Mærke ikke på listen? Tilføj det til fællesskabskataloget",
     "add_appliance": "Model ikke på listen? Tilføj dit apparat til fællesskabskataloget",
-    "add_profile": "Tilføj en profil for dette apparat på fællesskabssiden"
+    "add_profile": "Tilføj en profil for dette apparat på fællesskabssiden",
+    "sug_safety_fix": "Retter en indstilling, der forhindrer dette apparats cyklusser i at slutte eller starte. Den kan ikke undertrykkes."
   },
   "task": {
     "reprocess": {
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Henter fra butikken"
+    },
+    "store_upload": {
+      "running": "Deler til butikken"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Intet program passede",
-    "below_floor": "Under læringskonfidensen",
+    "below_floor": "Under \"Lighed for læring\"",
     "ambiguous": "Markeret som tvetydig",
     "margin": "For tæt på nummer to",
     "unknown_profile": "Programmet findes ikke længere",

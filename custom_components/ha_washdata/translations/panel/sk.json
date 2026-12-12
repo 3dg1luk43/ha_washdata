@@ -1,5 +1,16 @@
 {
   "card": {
+    "elapsed": "Uplynulo {time}",
+    "finish_at": "Hotovo o {time}",
+    "last_cycle": "Posledný cyklus: {program}",
+    "last_cycle_plain": "Posledný cyklus",
+    "cycles_total": "Cykly: {count}",
+    "per_week": "Cyklov týždenne: približne {per_week}",
+    "per_week_one": "Cyklov týždenne: približne {per_week}",
+    "per_week_few": "Cyklov týždenne: približne {per_week}",
+    "per_week_many": "Cyklov týždenne: približne {per_week}",
+    "per_week_other": "Cyklov týždenne: približne {per_week}",
+    "ended": "Dokončené {when}",
     "min": "min",
     "entity_not_found": "Entita sa nenašla",
     "running_long": "Beží dlho",
@@ -8,6 +19,18 @@
     "progress": "postup",
     "show_time_remaining": "Zobraziť zostávajúci čas",
     "show_percentage": "Zobraziť percentá",
+    "maintenance": {
+      "off": "Vypnuté",
+      "show_due": "Len úlohy na rade",
+      "show_all": "Všetky úlohy s postupom",
+      "no_reminders": "Nie sú nastavené žiadne pripomienky.",
+      "not_found": "Pre tento spotrebič sa nenašli žiadne pripomienky údržby.",
+      "setup": "Nastavte ich vo WashData",
+      "mark_done": "Označiť ako hotové",
+      "confirm": "Ťuknite znova na potvrdenie",
+      "position_top": "Hore",
+      "position_bottom": "Dole"
+    },
     "layout": {
       "tile": "Dlaždica (kompaktná)",
       "detail": "Detail (podrobný)",
@@ -16,13 +39,23 @@
     "btn": {
       "pause": "Pozastaviť",
       "resume": "Pokračovať",
-      "terminate": "Ukončiť cyklus",
+      "terminate": "Dokončiť",
       "record_start": "Spustiť záznam",
       "record_stop": "Zastaviť záznam",
       "program": "Program",
-      "open_panel": "Otvoriť WashData"
+      "open_panel": "Otvoriť WashData",
+      "cancel": "Zrušiť",
+      "unload": "Označiť ako vyložené"
     },
     "editor": {
+      "show_power": "Zobraziť aktuálny výkon",
+      "show_elapsed": "Zobraziť uplynulý čas",
+      "show_finish_time": "Zobraziť čas dokončenia",
+      "show_last_cycle": "Zobraziť posledný cyklus pri nečinnosti",
+      "show_usage": "Zobraziť počet cyklov a ako často spotrebič beží",
+      "maintenance": "Úlohy údržby",
+      "maintenance_position": "Umiestnenie úloh údržby",
+      "maintenance_mark_done": "Zobraziť tlačidlo „Označiť ako hotové“",
       "layout": "Rozloženie",
       "entity": "Entita spotrebiča",
       "entities": "Spotrebiče",
@@ -119,7 +152,7 @@
     "apply_trim": "Použiť orezanie",
     "auto_detect_split": "Automaticky zistiť",
     "auto_label_cycles": "Automaticky označiť cykly",
-    "auto_label_cycles_tip": "Pomenovať neoznačené cykly, ktorých spoľahlivosť zhody prekračuje prah.",
+    "auto_label_cycles_tip": "Pomenovať neoznačené cykly, ktorých podobnosť prekračuje prah.",
     "cancel": "Zrušiť",
     "clear_debug": "Vymazať ladiace dáta",
     "clear_splits": "Vymazať",
@@ -148,8 +181,8 @@
     "done": "Hotovo",
     "edit": "Upraviť",
     "export": "Exportovať",
-    "force_stop": "Nútené zastavenie",
-    "force_stop_tip": "Okamžite ukončiť aktuálny cyklus a označiť ho ako nútene zastavený",
+    "force_stop": "Dokončiť",
+    "force_stop_tip": "Spotrebič už skončil, ale WashData to nezachytil: ukončiť cyklus teraz ako dokončený",
     "ignore": "Ignorovať",
     "import_json": "Importovať z JSON",
     "inspect": "Skontrolovať",
@@ -278,11 +311,20 @@
     "review_something_else": "Niečo iné…",
     "review_not_sure": "Neviem s istotou",
     "review_prev": "Predchádzajúci cyklus",
-    "review_next": "Ďalší cyklus"
+    "review_next": "Ďalší cyklus",
+    "apply_fix": "Použiť opravu",
+    "cancel_cycle": "Zrušiť",
+    "mark_unloaded": "Označiť ako vyložené",
+    "mark_unloaded_tip": "Náplň ste vybrali: zastaviť pripomienku vyloženia a odstrániť jej oznámenie",
+    "cancel_cycle_tip": "Program ste zastavili predčasne: ukončiť cyklus bez oznámenia o dokončení a bez učenia sa z neho",
+    "keep_cycle": "Ponechať cyklus"
   },
   "note": {
     "off_delay": {
       "effective": "Dokončený cyklus v skutočnosti čaká {eff} s, nie {delay} s: Min. medzera vypnutia ({gap} s) je dlhšia a má prednosť."
+    },
+    "end_setting": {
+      "default": "Predvolené: {value}"
     }
   },
   "conflict": {
@@ -295,8 +337,8 @@
     "confidence": {
       "auto": "Musí byť na úrovni alebo nad Prahom zhody ({match})",
       "learning": "Musí byť na úrovni alebo nad Prahom zhody ({match})",
-      "match_for_auto": "Musí byť na úrovni alebo pod Spoľahlivosťou autooznačovania ({alc})",
-      "match_for_learning": "Musí byť na úrovni alebo pod Spoľahlivosťou učenia ({lc})"
+      "match_for_auto": "Nesmie prekročiť Podobnosť pre autooznačovanie ({alc})",
+      "match_for_learning": "Nesmie prekročiť Podobnosť pre učenie ({lc})"
     },
     "duration_ratio": {
       "max": "Musí byť väčší ako Min. pomer trvania ({min})",
@@ -406,6 +448,11 @@
     "poor": "⚠ Zlá kvalita profilu"
   },
   "lbl": {
+    "usage_range": "Obdobie",
+    "usage_range_30": "posledných 30 dní",
+    "usage_range_90": "posledných 90 dní",
+    "usage_range_365": "posledný rok",
+    "usage_range_all": "celá história",
     "envelope_position_tip": "Poloha na zaznamenanej krivke priradeného programu: {pct}%. Určuje sa zarovnaním cyklu s profilom, takže sedí aj pri dlhšom alebo kratšom behu. Obnovuje sa, keď je spotrebič v pokoji, takže môže zaostávať.",
     "envelope_position": "krivka {pct}%",
     "aria_playground_chart3": "Interaktívny graf výkonu cyklu: prejdením myšou zobrazíte čas/výkon, kolieskom alebo dvoma prstami priblížite, ťahaním posuniete",
@@ -439,7 +486,7 @@
     "cohesion_low": "⚠ nízka súdržnosť {pct}%",
     "compare_profiles": "Porovnať s profilmi",
     "confidence": "Spoľahlivosť",
-    "confidence_threshold": "Prah spoľahlivosti",
+    "confidence_threshold": "Prah podobnosti",
     "correct_duration": "Opraviť trvanie (min, voliteľné)",
     "correct_profile": "Opraviť profil",
     "cost": "Náklady",
@@ -502,12 +549,9 @@
     "pg_group_detection": "Spúšťače detekcie",
     "pg_group_timing": "Pravidlá časovania",
     "pg_idle": "Nečinné",
-    "pg_poor_match": "Zlá zhoda",
     "pg_preset": "Prednastavenie testovacieho prostredia",
     "pg_preset_name": "Názov nového prednastavenia",
     "pg_preset_none": "Vyberte prednastavenie…",
-    "pg_strong_match": "Silná zhoda",
-    "pg_weak_match": "Slabá zhoda",
     "phase_name": "Názov fázy",
     "name": "Názov",
     "phase_timeline": "Časová os fáz",
@@ -554,7 +598,6 @@
     "quality": "Kvalita",
     "tags": "Štítky",
     "at": "o",
-    "pct_match_confidence": "{pct}% spoľahlivosti zhody",
     "ha_restarted": "HA reštartované",
     "from_start": "Od začiatku",
     "to_end": "Do konca",
@@ -621,7 +664,6 @@
     "eta_mins": "zostáva ~{n} min",
     "pg_recent_runs": "Nedávne spustenia",
     "pg_load_run": "Znovu načítať toto spustenie",
-    "pg_match_confidence": "Spoľahlivosť zhody",
     "n_imported_note": ", {n} importované",
     "enable_online": "Povoliť online funkcie",
     "anonymous": "Anonymný",
@@ -689,6 +731,7 @@
     "rate_quality": "Ohodnotiť kvalitu",
     "pg_autolabel": "Automatické označenie",
     "pg_label_review": "Vyžiada kontrolu",
+    "pg_label_none": "Bez označenia",
     "pg_ev_match_reverted": "Zhoda zrušená",
     "pg_ev_verified_pause": "Overené pozastavenie",
     "n_samples": "{n} vzoriek",
@@ -732,7 +775,15 @@
     "bp_required": "povinné",
     "pg_runs_as": "simulácia použije {value}",
     "review_this_cycle": "Tento cyklus",
-    "review_usual": "Zvyčajne pre {name}"
+    "review_usual": "Zvyčajne pre {name}",
+    "similarity": "Podobnosť",
+    "pg_similarity": "Podobnosť",
+    "match_similarity": "podobnosť {value}",
+    "chg_src_suggestions": "použité z návrhov",
+    "chg_src_store": "z Komunitného obchodu",
+    "chg_src_undo_import": "obnovené akciou „Vrátiť import späť“",
+    "chg_src_import": "z importu",
+    "sug_safety_fix": "Nutná oprava"
   },
   "log": {
     "all_levels": "Všetky úrovne",
@@ -816,8 +867,8 @@
     "wipe_all_title": "Vymazať všetky dáta",
     "wipe_all_msg": "⚠️ Týmto trvalo odstránite VŠETKY cykly a profily. Túto akciu nie je možné vrátiť späť.",
     "wipe_all_ok": "Vymazať všetko",
-    "force_stop_title": "Vynútiť zastavenie cyklu",
-    "force_stop_msg": "Vynútiť teraz zastavenie aktívneho cyklu? Cyklus sa uloží ako prerušený.",
+    "force_stop_title": "Dokončiť cyklus",
+    "force_stop_msg": "Dokončil už spotrebič program? WashData uloží cyklus ako dokončený a odošle oznámenie o dokončení. Beh kratší ako „Min. trvanie cyklu“ sa aj tak uloží ako prerušený, pokiaľ nebežal aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo. Ak ste program zastavili predčasne, použite radšej Zrušiť.",
     "store_import": "Importovať referenčný cyklus",
     "store_share": "Zdieľať do komunitného obchodu",
     "store_share_device": "Zdieľať nastavenie zariadenia",
@@ -835,9 +886,24 @@
     "undo_import_ok": "Vrátiť import späť",
     "undo_import_title": "Vrátiť späť posledný import",
     "bp_replace_title": "Nahradiť nainštalovanú šablónu?",
-    "bp_replace_library_msg": "Home Assistant má inú verziu \"{name}\". Nahradiť ju verziou z knižnice šablón? Automatizácie, ktoré ju používajú, sa zmenia s ňou."
+    "bp_replace_library_msg": "Home Assistant má inú verziu \"{name}\". Nahradiť ju verziou z knižnice šablón? Automatizácie, ktoré ju používajú, sa zmenia s ňou.",
+    "cancel_cycle_title": "Zrušiť cyklus",
+    "cancel_cycle_msg": "Zrušiť cyklus? Uloží sa ako prerušený: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí.",
+    "cancel_start_msg": "Zrušiť spustenie? Nič sa neuloží: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí."
   },
   "msg": {
+    "usage_too_short": "Zatiaľ nie je dosť histórie na zobrazenie, ako často spotrebič beží.",
+    "usage_rate": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_one": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_few": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_many": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_rate_other": "Cyklov týždenne: približne {per_week} (mesačne: {per_month})",
+    "usage_gap": ", obvykle raz za {days} dní",
+    "usage_gap_one": ", obvykle raz za {days} deň",
+    "usage_gap_few": ", obvykle raz za {days} dni",
+    "usage_gap_many": ", obvykle raz za {days} dňa",
+    "usage_gap_other": ", obvykle raz za {days} dní",
+    "usage_none": "V tomto období nie sú žiadne cykly.",
     "pg_canvas_empty3": "Vyberte cyklus vyššie a stlačením Spustiť ho nasimulujte. Potom prejdením myšou zobrazíte hodnoty, kolieskom alebo dvoma prstami priblížite a ťahaním posuniete.",
     "pg_preset_delete_confirm": "Odstrániť prednastavenie \"{name}\"?",
     "pg_preset_limit": "Dosiahnutý limit prednastavení ({n})",
@@ -857,7 +923,7 @@
     "artifact_header_other": "Počas tohto cyklu sa zistilo {n} anomálií",
     "artifact_pause_detail": "Výkon klesol takmer na nulu na ~{n}s a potom sa obnovil. Pravdepodobne boli otvorené dvierka alebo bol cyklus pozastavený.",
     "artifact_spike_detail": "Bol nad bežným pásmom výkonu počas ~{n} s.",
-    "auto_label_intro": "Priradiť profily neoznačeným cyklom, ktorých zhoda prekračuje prah.",
+    "auto_label_intro": "Priradiť profily neoznačeným cyklom, ktorých podobnosť prekračuje prah.",
     "cleanup_intro": "Všetky označené cykly cez seba. Zaškrtnite odľahlé a potom im odoberte štítok (zostanú v histórii, ale prestanú tvoriť tento profil) alebo ich odstráňte.",
     "clear_debug_hint": "Odstráňte uložené údaje ladenia, aby ste uvoľnili miesto.",
     "collecting_data": "Zbieranie dát. Zostávajúce cykly do spustenia doladenia: {need} ({current}/{min}).",
@@ -988,7 +1054,7 @@
     "toast_delete_failed": "Vymazanie zlyhalo: {error}",
     "toast_error": "Chyba: {error}",
     "toast_failed": "Zlyhalo: {error}",
-    "toast_force_stop_failed": "Nútené zastavenie zlyhalo: {error}",
+    "toast_force_stop_failed": "Dokončenie zlyhalo: {error}",
     "toast_name_required": "Vyžaduje sa názov",
     "toast_no_automation": "Tu nie je možné vytvoriť automatizáciu",
     "toast_profile_name_required": "Vyžaduje sa názov profilu",
@@ -1108,6 +1174,7 @@
     "coverage_gap_cluster": "Nedávne neoznačené cykly ({count}) s dĺžkou približne {min} min vyzerajú ako jeden program, ktorý ste ešte nevytvorili.",
     "pg_label_yes": "Na konci cyklu by bol označený ako \"{name}\"",
     "pg_label_no": "Vyžiadala by sa kontrola: {reason}",
+    "pg_label_skip": "Nebol by označený ani by sa nevyžiadala kontrola: {reason}",
     "live_match_debug_tip": "Spoľahlivosť: ako presne aktuálna krivka príkonu zodpovedá najlepšiemu kandidátskemu profilu (0-100 %). Nejednoznačné: dvaja najlepší kandidáti majú skóre v rozmedzí 5 % od seba, takže štítok je neistý až do konca cyklu.",
     "feedback_detected": "WashData rozpoznal: {name}",
     "import_undo_hint": "Uchováva sa bod obnovenia spred posledného importu ({when}): {profiles} profilov a {cycles} cyklov.",
@@ -1136,9 +1203,8 @@
     "cycle_context_none": "Recorder okolo tohto cyklu neuchováva žiadne merania (Home Assistant štandardne uchováva históriu 10 dní).",
     "cycle_context_tip": "Len na zobrazenie: ukazuje históriu senzora výkonu z recordera okolo tohto cyklu, ak je ešte uložená. Ak chcete pridávať neúspešné pokusy o spustenie do budúcich cyklov, použite Nábeh krivky (Nastavenia > Detekcia > Začiatok cyklu), ktorý mení uložené doby trvania.",
     "invalid_threshold_pair": "Prah zastavenia ({stop} W) musí byť nižší ako Prah spustenia ({start} W). Nič sa neuložilo; zmeňte obe hodnoty spolu.",
-    "end_gate_check_failed": "Navrhované nastavenia časovania sa nepodarilo overiť voči pauzám tohto spotrebiča. Nič sa neuložilo; skúste to znova.",
+    "end_gate_check_failed": "Nutnú opravu sa nepodarilo overiť voči cyklom tohto spotrebiča. Nič sa neuložilo; skúste to znova.",
     "analysis_superseded": "Počas analýzy sa zmenili nastavenia alebo údaje cyklov. Spustite ju znova.",
-    "analysis_check_failed": "Navrhované nastavenia časovania sa nepodarilo overiť voči pauzám tohto spotrebiča. Spustite ju znova.",
     "apply_cycles_changed": "Počas použitia návrhov sa uložil cyklus. Žiadne nastavenie sa nezmenilo a návrhy sa vymazali. Spustite analýzu návrhov znova.",
     "bp_admin_only": "Šablóny inštaluje správca.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1170,7 +1236,8 @@
     "extend_no_history": "Home Assistant nemá po cykle žiadne merania z tejto zásuvky.",
     "extend_overlaps": "Koniec nemožno posunúť za začiatok ďalšieho cyklu.",
     "extend_too_far": "Koniec možno posunúť najviac o 4 h za zaznamenaný cyklus.",
-    "extend_not_live": "Predĺžiť možno len cyklus, ktorý zaznamenalo toto zariadenie."
+    "extend_not_live": "Predĺžiť možno len cyklus, ktorý zaznamenalo toto zariadenie.",
+    "toast_cancel_failed": "Zrušenie zlyhalo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Príležitostné krátke otáčanie bubna po dokončení na predchádzanie krčeniu oblečenia.",
@@ -1256,7 +1323,7 @@
       "label": "Časovanie a watchdog"
     },
     "triggers": {
-      "intro": "Voliteľné doplnky: spúšť ukončenia, senzor dverí, prepínač pauzy a pripomienka vyloženia.",
+      "intro": "Voliteľné doplnky: spúšť ukončenia, senzor dverí, prepínač pauzy a potvrdenie vyloženia.",
       "label": "Spúšte a dvere"
     }
   },
@@ -1286,15 +1353,15 @@
       "label": "Max. výkon ochrany pred krčením"
     },
     "auto_label_confidence": {
-      "doc": "Skóre zhody na konci cyklu, od ktorého sa program označí bez otázky. Zvýšte pre väčšiu istotu; znížte, aby sa automaticky označovalo viac cyklov. Držte nad Spoľahlivosťou učenia.",
-      "label": "Spoľahlivosť autooznačovania"
+      "doc": "Podobnosť na konci cyklu, od ktorej sa program označí bez otázky. Zvýšte pre väčšiu istotu; znížte, aby sa automaticky označovalo viac cyklov. Držte nad Podobnosťou pre učenie.",
+      "label": "Podobnosť pre autooznačovanie"
     },
     "auto_maintenance": {
       "doc": "Nočné upratovanie: označí staršie cykly, ktoré teraz jasne zodpovedajú programu, prepočíta krivky programov, obnoví značky anomálií a zdravie cyklov a odstráni ladiace záznamy, ak je vypnuté Uložiť ladiace záznamy. Cykly a ich záznamy výkonu sa vždy zachovajú.",
       "label": "Automatická údržba (nočné čistenie)"
     },
     "completion_min_seconds": {
-      "doc": "Cykly kratšie ako tento čas (skúšobné behy, otvorenie dvierok kvôli pridaniu ponožky) sa uložia ako prerušené a nedostanú upozornenie o dokončení.",
+      "doc": "Cykly kratšie ako tento čas (skúšobné behy, otvorenie dvierok kvôli pridaniu ponožky) sa uložia ako prerušené a nedostanú upozornenie o dokončení. Krátky program, ktorý sa WashData naučilo, sa aj tak počíta ako dokončený, ak bežal aspoň 55 % svojej obvyklej dĺžky a aspoň 2,5 min (pri čerpadle 5 s).",
       "label": "Min. trvanie cyklu"
     },
     "delay_confirm_seconds": {
@@ -1353,8 +1420,8 @@
       "label": "Min. trvanie (Prerušený)"
     },
     "learning_confidence": {
-      "doc": "Najnižšie skóre zhody na označenie dokončeného cyklu. Jasný víťaz sa označí; tesný výsledok ide do frontu kontroly v Cykloch. Pod touto hodnotou sa nič neoznačí ani sa nepýta. Držte ju pod Spoľahlivosťou autooznačovania.",
-      "label": "Spoľahlivosť učenia"
+      "doc": "Najnižšia podobnosť na označenie dokončeného cyklu. Jasný víťaz sa označí; tesný výsledok ide do frontu kontroly v Cykloch. Pod touto hodnotou sa nič neoznačí ani sa nepýta. Držte ju pod Podobnosťou pre autooznačovanie.",
+      "label": "Podobnosť pre učenie"
     },
     "linked_device": {
       "doc": "Voliteľné. Zobraziť toto zariadenie WashData pod iným zariadením (napr. inteligentnou zásuvkou) v Home Assistant ako „Pripojené cez ...“.",
@@ -1425,12 +1492,11 @@
       "label": "Služby živého priebehu"
     },
     "notify_only_when_home": {
-      "doc": "Upozorňovať len vtedy, keď je aspoň jedna z osôb vyššie doma.",
       "label": "Upozorniť iba keď doma"
     },
     "notify_people": {
-      "doc": "Entity person.*, ktoré kontroluje „Upozorniť iba keď doma“.",
-      "label": "Osoby (pre Iba keď doma)"
+      "doc": "Upozornenia počkajú, kým bude doma aspoň jedna z týchto osôb. Ponechajte prázdne, ak chcete upozorňovať vždy.",
+      "label": "Upozorniť, iba keď je doma niektorá z týchto osôb"
     },
     "notify_pre_complete_message": {
       "doc": "Text každej živej aktualizácie priebehu. Premenné šablóny: {device}, {program}, {minutes} (zostávajúce minúty), {finish_time} (odhadovaný koniec, napr. 14:30). Pri akejkoľvek inej premennej sa použije predvolený text.",
@@ -1457,15 +1523,15 @@
       "label": "Nadpis upozornenia"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minúty po skončení cyklu pred pripomienkou „vyložte stroj“. 0 ju vypne.",
-      "label": "Oneskorenie pripomienky vyloženia"
+      "doc": "Minúty od konca cyklu do pripomienky a medzi jej opakovaniami.",
+      "label": "Oneskorenie pripomienky"
     },
     "notify_unload_repeat": {
-      "doc": "Opakovať pripomienku vyloženia každých „Oneskorenie pripomienky vyloženia“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia). Vyžaduje Entitu senzora dverí, Entitu potvrdenia vyloženia alebo „Ručné potvrdenie vyloženia“.",
+      "doc": "Opakovať pripomienku každých „Oneskorenie pripomienky“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia). Ak majiteľ telefónu nie je doma, zobrazí sa namiesto toho „Pripomenúť doma“: jeho telefóny stíchnu a dostanú jednu pripomienku, keď príde domov.",
       "label": "Opakovať do vyloženia"
     },
     "off_delay": {
-      "doc": "Ako dlho musí výkon zostať nízky, než je cyklus dokončený. Návrat výkonu počas tohto času cyklus predĺži. Umývačky môžu byť pri sušení 20-60 min nečinné, takže nastavte dlhší čas.",
+      "doc": "Najkratší čas, počas ktorého musí výkon zostať nízky, než je cyklus dokončený. Ak sa výkon počas tohto času vráti, cyklus pokračuje. Dlhé pauzy, napríklad sušenie v umývačke, pokrýva Min. medzera vypnutia, takže tento čas ich nemusí presahovať.",
       "label": "Oneskorenie vypnutia"
     },
     "pause_cuts_power": {
@@ -1497,7 +1563,7 @@
       "label": "Min. pomer trvania"
     },
     "profile_match_threshold": {
-      "doc": "Živé skóre zhody, ktoré cyklus potrebuje, než ho Inteligentné ukončenie alebo dokončenie ochrany pred krčením smie ukončiť skôr. Nemení zobrazený program. Zvýšte, ak slabé zhody ukončujú cykly predčasne; znížte, ak jasné zhody čakajú celé oneskorenie vypnutia.",
+      "doc": "Podobnosť, ktorú živá zhoda potrebuje, než Inteligentné ukončenie alebo dokončenie ochrany pred krčením smie cyklus ukončiť skôr. Nemení zobrazený program. Zvýšte, ak slabé zhody ukončujú cykly predčasne; znížte, ak jasné zhody čakajú celé oneskorenie vypnutia.",
       "label": "Prah zhody"
     },
     "progress_reset_delay": {
@@ -1613,11 +1679,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entita potvrdenia vyloženia",
-      "doc": "Voliteľné. Akákoľvek entita, ktorá potvrdí vybratie náplne, pre stroje bez senzora dverí (tlačidlo, input_button, senzor pohybu, scéna). Počíta sa každá zmena stavu okrem vypnutia a nedostupnosti. Zapne aj pripomienku vyloženia."
-    },
-    "unload_track_without_door": {
-      "label": "Ručné potvrdenie vyloženia",
-      "doc": "Spúšťať pripomienku vyloženia bez senzora dverí alebo entity potvrdenia. Vyloženie potvrďte z vlastnej automatizácie tlačidlom „Označiť ako vyložené“ alebo službou ha_washdata.mark_unloaded. Ignoruje sa, keď je nastavená Entita senzora dverí."
+      "doc": "Voliteľné. Akákoľvek entita, ktorá potvrdí vybratie náplne, pre stroje bez senzora dverí (tlačidlo, input_button, senzor pohybu, scéna). Počíta sa každá zmena stavu okrem vypnutia a nedostupnosti."
     },
     "notify_icon_color": {
       "label": "Farba upozornenia",
@@ -1625,6 +1687,14 @@
     },
     "share_name": {
       "doc": "Zobraziť názov vášho účtu ako autora zdieľaných cyklov. Vypnuté: zdieľa sa bez mena."
+    },
+    "notify_unload_enabled": {
+      "label": "Pripomienka vyloženia",
+      "doc": "Po dokončenom cykle vám pripomenie vybrať náplň. Funguje samostatne: ťuknite na „Vyložené“ v oznámení (mobilná aplikácia) alebo stlačte tlačidlo „Označiť ako vyložené“. Potvrdiť to môže aj Entita senzora dverí alebo Entita potvrdenia vyloženia (Spúšte a dvere)."
+    },
+    "notify_unload_message": {
+      "label": "Správa pripomienky",
+      "doc": "Text pripomienky. Premenné: {device}, {duration} (minúty od konca), {duration_hm} (1 h 05 min), {delay} („Oneskorenie pripomienky“). Pri akejkoľvek inej premennej sa použije predvolený text."
     }
   },
   "setting_group": {
@@ -1705,6 +1775,12 @@
     },
     "profile_evidence": {
       "label": "Podklady profilu"
+    },
+    "unload_confirmation": {
+      "label": "Potvrdenie vyloženia"
+    },
+    "pump": {
+      "label": "Čerpadlo"
     }
   },
   "status": {
@@ -1749,21 +1825,9 @@
         "higher": "Menej cyklov je označených automaticky; viac ide na kontrolu",
         "lower": "Viac cyklov je označených automaticky; niektoré môžu byť nesprávne určené"
       },
-      "end_energy_threshold": {
-        "higher": "Uzatvára iba cykly so značnou spotrebou energie",
-        "lower": "Uzatvára aj kratšie alebo menej energetické cykly"
-      },
       "learning_confidence": {
-        "higher": "Učí sa iba z veľmi istých zhôd – pomalšie, ale spoľahlivejšie",
+        "higher": "Učí sa iba z blízkych zhôd; pomalšie, ale spoľahlivejšie",
         "lower": "Učí sa z viacerých cyklov; model môže byť menej presný"
-      },
-      "min_off_gap": {
-        "higher": "Pred začiatkom nového cyklu je potrebný dlhší pokoj",
-        "lower": "Krátky pokoj spustí nový cyklus – po sebe idúce cykly sa môžu rozdeliť"
-      },
-      "min_power": {
-        "higher": "Menej citlivý na kľudový príkon; môže prehliadnuť veľmi tichý program",
-        "lower": "Citlivejší; môže zaznamenať kľudový príkon ako aktivitu"
       },
       "no_update_active_timeout": {
         "higher": "Viac času pred vyhlásením cyklu za zaseknutý",
@@ -1774,7 +1838,7 @@
         "lower": "Rýchlejšia detekcia konca – vhodné pre spotrebiče s čistým zapínaním/vypínaním"
       },
       "profile_match_threshold": {
-        "higher": "Potvrdzuje iba vysoko isté zhody; viac cyklov zostane neoznačených",
+        "higher": "Potvrdzuje iba bližšie zhody; viac cyklov zostane neoznačených",
         "lower": "Páruje viac cyklov; niektoré môžu byť mierne nesprávne"
       },
       "start_threshold_w": {
@@ -1797,17 +1861,12 @@
       "match_interval_capped": "Obmedzené tak, aby sa {persistence} po sebe idúcich zhôd zmestilo do {pct}% najkratšieho programu ({shortest}s); samotná frekvencia aktualizácií (medián={median}s) by navrhla dlhší interval.",
       "match_interval_floored": "Najkratší program ({shortest}s) by hodnotu obmedzil na {cap}s, pod minimum {minimum}s, takže sa použije minimum: {persistence} po sebe idúcich zhôd trvá {budget}s, viac ako {pct}% tohto programu. Párovanie beží len pri príchode hodnoty (medián={median}s), takže to nič nestojí.",
       "max_duration_ratio": "Na základe dĺžok označených cyklov (p95={p95}).",
-      "min_off_gap": "Na základe {gaps} pozorovaných medzier medzi cyklami (p05={p05}s). Minimum zariadenia: {floor}s.",
-      "min_off_gap_bridge": "Nastavené tak, aby preklenulo najdlhší tichý úsek vnútri cyklu: {span}s + rezerva 60s, z {spans} preklenutých medzier naprieč {cycles} čistými cyklami (zostáva pod {ceiling}s, najkratšou medzerou, ktorú necháte medzi dvoma dávkami).",
-      "min_power": "40% najnižšieho činného výkonu p05 ({p05}W) naprieč {cycles} čistými cyklami, aby prah vypnutia zostal pod skutočným odberom.{excl}",
       "no_update_timeout": "Na základe pozorovanej frekvencie aktualizácií (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Použité bezpečné minimum špecifické pre zariadenie {device} ({floor}s).",
       "off_delay_generic_floor": "Použité všeobecné bezpečné minimum ({floor}s).",
       "off_delay_pauses": "Nastavené tak, aby prečkalo skutočné pauzy: pauza vnútri cyklu p95 {p95}s + rezerva 60s, z {pauses} páuz naprieč {cycles} čistými cyklami (minimum {floor}s).",
       "standby_floor": "Každý nedávny cyklus stále odoberával {idle}W v okamihu ukončenia, takže prah pod touto hodnotou nikdy nezaznamená vypnutie spotrebiča. Bol ponechaný nad ňou; {cycles} čistých cyklov v zázname nikdy nekleslo pod neho na dlhšie ako {pause}s.",
-      "thr_batch": "Tesne nad najnižším činným výkonom (p05) naprieč {cycles} cyklami ({p05}W), aby sa štarty zachytili skoro a prah zastavenia zostal pod najnižším prevádzkovým výkonom.",
       "watchdog": "Ponechané čo najnižšie pri zachovaní bezpečnosti (tesne nad intervalom aktualizácie p95 vo výške {p95}s a aspoň 2x nad intervalom vzorkovania {median}s, min. 30s), aby sa zaseknutia rýchlo odhalili bez falešných zastavení.",
-      "end_energy_floor": "Zvýšené na minimum, ktoré vyplýva z prahu zastavenia ({stop} W) počas oneskorenia vypnutia ({off_delay} s); pod ním môže cyklus skončiť len záložnou cestou.",
       "max_duration_ratio_default": "Vrátené na predvolenú hodnotu: nižšia horná hranica odmietne správny program vždy, keď cyklus trvá dlhšie než zvyčajne.",
       "min_duration_ratio_default": "Vrátené na predvolenú hodnotu: vyššia dolná hranica bráni rozpoznaniu bežiaceho cyklu, kým nie je v plnom prúde.",
       "start_above_running": "Typický nízky prevádzkový príkon tohto spotrebiča je {low} W, ale prah spustenia je {start} W, takže cyklus na tejto úrovni sa nikdy nespustí. Prah spustenia nastavený na polovicu tejto úrovne, prah zastavenia pod ňou."
@@ -1872,10 +1931,13 @@
     "auto_label_complete": "Automatické označovanie dokončené",
     "automation_deleted": "Automatizácia odstránená",
     "correction_submitted": "Oprava odoslaná",
-    "cycle_force_stopped": "Cyklus nútene zastavený",
+    "cycle_force_stopped": "Cyklus dokončený",
     "cycle_labelled": "Cyklus označený",
     "cycle_paused": "Cyklus pozastavený",
     "cycle_resumed": "Cyklus obnovený",
+    "marked_unloaded": "Označené ako vyložené",
+    "unload_nothing_waiting": "Nič nečaká na vyloženie",
+    "mark_unloaded_failed": "Nepodarilo sa označiť ako vyložené: {error}",
     "cycle_trimmed": "Cyklus orezaný",
     "cycles_merged": "Cykly zlúčené",
     "envelope_rebuilt": "Obálka prebudovaná",
@@ -1950,7 +2012,10 @@
     "store_import_failed": "Import zlyhal: {error}",
     "store_imported": "Importované do {profile}",
     "store_no_appliance": "Najprv nastavte značku a model spotrebiča v Nastaveniach.",
+    "store_not_english": "Komunitný obchod prijíma iba angličtinu: písmená A-Z, číslice a bežnú interpunkciu, najviac {max} znakov. Zmeňte „{value}“ a zdieľajte znova.",
+    "store_no_letter_or_digit": "Názov v komunitnom obchode musí obsahovať aspoň jedno písmeno alebo číslicu. Zmeňte „{value}“ a zdieľajte znova.",
     "store_share_failed": "Zdieľanie zlyhalo: {error}",
+    "store_already_shared": "Už je v komunitnom obchode ako \"{program}\".",
     "store_shared": "Zdieľané do komunitného obchodu, čaká na kontrolu.",
     "contrib_device_changed": "Pridané do komunitného obchodu, ale vybraný spotrebič sa zmenil, kým bol formulár otvorený. Vyberte ho v Nastaveniach.",
     "appliance_added": "Spotrebič pridaný, čaká na schválenie",
@@ -2030,7 +2095,9 @@
     "copy_failed": "Kopírovanie zlyhalo. Vyberte text a skopírujte ho ručne.",
     "automation_label_failed": "Automatizácia vytvorená, ale štítok alebo kategória WashData nemohli byť pridané.",
     "review_answered": "Uložené: {program}",
-    "cycle_extended": "Koniec cyklu posunutý; zaznamenané merania boli pridané"
+    "cycle_extended": "Koniec cyklu posunutý; zaznamenané merania boli pridané",
+    "cycle_cancelled": "Cyklus zrušený",
+    "cancel_no_cycle": "Žiadny aktívny cyklus na zrušenie"
   },
   "trend": {
     "down": "Klesajúci trend",
@@ -2068,17 +2135,17 @@
   },
   "col": {
     "profile_tip": "Názov zhodného programu. Bez štítku znamená, že na konci cyklu sa nezhodoval žiadny profil.",
-    "status_tip": "Výsledok cyklu: Dokončené (prirodzený koniec), Prerušené (náhly pokles výkonu), Vynútené zastavenie (ručne) alebo Vyžaduje kontrolu (čaká sa spätná väzba).",
+    "status_tip": "Výsledok cyklu: Dokončené (skončil sám alebo tlačidlom Dokončiť), Prerušený (náhly pokles výkonu alebo Zrušiť), Nútene zastavené (ukončený bezpečnostným limitom alebo watchdogom) alebo Vyžaduje preskúmanie (čaká sa na spätnú väzbu).",
     "date_tip": "Dátum a čas začatia cyklu.",
     "duration_tip": "Celkový čas behu cyklu od začiatku do konca.",
     "energy_tip": "Celková spotrebovaná energia (kWh), vypočítaná z výkonu v čase.",
     "cost_tip": "Náklady na energiu za tento cyklus, pevne dané pri dokončení. So zapnutými Časovo váženými nákladmi sa každý okamih účtuje vlastnou cenou; inak cenou na konci. Na vyplnenie nastavte cenu v Nastaveniach.",
-    "confidence_tip": "Spoľahlivosť zhody profilu (0-100%). Ako presne krivka výkonu cyklu zodpovedala identifikovanému programu.",
     "flags_tip": "Komunitné príznaky a indikátory kvality dát",
     "cost_dynamic_tip": "Časovo vážené: účtované cenou platnou počas cyklu (efektívne {price} {cur}/kWh).",
     "dbg_conf": "Spoľ.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Ako veľmi sa výkonová krivka, trvanie a energia cyklu podobajú na tie v programe, od 0 do 1. Ide o podobnosť, nie o pravdepodobnosť, že je program správny."
   },
   "stat": {
     "avg": "priem.",
@@ -2089,7 +2156,7 @@
     "last_run": "posledný beh {v}",
     "score": "skóre {pct}%",
     "duration_cv": "CV trvania {pct}%",
-    "avg_confidence": "priem. spoľahlivosť {pct}%"
+    "avg_similarity": "priem. podobnosť {value}"
   },
   "pg_evd": {
     "detected": "Detektor rozpoznal, že sa cyklus začal.",
@@ -2149,7 +2216,8 @@
   "tip": {
     "add_brand": "Značka nie je uvedená? Pridajte ju do katalógu komunity",
     "add_appliance": "Model nie je uvedený? Pridajte svoj spotrebič do katalógu komunity",
-    "add_profile": "Pridajte profil pre tento spotrebič na komunitnom webe"
+    "add_profile": "Pridajte profil pre tento spotrebič na komunitnom webe",
+    "sug_safety_fix": "Opravuje nastavenie, kvôli ktorému sa cykly tohto spotrebiča nekončia alebo nezačínajú. Nedá sa stíšiť."
   },
   "task": {
     "reprocess": {
@@ -2184,6 +2252,9 @@
     },
     "store_download": {
       "running": "Sťahovanie z obchodu"
+    },
+    "store_upload": {
+      "running": "Zdieľanie do obchodu"
     }
   },
   "setup": {
@@ -2238,7 +2309,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Žiadny program nezodpovedá",
-    "below_floor": "Pod prahom \"Spoľahlivosť učenia\"",
+    "below_floor": "Pod prahom \"Podobnosť pre učenie\"",
     "ambiguous": "Označené ako nejednoznačné",
     "margin": "Príliš blízko k druhému najlepšiemu programu",
     "unknown_profile": "Program už neexistuje",

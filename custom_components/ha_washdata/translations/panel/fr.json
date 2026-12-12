@@ -69,7 +69,7 @@
     "apply_trim": "Appliquer le rognage",
     "auto_detect_split": "Détection automatique",
     "auto_label_cycles": "Cycles d'étiquetage automatique",
-    "auto_label_cycles_tip": "Nommer les cycles sans étiquette dont la confiance de correspondance dépasse le seuil.",
+    "auto_label_cycles_tip": "Nommer les cycles sans étiquette dont la ressemblance dépasse le seuil.",
     "cancel": "Annuler",
     "clear_debug": "Effacer les données de débogage",
     "clear_splits": "Effacer",
@@ -89,8 +89,8 @@
     "done": "Fait",
     "edit": "Modifier",
     "export": "Exporter",
-    "force_stop": "Forcer l'arrêt",
-    "force_stop_tip": "Terminer immédiatement le cycle en cours et le marquer comme arrêté de force",
+    "force_stop": "Terminer",
+    "force_stop_tip": "L'appareil a terminé mais WashData ne l'a pas détecté : clore le cycle maintenant et l'enregistrer comme terminé",
     "ignore": "Ignorer",
     "import_json": "Importer depuis JSON",
     "inspect": "Inspecter",
@@ -225,7 +225,13 @@
     "review_something_else": "Autre chose…",
     "review_not_sure": "Je ne sais pas",
     "review_prev": "Cycle précédent",
-    "review_next": "Cycle suivant"
+    "review_next": "Cycle suivant",
+    "apply_fix": "Appliquer la correction",
+    "cancel_cycle": "Annuler",
+    "mark_unloaded": "Marquer comme déchargé",
+    "mark_unloaded_tip": "Vous avez sorti la charge : arrêter le rappel de déchargement et effacer sa notification",
+    "cancel_cycle_tip": "Vous avez arrêté le programme avant la fin : clore le cycle sans notification de fin et sans en tirer d'apprentissage",
+    "keep_cycle": "Poursuivre le cycle"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -245,8 +251,8 @@
     "confidence": {
       "auto": "Doit être supérieur ou égal au Seuil de correspondance ({match})",
       "learning": "Doit être supérieur ou égal au Seuil de correspondance ({match})",
-      "match_for_auto": "Doit être inférieur ou égal à la Confiance d'étiquetage automatique ({alc})",
-      "match_for_learning": "Doit être inférieur ou égal à la Confiance d'apprentissage ({lc})"
+      "match_for_auto": "Doit être inférieur ou égal à « Ressemblance pour l'étiquetage automatique » ({alc})",
+      "match_for_learning": "Doit être inférieur ou égal à « Ressemblance pour l'apprentissage » ({lc})"
     },
     "duration_ratio": {
       "max": "Doit être supérieur au Ratio de durée min ({min})",
@@ -348,6 +354,11 @@
     "poor": "⚠ Qualité de profil médiocre"
   },
   "lbl": {
+    "usage_range": "Période",
+    "usage_range_30": "30 derniers jours",
+    "usage_range_90": "90 derniers jours",
+    "usage_range_365": "12 derniers mois",
+    "usage_range_all": "tout l'historique",
     "task_name": "Tâche",
     "every_cycles": "Tous les (cycles)",
     "every_days": "Tous les (jours)",
@@ -381,7 +392,7 @@
     "cohesion_low": "⚠ cohésion faible {pct}%",
     "compare_profiles": "Comparez avec les profils",
     "confidence": "Confiance",
-    "confidence_threshold": "Seuil de confiance",
+    "confidence_threshold": "Seuil de ressemblance",
     "correct_duration": "Durée correcte (min, facultatif)",
     "correct_profile": "Profil correct",
     "cost": "Coût",
@@ -448,12 +459,9 @@
     "pg_group_detection": "Déclencheurs de détection",
     "pg_group_timing": "Règles de temporisation",
     "pg_idle": "Inactif",
-    "pg_poor_match": "Correspondance médiocre",
     "pg_preset": "Préréglage du Bac à sable",
     "pg_preset_name": "Nom du nouveau préréglage",
     "pg_preset_none": "Sélectionner un préréglage…",
-    "pg_strong_match": "Correspondance forte",
-    "pg_weak_match": "Correspondance faible",
     "phase_name": "Nom de la phase",
     "name": "Nom",
     "phase_timeline": "Chronologie des phases",
@@ -500,7 +508,6 @@
     "quality": "Qualité",
     "tags": "Étiquettes",
     "at": "à",
-    "pct_match_confidence": "{pct} % de confiance de correspondance",
     "ha_restarted": "HA redémarré",
     "from_start": "Depuis le début",
     "to_end": "Jusqu'à la fin",
@@ -567,7 +574,6 @@
     "eta_mins": "~{n} min restantes",
     "pg_recent_runs": "Exécutions récentes",
     "pg_load_run": "Recharger cette exécution",
-    "pg_match_confidence": "Confiance de correspondance",
     "n_imported_note": ", {n} importés",
     "enable_online": "Activer les fonctionnalités en ligne",
     "anonymous": "Anonyme",
@@ -636,6 +642,7 @@
     "rate_quality": "Évaluer la qualité",
     "pg_autolabel": "Étiquetage automatique",
     "pg_label_review": "Demande une révision",
+    "pg_label_none": "Non étiqueté",
     "pg_ev_match_reverted": "Correspondance annulée",
     "pg_ev_verified_pause": "Pause vérifiée",
     "n_samples": "{n} échantillons",
@@ -671,7 +678,15 @@
     "bp_required": "obligatoire",
     "pg_runs_as": "simulé avec {value}",
     "review_this_cycle": "Ce cycle",
-    "review_usual": "Habituel pour {name}"
+    "review_usual": "Habituel pour {name}",
+    "similarity": "Ressemblance",
+    "pg_similarity": "Ressemblance",
+    "match_similarity": "ressemblance {value}",
+    "chg_src_suggestions": "appliqué depuis les suggestions",
+    "chg_src_store": "depuis la boutique communautaire",
+    "chg_src_undo_import": "restauré par « Annuler l'importation »",
+    "chg_src_import": "depuis une importation",
+    "sug_safety_fix": "Correction nécessaire"
   },
   "log": {
     "all_levels": "Tous niveaux",
@@ -755,8 +770,8 @@
     "wipe_all_title": "Effacer toutes les données",
     "wipe_all_msg": "⚠️ Cela supprime définitivement TOUS les cycles et profils. Cette action est irréversible.",
     "wipe_all_ok": "Tout effacer",
-    "force_stop_title": "Forcer l'arrêt du cycle",
-    "force_stop_msg": "Forcer l'arrêt du cycle actif maintenant ? Le cycle sera enregistré comme interrompu.",
+    "force_stop_title": "Terminer le cycle",
+    "force_stop_msg": "L'appareil a-t-il terminé ? WashData enregistre le cycle comme terminé et envoie la notification de fin. Un cycle plus court que la Durée minimale du cycle est tout de même enregistré comme interrompu, sauf s'il a atteint au moins 55 % de la durée habituelle d'un programme appris. Si vous avez arrêté le programme avant la fin, utilisez plutôt Annuler.",
     "store_import": "Importer un cycle de référence",
     "store_share": "Partager sur la boutique communautaire",
     "store_share_device": "Partager cet appareil",
@@ -772,9 +787,21 @@
     "undo_import_ok": "Annuler l'importation",
     "undo_import_title": "Annuler la dernière importation",
     "bp_replace_title": "Remplacer le modèle installé ?",
-    "bp_replace_library_msg": "Home Assistant a une autre version de « {name} ». La remplacer par celle de la bibliothèque de modèles ? Les automatisations qui l'utilisent changent avec elle."
+    "bp_replace_library_msg": "Home Assistant a une autre version de « {name} ». La remplacer par celle de la bibliothèque de modèles ? Les automatisations qui l'utilisent changent avec elle.",
+    "cancel_cycle_title": "Annuler le cycle",
+    "cancel_cycle_msg": "Annuler le cycle ? Il est enregistré comme interrompu : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage.",
+    "cancel_start_msg": "Annuler le démarrage ? Rien n'est enregistré : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage."
   },
   "msg": {
+    "usage_too_short": "Pas encore assez d'historique pour indiquer la fréquence d'utilisation.",
+    "usage_rate": "Environ {per_week} cycles par semaine ({per_month} par mois)",
+    "usage_rate_one": "Environ {per_week} cycle par semaine ({per_month} par mois)",
+    "usage_rate_other": "Environ {per_week} cycles par semaine ({per_month} par mois)",
+    "usage_gap": ", en général tous les {days} jours",
+    "usage_gap_one": ", en général à {days} jour d'intervalle",
+    "usage_gap_many": ", en général tous les {days} jours",
+    "usage_gap_other": ", en général tous les {days} jours",
+    "usage_none": "Aucun cycle sur cette période.",
     "custom_task_limit": "Vous avez atteint la limite de {max} tâches.",
     "custom_tasks_intro": "Ajoutez tout ce dont vous souhaitez qu'on vous rappelle. Une tâche est à effectuer dès que l'un des deux intervalles est atteint ; laissez-en un vide ou à 0 pour n'utiliser que l'autre.",
     "maintenance_due_sensor_hint": "Le capteur binaire Entretien à effectuer est activé tant qu'une tâche est due, pour vos propres automatisations de notification.",
@@ -797,7 +824,7 @@
     "artifact_header_other": "{n} anomalies détectées au cours de ce cycle",
     "artifact_pause_detail": "La puissance est tombée presque à zéro pendant ~{n}s, puis est revenue. La porte a probablement été ouverte ou le cycle mis en pause.",
     "artifact_spike_detail": "A dépassé la bande de puissance habituelle pendant environ {n} s.",
-    "auto_label_intro": "Attribuez des profils à des cycles non étiquetés dont la confiance de correspondance efface le seuil.",
+    "auto_label_intro": "Attribuez des profils à des cycles non étiquetés dont la ressemblance atteint le seuil.",
     "cleanup_intro": "Tous les cycles étiquetés superposés. Cochez les valeurs aberrantes, puis retirez-leur l'étiquette (conservés dans l'historique, mais ne façonnant plus ce profil) ou supprimez-les.",
     "clear_debug_hint": "Supprimez les données de débogage stockées pour libérer de l'espace.",
     "collecting_data": "Collecte de données. Cycles encore nécessaires avant que l'affinage puisse commencer : {need} ({current}/{min}).",
@@ -919,7 +946,7 @@
     "toast_delete_failed": "Échec de la suppression : {error}",
     "toast_error": "Erreur : {error}",
     "toast_failed": "Échec : {error}",
-    "toast_force_stop_failed": "Échec de l'arrêt forcé : {error}",
+    "toast_force_stop_failed": "Impossible de terminer le cycle : {error}",
     "toast_name_required": "Nom requis",
     "toast_no_automation": "Impossible de créer une automatisation ici",
     "toast_profile_name_required": "Le nom du profil est requis",
@@ -1043,6 +1070,7 @@
     "coverage_gap_cluster": "{count} cycles récents sans étiquette d'environ {min} min ressemblent à un programme que vous n'avez pas encore créé.",
     "pg_label_yes": "Serait étiqueté « {name} » en fin de cycle",
     "pg_label_no": "Demanderait une révision : {reason}",
+    "pg_label_skip": "Ne serait ni étiqueté ni soumis à révision : {reason}",
     "live_match_debug_tip": "Confiance : degré de correspondance entre la courbe de puissance actuelle et le profil candidat en tête (0-100 %). Ambigu : les scores des deux meilleurs candidats sont à moins de 5 % l'un de l'autre ; l'étiquette reste incertaine jusqu'à la fin du cycle.",
     "feedback_detected": "WashData a détecté : {name}",
     "import_undo_hint": "Un point de restauration d'avant la dernière importation ({when}) est conservé : {profiles} profil(s) et {cycles} cycle(s).",
@@ -1050,9 +1078,8 @@
     "pg_in_sample_note": "Ces cycles ont servi à construire les profils auxquels ils sont comparés, les résultats sont donc optimistes : attendez-vous à un peu moins de correspondances justes sur de nouveaux cycles.",
     "hist_tail_trimmed": "{min} min d'attente après la fin du cycle ont été supprimées, comme le fait l'intégration en direct",
     "invalid_threshold_pair": "Le Seuil d'arrêt ({stop} W) doit être inférieur au Seuil de démarrage ({start} W). Rien n'a été enregistré ; modifiez les deux ensemble.",
-    "end_gate_check_failed": "Les réglages de temporisation suggérés n'ont pas pu être vérifiés au regard des pauses de cet appareil. Rien n'a été enregistré ; réessayez.",
+    "end_gate_check_failed": "La correction nécessaire n'a pas pu être vérifiée au regard des cycles de cet appareil. Rien n'a été enregistré ; réessayez.",
     "analysis_superseded": "Les réglages ou les données des cycles ont changé pendant l'analyse. Relancez-la.",
-    "analysis_check_failed": "Les réglages de temporisation suggérés n'ont pas pu être vérifiés au regard des pauses de cet appareil. Relancez-la.",
     "apply_cycles_changed": "Un cycle a été enregistré pendant l'application des suggestions. Aucun réglage n'a été modifié et les suggestions ont été effacées. Relancez l'analyse des suggestions.",
     "hist_truncated": "arrêté à la limite de {n} mesures, le reste de l'historique n'a donc pas été analysé",
     "hist_warn_kw": "La mesure la plus élevée n'est que de {w}. Ce capteur semble indiquer des kilowatts ; WashData a besoin de watts, donc aucun cycle ne peut être détecté.",
@@ -1098,7 +1125,8 @@
     "extend_no_history": "Home Assistant n'a aucun relevé de cette prise après le cycle.",
     "extend_overlaps": "La fin ne peut pas dépasser le début du cycle suivant.",
     "extend_too_far": "La fin peut dépasser le cycle enregistré de 4 h au maximum.",
-    "extend_not_live": "Seul un cycle enregistré par cet appareil peut être prolongé."
+    "extend_not_live": "Seul un cycle enregistré par cet appareil peut être prolongé.",
+    "toast_cancel_failed": "Échec de l'annulation : {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lave-vaisselle : secondes sous le Seuil d'arrêt depuis la dernière activité nécessaires pour mettre fin à l'attente de la vidange finale après la durée attendue",
@@ -1203,7 +1231,7 @@
       "label": "Chronométrage et surveillance"
     },
     "triggers": {
-      "intro": "Options facultatives : déclencheur de fin, capteur de porte, interrupteur de pause et rappel de déchargement.",
+      "intro": "Options facultatives : déclencheur de fin, capteur de porte, interrupteur de pause et confirmation de déchargement.",
       "label": "Déclencheurs et portes"
     }
   },
@@ -1233,15 +1261,15 @@
       "label": "Puissance maximale anti-froissement"
     },
     "auto_label_confidence": {
-      "doc": "Score de correspondance en fin de cycle à partir duquel le programme est étiqueté sans demander. Augmentez-le pour plus de certitude ; baissez-le pour étiqueter plus de cycles automatiquement. Gardez-le au-dessus de la Confiance d'apprentissage.",
-      "label": "Confiance d'étiquetage automatique"
+      "doc": "Ressemblance en fin de cycle à partir de laquelle le programme est étiqueté sans demander. Augmentez-la pour plus de certitude ; baissez-la pour étiqueter plus de cycles automatiquement. Gardez-la au-dessus de « Ressemblance pour l'apprentissage ».",
+      "label": "Ressemblance pour l'étiquetage automatique"
     },
     "auto_maintenance": {
       "doc": "Nettoyage nocturne : étiquette les anciens cycles qui correspondent désormais clairement à un programme, reconstruit les courbes des programmes, actualise les marques d'anomalie et la santé des cycles, et supprime les traces de débogage si Enregistrer les traces de débogage est désactivé. Les cycles et leurs traces de puissance sont toujours conservés.",
       "label": "Maintenance automatique (nettoyage nocturne)"
     },
     "completion_min_seconds": {
-      "doc": "Les cycles plus courts que cette durée (essais, porte ouverte pour ajouter une chaussette) sont enregistrés comme Interrompu et ne reçoivent pas de notification de fin.",
+      "doc": "Les cycles plus courts que cette durée (essais, porte ouverte pour ajouter une chaussette) sont enregistrés comme Interrompu et ne reçoivent pas de notification de fin. Un programme court que WashData a appris compte quand même comme terminé s'il a atteint au moins 55 % de sa durée habituelle et au moins 2,5 min (5 s pour une pompe).",
       "label": "Durée minimale du cycle"
     },
     "curve_preroll_seconds": {
@@ -1304,8 +1332,8 @@
       "label": "Durée minimale (Interrompu)"
     },
     "learning_confidence": {
-      "doc": "Score de correspondance minimal pour étiqueter un cycle terminé. Un gagnant net est étiqueté ; un cas serré va dans la file de vérification de Cycles. En dessous, rien n'est étiqueté ni demandé. Gardez-le sous la Confiance d'étiquetage automatique.",
-      "label": "Confiance d'apprentissage"
+      "doc": "Ressemblance minimale pour étiqueter un cycle terminé. Un gagnant net est étiqueté ; un cas serré va dans la file de vérification de Cycles. En dessous, rien n'est étiqueté ni demandé. Gardez-la sous « Ressemblance pour l'étiquetage automatique ».",
+      "label": "Ressemblance pour l'apprentissage"
     },
     "linked_device": {
       "doc": "Facultatif. Afficher cet appareil WashData sous un autre appareil (p. ex. la prise connectée) dans Home Assistant, comme « Connecté via ... ».",
@@ -1376,12 +1404,11 @@
       "label": "Services de progression en direct"
     },
     "notify_only_when_home": {
-      "doc": "Notifier uniquement quand au moins une des personnes ci-dessus est à la maison.",
       "label": "Notifier uniquement à la maison"
     },
     "notify_people": {
-      "doc": "Entités person.* que « Notifier uniquement à la maison » vérifie.",
-      "label": "Personnes (pour Notifier uniquement à la maison)"
+      "doc": "Les notifications attendent qu'au moins une de ces personnes soit à la maison. Laissez vide pour toujours notifier.",
+      "label": "Notifier uniquement si l'une de ces personnes est à la maison"
     },
     "notify_pre_complete_message": {
       "doc": "Texte de chaque mise à jour de progression en direct. Variables du modèle : {device}, {program}, {minutes} (minutes restantes), {finish_time} (heure de fin estimée, ex. 14:30). Avec toute autre variable, le texte par défaut est utilisé.",
@@ -1408,15 +1435,15 @@
       "label": "Titre de notification"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutes après la fin d'un cycle avant le rappel « décharger la machine ». 0 le désactive.",
-      "label": "Délai de rappel de déchargement"
+      "doc": "Minutes après la fin d'un cycle avant le rappel, et entre deux répétitions.",
+      "label": "Délai du rappel"
     },
     "notify_unload_repeat": {
-      "doc": "Renvoyer le rappel de déchargement toutes les « Délai de rappel de déchargement » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile). Nécessite une Entité capteur de porte, une Entité de confirmation de déchargement ou « Confirmer le déchargement manuellement ».",
+      "doc": "Renvoyer le rappel toutes les « Délai du rappel » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile). Si le propriétaire du téléphone est absent, c'est « Me le rappeler à la maison » qui s'affiche à la place : ses téléphones se taisent et reçoivent un seul rappel à son arrivée.",
       "label": "Répéter jusqu'au déchargement"
     },
     "off_delay": {
-      "doc": "Durée pendant laquelle la puissance doit rester basse avant que le cycle soit terminé. Si la puissance revient dans ce délai, le cycle continue. Les lave-vaisselle peuvent rester au repos 20 à 60 min pendant le séchage, réglez-le donc plus long que cela.",
+      "doc": "Durée minimale pendant laquelle la puissance doit rester basse avant que le cycle soit terminé. Si la puissance revient dans ce délai, le cycle continue. Les longues pauses, comme le séchage d'un lave-vaisselle, sont couvertes par l'Intervalle d'arrêt minimal : ce délai n'a donc pas besoin de les dépasser.",
       "label": "Délai d'arrêt"
     },
     "pause_cuts_power": {
@@ -1448,7 +1475,7 @@
       "label": "Ratio de durée minimale"
     },
     "profile_match_threshold": {
-      "doc": "Score de correspondance en direct dont un cycle a besoin avant que la Terminaison intelligente ou la fin anti-froissement puisse l'arrêter plus tôt. Ne change pas le programme affiché. Augmentez-le si des correspondances faibles arrêtent des cycles trop tôt ; baissez-le si des correspondances nettes attendent tout le délai d'arrêt.",
+      "doc": "Ressemblance dont une correspondance en direct a besoin avant que la Terminaison intelligente ou la fin anti-froissement puisse arrêter le cycle plus tôt. Ne change pas le programme affiché. Augmentez-la si des correspondances faibles arrêtent des cycles trop tôt ; baissez-la si des correspondances nettes attendent tout le délai d'arrêt.",
       "label": "Seuil de correspondance"
     },
     "progress_reset_delay": {
@@ -1560,11 +1587,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entité de confirmation de déchargement",
-      "doc": "Facultatif. Toute entité qui confirme que la charge a été sortie, pour les machines sans capteur de porte (un bouton, input_button, détecteur de mouvement, scène). Chaque changement d'état compte, sauf le passage à éteint ou indisponible. Active aussi le rappel de déchargement."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmer le déchargement manuellement",
-      "doc": "Utiliser le rappel de déchargement sans capteur de porte ni entité de confirmation. Confirmez le déchargement depuis votre propre automatisation avec le bouton « Marquer comme déchargé » ou le service ha_washdata.mark_unloaded. Ignoré si une Entité capteur de porte est définie."
+      "doc": "Facultatif. Toute entité qui confirme que la charge a été sortie, pour les machines sans capteur de porte (un bouton, input_button, détecteur de mouvement, scène). Chaque changement d'état compte, sauf le passage à éteint ou indisponible."
     },
     "notify_icon_color": {
       "label": "Couleur de notification",
@@ -1572,6 +1595,14 @@
     },
     "share_name": {
       "doc": "Afficher le nom de votre compte comme auteur des cycles que vous partagez. Désactivé : partagés sans nom."
+    },
+    "notify_unload_enabled": {
+      "label": "Rappel de déchargement",
+      "doc": "Après un cycle terminé, vous rappelle de sortir la charge. Fonctionne seul : appuyez sur « Déchargé » dans la notification (application mobile) ou sur le bouton Marquer comme déchargé. Une Entité capteur de porte ou une Entité de confirmation de déchargement (Déclencheurs et portes) le confirme aussi."
+    },
+    "notify_unload_message": {
+      "label": "Message de rappel",
+      "doc": "Corps du rappel. Variables : {device}, {duration} (minutes depuis la fin), {duration_hm} (1 h 05 min), {delay} (le Délai du rappel). Avec toute autre variable, le texte par défaut est utilisé."
     }
   },
   "setting_group": {
@@ -1652,6 +1683,12 @@
     },
     "profile_evidence": {
       "label": "Base des profils"
+    },
+    "unload_confirmation": {
+      "label": "Confirmation de déchargement"
+    },
+    "pump": {
+      "label": "Pompe"
     }
   },
   "status": {
@@ -1662,7 +1699,7 @@
     "clear": "Sans ambiguïté",
     "completed": "Complété",
     "fine_tuning": "peaufiner maintenant…",
-    "force_stopped": "Forcer arrêté",
+    "force_stopped": "Arrêt forcé",
     "idle": "Inactif",
     "interrupted": "Interrompu",
     "ready": "Prêt à traiter",
@@ -1730,10 +1767,13 @@
     "auto_label_complete": "Étiquetage automatique terminé",
     "automation_deleted": "Automatisation supprimée",
     "correction_submitted": "Correction soumise",
-    "cycle_force_stopped": "Cycle forcé arrêté",
+    "cycle_force_stopped": "Cycle terminé",
     "cycle_labelled": "Cycle labellisé",
     "cycle_paused": "Cycle en pause",
     "cycle_resumed": "Cycle repris",
+    "marked_unloaded": "Marqué comme déchargé",
+    "unload_nothing_waiting": "Rien n'attend d'être déchargé",
+    "mark_unloaded_failed": "Échec du marquage comme déchargé : {error}",
     "cycle_trimmed": "Cycle rogné",
     "cycles_merged": "Cycles fusionnés",
     "envelope_rebuilt": "Enveloppe reconstruite",
@@ -1808,7 +1848,10 @@
     "store_import_failed": "Échec de l'importation : {error}",
     "store_imported": "Importé dans {profile}",
     "store_no_appliance": "Définissez d'abord la marque et le modèle de votre appareil dans les Paramètres.",
+    "store_not_english": "La boutique communautaire n'accepte que l'anglais : lettres A-Z, chiffres et ponctuation courante, {max} caractères au maximum. Modifiez « {value} » et partagez à nouveau.",
+    "store_no_letter_or_digit": "Un nom dans la boutique communautaire doit contenir au moins une lettre ou un chiffre. Modifiez « {value} » et partagez à nouveau.",
     "store_share_failed": "Échec du partage : {error}",
+    "store_already_shared": "Déjà sur la boutique communautaire sous le nom « {program} ».",
     "store_shared": "Partagé sur la boutique communautaire, en attente de révision.",
     "appliance_added": "Appareil ajouté, en attente d'approbation",
     "contrib_device_changed": "Ajouté à la boutique communautaire, mais l'appareil sélectionné a changé pendant que le formulaire était ouvert. Sélectionnez-le dans les Paramètres.",
@@ -1886,7 +1929,9 @@
     "copy_failed": "Échec de la copie. Sélectionnez le texte et copiez-le manuellement.",
     "automation_label_failed": "Automatisation créée, mais l’étiquette ou la catégorie WashData n’a pas pu être ajoutée.",
     "review_answered": "Enregistré : {program}",
-    "cycle_extended": "Fin du cycle déplacée ; les relevés enregistrés ont été ajoutés"
+    "cycle_extended": "Fin du cycle déplacée ; les relevés enregistrés ont été ajoutés",
+    "cycle_cancelled": "Cycle annulé",
+    "cancel_no_cycle": "Aucun cycle actif à annuler"
   },
   "suggestion": {
     "observed_label": "Observé",
@@ -1895,21 +1940,9 @@
         "higher": "Étiquette moins de cycles automatiquement ; davantage sont envoyés en révision",
         "lower": "Étiquette plus de cycles automatiquement ; certains peuvent être mal identifiés"
       },
-      "end_energy_threshold": {
-        "higher": "Clôture uniquement les cycles ayant consommé une énergie significative",
-        "lower": "Clôture aussi les cycles courts ou à faible consommation"
-      },
       "learning_confidence": {
-        "higher": "N'apprend que des correspondances très confiantes – plus lent mais plus fiable",
+        "higher": "N'apprend que des correspondances proches ; plus lent mais plus fiable",
         "lower": "Apprend à partir de plus de cycles ; le modèle peut être moins précis"
-      },
-      "min_off_gap": {
-        "higher": "Repos plus long requis avant le démarrage d'un nouveau cycle",
-        "lower": "Un bref repos déclenche un nouveau cycle – des cycles successifs peuvent être scindés"
-      },
-      "min_power": {
-        "higher": "Moins sensible à la consommation au repos ; peut manquer des programmes très silencieux",
-        "lower": "Plus sensible ; peut enregistrer la consommation en veille comme activité"
       },
       "no_update_active_timeout": {
         "higher": "Plus de temps avant de déclarer un cycle bloqué",
@@ -1920,7 +1953,7 @@
         "lower": "Détection de fin plus rapide – adapté aux appareils marche/arrêt nets"
       },
       "profile_match_threshold": {
-        "higher": "Ne valide que les correspondances très confiantes ; plus de cycles restent non étiquetés",
+        "higher": "Ne valide que les correspondances plus proches ; plus de cycles restent non étiquetés",
         "lower": "Fait correspondre plus de cycles ; certains peuvent être légèrement erronés"
       },
       "start_threshold_w": {
@@ -1943,17 +1976,12 @@
       "match_interval_capped": "Plafonné pour que {persistence} correspondances consécutives tiennent dans {pct} % du programme le plus court ({shortest}s) ; la cadence de mise à jour seule (médiane={median}s) aurait suggéré un intervalle plus long.",
       "match_interval_floored": "Le programme le plus court ({shortest}s) limiterait cette valeur à {cap}s, sous le minimum de {minimum}s, donc le minimum est utilisé : {persistence} correspondances consécutives prennent {budget}s, plus de {pct}% de ce programme. La correspondance ne tourne qu'à l'arrivée d'une mesure (médiane={median}s), cela ne coûte donc rien.",
       "max_duration_ratio": "D'après les durées des cycles étiquetés (p95={p95}).",
-      "min_off_gap": "D'après {gaps} intervalles entre cycles observés (p05={p05}s). Plancher de l'appareil : {floor}s.",
-      "min_off_gap_bridge": "Dimensionné pour couvrir la plus longue période calme au sein d'un cycle : {span}s + 60s de marge, à partir de {spans} intervalles couverts sur {cycles} cycles propres (reste sous votre intervalle minimal de {ceiling}s entre deux charges consécutives).",
-      "min_power": "40% de la puissance active la plus basse au p05 ({p05}W) sur {cycles} cycles propres, pour garder le seuil d'arrêt sous la consommation réelle.{excl}",
       "no_update_timeout": "D'après la cadence de mise à jour observée (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Minimum de sécurité spécifique à l'appareil utilisé pour {device} ({floor}s).",
       "off_delay_generic_floor": "Minimum de sécurité générique utilisé ({floor}s).",
       "off_delay_pauses": "Dimensionné pour dépasser les vraies pauses : pause intra-cycle p95 {p95}s + 60s de marge, à partir de {pauses} pauses sur {cycles} cycles propres (plancher {floor}s).",
       "standby_floor": "Chaque cycle récent consommait encore {idle}W à sa fin, donc un seuil en dessous ne pourra jamais détecter que l'appareil s'éteint. Maintenu au-dessus ; les {cycles} cycles propres enregistrés n'ont jamais chuté en dessous pendant plus de {pause}s.",
-      "thr_batch": "Juste au-dessus de la puissance active la plus basse (p05) sur {cycles} cycles ({p05}W), pour détecter les démarrages tôt et garder le seuil d'arrêt sous la puissance de fonctionnement la plus basse.",
       "watchdog": "Maintenu aussi bas que possible en toute sécurité (juste au-dessus de l'écart de mise à jour p95 de {p95}s et au moins 2x l'intervalle d'échantillonnage de {median}s, min 30s) pour détecter rapidement les blocages sans faux arrêts.",
-      "end_energy_floor": "Relevé au plancher qu'impliquent le seuil d'arrêt ({stop} W) sur le délai d'arrêt ({off_delay} s) ; en dessous, le cycle ne peut se terminer que par une voie de secours.",
       "max_duration_ratio_default": "Retour à la valeur par défaut : un plafond plus bas rejette le bon programme chaque fois qu'un cycle dure plus longtemps que d'habitude.",
       "min_duration_ratio_default": "Retour à la valeur par défaut : un plancher plus haut empêche de reconnaître un cycle en cours tant qu'il n'est pas bien avancé.",
       "start_above_running": "La puissance de fonctionnement basse typique de cet appareil est de {low} W, mais le seuil de démarrage est de {start} W : un cycle à ce niveau ne démarre donc jamais. Seuil de démarrage réglé à la moitié de ce niveau, seuil d'arrêt en dessous."
@@ -1994,17 +2022,17 @@
   },
   "col": {
     "profile_tip": "Nom du programme correspondant. Sans étiquette signifie qu'aucun profil n'a correspondu à la fin du cycle.",
-    "status_tip": "Résultat du cycle : Terminé (fin naturelle), Interrompu (chute brusque de puissance), Arrêt forcé (manuel) ou Besoin d'un examen (retour en attente).",
+    "status_tip": "Résultat du cycle : Complété (fini de lui-même ou via Terminer), Interrompu (chute brusque de puissance ou Annuler), Arrêt forcé (arrêté par une limite de sécurité ou le chien de garde) ou Besoin d'un examen (retour en attente).",
     "date_tip": "Date et heure de début du cycle.",
     "duration_tip": "Durée totale d'exécution du cycle, du début à la fin.",
     "energy_tip": "Énergie totale consommée (kWh), calculée à partir de la puissance au fil du temps.",
     "cost_tip": "Coût énergétique de ce cycle, figé à la fin. Avec Coût pondéré dans le temps activé, chaque instant est facturé à son propre prix ; sinon au prix de la fin. Définissez un prix dans Paramètres pour remplir cette colonne.",
-    "confidence_tip": "Confiance de correspondance du profil (0-100 %). À quel point la courbe de puissance du cycle correspondait au programme identifié.",
     "flags_tip": "Indicateurs de révision, d'anomalie et de source pour le cycle. Survolez une icône pour plus de détails.",
     "cost_dynamic_tip": "Pondéré dans le temps : facturé au prix en vigueur pendant le cycle (prix effectif {price} {cur}/kWh).",
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "À quel point la courbe de puissance, la durée et l'énergie du cycle ressemblent à celles du programme, de 0 à 1. Une ressemblance, pas la probabilité que le programme soit le bon."
   },
   "stat": {
     "avg": "moy.",
@@ -2015,7 +2043,7 @@
     "last_run": "dernière exéc. {v}",
     "score": "score {pct} %",
     "duration_cv": "CV de durée {pct} %",
-    "avg_confidence": "confiance moy. {pct} %"
+    "avg_similarity": "ressemblance moy. {value}"
   },
   "pg_evd": {
     "detected": "Le détecteur a reconnu qu'un cycle avait démarré.",
@@ -2075,7 +2103,8 @@
   "tip": {
     "add_brand": "Marque absente de la liste ? Ajoutez-la au catalogue de la communauté",
     "add_appliance": "Modèle absent de la liste ? Ajoutez votre appareil au catalogue de la communauté",
-    "add_profile": "Ajoutez un profil pour cet appareil sur le site de la communauté"
+    "add_profile": "Ajoutez un profil pour cet appareil sur le site de la communauté",
+    "sug_safety_fix": "Corrige un paramètre qui empêche les cycles de cet appareil de se terminer ou de démarrer. Cette suggestion ne peut pas être masquée."
   },
   "task": {
     "reprocess": {
@@ -2110,6 +2139,9 @@
     },
     "store_download": {
       "running": "Téléchargement depuis la boutique"
+    },
+    "store_upload": {
+      "running": "Partage vers la boutique"
     }
   },
   "setup": {
@@ -2156,6 +2188,15 @@
     }
   },
   "card": {
+    "elapsed": "Écoulé : {time}",
+    "finish_at": "Fin à {time}",
+    "last_cycle": "Dernier cycle : {program}",
+    "last_cycle_plain": "Dernier cycle",
+    "cycles_total": "Cycles : {count}",
+    "per_week": "Environ {per_week} cycles par semaine",
+    "per_week_one": "Environ {per_week} cycle par semaine",
+    "per_week_other": "Environ {per_week} cycles par semaine",
+    "ended": "Terminé {when}",
     "min": "min",
     "entity_not_found": "Entité introuvable",
     "running_long": "Dépassement",
@@ -2164,6 +2205,18 @@
     "progress": "progression",
     "show_time_remaining": "Afficher le temps restant",
     "show_percentage": "Afficher le pourcentage",
+    "maintenance": {
+      "off": "Désactivé",
+      "show_due": "Tâches à effectuer uniquement",
+      "show_all": "Toutes les tâches avec leur progression",
+      "no_reminders": "Aucun rappel configuré.",
+      "not_found": "Aucun rappel d'entretien trouvé pour cet appareil.",
+      "setup": "Configurez-les dans WashData",
+      "mark_done": "Marquer comme fait",
+      "confirm": "Touchez à nouveau pour confirmer",
+      "position_top": "En haut",
+      "position_bottom": "En bas"
+    },
     "layout": {
       "tile": "Tuile (compact)",
       "detail": "Détail (complet)",
@@ -2172,13 +2225,23 @@
     "btn": {
       "pause": "Pause",
       "resume": "Reprendre",
-      "terminate": "Terminer le cycle",
+      "terminate": "Terminer",
       "record_start": "Commencer l'enregistrement",
       "record_stop": "Arrêter l'enregistrement",
       "program": "Programme",
-      "open_panel": "Ouvrir WashData"
+      "open_panel": "Ouvrir WashData",
+      "cancel": "Annuler",
+      "unload": "Marquer comme déchargé"
     },
     "editor": {
+      "show_power": "Afficher la puissance actuelle",
+      "show_elapsed": "Afficher le temps écoulé",
+      "show_finish_time": "Afficher l'heure de fin",
+      "show_last_cycle": "Afficher le dernier cycle à l'état inactif",
+      "show_usage": "Afficher le nombre de cycles et la fréquence d'utilisation",
+      "maintenance": "Tâches d'entretien",
+      "maintenance_position": "Position de l'entretien",
+      "maintenance_mark_done": "Afficher le bouton Marquer comme fait",
       "layout": "Disposition",
       "entity": "Entité de l'appareil",
       "entities": "Appareils",
@@ -2207,6 +2270,9 @@
   "note": {
     "off_delay": {
       "effective": "Un cycle terminé attend en réalité {eff} s, et non {delay} s : l'Intervalle d'arrêt minimal ({gap} s) est plus long et prime."
+    },
+    "end_setting": {
+      "default": "Par défaut : {value}"
     }
   },
   "access": {
@@ -2218,7 +2284,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Aucun programme ne correspond",
-    "below_floor": "Sous la Confiance d'apprentissage",
+    "below_floor": "Sous « Ressemblance pour l'apprentissage »",
     "ambiguous": "Correspondance signalée comme ambiguë",
     "margin": "Trop proche du deuxième candidat",
     "unknown_profile": "Le programme n'existe plus",

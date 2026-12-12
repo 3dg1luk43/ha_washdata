@@ -17,38 +17,34 @@
 
 """Issue #343 (part 2): three remaining gaps after the initial stop/start fix.
 
-Gap A — min_power in generate_detection_suggestions() was not stripped;
-  anti-crease baseline dragged the p05 down and proposed a noise gate below
-  the real draw.
+Gap A - the anti-crease tail was not stripped from the readings the
+  suggestion statistics read (the Min Power suggestion it fed was retired in
+  register item 720).
 
-Gap B — off_delay cadence fallback (p95 * 5) was emitted even when
+Gap B - off_delay cadence fallback (p95 * 5) was emitted even when
   anti_wrinkle_enabled; the result often exceeds the burst interval,
   resetting the end timer on every tumble burst so the cycle never ends.
 
-Gap C — off_delay pause-based path counted inter-burst anti-crease pauses
+Gap C - off_delay pause-based path counted inter-burst anti-crease pauses
   (the ~3 W quiet stretches between 50-145 W bursts) as genuine intra-cycle
   pauses, inflating p95_pause and producing the same over-long off_delay.
 
-Gap D — run_simulation() hardcoded end_energy_threshold = 0.05 Wh regardless
+Gap D - run_simulation() hardcoded end_energy_threshold = 0.05 Wh regardless
   of cycle energy; on anti-crease devices the baseline power × off_delay
   window exceeds 0.05 Wh so the end gate never fires.
 """
 
 from unittest.mock import MagicMock
 
-import pytest
-
 from custom_components.ha_washdata.suggestion_engine import SuggestionEngine
 from custom_components.ha_washdata.const import (
-    CONF_STOP_THRESHOLD_W,
-    CONF_MIN_POWER,
     CONF_OFF_DELAY,
-    CONF_END_ENERGY_THRESHOLD,
     CONF_ANTI_WRINKLE_ENABLED,
     CONF_ANTI_WRINKLE_MAX_POWER,
     DEVICE_TYPE_DRYER,
     DEVICE_TYPE_WASHING_MACHINE,
     DEVICE_TYPE_DISHWASHER,
+    DEVICE_TYPE_PUMP,
 )
 
 # ─── Shared fixture helpers ───────────────────────────────────────────────────
@@ -124,55 +120,6 @@ class TestStripAntiCreaseReadings:
         assert eng._strip_anti_crease_readings([]) == []
 
 
-# ─── Gap A continued: min_power in generate_detection_suggestions() ──────────
-
-class TestMinPowerDetectionSuggestion:
-    """min_power must exclude the anti-crease tail (#343 gap A)."""
-
-    @staticmethod
-    def _long_anti_crease_cycle():
-        """~270 s main phase (ramps up to 200-600 W) + anti-crease tail.
-
-        Lead-in at 100 W (below _CLEAN_HIGH_START_RATIO * 600 W = 300 W so
-        'started mid-cycle' is not triggered). 100 W * 0.4 = 40 W → capped at
-        10 W, making the cap observable in the assertion.
-        """
-        main = [100.0, 150.0] + [200.0, 400.0, 500.0, 600.0] * 13 + [400.0, 200.0]
-        tail = [3.0, 60.0, 3.0, 60.0, 3.0, 60.0, 3.0]
-        return _make_cycle(main + tail, dt=5.0)
-
-    def _make_store_with_cycles(self, n=6):
-        """Return a mock profile_store whose get_past_cycles() yields n valid anti-crease cycles."""
-        store = MagicMock()
-        store.get_past_cycles.return_value = [self._long_anti_crease_cycle() for _ in range(n)]
-        return store
-
-    def test_min_power_excludes_tail_on_anti_crease_device(self):
-        """p05 min-active should reflect the MAIN phase (200 W), not the 3 W baseline."""
-        eng = SuggestionEngine(MagicMock(), "e", self._make_store_with_cycles(), DEVICE_TYPE_DRYER)
-        # Min Power is only suggested once Start/Stop are set (audit 2026-11-16).
-        eng._entry_options = lambda: {
-            **_ANTI_CREASE_OPTIONS, "start_threshold_w": 5.0, "stop_threshold_w": 3.0,
-        }
-        result = eng.generate_detection_suggestions()
-        # min_power = max(p05 * 0.4, 1.0) capped at 10.0
-        # With tail stripped, p05 min_active ≥ 200 W → p05 * 0.4 = 80 W → capped at 10.0
-        # Without strip, p05 min_active ≈ 3 W → p05 * 0.4 = 1.2 W → 1.2
-        assert CONF_MIN_POWER in result
-        assert result[CONF_MIN_POWER]["value"] == pytest.approx(10.0, abs=0.1)
-
-    def test_min_power_unaffected_on_non_anti_crease_device(self):
-        """Dishwasher: no strip, tail baseline still drives the suggestion."""
-        store = MagicMock()
-        store.get_past_cycles.return_value = [_anti_crease_cycle() for _ in range(6)]
-        eng = SuggestionEngine(MagicMock(), "e", store, DEVICE_TYPE_DISHWASHER)
-        eng._entry_options = lambda: _ANTI_CREASE_OPTIONS
-        result = eng.generate_detection_suggestions()
-        if CONF_MIN_POWER in result:
-            # Without strip the p05 is 3 W → 3*0.4=1.2, clamped to 1.0
-            assert result[CONF_MIN_POWER]["value"] == pytest.approx(1.0, abs=0.5)
-
-
 # ─── Gap B: cadence-fallback off_delay suppressed ────────────────────────────
 
 class TestOffDelayCadenceSuppressed:
@@ -193,7 +140,11 @@ class TestOffDelayCadenceSuppressed:
     def test_no_cadence_off_delay_when_anti_crease_off(self):
         """Without pause evidence no device gets a cadence off_delay any more
         (audit 2026-11-16: it raised the value with nothing measured)."""
-        eng = _engine(options={CONF_ANTI_WRINKLE_ENABLED: False, CONF_ANTI_WRINKLE_MAX_POWER: 400.0})
+        # A pump: one of the types that still get an Off Delay (register item 720).
+        eng = _engine(
+            device_type=DEVICE_TYPE_PUMP,
+            options={CONF_ANTI_WRINKLE_ENABLED: False, CONF_ANTI_WRINKLE_MAX_POWER: 400.0},
+        )
         eng.profile_store.get_past_cycles.return_value = []
         eng._current_stop_threshold = lambda opts: 4.0
         result = eng.generate_operational_suggestions(p95_dt=81.3, median_dt=30.0)
@@ -236,7 +187,7 @@ class TestOffDelayPauseBasedStrips:
             suggested_off_delay = result[0]
             # Must be at or near floor, not inflated by 180s anti-crease gaps
             assert suggested_off_delay <= device_floor + 120, (
-                f"off_delay {suggested_off_delay} is too high — "
+                f"off_delay {suggested_off_delay} is too high - "
                 "anti-crease inter-burst gaps were counted as real pauses"
             )
 

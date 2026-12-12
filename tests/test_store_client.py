@@ -17,7 +17,7 @@
 """Phase C: store_client - id parity, decode, token exchange, reads, upload shape."""
 import base64
 import json
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -1110,6 +1110,22 @@ async def test_get_profiles_is_pending_inclusive_by_default():
     assert status["fieldFilter"]["value"]["stringValue"] == "approved"
 
 
+
+@pytest.mark.asyncio
+async def test_a_counter_bump_and_the_index_are_compared_as_instants():
+    """PR #558 review round 18: "19:16:54Z" sorts after "19:16:54.111Z" as text, so
+    an increment the index (built 111 ms later) already counted was added again."""
+    s = _Session()
+    s.queue_get(_Resp(200, _INDEX))
+    c = _client(s)
+    c._note_count_bumps([c._counter_bump("devices/washer__bosch__wat", "favoriteCount", "lastProfileId", "p1")])
+    rel = "devices/washer__bosch__wat"
+    assert "." in c._count_bumps[rel][0][0]  # kept to the millisecond
+    c._count_bumps = {rel: [("2026-10-02T19:16:54Z", "favoriteCount")]}
+    s.queue_post(_Resp(200, []))
+    items = await c.search_devices(appliance_type="washer")
+    assert next(i for i in items if i["id"] == "washer__bosch__wat")["favoriteCount"] == 5
+
 # ── published catalog index (audit STORE-07) ───────────────────────────────────
 
 _INDEX = {
@@ -1383,3 +1399,70 @@ def test_an_oversized_rating_reads_as_no_ratings():
     assert _rating_from_doc({"ratingCount": 10**400, "ratingSum": 5}) == none
     assert _rating_from_doc({"ratingCount": 2, "ratingSum": 1e400}) == none
     assert _rating_from_doc({"ratingCount": 2, "ratingSum": 9}) == {"avg": 4.5, "count": 2}
+
+
+@pytest.mark.asyncio
+async def test_a_brand_this_client_promoted_shows_in_approved_only_brands():
+    """PR #558 review: the daily index still says "pending" after the promotion."""
+    s = _Session()
+    s.queue_post(_Resp(200, {"id_token": "T", "expires_in": "3600"}))  # token
+    s.queue_get(_Resp(200, {"name": ".../brands/aeg-lavamat", "fields": {
+        "status": {"stringValue": "pending"}, "approvedDeviceCount": {"integerValue": "5"}}}))
+    s.queue_get(_Resp(200, {"name": ".../config/site", "fields": {"confirmThreshold": {"integerValue": "5"}}}))
+    s.queue_post(_Resp(200, {}))                                        # commit (promote)
+    c = _client(s)
+    await c._maybe_promote_brand("T", "aeg-lavamat")  # noqa: SLF001
+    c._invalidate_catalog_cache()
+    s.queue_get(_Resp(200, _INDEX))
+    s.queue_post(_Resp(200, []))
+    brands = await c.list_brands(include_pending=False)
+    assert "aeg-lavamat" in [b["brand_lc"] for b in brands]
+
+
+async def test_a_counter_bump_drops_the_cached_delta_rows():
+    """PR #558 review round 9: a recording's create bumps its device's cycleCount in
+    the same commit, but only a brand or device create dropped the catalogue cache,
+    so the next browse showed the old count from the cached index-delta row."""
+    s = _Session()
+    s.queue_post(_Resp(200, {}))
+    c = _client(s)
+    c._cache_put("delta:washer", [{"cycleCount": 1}], ttl=100.0)
+    bump = {"transform": {"document": "x/devices/d", "fieldTransforms": []}}
+    assert await c._commit_create("T", "cycles/c1", {"a": 1}, counters=[bump]) is True
+    assert c._cache_get("delta:washer") is None
+
+
+@pytest.mark.asyncio
+async def test_an_upload_this_client_made_shows_in_the_indexed_counts():
+    """PR #558 review (r13 B23, r17 B25): a first programme shared to a device the
+    daily index already lists bumped its profileCount, but the browse kept the
+    indexed 0 (the delta only carries new entries): no programme chip until the next
+    build. The counts this client's own writes moved are overlaid locally, at no read;
+    a create the store refused as a duplicate moved nothing and adds nothing."""
+    s = _Session()
+    s.queue_get(_Resp(200, _INDEX))
+    s.queue_post(_Resp(200, []))
+    c = _client(s)
+    counters = [
+        c._counter_bump("devices/washer__bosch__wat", "profileCount", "lastProfileId", "p1"),
+        c._counter_bump("brands/bosch", "deviceCount", "lastDeviceId", "d1"),
+    ]
+    ok = AsyncMock(return_value=(True, ""))
+    with patch.object(c, "_commit", ok):
+        assert await c._commit_create_ex("tok", "profiles/p1", {}, counters=counters) == (True, True)
+    dup = AsyncMock(return_value=(False, "ALREADY_EXISTS"))
+    with patch.object(c, "_commit", dup):
+        assert await c._commit_create_ex("tok", "profiles/p1", {}, counters=counters) == (True, False)
+    s.queue_post(_Resp(200, []))
+    items = await c.search_devices(appliance_type="washer")
+    wat = next(i for i in items if i["id"] == "washer__bosch__wat")
+    assert wat["profileCount"] == 1
+    s.queue_post(_Resp(200, []))
+    brands = await c.list_brands(q="b")
+    assert next(b for b in brands if b["id"] == "bosch")["deviceCount"] == 2
+    # An index built after the write already counts it.
+    c._count_bumps = {k: [("2026-10-01T00:00:00Z", f) for _a, f in v] for k, v in c._count_bumps.items()}
+    c._invalidate_catalog_cache()
+    s.queue_post(_Resp(200, []))
+    items = await c.search_devices(appliance_type="washer")
+    assert next(i for i in items if i["id"] == "washer__bosch__wat").get("profileCount", 0) == 0

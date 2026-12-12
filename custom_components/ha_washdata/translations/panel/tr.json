@@ -1,5 +1,14 @@
 {
     "card": {
+        "elapsed": "Geçen {time}",
+        "finish_at": "Bitiş {time}",
+        "last_cycle": "Son döngü: {program}",
+        "last_cycle_plain": "Son döngü",
+        "cycles_total": "Döngü: {count}",
+        "per_week": "Haftada yaklaşık {per_week} döngü",
+        "per_week_one": "Haftada yaklaşık {per_week} döngü",
+        "per_week_other": "Haftada yaklaşık {per_week} döngü",
+        "ended": "{when} bitti",
         "min": "dk",
         "entity_not_found": "Varlık bulunamadı",
         "running_long": "Uzun sürüyor",
@@ -8,6 +17,18 @@
         "progress": "ilerleme",
         "show_time_remaining": "Kalan süreyi göster",
         "show_percentage": "Yüzdeyi göster",
+        "maintenance": {
+            "off": "Kapalı",
+            "show_due": "Yalnızca zamanı gelen görevler",
+            "show_all": "İlerlemesiyle birlikte tüm görevler",
+            "no_reminders": "Hatırlatıcı ayarlanmadı.",
+            "not_found": "Bu cihaz için bakım hatırlatıcısı bulunamadı.",
+            "setup": "WashData'da ayarlayın",
+            "mark_done": "Yapıldı olarak kaydet",
+            "confirm": "Onaylamak için tekrar dokunun",
+            "position_top": "Üst",
+            "position_bottom": "Alt"
+        },
         "layout": {
             "tile": "Döşeme (kompakt)",
             "detail": "Ayrıntı (zengin)",
@@ -16,13 +37,23 @@
         "btn": {
             "pause": "Duraklat",
             "resume": "Devam et",
-            "terminate": "Döngüyü bitir",
+            "terminate": "Tamamla",
             "record_start": "Kaydı başlat",
             "record_stop": "Kaydı durdur",
             "program": "Program",
-            "open_panel": "WashData'yı aç"
+            "open_panel": "WashData'yı aç",
+            "cancel": "İptal et",
+            "unload": "Boşaltıldı olarak işaretle"
         },
         "editor": {
+            "show_power": "Anlık gücü göster",
+            "show_elapsed": "Geçen süreyi göster",
+            "show_finish_time": "Bitiş saatini göster",
+            "show_last_cycle": "Boştayken son döngüyü göster",
+            "show_usage": "Döngü sayısını ve ne sıklıkla çalıştığını göster",
+            "maintenance": "Bakım görevleri",
+            "maintenance_position": "Bakım konumu",
+            "maintenance_mark_done": "\"Yapıldı olarak kaydet\" düğmesini göster",
             "layout": "Düzen",
             "entity": "Cihaz varlığı",
             "entities": "Cihazlar",
@@ -113,7 +144,7 @@
         "apply_trim": "Kırpmayı Uygula",
         "auto_detect_split": "Otomatik algıla",
         "auto_label_cycles": "Döngüleri otomatik etiketle",
-        "auto_label_cycles_tip": "Eşleşme güveni eşiği geçen etiketsiz döngüleri adlandırın.",
+        "auto_label_cycles_tip": "Benzerliği eşiği geçen etiketsiz döngüleri adlandırın.",
         "cancel": "İptal",
         "clear_debug": "Hata Ayıklama Verilerini Temizle",
         "clear_splits": "Temizle",
@@ -133,8 +164,8 @@
         "done": "Tamam",
         "edit": "Düzenle",
         "export": "Dışa Aktar",
-        "force_stop": "Zorla Durdur",
-        "force_stop_tip": "Geçerli döngüyü hemen sonlandırın ve zorla durduruldu olarak işaretleyin",
+        "force_stop": "Tamamla",
+        "force_stop_tip": "Cihaz işini bitirdi ama WashData bunu fark etmedi: döngüyü şimdi tamamlanmış olarak sonlandırın",
         "ignore": "Yoksay",
         "import_json": "JSON'dan içe aktar",
         "inspect": "İncele",
@@ -270,11 +301,20 @@
         "review_something_else": "Başka bir şey…",
         "review_not_sure": "Emin değilim",
         "review_prev": "Önceki döngü",
-        "review_next": "Sonraki döngü"
+        "review_next": "Sonraki döngü",
+        "apply_fix": "Düzeltmeyi uygula",
+        "cancel_cycle": "İptal et",
+        "mark_unloaded": "Boşaltıldı olarak işaretle",
+        "mark_unloaded_tip": "Yükü çıkardınız: boşaltma hatırlatıcısını durdurun ve bildirimini temizleyin",
+        "cancel_cycle_tip": "Programı erken durdurdunuz: döngüyü bitiş bildirimi göndermeden ve ondan öğrenmeden sonlandırın",
+        "keep_cycle": "Döngü devam etsin"
     },
     "note": {
         "off_delay": {
             "effective": "Biten bir döngü gerçekte {delay} s değil {eff} s bekler: Min. Kapalı Aralık ({gap} s) daha uzun ve öncelik onundur."
+        },
+        "end_setting": {
+            "default": "Varsayılan: {value}"
         }
     },
     "conflict": {
@@ -295,8 +335,8 @@
         "confidence": {
             "auto": "Eşleşme Eşiğinde veya üzerinde olmalıdır ({match})",
             "learning": "Eşleşme Eşiğinde veya üzerinde olmalıdır ({match})",
-            "match_for_auto": "Otomatik Etiket Güveni'nde veya altında olmalıdır ({alc})",
-            "match_for_learning": "Öğrenme Güveni'nde veya altında olmalıdır ({lc})"
+            "match_for_auto": "Otomatik Etiket Benzerliği'nde veya altında olmalıdır ({alc})",
+            "match_for_learning": "Öğrenme Benzerliği'nde veya altında olmalıdır ({lc})"
         },
         "duration_ratio": {
             "max": "Min. Süre Oranından büyük olmalıdır ({min})",
@@ -398,6 +438,11 @@
         "poor": "⚠ Düşük profil kalitesi"
     },
     "lbl": {
+        "usage_range": "Dönem",
+        "usage_range_30": "son 30 gün",
+        "usage_range_90": "son 90 gün",
+        "usage_range_365": "son bir yıl",
+        "usage_range_all": "tüm geçmiş",
         "envelope_position_tip": "Eşleşen programın kayıtlı eğrisi üzerindeki konum: %{pct}. Döngü profile hizalanarak bulunur, bu yüzden çalışma uzun ya da kısa sürse de doğru kalır. Cihaz sessizken güncellenir, bu yüzden geride kalabilir.",
         "envelope_position": "eğri %{pct}",
         "aria_playground_chart3": "Etkileşimli döngü güç grafiği: zamanı/gücü okumak için üzerine gelin, yakınlaştırmak için kaydırın veya iki parmak kullanın, kaydırmak için sürükleyin",
@@ -431,7 +476,7 @@
         "cohesion_low": "⚠ düşük uyum {pct}%",
         "compare_profiles": "Profillerle karşılaştır",
         "confidence": "Güven",
-        "confidence_threshold": "Güven eşiği",
+        "confidence_threshold": "Benzerlik eşiği",
         "correct_duration": "Doğru Süre (dk, isteğe bağlı)",
         "correct_profile": "Doğru Profil",
         "cost": "Maliyet",
@@ -491,12 +536,9 @@
         "pg_group_detection": "Algılama tetikleyicileri",
         "pg_group_timing": "Zamanlama kuralları",
         "pg_idle": "Boşta",
-        "pg_poor_match": "Kötü eşleşme",
         "pg_preset": "Test Alanı ön ayarı",
         "pg_preset_name": "Yeni ön ayar adı",
         "pg_preset_none": "Bir ön ayar seçin…",
-        "pg_strong_match": "Güçlü eşleşme",
-        "pg_weak_match": "Zayıf eşleşme",
         "phase_name": "Aşama Adı",
         "name": "Ad",
         "phase_timeline": "Aşama zaman çizelgesi",
@@ -543,7 +585,6 @@
         "quality": "Kalite",
         "tags": "Etiketler",
         "at": "saat",
-        "pct_match_confidence": "%{pct} eşleşme güveni",
         "ha_restarted": "HA yeniden başlatıldı",
         "from_start": "Başlangıçtan",
         "to_end": "Bitişe kadar",
@@ -610,7 +651,6 @@
         "eta_mins": "~{n} dk kaldı",
         "pg_recent_runs": "Son çalıştırmalar",
         "pg_load_run": "Bu çalıştırmayı yeniden yükle",
-        "pg_match_confidence": "Eşleşme güveni",
         "n_imported_note": ", {n} içe aktarıldı",
         "enable_online": "Çevrimiçi özellikleri etkinleştir",
         "anonymous": "Anonim",
@@ -679,6 +719,7 @@
         "rate_quality": "Kaliteyi değerlendir",
         "pg_autolabel": "Otomatik etiket",
         "pg_label_review": "İnceleme ister",
+        "pg_label_none": "Etiketlenmez",
         "pg_ev_match_reverted": "Eşleşme geri alındı",
         "pg_ev_verified_pause": "Doğrulanmış duraklama",
         "n_samples": "{n} örnek",
@@ -718,7 +759,15 @@
         "bp_required": "zorunlu",
         "pg_runs_as": "{value} olarak çalışır",
         "review_this_cycle": "Bu döngü",
-        "review_usual": "{name} için olağan"
+        "review_usual": "{name} için olağan",
+        "similarity": "Benzerlik",
+        "pg_similarity": "Benzerlik",
+        "match_similarity": "benzerlik {value}",
+        "chg_src_suggestions": "önerilerden uygulandı",
+        "chg_src_store": "Topluluk Mağazası'ndan",
+        "chg_src_undo_import": "İçe aktarmayı geri al işlemiyle geri yüklendi",
+        "chg_src_import": "bir içe aktarma işleminden",
+        "sug_safety_fix": "Gerekli düzeltme"
     },
     "log": {
         "all_levels": "Tüm seviyeler",
@@ -798,8 +847,8 @@
         "wipe_all_title": "Tüm Verileri Sil",
         "wipe_all_msg": "⚠️ Bu, TÜM döngüleri ve profilleri kalıcı olarak siler. Bu işlem geri alınamaz.",
         "wipe_all_ok": "Her Şeyi Sil",
-        "force_stop_title": "Döngüyü Zorla Durdur",
-        "force_stop_msg": "Etkin döngü şimdi zorla durdurulsun mu? Döngü, kesintiye uğramış olarak kaydedilecek.",
+        "force_stop_title": "Döngüyü Tamamla",
+        "force_stop_msg": "Cihaz işini bitirdi mi? WashData döngüyü tamamlanmış olarak kaydeder ve bitiş bildirimini gönderir. Min. Döngü Süresi'nden kısa bir çalışma, WashData'nın öğrendiği bir programın olağan süresinin en az %55'i kadar sürmedikçe yine de kesintiye uğramış olarak kaydedilir. Programı erken durdurduysanız bunun yerine İptal et'i kullanın.",
         "store_import": "Referans döngüyü içe aktar",
         "store_share": "Topluluk mağazasında paylaş",
         "store_share_device": "Bu cihazı paylaş",
@@ -817,9 +866,20 @@
         "undo_import_ok": "İçe aktarmayı geri al",
         "undo_import_title": "Son içe aktarmayı geri al",
         "bp_replace_title": "Yüklü şablon değiştirilsin mi?",
-        "bp_replace_library_msg": "Home Assistant'ta \"{name}\" için farklı bir sürüm var. Şablon kitaplığındakiyle değiştirilsin mi? Bunu kullanan otomasyonlar da değişir."
+        "bp_replace_library_msg": "Home Assistant'ta \"{name}\" için farklı bir sürüm var. Şablon kitaplığındakiyle değiştirilsin mi? Bunu kullanan otomasyonlar da değişir.",
+        "cancel_cycle_title": "Döngüyü İptal Et",
+        "cancel_cycle_msg": "Döngü iptal edilsin mi? Kesintiye uğramış olarak kaydedilir: bitiş bildirimi yok, boşaltma hatırlatıcısı yok ve WashData ondan öğrenmez.",
+        "cancel_start_msg": "Başlatma iptal edilsin mi? Hiçbir şey kaydedilmez: bitiş bildirimi yok, boşaltma hatırlatıcısı yok ve WashData ondan öğrenmez."
     },
     "msg": {
+        "usage_too_short": "Ne sıklıkla çalıştığını göstermek için henüz yeterli geçmiş yok.",
+        "usage_rate": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
+        "usage_rate_one": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
+        "usage_rate_other": "Haftada yaklaşık {per_week} döngü (ayda {per_month})",
+        "usage_gap": ", genellikle {days} günde bir",
+        "usage_gap_one": ", genellikle {days} günde bir",
+        "usage_gap_other": ", genellikle {days} günde bir",
+        "usage_none": "Bu dönemde döngü yok.",
         "pg_canvas_empty3": "Yukarıdan bir döngü seçin ve simüle etmek için Çalıştır'a basın. Ardından değerleri okumak için üzerine gelin, yakınlaştırmak için kaydırın veya iki parmak kullanın ve kaydırmak için sürükleyin.",
         "pg_preset_delete_confirm": "\"{name}\" ön ayarı silinsin mi?",
         "pg_preset_limit": "Ön ayar sınırına ulaşıldı ({n})",
@@ -837,7 +897,7 @@
         "artifact_header_other": "Bu döngü sırasında {n} anormallik algılandı",
         "artifact_pause_detail": "Güç ~{n} sn boyunca sıfıra yakın düştü, sonra devam etti. Muhtemelen kapı açıldı veya döngü duraklatıldı.",
         "artifact_spike_detail": "Normal güç bandının üzerinde yaklaşık ~{n} saniye sürdü.",
-        "auto_label_intro": "Eşleşme güveni eşiği geçen etiketsiz döngülere profil atayın.",
+        "auto_label_intro": "Benzerliği eşiği geçen etiketsiz döngülere profil atayın.",
         "cleanup_intro": "Tüm etiketli döngüler üst üste. Aykırı olanları işaretleyin, sonra etiketlerini kaldırın (geçmişte kalırlar, artık bu profili şekillendirmezler) veya silin.",
         "clear_debug_hint": "Saklanan hata ayıklama verilerini kaldırarak boş alan açın.",
         "collecting_data": "Veri toplanıyor. İnce ayarın başlaması için gereken döngü sayısı: {need} ({current}/{min}).",
@@ -952,7 +1012,7 @@
         "toast_delete_failed": "Silme başarısız: {error}",
         "toast_error": "Hata: {error}",
         "toast_failed": "Başarısız: {error}",
-        "toast_force_stop_failed": "Zorla durdurma başarısız: {error}",
+        "toast_force_stop_failed": "Tamamlama başarısız: {error}",
         "toast_name_required": "Ad gerekli",
         "toast_no_automation": "Burada otomasyon oluşturulamaz",
         "toast_profile_name_required": "Profil adı gereklidir",
@@ -1078,6 +1138,7 @@
         "coverage_gap_cluster": "Yaklaşık {min} dk süren {count} yakın tarihli etiketsiz döngü, henüz oluşturmadığınız tek bir programa benziyor.",
         "pg_label_yes": "Döngü sonunda \"{name}\" olarak etiketlenirdi",
         "pg_label_no": "İnceleme isterdi: {reason}",
+        "pg_label_skip": "Etiketlenmezdi ve inceleme de istemezdi: {reason}",
         "live_match_debug_tip": "Güven: mevcut güç eğrisinin en iyi aday profille ne kadar yakından eşleştiği (%0-100). Belirsiz: en iyi iki adayın puanları arasındaki fark %5'ten az - döngü bitene kadar etiket belirsizdir.",
         "feedback_detected": "WashData algıladı: {name}",
         "import_undo_hint": "Son içe aktarmadan ({when}) önceki bir geri yükleme noktası saklanıyor: {profiles} profil ve {cycles} döngü.",
@@ -1102,9 +1163,8 @@
         "cycle_context_none": "Kaydedicide bu döngünün çevresine ait okuma yok (Home Assistant varsayılan olarak 10 günlük geçmiş tutar).",
         "cycle_context_tip": "Yalnızca görüntüleme: hâlâ saklanıyorsa güç sensörünün bu döngü çevresindeki kaydedici geçmişini gösterir. Başarısız başlatma denemelerini gelecekteki döngülere eklemek için Eğri Ön Kaydı'nı kullanın (Ayarlar > Algılama > Döngü Başlangıcı); bu, kaydedilen süreleri değiştirir.",
         "invalid_threshold_pair": "Durdurma Eşiği ({stop} W), Başlangıç Eşiği'nden ({start} W) düşük olmalı. Hiçbir şey kaydedilmedi; ikisini birlikte değiştirin.",
-        "end_gate_check_failed": "Önerilen zamanlama ayarları bu cihazın duraklamalarına göre kontrol edilemedi. Hiçbir şey kaydedilmedi; tekrar deneyin.",
+        "end_gate_check_failed": "Gerekli düzeltme bu cihazın döngülerine göre kontrol edilemedi. Hiçbir şey kaydedilmedi; tekrar deneyin.",
         "analysis_superseded": "Analiz sırasında ayarlar veya çevrim verileri değişti. Yeniden çalıştırın.",
-        "analysis_check_failed": "Önerilen zamanlama ayarları bu cihazın duraklamalarına göre kontrol edilemedi. Yeniden çalıştırın.",
         "apply_cycles_changed": "Öneriler uygulanırken bir çevrim kaydedildi. Hiçbir ayar değiştirilmedi ve öneriler temizlendi. Öneri analizini yeniden çalıştırın.",
         "bp_admin_only": "Şablonları bir yönetici yükler.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1134,7 +1194,8 @@
         "extend_no_history": "Home Assistant'ta döngüden sonra bu prize ait okuma yok.",
         "extend_overlaps": "Bitiş, sonraki döngünün başlangıcını geçemez.",
         "extend_too_far": "Bitiş, kaydedilen döngünün en fazla 4 sa ötesine taşınabilir.",
-        "extend_not_live": "Yalnızca bu cihazın kaydettiği bir döngü uzatılabilir."
+        "extend_not_live": "Yalnızca bu cihazın kaydettiği bir döngü uzatılabilir.",
+        "toast_cancel_failed": "İptal başarısız: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "Gerçek döngü sayılan en kısa çalışma",
@@ -1235,7 +1296,7 @@
             "label": "Zamanlama & Bekçi"
         },
         "triggers": {
-            "intro": "İsteğe bağlı ekler: bitiş tetikleyicisi, kapı sensörü, duraklatma anahtarı ve boşaltma hatırlatıcısı.",
+            "intro": "İsteğe bağlı ekler: bitiş tetikleyicisi, kapı sensörü, duraklatma anahtarı ve boşaltma onayı.",
             "label": "Tetikleyiciler & Kapılar"
         },
         "dishwasher": {
@@ -1261,15 +1322,15 @@
             "label": "Maks. Kırışıklık Önleme Gücü"
         },
         "auto_label_confidence": {
-            "doc": "Döngü sonunda eşleşme puanı bu değerde veya üzerindeyse program sormadan etiketlenir. Daha fazla kesinlik için yükseltin; daha çok döngüyü otomatik etiketlemek için düşürün. Öğrenme Güveni'nin üzerinde tutun.",
-            "label": "Otomatik Etiket Güveni"
+            "doc": "Döngü sonunda benzerlik bu değerde veya üzerindeyse program sormadan etiketlenir. Daha fazla kesinlik için yükseltin; daha çok döngüyü otomatik etiketlemek için düşürün. Öğrenme Benzerliği'nin üzerinde tutun.",
+            "label": "Otomatik Etiket Benzerliği"
         },
         "auto_maintenance": {
             "doc": "Gece temizliği: artık bir programla açıkça eşleşen eski döngüleri etiketler, program eğrilerini yeniden oluşturur, anomali işaretlerini ve döngü sağlığını yeniler, Hata Ayıklama İzlerini Kaydet kapalıysa hata ayıklama izlerini kaldırır. Döngüler ve güç izleri her zaman saklanır.",
             "label": "Otomatik Bakım (gece temizliği)"
         },
         "completion_min_seconds": {
-            "doc": "Bundan kısa döngüler (test çalıştırmaları, çorap eklemek için kapıyı açmak) Kesintiye uğradı olarak kaydedilir ve bitiş bildirimi gönderilmez.",
+            "doc": "Bundan kısa döngüler (test çalıştırmaları, çorap eklemek için kapıyı açmak) Kesintiye uğradı olarak kaydedilir ve bitiş bildirimi gönderilmez. WashData'nın öğrendiği kısa bir program, olağan süresinin en az %55'i kadar ve en az 2,5 dk (pompada 5 sn) çalıştıysa yine de tamamlanmış sayılır.",
             "label": "Min. Döngü Süresi"
         },
         "delay_confirm_seconds": {
@@ -1328,8 +1389,8 @@
             "label": "Min. Süre (Kesintiye uğradı)"
         },
         "learning_confidence": {
-            "doc": "Biten bir döngüyü etiketlemek için en düşük eşleşme puanı. Açık bir kazanan etiketlenir; kıl payı durumlar Döngüler'deki inceleme kuyruğuna gider. Bunun altında hiçbir şey etiketlenmez veya sorulmaz. Otomatik Etiket Güveni'nin altında tutun.",
-            "label": "Öğrenme Güveni"
+            "doc": "Biten bir döngüyü etiketlemek için en düşük benzerlik. Açık bir kazanan etiketlenir; kıl payı durumlar Döngüler'deki inceleme kuyruğuna gider. Bunun altında hiçbir şey etiketlenmez veya sorulmaz. Otomatik Etiket Benzerliği'nin altında tutun.",
+            "label": "Öğrenme Benzerliği"
         },
         "linked_device": {
             "doc": "İsteğe bağlı. Bu WashData cihazını Home Assistant'ta başka bir cihazın (örn. akıllı priz) altında \"Bağlandı ...\" olarak gösterin.",
@@ -1400,12 +1461,11 @@
             "label": "Canlı İlerleme Servisleri"
         },
         "notify_only_when_home": {
-            "doc": "Yalnızca yukarıdaki kişilerden en az biri evdeyken bildirim gönderin.",
             "label": "Yalnızca Evdeyken Bildir"
         },
         "notify_people": {
-            "doc": "\"Yalnızca Evdeyken Bildir\" ayarının kontrol ettiği person.* varlıkları.",
-            "label": "Kişiler (Evde İken için)"
+            "doc": "Bildirimler, bu kişilerden en az biri evde olana kadar bekletilir. Her zaman bildirmek için boş bırakın.",
+            "label": "Yalnızca Bu Kişilerden Biri Evdeyken Bildir"
         },
         "notify_pre_complete_message": {
             "doc": "Her canlı ilerleme güncellemesinin metni. Şablon değişkenleri: {device}, {program}, {minutes} (kalan dakika), {finish_time} (tahmini bitiş, örn. 14:30). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
@@ -1432,15 +1492,15 @@
             "label": "Bildirim Başlığı"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Döngü bittikten sonra \"makineyi boşaltın\" hatırlatıcısına kadar geçecek dakika. 0 kapatır.",
-            "label": "Boşaltma Hatırlatıcısı Gecikmesi"
+            "doc": "Döngü bittikten sonra hatırlatıcıya kadar ve tekrarlar arasında geçecek dakika.",
+            "label": "Hatırlatıcı Gecikmesi"
         },
         "notify_unload_repeat": {
-            "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) boşaltma hatırlatıcısını her \"Boşaltma Hatırlatıcısı Gecikmesi\" dakikada bir yeniden gönderin. Kapı Sensörü Varlığı, Boşaltma Onay Varlığı veya \"Boşaltmayı Elle Onayla\" gerektirir.",
+            "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) hatırlatıcıyı her \"Hatırlatıcı Gecikmesi\" dakikada bir yeniden gönderin. Telefonun sahibi evde değilse bunun yerine \"Evde hatırlat\" gösterilir: telefonları sessizleşir ve eve vardığında tek bir hatırlatıcı alır.",
             "label": "Boşaltılana Kadar Tekrarla"
         },
         "off_delay": {
-            "doc": "Döngünün bitmiş sayılması için gücün ne kadar düşük kalması gerektiği. Bu süre içinde geri gelen güç döngüyü sürdürür. Bulaşık makineleri kurutma sırasında 20-60 dk boşta kalabilir, bu yüzden bundan uzun ayarlayın.",
+            "doc": "Döngünün bitmiş sayılması için gücün düşük kalması gereken en kısa süre. Bu süre içinde geri gelen güç döngüyü sürdürür. Bulaşık makinesinin kurutması gibi uzun duraklamaları Min. Kapalı Aralık karşılar, bu yüzden bu ayarın onlardan uzun olması gerekmez.",
             "label": "Kapatma Gecikmesi"
         },
         "pause_cuts_power": {
@@ -1472,7 +1532,7 @@
             "label": "Min. Süre Oranı"
         },
         "profile_match_threshold": {
-            "doc": "Akıllı Sonlandırma veya kırışıklık önleme bitişinin döngüyü erken bitirebilmesi için gereken canlı eşleşme puanı. Gösterilen programı değiştirmez. Zayıf eşleşmeler döngüleri erken bitiriyorsa yükseltin; net eşleşmeler kapatma gecikmesini bekliyorsa düşürün.",
+            "doc": "Akıllı Sonlandırma veya kırışıklık önleme bitişinin döngüyü erken bitirebilmesi için canlı bir eşleşmenin ulaşması gereken benzerlik. Gösterilen programı değiştirmez. Zayıf eşleşmeler döngüleri erken bitiriyorsa yükseltin; net eşleşmeler kapatma gecikmesini bekliyorsa düşürün.",
             "label": "Eşleşme Eşiği"
         },
         "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
         },
         "unload_confirm_entity": {
             "label": "Boşaltma Onay Varlığı",
-            "doc": "İsteğe bağlı. Kapı sensörü olmayan makineler için yükün çıkarıldığını onaylayan herhangi bir varlık (düğme, input_button, hareket sensörü, sahne). Kapanma veya kullanılamaz olma dışındaki her durum değişikliği sayılır. Boşaltma hatırlatıcısını da etkinleştirir."
-        },
-        "unload_track_without_door": {
-            "label": "Boşaltmayı Elle Onayla",
-            "doc": "Boşaltma hatırlatıcısını kapı sensörü veya onay varlığı olmadan çalıştırın. Boşaltmayı kendi otomasyonunuzdan \"Boşaltıldı Olarak İşaretle\" düğmesiyle veya ha_washdata.mark_unloaded servisiyle onaylayın. Kapı Sensörü Varlığı ayarlıysa yok sayılır."
+            "doc": "İsteğe bağlı. Kapı sensörü olmayan makineler için yükün çıkarıldığını onaylayan herhangi bir varlık (düğme, input_button, hareket sensörü, sahne). Kapanma veya kullanılamaz olma dışındaki her durum değişikliği sayılır."
         },
         "notify_icon_color": {
             "label": "Bildirim Rengi",
@@ -1608,6 +1664,14 @@
         },
         "share_name": {
             "doc": "Paylaştığınız döngülerin yükleyeni olarak hesap adınızı gösterin. Kapalı: adsız paylaşılır."
+        },
+        "notify_unload_enabled": {
+            "label": "Boşaltma Hatırlatıcısı",
+            "doc": "Biten bir döngüden sonra yükü çıkarmanızı hatırlatır. Tek başına çalışır: bildirimdeki \"Boşaltıldı\" düğmesine dokunun (mobil uygulama) veya \"Boşaltıldı Olarak İşaretle\" düğmesine basın. Kapı Sensörü Varlığı veya Boşaltma Onay Varlığı (Tetikleyiciler & Kapılar) da boşaltmayı onaylar."
+        },
+        "notify_unload_message": {
+            "label": "Hatırlatıcı Mesajı",
+            "doc": "Hatırlatıcının metni. Değişkenler: {device}, {duration} (bitişten bu yana dakika), {duration_hm} (1 h 05 min), {delay} (Hatırlatıcı Gecikmesi). Başka bir değişken kullanılırsa varsayılan metin gönderilir."
         }
     },
     "setting_group": {
@@ -1688,6 +1752,12 @@
         },
         "profile_evidence": {
             "label": "Profil Kaynakları"
+        },
+        "unload_confirmation": {
+            "label": "Boşaltma Onayı"
+        },
+        "pump": {
+            "label": "Pompa"
         }
     },
     "status": {
@@ -1767,10 +1837,13 @@
         "auto_label_complete": "Otomatik etiketleme tamamlandı",
         "automation_deleted": "Otomasyon silindi",
         "correction_submitted": "Düzeltme gönderildi",
-        "cycle_force_stopped": "Döngü zorla durduruldu",
+        "cycle_force_stopped": "Döngü tamamlandı",
         "cycle_labelled": "Döngü etiketlendi",
         "cycle_paused": "Döngü duraklatıldı",
         "cycle_resumed": "Döngü devam ettirildi",
+        "marked_unloaded": "Boşaltıldı olarak işaretlendi",
+        "unload_nothing_waiting": "Boşaltılmayı bekleyen bir şey yok",
+        "mark_unloaded_failed": "Boşaltıldı olarak işaretleme başarısız: {error}",
         "cycle_trimmed": "Döngü kırpıldı",
         "cycles_merged": "Döngüler birleştirildi",
         "envelope_rebuilt": "Zarf yeniden oluşturuldu",
@@ -1845,7 +1918,10 @@
         "store_import_failed": "İçe aktarma başarısız: {error}",
         "store_imported": "{profile} içine aktarıldı",
         "store_no_appliance": "Önce cihaz markanızı ve modelinizi Ayarlar'da belirleyin.",
+        "store_not_english": "Topluluk mağazası yalnızca İngilizce kabul eder: A-Z harfleri, rakamlar ve olağan noktalama işaretleri, en fazla {max} karakter. \"{value}\" metnini değiştirip yeniden paylaşın.",
+        "store_no_letter_or_digit": "Topluluk mağazasındaki bir ad en az bir harf veya rakam içermelidir. \"{value}\" metnini değiştirip yeniden paylaşın.",
         "store_share_failed": "Paylaşım başarısız: {error}",
+        "store_already_shared": "Bu döngü zaten topluluk mağazasında \"{program}\" programı olarak bulunuyor.",
         "store_shared": "Topluluk mağazasında paylaşıldı, inceleme bekliyor.",
         "appliance_added": "Cihaz eklendi, onay bekliyor",
         "brand_added": "Marka eklendi, onay bekliyor",
@@ -1920,7 +1996,9 @@
         "copy_failed": "Kopyalama başarısız. Metni seçin ve elle kopyalayın.",
         "automation_label_failed": "Otomasyon oluşturuldu, ancak WashData etiketi veya kategorisi eklenemedi.",
         "review_answered": "Kaydedildi: {program}",
-        "cycle_extended": "Döngü bitişi taşındı; kaydedilen okumalar eklendi"
+        "cycle_extended": "Döngü bitişi taşındı; kaydedilen okumalar eklendi",
+        "cycle_cancelled": "Döngü iptal edildi",
+        "cancel_no_cycle": "İptal edilecek etkin döngü yok"
     },
     "suggestion": {
         "observed_label": "Gözlemlenen",
@@ -1929,21 +2007,9 @@
                 "higher": "Daha az döngüyü otomatik etiketler; daha fazlası incelemeye gider",
                 "lower": "Daha fazla döngüyü otomatik etiketler; bazıları yanlış tanımlanabilir"
             },
-            "end_energy_threshold": {
-                "higher": "Yalnızca önemli enerji kullanan döngüleri kapatır",
-                "lower": "Daha kısa veya düşük enerjili döngüleri de kapatır"
-            },
             "learning_confidence": {
-                "higher": "Yalnızca çok güvenli eşleşmelerden öğrenir – daha yavaş ama daha güvenilir",
+                "higher": "Yalnızca yakın eşleşmelerden öğrenir; daha yavaş ama daha güvenilir",
                 "lower": "Daha fazla döngüden öğrenir; model daha gürültülü olabilir"
-            },
-            "min_off_gap": {
-                "higher": "Yeni döngü başlamadan önce daha uzun boşta kalma süresi gerekir",
-                "lower": "Kısa boşta kalma yeni döngü başlatır – arka arkaya çalışmalar bölünebilir"
-            },
-            "min_power": {
-                "higher": "Boşta güç çekimine daha az duyarlı; çok sessiz programları kaçırabilir",
-                "lower": "Daha duyarlı; bekleme modundaki güç tüketimini etkinlik olarak kaydedebilir"
             },
             "no_update_active_timeout": {
                 "higher": "Döngü takılı sayılmadan önce daha fazla zaman",
@@ -1954,7 +2020,7 @@
                 "lower": "Daha hızlı bitiş algılama – net açık/kapalı cihazlar için iyi çalışır"
             },
             "profile_match_threshold": {
-                "higher": "Yalnızca yüksek güvenli eşleşmeleri onaylar; daha fazla döngü etiketsiz kalır",
+                "higher": "Yalnızca daha yakın eşleşmeleri onaylar; daha fazla döngü etiketsiz kalır",
                 "lower": "Daha fazla döngüyle eşleşir; bazıları hafif hatalı olabilir"
             },
             "start_threshold_w": {
@@ -1975,19 +2041,14 @@
             "completion_min_seconds_capped": "En kısa programlar da sayılsın diye {cap} ile sınırlandı; p05 temiz çevrim süresinin yarısı ({minutes} min, {cycles} çevrim) daha uzun olurdu.{excl}",
             "match_interval": "Gözlemlenen güncelleme sıklığına dayalı (medyan={median}s) * 10.",
             "max_duration_ratio": "Etiketli çevrim sürelerine dayalı (p95={p95}).",
-            "min_off_gap": "Gözlemlenen {gaps} çevrimler arası boşluğa dayalı (p05={p05}s). Cihaz alt sınırı: {floor}s.",
-            "min_off_gap_bridge": "Çevrim içindeki en uzun sessiz aralığı köprülemek üzere boyutlandırıldı: {span}s + 60s tampon, {cycles} temiz çevrim boyunca köprülenen {spans} boşluktan (iki ardışık çalıştırma arasında bıraktığınız en kısa süre olan {ceiling}s'nin altında kalır).",
-            "min_power": "{cycles} temiz çevrim boyunca p05 en düşük aktif gücün ({p05}W) %40'ı; kapalı eşiğini gerçek çekişin altında tutar.{excl}",
             "no_update_timeout": "Gözlemlenen güncelleme sıklığına dayalı (p95={p95}s) * 20 (en az 60s).",
             "off_delay_device_floor": "{device} için cihaza özgü güvenli minimum kullanıldı ({floor}s).",
             "off_delay_generic_floor": "Genel güvenli minimum kullanıldı ({floor}s).",
             "off_delay_pauses": "Gerçek duraklamalardan uzun sürecek şekilde boyutlandırıldı: p95 çevrim içi duraklama {p95}s + 60s tampon, {cycles} temiz çevrim boyunca {pauses} duraklamadan (alt sınır {floor}s).",
             "standby_floor": "Son döngülerin her biri bittiğinde hâlâ {idle} W çekiyordu; dolayısıyla bunun altındaki bir eşik, cihazın kapandığını hiçbir zaman göremez. Eşik bunun üzerinde tutuldu; kayıttaki {cycles} temiz döngü hiçbir zaman bunun altında {pause} saniyeden uzun süre kalmadı.",
-            "thr_batch": "{cycles} döngüdeki en düşük aktif gücün (p05, {p05}W) hemen üzerinde; böylece başlangıçlar erken yakalanır ve durdurma eşiği en düşük çalışma gücünün altında kalır.",
             "watchdog": "Güvenli olduğu kadar düşük tutuldu (p95 güncelleme boşluğu {p95}s değerinin hemen üzerinde ve örnekleme aralığı {median}s değerinin en az 2 katı, en az 30s); böylece takılmalar yanlış durdurmalar olmadan hızlıca yakalanır.",
             "match_interval_capped": "{persistence} ardışık eşleşme en kısa programın ({shortest}s) %{pct} kadarlık bölümüne sığsın diye sınırlandırıldı; yalnızca güncelleme sıklığı (medyan={median}s) daha uzun bir aralık önerirdi.",
             "match_interval_floored": "En kısa program ({shortest}s) bunu {cap}s ile sınırlardı; bu {minimum}s alt sınırının altında olduğundan alt sınır kullanılır: {persistence} ardışık eşleşme {budget}s sürer, bu da o programın %{pct} kadarından fazladır. Eşleştirme yalnızca bir okuma geldiğinde çalışır (medyan={median}s), bu yüzden bunun bir maliyeti yok.",
-            "end_energy_floor": "Kapatma gecikmesi ({off_delay} s) boyunca durdurma eşiğinin ({stop} W) gerektirdiği alt sınıra yükseltildi; bunun altında döngü yalnızca bir yedek yoldan bitebilir.",
             "max_duration_ratio_default": "Varsayılana döndürüldü: daha düşük bir üst sınır, bir döngü her zamankinden uzun sürdüğünde doğru programı reddeder.",
             "min_duration_ratio_default": "Varsayılana döndürüldü: daha yüksek bir alt sınır, çalışan bir döngünün iyice ilerleyene kadar tanınmasını engeller.",
             "start_above_running": "Bu cihazın tipik düşük çalışma gücü {low} W, ancak başlangıç eşiği {start} W; bu yüzden bu seviyedeki bir döngü hiç başlamaz. Başlangıç eşiği bu seviyenin yarısına, durdurma eşiği bunun altına ayarlandı."
@@ -2028,17 +2089,17 @@
     },
     "col": {
         "profile_tip": "Eşleşen program adı. Etiketsiz, döngünün sonunda hiçbir profilin eşleşmediği anlamına gelir.",
-        "status_tip": "Döngü sonucu: Tamamlandı (doğal bitiş), Kesintili (ani güç düşüşü), Zorla Durduruldu (manuel) veya İnceleme Gerekiyor (geri bildirim bekliyor).",
+        "status_tip": "Döngü sonucu: Tamamlandı (kendiliğinden ya da Tamamla ile bitti), Kesintiye uğradı (ani güç düşüşü veya İptal et), Zorla durduruldu (bir güvenlik sınırı veya bekçi tarafından sonlandırıldı) ya da İncelenmesi gerekiyor (geri bildirim bekliyor).",
         "date_tip": "Döngünün başladığı tarih ve saat.",
         "duration_tip": "Baştan sona toplam döngü çalışma süresi.",
         "energy_tip": "Kullanılan toplam enerji (kWh); zaman içindeki güçten hesaplanır.",
         "cost_tip": "Bu döngünün enerji maliyeti; bittiğinde sabitlenir. Zaman Ağırlıklı Maliyet açıkken her an kendi fiyatından ücretlendirilir, aksi halde bitişteki fiyattan. Doldurmak için Ayarlar'da bir fiyat belirleyin.",
-        "confidence_tip": "Profil eşleşme güveni (0-100%). Döngünün güç eğrisinin, tanımlanan programla ne kadar yakından eşleştiği.",
         "flags_tip": "Döngü için inceleme, anomali ve kaynak işaretleri. Ayrıntı için bir simgenin üzerine gelin.",
         "cost_dynamic_tip": "Zaman ağırlıklı: döngü boyunca geçerli olan fiyattan ücretlendirildi (efektif {price} {cur}/kWh).",
         "dbg_conf": "Güven",
         "dbg_mae": "MAE",
-        "dbg_corr": "Kor."
+        "dbg_corr": "Kor.",
+        "similarity_tip": "Döngünün güç eğrisinin, süresinin ve enerjisinin programınkilere ne kadar benzediği, 0 ile 1 arasında. Bir benzerliktir, programın doğru olma olasılığı değildir."
     },
     "stat": {
         "avg": "ort.",
@@ -2049,7 +2110,7 @@
         "last_run": "son çalıştırma {v}",
         "score": "puan %{pct}",
         "duration_cv": "süre CV %{pct}",
-        "avg_confidence": "ort. güven %{pct}"
+        "avg_similarity": "ort. benzerlik {value}"
     },
     "pg_evd": {
         "detected": "Algılayıcı, bir döngünün başladığını fark etti.",
@@ -2109,7 +2170,8 @@
     "tip": {
         "add_brand": "Marka listede yok mu? Topluluk kataloğuna ekleyin",
         "add_appliance": "Model listede yok mu? Cihazınızı topluluk kataloğuna ekleyin",
-        "add_profile": "Bu cihaz için topluluk sitesinde bir profil ekleyin"
+        "add_profile": "Bu cihaz için topluluk sitesinde bir profil ekleyin",
+        "sug_safety_fix": "Bu cihazın döngülerinin bitmesini veya başlamasını engelleyen bir ayarı düzeltir. Susturulamaz."
     },
     "task": {
         "reprocess": {
@@ -2144,6 +2206,9 @@
         },
         "store_download": {
             "running": "Mağazadan indiriliyor"
+        },
+        "store_upload": {
+            "running": "Mağazada paylaşılıyor"
         }
     },
     "setup": {
@@ -2198,7 +2263,7 @@
     },
     "pg_label_reason": {
         "no_winner": "Uyan program yok",
-        "below_floor": "Öğrenme Güveni'nin altında",
+        "below_floor": "Öğrenme Benzerliği'nin altında",
         "ambiguous": "Belirsiz olarak işaretlendi",
         "margin": "İkinciye çok yakın",
         "unknown_profile": "Program artık mevcut değil",

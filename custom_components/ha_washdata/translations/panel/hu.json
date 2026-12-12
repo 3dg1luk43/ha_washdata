@@ -1,5 +1,14 @@
 {
     "card": {
+        "elapsed": "Eltelt {time}",
+        "finish_at": "Kész: {time}",
+        "last_cycle": "Utolsó ciklus: {program}",
+        "last_cycle_plain": "Utolsó ciklus",
+        "cycles_total": "Ciklusok: {count}",
+        "per_week": "Hetente kb. {per_week} ciklus",
+        "per_week_one": "Hetente kb. {per_week} ciklus",
+        "per_week_other": "Hetente kb. {per_week} ciklus",
+        "ended": "Befejeződött {when}",
         "min": "perc",
         "entity_not_found": "Entitás nem található",
         "running_long": "Sokáig fut",
@@ -8,6 +17,18 @@
         "progress": "haladás",
         "show_time_remaining": "Hátralévő idő megjelenítése",
         "show_percentage": "Százalék megjelenítése",
+        "maintenance": {
+            "off": "Ki",
+            "show_due": "Csak esedékes feladatok",
+            "show_all": "Minden feladat haladással",
+            "no_reminders": "Nincs beállított emlékeztető.",
+            "not_found": "Ehhez a készülékhez nem található karbantartási emlékeztető.",
+            "setup": "Állítsa be őket a WashData panelen",
+            "mark_done": "Elvégzés rögzítése",
+            "confirm": "Koppintson újra a megerősítéshez",
+            "position_top": "Fent",
+            "position_bottom": "Lent"
+        },
         "layout": {
             "tile": "Csempe (kompakt)",
             "detail": "Részletes (gazdag)",
@@ -16,13 +37,23 @@
         "btn": {
             "pause": "Szüneteltetés",
             "resume": "Folytatás",
-            "terminate": "Ciklus befejezése",
+            "terminate": "Befejezés",
             "record_start": "Rögzítés indítása",
             "record_stop": "Rögzítés leállítása",
             "program": "Program",
-            "open_panel": "WashData megnyitása"
+            "open_panel": "WashData megnyitása",
+            "cancel": "Megszakítás",
+            "unload": "Megjelölés kirakodottként"
         },
         "editor": {
+            "show_power": "Aktuális teljesítmény megjelenítése",
+            "show_elapsed": "Eltelt idő megjelenítése",
+            "show_finish_time": "Befejezési idő megjelenítése",
+            "show_last_cycle": "Utolsó ciklus megjelenítése tétlen állapotban",
+            "show_usage": "Ciklusszám és futási gyakoriság megjelenítése",
+            "maintenance": "Karbantartási feladatok",
+            "maintenance_position": "Karbantartás helye",
+            "maintenance_mark_done": "\"Elvégzés rögzítése\" gomb megjelenítése",
             "layout": "Elrendezés",
             "entity": "Készülék entitás",
             "entities": "Készülékek",
@@ -113,7 +144,7 @@
         "apply_trim": "Vágás alkalmazása",
         "auto_detect_split": "Automatikus felismerés",
         "auto_label_cycles": "Automatikus címkézési ciklusok",
-        "auto_label_cycles_tip": "Nevezze el azokat a címkézetlen ciklusokat, amelyek egyezési megbízhatósága eléri a küszöböt.",
+        "auto_label_cycles_tip": "Nevezze el azokat a címkézetlen ciklusokat, amelyek hasonlósága eléri a küszöböt.",
         "cancel": "Mégsem",
         "clear_debug": "Törölje a hibakeresési adatokat",
         "clear_splits": "Törlés",
@@ -133,8 +164,8 @@
         "done": "Kész",
         "edit": "Szerkesztés",
         "export": "Exportálás",
-        "force_stop": "Kényszer leállítás",
-        "force_stop_tip": "Azonnal zárja le az aktuális ciklust, és jelölje erőszakosan leállítottnak",
+        "force_stop": "Befejezés",
+        "force_stop_tip": "A készülék végzett, de a WashData nem vette észre: zárja le most a ciklust befejezettként",
         "ignore": "Mellőzés",
         "import_json": "Importálás JSON-ból",
         "inspect": "Vizsgálja meg",
@@ -270,11 +301,20 @@
         "review_something_else": "Valami más…",
         "review_not_sure": "Nem vagyok biztos",
         "review_prev": "Előző ciklus",
-        "review_next": "Következő ciklus"
+        "review_next": "Következő ciklus",
+        "apply_fix": "Javítás alkalmazása",
+        "cancel_cycle": "Megszakítás",
+        "mark_unloaded": "Megjelölés kirakodottként",
+        "mark_unloaded_tip": "Kivette az adagot: állítsa le a kirakodási emlékeztetőt, és törölje az értesítését",
+        "cancel_cycle_tip": "Idő előtt leállította a programot: zárja le a ciklust befejezési értesítés nélkül, és anélkül, hogy a WashData tanulna belőle",
+        "keep_cycle": "Ciklus megtartása"
     },
     "note": {
         "off_delay": {
             "effective": "A befejezett ciklus valójában {eff} s-ot vár, nem {delay} s-ot: a Min. kikapcsolási rés ({gap} s) hosszabb, és az élvez elsőbbséget."
+        },
+        "end_setting": {
+            "default": "Alapértelmezett: {value}"
         }
     },
     "conflict": {
@@ -295,8 +335,8 @@
         "confidence": {
             "auto": "Legalább az Egyezési küszöb értékén kell lennie ({match})",
             "learning": "Legalább az Egyezési küszöb értékén kell lennie ({match})",
-            "match_for_auto": "Legfeljebb az Automatikus jelölési megbízhatóság értékén lehet ({alc})",
-            "match_for_learning": "Legfeljebb a Tanulási megbízhatóság értékén lehet ({lc})"
+            "match_for_auto": "Legfeljebb az Automatikus jelölési hasonlóság értékén lehet ({alc})",
+            "match_for_learning": "Legfeljebb a Tanulási hasonlóság értékén lehet ({lc})"
         },
         "duration_ratio": {
             "max": "Nagyobb kell lennie a Min. időtartam aránynál ({min})",
@@ -398,6 +438,11 @@
         "poor": "⚠ Gyenge profilminőség"
     },
     "lbl": {
+        "usage_range": "Időszak",
+        "usage_range_30": "utolsó 30 nap",
+        "usage_range_90": "utolsó 90 nap",
+        "usage_range_365": "utolsó év",
+        "usage_range_all": "teljes előzmények",
         "envelope_position_tip": "Pozíció az egyező program rögzített görbéjén: {pct}%. A ciklus és a profil összeillesztéséből adódik, ezért hosszabb vagy rövidebb futásnál is helyes marad. Akkor frissül, amikor a készülék csendes, ezért késhet.",
         "envelope_position": "görbe {pct}%",
         "aria_playground_chart3": "Interaktív ciklusteljesítmény-grafikon: vigye rá a mutatót az idő/teljesítmény leolvasásához, görgessen vagy csippentsen a nagyításhoz, húzza az eltoláshoz",
@@ -432,7 +477,7 @@
         "cohesion_low": "⚠ alacsony kohézió {pct}%",
         "compare_profiles": "Hasonlítsa össze a profilokkal",
         "confidence": "Bizalom",
-        "confidence_threshold": "Bizalmi küszöb",
+        "confidence_threshold": "Hasonlósági küszöb",
         "correct_duration": "Helyes időtartam (perc, opcionális)",
         "correct_profile": "Helyes profil",
         "cost": "Költség",
@@ -491,12 +536,9 @@
         "pg_group_detection": "Érzékelési kiváltók",
         "pg_group_timing": "Időzítési szabályok",
         "pg_idle": "Tétlen",
-        "pg_poor_match": "Rossz egyezés",
         "pg_preset": "Homokozó előbeállítás",
         "pg_preset_name": "Új előbeállítás neve",
         "pg_preset_none": "Válasszon előbeállítást…",
-        "pg_strong_match": "Erős egyezés",
-        "pg_weak_match": "Gyenge egyezés",
         "phase_name": "Fázis neve",
         "name": "Név",
         "phase_timeline": "Fázisidővonal",
@@ -543,7 +585,6 @@
         "quality": "Minőség",
         "tags": "Címkék",
         "at": "ekkor:",
-        "pct_match_confidence": "{pct}% egyezési bizalom",
         "ha_restarted": "HA újraindult",
         "from_start": "Az elejétől",
         "to_end": "A végéig",
@@ -610,7 +651,6 @@
         "eta_mins": "még ~{n} perc",
         "pg_recent_runs": "Legutóbbi futtatások",
         "pg_load_run": "Futtatás újratöltése",
-        "pg_match_confidence": "Egyezés megbízhatósága",
         "n_imported_note": ", {n} importált",
         "enable_online": "Online funkciók engedélyezése",
         "anonymous": "Névtelen",
@@ -679,6 +719,7 @@
         "rate_quality": "Minőség értékelése",
         "pg_autolabel": "Automatikus címkézés",
         "pg_label_review": "Felülvizsgálatot kér",
+        "pg_label_none": "Nem kap címkét",
         "pg_ev_match_reverted": "Egyezés visszavonva",
         "pg_ev_verified_pause": "Megerősített szünet",
         "n_samples": "{n} minta",
@@ -718,7 +759,15 @@
         "bp_required": "kötelező",
         "pg_runs_as": "{value} értékkel fut",
         "review_this_cycle": "Ez a ciklus",
-        "review_usual": "{name} esetén szokásos"
+        "review_usual": "{name} esetén szokásos",
+        "similarity": "Hasonlóság",
+        "pg_similarity": "Hasonlóság",
+        "match_similarity": "hasonlóság {value}",
+        "chg_src_suggestions": "javaslatokból alkalmazva",
+        "chg_src_store": "a Közösségi boltból",
+        "chg_src_undo_import": "visszaállítva az Importálás visszavonása művelettel",
+        "chg_src_import": "importálásból",
+        "sug_safety_fix": "Szükséges javítás"
     },
     "log": {
         "all_levels": "Minden szinten",
@@ -798,8 +847,8 @@
         "wipe_all_title": "Összes adat törlése",
         "wipe_all_msg": "⚠️ Ez véglegesen törli az ÖSSZES ciklust és profilt. Ez nem vonható vissza.",
         "wipe_all_ok": "Minden törlése",
-        "force_stop_title": "Ciklus kényszerített leállítása",
-        "force_stop_msg": "Kényszerítve leállítod most az aktív ciklust? A ciklus megszakítottként lesz elmentve.",
+        "force_stop_title": "Ciklus befejezése",
+        "force_stop_msg": "Végzett a készülék? A WashData befejezettként menti a ciklust, és elküldi a befejezési értesítést. A Min. ciklusidőtartam beállításnál rövidebb futást a WashData továbbra is megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának legalább 55%-át. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
         "store_import": "Referenciaciklus importálása",
         "store_share": "Megosztás a közösségi boltban",
         "store_share_device": "Eszköz megosztása",
@@ -817,9 +866,20 @@
         "undo_import_ok": "Importálás visszavonása",
         "undo_import_title": "Utolsó importálás visszavonása",
         "bp_replace_title": "Cseréljük az installált sablont?",
-        "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak."
+        "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak.",
+        "cancel_cycle_title": "Ciklus megszakítása",
+        "cancel_cycle_msg": "Megszakítja a ciklust? Megszakítottként lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle.",
+        "cancel_start_msg": "Megszakítja az indulást? Semmi sem lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle."
     },
     "msg": {
+        "usage_too_short": "Még nincs elég előzmény ahhoz, hogy látszódjon, milyen gyakran fut.",
+        "usage_rate": "Hetente kb. {per_week} ciklus (havonta {per_month})",
+        "usage_rate_one": "Hetente kb. {per_week} ciklus (havonta {per_month})",
+        "usage_rate_other": "Hetente kb. {per_week} ciklus (havonta {per_month})",
+        "usage_gap": ", általában {days} naponta",
+        "usage_gap_one": ", általában {days} naponta",
+        "usage_gap_other": ", általában {days} naponta",
+        "usage_none": "Ebben az időszakban nincs ciklus.",
         "pg_canvas_empty3": "Válassz ki egy ciklust fent, és nyomd meg a Futtatás gombot a szimulációhoz. Ezután vidd rá a mutatót az értékek leolvasásához, görgess vagy csippents a nagyításhoz, és húzd az eltoláshoz.",
         "pg_preset_delete_confirm": "Törli a(z) \"{name}\" előbeállítást?",
         "pg_preset_limit": "Elérte az előbeállítások korlátját ({n})",
@@ -837,7 +897,7 @@
         "artifact_header_other": "{n} rendellenesség észlelve ebben a ciklusban",
         "artifact_pause_detail": "A teljesítmény ~{n} mp-re közel nullára esett, majd visszatért. Valószínűleg kinyitották az ajtót, vagy a ciklus szünetelt.",
         "artifact_spike_detail": "~{n}s-re a szokásos energiasáv felett volt.",
-        "auto_label_intro": "Rendeljen hozzá profilokat címkézetlen ciklusokhoz, amelyek egyezési megbízhatósága törli a küszöböt.",
+        "auto_label_intro": "Rendeljen hozzá profilokat azokhoz a címkézetlen ciklusokhoz, amelyek hasonlósága eléri a küszöböt.",
         "cleanup_intro": "Minden címkézett ciklus egymásra vetítve. Jelölje be a kiugrókat, majd vegye le a címkéjüket (az előzményekben maradnak, de már nem alakítják ezt a profilt), vagy törölje őket.",
         "clear_debug_hint": "Távolítsa el a tárolt hibakeresési adatokat, hogy helyet szabadítson fel.",
         "collecting_data": "Adatgyűjtés folyamatban. A finomhangolás megkezdéséhez még szükséges ciklusok: {need} ({current}/{min}).",
@@ -952,7 +1012,7 @@
         "toast_delete_failed": "Törlés sikertelen: {error}",
         "toast_error": "Hiba: {error}",
         "toast_failed": "Sikertelen: {error}",
-        "toast_force_stop_failed": "Kényszer leállítás sikertelen: {error}",
+        "toast_force_stop_failed": "Befejezés sikertelen: {error}",
         "toast_name_required": "Név megadása kötelező",
         "toast_no_automation": "Itt nem lehet automatizálást létrehozni",
         "toast_profile_name_required": "A profil neve kötelező",
@@ -1078,6 +1138,7 @@
         "coverage_gap_cluster": "{count} legutóbbi, körülbelül {min} perces címkézetlen ciklus egyetlen olyan programnak tűnik, amelyet még nem hozott létre.",
         "pg_label_yes": "A ciklus végén \"{name}\" címkét kapna",
         "pg_label_no": "Felülvizsgálatot kérne: {reason}",
+        "pg_label_skip": "Nem kapna címkét, és felülvizsgálatot sem kérne: {reason}",
         "live_match_debug_tip": "Bizalom: mennyire egyezik az aktuális teljesítménygörbe a legjobb jelölt profillal (0-100%). Bizonytalan: a két legjobb jelölt pontszáma egymástól 5%-on belül van - a címke bizonytalan, amíg a ciklus be nem fejeződik.",
         "feedback_detected": "A WashData ezt észlelte: {name}",
         "import_undo_hint": "Megmarad egy visszaállítási pont a legutóbbi importálás ({when}) előttről: {profiles} profil és {cycles} ciklus.",
@@ -1102,9 +1163,8 @@
         "cycle_context_none": "A rögzítő nem tárol leolvasásokat a ciklus körül (a Home Assistant alapértelmezés szerint 10 napnyi előzményt őriz meg).",
         "cycle_context_tip": "Csak megjelenítés: a teljesítményérzékelő rögzítő-előzményeit mutatja a ciklus körül, ha még megvannak. Ha a megszakadt indítási kísérleteket a jövőbeli ciklusokhoz szeretné adni, használja a Görbe előfutama beállítást (Beállítások > Érzékelés > Ciklus indítása), amely megváltoztatja a tárolt időtartamokat.",
         "invalid_threshold_pair": "A Leállítási küszöbnek ({stop} W) kisebbnek kell lennie az Indítási küszöbnél ({start} W). Semmi sem lett mentve; a kettőt együtt módosítsa.",
-        "end_gate_check_failed": "A javasolt időzítési beállításokat nem sikerült ellenőrizni a készülék szüneteihez képest. Semmi sem lett mentve; próbálja újra.",
+        "end_gate_check_failed": "A szükséges javítást nem sikerült ellenőrizni a készülék ciklusaihoz képest. Semmi sem lett mentve; próbálja újra.",
         "analysis_superseded": "A beállítások vagy a ciklusadatok megváltoztak az elemzés közben. Futtassa újra.",
-        "analysis_check_failed": "A javasolt időzítési beállításokat nem sikerült ellenőrizni a készülék szüneteihez képest. Futtassa újra.",
         "apply_cycles_changed": "A javaslatok alkalmazása közben egy ciklus mentésre került. Egyetlen beállítás sem változott, és a javaslatok törlődtek. Futtassa újra a javaslatelemzést.",
         "bp_admin_only": "A sablonokat egy rendszergazda telepíti.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1134,7 +1194,8 @@
         "extend_no_history": "A Home Assistant nem rögzített méréseket erről a konnektorról a ciklus után.",
         "extend_overlaps": "A vége nem tolható a következő ciklus kezdete utánra.",
         "extend_too_far": "A vége legfeljebb 4 órával tolható a rögzített ciklus utánra.",
-        "extend_not_live": "Csak az ezen eszköz által rögzített ciklus hosszabbítható meg."
+        "extend_not_live": "Csak az ezen eszköz által rögzített ciklus hosszabbítható meg.",
+        "toast_cancel_failed": "Megszakítás sikertelen: {error}"
     },
     "phase_desc": {
         "anti_crease": "Alkalmankénti rövid dobforgások a befejezés után a ráncok csökkentése érdekében.",
@@ -1220,7 +1281,7 @@
             "label": "Időzítés és felügyelet"
         },
         "triggers": {
-            "intro": "Opcionális extrák: záró trigger, ajtóérzékelő, szünetkapcsoló és kirakodási emlékeztető.",
+            "intro": "Opcionális extrák: záró trigger, ajtóérzékelő, szünetkapcsoló és kirakodás megerősítése.",
             "label": "Triggerek és ajtók"
         }
     },
@@ -1246,15 +1307,15 @@
             "label": "Max. ránctalanítási teljesítmény"
         },
         "auto_label_confidence": {
-            "doc": "Az a ciklusvégi egyezési pontszám, amelytől a program kérdés nélkül címkét kap. Emelje a nagyobb biztonságért; csökkentse, hogy több ciklus kapjon automatikusan címkét. Tartsa a Tanulási megbízhatóság felett.",
-            "label": "Automatikus jelölési megbízhatóság"
+            "doc": "Az a ciklusvégi hasonlóság, amelytől a program kérdés nélkül címkét kap. Emelje a nagyobb biztonságért; csökkentse, hogy több ciklus kapjon automatikusan címkét. Tartsa a Tanulási hasonlóság felett.",
+            "label": "Automatikus jelölési hasonlóság"
         },
         "auto_maintenance": {
             "doc": "Éjszakai karbantartás: felcímkézi a régi ciklusokat, amelyek már egyértelműen egy programhoz illenek, újraépíti a programgörbéket, frissíti a rendellenesség-jelöléseket és a ciklusok egészségét, és törli a hibakeresési nyomokat, ha a \"Hibakeresési nyomok mentése\" ki van kapcsolva. A ciklusok és teljesítménygörbéik mindig megmaradnak.",
             "label": "Automatikus karbantartás (éjszakai tisztítás)"
         },
         "completion_min_seconds": {
-            "doc": "Az ennél rövidebb ciklusok (próbafutások, ajtónyitás egy zokni hozzáadásához) Megszakítottként mentődnek, befejezési értesítés nélkül.",
+            "doc": "Az ennél rövidebb ciklusok (próbafutások, ajtónyitás egy zokni hozzáadásához) Megszakítottként mentődnek, befejezési értesítés nélkül. A WashData által megtanult rövid program azonban befejezettnek számít, ha elérte a szokásos hosszának legalább 55%-át, és legalább 2,5 percig futott (szivattyúnál 5 mp-ig).",
             "label": "Min. ciklusidőtartam"
         },
         "delay_confirm_seconds": {
@@ -1313,8 +1374,8 @@
             "label": "Min. időtartam (Megszakított)"
         },
         "learning_confidence": {
-            "doc": "A legkisebb egyezési pontszám egy befejezett ciklus megjelöléséhez. Egyértelmű győztest megjelöl; szoros eredménynél a ciklus a Ciklusok lap felülvizsgálati sorába kerül. Ez alatt semmit nem jelöl meg és nem kérdez. Tartsa az Automatikus jelölési megbízhatóság alatt.",
-            "label": "Tanulási megbízhatóság"
+            "doc": "A legkisebb hasonlóság egy befejezett ciklus megjelöléséhez. Egyértelmű győztest megjelöl; szoros eredménynél a ciklus a Ciklusok lap felülvizsgálati sorába kerül. Ez alatt semmit nem jelöl meg és nem kérdez. Tartsa az Automatikus jelölési hasonlóság alatt.",
+            "label": "Tanulási hasonlóság"
         },
         "linked_device": {
             "doc": "Opcionális. Ez a WashData-eszköz egy másik eszköz (pl. az okoskonnektor) alatt jelenik meg a Home Assistantban, „Csatlakozva ...” jelzéssel.",
@@ -1385,12 +1446,11 @@
             "label": "Élő folyamat szolgáltatások"
         },
         "notify_only_when_home": {
-            "doc": "Csak akkor értesít, ha a fenti személyek közül legalább egy otthon van.",
             "label": "Csak otthon értesítés"
         },
         "notify_people": {
-            "doc": "person.* entitások, amelyeket a „Csak otthon értesítés” ellenőriz.",
-            "label": "Személyek (Csak otthon értesítéshez)"
+            "doc": "Az értesítések addig várnak, amíg e személyek közül legalább egy otthon nem lesz. Hagyja üresen, ha mindig kér értesítést.",
+            "label": "Csak akkor értesít, ha e személyek közül valaki otthon van"
         },
         "notify_pre_complete_message": {
             "doc": "Minden élő folyamatfrissítés szövege. Sablonváltozók: {device}, {program}, {minutes} (hátralévő perc), {finish_time} (becsült befejezés, pl. 14:30). Más változóval az alapértelmezett szöveget küldi.",
@@ -1417,15 +1477,15 @@
             "label": "Értesítés címe"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Hány perccel a ciklus vége után jöjjön az \"üresd ki a gépet\" emlékeztető. 0 kikapcsolja.",
-            "label": "Kirakodási emlékeztető késleltetése"
+            "doc": "Hány perccel a ciklus vége után jöjjön az emlékeztető, és mennyi idő teljen el az ismétlések között.",
+            "label": "Emlékeztető késleltetése"
         },
         "notify_unload_repeat": {
-            "doc": "Újraküldi a kirakodási emlékeztetőt „Kirakodási emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás). Ajtóérzékelő entitás, Kirakodást megerősítő entitás vagy „Kirakodás kézi megerősítése” szükséges.",
+            "doc": "Újraküldi az emlékeztetőt „Emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás). Ha a telefon tulajdonosa nincs otthon, helyette az „Emlékeztetés otthon” gomb jelenik meg: a telefonjai elnémulnak, és egyetlen emlékeztetőt kapnak, amikor hazaér.",
             "label": "Ismétlés kirakodásig"
         },
         "off_delay": {
-            "doc": "Mennyi ideig kell a teljesítménynek alacsonyan maradnia, mielőtt a ciklus befejeződik. Ha ezalatt visszatér, a ciklus folytatódik. A mosogatógépek szárításkor 20-60 percig tétlenek lehetnek, ezért ennél hosszabbra állítsa.",
+            "doc": "A legrövidebb idő, ameddig a teljesítménynek alacsonyan kell maradnia, mielőtt a ciklus befejeződik. Ha a teljesítmény ezen időn belül visszatér, a ciklus folytatódik. A hosszú szüneteket, például a mosogatógép szárítását, a Min. kikapcsolási rés kezeli, ezért ennek a beállításnak nem kell hosszabbnak lennie náluk.",
             "label": "Kikapcsolási késleltetés"
         },
         "pause_cuts_power": {
@@ -1457,7 +1517,7 @@
             "label": "Min. időtartam arány"
         },
         "profile_match_threshold": {
-            "doc": "Az élő egyezési pontszám, amely ahhoz kell, hogy az intelligens leállítás vagy a ránctalanítási lezárás korán befejezze a ciklust. A megjelenített programot nem változtatja. Emelje, ha gyenge egyezések korán zárják a ciklusokat; csökkentse, ha az egyértelmű egyezések kivárják a kikapcsolási késleltetést.",
+            "doc": "Az a hasonlóság, amelyet egy élő egyezésnek el kell érnie ahhoz, hogy az intelligens leállítás vagy a ránctalanítási lezárás korán befejezze a ciklust. A megjelenített programot nem változtatja. Emelje, ha gyenge egyezések korán zárják a ciklusokat; csökkentse, ha az egyértelmű egyezések kivárják a kikapcsolási késleltetést.",
             "label": "Egyezési küszöb"
         },
         "progress_reset_delay": {
@@ -1577,11 +1637,7 @@
         },
         "unload_confirm_entity": {
             "label": "Kirakodást megerősítő entitás",
-            "doc": "Opcionális. Bármely entitás, amely megerősíti, hogy az adagot kivették, ajtóérzékelő nélküli gépekhez (gomb, input_button, mozgásérzékelő, jelenet). Minden állapotváltozás számít, kivéve a kikapcsolást és az elérhetetlenné válást. A kirakodási emlékeztetőt is bekapcsolja."
-        },
-        "unload_track_without_door": {
-            "label": "Kirakodás kézi megerősítése",
-            "doc": "Ajtóérzékelő vagy megerősítő entitás nélkül is futtatja a kirakodási emlékeztetőt. A kirakodást saját automatizálásból erősítse meg a „Megjelölés kirakodottként” gombbal vagy a ha_washdata.mark_unloaded szolgáltatással. Figyelmen kívül marad, ha Ajtóérzékelő entitás be van állítva."
+            "doc": "Opcionális. Bármely entitás, amely megerősíti, hogy az adagot kivették, ajtóérzékelő nélküli gépekhez (gomb, input_button, mozgásérzékelő, jelenet). Minden állapotváltozás számít, kivéve a kikapcsolást és az elérhetetlenné válást."
         },
         "notify_icon_color": {
             "label": "Értesítés színe",
@@ -1589,6 +1645,14 @@
         },
         "share_name": {
             "doc": "A fiókneve feltöltőként jelenik meg az Ön által megosztott ciklusoknál. Kikapcsolva: név nélkül osztja meg."
+        },
+        "notify_unload_enabled": {
+            "label": "Kirakodási emlékeztető",
+            "doc": "Egy befejezett ciklus után emlékeztet az adag kivételére. Önállóan is működik: koppintson a „Kirakva” gombra az értesítésben (mobilalkalmazás), vagy nyomja meg a „Megjelölés kirakodottként” gombot. Ajtóérzékelő entitás vagy Kirakodást megerősítő entitás (Triggerek és ajtók) is megerősítheti."
+        },
+        "notify_unload_message": {
+            "label": "Emlékeztető üzenet",
+            "doc": "Az emlékeztető szövege. Változók: {device}, {duration} (percek a befejezés óta), {duration_hm} (1 h 05 min), {delay} (az Emlékeztető késleltetése). Más változóval az alapértelmezett szöveget küldi."
         }
     },
     "setting_group": {
@@ -1669,6 +1733,12 @@
         },
         "profile_evidence": {
             "label": "Profil alapja"
+        },
+        "unload_confirmation": {
+            "label": "Kirakodás megerősítése"
+        },
+        "pump": {
+            "label": "Szivattyú"
         }
     },
     "status": {
@@ -1679,7 +1749,7 @@
         "clear": "Egyértelmű",
         "completed": "Befejezve",
         "fine_tuning": "finomhangolás most…",
-        "force_stopped": "Az erő megállt",
+        "force_stopped": "Kényszer leállított",
         "idle": "Tétlen",
         "interrupted": "Megszakított",
         "ready": "Feldolgozásra kész",
@@ -1748,10 +1818,13 @@
         "auto_label_complete": "Az automatikus címkézés kész",
         "automation_deleted": "Automatizálás törölve",
         "correction_submitted": "Helyesbítés benyújtva",
-        "cycle_force_stopped": "Kényszer-leállított ciklus",
+        "cycle_force_stopped": "Ciklus befejezve",
         "cycle_labelled": "Ciklus feliratozott",
         "cycle_paused": "A ciklus szünetel",
         "cycle_resumed": "A ciklus folytatódott",
+        "marked_unloaded": "Megjelölve kirakodottként",
+        "unload_nothing_waiting": "Nincs kirakodásra váró adag",
+        "mark_unloaded_failed": "Megjelölés kirakodottként sikertelen: {error}",
         "cycle_trimmed": "Ciklus vágva",
         "cycles_merged": "A ciklusok egyesültek",
         "envelope_rebuilt": "Boríték átépített",
@@ -1826,7 +1899,10 @@
         "store_import_failed": "Az importálás sikertelen: {error}",
         "store_imported": "Importálva ide: {profile}",
         "store_no_appliance": "Először adja meg a készülék márkáját és modelljét a Beállításokban.",
+        "store_not_english": "A közösségi bolt csak angol nyelvű szöveget fogad el: A-Z betűk, számjegyek és szokásos írásjelek, legfeljebb {max} karakter. Módosítsa a(z) \"{value}\" szöveget, majd ossza meg újra.",
+        "store_no_letter_or_digit": "A közösségi boltban szereplő névnek legalább egy betűt vagy számjegyet kell tartalmaznia. Módosítsa a(z) \"{value}\" szöveget, majd ossza meg újra.",
         "store_share_failed": "A megosztás sikertelen: {error}",
+        "store_already_shared": "Ez a ciklus már megtalálható a közösségi boltban \"{program}\" programként.",
         "store_shared": "Megosztva a közösségi boltban - felülvizsgálatra vár.",
         "appliance_added": "Készülék hozzáadva - jóváhagyásra vár",
         "brand_added": "Márka hozzáadva - jóváhagyásra vár",
@@ -1901,7 +1977,9 @@
         "copy_failed": "Másolás sikertelen. Jelölje ki a szöveget, és másolja kézzel.",
         "automation_label_failed": "Automatizálás létrehozva, de a WashData-címkét vagy -kategóriát nem sikerült hozzáadni.",
         "review_answered": "Mentve: {program}",
-        "cycle_extended": "A ciklus vége áthelyezve; a rögzített mérések hozzáadva"
+        "cycle_extended": "A ciklus vége áthelyezve; a rögzített mérések hozzáadva",
+        "cycle_cancelled": "Ciklus megszakítva",
+        "cancel_no_cycle": "Nincs megszakítható aktív ciklus"
     },
     "suggestion": {
         "observed_label": "Megfigyelt",
@@ -1910,21 +1988,9 @@
                 "higher": "Automatikusan kevesebb ciklust jelöl; több kerül áttekintésre",
                 "lower": "Automatikusan több ciklust jelöl; néhány félre lehet azonosítva"
             },
-            "end_energy_threshold": {
-                "higher": "Csak jelentős energiát felhasználó ciklusokat zár be",
-                "lower": "Rövidebb vagy alacsony energiájú ciklusokat is bezár"
-            },
             "learning_confidence": {
-                "higher": "Csak nagyon magabiztos egyezésekből tanul – lassabb, de megbízhatóbb",
+                "higher": "Csak szoros egyezésekből tanul; lassabb, de megbízhatóbb",
                 "lower": "Több ciklusból tanul; a modell zajosabb lehet"
-            },
-            "min_off_gap": {
-                "higher": "Hosszabb tétlenség szükséges az új ciklus indulása előtt",
-                "lower": "Rövid tétlenség új ciklust indít – egymást követő futások szétválhatnak"
-            },
-            "min_power": {
-                "higher": "Kevésbé érzékeny a tétlenségi fogyasztásra; nagyon csendes programokat elszalaszthat",
-                "lower": "Érzékenyebb; a készenléti fogyasztást aktivitásként naplózhatja"
             },
             "no_update_active_timeout": {
                 "higher": "Több idő a ciklus elakadtnak nyilvánítása előtt",
@@ -1935,7 +2001,7 @@
                 "lower": "Gyorsabb vége érzékelés – egyértelmű be/ki készülékekhez jól működik"
             },
             "profile_match_threshold": {
-                "higher": "Csak nagy magabiztosságú egyezéseket erősít meg; több ciklus marad jelöletlen",
+                "higher": "Csak a közelebbi egyezéseket erősíti meg; több ciklus marad jelöletlen",
                 "lower": "Több ciklust egyeztet; néhány kissé helytelen lehet"
             },
             "start_threshold_w": {
@@ -1956,19 +2022,14 @@
             "completion_min_seconds_capped": "{cap} értékre korlátozva, hogy a legrövidebb programok is számítsanak; a p05 tiszta ciklus időtartamának fele ({minutes} perc, {cycles} ciklus) hosszabb lenne.{excl}",
             "match_interval": "A megfigyelt frissítési ütem alapján (médián={median}s) * 10.",
             "max_duration_ratio": "A címkézett ciklusok időtartama alapján (p95={p95}).",
-            "min_off_gap": "{gaps} megfigyelt ciklusközi szünet alapján (p05={p05}s). Készülék alsó korlátja: {floor}s.",
-            "min_off_gap_bridge": "Úgy méretezve, hogy áthidalja a cikluson belüli leghosszabb csendes szakaszt: {span}s + 60s ráhagyás, {spans} áthidalt szünetből {cycles} tiszta cikluson át ({ceiling}s alatt marad, ami a két egymást követő indítás között hagyott legrövidebb szüneted).",
-            "min_power": "A(z) {cycles} tiszta ciklus p05 legkisebb aktív teljesítményének ({p05}W) 40%-a, hogy a kikapcsolási küszöb a valós fogyasztás alatt maradjon.{excl}",
             "no_update_timeout": "A megfigyelt frissítési ütem alapján (p95={p95}s) * 20 (min. 60s).",
             "off_delay_device_floor": "A(z) {device} eszközre jellemző biztonságos minimum használva ({floor}s).",
             "off_delay_generic_floor": "Általános biztonságos minimum használva ({floor}s).",
             "off_delay_pauses": "Úgy méretezve, hogy túlélje a valódi szüneteket: p95 cikluson belüli szünet {p95}s + 60s ráhagyás, {pauses} szünetből {cycles} tiszta cikluson át (alsó korlát {floor}s).",
             "standby_floor": "Minden legutóbbi ciklus még {idle} W-ot fogyasztott, amikor befejezte, így az ez alatti küszöb soha nem látja, ahogy a készülék kikapcsol. Az érték ez felett marad; a rögzített {cycles} tiszta ciklus egyike sem szünetelt alatta {pause} másodpercnél tovább.",
-            "thr_batch": "Épp a legkisebb aktív teljesítmény (p05) fölött {cycles} cikluson át ({p05}W), így az indítások korán észlelhetők, a leállítási küszöb pedig a legkisebb üzemi teljesítmény alatt marad.",
             "watchdog": "A biztonságosan lehető legalacsonyabbra állítva (épp a p95 frissítési szünet, azaz {p95}s felett, és legalább a mintavételezési intervallum ({median}s) kétszerese, min. 30s), hogy az elakadások gyorsan észlelhetők legyenek téves leállítások nélkül.",
             "match_interval_capped": "Korlátozva, hogy {persistence} egymást követő egyezés beleférjen a legrövidebb program ({shortest}s) {pct}%-ába; önmagában a frissítési ütem (médián={median}s) hosszabb intervallumot javasolt volna.",
             "match_interval_floored": "A legrövidebb program ({shortest} mp) {cap} mp-re korlátozná ezt, ami a(z) {minimum} mp-es minimum alatt van, ezért a minimum érvényes: {persistence} egymást követő egyezés {budget} mp, ami a program {pct}%-ánál több. Az egyeztetés csak leolvasás érkezésekor fut (medián={median} mp), így ez semmibe sem kerül.",
-            "end_energy_floor": "Megemelve arra az alsó határra, amelyet a Leállítási küszöb ({stop} W) a Kikapcsolási késleltetés ({off_delay} s) alatt megkövetel; ez alatt a ciklus csak tartalék úton érhet véget.",
             "max_duration_ratio_default": "Vissza az alapértékre: egy alacsonyabb felső határ elveti a helyes programot, ha egy futás a szokásosnál tovább tart.",
             "min_duration_ratio_default": "Vissza az alapértékre: egy magasabb alsó határ miatt a futó ciklus csak akkor ismerhető fel, amikor már jócskán előrehaladt.",
             "start_above_running": "A készülék jellemző alacsony üzemi teljesítménye {low} W, de az indítási küszöb {start} W, így az ezen a szinten futó ciklus soha nem indul el. Az indítási küszöb ennek a szintnek a felére, a leállítási küszöb ez alá kerül."
@@ -2028,17 +2089,17 @@
     },
     "col": {
         "profile_tip": "Az egyezést mutató program neve. A címkézetlen azt jelenti, hogy a ciklus végén egyetlen profil sem egyezett.",
-        "status_tip": "A ciklus kimenetele: Befejezve (természetes vég), Megszakítva (hirtelen teljesítményesés), Kényszerítve leállítva (kézi) vagy Áttekintendő (függőben lévő visszajelzés).",
+        "status_tip": "A ciklus kimenetele: Befejezve (magától vagy a Befejezés gombbal ért véget), Megszakított (hirtelen teljesítményesés vagy Megszakítás), Kényszer leállított (biztonsági korlát vagy a felügyelő zárta le) vagy Felülvizsgálatra szorul (függőben lévő visszajelzés).",
         "date_tip": "A ciklus indulásának dátuma és időpontja.",
         "duration_tip": "A ciklus teljes futásideje kezdéstől végéig.",
         "energy_tip": "Összes felhasznált energia (kWh), a teljesítményből idő szerint számítva.",
         "cost_tip": "A ciklus energiaköltsége, befejezéskor rögzítve. Bekapcsolt Időben súlyozott költség esetén minden pillanat a saját árán számít; különben a végén érvényes áron. Állíts be árat a Beállításokban a kitöltéséhez.",
-        "confidence_tip": "A profilegyezés bizalma (0-100%). Mennyire pontosan illeszkedett a ciklus teljesítménygörbéje az azonosított programhoz.",
         "flags_tip": "Felülvizsgálati, anomália- és forrásjelzők a ciklushoz. Vigye rá a mutatót az ikonra a részletekért.",
         "cost_dynamic_tip": "Időben súlyozott: a ciklus alatt érvényes áron elszámolva (tényleges {price} {cur}/kWh).",
         "dbg_conf": "Biz.",
         "dbg_mae": "MAE",
-        "dbg_corr": "Korr."
+        "dbg_corr": "Korr.",
+        "similarity_tip": "Mennyire hasonlít a ciklus teljesítménygörbéje, időtartama és energiája a programéra, 0 és 1 között. Hasonlóságot jelez, nem annak esélyét, hogy a program helyes."
     },
     "stat": {
         "avg": "átlag",
@@ -2049,7 +2110,7 @@
         "last_run": "utolsó futás {v}",
         "score": "pontszám {pct}%",
         "duration_cv": "időtartam CV {pct}%",
-        "avg_confidence": "átlagos bizalom {pct}%"
+        "avg_similarity": "átlagos hasonlóság {value}"
     },
     "pg_evd": {
         "detected": "Az érzékelő felismerte, hogy egy ciklus elindult.",
@@ -2109,7 +2170,8 @@
     "tip": {
         "add_brand": "A márka nem szerepel a listában? Adja hozzá a közösségi katalógushoz",
         "add_appliance": "A modell nem szerepel a listában? Adja hozzá készülékét a közösségi katalógushoz",
-        "add_profile": "Adjon hozzá profilt ehhez a készülékhez a közösségi oldalon"
+        "add_profile": "Adjon hozzá profilt ehhez a készülékhez a közösségi oldalon",
+        "sug_safety_fix": "Kijavít egy beállítást, amely miatt a készülék ciklusai nem érnek véget vagy nem indulnak el. Nem lehet elhallgattatni."
     },
     "task": {
         "reprocess": {
@@ -2144,6 +2206,9 @@
         },
         "store_download": {
             "running": "Letöltés a boltból"
+        },
+        "store_upload": {
+            "running": "Megosztás a boltba"
         }
     },
     "setup": {
@@ -2198,7 +2263,7 @@
     },
     "pg_label_reason": {
         "no_winner": "Egyik program sem illett",
-        "below_floor": "A Tanulási megbízhatóság alatt",
+        "below_floor": "A Tanulási hasonlóság alatt",
         "ambiguous": "Bizonytalannak jelölve",
         "margin": "Túl közel a második helyezetthez",
         "unknown_profile": "A program már nem létezik",

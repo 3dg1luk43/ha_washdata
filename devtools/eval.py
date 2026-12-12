@@ -52,7 +52,12 @@ as a matcher error. Nothing is dropped and ``top1`` is unchanged; each row carri
 ``aok`` (right up to an alias: the winner shares a trace with the label) and ``tw``
 (the label has a twin), ``alias_top1`` is reported next to ``top1`` (summary and
 ``compare``), and ``meta.alias_twins`` lists the labels per file. Labels are
-twinned transitively.
+twinned transitively. The precision guards are alias-corrected
+(``alias_label_precision`` / ``alias_learn_precision``, next to the strict
+``label_precision`` / ``learn_precision``): a label that names the twin is the same
+trace's other name, not a wrong label, so labelling more twin folds must not fail
+the gate (register item 557: #486 fast mode, strict learn_precision@1.0
+90.86 -> 88.68 FAIL while alias-corrected went 94.92 -> 95.75 and wrong labels 10 -> 9).
 
 **Twin entries.** Two config entries on one plug record the same runs under two
 label sets (the maintainer's washer is exported as both ``01KBWSV8`` and
@@ -83,7 +88,9 @@ Results are cached under ``~/.cache/ha_washdata_eval`` (``--cache-dir``,
 ``--no-cache``) keyed by a hash of the matcher-relevant sources (the transitive
 local imports of ``profile_store.py``, plus ``manager.py``, ``options_utils.py``
 and this file), the override, NumPy's version and each corpus file's bytes, so any
-code change invalidates it. ``compare`` pairs folds by (source path, cycle id,
+code change invalidates it. A cached row takes the path its file has under the
+corpus root of THIS run (the same bytes under another root or folder hit the same
+entry: register item 557). ``compare`` pairs folds by (source path, cycle id,
 cut), prints deltas with McNemar exact p and a device-cluster paired bootstrap 95%
 CI, and exits 1 when a guarded metric drops beyond its tolerance (``--tol`` file,
 else the tolerances recorded in BASE). File names under ``user-Contributed/`` carry
@@ -144,8 +151,10 @@ DEFAULT_TOLERANCES = {
     "top1@0.75": 1.0,
     "top1@0.5": 1.0,
     "top1@0.25": 1.5,
-    "learn_precision@1.0": 1.0,
-    "label_precision@1.0": 3.0,
+    # Alias-corrected (register item 557): the strict precision counts a twin label
+    # as wrong, so labelling more twin folds failed the gate at better precision.
+    "alias_learn_precision@1.0": 1.0,
+    "alias_label_precision@1.0": 3.0,
     "no_candidate@1.0": 0.5,
 }
 LOWER_IS_BETTER = ("no_candidate",)
@@ -939,6 +948,9 @@ def cut_metrics(rows: list[dict]) -> dict[str, Any]:
         "label_precision": _pct(sum(r["ok"] for r in lab), len(lab)),
         "learn_coverage": _pct(len(labl), n),
         "learn_precision": _pct(sum(r["ok"] for r in labl), len(labl)),
+        # Right up to an alias twin: the guarded precision (register item 557).
+        "alias_label_precision": _pct(sum(r.get("aok", r["ok"]) for r in lab), len(lab)),
+        "alias_learn_precision": _pct(sum(r.get("aok", r["ok"]) for r in labl), len(labl)),
         "margin_auc": None if a_m is None else round(a_m, 3),
         "conf_auc": None if a_c is None else round(a_c, 3),
         "s5_wins": len(wins),
@@ -1041,6 +1053,13 @@ def _run_eval(corpus: Path, mode: str, cuts: tuple[float, ...], jobs: int, overr
     for d in devices:
         f = cache / f"rows-{d.fsha}-{key}.json"
         c = json.loads(f.read_text()) if use_cache and f.exists() else {}
+        # Keyed by the file's bytes, so a fold computed under another corpus root
+        # (or folder) is served here: it must carry THIS run's path, or `compare`
+        # cannot pair the two runs (register item 557).
+        for per_cut in c.values():
+            for row in per_cut.values():
+                if row:
+                    row["path"] = d.key
         cached[d.path] = c
         miss = [i for i in targets[d.path] if any(str(cut) not in c.get(str(i), {}) for cut in cuts)]
         if miss:
@@ -1130,8 +1149,10 @@ def print_summary(doc: dict) -> None:
     c0 = cuts[0]
     print(f"ALL @{c0}: top3 {a.get(f'top3@{c0}')} group_top1 {a.get(f'group_top1@{c0}')} "
           f"no_candidate {a.get(f'no_candidate@{c0}')} auto-label cov/prec {a.get(f'label_coverage@{c0}')}/"
-          f"{a.get(f'label_precision@{c0}')} learn-gate cov/prec {a.get(f'learn_coverage@{c0}')}/"
-          f"{a.get(f'learn_precision@{c0}')} conf AUC {a.get(f'conf_auc@{c0}')} "
+          f"{a.get(f'label_precision@{c0}')} (alias {a.get(f'alias_label_precision@{c0}')}) "
+          f"learn-gate cov/prec {a.get(f'learn_coverage@{c0}')}/"
+          f"{a.get(f'learn_precision@{c0}')} (alias {a.get(f'alias_learn_precision@{c0}')}) "
+          f"conf AUC {a.get(f'conf_auc@{c0}')} "
           f"s5 wins {a.get(f's5_wins@{c0}')} member ok {a.get(f's5_member_ok@{c0}')}")
     twins = doc["meta"].get("alias_twins") or {}
     if twins:
@@ -1192,7 +1213,7 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
         f"new {new['meta'].get('rev')}/{new['meta'].get('code_sha')} override {new['meta'].get('override')}")
     if not common:
         return 2
-    out(f"{'cut':<5}{'metric':<17}{'base':>8}{'new':>8}{'delta':>8}  {'CI95 (device cluster)':<22}{'+/-':>8}{'p':>9}")
+    out(f"{'cut':<5}{'metric':<22}{'base':>8}{'new':>8}{'delta':>8}  {'CI95 (device cluster)':<22}{'+/-':>8}{'p':>9}")
     paired: dict[str, float | None] = {}
     for cut in sorted({k[2] for k in common}, reverse=True):
         ks = [k for k in common if k[2] == cut]
@@ -1213,19 +1234,22 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
                 better, worse = worse, better
             ci = cluster_bootstrap(cl, vb, ones, vn, ones)
             paired[f"{name}@{cut}"] = mn[name] - mb[name] if None not in (mn[name], mb[name]) else None
-            out(f"{cut:<5}{name:<17}{_fmt(mb[name]):>8}{_fmt(mn[name]):>8}{_fmt(paired[f'{name}@{cut}'], 2, True):>8}  "
+            out(f"{cut:<5}{name:<22}{_fmt(mb[name]):>8}{_fmt(mn[name]):>8}{_fmt(paired[f'{name}@{cut}'], 2, True):>8}  "
                 f"{'-' if ci is None else f'[{ci[0]:+.2f}, {ci[1]:+.2f}]':<22}{f'{better}/{worse}':>8}"
                 f"{_fmt_p(mcnemar_p(better, worse)):>9}")
-        for name, flag in (("label_precision", "lok"), ("learn_precision", "lokl")):
-            ci = cluster_bootstrap(cl, [int(r["ok"] and r[flag]) for r in B], [int(r[flag]) for r in B],
-                                   [int(r["ok"] and r[flag]) for r in N], [int(r[flag]) for r in N])
+        for name, flag, right in (("label_precision", "lok", "ok"), ("learn_precision", "lokl", "ok"),
+                                  ("alias_label_precision", "lok", "aok"),
+                                  ("alias_learn_precision", "lokl", "aok")):
+            hb = [int(bool(r.get(right, r["ok"]) and r[flag])) for r in B]
+            hn = [int(bool(r.get(right, r["ok"]) and r[flag])) for r in N]
+            ci = cluster_bootstrap(cl, hb, [int(r[flag]) for r in B], hn, [int(r[flag]) for r in N])
             d = None if None in (mb[name], mn[name]) else mn[name] - mb[name]
             paired[f"{name}@{cut}"] = d
-            out(f"{cut:<5}{name:<17}{_fmt(mb[name]):>8}{_fmt(mn[name]):>8}{_fmt(d, 2, True):>8}  "
+            out(f"{cut:<5}{name:<22}{_fmt(mb[name]):>8}{_fmt(mn[name]):>8}{_fmt(d, 2, True):>8}  "
                 f"{'-' if ci is None else f'[{ci[0]:+.2f}, {ci[1]:+.2f}]':<22}")
         for name in ("margin_auc", "conf_auc"):
             d = None if None in (mb[name], mn[name]) else mn[name] - mb[name]
-            out(f"{cut:<5}{name:<17}{_fmt(mb[name], 3):>8}{_fmt(mn[name], 3):>8}{_fmt(d, 3, True):>8}")
+            out(f"{cut:<5}{name:<22}{_fmt(mb[name], 3):>8}{_fmt(mn[name], 3):>8}{_fmt(d, 3, True):>8}")
         by: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
         for b, n in zip(B, N):
             by[str(n["dev"])][0] += 1
@@ -1238,12 +1262,12 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
     for metric, limit in tol.items():
         d = paired.get(metric)
         if d is None:
-            out(f"  {metric:<22} not measured")
+            out(f"  {metric:<27} not measured")
             continue
         worse_by = d if metric.split("@")[0] in LOWER_IS_BETTER else -d
         verdict = "FAIL" if worse_by > float(limit) + 1e-9 else "ok"
         failed |= verdict == "FAIL"
-        out(f"  {metric:<22} {d:+.2f}  (tol {float(limit):.2f})  {verdict}")
+        out(f"  {metric:<27} {d:+.2f}  (tol {float(limit):.2f})  {verdict}")
     return 1 if failed else 0
 
 

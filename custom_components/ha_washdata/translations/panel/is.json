@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Liðið {time}",
+    "finish_at": "Lýkur kl. {time}",
+    "last_cycle": "Síðasta lota: {program}",
+    "last_cycle_plain": "Síðasta lota",
+    "cycles_total": "Lotur: {count}",
+    "per_week": "Um {per_week} lotur á viku",
+    "per_week_one": "Um {per_week} lotu á viku",
+    "per_week_other": "Um {per_week} lotur á viku",
+    "ended": "Lauk {when}",
     "min": "mín.",
     "entity_not_found": "Eining fannst ekki",
     "running_long": "Keyrir lengur",
@@ -8,6 +17,18 @@
     "progress": "framvinda",
     "show_time_remaining": "Sýna tíma sem eftir er",
     "show_percentage": "Sýna prósentu",
+    "maintenance": {
+      "off": "Af",
+      "show_due": "Aðeins tímabær verk",
+      "show_all": "Öll verk með framvindu",
+      "no_reminders": "Engar áminningar stilltar.",
+      "not_found": "Engar viðhaldsáminningar fundust fyrir þetta tæki.",
+      "setup": "Settu þær upp í WashData",
+      "mark_done": "Merkja sem lokið",
+      "confirm": "Pikkaðu aftur til að staðfesta",
+      "position_top": "Efst",
+      "position_bottom": "Neðst"
+    },
     "layout": {
       "tile": "Reitur (þjappað)",
       "detail": "Nánar (ítarlegt)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Gera hlé",
       "resume": "Halda áfram",
-      "terminate": "Ljúka lotu",
+      "terminate": "Ljúka",
       "record_start": "Hefja upptöku",
       "record_stop": "Stöðva upptöku",
       "program": "Prógramm",
-      "open_panel": "Opna WashData"
+      "open_panel": "Opna WashData",
+      "cancel": "Hætta við",
+      "unload": "Merkja sem losað"
     },
     "editor": {
+      "show_power": "Sýna núverandi afl",
+      "show_elapsed": "Sýna liðinn tíma",
+      "show_finish_time": "Sýna lokatíma",
+      "show_last_cycle": "Sýna síðustu lotu í aðgerðaleysi",
+      "show_usage": "Sýna fjölda lotna og hversu oft tækið gengur",
+      "maintenance": "Viðhaldsverk",
+      "maintenance_position": "Staðsetning viðhaldsverka",
+      "maintenance_mark_done": "Sýna hnappinn „Merkja sem lokið“",
       "layout": "Útlit",
       "entity": "Tækjaeining",
       "entities": "Tæki",
@@ -115,7 +146,7 @@
     "apply_trim": "Beita klippingu",
     "auto_detect_split": "Sjálfvirk skynjun",
     "auto_label_cycles": "Sjálfvirk merkingarlotur",
-    "auto_label_cycles_tip": "Gefðu ómerktum lotum heiti þegar samsvörunaröryggi þeirra nær þröskuldinum.",
+    "auto_label_cycles_tip": "Gefðu ómerktum lotum heiti þegar svipmót þeirra nær þröskuldinum.",
     "cancel": "Hætta við",
     "clear_debug": "Hreinsaðu villuleitargögn",
     "clear_splits": "Hreinsa",
@@ -135,8 +166,8 @@
     "done": "Búið",
     "edit": "Breyta",
     "export": "Útflutningur",
-    "force_stop": "Þvingaðu stöðvun",
-    "force_stop_tip": "Endaðu núverandi lotu strax og merktu hana sem þvingað stöðvaða",
+    "force_stop": "Ljúka",
+    "force_stop_tip": "Tækið er búið en WashData missti af því: ljúktu lotunni núna með stöðuna Lokið",
     "ignore": "Hunsa",
     "import_json": "Flytja inn frá JSON",
     "inspect": "Skoðaðu",
@@ -270,11 +301,20 @@
     "review_something_else": "Eitthvað annað…",
     "review_not_sure": "Veit ekki",
     "review_prev": "Fyrri lota",
-    "review_next": "Næsta lota"
+    "review_next": "Næsta lota",
+    "apply_fix": "Notaðu leiðréttingu",
+    "cancel_cycle": "Hætta við",
+    "mark_unloaded": "Merkja sem losað",
+    "mark_unloaded_tip": "Þú tókst þvottinn út: stöðvaðu losunaráminninguna og hreinsaðu tilkynningu hennar",
+    "cancel_cycle_tip": "Þú stöðvaðir kerfið of snemma: endaðu lotuna án lokatilkynningar og án þess að WashData læri af henni",
+    "keep_cycle": "Láta lotuna halda áfram"
   },
   "note": {
     "off_delay": {
       "effective": "Lota sem er lokið bíður í raun {eff} s, ekki {delay} s: Lágm. slökkubil ({gap} s) er lengra og gengur fyrir."
+    },
+    "end_setting": {
+      "default": "Sjálfgefið: {value}"
     }
   },
   "conflict": {
@@ -287,8 +327,8 @@
     "confidence": {
       "auto": "Verður að vera við eða yfir Samsvarþröskuldi ({match})",
       "learning": "Verður að vera við eða yfir Samsvarþröskuldi ({match})",
-      "match_for_auto": "Verður að vera við eða undir Sjálfvirkri merkingaöryggi ({alc})",
-      "match_for_learning": "Verður að vera við eða undir Námsöryggi ({lc})"
+      "match_for_auto": "Verður að vera við eða undir stillingunni „Svipmót fyrir sjálfvirka merkingu“ ({alc})",
+      "match_for_learning": "Verður að vera við eða undir stillingunni „Svipmót fyrir nám“ ({lc})"
     },
     "duration_ratio": {
       "max": "Verður að vera meira en Lágm. lengdarhlutfall ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Léleg samsvörun"
   },
   "lbl": {
+    "usage_range": "Tímabil",
+    "usage_range_30": "síðustu 30 dagar",
+    "usage_range_90": "síðustu 90 dagar",
+    "usage_range_365": "síðasta ár",
+    "usage_range_all": "öll sagan",
     "task_name": "Verk",
     "every_cycles": "Millibil (lotur)",
     "every_days": "Millibil (dagar)",
@@ -431,7 +476,7 @@
     "cohesion_low": "⚠ lág samheldni {pct}%",
     "compare_profiles": "Bera saman við snið",
     "confidence": "Öryggi",
-    "confidence_threshold": "Öryggisþröskuldur",
+    "confidence_threshold": "Svipmótsþröskuldur",
     "correct_duration": "Rétt lengd (mín., valfrjálst)",
     "correct_profile": "Rétt prófíl",
     "cost": "Kostnaður",
@@ -496,12 +541,9 @@
     "pg_group_detection": "Skynjunarkveikjur",
     "pg_group_timing": "Tímasetningarreglur",
     "pg_idle": "Aðgerðalaus",
-    "pg_poor_match": "Léleg samsvörun",
     "pg_preset": "Forstilling tilraunasvæðis",
     "pg_preset_name": "Nafn á nýrri forstillingu",
     "pg_preset_none": "Veldu forstillingu…",
-    "pg_strong_match": "Sterk samsvörun",
-    "pg_weak_match": "Veik samsvörun",
     "phase_name": "Nafn áfanga",
     "name": "Nafn",
     "phase_timeline": "Tímalína fasa",
@@ -548,7 +590,6 @@
     "quality": "Gæði",
     "tags": "Merki",
     "at": "kl.",
-    "pct_match_confidence": "{pct}% samsvörunaröryggi",
     "ha_restarted": "HA endurræst",
     "from_start": "Frá upphafi",
     "to_end": "Til enda",
@@ -615,7 +656,6 @@
     "eta_mins": "~{n} mín eftir",
     "pg_recent_runs": "Nýlegar keyrslur",
     "pg_load_run": "Endurhlaða þessa keyrslu",
-    "pg_match_confidence": "Áreiðanleiki samsvörunar",
     "n_imported_note": ", {n} fluttar inn",
     "enable_online": "Virkja nettengda eiginleika",
     "anonymous": "Nafnlaus",
@@ -685,6 +725,7 @@
     "rate_quality": "Gefa gæðum einkunn",
     "pg_autolabel": "Sjálfvirk merking",
     "pg_label_review": "Biður um endurskoðun",
+    "pg_label_none": "Ekki merkt",
     "pg_ev_match_reverted": "Samsvörun afturkölluð",
     "pg_ev_verified_pause": "Staðfest hlé",
     "n_samples": "{n} sýni",
@@ -718,7 +759,15 @@
     "bp_required": "nauðsynlegt",
     "pg_runs_as": "notað sem {value}",
     "review_this_cycle": "Þessi lota",
-    "review_usual": "Venjulegt fyrir {name}"
+    "review_usual": "Venjulegt fyrir {name}",
+    "similarity": "Svipmót",
+    "pg_similarity": "Svipmót",
+    "match_similarity": "svipmót {value}",
+    "chg_src_suggestions": "beitt úr tillögum",
+    "chg_src_store": "úr samfélagsversluninni",
+    "chg_src_undo_import": "endurheimt með „Afturkalla innflutning“",
+    "chg_src_import": "úr innflutningi",
+    "sug_safety_fix": "Leiðrétting"
   },
   "log": {
     "all_levels": "Öll stig",
@@ -800,8 +849,8 @@
     "wipe_all_title": "Þurrka út öll gögn",
     "wipe_all_msg": "⚠️ Þetta eyðir varanlega ÖLLUM lotum og prófílum. Þetta er ekki hægt að afturkalla.",
     "wipe_all_ok": "Þurrka út allt",
-    "force_stop_title": "Þvinga stöðvun lotu",
-    "force_stop_msg": "Þvinga virku lotuna til að stöðvast núna? Lotan verður vistuð sem trufluð.",
+    "force_stop_title": "Ljúka lotu",
+    "force_stop_msg": "Er tækið búið? WashData vistar lotuna með stöðuna Lokið og sendir lokatilkynninguna. Lota sem er styttri en Lágm. lotulengd er samt vistuð með stöðuna Truflað, nema hún hafi staðið yfir í að minnsta kosti 55% af venjulegri lengd lærðs kerfis. Ef þú stöðvaðir kerfið of snemma skaltu frekar nota Hætta við.",
     "store_import": "Flytja inn viðmiðunarlotu",
     "store_share": "Deila í samfélagsverslun",
     "store_share_device": "Deila þessu tæki",
@@ -817,9 +866,20 @@
     "undo_import_ok": "Afturkalla innflutning",
     "undo_import_title": "Afturkalla síðasta innflutning",
     "bp_replace_title": "Skipta út uppsettu sniðmáti?",
-    "bp_replace_library_msg": "Home Assistant er með aðra útgáfu af \"{name}\". Skipta henni út fyrir þá úr sniðmátasafninu? Sjálfvirkni sem notar hana breytist með henni."
+    "bp_replace_library_msg": "Home Assistant er með aðra útgáfu af \"{name}\". Skipta henni út fyrir þá úr sniðmátasafninu? Sjálfvirkni sem notar hana breytist með henni.",
+    "cancel_cycle_title": "Hætta við lotu",
+    "cancel_cycle_msg": "Hætta við lotuna? Hún verður vistuð sem trufluð: engin lokatilkynning, engin losunaráminning og WashData lærir ekki af henni.",
+    "cancel_start_msg": "Hætta við ræsinguna? Ekkert verður vistað: engin lokatilkynning, engin losunaráminning og WashData lærir ekki af henni."
   },
   "msg": {
+    "usage_too_short": "Ekki næg saga enn til að sýna hversu oft tækið er í gangi.",
+    "usage_rate": "Um {per_week} lotur á viku ({per_month} á mánuði)",
+    "usage_rate_one": "Um {per_week} lotu á viku ({per_month} á mánuði)",
+    "usage_rate_other": "Um {per_week} lotur á viku ({per_month} á mánuði)",
+    "usage_gap": ", yfirleitt á {days} daga fresti",
+    "usage_gap_one": ", yfirleitt á {days} dags fresti",
+    "usage_gap_other": ", yfirleitt á {days} daga fresti",
+    "usage_none": "Engar lotur á þessu tímabili.",
     "custom_task_limit": "Þú hefur náð hámarki upp á {max} verk.",
     "custom_tasks_intro": "Bættu við öllu öðru sem þú vilt fá áminningu um. Verk er tímabært þegar annað hvort millibilið næst; hafðu annað autt eða 0 til að nota aðeins hitt.",
     "maintenance_due_sensor_hint": "Tvíundarskynjarinn Viðhald tímabært er á meðan eitthvert verk er tímabært, fyrir þína eigin tilkynningasjálfvirkni.",
@@ -841,7 +901,7 @@
     "artifact_header_other": "{n} frávik fundust í þessari lotu",
     "artifact_pause_detail": "Aflið féll nærri núlli í ~{n}s og kom svo aftur. Líklega var hurðin opnuð eða gert hlé á lotunni.",
     "artifact_spike_detail": "Fór yfir venjulegt aflband í ~{n}s.",
-    "auto_label_intro": "Úthlutaðu sniðum á ómerktar lotur þar sem samsvörun þeirra hreinsar þröskuldinn.",
+    "auto_label_intro": "Úthlutaðu sniðum á ómerktar lotur þar sem svipmót þeirra nær þröskuldinum.",
     "cleanup_intro": "Allar merktar lotur lagðar hver yfir aðra. Hakaðu við frávik og fjarlægðu svo merkingu þeirra (þær haldast í sögunni en móta ekki lengur þetta snið) eða eyddu þeim.",
     "clear_debug_hint": "Fjarlægðu vistuð villuleitargögn til að losa um pláss.",
     "collecting_data": "Safnar gögnum. Lotur sem vantar áður en fínstilling getur hafist: {need} ({current}/{min}).",
@@ -960,7 +1020,7 @@
     "toast_delete_failed": "Eyðing mistókst: {error}",
     "toast_error": "Villa: {error}",
     "toast_failed": "Mistókst: {error}",
-    "toast_force_stop_failed": "Þvinguð stöðvun mistókst: {error}",
+    "toast_force_stop_failed": "Ekki tókst að ljúka lotunni: {error}",
     "toast_name_required": "Nafn er krafist",
     "toast_no_automation": "Get ekki búið til sjálfvirkni hér",
     "toast_profile_name_required": "Nafn sniðs er krafist",
@@ -1082,6 +1142,7 @@
     "coverage_gap_cluster": "Nýlegar ómerktar lotur ({count}), um {min} mín. hver, líta út eins og eitt kerfi sem þú hefur ekki enn búið til.",
     "pg_label_yes": "Yrði merkt \"{name}\" við lok lotu",
     "pg_label_no": "Myndi biðja um endurskoðun: {reason}",
+    "pg_label_skip": "Yrði hvorki merkt né beðið um endurskoðun: {reason}",
     "live_match_debug_tip": "Öryggi: hversu vel núverandi aflferill passar við efsta kandídatsprófílinn (0-100%). Óljóst: tveir bestu kandídatarnir eru innan við 5% hvor frá öðrum - merkið er óvíst þar til lotunni lýkur.",
     "feedback_detected": "WashData greindi: {name}",
     "pg_outcome_stale": "Stillingum hefur verið breytt síðan þessi hermun keyrði. Hún sýnir enn gömlu niðurstöðuna.",
@@ -1099,9 +1160,8 @@
     "hist_warn_naive_time_other": "{n} tímastimplar hafa ekkert tímabelti og voru lesnir sem UTC. Ef skráin notar staðartíma hliðrast lotur um UTC-frávikið þitt, og mælingar í kringum skipti yfir í sumartíma geta glatast.",
     "hist_tail_trimmed": "{min} mín. bið eftir lok lotunnar var klippt af, eins og samþættingin gerir í rauntíma",
     "invalid_threshold_pair": "Stöðvunarþröskuldur ({stop} W) verður að vera undir Ræsingarþröskuldi ({start} W). Ekkert var vistað; breyttu báðum saman.",
-    "end_gate_check_failed": "Ekki var hægt að bera tímastillingarnar sem lagðar voru til saman við hlé þessa tækis. Ekkert var vistað; reyndu aftur.",
+    "end_gate_check_failed": "Ekki var hægt að bera leiðréttinguna saman við lotur þessa tækis. Ekkert var vistað; reyndu aftur.",
     "analysis_superseded": "Stillingar eða gögn lotna breyttust meðan á greiningunni stóð. Keyrðu hana aftur.",
-    "analysis_check_failed": "Ekki var hægt að bera tímastillingarnar sem lagðar voru til saman við hlé þessa tækis. Keyrðu hana aftur.",
     "apply_cycles_changed": "Lota var vistuð á meðan verið var að nota tillögurnar. Engri stillingu var breytt og tillögurnar voru hreinsaðar. Keyrðu tillögugreininguna aftur.",
     "import_undo_hint": "Endurheimtarpunktur frá því fyrir síðasta innflutning ({when}) er geymdur með {profiles} prófíl(um) og {cycles} lotu(m).",
     "replace_undo_hint": "Endurheimtarpunktur er vistaður fyrst, svo þú getur afturkallað þennan innflutning undir Útflutningur / Innflutningur.",
@@ -1134,7 +1194,8 @@
     "extend_no_history": "Home Assistant hefur engar mælingar frá þessari innstungu eftir lotuna.",
     "extend_overlaps": "Ekki er hægt að færa endann fram yfir upphaf næstu lotu.",
     "extend_too_far": "Hægt er að færa endann mest 4 klst. fram yfir skráðu lotuna.",
-    "extend_not_live": "Aðeins er hægt að lengja lotu sem þetta tæki skráði."
+    "extend_not_live": "Aðeins er hægt að lengja lotu sem þetta tæki skráði.",
+    "toast_cancel_failed": "Ekki tókst að hætta við lotuna: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Uppþvottavél: sekúndur undir Stöðvunarþröskuldi frá síðustu virkni sem þarf til að ljúka biðinni eftir lokaútdælingu að lokinni væntanlegri lengd",
@@ -1239,7 +1300,7 @@
       "label": "Tímasetning og gæsla"
     },
     "triggers": {
-      "intro": "Valfrjálsir aukahlutir: lokakveikja, hurðarskynjari, hlérofi og losunaráminning.",
+      "intro": "Valfrjálsir aukahlutir: lokakveikja, hurðarskynjari, hlérofi og losunarstaðfesting.",
       "label": "Kveikjar og dyr"
     }
   },
@@ -1269,15 +1330,15 @@
       "label": "Hám. hrukkuleys-afl"
     },
     "auto_label_confidence": {
-      "doc": "Samsvörunarskor í lok lotu sem kerfið er merkt við eða yfir án þess að spyrja. Hækkaðu það fyrir meiri vissu; lækkaðu það til að merkja fleiri lotur sjálfkrafa. Hafðu það yfir Námsöryggi.",
-      "label": "Sjálfvirk merkingaöryggi"
+      "doc": "Svipmót í lok lotu sem kerfið er merkt við eða yfir án þess að spyrja. Hækkaðu það fyrir meiri vissu; lækkaðu það til að merkja fleiri lotur sjálfkrafa. Hafðu það yfir stillingunni „Svipmót fyrir nám“.",
+      "label": "Svipmót fyrir sjálfvirka merkingu"
     },
     "auto_maintenance": {
       "doc": "Næturhreinsun: merkir gamlar lotur sem passa nú greinilega við kerfi, endurbyggir ferla kerfa, uppfærir fráviksmerkingar og heilsu lotna, og fjarlægir villuleitarspor ef slökkt er á Vista villuleitarspor. Lotum og aflsporum þeirra er alltaf haldið.",
       "label": "Sjálfvirkt viðhald (næturþrif)"
     },
     "completion_min_seconds": {
-      "doc": "Lotur sem eru styttri en þetta (prufukeyrslur, hurð opnuð til að bæta við sokki) eru vistaðar sem Truflað og fá enga lokatilkynningu.",
+      "doc": "Lotur sem eru styttri en þetta (prufukeyrslur, hurð opnuð til að bæta við sokki) eru vistaðar sem Truflað og fá enga lokatilkynningu. Stutt kerfi sem WashData hefur lært fær samt stöðuna Lokið ef það stóð yfir í að minnsta kosti 55% af venjulegri lengd sinni og að minnsta kosti 2,5 mín. (5 sek. fyrir dælu).",
       "label": "Lágm. lotulengd"
     },
     "curve_preroll_seconds": {
@@ -1340,8 +1401,8 @@
       "label": "Lágm. lengd (Truflað)"
     },
     "learning_confidence": {
-      "doc": "Lægsta samsvörunarskor til að merkja lotu sem er lokið. Skýr sigurvegari er merktur; tvísýnt tilvik fer í yfirferðarbiðröðina í Lotum. Fyrir neðan þetta er ekkert merkt eða spurt. Hafðu það undir Sjálfvirku merkingaöryggi.",
-      "label": "Námsöryggi"
+      "doc": "Lægsta svipmót til að merkja lotu sem er lokið. Skýr sigurvegari er merktur; tvísýnt tilvik fer í yfirferðarbiðröðina í Lotum. Fyrir neðan þetta er ekkert merkt eða spurt. Hafðu það undir stillingunni „Svipmót fyrir sjálfvirka merkingu“.",
+      "label": "Svipmót fyrir nám"
     },
     "linked_device": {
       "doc": "Valfrjálst. Sýndu þetta WashData-tæki undir öðru tæki (t.d. snjalltenglinum) í Home Assistant, sem „Tengt í gegnum ...“.",
@@ -1412,12 +1473,11 @@
       "label": "Beinar framfaraþjónustur"
     },
     "notify_only_when_home": {
-      "doc": "Tilkynntu aðeins þegar að minnsta kosti einn af einstaklingunum hér fyrir ofan er heima.",
       "label": "Tilkynna aðeins þegar heima"
     },
     "notify_people": {
-      "doc": "person.* einingar sem „Tilkynna aðeins þegar heima“ athugar.",
-      "label": "Fólk (fyrir Aðeins Heima)"
+      "doc": "Tilkynningar bíða þar til að minnsta kosti einn þessara einstaklinga er heima. Skildu eftir autt til að tilkynna alltaf.",
+      "label": "Tilkynna aðeins þegar einhver þessara einstaklinga er heima"
     },
     "notify_pre_complete_message": {
       "doc": "Texti hverrar framvinduuppfærslu í beinni. Sniðbreytur: {device}, {program}, {minutes} (mínútur eftir), {finish_time} (áætlaður lokatími, t.d. 14:30). Ef önnur breyta er notuð gildir sjálfgefni textinn.",
@@ -1444,15 +1504,15 @@
       "label": "Tilkynninga­fyrirsögn"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Mínútur eftir að lotu lýkur þar til áminningin „tæmdu vélina“ berst. 0 slekkur á henni.",
-      "label": "Losunarminni-seinkun"
+      "doc": "Mínútur eftir að lotu lýkur þar til áminningin berst, og milli endurtekninga.",
+      "label": "Seinkun áminningar"
     },
     "notify_unload_repeat": {
-      "doc": "Sendu losunaráminninguna aftur á \"Losunarminni-seinkun\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit). Krefst Dyraskynjareiningar, Losunarstaðfestingareiningar eða \"Staðfesta losun handvirkt\".",
+      "doc": "Sendu áminninguna aftur á \"Seinkun áminningar\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit). Ef eigandi símans er ekki heima birtist \"Minna mig á heima\" í staðinn: símar eigandans þagna og fá eina áminningu við heimkomu.",
       "label": "Endurtaka þar til losað"
     },
     "off_delay": {
-      "doc": "Hversu lengi aflið þarf að haldast lágt áður en lotunni er lokið. Ef aflið kemur aftur innan þessa tíma heldur lotan áfram. Uppþvottavélar geta verið kyrrar í 20-60 mín. við þurrkun, svo stilltu þetta lengur.",
+      "doc": "Stysti tími sem aflið þarf að haldast lágt áður en lotunni er lokið. Ef aflið kemur aftur innan þessa tíma heldur lotan áfram. Löng hlé, eins og þurrkun í uppþvottavél, falla undir Lágm. slökkubil, svo þessi tími þarf ekki að endast lengur en þau.",
       "label": "Slökkvitöf"
     },
     "pause_cuts_power": {
@@ -1484,7 +1544,7 @@
       "label": "Lágm. lengdarhlutfall"
     },
     "profile_match_threshold": {
-      "doc": "Samsvörunarskor í beinni sem lota þarf áður en snjöll lokun eða hrukkuvarnarlok mega ljúka henni snemma. Breytir ekki kerfinu sem birtist. Hækkaðu það ef veikar samsvaranir ljúka lotum of snemma; lækkaðu það ef skýrar samsvaranir bíða út slökkvitöfina.",
+      "doc": "Svipmót sem samsvörun í beinni þarf áður en snjöll lokun eða hrukkuvarnarlok mega ljúka lotunni snemma. Breytir ekki kerfinu sem birtist. Hækkaðu það ef veikar samsvaranir ljúka lotum of snemma; lækkaðu það ef skýrar samsvaranir bíða út slökkvitöfina.",
       "label": "Samsvarþröskuldur"
     },
     "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
     },
     "unload_confirm_entity": {
       "label": "Losunarstaðfestingareining",
-      "doc": "Valfrjálst. Hvaða eining sem er sem staðfestir að þvotturinn hafi verið tekinn út, fyrir vélar án hurðarskynjara (hnappur, input_button, hreyfiskynjari, sena). Hver stöðubreyting telst, nema þegar slökkt er eða einingin verður ótiltæk. Virkjar einnig losunaráminninguna."
-    },
-    "unload_track_without_door": {
-      "label": "Staðfesta losun handvirkt",
-      "doc": "Keyrðu losunaráminninguna án hurðarskynjara eða staðfestingareiningar. Staðfestu losunina úr þinni eigin sjálfvirkni með hnappinum \"Merkja sem losað\" eða þjónustunni ha_washdata.mark_unloaded. Hunsað þegar Dyraskynjareining er stillt."
+      "doc": "Valfrjálst. Hvaða eining sem er sem staðfestir að þvotturinn hafi verið tekinn út, fyrir vélar án hurðarskynjara (hnappur, input_button, hreyfiskynjari, sena). Hver stöðubreyting telst, nema þegar slökkt er eða einingin verður ótiltæk."
     },
     "notify_icon_color": {
       "label": "Tilkynningalitur",
@@ -1608,6 +1664,14 @@
     },
     "share_name": {
       "doc": "Sýndu reikningsnafnið þitt sem upphleðsluaðila lotna sem þú deilir. Slökkt: deilt án nafns."
+    },
+    "notify_unload_enabled": {
+      "label": "Losunaráminning",
+      "doc": "Minnir þig á að tæma vélina eftir lokna lotu. Virkar sjálfstætt: ýttu á \"Tæmt\" í tilkynningunni (farsímaforrit) eða ýttu á hnappinn \"Merkja sem losað\". Dyraskynjareining eða Losunarstaðfestingareining (Kveikjar og dyr) staðfestir það líka."
+    },
+    "notify_unload_message": {
+      "label": "Áminningarskilaboð",
+      "doc": "Meginmál áminningarinnar. Breytur: {device}, {duration} (mínútur frá lokum), {duration_hm} (1 h 05 min), {delay} (Seinkun áminningar). Ef önnur breyta er notuð gildir sjálfgefni textinn."
     }
   },
   "setting_group": {
@@ -1688,6 +1752,12 @@
     },
     "profile_evidence": {
       "label": "Grunnur sniða"
+    },
+    "unload_confirmation": {
+      "label": "Losunarstaðfesting"
+    },
+    "pump": {
+      "label": "Dæla"
     }
   },
   "status": {
@@ -1732,21 +1802,9 @@
         "higher": "Merkir færri lotur sjálfkrafa – fleiri fara í yfirferð",
         "lower": "Merkir fleiri lotur sjálfkrafa – sumar kunna að vera rangar"
       },
-      "end_energy_threshold": {
-        "higher": "Lokar aðeins lotum með umtalsverðan orkuNotkun",
-        "lower": "Lokar einnig styttri eða orkuminni lotum"
-      },
       "learning_confidence": {
-        "higher": "Lærir aðeins af mjög öruggum samsvörunum – hægar en áreiðanlegra",
+        "higher": "Lærir aðeins af nánum samsvörunum; hægar en áreiðanlegra",
         "lower": "Lærir af fleiri lotum – líkan kann að verða ónákvæmara"
-      },
-      "min_off_gap": {
-        "higher": "Lengra hlé þarf áður en ný lota byrjar",
-        "lower": "Stutt hlé nægir – lotur á eftir hverri annarri kunna að skiptast"
-      },
-      "min_power": {
-        "higher": "Minna næmt fyrir biðstöðuafli; mjög hljóðlát kerfi kunna að gleymast",
-        "lower": "Næmara – biðstöðuafl gæti skráðst sem virkni"
       },
       "no_update_active_timeout": {
         "higher": "Meiri tími áður en föst lota er þvinguð stöðvuð",
@@ -1757,7 +1815,7 @@
         "lower": "Hraðari lokagreining – hentar tækjum með skýra kveikt/slökkt-hegðun"
       },
       "profile_match_threshold": {
-        "higher": "Aðeins mjög öruggar samsvörunir staðfestar – fleiri lotur vera ómerktar",
+        "higher": "Aðeins nánari samsvaranir staðfestar; fleiri lotur verða ómerktar",
         "lower": "Fleiri lotur samsvara – sumar kunna að vera lítið eitt rangar"
       },
       "start_threshold_w": {
@@ -1780,17 +1838,12 @@
       "match_interval_capped": "Takmarkað þannig að {persistence} samfelldar samsvaranir rúmist innan {pct}% af stysta kerfinu ({shortest}s); uppfærslutíðnin ein og sér (miðgildi={median}s) hefði stungið upp á lengra bili.",
       "match_interval_floored": "Stysta kerfið ({shortest}s) myndi takmarka þetta við {cap}s, undir {minimum}s lágmarkinu, svo lágmarkið er notað: {persistence} samfelldar samsvaranir taka {budget}s, yfir {pct}% af því kerfi. Samsvörun keyrir aðeins þegar mæling berst (miðgildi={median}s), svo þetta kostar ekkert.",
       "max_duration_ratio": "Byggt á lengd merktra lota (p95={p95}).",
-      "min_off_gap": "Byggt á {gaps} mældum millibilum milli lota (p05={p05}s). Lágmark tækis: {floor}s.",
-      "min_off_gap_bridge": "Stærðin valin til að brúa lengsta kyrrðartímabilið innan lotu: {span}s + 60s biðminni, úr {spans} brúuðum bilum yfir {cycles} hreinar lotur (helst undir stysta bilinu þínu, {ceiling}s, milli tveggja keyrslna).",
-      "min_power": "40% af lægsta virka afli við p05 ({p05}W) yfir {cycles} hreinar lotur, sem heldur slökkviþröskuldinum undir raunverulegri notkun.{excl}",
       "no_update_timeout": "Byggt á mældri uppfærslutíðni (p95={p95}s) * 20 (lágm. 60s).",
       "off_delay_device_floor": "Notaði tækjasértækt öruggt lágmark fyrir {device} ({floor}s).",
       "off_delay_generic_floor": "Notaði almennt öruggt lágmark ({floor}s).",
       "off_delay_pauses": "Stærðin valin til að endast lengur en raunveruleg hlé: p95 fyrir hlé innan lotu {p95}s + 60s biðminni, úr {pauses} hléum yfir {cycles} hreinar lotur (lágmark {floor}s).",
       "standby_floor": "Sérhver nýleg lota dró enn {idle}W þegar henni lauk, þannig að þröskuldur undir því getur aldrei séð að tækið slökkni. Haldið yfir því; {cycles} hreinar lotur í yfirlitinu hafa aldrei gert hlé undir því í meira en {pause}s.",
-      "thr_batch": "Rétt yfir lægsta virka afli (p05) yfir {cycles} lotur ({p05}W), svo ræsingar náist snemma og stöðvunarþröskuldurinn haldist undir lægsta gangafli.",
       "watchdog": "Haldið eins lágu og óhætt er (rétt yfir p95-uppfærslubilinu {p95}s og að minnsta kosti 2x sýnatökubilinu {median}s, lágm. 30s) svo að stöðnun greinist fljótt án falskra stöðvana.",
-      "end_energy_floor": "Hækkað upp í lágmarkið sem Stöðvunarþröskuldur ({stop} W) yfir Slökkvitöf ({off_delay} s) felur í sér; fyrir neðan það getur lotan aðeins endað eftir varaleið.",
       "max_duration_ratio_default": "Aftur í sjálfgefið gildi: lægra hámark hafnar réttu kerfi í hvert sinn sem keyrsla er lengri en venjulega.",
       "min_duration_ratio_default": "Aftur í sjálfgefið gildi: hærra lágmark kemur í veg fyrir að lota í gangi þekkist fyrr en hún er vel á veg komin.",
       "start_above_running": "Dæmigert lágt gangafl þessa tækis er {low} W, en ræsingarþröskuldurinn er {start} W, svo keyrsla á því stigi greinist aldrei. Ræsing stillt á helming þess stigs, stöðvun undir því."
@@ -1855,10 +1908,13 @@
     "auto_label_complete": "Sjálfvirkt merki lokið",
     "automation_deleted": "Sjálfvirkni eytt",
     "correction_submitted": "Leiðrétting lögð fram",
-    "cycle_force_stopped": "Lota þvingað stöðvuð",
+    "cycle_force_stopped": "Lotu lokið",
     "cycle_labelled": "Lota merkt",
     "cycle_paused": "Hlé gert á lotunni",
     "cycle_resumed": "Lota hafin aftur",
+    "marked_unloaded": "Merkt sem losað",
+    "unload_nothing_waiting": "Ekkert bíður þess að vera losað",
+    "mark_unloaded_failed": "Ekki tókst að merkja sem losað: {error}",
     "cycle_trimmed": "Lota klippt til",
     "cycles_merged": "Lotur sameinaðar",
     "envelope_rebuilt": "Umslag endurbyggt",
@@ -1933,7 +1989,10 @@
     "store_import_failed": "Innflutningur mistókst: {error}",
     "store_imported": "Flutt inn í {profile}",
     "store_no_appliance": "Stilltu fyrst vörumerki og gerð tækisins í Stillingum.",
+    "store_not_english": "Samfélagsverslunin tekur aðeins við ensku: bókstöfum A-Z, tölustöfum og venjulegum greinarmerkjum, að hámarki {max} stafir. Breyttu \"{value}\" og deildu aftur.",
+    "store_no_letter_or_digit": "Heiti í samfélagsversluninni þarf að innihalda að minnsta kosti einn bókstaf eða tölustaf. Breyttu \"{value}\" og deildu aftur.",
     "store_share_failed": "Deiling mistókst: {error}",
+    "store_already_shared": "Er nú þegar í samfélagsversluninni sem \"{program}\".",
     "store_shared": "Deilt í samfélagsversluninni, bíður yfirferðar.",
     "appliance_added": "Tæki bætt við, bíður samþykkis",
     "brand_added": "Vörumerki bætt við, bíður samþykkis",
@@ -2009,7 +2068,9 @@
     "copy_failed": "Afritun mistókst. Veldu textann og afritu handvirkt.",
     "automation_label_failed": "Sjálvvirkni búinn til, en WashData-merkimiðann eða flokkinn var ekki hægt að bæta við.",
     "review_answered": "Vistað: {program}",
-    "cycle_extended": "Endir lotunnar færður; skráðu mælingunum var bætt við"
+    "cycle_extended": "Endir lotunnar færður; skráðu mælingunum var bætt við",
+    "cycle_cancelled": "Hætt við lotuna",
+    "cancel_no_cycle": "Engin virk lota til að hætta við"
   },
   "trend": {
     "down": "Stefnir niður",
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Nafn kerfisins sem samsvaraði. Ómerkt þýðir að enginn prófíll samsvaraði við lok lotu.",
-    "status_tip": "Niðurstaða lotu: Lokið (eðlilegur endir), Truflað (skyndilegt aflfall), Þvingað stopp (handvirkt) eða Þarf yfirferð (endurgjöf í bið).",
+    "status_tip": "Niðurstaða lotu: Lokið (lauk sjálfkrafa eða með Ljúka), Truflað (skyndilegt aflfall eða Hætta við), Þvingað stöðvað (stöðvuð af öryggismörkum eða gæslunni) eða Þarfnast endurskoðunar (endurgjöf í bið).",
     "date_tip": "Dagsetning og tími þegar lotan hófst.",
     "duration_tip": "Heildarkeyrslutími lotu frá upphafi til enda.",
     "energy_tip": "Heildarorka sem notuð var (kWh), reiknuð út frá afli yfir tíma.",
     "cost_tip": "Orkukostnaður þessarar lotu, festur þegar henni lauk. Þegar Tímaveginn kostnaður er virkur er hver stund reiknuð á eigin verði; annars á verðinu í lokin. Stilltu verð í Stillingum til að fylla þetta út.",
-    "confidence_tip": "Samsvörunaröryggi prófíls (0-100%). Hversu vel aflferill lotu samsvaraði auðkenndu kerfi.",
     "flags_tip": "Yfirferðar-, frávik- og upprunaflagg fyrir lotuna. Haltu músarbendlinum yfir tákn til að sjá upplýsingar.",
     "cost_dynamic_tip": "Tímavegið: reiknað á því verði sem gilti meðan lotan keyrði (raunverð {price} {cur}/kWh).",
     "dbg_conf": "Öryggi",
     "dbg_mae": "MAE",
-    "dbg_corr": "Fylgni"
+    "dbg_corr": "Fylgni",
+    "similarity_tip": "Hversu mikið aflferill, lengd og orka lotunnar líkjast kerfinu, frá 0 til 1. Mælikvarði á svipmót, ekki líkurnar á að kerfið sé rétt."
   },
   "stat": {
     "avg": "meðalt.",
@@ -2049,7 +2110,7 @@
     "last_run": "síðasta keyrsla {v}",
     "score": "einkunn {pct}%",
     "duration_cv": "lengdar-CV {pct}%",
-    "avg_confidence": "meðal-öryggi {pct}%"
+    "avg_similarity": "meðalt. svipmót {value}"
   },
   "pg_evd": {
     "detected": "Greiningin bar kennsl á að lota væri hafin.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Vörumerki ekki á listanum? Bættu því við samfélagsskrána",
     "add_appliance": "Gerð ekki á listanum? Bættu tækinu þínu við samfélagsskrána",
-    "add_profile": "Bættu við prófíl fyrir þetta tæki á samfélagssíðunni"
+    "add_profile": "Bættu við prófíl fyrir þetta tæki á samfélagssíðunni",
+    "sug_safety_fix": "Lagar stillingu sem kemur í veg fyrir að lotur þessa tækis ljúki eða hefjist. Ekki er hægt að þagga hana."
   },
   "task": {
     "cancelling": "Hætti við...",
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Sæki úr versluninni"
+    },
+    "store_upload": {
+      "running": "Deili í verslunina"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ekkert kerfi passaði",
-    "below_floor": "Undir Námsöryggi",
+    "below_floor": "Undir stillingunni „Svipmót fyrir nám“",
     "ambiguous": "Merkt sem óljós samsvörun",
     "margin": "Of nálægt næstbesta kerfinu",
     "unknown_profile": "Kerfið er ekki lengur til",

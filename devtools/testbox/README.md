@@ -78,10 +78,13 @@ Everything lives under `devtools/testbox/`:
 | `assert_run.py` | the acceptance checks, run by `smoke.sh` step 7 |
 | `check_notify_actions.sh` | the notification-ACTION delivery path, ~1 min, standalone |
 | `check_unload_confirm.sh` | unload confirmation without a door sensor (#451): the button entity, the service and the confirmation-entity listener, ~3 min, standalone |
+| `check_finish_cancel.sh` | Finish and Cancel (item 753): both buttons under their names, Finish stores `user_finish` and notifies, Cancel stores `user_cancel` / interrupted and sends nothing; then an automation pressing Force End Cycle and a restart: Repairs names it for that device only (item 757), ~3 min, standalone |
 | `log_check.sh` | fails on a deprecated-API report ("Detected that custom integration 'ha_washdata' ...", a WARNING), an ha_washdata ERROR or a traceback in the box's log; run it right after a check (CI does) |
 | `check_extend_end.sh` | Trim moving a cycle's end past its trace from the recorder (#536): extend, trim back to the same trace and energy, refused at the next run, ~2 min, standalone |
 | `check_clean_restart.sh` | the Clean state across a graceful restart and a SIGKILL crash (#500): original start kept, reminder not resent, door and Mark Unloaded still clear it, ~8 min, standalone |
 | `check_review_actions.sh` | the finish notification's review answers (audit item 1): two actions on the mobile target only, a tap resolves the request, a second tap does nothing, and the listener survives a restart, ~10 min, standalone |
+| `check_safety_fix.sh` | the item 720 suggestion wiring on a Threshold Device and a pump: an import purges a retired pass's entries, the `correction` flag, a lock on Stop refused (`not_mutable`), Dismiss keeps the fix, Apply fix writes Stop after the pass confirms it again and the settings history says `apply_suggestions`, no schema rejection in the log, ~1 min, standalone |
+| `check_sidebar_toggle.sh` | #547 / #548: "Show WashData in the sidebar" through the real options flow (no sidebar title when hidden, still registered at `/ha-washdata`, kept across a restart, shown again), the device page's `configuration_url`, and the 0.4.x charts under `www/ha_washdata` deleted at startup (a user's own file kept), ~2 min, standalone |
 | `support/configuration.yaml` | baseline HA config, copied into `config/` on first start |
 | `config/.compressed_export.json` | the time-rescaled export `smoke.sh` seeds from |
 | `support/custom_components/testbox_notify/` | notify platform that records every payload |

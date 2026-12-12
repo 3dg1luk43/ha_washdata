@@ -36,7 +36,7 @@ from custom_components.ha_washdata import playground
 from custom_components.ha_washdata.const import (
     CONF_NOTIFY_FINISH_MESSAGE,
     CONF_NOTIFY_FINISH_SERVICES,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     NOTIFY_EVENT_FINISH,
 )
 from custom_components.ha_washdata.cycle_detector import CycleDetectorConfig
@@ -121,7 +121,7 @@ async def test_finish_push_and_clean_state_follow_the_status(
 ) -> None:
     mgr = _make_manager(hass, {
         CONF_NOTIFY_FINISH_SERVICES: [LIVE],
-        CONF_UNLOAD_TRACK_WITHOUT_DOOR: True,
+        CONF_NOTIFY_UNLOAD_ENABLED: True,
         CONF_NOTIFY_FINISH_MESSAGE: "{device} {status} after {duration}m",
     })
     with patch.object(mgr, "_dispatch_notification") as dispatch:

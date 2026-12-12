@@ -25,13 +25,15 @@ generates catalog.json from the templates after each merge (its tools/library.py
 ``describe`` is pure. ``async_get_library`` downloads, parses and caches the
 library and never raises: a failure, a single template included, comes back as
 ``{"blueprints": [...], "error": "unreachable"}`` with the last good list, if any. The caller checks that online
-features are on.
+features are on. ``async_with_installed`` adds, for an administrator, whether
+Home Assistant already has each template's exact version (item 545).
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 from typing import Any
@@ -54,6 +56,10 @@ DEVICE_INPUT = "washdata_device"
 # Where HA keeps an installed copy: blueprints/automation/<INSTALL_DIR>/<id>.yaml.
 INSTALL_DIR = "ha_washdata"
 _ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
+_PATH_RE = re.compile(rf"^{INSTALL_DIR}/[a-z0-9_]{{1,64}}\.yaml$")
+# An installed copy this large is not one of ours (the library caps a template
+# at 16 KB); it is "different" without being parsed.
+INSTALLED_MAX_BYTES = 4 * 64 * 1024
 # The icons the panel draws; anything else gets its default.
 ICONS = frozenset({"plug", "light", "bell", "dryer", "washer", "dishwasher", "timer", "power"})
 
@@ -264,3 +270,133 @@ async def async_get_library(hass: HomeAssistant, refresh: bool = False) -> dict[
         good = data["blueprints"] if ok else (cached or {}).get("good")
         hass.data[_CACHE_KEY] = {"data": data, "at": now, "ok": ok, "good": good}
         return data
+
+
+def _as_saved(data: Any) -> Any:
+    """``data`` as Home Assistant keeps a blueprint: through its blueprint schema,
+    which ``blueprint/save`` applies before writing the file (it rewrites the
+    inputs' selectors, so the file differs from the text it was given) and HA
+    applies again on every load. Idempotent, so both sides compare equal.
+    Imported here: an HA that moves it loses only the verdict, not the integration."""
+    from homeassistant.components.blueprint import (  # pylint: disable=import-outside-toplevel
+        BLUEPRINT_SCHEMA,
+    )
+
+    return BLUEPRINT_SCHEMA(data)
+
+
+def installed_state(folder: str, item: dict[str, Any]) -> str | None:
+    """Whether HA's copy of a library template is this exact version. Blocking.
+
+    ``"same"``: the file at ``item["path"]`` holds what ``blueprint/save`` stores
+    for ``item["yaml"]`` with its ``source_url``, which is how the panel installs
+    it. ``"different"``: another version, a copy edited by hand, or a file HA
+    cannot load. ``"none"``: no file. ``None``: not judged (an unreadable file, or
+    a template HA's schema refuses). HA's ``blueprint/list`` returns only a
+    blueprint's metadata, so a version that changed its triggers, actions or an
+    input's default read as installed and was never offered (item 545).
+    """
+    path = item.get("path")
+    if not isinstance(path, str) or not _PATH_RE.match(path):
+        return None
+    try:
+        want = yaml.load(item.get("yaml") or "", Loader=_TemplateLoader)  # noqa: S506 (a SafeLoader)
+        if item.get("source_url"):
+            want["blueprint"]["source_url"] = item["source_url"]
+        want = _as_saved(want)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+    try:
+        # In bytes: a character count let a file of two-byte characters past the
+        # cap (PR #558 review).
+        with open(os.path.join(folder, path), "rb") as handle:
+            raw = handle.read(INSTALLED_MAX_BYTES + 1)
+    except FileNotFoundError:
+        return "none"
+    except (OSError, ValueError):
+        return None
+    if len(raw) > INSTALLED_MAX_BYTES:
+        return "different"
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "different"  # readable, but not a copy HA can load (round 18)
+    try:
+        have = _as_saved(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506 (a SafeLoader)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return "different"
+    try:
+        return "same" if _same(have, want) else "different"
+    except RecursionError:
+        return None  # a self-referencing YAML value: this item is not judged
+
+
+#: Mappings HA renders in order, each entry after the ones before it.
+_ORDERED_KEYS = ("variables", "trigger_variables")
+
+
+def _same(
+    have: Any, want: Any, ordered: bool = False,
+    _done: set[tuple[int, int, bool]] | None = None,
+) -> bool:
+    """Equal with the types: ``True == 1`` read a value changed from true to 1 as
+    installed (PR #558 review). Both sides come through the same loader and schema.
+    ``ordered``: a mapping whose order counts, a ``variables`` or
+    ``trigger_variables`` one (HA renders each variable after the ones before it).
+    A pair of containers found equal is not compared again: YAML aliases share one
+    value many times over, and walking each reference took exponential time (PR
+    #558 review). Both sides are alive for the whole call, so their ids hold."""
+    if type(have) is not type(want):
+        return False
+    if not isinstance(have, (dict, list, tuple)):
+        return bool(have == want)
+    done = set() if _done is None else _done
+    key = (id(have), id(want), ordered)
+    if key in done:
+        return True
+    if isinstance(have, dict):
+        # The keys with their types too: ``{True: ...}`` finds ``{1: ...}``. Each
+        # key is looked up once, not scanned for (PR #558 review): a dict holds one
+        # of ``True`` / ``1``, so the stored key is the one to compare.
+        if len(have) != len(want):
+            return False
+        if ordered and not all(_same(h, w, False, done) for h, w in zip(have, want)):
+            return False
+        index = {w: w for w in want}
+        equal = all(k in index and _same(k, index[k], False, done) for k in have) and all(
+            _same(have[k], want[k], k in _ORDERED_KEYS, done) for k in have
+        )
+    else:
+        equal = len(have) == len(want) and all(
+            _same(h, w, False, done) for h, w in zip(have, want)
+        )
+    if equal:
+        done.add(key)
+    return equal
+
+
+def _with_installed(folder: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in items:
+        state = installed_state(folder, item)
+        # New dicts: the items are the cached library's, shared by every caller.
+        out.append({**item, "installed": state} if state else dict(item))
+    return out
+
+
+async def async_with_installed(
+    hass: HomeAssistant, items: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """``items`` with ``installed`` (see ``installed_state``) where it could be
+    judged. Reads Home Assistant's blueprint folder, so for administrators only,
+    like HA's own ``blueprint/list``. Never raises: on a failure, the items as given."""
+    try:
+        from homeassistant.components.blueprint.const import (  # pylint: disable=import-outside-toplevel
+            BLUEPRINT_FOLDER,
+        )
+
+        folder = hass.config.path(BLUEPRINT_FOLDER, "automation")
+        return await hass.async_add_executor_job(_with_installed, folder, items)
+    except Exception as err:  # pylint: disable=broad-exception-caught
+        _LOGGER.debug("Installed automation templates not compared: %s", err)
+        return items

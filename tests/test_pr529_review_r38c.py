@@ -24,6 +24,7 @@ from custom_components.ha_washdata.const import (
     CONF_SMART_TERMINATION_DURATION_RATIO,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
+    CONF_WATCHDOG_INTERVAL,
     DOMAIN,
     STORAGE_VERSION,
 )
@@ -91,16 +92,29 @@ async def test_a_reset_override_is_recorded_and_revertible(
 _PAIR = {CONF_MIN_POWER: 0.5, CONF_START_THRESHOLD_W: 10.0, CONF_STOP_THRESHOLD_W: 3.0}
 
 
-class _Replacement:
-    """The manager a full reload put in place; records what reached it."""
+class _Recorder:
+    """Records each public method called on it, under ``prefix``."""
 
-    def __init__(self) -> None:
-        self.calls: list[str] = []
+    def __init__(self, calls: list[str], prefix: str = "") -> None:
+        self.calls, self._prefix = calls, prefix
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith("_"):
             raise AttributeError(name)
-        return lambda *a, **k: self.calls.append(name)
+        return lambda *a, **k: self.calls.append(self._prefix + name)
+
+
+class _Replacement(_Recorder):
+    """The manager a full reload put in place; records what reached it."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.learning_manager = _Recorder(self.calls, "learning_manager.")
+
+    def _spawn_tracked(self, coro: Any) -> None:
+        if hasattr(coro, "close"):
+            coro.close()
+        self.calls.append("_spawn_tracked")
 
 
 @contextmanager
@@ -242,10 +256,10 @@ async def test_a_mute_across_a_full_reload_answers_from_the_live_device(
     assert notify.call_count == 0
 
     with patch.object(live, "notify_update") as notify:
-        res = await _mute(hass, client, entry.entry_id, CONF_MIN_POWER)
+        res = await _mute(hass, client, entry.entry_id, CONF_WATCHDOG_INTERVAL)
     assert res["result"] == {
         "success": True,
         "locked_suggestions": live.profile_store.get_locked_suggestions(),
     }
-    assert CONF_MIN_POWER in res["result"]["locked_suggestions"]
+    assert CONF_WATCHDOG_INTERVAL in res["result"]["locked_suggestions"]
     assert notify.call_count == 1

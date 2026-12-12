@@ -129,7 +129,8 @@ def test_user_stop_long_after_the_wash_ended_does_not_bank_the_wait():
     finally:
         run.close()
     assert len(run.ends) == 1
-    assert run.ends[0]["termination_reason"] == TerminationReason.USER
+    # Quiet for 30 min at the press: a trusted Finish (register item 753).
+    assert run.ends[0]["termination_reason"] == TerminationReason.USER_FINISH
     assert run.ends[0]["duration"] < 3600 + 600
 
 

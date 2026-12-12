@@ -311,3 +311,29 @@ def test_every_handler_param_matches_ws_commands():
         if have != want:
             mismatches.append((cmd, have, want))
     assert mismatches == []
+
+
+def test_store_share_responses_declare_every_key():
+    """PR #558 review: the already-shared reply and the bundle counters were sent
+    and read by the panel, but missing from the declared responses."""
+    assert ws_api._validate_ws_contract(
+        "store_upload_cycle", {"store_cycle_id": "c", "already_shared": True, "program": "Eco"}
+    ) == []
+    # The bundle upload runs as a registry task (PR #558 review): the reply is the
+    # task id and the bundle counters are the task's declared result.
+    assert ws_api._validate_ws_contract("store_upload_device", {"task_id": "t"}) == []
+    # Round 18: the replies that start no task are declared too.
+    for command in ("store_upload_device", "store_download_device"):
+        assert ws_api._validate_ws_contract(command, {"disabled": True}) == []
+    assert ws_api._validate_ws_contract(
+        "store_upload_device", {"error": "no_appliance_declared"}
+    ) == []
+    result = ws_schema.WS_TASK_RESULT_TYPES["store_upload"]
+    declared = set(result.__required_keys__) | set(result.__optional_keys__)
+    assert {"ok", "cycle_ids", "created", "duplicates", "errors", "results", "error"} <= declared
+
+
+def test_device_info_declares_end_label_pending():
+    """PR #558 review round 18: get_devices sends end_label_pending and the panel
+    hides Finish and Cancel on it, but DeviceInfo did not declare it."""
+    assert "end_label_pending" in ws_schema.DeviceInfo.__required_keys__

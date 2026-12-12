@@ -352,7 +352,7 @@ async def test_a_cycle_fires_each_trigger_once_with_its_variables(
     hass: HomeAssistant, setup_washdata_entry, freezer
 ) -> None:
     entry = await setup_washdata_entry(
-        power_sensor=POWER, options={**FAST, "unload_track_without_door": True}
+        power_sensor=POWER, options={**FAST, "notify_unload_enabled": True}
     )
     device_id = _device_id(hass, entry)
     calls = await _record(hass, {

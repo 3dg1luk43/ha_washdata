@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData beállításai",
-        "description": "Nevezze át az eszközt, vagy módosítsa az alapbeállításait. Minden más az oldalsáv [WashData paneljén](/ha-washdata) található.",
+        "description": "Nevezze át az eszközt, vagy módosítsa az alapbeállításait. Minden más a [WashData panelen](/ha-washdata) található.",
         "data": {
           "name": "Eszköz neve",
           "device_type": "Eszköz típusa",
           "power_sensor": "Teljesítmény érzékelő",
-          "min_power": "Minimális teljesítmény küszöb (W)"
+          "min_power": "Minimális teljesítmény küszöb (W)",
+          "show_in_sidebar": "WashData megjelenítése az oldalsávon"
+        },
+        "data_description": {
+          "show_in_sidebar": "Minden WashData-eszközre és minden felhasználóra vonatkozik. Kikapcsolt állapotban a WashData egy WashData-eszköz oldaláról (Eszköz kezelőfelülete) vagy a /ha-washdata címen nyitható meg, és itt kapcsolható vissza."
         }
       }
     },
     "error": {
+      "unknown": "Váratlan hiba",
       "timer_default_message": "{device}: {minutes} perces időzítő",
       "timer_pause_action_title": "Ciklus folytatása",
       "timer_pause_body_suffix": "A ciklus szünetel. A folytatáshoz nyissa meg a WashData-panelt.",
       "unload_dismiss_action_title": "Emlékeztetés leállítása",
+      "unload_done_action_title": "Kirakva",
+      "unload_home_action_title": "Emlékeztetés otthon",
       "review_action_title": "{program} volt",
       "notify_live_waiting_message": "{device}: Még nincs illeszkedő profil.",
       "vs_typical_longer": "{pct}%-kal hosszabb a szokásosnál",
@@ -167,8 +174,8 @@
           "description": "A mosógép készülék."
         },
         "confidence_threshold": {
-          "name": "Magabiztossági küszöb",
-          "description": "Minimális egyezési megbízhatóság (0,50-0,95) a címkék alkalmazásához. Hagyja üresen az eszköz Automatikus jelölési megbízhatóság beállításának használatához."
+          "name": "Hasonlósági küszöb",
+          "description": "Minimális hasonlóság (0,50-0,95) a címkék alkalmazásához. Hagyja üresen az eszköz Automatikus jelölési hasonlóság beállításának használatához."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Esedékes feladatok azonosítói"
           },
+          "tasks": {
+            "name": "Összes feladat"
+          },
           "due_tasks": {
             "name": "Esedékes feladatok",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Ciklus kényszeres befejezése"
+        "name": "Ciklus befejezése"
+      },
+      "cancel_cycle": {
+        "name": "Ciklus megszakítása"
       },
       "pause_cycle": {
         "name": "Ciklus szüneteltetése"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Megjelölés kirakodottként"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: a „Ciklus kényszeres befejezése” mostantól „Ciklus befejezése”",
+      "description": "A WashData 0.6.3-as verziója óta a {finish} gomb azt jelenti, hogy „a készülék végzett”: a WashData befejezettként menti a ciklust, elküldi a befejezési értesítést, és tanul belőle. A Min. ciklusidőtartam beállításnál rövidebb futást a WashData továbbra is megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának legalább 55%-át. A gombot ezek nyomják meg: {users}.\n\nHa valamelyik közülük egy program idő előtti leállítására nyomja meg, állítsa át úgy, hogy helyette a(z) {device} „Ciklus megszakítása” gombját nyomja meg, amely megszakítottként menti a ciklust, és nem küld befejezési értesítést. Ha valóban a „Ciklus befejezése” a cél, hagyja figyelmen kívül ezt az üzenetet. Az üzenet a következő indításkor eltűnik, ha már semmi sem nyomja meg a gombot."
     }
   },
   "exceptions": {

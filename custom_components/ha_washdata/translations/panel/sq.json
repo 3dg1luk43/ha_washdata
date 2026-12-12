@@ -1,5 +1,14 @@
 {
     "card": {
+        "elapsed": "Kaluar {time}",
+        "finish_at": "Përfundon në {time}",
+        "last_cycle": "Cikli i fundit: {program}",
+        "last_cycle_plain": "Cikli i fundit",
+        "cycles_total": "Cikle: {count}",
+        "per_week": "Rreth {per_week} cikle në javë",
+        "per_week_one": "Rreth {per_week} cikël në javë",
+        "per_week_other": "Rreth {per_week} cikle në javë",
+        "ended": "Përfundoi {when}",
         "min": "min",
         "entity_not_found": "Entiteti nuk u gjet",
         "running_long": "Po zgjat",
@@ -8,6 +17,18 @@
         "progress": "përparimi",
         "show_time_remaining": "Shfaq kohën e mbetur",
         "show_percentage": "Shfaq përqindjen",
+        "maintenance": {
+            "off": "Joaktiv",
+            "show_due": "Vetëm detyrat e nevojshme",
+            "show_all": "Të gjitha detyrat me përparimin",
+            "no_reminders": "Nuk është caktuar asnjë kujtesë.",
+            "not_found": "Nuk u gjet asnjë kujtesë mirëmbajtjeje për këtë pajisje.",
+            "setup": "Caktojini në WashData",
+            "mark_done": "Shëno si të kryer",
+            "confirm": "Prekni sërish për të konfirmuar",
+            "position_top": "Lart",
+            "position_bottom": "Poshtë"
+        },
         "layout": {
             "tile": "Pllakëz (kompakte)",
             "detail": "Detaje (i pasur)",
@@ -16,13 +37,23 @@
         "btn": {
             "pause": "Pauzë",
             "resume": "Vazhdo",
-            "terminate": "Përfundo ciklin",
+            "terminate": "Përfundo",
             "record_start": "Fillo regjistrimin",
             "record_stop": "Ndalo regjistrimin",
             "program": "Programi",
-            "open_panel": "Hap WashData"
+            "open_panel": "Hap WashData",
+            "cancel": "Anulo",
+            "unload": "Shëno si të shkarkuar"
         },
         "editor": {
+            "show_power": "Shfaq fuqinë aktuale",
+            "show_elapsed": "Shfaq kohën e kaluar",
+            "show_finish_time": "Shfaq orën e përfundimit",
+            "show_last_cycle": "Shfaq ciklin e fundit kur pajisja është joaktive",
+            "show_usage": "Shfaq numrin e cikleve dhe sa shpesh punon",
+            "maintenance": "Detyrat e mirëmbajtjes",
+            "maintenance_position": "Pozicioni i mirëmbajtjes",
+            "maintenance_mark_done": "Shfaq butonin \"Shëno si të kryer\"",
             "layout": "Paraqitja",
             "entity": "Entiteti i pajisjes",
             "entities": "Pajisjet",
@@ -113,7 +144,7 @@
         "apply_trim": "Apliko prerjen",
         "auto_detect_split": "Zbulo automatikisht",
         "auto_label_cycles": "Etiketim automatik i cikleve",
-        "auto_label_cycles_tip": "Emërto ciklet e paetiketuara kur besueshmëria e përputhjes tejkalon pragun.",
+        "auto_label_cycles_tip": "Emërto ciklet e paetiketuara, ngjashmëria e të cilave tejkalon pragun.",
         "cancel": "Anulo",
         "clear_debug": "Pastro të dhënat e korrigjimit",
         "clear_splits": "Pastro",
@@ -133,8 +164,8 @@
         "done": "Gatë",
         "edit": "Modifiko",
         "export": "Eksporto",
-        "force_stop": "Ndalim i detyruar",
-        "force_stop_tip": "Përfundo menjëherë ciklin aktual dhe shënoje si të ndaluar me forcë",
+        "force_stop": "Përfundo",
+        "force_stop_tip": "Pajisja ka përfunduar, por WashData nuk e vuri re: mbylle ciklin tani si të përfunduar",
         "ignore": "Injorojë",
         "import_json": "Importo nga JSON",
         "inspect": "Inspekto",
@@ -270,7 +301,13 @@
         "review_something_else": "Diçka tjetër…",
         "review_not_sure": "Nuk e di",
         "review_prev": "Cikli i mëparshëm",
-        "review_next": "Cikli tjetër"
+        "review_next": "Cikli tjetër",
+        "apply_fix": "Apliko korrigjimin",
+        "cancel_cycle": "Anulo",
+        "mark_unloaded": "Shëno si të shkarkuar",
+        "mark_unloaded_tip": "E hoqët ngarkesën: ndalo kujtesën për shkarkim dhe pastro njoftimin e saj",
+        "cancel_cycle_tip": "E ndalët programin para kohe: mbylle ciklin pa njoftim përfundimi dhe pa mësuar prej tij",
+        "keep_cycle": "Lëre ciklin të vazhdojë"
     },
     "conflict": {
         "anti_wrinkle_max": {
@@ -282,8 +319,8 @@
         "confidence": {
             "auto": "Duhet të jetë në ose mbi Pragun e Përputhjes ({match})",
             "learning": "Duhet të jetë në ose mbi Pragun e Përputhjes ({match})",
-            "match_for_auto": "Duhet të jetë në ose nën Besueshmërinë e Etiketimit Automatik ({alc})",
-            "match_for_learning": "Duhet të jetë në ose nën Besueshmërinë e të Mësuarit ({lc})"
+            "match_for_auto": "Duhet të jetë në ose nën Ngjashmërinë e etiketimit automatik ({alc})",
+            "match_for_learning": "Duhet të jetë në ose nën Ngjashmërinë e të mësuarit ({lc})"
         },
         "duration_ratio": {
             "max": "Duhet të jetë më i madh se Raporti Min. i Kohëzgjatjes ({min})",
@@ -393,6 +430,11 @@
         "poor": "⚠ Cilësi e keqe e profilit"
     },
     "lbl": {
+        "usage_range": "Periudha",
+        "usage_range_30": "30 ditët e fundit",
+        "usage_range_90": "90 ditët e fundit",
+        "usage_range_365": "viti i fundit",
+        "usage_range_all": "i gjithë historiku",
         "envelope_position_tip": "Pozicioni në kurbën e regjistruar të programit të përputhur: {pct}%. Gjendet duke përputhur ciklin me profilin, ndaj mbetet i saktë kur cikli zgjat më shumë ose më pak. Përditësohet kur pajisja është e qetë, ndaj mund të vonohet.",
         "envelope_position": "kurba {pct}%",
         "aria_playground_chart3": "Grafik interaktiv i fuqisë së ciklit: kaloni kursorin për të lexuar kohën/fuqinë, rrëshqitni ose zmadhoni me dy gishta, tërhiqni për të lëvizur",
@@ -426,7 +468,7 @@
         "cohesion_low": "⚠ kohezion i ulët {pct}%",
         "compare_profiles": "Krahaso me profilet",
         "confidence": "Besueshmëria",
-        "confidence_threshold": "Pragu i besueshmërisë",
+        "confidence_threshold": "Pragu i ngjashmërisë",
         "correct_duration": "Korrigjo kohëzgjatjen (min, opsionale)",
         "correct_profile": "Profili i korrigjuar",
         "cost": "Kosto",
@@ -486,12 +528,9 @@
         "pg_group_detection": "Nxitësit e zbulimit",
         "pg_group_timing": "Rregullat e kohës",
         "pg_idle": "Joaktiv",
-        "pg_poor_match": "Përputhje e keqe",
         "pg_preset": "Konfigurimi i zonës së provave",
         "pg_preset_name": "Emri i konfigurimit të ri",
         "pg_preset_none": "Zgjidhni një konfigurim…",
-        "pg_strong_match": "Përputhje e fortë",
-        "pg_weak_match": "Përputhje e dobët",
         "phase_name": "Emri i fazës",
         "name": "Emri",
         "phase_timeline": "Kronologjia e fazave",
@@ -538,7 +577,6 @@
         "quality": "Cilësia",
         "tags": "Etiketa",
         "at": "në",
-        "pct_match_confidence": "{pct}% besueshmëri përputhjeje",
         "ha_restarted": "HA u rinis",
         "from_start": "Nga fillimi",
         "to_end": "Deri në fund",
@@ -605,7 +643,6 @@
         "eta_mins": "edhe ~{n} min",
         "pg_recent_runs": "Ekzekutimet e fundit",
         "pg_load_run": "Ringarko këtë ekzekutim",
-        "pg_match_confidence": "Besueshmëria e përputhjes",
         "n_imported_note": ", {n} të importuar",
         "enable_online": "Aktivizo veçoritë online",
         "anonymous": "Anonim",
@@ -674,6 +711,7 @@
         "rate_quality": "Vlerëso cilësinë",
         "pg_autolabel": "Etiketim automatik",
         "pg_label_review": "Kërkon rishikim",
+        "pg_label_none": "Pa etiketë",
         "pg_ev_match_reverted": "Përputhja u anulua",
         "pg_ev_verified_pause": "Pauzë e verifikuar",
         "n_samples": "{n} kampione",
@@ -713,7 +751,15 @@
         "bp_required": "i detyrueshëm",
         "pg_runs_as": "ekzekutohet me {value}",
         "review_this_cycle": "Ky cikël",
-        "review_usual": "E zakonshme për {name}"
+        "review_usual": "E zakonshme për {name}",
+        "similarity": "Ngjashmëria",
+        "pg_similarity": "Ngjashmëria",
+        "match_similarity": "ngjashmëria {value}",
+        "chg_src_suggestions": "aplikuar nga sugjerimet",
+        "chg_src_store": "nga Dyqani i Komunitetit",
+        "chg_src_undo_import": "rikthyer me Zhbëj importimin",
+        "chg_src_import": "nga një importim",
+        "sug_safety_fix": "Korrigjim i nevojshëm"
     },
     "log": {
         "all_levels": "Të gjitha nivelet",
@@ -793,8 +839,8 @@
         "wipe_all_title": "Fshi të Gjitha të Dhënat",
         "wipe_all_msg": "⚠️ Kjo fshin përgjithmonë TË GJITHA ciklet dhe profilet. Kjo nuk mund të zhbëhet.",
         "wipe_all_ok": "Fshi Gjithçka",
-        "force_stop_title": "Ndalo me Forcë Ciklin",
-        "force_stop_msg": "Të ndalohet me forcë cikli aktiv tani? Cikli do të ruhet si i ndërprerë.",
+        "force_stop_title": "Përfundo ciklin",
+        "force_stop_msg": "A ka përfunduar pajisja? WashData e ruan ciklin si të përfunduar dhe dërgon njoftimin e përfundimit. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar. Nëse e ndalët programin para kohe, përdorni Anulo.",
         "store_import": "Importo ciklin referues",
         "store_share": "Ndaj në dyqanin e komunitetit",
         "store_share_device": "Ndaj këtë pajisje",
@@ -812,9 +858,20 @@
         "undo_import_ok": "Zhbëj importimin",
         "undo_import_title": "Zhbëj importimin e fundit",
         "bp_replace_title": "Zëvendësohet shabloni i instaluar?",
-        "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të."
+        "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të.",
+        "cancel_cycle_title": "Anulo ciklin",
+        "cancel_cycle_msg": "Të anulohet cikli? Ruhet si i ndërprerë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej tij.",
+        "cancel_start_msg": "Të anulohet nisja? Nuk ruhet asgjë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej saj."
     },
     "msg": {
+        "usage_too_short": "Ende nuk ka historik të mjaftueshëm për të treguar sa shpesh punon.",
+        "usage_rate": "Rreth {per_week} cikle në javë ({per_month} në muaj)",
+        "usage_rate_one": "Rreth {per_week} cikël në javë ({per_month} në muaj)",
+        "usage_rate_other": "Rreth {per_week} cikle në javë ({per_month} në muaj)",
+        "usage_gap": ", zakonisht çdo {days} ditë",
+        "usage_gap_one": ", zakonisht çdo {days} ditë",
+        "usage_gap_other": ", zakonisht çdo {days} ditë",
+        "usage_none": "Asnjë cikël në këtë periudhë.",
         "pg_canvas_empty3": "Zgjidhni një cikël më sipër dhe shtypni Ekzekuto për ta simuluar. Pastaj kaloni kursorin për të lexuar vlerat, rrëshqitni ose zmadhoni me dy gishta dhe tërhiqni për të lëvizur.",
         "pg_preset_delete_confirm": "Të fshihet konfigurimi \"{name}\"?",
         "pg_preset_limit": "U arrit kufiri i konfigurimeve ({n})",
@@ -832,7 +889,7 @@
         "artifact_header_other": "{n} anomali të zbuluara gjatë këtij cikli",
         "artifact_pause_detail": "Fuqia ra pothuajse në zero për ~{n} s, pastaj u rikthye. Ndoshta dera u hap ose cikli u vu në pauzë.",
         "artifact_spike_detail": "Shkoi mbi brezin e zakonshëm të fuqisë për ~{n} s.",
-        "auto_label_intro": "Cakto profile te ciklet e paetiketuara që besueshmëria e tyre e përputhjes tejkalon pragun.",
+        "auto_label_intro": "Cakto profile te ciklet e paetiketuara, ngjashmëria e të cilave tejkalon pragun.",
         "cleanup_intro": "Të gjitha ciklet e etiketuara, të mbivendosura. Shëno ciklet jashtë norme, pastaj hiq etiketën e tyre (mbeten në historik, nuk e formësojnë më këtë profil) ose fshiji.",
         "clear_debug_hint": "Hiqni të dhënat e ruajtura të korrigjimit për të liruar hapësirën.",
         "collecting_data": "Duke mbledhur të dhëna. Cikle që nevojiten para se të fillojë rregullimi i hollë: {need} ({current}/{min}).",
@@ -947,7 +1004,7 @@
         "toast_delete_failed": "Fshirja dështoi: {error}",
         "toast_error": "Gabim: {error}",
         "toast_failed": "Dështoi: {error}",
-        "toast_force_stop_failed": "Ndalimi i detyruar dështoi: {error}",
+        "toast_force_stop_failed": "Përfundimi dështoi: {error}",
         "toast_name_required": "Emri kërkohet",
         "toast_no_automation": "Këtu nuk mund të krijohet automatizim",
         "toast_profile_name_required": "Emri i profilit kërkohet",
@@ -1073,6 +1130,7 @@
         "coverage_gap_cluster": "{count} cikle të fundit të paetiketuara, me kohëzgjatje rreth {min} min, duken si një program që ende nuk e keni krijuar.",
         "pg_label_yes": "Do të etiketohej \"{name}\" në fund të ciklit",
         "pg_label_no": "Do të kërkonte rishikim: {reason}",
+        "pg_label_skip": "Nuk do të etiketohej dhe nuk do të kërkonte rishikim: {reason}",
         "live_match_debug_tip": "Besueshmëria: sa ngushtë përputhet kurba aktuale e fuqisë me profilin kandidat më të mirë (0-100%). E paqartë: pikët e dy kandidatëve më të mirë janë brenda 5% të njëri-tjetrit - etiketa mbetet e pasigurt derisa të përfundojë cikli.",
         "feedback_detected": "WashData zbuloi: {name}",
         "import_undo_hint": "Ruhet një pikë rikthimi nga para importimit të fundit ({when}): {profiles} profil(e) dhe {cycles} cikël(cikle).",
@@ -1097,9 +1155,8 @@
         "cycle_context_none": "Regjistruesi nuk ka lexime rreth këtij cikli (si parazgjedhje Home Assistant ruan historikun e 10 ditëve).",
         "cycle_context_tip": "Vetëm për shfaqje: tregon historikun e regjistruesit për sensorin e fuqisë rreth këtij cikli, nëse ruhet ende. Për të shtuar përpjekjet e dështuara të nisjes në ciklet e ardhshme, përdorni Sekondat hyrëse të kurbës (Cilësimet > Zbulim > Fillimi i ciklit), që ndryshon kohëzgjatjet e ruajtura.",
         "invalid_threshold_pair": "Pragu i ndalimit ({stop} W) duhet të jetë më i ulët se Pragu i nisjes ({start} W). Nuk u ruajt asgjë; ndryshojini të dy bashkë.",
-        "end_gate_check_failed": "Cilësimet e sugjeruara të kohës nuk mund të kontrolloheshin kundrejt pauzave të kësaj pajisjeje. Nuk u ruajt asgjë; provoni përsëri.",
+        "end_gate_check_failed": "Korrigjimi i nevojshëm nuk mund të kontrollohej kundrejt cikleve të kësaj pajisjeje. Nuk u ruajt asgjë; provoni përsëri.",
         "analysis_superseded": "Cilësimet ose të dhënat e cikleve ndryshuan gjatë analizës. Ekzekutojeni përsëri.",
-        "analysis_check_failed": "Cilësimet e sugjeruara të kohës nuk mund të kontrolloheshin kundrejt pauzave të kësaj pajisjeje. Ekzekutojeni përsëri.",
         "apply_cycles_changed": "Një cikël u ruajt ndërsa po zbatoheshin sugjerimet. Asnjë cilësim nuk u ndryshua dhe sugjerimet u pastruan. Ekzekutojeni përsëri analizën e sugjerimeve.",
         "bp_admin_only": "Shabllonët i instalon një administrator.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1129,7 +1186,8 @@
         "extend_no_history": "Home Assistant nuk ka lexime nga kjo spinë pas ciklit.",
         "extend_overlaps": "Fundi nuk mund të zhvendoset përtej fillimit të ciklit të radhës.",
         "extend_too_far": "Fundi mund të zhvendoset deri në 4 orë përtej ciklit të regjistruar.",
-        "extend_not_live": "Mund të zgjatet vetëm një cikël që e ka regjistruar kjo pajisje."
+        "extend_not_live": "Mund të zgjatet vetëm një cikël që e ka regjistruar kjo pajisje.",
+        "toast_cancel_failed": "Anulimi dështoi: {error}"
     },
     "phase_desc": {
         "anti_crease": "Rrotullime të shkurtra të herëpashershme pas përfundimit për të reduktuar rrudhat.",
@@ -1211,7 +1269,7 @@
             "label": "Kohëzgjatja dhe rojtar"
         },
         "triggers": {
-            "intro": "Shtesa opsionale: aktivizues përfundimi, sensori i derës, çelësi i pauzës dhe kujtesa për shkarkim.",
+            "intro": "Shtesa opsionale: aktivizues përfundimi, sensori i derës, çelësi i pauzës dhe konfirmimi i shkarkimit.",
             "label": "Aktivizues dhe dera"
         },
         "dishwasher": {
@@ -1241,15 +1299,15 @@
             "label": "Fuqia maks. kundër rrudhave"
         },
         "auto_label_confidence": {
-            "doc": "Rezultati i përputhjes në fund të ciklit, në ose mbi të cilin programi etiketohet pa pyetur. Rriteni për më shumë siguri; uleni për të etiketuar automatikisht më shumë cikle. Mbajeni më të lartë se Besueshmëria e të mësuarit.",
-            "label": "Besueshmëria e etiketimit automatik"
+            "doc": "Ngjashmëria në fund të ciklit, në ose mbi të cilën programi etiketohet pa pyetur. Rriteni për më shumë siguri; uleni për të etiketuar automatikisht më shumë cikle. Mbajeni më të lartë se Ngjashmëria e të mësuarit.",
+            "label": "Ngjashmëria e etiketimit automatik"
         },
         "auto_maintenance": {
             "doc": "Pastrim i natës: etiketon ciklet e vjetra që tani përputhen qartë me një program, rindërton kurbat e programeve, rifreskon shenjat e anomalive dhe shëndetin e cikleve, dhe heq gjurmët e korrigjimit nëse \"Ruaj gjurmët e korrigjimit\" është joaktive. Ciklet dhe gjurmët e tyre të fuqisë ruhen gjithmonë.",
             "label": "Mirëmbajtje automatike (pastrimi nate)"
         },
         "completion_min_seconds": {
-            "doc": "Ciklet më të shkurtra se kjo (nisje provë, hapja e derës për të shtuar një çorape) ruhen si I ndërprerë dhe nuk dërgojnë njoftim përfundimi.",
+            "doc": "Ciklet më të shkurtra se kjo (nisje provë, hapja e derës për të shtuar një çorape) ruhen si I ndërprerë dhe nuk dërgojnë njoftim përfundimi. Megjithatë, një program i shkurtër që WashData e ka mësuar llogaritet si i përfunduar nëse ka arritur të paktën 55% të kohëzgjatjes së tij të zakonshme dhe ka zgjatur të paktën 2,5 min (5 s te një pompë).",
             "label": "Kohëzgjatja min. e ciklit"
         },
         "curve_preroll_seconds": {
@@ -1312,8 +1370,8 @@
             "label": "Kohëzgjatja min. (I ndërprerë)"
         },
         "learning_confidence": {
-            "doc": "Rezultati më i ulët i përputhjes për të etiketuar një cikël të përfunduar. Një fitues i qartë etiketohet; një rast i ngushtë shkon në radhën e rishikimit te Cikle. Nën këtë vlerë nuk etiketohet dhe nuk pyetet asgjë. Mbajeni më të ulët se Besueshmëria e etiketimit automatik.",
-            "label": "Besueshmëria e të mësuarit"
+            "doc": "Ngjashmëria më e ulët për të etiketuar një cikël të përfunduar. Një fitues i qartë etiketohet; një rast i ngushtë shkon në radhën e rishikimit te Cikle. Nën këtë vlerë nuk etiketohet dhe nuk pyetet asgjë. Mbajeni më të ulët se Ngjashmëria e etiketimit automatik.",
+            "label": "Ngjashmëria e të mësuarit"
         },
         "linked_device": {
             "doc": "Opsionale. Shfaq këtë pajisje WashData nën një pajisje tjetër (p.sh. spinën inteligjente) në Home Assistant, si \"Connected via ...\".",
@@ -1384,12 +1442,11 @@
             "label": "Shërbime progres live"
         },
         "notify_only_when_home": {
-            "doc": "Njofto vetëm kur të paktën një nga personat më sipër është në shtëpi.",
             "label": "Njofto vetëm kur në shtëpi"
         },
         "notify_people": {
-            "doc": "Entitetet person.* që kontrollon \"Njofto vetëm kur në shtëpi\".",
-            "label": "Njerëzit (për Vetëm kur në shtëpi)"
+            "doc": "Njoftimet presin derisa të paktën një nga këta persona të jetë në shtëpi. Lëreni bosh për të njoftuar gjithmonë.",
+            "label": "Njofto vetëm kur një nga këta persona është në shtëpi"
         },
         "notify_pre_complete_message": {
             "doc": "Teksti i çdo përditësimi live të progresit. Variablat shabllon: {device}, {program}, {minutes} (minutat e mbetura), {finish_time} (fundi i vlerësuar, p.sh. 14:30). Me çdo variabël tjetër përdoret teksti i paracaktuar.",
@@ -1416,15 +1473,15 @@
             "label": "Titulli i njoftimit"
         },
         "notify_unload_delay_minutes": {
-            "doc": "Minuta pas përfundimit të ciklit përpara kujtesës \"shkarkoni makinën\". 0 e çaktivizon.",
-            "label": "Vonesë njoftimi për shkarkim"
+            "doc": "Minuta pas përfundimit të ciklit përpara kujtesës, dhe ndërmjet përsëritjeve.",
+            "label": "Vonesa e kujtesës"
         },
         "notify_unload_repeat": {
-            "doc": "Ridërgon kujtesën për shkarkim çdo \"Vonesë njoftimi për shkarkim\" minuta, derisa shkarkimi të konfirmohet ose të prekni \"Ndalo kujtesat\" (aplikacioni celular). Kërkon një nga këto: Entiteta e sensorit të derës, Entiteti i konfirmimit të shkarkimit ose \"Konfirmo shkarkimin manualisht\".",
+            "doc": "Ridërgon kujtesën çdo \"Vonesa e kujtesës\" minuta, derisa shkarkimi të konfirmohet ose të prekni \"Ndalo kujtesat\" (aplikacioni celular). Nëse pronari i telefonit nuk është në shtëpi, në vend të kësaj shfaqet \"Më kujto në shtëpi\": telefonat e tij heshtin dhe marrin një kujtesë kur ai mbërrin në shtëpi.",
             "label": "Përsërit derisa të shkarkohet"
         },
         "off_delay": {
-            "doc": "Sa gjatë duhet të qëndrojë fuqia e ulët përpara se cikli të përfundojë. Nëse fuqia rikthehet brenda kësaj kohe, cikli vazhdon. Pjatalarëset mund të qëndrojnë joaktive 20-60 min gjatë tharjes, ndaj vendoseni më gjatë se kaq.",
+            "doc": "Koha më e shkurtër që fuqia duhet të qëndrojë e ulët përpara se cikli të përfundojë. Nëse fuqia rikthehet brenda kësaj kohe, cikli vazhdon. Pauzat e gjata, si tharja e një pjatalarëseje, mbulohen nga Hendeku min. i fikjes, ndaj kjo nuk ka nevojë t'i tejkalojë.",
             "label": "Vonesë fikjeje"
         },
         "pause_cuts_power": {
@@ -1456,7 +1513,7 @@
             "label": "Raporti min. i kohëzgjatjes"
         },
         "profile_match_threshold": {
-            "doc": "Rezultati i përputhjes në kohë reale që i duhet një cikli përpara se Përfundimi i Zgjuar ose finalizimi kundër rrudhave ta mbyllin herët. Nuk ndryshon programin e shfaqur. Rriteni nëse përputhjet e dobëta i mbyllin ciklet herët; uleni nëse përputhjet e qarta presin vonesën e fikjes.",
+            "doc": "Ngjashmëria që i duhet një përputhjeje në kohë reale përpara se Përfundimi i Zgjuar ose finalizimi kundër rrudhave ta mbyllin ciklin herët. Nuk ndryshon programin e shfaqur. Rriteni nëse përputhjet e dobëta i mbyllin ciklet herët; uleni nëse përputhjet e qarta presin vonesën e fikjes.",
             "label": "Pragu i përputhjes"
         },
         "progress_reset_delay": {
@@ -1572,11 +1629,7 @@
         },
         "unload_confirm_entity": {
             "label": "Entiteti i konfirmimit të shkarkimit",
-            "doc": "Opsionale. Çdo entitet që konfirmon se ngarkesa u hoq, për makinat pa sensor dere (një buton, input_button, sensor lëvizjeje, skenë). Çdo ndryshim gjendjeje llogaritet, përveç fikjes ose kalimit në të padisponueshme. Aktivizon gjithashtu kujtesën për shkarkim."
-        },
-        "unload_track_without_door": {
-            "label": "Konfirmo shkarkimin manualisht",
-            "doc": "Ekzekuto kujtesën për shkarkim pa sensor dere ose entitet konfirmimi. Konfirmoje shkarkimin nga automatizimi yt me butonin \"Shëno si të shkarkuar\" ose shërbimin ha_washdata.mark_unloaded. Shpërfillet kur është vendosur Entiteta e sensorit të derës."
+            "doc": "Opsionale. Çdo entitet që konfirmon se ngarkesa u hoq, për makinat pa sensor dere (një buton, input_button, sensor lëvizjeje, skenë). Çdo ndryshim gjendjeje llogaritet, përveç fikjes ose kalimit në të padisponueshme."
         },
         "notify_icon_color": {
             "label": "Ngjyra e njoftimit",
@@ -1584,6 +1637,14 @@
         },
         "share_name": {
             "doc": "Shfaq emrin e llogarisë suaj si ngarkues të cikleve që ndani. Joaktiv: ndahen pa emër."
+        },
+        "notify_unload_enabled": {
+            "label": "Kujtues shkarkimi",
+            "doc": "Pas një cikli të përfunduar, ju kujton të nxirrni ngarkesën. Funksionon më vete: prekni \"U shkarkua\" te njoftimi (aplikacioni celular) ose shtypni butonin \"Shëno si të shkarkuar\". Shkarkimin e konfirmon gjithashtu Entiteta e sensorit të derës ose Entiteti i konfirmimit të shkarkimit (Aktivizues dhe dera)."
+        },
+        "notify_unload_message": {
+            "label": "Mesazhi i kujtesës",
+            "doc": "Teksti i kujtesës. Variablat: {device}, {duration} (minuta që nga përfundimi), {duration_hm} (1 h 05 min), {delay} (Vonesa e kujtesës). Me çdo variabël tjetër përdoret teksti i paracaktuar."
         }
     },
     "setting_group": {
@@ -1664,6 +1725,12 @@
         },
         "profile_evidence": {
             "label": "Burimet e profilit"
+        },
+        "unload_confirmation": {
+            "label": "Konfirmimi i shkarkimit"
+        },
+        "pump": {
+            "label": "Pompë"
         }
     },
     "status": {
@@ -1743,10 +1810,13 @@
         "auto_label_complete": "Etiketimi automatik i plotë",
         "automation_deleted": "Automatizimi u fshi",
         "correction_submitted": "Korrigjimi u dërgua",
-        "cycle_force_stopped": "Cikli u ndalua me forcë",
+        "cycle_force_stopped": "Cikli u përfundua",
         "cycle_labelled": "Cikli u etiketua",
         "cycle_paused": "Cikli u ndal",
         "cycle_resumed": "Cikli u vazhdua",
+        "marked_unloaded": "U shënua si e shkarkuar",
+        "unload_nothing_waiting": "Asgjë nuk pret të shkarkohet",
+        "mark_unloaded_failed": "Shënimi si e shkarkuar dështoi: {error}",
         "cycle_trimmed": "Cikli u pre",
         "cycles_merged": "Ciklet u bashkuan",
         "envelope_rebuilt": "Zarfi u rindërtua",
@@ -1821,7 +1891,10 @@
         "store_import_failed": "Importimi dështoi: {error}",
         "store_imported": "Importuar në {profile}",
         "store_no_appliance": "Vendosni së pari markën dhe modelin e pajisjes suaj te Cilësimet.",
+        "store_not_english": "Dyqani i komunitetit pranon vetëm anglisht: shkronja A-Z, shifra dhe shenja pikësimi të zakonshme, deri në {max} karaktere. Ndryshoni \"{value}\" dhe ndajeni përsëri.",
+        "store_no_letter_or_digit": "Në dyqanin e komunitetit, një emër duhet të ketë të paktën një shkronjë ose një shifër. Ndryshoni \"{value}\" dhe ndajeni përsëri.",
         "store_share_failed": "Ndarja dështoi: {error}",
+        "store_already_shared": "Tashmë është në dyqanin e komunitetit si \"{program}\".",
         "store_shared": "U nda në dyqanin e komunitetit, në pritje të rishikimit.",
         "appliance_added": "Pajisja u shtua, në pritje të miratimit",
         "brand_added": "Marka u shtua, në pritje të miratimit",
@@ -1896,7 +1969,9 @@
         "copy_failed": "Kopjimi dështoi. Zgjidh tekstin dhe kopjoje me dorë.",
         "automation_label_failed": "Automatizimi u krijua, por etiketa ose kategoria e WashData nuk mund të shtohej.",
         "review_answered": "U ruajt: {program}",
-        "cycle_extended": "Fundi i ciklit u zhvendos; leximet e regjistruara u shtuan"
+        "cycle_extended": "Fundi i ciklit u zhvendos; leximet e regjistruara u shtuan",
+        "cycle_cancelled": "Cikli u anulua",
+        "cancel_no_cycle": "Nuk ka cikël aktiv për t'u anuluar"
     },
     "suggestion": {
         "observed_label": "I vëzhguar",
@@ -1905,21 +1980,9 @@
                 "higher": "Etiketimet automatike zvogëlohen; më shumë cikle shkojnë për rishikim",
                 "lower": "Etiketimet automatike rriten; disa mund të identifikohen gabim"
             },
-            "end_energy_threshold": {
-                "higher": "Mbyll vetëm ciklet që kanë konsumuar energji të konsiderueshme",
-                "lower": "Mbyll edhe ciklet e shkurtra ose me konsum të ulët energjie"
-            },
             "learning_confidence": {
-                "higher": "Mëson vetëm nga përputhjet me besueshmëri shumë të lartë – më e ngadaltë por më e besueshme",
+                "higher": "Mëson vetëm nga përputhjet e afërta; më e ngadaltë por më e besueshme",
                 "lower": "Mëson nga më shumë cikle; modeli mund të jetë më i zhurmshëm"
-            },
-            "min_off_gap": {
-                "higher": "Nevojitet pushim më i gjatë para se të fillojë një cikël i ri",
-                "lower": "Pushimi i shkurtër nis ciklin e ri – rrotullimet e njëpasnjëshme mund të ndahen"
-            },
-            "min_power": {
-                "higher": "Më pak e ndjeshme ndaj konsumit në gjendje pritjeje; mund të humbasë programe shumë të heshtura",
-                "lower": "Më e ndjeshme; mund të regjistrojë fuqinë e pritjes si aktivitet"
             },
             "no_update_active_timeout": {
                 "higher": "Më shumë kohë para se të deklarohet cikli i bllokuar",
@@ -1930,7 +1993,7 @@
                 "lower": "Detektim më i shpejtë i fundit – i përshtatshëm për pajisje me ndezje/shuarje të qarta"
             },
             "profile_match_threshold": {
-                "higher": "Konfirmon vetëm përputhjet me besueshmëri të lartë; më shumë cikle mbeten pa etiketë",
+                "higher": "Konfirmon vetëm përputhjet më të afërta; më shumë cikle mbeten pa etiketë",
                 "lower": "Përputhet me më shumë cikle; disa mund të jenë paksa të gabuara"
             },
             "start_threshold_w": {
@@ -1953,17 +2016,12 @@
             "match_interval_capped": "Kufizuar që {persistence} përputhje të njëpasnjëshme të hyjnë në {pct}% të programit më të shkurtër ({shortest}s); vetëm ritmi i përditësimit (mesatarja={median}s) do të kishte sugjeruar një interval më të gjatë.",
             "match_interval_floored": "Programi më i shkurtër ({shortest}s) do ta kufizonte këtë në {cap}s, nën minimumin prej {minimum}s, prandaj përdoret minimumi: {persistence} përputhje të njëpasnjëshme zgjasin {budget}s, mbi {pct}% të atij programi. Përputhja kryhet vetëm kur vjen një lexim (mediana={median}s), ndaj kjo nuk kushton asgjë.",
             "max_duration_ratio": "Bazuar në kohëzgjatjet e cikleve të etiketuara (p95={p95}).",
-            "min_off_gap": "Bazuar në {gaps} boshllëqe të vëzhguara ndërmjet cikleve (p05={p05}s). Kufiri minimal i pajisjes: {floor}s.",
-            "min_off_gap_bridge": "Përcaktuar që të kapërcejë periudhën më të gjatë të qetësisë brenda ciklit: {span}s + 60s rezervë, nga {spans} boshllëqe të kapërcyera në {cycles} cikle të pastra (qëndron nën {ceiling}s, pauza më e shkurtër që lini midis dy nisjeve të njëpasnjëshme).",
-            "min_power": "40% e fuqisë aktive më të ulët p05 ({p05}W) në {cycles} cikle të pastra, duke e mbajtur pragun e fikjes nën konsumin real.{excl}",
             "no_update_timeout": "Bazuar në ritmin e vëzhguar të përditësimit (p95={p95}s) * 20 (min. 60s).",
             "off_delay_device_floor": "U përdor minimumi i sigurt specifik për pajisjen {device} ({floor}s).",
             "off_delay_generic_floor": "U përdor minimumi i sigurt i përgjithshëm ({floor}s).",
             "off_delay_pauses": "Përcaktuar që të zgjasë më shumë se pauzat e vërteta: pauza brenda ciklit p95 {p95}s + 60s rezervë, nga {pauses} pauza në {cycles} cikle të pastra (kufiri minimal {floor}s).",
             "standby_floor": "Çdo cikël i fundit shpenzonte akoma {idle}W kur mbaroi, kështu që një prag nën atë nuk mund të zbulojë kurrë fikjen e pajisjes. Mbajtur mbi të; {cycles} ciklet e pastra të regjistruara nuk ranë asnjëherë nën të për më shumë se {pause}s.",
-            "thr_batch": "Pak mbi fuqinë aktive më të ulët (p05) në {cycles} cikle ({p05}W), që nisjet të kapen herët dhe pragu i ndalimit të mbetet nën fuqinë më të ulët të punës.",
             "watchdog": "Mbahet sa më i ulët në mënyrë të sigurt (pak mbi boshllëkun e përditësimit p95 prej {p95}s dhe të paktën 2× intervalin e kampionimit prej {median}s, min. 30s) që bllokimet të kapen shpejt pa ndalime të rreme.",
-            "end_energy_floor": "U ngrit në minimumin që nënkuptojnë pragu i ndalimit ({stop} W) gjatë vonesës së fikjes ({off_delay} s); nën të, cikli mund të përfundojë vetëm përmes një rruge rezervë.",
             "max_duration_ratio_default": "Kthim te vlera e parazgjedhur: një kufi i sipërm më i ulët refuzon programin e duhur sa herë që një cikël zgjat më shumë se zakonisht.",
             "min_duration_ratio_default": "Kthim te vlera e parazgjedhur: një kufi i poshtëm më i lartë pengon njohjen e një cikli në zhvillim derisa të ketë përparuar mjaft.",
             "start_above_running": "Fuqia e ulët tipike e punës e kësaj pajisjeje është {low} W, por pragu i nisjes është {start} W, kështu që një cikël në këtë nivel nuk niset kurrë. Pragu i nisjes vendoset në gjysmën e këtij niveli, pragu i ndalimit nën të."
@@ -2023,17 +2081,17 @@
     },
     "col": {
         "profile_tip": "Emri i programit të përputhur. I paetiketuar do të thotë se asnjë profil nuk u përputh në fund të ciklit.",
-        "status_tip": "Përfundimi i ciklit: I përfunduar (fund natyror), I ndërprerë (rënie e menjëhershme e energjisë), I Ndaluar me Forcë (manual), ose Kërkon Shqyrtim (reagim në pritje).",
+        "status_tip": "Rezultati i ciklit: Përfunduar (mbaroi vetë ose me Përfundo), I ndërprerë (rënie e menjëhershme e energjisë ose Anulo), Ndaluar me forcë (u mbyll nga një kufi sigurie ose nga rojtari) ose Ka nevojë për rishikim (reagim në pritje).",
         "date_tip": "Data dhe ora kur filloi cikli.",
         "duration_tip": "Koha e plotë e ekzekutimit të ciklit nga fillimi deri në fund.",
         "energy_tip": "Energjia totale e konsumuar (kWh), e llogaritur nga fuqia gjatë kohës.",
         "cost_tip": "Kostoja e energjisë së këtij cikli, e fiksuar kur përfundoi. Kur është aktive Kosto e ponderuar sipas kohës, çdo çast faturohet me çmimin e vet; përndryshe me çmimin në fund. Vendos një çmim te Cilësimet për ta plotësuar.",
-        "confidence_tip": "Besueshmëria e përputhjes së profilit (0-100%). Sa afër përputhej kurba e fuqisë së ciklit me programin e identifikuar.",
         "flags_tip": "Flamujt e rishikimit, anomalive dhe burimit për ciklin. Vendosni miun mbi ikonë për detaje.",
         "cost_dynamic_tip": "E ponderuar sipas kohës: e faturuar me çmimin në fuqi gjatë ciklit (efektivisht {price} {cur}/kWh).",
         "dbg_conf": "Bes.",
         "dbg_mae": "MAE",
-        "dbg_corr": "Korr."
+        "dbg_corr": "Korr.",
+        "similarity_tip": "Sa i ngjajnë kurba e fuqisë, kohëzgjatja dhe energjia e ciklit atyre të programit, nga 0 deri në 1. Tregon ngjashmëri, jo mundësinë që programi të jetë i saktë."
     },
     "stat": {
         "avg": "mesatare",
@@ -2044,7 +2102,7 @@
         "last_run": "ekzekutimi i fundit {v}",
         "score": "rezultati {pct}%",
         "duration_cv": "CV e kohëzgjatjes {pct}%",
-        "avg_confidence": "besueshmëria mesatare {pct}%"
+        "avg_similarity": "ngjashmëria mesatare {value}"
     },
     "pg_evd": {
         "detected": "Zbuluesi njohu që kishte filluar një cikël.",
@@ -2104,7 +2162,8 @@
     "tip": {
         "add_brand": "Marka nuk është në listë? Shtojeni në katalogun e komunitetit",
         "add_appliance": "Modeli nuk është në listë? Shtoni pajisjen tuaj në katalogun e komunitetit",
-        "add_profile": "Shtoni një profil për këtë pajisje në sitin e komunitetit"
+        "add_profile": "Shtoni një profil për këtë pajisje në sitin e komunitetit",
+        "sug_safety_fix": "Korrigjon një cilësim që i pengon ciklet e kësaj pajisjeje të përfundojnë ose të nisin. Ky sugjerim nuk mund të heshtet."
     },
     "task": {
         "cancelling": "Po anulohet...",
@@ -2139,6 +2198,9 @@
         },
         "store_download": {
             "running": "Shkarkimi nga dyqani"
+        },
+        "store_upload": {
+            "running": "Ndarja në dyqan"
         }
     },
     "setup": {
@@ -2187,6 +2249,9 @@
     "note": {
         "off_delay": {
             "effective": "Një cikël i përfunduar pret në të vërtetë {eff} s, jo {delay} s: Hendeku min. i fikjes ({gap} s) është më i gjatë dhe ka përparësi."
+        },
+        "end_setting": {
+            "default": "Parazgjedhja: {value}"
         }
     },
     "access": {
@@ -2198,7 +2263,7 @@
     },
     "pg_label_reason": {
         "no_winner": "Asnjë program nuk u përshtat",
-        "below_floor": "Nën Besueshmërinë e të Mësuarit",
+        "below_floor": "Nën Ngjashmërinë e të mësuarit",
         "ambiguous": "Shënuar si e paqartë",
         "margin": "Shumë afër vendit të dytë",
         "unknown_profile": "Programi nuk ekziston më",

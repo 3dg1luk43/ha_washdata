@@ -341,3 +341,14 @@ def test_analyze_diag_reads_the_sensor_a_null_option_leaves(
     export = tmp_path / "export.json"
     _export(export, options_sensor)
     assert _analyze_diag().analyse(export)["cadence"]["source"] == source
+
+
+def test_a_promoted_run_is_left_out_of_the_cadence_report() -> None:
+    """PR #558 review: live closes a cycle's cadence while it is still interrupted;
+    a later promotion (item 725/727) left it counted in the report."""
+    ad = _analyze_diag()
+    pts = [[float(t), 500.0] for t in range(0, 600, 10)]
+    cyc = {"status": "completed", "status_promoted": "user_label",
+           "termination_reason": "timeout", "power_data": pts,
+           "start_time": "2026-05-01T08:00:00+00:00"}
+    assert ad._cadence_intervals([cyc]) == []  # noqa: SLF001

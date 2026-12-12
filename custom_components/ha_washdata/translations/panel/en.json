@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Elapsed {time}",
+    "finish_at": "Done at {time}",
+    "last_cycle": "Last cycle: {program}",
+    "last_cycle_plain": "Last cycle",
+    "cycles_total": "Cycles: {count}",
+    "per_week": "About {per_week} cycles a week",
+    "per_week_one": "About {per_week} cycle a week",
+    "per_week_other": "About {per_week} cycles a week",
+    "ended": "Ended {when}",
     "min": "min",
     "entity_not_found": "Entity not found",
     "running_long": "Running long",
@@ -8,6 +17,18 @@
     "progress": "progress",
     "show_time_remaining": "Show time remaining",
     "show_percentage": "Show percentage",
+    "maintenance": {
+      "off": "Off",
+      "show_due": "Due tasks only",
+      "show_all": "All tasks with progress",
+      "no_reminders": "No reminders set.",
+      "not_found": "No maintenance reminders found for this appliance.",
+      "setup": "Set them up in WashData",
+      "mark_done": "Mark done",
+      "confirm": "Tap again to confirm",
+      "position_top": "Top",
+      "position_bottom": "Bottom"
+    },
     "layout": {
       "tile": "Tile (compact)",
       "detail": "Detail (rich)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Pause",
       "resume": "Resume",
-      "terminate": "End cycle",
+      "terminate": "Finish",
+      "cancel": "Cancel",
+      "unload": "Mark unloaded",
       "record_start": "Start recording",
       "record_stop": "Stop recording",
       "program": "Program",
       "open_panel": "Open WashData"
     },
     "editor": {
+      "show_power": "Show current power",
+      "show_elapsed": "Show elapsed time",
+      "show_finish_time": "Show finish time",
+      "show_last_cycle": "Show last cycle when idle",
+      "show_usage": "Show cycle count and how often it runs",
+      "maintenance": "Maintenance tasks",
+      "maintenance_position": "Maintenance position",
+      "maintenance_mark_done": "Show Mark done button",
       "layout": "Layout",
       "entity": "Appliance entity",
       "entities": "Appliances",
@@ -110,7 +141,7 @@
     "apply_trim": "Apply Trim",
     "auto_detect_split": "Auto-detect",
     "auto_label_cycles": "Auto-label cycles",
-    "auto_label_cycles_tip": "Name unlabelled cycles whose match confidence clears the threshold.",
+    "auto_label_cycles_tip": "Name unlabelled cycles whose similarity clears the threshold.",
     "back": "Back",
     "browse_community_setups": "Browse community setups",
     "cancel": "Cancel",
@@ -143,8 +174,8 @@
     "export": "Export",
     "export_all": "Quick export everything",
     "export_selected": "Export (choose data)",
-    "force_stop": "Force Stop",
-    "force_stop_tip": "Immediately end the current cycle and mark it as force-stopped",
+    "force_stop": "Finish",
+    "force_stop_tip": "The appliance has finished but WashData missed it: end the cycle now as finished",
     "hist_goto_cycles": "Show me the cycles",
     "hist_import_n": "Import {n} cycles",
     "hist_read_recorder": "Read from Home Assistant",
@@ -270,11 +301,20 @@
     "review_something_else": "Something else…",
     "review_not_sure": "Not sure",
     "review_prev": "Previous cycle",
-    "review_next": "Next cycle"
+    "review_next": "Next cycle",
+    "apply_fix": "Apply fix",
+    "cancel_cycle": "Cancel",
+    "mark_unloaded": "Mark unloaded",
+    "mark_unloaded_tip": "You took the load out: stop the unload reminder and clear its notification",
+    "cancel_cycle_tip": "You stopped the program early: end the cycle without a finish notification and without learning from it",
+    "keep_cycle": "Keep Cycle"
   },
   "note": {
     "off_delay": {
       "effective": "A finished cycle actually waits {eff} s, not {delay} s: Min Off Gap ({gap} s) is longer and takes precedence."
+    },
+    "end_setting": {
+      "default": "Default: {value}"
     }
   },
   "conflict": {
@@ -295,8 +335,8 @@
     "confidence": {
       "auto": "Must be at or above Match Threshold ({match})",
       "learning": "Must be at or above Match Threshold ({match})",
-      "match_for_auto": "Must be at or below Auto-Label Confidence ({alc})",
-      "match_for_learning": "Must be at or below Learning Confidence ({lc})"
+      "match_for_auto": "Must be at or below Auto-Label Similarity ({alc})",
+      "match_for_learning": "Must be at or below Learning Similarity ({lc})"
     },
     "duration_ratio": {
       "max": "Must be greater than Min Duration Ratio ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Poor profile quality"
   },
   "lbl": {
+    "usage_range": "Period",
+    "usage_range_30": "last 30 days",
+    "usage_range_90": "last 90 days",
+    "usage_range_365": "last year",
+    "usage_range_all": "all history",
     "task_name": "Task",
     "every_cycles": "Every (cycles)",
     "every_days": "Every (days)",
@@ -444,7 +489,7 @@
     "cohesion_low": "⚠ low cohesion {pct}%",
     "compare_profiles": "Compare with profiles",
     "confidence": "Confidence",
-    "confidence_threshold": "Confidence threshold",
+    "confidence_threshold": "Similarity threshold",
     "conflict_import_copy": "Import as copy",
     "conflict_keep_mine": "Keep mine",
     "conflict_overwrite": "Overwrite",
@@ -545,7 +590,6 @@
     "notes": "Notes",
     "panel_default_tab": "Default tab",
     "panel_language": "Panel language",
-    "pct_match_confidence": "{pct}% match confidence",
     "peak_power_short": "Peak",
     "per_cycle_short": "cycle",
     "pg_alert_ambiguous": "Ambiguous match",
@@ -586,7 +630,6 @@
     "pg_group_timing": "Timing rules",
     "pg_idle": "Idle",
     "pg_load_run": "Reload this run",
-    "pg_match_confidence": "Match confidence",
     "pg_mode_history": "Test on history",
     "pg_mode_optimize": "Optimize",
     "pg_newly_correct": "newly correct",
@@ -596,7 +639,6 @@
     "pg_obj_match": "Match accuracy",
     "pg_obj_overrun": "Duration off-target",
     "pg_objective": "Objective",
-    "pg_poor_match": "Poor match",
     "pg_preset": "Playground preset",
     "pg_preset_name": "New preset name",
     "pg_preset_none": "Select a preset…",
@@ -604,12 +646,10 @@
     "pg_recent_runs": "Recent runs",
     "pg_regressed": "regressed",
     "pg_steps": "Steps",
-    "pg_strong_match": "Strong match",
     "pg_sweep_param": "Parameter",
     "pg_time_left_model": "Time left (model)",
     "pg_time_left_model_tip": "Estimated from the program's phases, not a fixed countdown",
     "pg_vs_current": "vs current",
-    "pg_weak_match": "Weak match",
     "pg_zoom_hint": "double-click to reset zoom",
     "phase": "Phase",
     "phase_name": "Phase Name",
@@ -686,6 +726,7 @@
     "rate_quality": "Rate quality",
     "pg_autolabel": "Auto-label",
     "pg_label_review": "Asks for review",
+    "pg_label_none": "Not labelled",
     "pg_ev_match_reverted": "Match reverted",
     "pg_ev_verified_pause": "Verified pause",
     "n_samples": "{n} samples",
@@ -718,7 +759,15 @@
     "bp_required": "required",
     "pg_runs_as": "runs as {value}",
     "review_this_cycle": "This cycle",
-    "review_usual": "Usual for {name}"
+    "review_usual": "Usual for {name}",
+    "similarity": "Similarity",
+    "match_similarity": "similarity {value}",
+    "pg_similarity": "Similarity",
+    "chg_src_suggestions": "applied from suggestions",
+    "chg_src_store": "from the Community Store",
+    "chg_src_undo_import": "restored by Undo import",
+    "chg_src_import": "from an import",
+    "sug_safety_fix": "Required fix"
   },
   "log": {
     "all_levels": "All levels",
@@ -800,8 +849,8 @@
     "edit_group": "Edit profile group",
     "edit_phase": "Edit Phase",
     "export_select": "Export - choose data",
-    "force_stop_msg": "Force-stop the active cycle now? The cycle will be saved as interrupted.",
-    "force_stop_title": "Force Stop Cycle",
+    "force_stop_msg": "Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. A run shorter than Min Cycle Duration is still saved as interrupted, unless it ran at least 55% of a learned program's usual length. If you stopped the program early, use Cancel instead.",
+    "force_stop_title": "Finish Cycle",
     "history_import": "Import power history",
     "import_wizard": "Import - choose data",
     "label_cycle": "Label Cycle",
@@ -828,9 +877,20 @@
     "wipe_all_title": "Wipe All Data",
     "profile_title": "Profile · {name}",
     "bp_replace_title": "Replace the installed template?",
-    "bp_replace_library_msg": "Home Assistant has a different version of \"{name}\". Replace it with the one from the template library? Automations that use it change with it."
+    "bp_replace_library_msg": "Home Assistant has a different version of \"{name}\". Replace it with the one from the template library? Automations that use it change with it.",
+    "cancel_cycle_title": "Cancel Cycle",
+    "cancel_cycle_msg": "Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.",
+    "cancel_start_msg": "Cancel the start? Nothing is saved: no finish notification, no unload reminder, and WashData does not learn from it."
   },
   "msg": {
+    "usage_too_short": "Not enough history yet to show how often it runs.",
+    "usage_rate": "About {per_week} cycles a week ({per_month} a month)",
+    "usage_rate_one": "About {per_week} cycle a week ({per_month} a month)",
+    "usage_rate_other": "About {per_week} cycles a week ({per_month} a month)",
+    "usage_gap": ", typically every {days} days",
+    "usage_gap_one": ", typically every {days} day",
+    "usage_gap_other": ", typically every {days} days",
+    "usage_none": "No cycles in this period.",
     "custom_task_limit": "You have reached the limit of {max} tasks.",
     "custom_tasks_intro": "Add anything else you want to be reminded of. A task is due when either interval is reached; leave one blank or 0 to use only the other.",
     "maintenance_due_sensor_hint": "The Maintenance due binary sensor is on while any task is due, for your own notification automations.",
@@ -852,7 +912,7 @@
     "artifact_header_other": "{n} anomalies detected during this cycle",
     "artifact_pause_detail": "Power dropped to near zero for ~{n}s, then resumed. The door was probably opened or the cycle paused.",
     "artifact_spike_detail": "Drew above the usual power band for ~{n}s.",
-    "auto_label_intro": "Assign profiles to unlabelled cycles whose match confidence clears the threshold.",
+    "auto_label_intro": "Assign profiles to unlabelled cycles whose similarity clears the threshold.",
     "cleanup_intro": "All labelled cycles overlaid. Tick outliers, then unlabel them (kept in history, no longer shaping this profile) or delete them.",
     "clear_debug_hint": "Remove stored debug data to free space.",
     "collecting_data": "Collecting data. Cycles still needed before fine-tuning can start: {need} ({current}/{min}).",
@@ -1063,7 +1123,7 @@
     "toast_delete_failed": "Delete failed: {error}",
     "toast_error": "Error: {error}",
     "toast_failed": "Failed: {error}",
-    "toast_force_stop_failed": "Force stop failed: {error}",
+    "toast_force_stop_failed": "Finish failed: {error}",
     "toast_name_required": "Name required",
     "toast_range_required": "Set a valid From/To range.",
     "toast_no_automation": "Cannot create automation here",
@@ -1096,6 +1156,7 @@
     "coverage_gap_cluster": "{count} recent unlabelled cycles of about {min} min look like one program you have not created yet.",
     "pg_label_yes": "Would be labelled \"{name}\" at cycle end",
     "pg_label_no": "Would ask for review: {reason}",
+    "pg_label_skip": "Not labelled and not asked: {reason}",
     "live_match_debug_tip": "Confidence: how closely the current power curve matches the top candidate profile (0-100%). Ambiguous: the two best candidates score within 5% of each other - the label is uncertain until the cycle finishes.",
     "feedback_detected": "WashData detected: {name}",
     "pg_outcome_stale": "Settings changed since this simulation ran. It still shows the old result.",
@@ -1113,9 +1174,8 @@
     "hist_warn_naive_time_other": "{n} timestamps have no time zone and were read as UTC. If the file uses local time, cycles are shifted by your UTC offset and readings near a DST change may be dropped.",
     "hist_tail_trimmed": "{min} min of waiting after the cycle ended were trimmed, as the live integration trims them",
     "invalid_threshold_pair": "Stop Threshold ({stop} W) must be below Start Threshold ({start} W). Nothing was saved; change both together.",
-    "end_gate_check_failed": "The suggested timing settings could not be checked against this appliance's pauses. Nothing was saved; try again.",
+    "end_gate_check_failed": "The required fix could not be checked against this appliance's cycles. Nothing was saved; try again.",
     "analysis_superseded": "Settings or cycle data changed during the analysis. Run it again.",
-    "analysis_check_failed": "The suggested timing settings could not be checked against this appliance's pauses. Run it again.",
     "apply_cycles_changed": "A cycle was saved while the suggestions were being applied. No setting was changed and the suggestions were cleared. Run the suggestion analysis again.",
     "bp_admin_only": "An administrator installs templates.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1145,7 +1205,8 @@
     "extend_no_history": "Home Assistant has no readings of this plug after the cycle.",
     "extend_overlaps": "The end cannot move past the start of the next cycle.",
     "extend_too_far": "The end can move at most 4 h past the recorded cycle.",
-    "extend_not_live": "Only a cycle this device recorded can be extended."
+    "extend_not_live": "Only a cycle this device recorded can be extended.",
+    "toast_cancel_failed": "Cancel failed: {error}"
   },
   "pg_desc": {
     "completion_min_seconds": "Shortest run that counts as a real cycle",
@@ -1250,7 +1311,7 @@
       "label": "Timing & Watchdog"
     },
     "triggers": {
-      "intro": "Optional extras: end trigger, door sensor, pause switch and unload reminder.",
+      "intro": "Optional extras: end trigger, door sensor, pause switch and unload confirmation.",
       "label": "Triggers & Doors"
     }
   },
@@ -1276,15 +1337,15 @@
       "label": "Max Anti-Wrinkle Power"
     },
     "auto_label_confidence": {
-      "doc": "Match score at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Confidence.",
-      "label": "Auto-Label Confidence"
+      "doc": "Similarity at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Similarity.",
+      "label": "Auto-Label Similarity"
     },
     "auto_maintenance": {
       "doc": "Nightly cleanup: label old cycles that now clearly match a program, rebuild program curves, refresh anomaly marks and cycle health, and remove debug traces if Save Debug Traces is off. Cycles and their power traces are always kept.",
       "label": "Auto Maintenance (nightly cleanup)"
     },
     "completion_min_seconds": {
-      "doc": "Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification.",
+      "doc": "Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length and at least 2.5 min (5 s on a pump).",
       "label": "Min Cycle Duration"
     },
     "curve_preroll_seconds": {
@@ -1363,8 +1424,8 @@
       "label": "Interrupted Min"
     },
     "learning_confidence": {
-      "doc": "Lowest match score for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Confidence.",
-      "label": "Learning Confidence"
+      "doc": "Lowest similarity for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Similarity.",
+      "label": "Learning Similarity"
     },
     "linked_device": {
       "doc": "Optional. Show this WashData device under another device (e.g. the smart plug) in Home Assistant, as \"Connected via ...\".",
@@ -1459,12 +1520,11 @@
       "label": "Cycle Milestones"
     },
     "notify_only_when_home": {
-      "doc": "Only notify when at least one of the people above is home.",
       "label": "Notify Only When Home"
     },
     "notify_people": {
-      "doc": "person.* entities that \"Notify Only When Home\" checks.",
-      "label": "People (for Only When Home)"
+      "doc": "Notifications wait until at least one of these people is home. Leave empty to always notify.",
+      "label": "Notify Only When One of These People Is Home"
     },
     "notify_pre_complete_message": {
       "doc": "Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30). Any other variable falls back to the default text.",
@@ -1499,15 +1559,23 @@
       "label": "Notification Title"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutes after a cycle ends before the \"unload the machine\" reminder. 0 disables it.",
-      "label": "Unload Nag Delay"
+      "doc": "Minutes after a cycle ends before the reminder, and between repeats.",
+      "label": "Reminder Delay"
+    },
+    "notify_unload_enabled": {
+      "doc": "After a finished cycle, remind you to take the load out. Works on its own: tap \"Unloaded\" on the notification (mobile app) or press the Mark Unloaded button. A Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors) confirms it too.",
+      "label": "Unload Reminder"
+    },
+    "notify_unload_message": {
+      "doc": "Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.",
+      "label": "Reminder Message"
     },
     "notify_unload_repeat": {
-      "doc": "Resend the unload reminder every \"Unload Nag Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app). Needs a Door Sensor Entity, an Unload Confirmation Entity, or \"Confirm Unload Manually\".",
+      "doc": "Resend the reminder every \"Reminder Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app). If the phone's owner is away, it shows \"Remind me at home\" instead: their phones go quiet and get one reminder when they arrive.",
       "label": "Repeat Until Unloaded"
     },
     "off_delay": {
-      "doc": "How long power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Dishwashers can be idle 20-60 min while drying, so set it longer than that.",
+      "doc": "The shortest time power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Long pauses such as a dishwasher's drying are covered by Min Off Gap, so this does not need to outlast them.",
       "label": "Off Delay"
     },
     "pause_cuts_power": {
@@ -1555,7 +1623,7 @@
       "label": "Min Duration Ratio"
     },
     "profile_match_threshold": {
-      "doc": "Live match score a cycle needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.",
+      "doc": "Similarity a live match needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.",
       "label": "Match Threshold"
     },
     "progress_reset_delay": {
@@ -1606,12 +1674,8 @@
       "label": "Switch Entity"
     },
     "unload_confirm_entity": {
-      "doc": "Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable. Also enables the unload reminder.",
+      "doc": "Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable.",
       "label": "Unload Confirmation Entity"
-    },
-    "unload_track_without_door": {
-      "doc": "Run the unload reminder without a door sensor or confirmation entity. Confirm the unload from your own automation with the \"Mark Unloaded\" button or the ha_washdata.mark_unloaded service. Ignored when a Door Sensor Entity is set.",
-      "label": "Confirm Unload Manually"
     },
     "watchdog_interval": {
       "doc": "How often the background check looks for stalled sensors and timeouts. Default 30 s.",
@@ -1679,6 +1743,9 @@
     "profile_evidence": {
       "label": "Profile Evidence"
     },
+    "pump": {
+      "label": "Pump"
+    },
     "quiet_hours_milestones": {
       "label": "Quiet Hours & Milestones"
     },
@@ -1693,6 +1760,9 @@
     },
     "timing": {
       "label": "Timing"
+    },
+    "unload_confirmation": {
+      "label": "Unload Confirmation"
     },
     "unload_reminder": {
       "label": "Unload Reminder"
@@ -1743,21 +1813,9 @@
         "higher": "Labels fewer cycles automatically; more go to review",
         "lower": "Labels more cycles automatically; some may be misidentified"
       },
-      "end_energy_threshold": {
-        "higher": "Closes only cycles that used substantial energy",
-        "lower": "Closes shorter or lower-energy cycles too"
-      },
       "learning_confidence": {
-        "higher": "Learns only from very confident matches – slower but more reliable",
+        "higher": "Learns only from close matches; slower but more reliable",
         "lower": "Learns from more cycles; model may be noisier"
-      },
-      "min_off_gap": {
-        "higher": "Longer idle needed before a new cycle starts",
-        "lower": "Brief idle triggers a new cycle – back-to-back runs may split"
-      },
-      "min_power": {
-        "higher": "Less sensitive to idle power draw; may miss very quiet programs",
-        "lower": "More sensitive; may log standby power as activity"
       },
       "no_update_active_timeout": {
         "higher": "More time before declaring a cycle stuck",
@@ -1768,7 +1826,7 @@
         "lower": "Faster end detection – works well for clean on/off appliances"
       },
       "profile_match_threshold": {
-        "higher": "Commits only high-confidence matches; more cycles stay unlabelled",
+        "higher": "Commits only closer matches; more cycles stay unlabelled",
         "lower": "Matches more cycles; some may be slightly wrong"
       },
       "start_threshold_w": {
@@ -1794,17 +1852,12 @@
       "match_interval_capped": "Capped so {persistence} consecutive matches fit in {pct}% of the shortest program ({shortest}s); the update cadence (median={median}s) alone would have suggested a longer interval.",
       "match_interval_floored": "The shortest program ({shortest}s) would cap this at {cap}s, below the {minimum}s minimum, so the minimum is used: {persistence} consecutive matches take {budget}s, over {pct}% of that program. Matching only runs when a reading arrives (median={median}s), so this costs nothing.",
       "max_duration_ratio": "Based on labeled cycle durations (p95={p95}).",
-      "min_power": "40% of the p05 lowest active power ({p05}W) across {cycles} clean cycles, keeping the off-gate below real draw.{excl}",
       "completion_min_seconds": "Half the p05 clean-cycle duration ({minutes} min) across {cycles} cycles; filters ghost cycles.{excl}",
       "completion_min_seconds_capped": "Capped at {cap} so the shortest programs still count; half the p05 clean-cycle duration ({minutes} min, {cycles} cycles) would be more.{excl}",
-      "min_off_gap": "Based on {gaps} observed inter-cycle gaps (p05={p05}s). Device floor: {floor}s.",
-      "min_off_gap_bridge": "Sized to bridge the longest quiet stretch inside a cycle: {span}s + 60s buffer, from {spans} bridged gaps across {cycles} clean cycles (stays under your {ceiling}s back-to-back headroom).",
       "standby_floor": "Every recent cycle was still drawing {idle}W when it ended, so a threshold below that can never see the appliance switch off. Kept above it; the {cycles} clean cycles on record never paused under it for more than {pause}s.",
       "start_above_running": "This appliance's typical low running power is {low} W, but the start threshold is {start} W, so a run at that level never starts. Start set to half that level, stop below that.",
-      "thr_batch": "Just above the lowest active power (p05) across {cycles} cycles ({p05}W), so starts are caught early and the stop threshold stays below the lowest running power.",
       "max_duration_ratio_default": "Back to the default: a lower ceiling rejects the right programme whenever a run is longer than usual.",
-      "min_duration_ratio_default": "Back to the default: a higher floor stops a running cycle from being recognised until it is well under way.",
-      "end_energy_floor": "Raised to the floor the stop threshold ({stop} W) over the off delay ({off_delay} s) implies; below it the cycle can only end through a fallback path."
+      "min_duration_ratio_default": "Back to the default: a higher floor stops a running cycle from being recognised until it is well under way."
     },
     "exclusions": {
       "summary": "Excluded {total} mis-detected cycle(s): {parts}.",
@@ -1882,10 +1935,13 @@
     "correction_submitted": "Correction submitted",
     "could_not_load_cycle": "Could not load cycle: {error}",
     "create_failed": "Create failed: {error}",
-    "cycle_force_stopped": "Cycle force-stopped",
+    "cycle_force_stopped": "Cycle finished",
     "cycle_labelled": "Cycle labelled",
     "cycle_paused": "Cycle paused",
     "cycle_resumed": "Cycle resumed",
+    "marked_unloaded": "Marked as unloaded",
+    "unload_nothing_waiting": "Nothing is waiting to be unloaded",
+    "mark_unloaded_failed": "Mark unloaded failed: {error}",
     "cycle_trimmed": "Cycle trimmed",
     "cycles_deleted": "Deleted {count} cycle(s)",
     "cycles_merged": "Cycles merged",
@@ -1996,10 +2052,13 @@
     "store_imported": "Imported into {profile}",
     "store_name_required": "Enter a profile name",
     "store_no_appliance": "Set your appliance brand and model in Settings first.",
+    "store_not_english": "The community store takes English only: letters A-Z, digits and ordinary punctuation, at most {max} characters. Change \"{value}\" and share again.",
+    "store_no_letter_or_digit": "A name in the community store needs at least one letter or digit. Change \"{value}\" and share again.",
     "store_pick_profile": "Pick a profile to merge into",
     "store_pick_profile_share": "Pick a profile to share into",
     "store_search_failed": "Search failed: {error}",
     "store_share_failed": "Share failed: {error}",
+    "store_already_shared": "Already in the community store as \"{program}\".",
     "store_shared": "Shared to the community store - pending review.",
     "store_unavailable": "The community store is not available.",
     "suggestions_applied": "Suggestions applied; integration reloading",
@@ -2020,7 +2079,9 @@
     "copy_failed": "Copy failed. Select the text and copy it by hand.",
     "automation_label_failed": "Automation created, but the WashData label or category could not be added.",
     "review_answered": "Saved: {program}",
-    "cycle_extended": "Cycle end moved; the recorded readings were added"
+    "cycle_extended": "Cycle end moved; the recorded readings were added",
+    "cycle_cancelled": "Cycle cancelled",
+    "cancel_no_cycle": "No active cycle to cancel"
   },
   "trend": {
     "down": "Trending down",
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Matched program name. Unlabelled means no profile matched at end of cycle.",
-    "status_tip": "Cycle outcome: Completed (natural end), Interrupted (abrupt power drop), Force Stopped (manual), or Needs Review (feedback pending).",
+    "status_tip": "Cycle outcome: Completed (finished on its own or by Finish), Interrupted (an abrupt power drop or Cancel), Force Stopped (ended by a safety limit or the watchdog), or Needs Review (feedback pending).",
     "date_tip": "Date and time the cycle started.",
     "duration_tip": "Total cycle run time from start to end.",
     "energy_tip": "Total energy used (kWh), computed from power over time.",
     "cost_dynamic_tip": "Time-weighted: charged at the price in force during the cycle (effective {price} {cur}/kWh).",
     "cost_tip": "Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.",
-    "confidence_tip": "Profile match confidence (0-100%). How closely the cycle power curve matched the identified program.",
     "flags_tip": "Review, anomaly and source flags for the cycle. Hover an icon for detail.",
     "dbg_conf": "Conf",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr"
+    "dbg_corr": "Corr",
+    "similarity_tip": "How closely the cycle's power curve, length and energy resemble the program's, from 0 to 1. A resemblance, not the chance that the program is right."
   },
   "stat": {
     "avg": "avg",
@@ -2049,7 +2110,7 @@
     "last_run": "last run {v}",
     "score": "score {pct}%",
     "duration_cv": "duration CV {pct}%",
-    "avg_confidence": "avg confidence {pct}%"
+    "avg_similarity": "avg similarity {value}"
   },
   "pg_evd": {
     "detected": "The detector recognized a cycle had started.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Brand not listed? Add it to the community catalog",
     "add_appliance": "Model not listed? Add your appliance to the community catalog",
-    "add_profile": "Add a profile for this appliance on the community site"
+    "add_profile": "Add a profile for this appliance on the community site",
+    "sug_safety_fix": "Fixes a setting that keeps this appliance's cycles from ending or starting. It cannot be muted."
   },
   "task": {
     "reprocess": {
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Downloading from the store"
+    },
+    "store_upload": {
+      "running": "Sharing to the store"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "No program fit",
-    "below_floor": "Below the learning confidence",
+    "below_floor": "Below the Learning Similarity",
     "ambiguous": "Flagged ambiguous",
     "margin": "Too close to the runner-up",
     "unknown_profile": "Program no longer exists",

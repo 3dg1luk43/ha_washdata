@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from unittest.mock import patch
+
 import pytest
 
 from custom_components.ha_washdata.cycle_detector import (
@@ -70,7 +72,16 @@ def _live_power(t: float) -> float:
         return 30.0 + (t % 200)          # 30-230 W, all below the 400 W ceiling
     if t < LIVE_SPIN_END:
         return 774.0                     # the final spin
-    return 15.0                          # anti-crease tumble tail
+    return _tail(t)
+
+
+def _tail(t: float) -> float:
+    """Anti-crease tumble tail: a 3 W base and a 15 W drum turn 10 s a minute.
+    Item 741: past expected without a programme end the finalise asks for the
+    tail's rest (half the window at or under 4.5 W on this 1.5 W Stop), so the
+    tail rests at its base as a real one does; a steady 15 W would be held to
+    ENDING_HARD_FINALIZE_RATIO x expected."""
+    return 15.0 if int(t) % 60 < 10 else 3.0
 
 
 def _bare_detector() -> CycleDetector:
@@ -108,10 +119,15 @@ def _replay(
     return ended, states, det
 
 
-def test_gate_fires_without_the_guard() -> None:
-    """The bug, pinned: with no terminal-high information the finalize still
-    happens at 0.98 x expected, mid-wash."""
-    ended, states, _det = _replay(terminal_high=None, until=GATE_AT + 60)
+def test_without_the_guard_the_rest_test_holds_it() -> None:
+    """The bug was: with no terminal-high information the finalize happened at
+    0.98 x expected, mid-wash. Since item 741 the clock path also asks for the
+    tail's rest, and the 30-230 W stretch never rests, so it holds; the spin
+    guard below still holds it on its own (with the rest test answering "rests")."""
+    ended, _states, _det = _replay(terminal_high=None, until=GATE_AT + 60)
+    assert ended == []
+    with patch.object(CycleDetector, "_anticrease_rest_pending", return_value=False):
+        ended, states, _det = _replay(terminal_high=None, until=GATE_AT + 60)
     assert len(ended) == 1
     assert ended[0]["duration"] < LIVE_SPIN_START
     assert STATE_ANTI_WRINKLE in states
@@ -144,9 +160,14 @@ def test_one_cycle_recorded_once_the_real_spin_has_run() -> None:
 
 def test_profile_without_a_terminal_high_block_is_unaffected() -> None:
     """The #296 Miele shape: the profile's tail is genuinely low-power tumble, so
-    the guard never arms and today's behaviour is preserved exactly."""
+    the guard never arms: the run behaves exactly as without the terminal-high
+    information. Since item 741 that is a hold at the gate (the 30-230 W stretch
+    does not rest); with the rest test answering "rests" it finalises there."""
     low_tail = (0.55, 120.0)   # last high block sits mid-cycle, below the 0.90 gate
     ended, states, _det = _replay(terminal_high=low_tail, until=GATE_AT + 60)
+    assert (ended, states) == _replay(terminal_high=None, until=GATE_AT + 60)[:2]
+    with patch.object(CycleDetector, "_anticrease_rest_pending", return_value=False):
+        ended, states, _det = _replay(terminal_high=low_tail, until=GATE_AT + 60)
     assert len(ended) == 1
     assert STATE_ANTI_WRINKLE in states
 
@@ -156,7 +177,7 @@ def test_guard_fails_open_when_the_spin_never_comes() -> None:
     hung. Past the cap the finalize proceeds."""
 
     def no_spin(t: float) -> float:
-        return 15.0 if t >= 3000 else _live_power(t)
+        return _tail(t) if t >= 3000 else _live_power(t)
 
     cap_at = EXPECTED * 1.25
     early, _s1, _d1 = _replay(
@@ -746,7 +767,10 @@ def test_the_late_scan_offset_no_longer_holds_a_wash_to_the_cap() -> None:
         if ITEM196_SPIN_START <= t < ITEM196_SPIN_END:
             return 774.0                                     # the terminal spin
         if t >= ITEM196_ACTIVE_S:
-            return 140.0 if int(t) % 120 < 30 else 12.0      # anti-crease tumble bursts
+            # Anti-crease tumble bursts on a 3 W base (12 W before item 741: a
+            # base over the clock path's 4.5 W rest bar holds the finalise to
+            # 2 x expected, which is not what this test measures).
+            return 140.0 if int(t) % 120 < 30 else 3.0
         return 60.0
 
     def _finalize_at(payload) -> float | None:

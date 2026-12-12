@@ -112,9 +112,61 @@ def test_switching_rows_read_the_displayed_programme(tmp_path: Path, capsys) -> 
     for r in rows:
         assert set(r) >= {"committed", "first_right", "final_right", "switches",
                           "reverts", "wrong_to_right", "right_to_wrong", "scorable",
-                          "notify_right", "commit_s"}
+                          "notify_right", "commit_s", "changes", "ending_changes",
+                          "spent_switches"}
         assert r["first_right"] <= r["committed"]
         assert (r["commit_s"] is not None) == r["committed"]
+        # Register item 531: one entry per displayed change after the commit.
+        assert len(r["changes"]) == r["switches"] + r["reverts"]
+        assert r["ending_changes"] == sum(1 for ch in r["changes"] if ch[1] == "ending")
     assert sum(r["scorable"] for r in rows) == 6
     dme._print_switching(rows, True)  # noqa: SLF001
-    assert "live switching replay (LOO)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "live switching replay (LOO)" in out
+    assert "spent sw" in out
+
+
+def test_profile_expected_reads_avg_duration() -> None:
+    """Without an envelope length, the profile's ``avg_duration``."""
+    class _Fold:
+        def get_profiles(self):
+            return {"A": {"avg_duration": 3600.0}, "B": {"avg_duration": 0}, "C": None}
+
+        def get_envelope(self, name):
+            return None
+
+    fold = _Fold()
+    assert dme._profile_expected(fold, "A") == 3600.0  # noqa: SLF001
+    assert dme._profile_expected(fold, "B") is None  # noqa: SLF001
+    assert dme._profile_expected(fold, "C") is None  # noqa: SLF001
+    assert dme._profile_expected(fold, "missing") is None  # noqa: SLF001
+    assert dme._profile_expected(None, "A") is None  # noqa: SLF001
+
+
+def test_a_switch_is_timed_on_the_envelope_length_it_adopts() -> None:
+    """PR #558 review: a switch adopts the snapshot's duration, which prefers the
+    envelope's ``target_duration``; the spent-switch column read ``avg_duration``."""
+    class _Fold:
+        def get_profiles(self):
+            return {"Eco": {"avg_duration": 4100.0}}
+
+        def get_envelope(self, name):
+            return {"target_duration": 4200.0} if name == "Eco" else None
+
+    fold = _Fold()
+    assert dme._profile_expected(fold, "Eco") == 4200.0  # noqa: SLF001
+    assert dme._profile_expected(fold, "Gone") is None  # noqa: SLF001
+
+
+def test_an_aborted_replay_is_left_out_of_the_switching_rows(tmp_path: Path, monkeypatch) -> None:
+    """PR #558 review round 17: a replay that stopped on an error part way gave a
+    row scored on its partial trajectory."""
+    path = tmp_path / "export.json"
+    _export(path)
+    pg = dme._eg().playground  # noqa: SLF001
+    ev = {"type": "match_changed", "t": 10.0, "detail": "A"}
+    monkeypatch.setattr(pg, "simulate_cycle_detail",
+                        lambda *_a, **_k: {"outcome": {"aborted": True}, "events": [ev]})
+    rows = dme._switching_rows((str(path), False, False))  # noqa: SLF001
+    # Left out of the scores, counted as skipped (PR #558 review round 20).
+    assert rows and all(r.get("skipped") for r in rows)

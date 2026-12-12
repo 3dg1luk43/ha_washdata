@@ -265,6 +265,7 @@ def test_standby_band_stuck_running_is_finalized(base_config, mock_callbacks):
     )
     cycle_data = mock_callbacks["on_cycle_end"].call_args[0][0]
     assert cycle_data.get("termination_reason") == "timeout"
+    assert cycle_data["end_gate"] == "standby_band"  # item 753
     assert cycle_data["duration"] < 28800  # well before the 8h hard cap
 
 

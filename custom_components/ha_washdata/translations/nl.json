@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData-instellingen",
-        "description": "Geef het apparaat een nieuwe naam of wijzig de basisinstellingen. Al het andere staat in het [WashData-paneel](/ha-washdata) in de zijbalk.",
+        "description": "Geef het apparaat een nieuwe naam of wijzig de basisinstellingen. Al het andere staat in het [WashData-paneel](/ha-washdata).",
         "data": {
           "name": "Apparaatnaam",
           "device_type": "Apparaattype",
           "power_sensor": "Vermogenssensor",
-          "min_power": "Minimale vermogensdrempel (W)"
+          "min_power": "Minimale vermogensdrempel (W)",
+          "show_in_sidebar": "WashData tonen in de zijbalk"
+        },
+        "data_description": {
+          "show_in_sidebar": "Geldt voor alle WashData-apparaten en alle gebruikers. Staat dit uit, open WashData dan via een WashData-apparaatpagina (Bezoeken) of via /ha-washdata en zet het hier weer aan."
         }
       }
     },
     "error": {
+      "unknown": "Onverwachte fout",
       "timer_default_message": "{device}: timer van {minutes} min.",
       "timer_pause_action_title": "Hervat cyclus",
       "timer_pause_body_suffix": "De cyclus is gepauzeerd. Open het WashData-paneel om te hervatten.",
       "unload_dismiss_action_title": "Stop met herinneren",
+      "unload_done_action_title": "Uitgeladen",
+      "unload_home_action_title": "Herinner me thuis",
       "review_action_title": "Het was {program}",
       "notify_live_waiting_message": "{device}: nog geen profiel herkend.",
       "vs_typical_longer": "{pct}% langer dan gebruikelijk",
@@ -167,8 +174,8 @@
           "description": "Het WashData-apparaat."
         },
         "confidence_threshold": {
-          "name": "Betrouwbaarheidsdrempel",
-          "description": "Minimale matchbetrouwbaarheid (0,50-0,95) om labels toe te passen. Laat leeg om de instelling \"Auto-label betrouwbaarheid\" van het apparaat te gebruiken."
+          "name": "Gelijkenisdrempel",
+          "description": "Minimale gelijkenis (0,50-0,95) om labels toe te passen. Laat leeg om de instelling \"Gelijkenis voor automatisch labelen\" van het apparaat te gebruiken."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID's van openstaande taken"
           },
+          "tasks": {
+            "name": "Alle taken"
+          },
           "due_tasks": {
             "name": "Openstaande taken",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Cyclus geforceerd beëindigen"
+        "name": "Voltooi cyclus"
+      },
+      "cancel_cycle": {
+        "name": "Annuleer cyclus"
       },
       "pause_cycle": {
         "name": "Pauzeer cyclus"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Markeren als uitgeladen"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: 'Cyclus geforceerd beëindigen' heet nu 'Voltooi cyclus'",
+      "description": "Sinds WashData 0.6.3 betekent de knop {finish} 'het apparaat is klaar': de cyclus wordt als voltooid opgeslagen, de klaarmelding wordt verstuurd en WashData leert van de cyclus. Een cyclus korter dan de Min. cyclusduur wordt nog steeds als onderbroken opgeslagen, tenzij hij minstens 55% van de gebruikelijke duur van een geleerd programma heeft gedraaid. Hij wordt ingedrukt door: {users}.\n\nAls een ervan hem indrukt om een programma voortijdig te stoppen, laat die dan in plaats daarvan de knop 'Annuleer cyclus' van {device} indrukken. Die slaat de cyclus op als onderbroken en verstuurt geen klaarmelding. Als 'Voltooi cyclus' bedoeld is, negeer dit dan. Dit verdwijnt bij de volgende start zodra niets de knop meer indrukt."
     }
   },
   "exceptions": {

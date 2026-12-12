@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Verstreken {time}",
+    "finish_at": "Klaar om {time}",
+    "last_cycle": "Laatste cyclus: {program}",
+    "last_cycle_plain": "Laatste cyclus",
+    "cycles_total": "Cycli: {count}",
+    "per_week": "Ongeveer {per_week} cycli per week",
+    "per_week_one": "Ongeveer {per_week} cyclus per week",
+    "per_week_other": "Ongeveer {per_week} cycli per week",
+    "ended": "Beëindigd {when}",
     "min": "min",
     "entity_not_found": "Entiteit niet gevonden",
     "running_long": "Loopt langer",
@@ -8,6 +17,18 @@
     "progress": "voortgang",
     "show_time_remaining": "Resterende tijd tonen",
     "show_percentage": "Percentage tonen",
+    "maintenance": {
+      "off": "Uit",
+      "show_due": "Alleen openstaande taken",
+      "show_all": "Alle taken met voortgang",
+      "no_reminders": "Geen herinneringen ingesteld.",
+      "not_found": "Geen onderhoudsherinneringen gevonden voor dit apparaat.",
+      "setup": "Instellen in WashData",
+      "mark_done": "Als gedaan markeren",
+      "confirm": "Tik nogmaals om te bevestigen",
+      "position_top": "Boven",
+      "position_bottom": "Onder"
+    },
     "layout": {
       "tile": "Tegel (compact)",
       "detail": "Detail (uitgebreid)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Pauzeren",
       "resume": "Hervatten",
-      "terminate": "Cyclus beëindigen",
+      "terminate": "Voltooien",
       "record_start": "Opname starten",
       "record_stop": "Opname stoppen",
       "program": "Programma",
-      "open_panel": "WashData openen"
+      "open_panel": "WashData openen",
+      "cancel": "Annuleren",
+      "unload": "Markeren als uitgeladen"
     },
     "editor": {
+      "show_power": "Huidig vermogen tonen",
+      "show_elapsed": "Verstreken tijd tonen",
+      "show_finish_time": "Eindtijd tonen",
+      "show_last_cycle": "Laatste cyclus tonen wanneer inactief",
+      "show_usage": "Aantal cycli en gebruiksfrequentie tonen",
+      "maintenance": "Onderhoudstaken",
+      "maintenance_position": "Positie van onderhoudstaken",
+      "maintenance_mark_done": "Knop \"Als gedaan markeren\" tonen",
       "layout": "Lay-out",
       "entity": "Apparaatentiteit",
       "entities": "Apparaten",
@@ -115,7 +146,7 @@
     "apply_trim": "Bijsnijden toepassen",
     "auto_detect_split": "Automatische detectie",
     "auto_label_cycles": "Cycli automatisch labelen",
-    "auto_label_cycles_tip": "Geef ongelabelde cycli een naam als hun matchbetrouwbaarheid de drempel haalt.",
+    "auto_label_cycles_tip": "Geef ongelabelde cycli een naam als hun gelijkenis de drempel haalt.",
     "cancel": "Annuleren",
     "clear_debug": "Wis foutopsporingsgegevens",
     "clear_splits": "Wissen",
@@ -135,8 +166,8 @@
     "done": "Klaar",
     "edit": "Bewerken",
     "export": "Exporteren",
-    "force_stop": "Forceer stop",
-    "force_stop_tip": "Huidige cyclus onmiddellijk beëindigen en markeren als geforceerd gestopt",
+    "force_stop": "Voltooien",
+    "force_stop_tip": "Het apparaat is klaar, maar WashData heeft het gemist: beëindig de cyclus nu als voltooid",
     "ignore": "Negeren",
     "import_json": "Importeren vanuit JSON",
     "inspect": "Inspecteren",
@@ -270,11 +301,20 @@
     "review_something_else": "Iets anders…",
     "review_not_sure": "Niet zeker",
     "review_prev": "Vorige cyclus",
-    "review_next": "Volgende cyclus"
+    "review_next": "Volgende cyclus",
+    "apply_fix": "Correctie toepassen",
+    "cancel_cycle": "Annuleren",
+    "mark_unloaded": "Markeren als uitgeladen",
+    "mark_unloaded_tip": "U hebt de lading eruit gehaald: stop de uitlaadherinnering en wis de bijbehorende melding",
+    "cancel_cycle_tip": "U hebt het programma voortijdig gestopt: beëindig de cyclus zonder eindmelding en zonder dat WashData ervan leert",
+    "keep_cycle": "Cyclus laten doorlopen"
   },
   "note": {
     "off_delay": {
       "effective": "Een voltooide cyclus wacht in werkelijkheid {eff} s in plaats van {delay} s: het Min. uitschakelinterval ({gap} s) is langer en heeft voorrang."
+    },
+    "end_setting": {
+      "default": "Standaard: {value}"
     }
   },
   "conflict": {
@@ -287,8 +327,8 @@
     "confidence": {
       "auto": "Moet op of boven de overeenkomstdrempel ({match}) liggen",
       "learning": "Moet op of boven de overeenkomstdrempel ({match}) liggen",
-      "match_for_auto": "Moet op of onder het automatisch-label-betrouwbaarheidsniveau ({alc}) liggen",
-      "match_for_learning": "Moet op of onder het leerbetrouwbaarheidsniveau ({lc}) liggen"
+      "match_for_auto": "Moet op of onder \"Gelijkenis voor automatisch labelen\" ({alc}) liggen",
+      "match_for_learning": "Moet op of onder \"Gelijkenis voor leren\" ({lc}) liggen"
     },
     "duration_ratio": {
       "max": "Moet groter zijn dan de minimale duurverhouding ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Slechte profielkwaliteit"
   },
   "lbl": {
+    "usage_range": "Periode",
+    "usage_range_30": "afgelopen 30 dagen",
+    "usage_range_90": "afgelopen 90 dagen",
+    "usage_range_365": "afgelopen jaar",
+    "usage_range_all": "hele geschiedenis",
     "task_name": "Taak",
     "every_cycles": "Om de (cycli)",
     "every_days": "Om de (dagen)",
@@ -431,7 +476,7 @@
     "cohesion_low": "⚠ lage cohesie {pct}%",
     "compare_profiles": "Vergelijk met profielen",
     "confidence": "Vertrouwen",
-    "confidence_threshold": "Vertrouwensdrempel",
+    "confidence_threshold": "Gelijkenisdrempel",
     "correct_duration": "Correcte duur (min, optioneel)",
     "correct_profile": "Correct profiel",
     "cost": "Kosten",
@@ -496,12 +541,9 @@
     "pg_group_detection": "Detectietriggers",
     "pg_group_timing": "Timingregels",
     "pg_idle": "Inactief",
-    "pg_poor_match": "Slechte match",
     "pg_preset": "Speeltuin-voorinstelling",
     "pg_preset_name": "Naam van nieuwe voorinstelling",
     "pg_preset_none": "Kies een voorinstelling…",
-    "pg_strong_match": "Sterke match",
-    "pg_weak_match": "Zwakke match",
     "phase_name": "Fasenaam",
     "name": "Naam",
     "phase_timeline": "Fasetijdlijn",
@@ -548,7 +590,6 @@
     "quality": "Kwaliteit",
     "tags": "Tags",
     "at": "om",
-    "pct_match_confidence": "{pct}% matchbetrouwbaarheid",
     "ha_restarted": "HA opnieuw opgestart",
     "from_start": "Vanaf begin",
     "to_end": "Tot einde",
@@ -615,7 +656,6 @@
     "eta_mins": "nog ~{n} min",
     "pg_recent_runs": "Recente uitvoeringen",
     "pg_load_run": "Deze uitvoering opnieuw laden",
-    "pg_match_confidence": "Matchbetrouwbaarheid",
     "n_imported_note": ", {n} geïmporteerd",
     "enable_online": "Onlinefuncties inschakelen",
     "anonymous": "Anoniem",
@@ -685,6 +725,7 @@
     "rate_quality": "Kwaliteit beoordelen",
     "pg_autolabel": "Auto-label",
     "pg_label_review": "Vraagt om beoordeling",
+    "pg_label_none": "Niet gelabeld",
     "pg_ev_match_reverted": "Match teruggedraaid",
     "pg_ev_verified_pause": "Bevestigde pauze",
     "n_samples": "{n} metingen",
@@ -718,7 +759,15 @@
     "bp_required": "verplicht",
     "pg_runs_as": "rekent met {value}",
     "review_this_cycle": "Deze cyclus",
-    "review_usual": "Gebruikelijk voor {name}"
+    "review_usual": "Gebruikelijk voor {name}",
+    "similarity": "Gelijkenis",
+    "pg_similarity": "Gelijkenis",
+    "match_similarity": "gelijkenis {value}",
+    "chg_src_suggestions": "toegepast vanuit suggesties",
+    "chg_src_store": "uit de communitystore",
+    "chg_src_undo_import": "hersteld door \"Import ongedaan maken\"",
+    "chg_src_import": "uit een import",
+    "sug_safety_fix": "Correctie"
   },
   "log": {
     "all_levels": "Alle niveaus",
@@ -800,8 +849,8 @@
     "wipe_all_title": "Alle gegevens wissen",
     "wipe_all_msg": "⚠️ Hiermee worden ALLE cycli en profielen permanent verwijderd. Dit kan niet ongedaan worden gemaakt.",
     "wipe_all_ok": "Alles wissen",
-    "force_stop_title": "Cyclus geforceerd stoppen",
-    "force_stop_msg": "De actieve cyclus nu geforceerd stoppen? De cyclus wordt opgeslagen als onderbroken.",
+    "force_stop_title": "Cyclus voltooien",
+    "force_stop_msg": "Is het apparaat klaar? WashData slaat de cyclus op als voltooid en verstuurt de eindmelding. Een cyclus korter dan de Min. cyclusduur wordt nog steeds opgeslagen als onderbroken, tenzij hij minstens 55% van de gebruikelijke duur van een geleerd programma heeft gedraaid. Hebt u het programma voortijdig gestopt, gebruik dan Annuleren.",
     "store_import": "Referentiecyclus importeren",
     "store_share": "Delen in communitystore",
     "store_share_device": "Dit apparaat delen",
@@ -817,9 +866,20 @@
     "undo_import_ok": "Import ongedaan maken",
     "undo_import_title": "Laatste import ongedaan maken",
     "bp_replace_title": "Het geïnstalleerde sjabloon vervangen?",
-    "bp_replace_library_msg": "Home Assistant heeft een andere versie van \"{name}\". Vervangen door de versie uit de sjabloonbibliotheek? Automatiseringen die het gebruiken, veranderen mee."
+    "bp_replace_library_msg": "Home Assistant heeft een andere versie van \"{name}\". Vervangen door de versie uit de sjabloonbibliotheek? Automatiseringen die het gebruiken, veranderen mee.",
+    "cancel_cycle_title": "Cyclus annuleren",
+    "cancel_cycle_msg": "De cyclus annuleren? Hij wordt opgeslagen als onderbroken: geen eindmelding, geen uitlaadherinnering, en WashData leert er niet van.",
+    "cancel_start_msg": "De start annuleren? Er wordt niets opgeslagen: geen eindmelding, geen uitlaadherinnering, en WashData leert er niet van."
   },
   "msg": {
+    "usage_too_short": "Nog niet genoeg geschiedenis om te tonen hoe vaak het apparaat draait.",
+    "usage_rate": "Ongeveer {per_week} cycli per week ({per_month} per maand)",
+    "usage_rate_one": "Ongeveer {per_week} cyclus per week ({per_month} per maand)",
+    "usage_rate_other": "Ongeveer {per_week} cycli per week ({per_month} per maand)",
+    "usage_gap": ", meestal om de {days} dagen",
+    "usage_gap_one": ", meestal om de {days} dag",
+    "usage_gap_other": ", meestal om de {days} dagen",
+    "usage_none": "Geen cycli in deze periode.",
     "custom_task_limit": "Je hebt de limiet van {max} taken bereikt.",
     "custom_tasks_intro": "Voeg alles toe waaraan je nog herinnerd wilt worden. Een taak is aan de beurt zodra een van beide intervallen is bereikt; laat er een leeg of op 0 om alleen de andere te gebruiken.",
     "maintenance_due_sensor_hint": "De binaire sensor Onderhoud nodig staat aan zolang er een taak aan de beurt is, voor uw eigen meldingsautomatiseringen.",
@@ -841,7 +901,7 @@
     "artifact_header_other": "{n} afwijkingen gedetecteerd tijdens deze cyclus",
     "artifact_pause_detail": "Het vermogen zakte ~{n}s tot bijna nul en kwam daarna terug. Waarschijnlijk is de deur geopend of de cyclus gepauzeerd.",
     "artifact_spike_detail": "Trad boven de gebruikelijke vermogensband voor ~{n}s.",
-    "auto_label_intro": "Wijs profielen toe aan niet-gelabelde cycli waarvan het matchvertrouwen de drempel overschrijdt.",
+    "auto_label_intro": "Wijs profielen toe aan niet-gelabelde cycli waarvan de gelijkenis de drempel overschrijdt.",
     "cleanup_intro": "Alle gelabelde cycli over elkaar heen. Vink uitschieters aan en verwijder dan hun label (ze blijven in de geschiedenis, maar vormen dit profiel niet meer) of verwijder ze.",
     "clear_debug_hint": "Verwijder opgeslagen foutopsporingsgegevens om ruimte vrij te maken.",
     "collecting_data": "Gegevens worden verzameld. Nog benodigde cycli voordat verfijning kan beginnen: {need} ({current}/{min}).",
@@ -960,7 +1020,7 @@
     "toast_delete_failed": "Verwijderen mislukt: {error}",
     "toast_error": "Fout: {error}",
     "toast_failed": "Mislukt: {error}",
-    "toast_force_stop_failed": "Geforceerd stoppen mislukt: {error}",
+    "toast_force_stop_failed": "Voltooien mislukt: {error}",
     "toast_name_required": "Naam vereist",
     "toast_no_automation": "Hier kan geen automatisering worden aangemaakt",
     "toast_profile_name_required": "Profielnaam is vereist",
@@ -1082,6 +1142,7 @@
     "coverage_gap_cluster": "{count} recente ongelabelde cycli van ongeveer {min} min lijken één programma te zijn dat je nog niet hebt aangemaakt.",
     "pg_label_yes": "Zou aan het einde van de cyclus als \"{name}\" worden gelabeld",
     "pg_label_no": "Zou om beoordeling vragen: {reason}",
+    "pg_label_skip": "Zou niet labelen en niet om beoordeling vragen: {reason}",
     "live_match_debug_tip": "Vertrouwen: hoe goed de huidige vermogenscurve overeenkomt met het beste kandidaatprofiel (0-100%). Dubbelzinnig: de twee beste kandidaten scoren binnen 5% van elkaar - het label is onzeker tot de cyclus klaar is.",
     "feedback_detected": "Gedetecteerd door WashData: {name}",
     "pg_outcome_stale": "De instellingen zijn gewijzigd sinds deze simulatie is uitgevoerd. Ze toont nog het oude resultaat.",
@@ -1099,9 +1160,8 @@
     "hist_warn_naive_time_other": "{n} tijdstempels hebben geen tijdzone en zijn als UTC gelezen. Als het bestand lokale tijd gebruikt, zijn cycli verschoven met uw UTC-verschil en kunnen metingen rond een zomertijdwissel wegvallen.",
     "hist_tail_trimmed": "{min} min wachten na het einde van de cyclus is weggeknipt, zoals de integratie dat tijdens gebruik ook doet",
     "invalid_threshold_pair": "Stopdrempel ({stop} W) moet lager zijn dan Startdrempel ({start} W). Er is niets opgeslagen; wijzig beide samen.",
-    "end_gate_check_failed": "De voorgestelde tijdinstellingen konden niet worden getoetst aan de pauzes van dit apparaat. Er is niets opgeslagen; probeer het opnieuw.",
+    "end_gate_check_failed": "De correctie kon niet worden getoetst aan de cycli van dit apparaat. Er is niets opgeslagen; probeer het opnieuw.",
     "analysis_superseded": "Instellingen of cyclusgegevens zijn tijdens de analyse gewijzigd. Voer de analyse opnieuw uit.",
-    "analysis_check_failed": "De voorgestelde tijdinstellingen konden niet worden getoetst aan de pauzes van dit apparaat. Voer de analyse opnieuw uit.",
     "apply_cycles_changed": "Er is een cyclus opgeslagen terwijl de suggesties werden toegepast. Er is geen instelling gewijzigd en de suggesties zijn gewist. Voer de suggestieanalyse opnieuw uit.",
     "import_undo_hint": "Er wordt een herstelpunt van vóór de laatste import ({when}) bewaard: {profiles} profiel(en) en {cycles} cyclus(sen).",
     "replace_undo_hint": "Eerst wordt een herstelpunt opgeslagen, zodat deze import via Exporteren / importeren ongedaan kan worden gemaakt.",
@@ -1134,7 +1194,8 @@
     "extend_no_history": "Home Assistant heeft geen metingen van deze stekker na de cyclus.",
     "extend_overlaps": "Het einde kan niet voorbij het begin van de volgende cyclus worden verplaatst.",
     "extend_too_far": "Het einde kan maximaal 4 uur voorbij de vastgelegde cyclus worden verplaatst.",
-    "extend_not_live": "Alleen een cyclus die dit apparaat heeft vastgelegd, kan worden verlengd."
+    "extend_not_live": "Alleen een cyclus die dit apparaat heeft vastgelegd, kan worden verlengd.",
+    "toast_cancel_failed": "Annuleren mislukt: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Vaatwasser: seconden onder de Stopdrempel sinds de laatste activiteit die nodig zijn om na de verwachte duur het wachten op het laatste wegpompen te beëindigen",
@@ -1239,7 +1300,7 @@
       "label": "Timing & Waakhond"
     },
     "triggers": {
-      "intro": "Optionele extra's: eindtrigger, deursensor, pauzeschakelaar en uitlaadherinnering.",
+      "intro": "Optionele extra's: eindtrigger, deursensor, pauzeschakelaar en uitlaadbevestiging.",
       "label": "Triggers & Deuren"
     }
   },
@@ -1269,15 +1330,15 @@
       "label": "Max. anti-kreuk vermogen"
     },
     "auto_label_confidence": {
-      "doc": "Matchscore aan het einde van de cyclus vanaf waar het programma zonder vragen wordt gelabeld. Verhoog voor meer zekerheid; verlaag om meer cycli automatisch te labelen. Houd het boven Leerbetrouwbaarheid.",
-      "label": "Auto-label betrouwbaarheid"
+      "doc": "Gelijkenis aan het einde van de cyclus vanaf waar het programma zonder vragen wordt gelabeld. Verhoog voor meer zekerheid; verlaag om meer cycli automatisch te labelen. Houd het boven \"Gelijkenis voor leren\".",
+      "label": "Gelijkenis voor automatisch labelen"
     },
     "auto_maintenance": {
       "doc": "Nachtelijke opruiming: label oude cycli die nu duidelijk bij een programma passen, bouw programmacurves opnieuw op, vernieuw afwijkingsmarkeringen en cyclusgezondheid, en verwijder foutopsporingssporen als Foutopsporingssporen opslaan uit staat. Cycli en hun vermogensverloop blijven altijd bewaard.",
       "label": "Automatisch onderhoud (nachtelijke opruiming)"
     },
     "completion_min_seconds": {
-      "doc": "Cycli korter dan dit (testruns, de deur openen om een sok toe te voegen) worden opgeslagen als Onderbroken en krijgen geen eindmelding.",
+      "doc": "Cycli korter dan dit (testruns, de deur openen om een sok toe te voegen) worden opgeslagen als Onderbroken en krijgen geen eindmelding. Een kort programma dat WashData heeft geleerd, telt toch als voltooid wanneer het minstens 55% van zijn gebruikelijke duur en minstens 2,5 min (5 s bij een pomp) heeft gedraaid.",
       "label": "Min. cyclusduur"
     },
     "curve_preroll_seconds": {
@@ -1340,8 +1401,8 @@
       "label": "Min. duur (Onderbroken)"
     },
     "learning_confidence": {
-      "doc": "Laagste matchscore om een voltooide cyclus te labelen. Een duidelijke winnaar wordt gelabeld; een nipte uitslag gaat naar de beoordelingswachtrij in Cycli. Daaronder wordt niets gelabeld of gevraagd. Houd het onder Auto-label betrouwbaarheid.",
-      "label": "Leerbetrouwbaarheid"
+      "doc": "Laagste gelijkenis om een voltooide cyclus te labelen. Een duidelijke winnaar wordt gelabeld; een nipte uitslag gaat naar de beoordelingswachtrij in Cycli. Daaronder wordt niets gelabeld of gevraagd. Houd het onder \"Gelijkenis voor automatisch labelen\".",
+      "label": "Gelijkenis voor leren"
     },
     "linked_device": {
       "doc": "Optioneel. Toon dit WashData-apparaat in Home Assistant onder een ander apparaat (bijv. de slimme stekker), als \"Verbonden via ...\".",
@@ -1412,12 +1473,11 @@
       "label": "Live voortgangsservices"
     },
     "notify_only_when_home": {
-      "doc": "Alleen melden als minstens één van de personen hierboven thuis is.",
       "label": "Alleen melden als thuis"
     },
     "notify_people": {
-      "doc": "person.*-entiteiten die \"Alleen melden als thuis\" controleert.",
-      "label": "Personen (voor Alleen thuis)"
+      "doc": "Meldingen worden vastgehouden tot minstens één van deze personen thuis is. Laat leeg om altijd te melden.",
+      "label": "Alleen melden als één van deze personen thuis is"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst van elke live voortgangsupdate. Sjabloonvariabelen: {device}, {program}, {minutes} (resterende minuten), {finish_time} (geschatte eindtijd, bijv. 14:30). Bij elke andere variabele wordt de standaardtekst gebruikt.",
@@ -1444,15 +1504,15 @@
       "label": "Meldingstitel"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuten na het einde van een cyclus voor de herinnering \"machine uitladen\". 0 schakelt hem uit.",
-      "label": "Vertraging uitlaadherinnering"
+      "doc": "Minuten na het einde van een cyclus voor de herinnering, en tussen herhalingen.",
+      "label": "Herinneringsvertraging"
     },
     "notify_unload_repeat": {
-      "doc": "Stuur de uitlaadherinnering elke \"Vertraging uitlaadherinnering\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app). Vereist een Deursensorentiteit, een Uitlaadbevestigingsentiteit of \"Uitladen handmatig bevestigen\".",
+      "doc": "Stuur de herinnering elke \"Herinneringsvertraging\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app). Is de eigenaar van de telefoon niet thuis, dan verschijnt in plaats daarvan \"Herinner me thuis\": diens telefoons blijven stil en krijgen één herinnering bij thuiskomst.",
       "label": "Herhalen tot uitgeladen"
     },
     "off_delay": {
-      "doc": "Hoe lang het vermogen laag moet blijven voordat de cyclus klaar is. Komt het vermogen binnen deze tijd terug, dan loopt de cyclus door. Vaatwassers kunnen tijdens het drogen 20-60 min stil zijn, dus stel het langer in.",
+      "doc": "De kortste tijd dat het vermogen laag moet blijven voordat de cyclus klaar is. Komt het vermogen binnen deze tijd terug, dan loopt de cyclus door. Lange pauzes, zoals het drogen van een vaatwasser, vallen onder het Min. uitschakelinterval, dus deze tijd hoeft ze niet te overbruggen.",
       "label": "Uitschakelvertraging"
     },
     "pause_cuts_power": {
@@ -1484,7 +1544,7 @@
       "label": "Min. duurverhouding"
     },
     "profile_match_threshold": {
-      "doc": "Live matchscore die een cyclus nodig heeft voordat de slimme beëindiging of de anti-kreukafronding hem vroeg mag beëindigen. Verandert het getoonde programma niet. Verhoog als zwakke matches cycli te vroeg beëindigen; verlaag als duidelijke matches de uitschakelvertraging afwachten.",
+      "doc": "Gelijkenis die een live match nodig heeft voordat de slimme beëindiging of de anti-kreukafronding de cyclus vroeg mag beëindigen. Verandert het getoonde programma niet. Verhoog als zwakke matches cycli te vroeg beëindigen; verlaag als duidelijke matches de uitschakelvertraging afwachten.",
       "label": "Afstemmingsdrempel"
     },
     "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
     },
     "unload_confirm_entity": {
       "label": "Uitlaadbevestigingsentiteit",
-      "doc": "Optioneel. Elke entiteit die bevestigt dat de lading is uitgehaald, voor machines zonder deursensor (een knop, input_button, bewegingssensor, scène). Elke statuswijziging telt, behalve uitschakelen of niet beschikbaar. Schakelt ook de uitlaadherinnering in."
-    },
-    "unload_track_without_door": {
-      "label": "Uitladen handmatig bevestigen",
-      "doc": "Gebruik de uitlaadherinnering zonder deursensor of bevestigingsentiteit. Bevestig het uitladen vanuit uw eigen automatisering met de knop \"Markeren als uitgeladen\" of de service ha_washdata.mark_unloaded. Genegeerd als een Deursensorentiteit is ingesteld."
+      "doc": "Optioneel. Elke entiteit die bevestigt dat de lading is uitgehaald, voor machines zonder deursensor (een knop, input_button, bewegingssensor, scène). Elke statuswijziging telt, behalve uitschakelen of niet beschikbaar."
     },
     "notify_icon_color": {
       "label": "Meldingskleur",
@@ -1608,6 +1664,14 @@
     },
     "share_name": {
       "doc": "Toon uw accountnaam als uploader van cycli die u deelt. Uit: gedeeld zonder naam."
+    },
+    "notify_unload_enabled": {
+      "label": "Uitlaadherinnering",
+      "doc": "Herinnert u na een voltooide cyclus eraan de lading uit te halen. Werkt zelfstandig: tik op \"Uitgeladen\" in de melding (mobiele app) of druk op de knop \"Markeren als uitgeladen\". Een Deursensorentiteit of een Uitlaadbevestigingsentiteit (Triggers & Deuren) bevestigt het ook."
+    },
+    "notify_unload_message": {
+      "label": "Herinneringsbericht",
+      "doc": "Tekst van de herinnering. Variabelen: {device}, {duration} (minuten sinds het einde), {duration_hm} (1 h 05 min), {delay} (de Herinneringsvertraging). Bij elke andere variabele wordt de standaardtekst gebruikt."
     }
   },
   "setting_group": {
@@ -1688,6 +1752,12 @@
     },
     "profile_evidence": {
       "label": "Profielonderbouwing"
+    },
+    "unload_confirmation": {
+      "label": "Uitlaadbevestiging"
+    },
+    "pump": {
+      "label": "Pomp"
     }
   },
   "status": {
@@ -1732,21 +1802,9 @@
         "higher": "Minder automatische labels – meer cycli gaan naar beoordeling",
         "lower": "Meer automatische labels – sommige kunnen onjuist zijn"
       },
-      "end_energy_threshold": {
-        "higher": "Sluit alleen cycli af met aanzienlijk energieverbruik",
-        "lower": "Sluit ook kortere of energiearme cycli af"
-      },
       "learning_confidence": {
-        "higher": "Leert alleen van zeer zekere overeenkomsten – langzamer maar betrouwbaarder",
+        "higher": "Leert alleen van nauwe overeenkomsten; langzamer maar betrouwbaarder",
         "lower": "Leert van meer cycli – model kan minder nauwkeurig worden"
-      },
-      "min_off_gap": {
-        "higher": "Langere pauze vereist voordat een nieuwe cyclus begint",
-        "lower": "Korte pauze volstaat – opeenvolgende runs kunnen worden gesplitst"
-      },
-      "min_power": {
-        "higher": "Minder gevoelig voor standby-verbruik – zeer stille programma's kunnen worden gemist",
-        "lower": "Gevoeliger – standby-verbruik kan als activiteit worden herkend"
       },
       "no_update_active_timeout": {
         "higher": "Meer tijd voordat een vastgelopen cyclus wordt gedwongen gestopt",
@@ -1757,7 +1815,7 @@
         "lower": "Snellere einddetectie – ideaal voor apparaten met duidelijk aan/uit-gedrag"
       },
       "profile_match_threshold": {
-        "higher": "Alleen zeer zekere overeenkomsten worden bevestigd – meer cycli blijven ongelabeld",
+        "higher": "Alleen nauwere overeenkomsten worden bevestigd; meer cycli blijven ongelabeld",
         "lower": "Meer cycli worden gekoppeld – sommige kunnen licht onjuist zijn"
       },
       "start_threshold_w": {
@@ -1780,17 +1838,12 @@
       "match_interval_capped": "Begrensd zodat {persistence} opeenvolgende herkenningen binnen {pct}% van het kortste programma ({shortest}s) passen; de updatecadans alleen (mediaan={median}s) had een langer interval voorgesteld.",
       "match_interval_floored": "Het kortste programma ({shortest}s) zou dit begrenzen op {cap}s, onder het minimum van {minimum}s, dus wordt het minimum gebruikt: {persistence} opeenvolgende matches duren {budget}s, meer dan {pct}% van dat programma. De herkenning draait alleen als er een meting binnenkomt (mediaan={median}s), dus dit kost niets.",
       "max_duration_ratio": "Op basis van de duur van gelabelde cycli (p95={p95}).",
-      "min_off_gap": "Op basis van {gaps} waargenomen tussenpozen tussen cycli (p05={p05}s). Ondergrens van het apparaat: {floor}s.",
-      "min_off_gap_bridge": "Zo gedimensioneerd dat de langste stille periode binnen een cyclus wordt overbrugd: {span}s + 60s buffer, uit {spans} overbrugde tussenpozen over {cycles} schone cycli (blijft onder uw kortste tussenpoos van {ceiling}s tussen twee opeenvolgende ladingen).",
-      "min_power": "40% van het laagste actieve vermogen op p05 ({p05}W) over {cycles} schone cycli, zodat de uitschakeldrempel onder het werkelijke verbruik blijft.{excl}",
       "no_update_timeout": "Op basis van de waargenomen updatecadans (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Apparaatspecifiek veilig minimum gebruikt voor {device} ({floor}s).",
       "off_delay_generic_floor": "Generiek veilig minimum gebruikt ({floor}s).",
       "off_delay_pauses": "Zo gedimensioneerd dat echte pauzes worden overbrugd: p95 van de pauze binnen een cyclus {p95}s + 60s buffer, uit {pauses} pauzes over {cycles} schone cycli (ondergrens {floor}s).",
       "standby_floor": "Elke recente cyclus verbruikte nog {idle}W toen die eindigde, zodat een drempel eronder nooit kan registreren dat het apparaat uitschakelt. Boven die waarde gehouden; de {cycles} schone cycli in het overzicht hebben er nooit meer dan {pause}s onder gepauzeerd.",
-      "thr_batch": "Net boven het laagste actieve vermogen (p05) over {cycles} cycli ({p05}W), zodat starts vroeg worden opgemerkt en de stopdrempel onder het laagste draaivermogen blijft.",
       "watchdog": "Zo laag als veilig gehouden (net boven de p95-updatekloof van {p95}s en minstens 2x het meetinterval van {median}s, min. 30s) zodat vastlopers snel worden opgemerkt zonder valse stops.",
-      "end_energy_floor": "Verhoogd tot de ondergrens die volgt uit de stopdrempel ({stop} W) gedurende de uitschakelvertraging ({off_delay} s); daaronder kan de cyclus alleen via een terugvalpad eindigen.",
       "max_duration_ratio_default": "Terug naar de standaardwaarde: een lager plafond wijst het juiste programma af zodra een cyclus langer duurt dan gebruikelijk.",
       "min_duration_ratio_default": "Terug naar de standaardwaarde: een hogere ondergrens zorgt ervoor dat een lopende cyclus pas wordt herkend als hij al ver gevorderd is.",
       "start_above_running": "Het typische lage draaivermogen van dit apparaat is {low} W, maar de startdrempel is {start} W, dus een cyclus op dat niveau wordt nooit opgemerkt. Start ingesteld op de helft van dat niveau, stop daaronder."
@@ -1855,10 +1908,13 @@
     "auto_label_complete": "Automatisch labelen voltooid",
     "automation_deleted": "Automatisering verwijderd",
     "correction_submitted": "Correctie ingediend",
-    "cycle_force_stopped": "Cyclus geforceerd gestopt",
+    "cycle_force_stopped": "Cyclus voltooid",
     "cycle_labelled": "Cyclus gelabeld",
     "cycle_paused": "Cyclus onderbroken",
     "cycle_resumed": "Cyclus hervat",
+    "marked_unloaded": "Gemarkeerd als uitgeladen",
+    "unload_nothing_waiting": "Er hoeft niets uitgeladen te worden",
+    "mark_unloaded_failed": "Markeren als uitgeladen mislukt: {error}",
     "cycle_trimmed": "Cyclus bijgesneden",
     "cycles_merged": "Cycli samengevoegd",
     "envelope_rebuilt": "Envelop opnieuw opgebouwd",
@@ -1933,7 +1989,10 @@
     "store_import_failed": "Importeren mislukt: {error}",
     "store_imported": "Geïmporteerd in {profile}",
     "store_no_appliance": "Stel eerst het merk en model van je apparaat in bij Instellingen.",
+    "store_not_english": "De communitystore accepteert alleen Engels: letters A-Z, cijfers en gewone leestekens, maximaal {max} tekens. Wijzig \"{value}\" en deel opnieuw.",
+    "store_no_letter_or_digit": "Een naam in de communitystore moet minstens één letter of cijfer bevatten. Wijzig \"{value}\" en deel opnieuw.",
     "store_share_failed": "Delen mislukt: {error}",
+    "store_already_shared": "Staat al in de communitystore als \"{program}\".",
     "store_shared": "Gedeeld in de communitystore, in afwachting van beoordeling.",
     "appliance_added": "Apparaat toegevoegd, wacht op goedkeuring",
     "brand_added": "Merk toegevoegd, wacht op goedkeuring",
@@ -2009,7 +2068,9 @@
     "copy_failed": "Kopiëren mislukt. Selecteer de tekst en kopieer het handmatig.",
     "automation_label_failed": "Automatisering aangemaakt, maar het WashData-label of de categorie kon niet worden toegevoegd.",
     "review_answered": "Opgeslagen: {program}",
-    "cycle_extended": "Einde van de cyclus verplaatst; de vastgelegde metingen zijn toegevoegd"
+    "cycle_extended": "Einde van de cyclus verplaatst; de vastgelegde metingen zijn toegevoegd",
+    "cycle_cancelled": "Cyclus geannuleerd",
+    "cancel_no_cycle": "Geen actieve cyclus om te annuleren"
   },
   "trend": {
     "down": "Trend naar beneden",
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Naam van het overeenkomende programma. Geen label betekent dat er aan het einde van de cyclus geen profiel overeenkwam.",
-    "status_tip": "Cyclusresultaat: Voltooid (natuurlijk einde), Onderbroken (abrupte vermogensdaling), Geforceerd gestopt (handmatig) of Beoordeling nodig (feedback in behandeling).",
+    "status_tip": "Cyclusresultaat: Voltooid (vanzelf beëindigd of via Voltooien), Onderbroken (een abrupte vermogensdaling of Annuleren), Geforceerd gestopt (beëindigd door een veiligheidslimiet of de waakhond) of Moet worden beoordeeld (feedback in behandeling).",
     "date_tip": "Datum en tijd waarop de cyclus is gestart.",
     "duration_tip": "Totale looptijd van de cyclus van begin tot einde.",
     "energy_tip": "Totaal verbruikte energie (kWh), berekend uit het vermogen over de tijd.",
     "cost_tip": "Energiekosten van deze cyclus, vastgelegd bij het einde. Met Tijdgewogen kosten aan wordt elk moment tegen zijn eigen prijs afgerekend; anders tegen de prijs aan het einde. Stel een prijs in bij Instellingen om dit te vullen.",
-    "confidence_tip": "Betrouwbaarheid van de profielovereenkomst (0-100%). Hoe nauwkeurig de vermogenscurve van de cyclus overeenkwam met het geïdentificeerde programma.",
     "flags_tip": "Beoordelings-, anomalie- en bronvlaggen voor de cyclus. Beweeg de muis over een pictogram voor details.",
     "cost_dynamic_tip": "Tijdgewogen: afgerekend tegen de prijs die tijdens de cyclus gold (effectief {price} {cur}/kWh).",
     "dbg_conf": "Vertr.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "Hoe sterk de vermogenscurve, de duur en de energie van de cyclus lijken op die van het programma, van 0 tot 1. Een mate van gelijkenis, niet de kans dat het programma klopt."
   },
   "stat": {
     "avg": "gem.",
@@ -2049,7 +2110,7 @@
     "last_run": "laatste run {v}",
     "score": "score {pct}%",
     "duration_cv": "duur-CV {pct}%",
-    "avg_confidence": "gem. betrouwbaarheid {pct}%"
+    "avg_similarity": "gem. gelijkenis {value}"
   },
   "pg_evd": {
     "detected": "De detectie herkende dat een cyclus was gestart.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Merk niet vermeld? Voeg het toe aan de communitycatalogus",
     "add_appliance": "Model niet vermeld? Voeg je apparaat toe aan de communitycatalogus",
-    "add_profile": "Voeg op de communitysite een profiel toe voor dit apparaat"
+    "add_profile": "Voeg op de communitysite een profiel toe voor dit apparaat",
+    "sug_safety_fix": "Herstelt een instelling waardoor de cycli van dit apparaat niet eindigen of niet starten. Deze kan niet worden gedempt."
   },
   "task": {
     "reprocess": {
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Downloaden uit de store"
+    },
+    "store_upload": {
+      "running": "Delen naar de store"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Geen programma paste",
-    "below_floor": "Onder de leerbetrouwbaarheid",
+    "below_floor": "Onder \"Gelijkenis voor leren\"",
     "ambiguous": "Als dubbelzinnig gemarkeerd",
     "margin": "Te dicht bij de nummer twee",
     "unknown_profile": "Programma bestaat niet meer",

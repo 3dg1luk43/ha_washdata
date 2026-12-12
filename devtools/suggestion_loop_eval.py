@@ -165,25 +165,28 @@ from custom_components.ha_washdata import analysis as analysis_mod  # noqa: E402
 from custom_components.ha_washdata import ghost_rules, playground, ws_api  # noqa: E402
 from custom_components.ha_washdata.const import (  # noqa: E402
     CONF_AUTO_LABEL_CONFIDENCE,
+    CORRECTION_KEYS,
     CADENCE_RESET_FROM_STATES,
     CONF_COMPLETION_MIN_SECONDS,
     CONF_LEARNING_CONFIDENCE,
     CONF_PROFILE_MATCH_THRESHOLD,
     CONF_SAMPLING_INTERVAL,
     DEFAULT_AUTO_LABEL_CONFIDENCE,
+    DEVICE_TYPE_DISHWASHER,
     DEFAULT_LEARNING_CONFIDENCE,
     MIN_SUGGESTION_COOLDOWN_CYCLES,
+    PROFILE_EVIDENCE_SOURCES,
     STATE_ENDING,
     STATE_FINISHED,
     STATE_OFF,
     STATE_PAUSED,
     STATE_RUNNING,
     STATE_STARTING,
+    EndGate,
     TerminationReason,
     resolve_sampling_interval_default,
 )
 from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
-    OWNER_BATCH,
     OWNER_DETECTION,
     OWNER_MODEL,
     OWNER_OPERATIONAL,
@@ -191,10 +194,16 @@ from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
     OWNER_START_THRESHOLD,
     SuggestionEngine,
     _cycle_readings,
+    detect_standby_above_stop,
+    recorded_stop_changes,
     select_clean_cycles,
 )
+from custom_components.ha_washdata.profile_store import ProfileStore, shapes_profile  # noqa: E402
+from custom_components.ha_washdata.signal_processing import integrate_cycle_wh  # noqa: E402
 from custom_components.ha_washdata.time_utils import (  # noqa: E402
+    SYNTHETIC_OFFSETS_KEY,
     offset_key,
+    set_synthetic_offsets,
     synthetic_offset_keys,
 )
 
@@ -509,7 +518,12 @@ def _replayable(c: Any) -> bool:
     return (
         isinstance(c, dict)
         and c.get("status") in ("completed", "interrupted")
-        and c.get("termination_reason") not in (TerminationReason.USER, TerminationReason.FORCE_STOPPED)
+        # Every hand end is kept as stored (item 753): the user's press stands,
+        # as live, whatever options a round tries.
+        and c.get("termination_reason") not in (
+            TerminationReason.USER, TerminationReason.USER_FINISH,
+            TerminationReason.USER_CANCEL, TerminationReason.FORCE_STOPPED,
+        )
         and len(_real_readings(c)) >= MIN_READINGS
     )
 
@@ -530,7 +544,7 @@ class _ManagerTap:
 
     _ACTIVE = (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
 
-    def __init__(self, sim: Any) -> None:
+    def __init__(self, sim: Any, promote: bool = True) -> None:
         det = sim.detector
         self.pending: list[float] = []
         self.committed: list[list[float]] = []  # one group per cycle end, as live
@@ -540,7 +554,7 @@ class _ManagerTap:
         orig_pr, orig_end, orig_state = det.process_reading, det._on_cycle_end, det._on_state_change  # noqa: SLF001
 
         def process_reading(power: float, timestamp: Any, synthetic: bool = False,
-                            observed: bool = True) -> None:
+                            observed: bool = True, cadence: bool = True) -> None:
             if (
                 not synthetic and self._last is not None and det.state in self._ACTIVE
                 and timestamp <= self._t_recorded_end
@@ -550,7 +564,7 @@ class _ManagerTap:
                     self.pending.append(delta)
             if not synthetic:
                 self._last = timestamp
-            orig_pr(power, timestamp, synthetic, observed)
+            orig_pr(power, timestamp, synthetic, observed, cadence)
 
         def on_state_change(old: str, new: str) -> None:
             if new == STATE_STARTING and old in CADENCE_RESET_FROM_STATES:
@@ -559,8 +573,17 @@ class _ManagerTap:
 
         def on_cycle_end(data: dict) -> None:
             self.ends.append(float(sim.cursor["t"]))
-            if data.get("status") == "completed" and data.get("termination_reason") not in (
-                TerminationReason.USER, TerminationReason.FORCE_STOPPED,
+            completed = data.get("status") == "completed"
+            n_ends = len(sim.cycle_ends)
+            orig_end(data)
+            # The Playground decides an item 725 promotion in its end handler; live
+            # then commits the held cadence too (PR #558 review).
+            promoted = promote and len(sim.cycle_ends) > n_ends and bool(
+                sim.cycle_ends[-1].get("promoted")
+            )
+            # learning.close_cycle_cadence's rule.
+            if (completed or promoted) and data.get("termination_reason") not in (
+                TerminationReason.USER, TerminationReason.USER_FINISH, TerminationReason.FORCE_STOPPED,
             ):
                 # Live keeps the newest `_CYCLE_MAX_INTERVALS` (a bounded deque).
                 from custom_components.ha_washdata.learning import (  # noqa: PLC0415
@@ -569,7 +592,6 @@ class _ManagerTap:
 
                 self.committed.append(self.pending[-_CYCLE_MAX_INTERVALS:])
             self.pending.clear()
-            orig_end(data)
 
         det.process_reading = process_reading
         det._on_state_change = on_state_change  # noqa: SLF001
@@ -621,7 +643,7 @@ def run_tail(sim: Any, cfg: Any) -> None:
     if not sim.kept and sim.detector.state != STATE_OFF:
         flush_ts = last_ts + timedelta(seconds=step * (n_steps + 2))
         sim.cursor["t"] = (flush_ts - sim.base).total_seconds()
-        sim.detector.force_end(flush_ts)
+        sim.detector.force_end(flush_ts, gate=EndGate.REPLAY_FLUSH)
 
 
 def finish_replay(sim: Any, cfg: Any, src: dict, recorded_stop: float, idle_hold: bool,
@@ -636,7 +658,9 @@ def finish_replay(sim: Any, cfg: Any, src: dict, recorded_stop: float, idle_hold
     level = post_cycle_level(_cycle_readings(src), recorded_stop)
     idle_above = level is not None and level >= float(cfg.stop_threshold_w)
     if idle_hold and idle_above:
-        sim.detector.force_end(sim.readings[-1][0] + timedelta(seconds=1))
+        sim.detector.force_end(
+            sim.readings[-1][0] + timedelta(seconds=1), gate=EndGate.REPLAY_FLUSH
+        )
     else:
         tail()
     return idle_above
@@ -644,7 +668,7 @@ def finish_replay(sim: Any, cfg: Any, src: dict, recorded_stop: float, idle_hold
 
 def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: dict,
                throttle_s: float | None, recorded_stop: float,
-               idle_hold: bool = False) -> dict[str, Any] | None:
+               idle_hold: bool = False, promote: bool = True) -> dict[str, Any] | None:
     """One stored cycle through the Playground replay under ``cfg``, manager tap attached.
 
     After the recorded trace the Playground appends 0 W, so every cycle can end. That
@@ -654,7 +678,9 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
     live the cycle runs until a watchdog force-ends it. Whether it is standby or a
     drying phase that later drops to 0 W the trace cannot say, so by default the
     replay keeps the 0 W tail and only counts the case; ``idle_hold`` takes the
-    pessimistic reading and records the force-end instead.
+    pessimistic reading and records the force-end instead. ``promote=False``
+    replays the 0.6.0 manager: no item 725 promotion of a short programme run at
+    its end.
 
     Returns what the detector emitted (``captured``), when each end was detected
     (``ends``, seconds from ``base``), why the manager would not store each end
@@ -675,13 +701,19 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
     )
     if not sim.ready:
         return None
-    tap = _ManagerTap(sim)
+    if not promote:
+        # Before the end handler decides it: the detector's terminal state follows
+        # the promotion (PR #558 review).
+        sim._promote_end = lambda _i, _label: False  # noqa: SLF001
+    tap = _ManagerTap(sim, promote)
     sim.step(0, sim.n_readings)
     src_readings, _pts, src_base = playground._readings_from_cycle(src)  # noqa: SLF001
     work = [ts for ts, p in src_readings if p >= recorded_stop]
     idle_above = finish_replay(sim, cfg, src, recorded_stop, idle_hold, lambda: run_tail(sim, cfg))
     return {
         "captured": copy.deepcopy(sim.captured), "ends": list(tap.ends),
+        # Item 725, kept only in the Playground's end records (index-aligned).
+        "promoted": [promote and bool(e.get("promoted")) for e in sim.cycle_ends],
         "discarded": list(sim.discarded), "committed": list(tap.committed), "base": sim.base, "idle_above_stop": idle_above,
         "work_end": (work[-1] - src_base).total_seconds() if work else None,
     }
@@ -715,6 +747,40 @@ def _stored_end(cycle: dict) -> datetime | None:
         return None  # a corrupt length: the end is unknown, the cycle is kept
 
 
+def _standby_advisory_fires(store: Any, past: list[dict], stop_w: float) -> bool:
+    """Whether the #458 advisory fires on ``past``, with the Stop Threshold changes
+    the store's settings changelog recorded, as the device list reads it (PR #558
+    review)."""
+    return detect_standby_above_stop(
+        past, stop_w, stop_changes=recorded_stop_changes(store)
+    ) is not None
+
+
+def _kept_whole(
+    past: list[dict], outcome: dict[int, list[Any]], retained: dict[int, Any],
+) -> list[str]:
+    """The labelled runs an arm ends whole and completed, by source identity: the
+    replayed ones by their outcome, the ones kept as stored by their status."""
+    def labelled(idx: int) -> bool:
+        return past[idx].get("profile_name") not in (None, "", "noise")
+
+    ids = {
+        _row_key(past[idx].get("id"), idx) for idx, after in outcome.items()
+        if labelled(idx) and after == [1, "completed"]
+    }
+    ids |= {
+        _row_key(past[idx].get("id"), idx) for idx, status in retained.items()
+        if labelled(idx) and status == "completed"
+    }
+    return sorted(ids)
+
+
+def _row_key(cid: Any, idx: Any) -> str:
+    """A source row's identity across arms: its id for display and its position,
+    since the corpus can hold two rows with one id (PR #558 review)."""
+    return f"{cid}#{idx}" if cid else f"#{idx}"
+
+
 def assemble(
     sources: list[dict], replays: dict[int, dict[str, Any] | None], store: Any, cfg: Any,
     options: dict, device_type: str, legacy: tuple[str, ...],
@@ -740,10 +806,16 @@ def assemble(
     auto = float(options.get(CONF_AUTO_LABEL_CONFIDENCE, DEFAULT_AUTO_LABEL_CONFIDENCE))
     m["outcome"] = outcome
     m["lag"] = lag
+    # Per stored cycle kept as stored (not replayed): its status, so the arm
+    # comparison sees a retained hand end too (PR #558 review); replay counts
+    # above stay replay-only.
+    retained: dict[int, Any] = {}
+    m["retained"] = retained
     for idx, src in enumerate(sources):
         rep = replays.get(idx)
         if rep is None:
             out.append(src)
+            retained[idx] = src.get("status") if isinstance(src, dict) else None
             # A kept (not replayed) cycle still ended: the next pump-out is measured
             # from it, as live measures it from that end. Its stored end, or start +
             # duration, stands in for the detection time (live's clock reads a little
@@ -777,6 +849,10 @@ def assemble(
                 m["ghosts"] += 1
                 continue
             cd = copy.deepcopy(cd)
+            if i < len(rep.get("promoted") or []) and rep["promoted"][i]:
+                # As live stores a run promoted at its end (item 725, PR #558 review).
+                cd["status"] = "completed"
+                cd["status_promoted"] = "cycle_end"
             cd["energy_wh"] = round(energy, 3)
             if i < len(ends):
                 end_at[id(cd)] = float(ends[i])
@@ -874,22 +950,17 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
     eng.apply_suggestions = _capture
 
     def gate(sug: dict[str, Any], owner: str) -> None:
-        # As LearningManager._run_pass: apply, then judge the stored set as a whole.
+        # As LearningManager._run_pass (register item 720: no joint check any more).
         lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
-        stored = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                  if isinstance(v, dict)}
-        lm._withdraw_joint_drops(stored, eng.for_job().joint_end_gate_drops(stored))  # noqa: SLF001
 
     try:
-        if cad is not None:
-            gate(eng.for_job().generate_operational_suggestions(*cad), owner=OWNER_OPERATIONAL)
+        # LearningManager._async_run_all_passes order: the corrections first.
         gate(eng.for_job().generate_standby_floor_suggestions(), owner=OWNER_STANDBY_FLOOR)
         gate(eng.for_job().generate_start_threshold_suggestions(), owner=OWNER_START_THRESHOLD)
+        if cad is not None:
+            gate(eng.for_job().generate_operational_suggestions(*cad), owner=OWNER_OPERATIONAL)
         gate(eng.for_job().generate_model_suggestions(), owner=OWNER_MODEL)
         gate(eng.for_job().generate_detection_suggestions(), owner=OWNER_DETECTION)
-        # The batch's own input (PR #529 review): untraced labelled cycles too, whose
-        # start and end bound the Min Off Gap merge ceiling.
-        gate(eng.for_job().run_batch_simulation(lm._batch_cycles()), owner=OWNER_BATCH)  # noqa: SLF001
     finally:
         eng.apply_suggestions = orig_apply
     return passed
@@ -910,17 +981,22 @@ def apply_all(
     """
     updates: dict[str, Any] = {}
     visible: dict[str, Any] = {}
-    for key, item, _s, _c in ws_api._visible_suggestions(  # noqa: SLF001
+    for key, item, sugg, _c in ws_api._visible_suggestions(  # noqa: SLF001
         mgr.profile_store, merged, device_type
     ):
-        val = item["value"]
         visible[key] = item
-        updates[key] = int(float(val)) if key in ws_api._SUGGESTION_INT_KEYS else float(val)  # noqa: SLF001
-    if updates and not ev.run_coro(ws_api._drop_unsafe_end_gate_updates(  # noqa: SLF001
-        ev._InlineHass(), mgr, visible, updates  # noqa: SLF001
-    )):
-        # The handler writes nothing and reports an error; here it is a harness bug.
-        raise RuntimeError(f"apply_all: the end-gate check failed on {sorted(updates)}")
+        # The coerced value, as the handler writes and judges it (PR #558 review).
+        updates[key] = sugg
+    if updates:
+        withdrawn = ev.run_coro(ws_api._drop_unsafe_end_gate_updates(  # noqa: SLF001
+            ev._InlineHass(), mgr, visible, updates  # noqa: SLF001
+        ))
+        if withdrawn is None:
+            # The handler writes nothing and reports an error; here a harness bug.
+            raise RuntimeError(f"apply_all: the end-gate check failed on {sorted(updates)}")
+        # The handler then deletes what it withdrew (nothing replaced it meanwhile).
+        if withdrawn:
+            ev.run_coro(ws_api._withdraw_judged(mgr.profile_store, visible, withdrawn))  # noqa: SLF001
     # Item 515: the handler refuses an apply that would leave stop >= start.
     pair = ws_api.inverted_threshold_pair(merged, {**merged, **updates}, device_type)
     if pair is not None:
@@ -1000,12 +1076,22 @@ def _initial_value(key: str, options: dict, device_type: str) -> Any:
     return getattr(build_detector_config(options, options, device_type), key, None)
 
 
+def _mutable_locks(keys: Any) -> list[str]:
+    """The keys a user can mute: a correction key cannot be (``CORRECTION_KEYS``,
+    the store drops it from the effective locks), so Apply all still writes it."""
+    return sorted(k for k in keys if k not in CORRECTION_KEYS)
+
+
 def _lock_probe(mgr: Any, cad: Any, merged: dict, device_type: str, locked: list[str]) -> dict[str, Any]:
     """Mute every key Apply all just changed, re-run on the same evidence (SUGGEST-11).
 
     A muted key may still be stored by a reconcile cascade, but Apply all must never
-    change it.
+    change it. Only the keys a user can mute (:func:`_mutable_locks`): an applied
+    correction counted as a muted key Apply all changed (PR #558 review).
     """
+    locked = _mutable_locks(locked)
+    if not locked:
+        return {"locked": [], "stored_by_cascade": [], "applied": []}
     st = mgr.profile_store
     saved = (dict(st._data.get("suggestions") or {}), list(st._data.get("locked_suggestions") or []))  # noqa: SLF001
     st._data["suggestions"] = {}  # noqa: SLF001
@@ -1055,19 +1141,219 @@ def _opts_key(options: dict) -> str:
     return json.dumps(options, sort_keys=True, default=str)
 
 
+RELABEL_MODES = ("quiet", "all")
+
+
+class _LabelledLengths:
+    """A cycle list read by the store's own ``get_profile_median_duration`` and
+    ``get_profile_labeled_count``, for ``match_rules.programme_length_s`` (a copy
+    of the rule fell behind it, PR #558 review)."""
+
+    # Every source shapes a profile, as a store left at the default (the medians
+    # read it since PR #558 review).
+    _evidence_sources = tuple(PROFILE_EVIDENCE_SOURCES)
+
+    def __init__(self, cycles: list[dict], imported: list[dict] | None = None) -> None:
+        self._cycles = cycles
+        self._imported = imported or []
+
+    def get_past_cycles(self) -> list[dict]:
+        return [c for c in self._cycles if isinstance(c, dict)]
+
+    def iter_stored_cycles(self) -> list[dict]:
+        """Every list, as the live store's: reference and backfill runs carry a
+        label too (PR #558 review); the medians stay on the past runs."""
+        return self.get_past_cycles() + [c for c in self._imported if isinstance(c, dict)]
+    get_profile_median_duration = ProfileStore.get_profile_median_duration
+    get_profile_labeled_count = ProfileStore.get_profile_labeled_count
+
+    def without(self, cycle: dict) -> _LabelledLengths:
+        """This view without ``cycle``, by identity: an id-less source row has no
+        ``exclude_id`` to leave it out by (PR #558 review)."""
+        return _LabelledLengths([c for c in self._cycles if c is not cycle], self._imported)
+
+
+def _without_learned(profiles: dict | None, cycle: dict, label: str) -> dict:
+    """``profiles`` with ``label``'s learned ``avg_duration`` gone when ``cycle`` is
+    a run it was learned from: the held-out run must not set its own length (PR
+    #558 review). A length set by hand stays."""
+    profiles = profiles or {}
+    prof = profiles.get(label)
+    if not isinstance(prof, dict) or not shapes_profile(cycle, label):
+        return profiles
+    return {**profiles, label: {**prof, "avg_duration": None}}
+
+
+def _restart_overlap_s(
+    gaps: Any, start: datetime | None, lo: float, hi: float
+) -> float | None:
+    """Seconds of a stored cycle's ``restart_gaps`` (HA down) inside offsets
+    ``[lo, hi]``; None when a gap cannot be placed (no start, a bad stamp)."""
+    if not gaps:
+        return 0.0
+    if start is None or not isinstance(gaps, list):
+        return None
+    lost = 0.0
+    for gap in gaps:
+        g_from = _parse_utc(gap.get("start_ts")) if isinstance(gap, dict) else None
+        g_to = _parse_utc(gap.get("end_ts")) if isinstance(gap, dict) else None
+        if g_from is None or g_to is None:
+            return None
+        a = max(lo, (g_from - start).total_seconds())
+        b = min(hi, (g_to - start).total_seconds())
+        if b > a:
+            lost += b - a
+    return lost
+
+
+def relabel_hand_ends(
+    cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
+    device_type: str | None = None, *, interrupted_min_s: float | None = None,
+    completion_min_s: float | None = None, profiles: dict | None = None,
+    promote: bool = True, imported: list[dict] | None = None,
+) -> tuple[list[dict], int]:
+    """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
+
+    Each relabelled cycle becomes ``user_finish`` with gate ``user_finish``, its
+    trace cut at its last reading at or above ``stop_w`` and its length and energy
+    with it. ``quiet``: only a cycle quiet below ``stop_w`` for at least the Off
+    Delay before the press (the trace's own quiet tail, or the stored end past the
+    last activity for a trace the tail cap shortened); ``all``: every one, the
+    upper bound. ``quiet`` leaves a dishwasher's cycle as it was: the live Finish
+    also needs a terminal pump-out or a trusted program length there, which a
+    stored cycle does not hold (PR #558 review), so its quiet arm is the lower bound. A dishwasher's trace is kept whole: its hand end already kept
+    the measured drying allowance (``_keep_tail_cap``), as the live Finish does.
+    With the detector's minima its status follows the live Finish (PR #558 review):
+    completed, interrupted under the Interrupted or Completion Minimum unless its
+    stored label is a programme it ran to the length of (item 725, as the
+    manager's cycle end; the stored label stands in for the cycle-end verdict).
+    Returns the new list and how many were relabelled.
+    """
+    from custom_components.ha_washdata import match_rules  # noqa: PLC0415
+
+    lengths = _LabelledLengths(cycles, imported)
+    out: list[dict] = []
+    n = 0
+    for c in cycles:
+        if not isinstance(c, dict) or c.get("termination_reason") != TerminationReason.USER:
+            out.append(c)
+            continue
+        if mode == "quiet" and device_type == DEVICE_TYPE_DISHWASHER:
+            out.append(c)
+            continue
+        # In time order: an imported trace can store its rows out of order and
+        # the quiet is found by position (PR #558 review).
+        pts = sorted(_real_readings(c), key=lambda row: row[0])
+        last = max((i for i, (_t, p) in enumerate(pts) if p >= stop_w), default=None)
+        if last is None or last < 1:
+            out.append(c)
+            continue
+        # From the first reading after the last activity, as the live Finish
+        # counts it (PR #558 review): the last active reading holds until then.
+        # With none, live ``_finish_trusted`` refuses the Finish (round 9).
+        if mode == "quiet" and last + 1 >= len(pts):
+            out.append(c)
+            continue
+        quiet_from = pts[last + 1][0] if last + 1 < len(pts) else pts[last][0]
+        end_off = pts[-1][0]
+        start, end = _parse_utc(c.get("start_time")), _stored_end(c)
+        if start is not None and end is not None:
+            end_off = max(end_off, (end - start).total_seconds())
+        quiet = end_off - quiet_from
+        if mode == "quiet":
+            # Nor the time HA was down, as the live Finish leaves it out (PR #558
+            # review); a gap the start cannot place leaves the cycle as stored.
+            lost = _restart_overlap_s(c.get("restart_gaps"), start, quiet_from, end_off)
+            if lost is None:
+                out.append(c)
+                continue
+            quiet -= lost
+        if mode == "quiet" and quiet < off_delay_s:
+            out.append(c)
+            continue
+        # A dishwasher's stored trace is kept whole, its synthetic end markers too
+        # (production stores them on purpose): only the quiet test reads real
+        # readings (PR #558 review).
+        whole = device_type == DEVICE_TYPE_DISHWASHER
+        # Elsewhere cut at the last activity, keeping every row up to it, synthetic
+        # ones too (an outage's keepalive zeroes), as the live Finish keeps them; the
+        # quiet test and the cut point read real readings (PR #558 review).
+        ordered = sorted(_cycle_readings(c), key=lambda row: row[0])
+        kept = ordered if whole else [(t, p) for t, p in ordered if t <= pts[last][0]]
+        new = dict(c)
+        new["power_data"] = [[float(t), float(p)] for t, p in kept]
+        new["duration"] = float(kept[-1][0])
+        if start is not None:
+            try:
+                new["end_time"] = (start + timedelta(seconds=new["duration"])).isoformat()
+            except OverflowError:
+                # Its new end is past the calendar: left as stored rather than
+                # stopping the whole evaluation (PR #558 review).
+                out.append(c)
+                continue
+        new["energy_wh"] = round(integrate_cycle_wh(
+            np.array([t for t, _p in kept]), np.array([p for _t, p in kept])
+        ), 3)
+        new["termination_reason"] = TerminationReason.USER_FINISH
+        new["end_gate"] = EndGate.USER_FINISH
+        # The Stop it was trusted under, as the detector records it: a copied older
+        # one is what the idle-evidence reader prefers (PR #558 review).
+        new["finish_stop_threshold_w"] = float(stop_w)
+        if not whole:
+            # Its length is the cut now: a copied override is preferred by the
+            # envelope build, as live trim drops it (PR #558 review).
+            new.pop("manual_duration", None)
+            # Only the offsets of rows still in the trace (none: the field goes).
+            set_synthetic_offsets(new, c.get(SYNTHETIC_OFFSETS_KEY)
+                                  if isinstance(c.get(SYNTHETIC_OFFSETS_KEY), list) else None)
+        if interrupted_min_s is not None and completion_min_s is not None:
+            short = new["duration"] < max(float(interrupted_min_s), float(completion_min_s))
+            new["status"] = "interrupted" if short else "completed"
+            new.pop("status_promoted", None)
+            label = new.get("profile_name")
+            if promote and short and label and match_rules.completed_by_programme(
+                new,
+                match_rules.programme_length_s(
+                    lengths.without(c), label, _without_learned(profiles, c, label),
+                    exclude_id=new.get("id"),
+                ),
+                interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
+            ):
+                new["status"] = "completed"
+                new["status_promoted"] = "cycle_end"
+        out.append(new)
+        n += 1
+    return out, n
+
+
 class DeviceLoop:
     """One corpus device's Apply-all loop; the parent drives it a round at a time."""
 
     def __init__(self, corpus: Path, path: str, rounds: int, legacy: tuple[str, ...],
-                 keep_locks: bool, lock_probe: bool, idle_hold: bool = False) -> None:
+                 keep_locks: bool, lock_probe: bool, idle_hold: bool = False,
+                 relabel: str | None = None, promote: bool = True) -> None:
         dev = ev.load_device(corpus, path)
         assert dev is not None, path
         self.path, self.rounds, self.legacy, self.lock_probe = path, rounds, legacy, lock_probe
         self.idle_hold = idle_hold
+        self.promote = promote
         self.title = ev.public_key(dev.path)
         self.base = ev.base_data(dev)
-        self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.entry_data, self.options = ev.entry_dicts(dev, {})
+        self.relabelled = 0
+        if relabel:
+            cfg0 = _manager(self.entry_data, self.options, self.title, {}).detector.config
+            self.base["past_cycles"], self.relabelled = relabel_hand_ends(
+                list(self.base.get("past_cycles") or []),
+                float(cfg0.stop_threshold_w), float(cfg0.off_delay), relabel,
+                device_type=cfg0.device_type,
+                interrupted_min_s=float(cfg0.interrupted_min_seconds),
+                completion_min_s=float(cfg0.completion_min_seconds),
+                profiles=self.base.get("profiles"), promote=promote,
+                imported=list(self.base.get("reference_cycles") or [])
+                + list(self.base.get("backfill_cycles") or []),
+            )
+        self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm
         self.unmatched: dict[str, Any] | None = None
         # Every envelope rebuilt once with the current code (exports carry the ones the
@@ -1185,6 +1471,10 @@ class DeviceLoop:
             "refused": list(refused) if refused else None,
             "cooldown_active_after_expiry": cooldown_active, "cadence": cad,
             "replay": m, "cpu_s": round(cpu, 1), "memo_hit": memo_hit, "memo_miss": memo_miss,
+            # Whether the #458 advisory fires on this round's history (item 753's arm).
+            "standby_advisory": _standby_advisory_fires(
+                st, new_past, float(cfg.stop_threshold_w)
+            ),
         })
         if (
             rnd == 0 and m["replayed"] and not (memo_hit + memo_miss)
@@ -1244,13 +1534,20 @@ class DeviceLoop:
             after = last.get(idx)
             if not label or label == "noise" or before != [1, "completed"] or after is None:
                 continue
-            row = {"id": src.get("id"), "label": label, "after": after}
+            row = {"id": src.get("id"), "idx": idx, "label": label, "after": after}
             if after[0] == 0 or after[1] != "completed":
                 erased.append(row)
             elif after[0] > 1:
                 fragmented.append(row)
+        # The labelled runs this arm ends whole and completed, by source identity:
+        # the relabel gate compares them across arms (PR #558 review).
+        kept = _kept_whole(
+            self.past, last,
+            self.history[-1]["replay"].get("retained") or {} if self.history else {},
+        )
         return {
             "device": self.title, "device_type": self.device_type, "cycles": len(self.past),
+            "kept": kept,
             "replayable": sum(1 for c in self.past if _replayable(c)),
             "rounds": self.history, "keys": keys,
             "fixed_point": not final_updates and not (self.history and self.history[-1].get("refused")),
@@ -1262,7 +1559,7 @@ class DeviceLoop:
             ],
             "cooldown_leaks": self.leaks, "lock_probe": self.lock_result,
             "legacy": list(self.legacy), "cpu_s": round(self.cpu, 1),
-            "unmatched": self.unmatched,
+            "unmatched": self.unmatched, "relabelled": self.relabelled,
         }
 
 
@@ -1276,6 +1573,7 @@ def _replay_task(path: str, options: dict, idx: int, throttle_s: float | None) -
     rep = replay_one(
         dev.past[idx], dev.detector_config(options), match_mgr.profile_store, prebuilt,
         {**dev.entry_data, **options}, throttle_s, dev.recorded_stop, dev.idle_hold,
+        dev.promote,
     )
     return (idx, rep, _MEMO_STATS["hit"] - hit0, _MEMO_STATS["miss"] - miss0,
             time.process_time() - t0)
@@ -1547,13 +1845,15 @@ def _unmatched_arm(loops: list["DeviceLoop"], jobs: int) -> None:
 
 def run(corpus: Path, rounds: int = DEFAULT_ROUNDS, jobs: int = 1, only: list[str] | None = None,
         legacy: tuple[str, ...] = (), keep_locks: bool = False, lock_probe: bool = True,
-        idle_hold: bool = False, unmatched: bool = True) -> list[dict]:
+        idle_hold: bool = False, unmatched: bool = True,
+        relabel: str | None = None, promote: bool = True) -> list[dict]:
     """Run the loop on every selected device; one result per device."""
     paths = device_paths(corpus, only)
     # Biggest first: their round-0 replays start before anything else is queued.
     paths.sort(key=lambda p: -(corpus / p).stat().st_size)
     with _isolated(), legacy_patch(tuple(legacy)):
-        loops = [DeviceLoop(corpus, p, rounds, tuple(legacy), keep_locks, lock_probe, idle_hold)
+        loops = [DeviceLoop(corpus, p, rounds, tuple(legacy), keep_locks, lock_probe, idle_hold,
+                            relabel, promote)
                  for p in paths]
         _DEVICES.clear()
         _DEVICES.update({loop.path: loop for loop in loops})
@@ -1683,6 +1983,70 @@ def print_report(results: list[dict], rounds: int) -> None:
         print(f"    {key:34s} " + ", ".join(f"{v} {n}" for v, n in sorted(tally[key].items())))
 
 
+def _arm_view(r: dict) -> dict[str, Any]:
+    """What the relabel arm is judged on, per device (item 753)."""
+    offered: set[str] = set()
+    corrections: set[str] = set()
+    for row in r.get("rounds") or []:
+        for key in row.get("applied") or {}:
+            offered.add(key)
+            if key in CORRECTION_KEYS:
+                corrections.add(key)
+    rounds = r.get("rounds") or [{}]
+    return {
+        "device_type": r.get("device_type"), "offered": offered, "corrections": corrections,
+        "erased": len(r.get("erased") or []),
+        # An id-less legacy cycle by its source position (PR #558 review).
+        "erased_ids": {_row_key(d.get("id"), d.get("idx")) for d in r.get("erased") or []},
+        "kept": set(r.get("kept") or []),
+        "standby_advisory": bool(rounds[-1].get("standby_advisory")),
+        "relabelled": int(r.get("relabelled") or 0),
+    }
+
+
+def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
+    """Print the arm against the baseline per device; return the gate's failures.
+
+    The gate: no correction fires that the baseline did not, and no labelled cycle
+    is erased that the baseline kept.
+    """
+    by = {r["device"]: _arm_view(r) for r in base}
+    raw = {r["device"]: r for r in base}
+    bad: list[str] = []
+    # A device the arm dropped, or runs with nothing in common, is no pass (PR #558).
+    arm_devices = {r["device"] for r in arm}
+    bad += [f"{d}: in the baseline, missing from the arm" for d in sorted(set(by) - arm_devices)]
+    if not set(by) & arm_devices:
+        bad.append("no device is in both runs")
+    print(f"{'device':<34}{'type':<16}{'relab':>6}  offers +/-            corr+  erased  standby")
+    for r in sorted(arm, key=lambda r: (r.get("device_type") or "", r["device"])):
+        a, b = _arm_view(r), by.get(r["device"])
+        if b is None:
+            continue
+        # A result from before ``kept`` was recorded has no completion evidence:
+        # incompatible, not an empty set that lets any loss pass (PR #558 review).
+        missing = [name for name, doc in (("baseline", raw[r["device"]]), ("arm", r))
+                   if "kept" not in doc]
+        if missing:
+            bad.append(f"{r['device']}: no 'kept' in the {' and '.join(missing)} result; re-run it")
+            continue
+        plus, minus = sorted(a["offered"] - b["offered"]), sorted(b["offered"] - a["offered"])
+        corr = sorted(a["corrections"] - b["corrections"])
+        print(f"{r['device'][:33]:<34}{(a['device_type'] or '?'):<16}{a['relabelled']:>6}  "
+              f"{' '.join(['+' + k for k in plus] + ['-' + k for k in minus]) or '-':<20}"
+              f"  {','.join(corr) or '-'}  {b['erased']}->{a['erased']}  "
+              f"{int(b['standby_advisory'])}->{int(a['standby_advisory'])}")
+        if corr:
+            bad.append(f"{r['device']}: correction(s) {corr} fire only with relabelled hand ends")
+        more = sorted(str(i) for i in a["erased_ids"] - b["erased_ids"])
+        if more:
+            bad.append(f"{r['device']}: erased {more}, which the baseline kept")
+        lost = sorted(b["kept"] - a["kept"] - a["erased_ids"])
+        if lost:
+            bad.append(f"{r['device']}: {lost} not kept whole, which the baseline kept")
+    return bad
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS, help="max applies per device")
@@ -1694,18 +2058,33 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-lock-probe", action="store_true")
     ap.add_argument("--idle-hold", action="store_true",
                     help="a kept tail at/above the new stop threshold is standby: force-end, no 0 W tail")
+    ap.add_argument("--no-promotion", action="store_true",
+                    help="the 0.6.0 manager: no item 725 promotion of a short programme run")
     ap.add_argument("--no-unmatched", action="store_true",
                     help="skip the unmatched replay of the export's vs the fixed point's options")
     ap.add_argument("--corpus", default=str(REPO / "cycle_data"))
     ap.add_argument("--json", help="write the per-device results here")
+    ap.add_argument("--relabel-hand-ends", choices=RELABEL_MODES,
+                    help="item 753: relabel legacy hand ends as a trusted Finish "
+                         "(quiet: those quiet for the Off Delay; all: every one) and cut them")
+    ap.add_argument("--compare", nargs=2, metavar=("BASE_JSON", "ARM_JSON"),
+                    help="compare two --json runs (baseline, relabel arm) and gate the arm")
     a = ap.parse_args(argv)
+    if a.compare:
+        base = json.loads(Path(a.compare[0]).read_text())
+        arm = json.loads(Path(a.compare[1]).read_text())
+        bad = compare_relabel(base, arm)
+        for line in bad:
+            print("FAIL " + line)
+        return 1 if bad else 0
     corpus = Path(a.corpus)
     if not corpus.is_dir():
         print(f"no corpus at {corpus}")
         return 2
     t0 = time.time()
     results = run(corpus, a.rounds, a.jobs, a.device, tuple(a.legacy), a.keep_locks,
-                  not a.no_lock_probe, a.idle_hold, unmatched=not a.no_unmatched)
+                  not a.no_lock_probe, a.idle_hold, unmatched=not a.no_unmatched,
+                  relabel=a.relabel_hand_ends, promote=not a.no_promotion)
     if not results:
         print("no device with enough re-detectable history")
         return 2

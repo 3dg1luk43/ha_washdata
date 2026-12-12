@@ -141,10 +141,11 @@ def _base_data(data: dict) -> dict:
 
 
 def _end_offset(events: list[dict[str, Any]]) -> float | None:
-    """When the run closed: end_gate_eval's own definition (ENDING exits and the
-    anti-crease finalise's direct closes; a discarded ghost / pump-out is not the
-    close). Imported, not copied: a copy here missed the direct closes, so a
-    sim/live gap on those runs read as "same"."""
+    """When the run closed: end_gate_eval's own definition (the last piece leaving
+    its running states, out of ENDING or straight from RUNNING / PAUSED; a bounce
+    back to RUNNING or a discarded ghost / pump-out is not the close, register item
+    559). Imported, not copied: a copy here missed the direct closes, so a sim/live
+    gap on those runs read as "same"."""
     from end_gate_eval import _end_offset as end_gate_end_offset  # noqa: PLC0415
 
     return end_gate_end_offset(events)

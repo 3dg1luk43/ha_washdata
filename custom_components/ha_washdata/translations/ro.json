@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "Setări WashData",
-        "description": "Redenumiți dispozitivul sau modificați setările sale de bază. Tot restul se află în [panoul WashData](/ha-washdata) din bara laterală.",
+        "description": "Redenumiți dispozitivul sau modificați setările sale de bază. Tot restul se află în [panoul WashData](/ha-washdata).",
         "data": {
           "name": "Numele dispozitivului",
           "device_type": "Tip de dispozitiv",
           "power_sensor": "Senzor de putere",
-          "min_power": "Pragul minim de putere (W)"
+          "min_power": "Pragul minim de putere (W)",
+          "show_in_sidebar": "Afișează WashData în bara laterală"
+        },
+        "data_description": {
+          "show_in_sidebar": "Se aplică tuturor dispozitivelor WashData și tuturor utilizatorilor. Când este dezactivat, deschideți WashData de pe pagina unui dispozitiv WashData (Vizitează) sau la /ha-washdata și reactivați-l aici."
         }
       }
     },
     "error": {
+      "unknown": "Eroare neașteptată",
       "timer_default_message": "{device}: cronometru de {minutes} min",
       "timer_pause_action_title": "Reluați ciclul",
       "timer_pause_body_suffix": "Ciclul este în pauză. Deschideți panoul WashData pentru a relua.",
       "unload_dismiss_action_title": "Oprește mementourile",
+      "unload_done_action_title": "Descărcat",
+      "unload_home_action_title": "Amintește-mi acasă",
       "review_action_title": "A fost {program}",
       "notify_live_waiting_message": "{device}: Niciun profil nu a fost recunoscut încă.",
       "vs_typical_longer": "cu {pct}% mai mult decât de obicei",
@@ -167,8 +174,8 @@
           "description": "Dispozitivul mașinii de spălat."
         },
         "confidence_threshold": {
-          "name": "Pragul de încredere",
-          "description": "Încrederea minimă de potrivire (0,50-0,95) pentru aplicarea etichetelor. Lăsați gol pentru a folosi setarea Încredere Etichetare Automată a dispozitivului."
+          "name": "Pragul de asemănare",
+          "description": "Asemănarea minimă (0,50-0,95) pentru aplicarea etichetelor. Lăsați gol pentru a folosi setarea „Asemănare pentru etichetare automată” a dispozitivului."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID-uri sarcini scadente"
           },
+          "tasks": {
+            "name": "Toate sarcinile"
+          },
           "due_tasks": {
             "name": "Sarcini scadente",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Forțați sfârșitul ciclului"
+        "name": "Finalizați ciclul"
+      },
+      "cancel_cycle": {
+        "name": "Anulați ciclul"
       },
       "pause_cycle": {
         "name": "Pauză ciclu"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Marcați ca descărcat"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Forțați sfârșitul ciclului” se numește acum „Finalizați ciclul”",
+      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Un ciclu mai scurt decât „Durata Minimă a Ciclului” este salvat în continuare ca întrerupt, cu excepția cazului în care a atins cel puțin 55% din durata obișnuită a unui program învățat. Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care salvează ciclul ca întrerupt și nu trimite notificarea de finalizare. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
     }
   },
   "exceptions": {

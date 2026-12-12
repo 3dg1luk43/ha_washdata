@@ -186,42 +186,6 @@ def test_each_pass_sees_the_profiles_of_its_history_prefix(tmp_path: Path, monke
     assert all(names == ["Long", "Quick", "RefEarly"] for n, names, _s in seen if n == len(past))
 
 
-def test_the_model_and_detection_passes_run_on_new_evidence_before_the_batch(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """PR #529 review: the walk never ran the model and detection passes, which
-    production runs before the batch whenever the labelled cycles that ended on
-    their own grew; a Min Off Gap they leave pending is part of the set the
-    batch's Stop Threshold is judged with. A user-stopped or unlabelled end adds
-    no evidence and runs neither."""
-    doc = _export()
-    past = doc["data"]["past_cycles"]
-    past[2]["termination_reason"] = "user"
-    past[3]["profile_name"] = None
-    (tmp_path / "synth").mkdir()
-    (tmp_path / "synth" / "export.json").write_text(json.dumps(doc))
-    calls: list[tuple[str, int]] = []
-    eng_cls = suggestion_engine.SuggestionEngine
-    for name in ("generate_model_suggestions", "generate_detection_suggestions",
-                 "run_batch_simulation"):
-        real = getattr(eng_cls, name)
-
-        def spy(self, *a, _real=real, _name=name, **k):
-            calls.append((_name, len(self.profile_store.get_past_cycles())))
-            return _real(self, *a, **k)
-
-        monkeypatch.setattr(eng_cls, name, spy)
-    churn.run(tmp_path, ("shipped",), None, jobs=1)
-    model_at = [n for name, n in calls if name == "generate_model_suggestions"]
-    assert model_at == [1, 2, 5, 6, 7, 8]
-    assert [n for name, n in calls if name == "generate_detection_suggestions"] == model_at
-    # The fifth labelled own end (the seventh stored cycle) runs the batch; the
-    # evidence passes of that same end run first.
-    assert [name for name, _n in calls if name == "run_batch_simulation"] == ["run_batch_simulation"]
-    assert [name for name, n in calls if n == 7] == [
-        "generate_model_suggestions", "generate_detection_suggestions", "run_batch_simulation"]
-
-
 def test_apply_all_carries_every_key_it_writes(tmp_path: Path, monkeypatch) -> None:
     """PR #529 review: the walk applied only the counted keys, so a Stop Threshold
     judged safe together with a pending Off Delay was carried forward alone. Every
@@ -246,7 +210,6 @@ def test_apply_all_carries_every_key_it_writes(tmp_path: Path, monkeypatch) -> N
     monkeypatch.setattr(churn.sle, "_manager", manager)
     (row,) = churn.run(tmp_path, ("shipped",), None, jobs=1)
     other = {k for w in written for k in w if k not in churn.KEYS}
-    assert "off_delay" in other
     assert set(row["applies"]) == set(churn.KEYS)
     assert sum(row["applies_other"].values()) == sum(
         1 for w in written for k in w if k not in churn.KEYS)
@@ -326,3 +289,26 @@ def test_each_pass_reads_the_changelog_its_prefix_had(tmp_path: Path, monkeypatc
     # follows every end.
     assert seen == [(1, ["2026-02-01"]), (2, ["2026-02-01"]),
                     (3, ["2026-02-02", "2026-02-01"])], seen
+
+
+def test_the_correctives_run_before_the_operational_pass(tmp_path: Path, monkeypatch) -> None:
+    """PR #558 review round 14: the walk ran the operational pass first; production
+    runs the threshold correctives first (``LearningManager.process_cycle_end``), and
+    a correction still stored holds back a pump's Off Delay, so the replay offered it
+    a cycle late."""
+    (tmp_path / "synth").mkdir()
+    (tmp_path / "synth" / "export.json").write_text(json.dumps(_export()))
+    order: list[tuple[str, int]] = []  # (pass, stored cycles when it ran)
+    for name in ("generate_standby_floor_suggestions", "generate_start_threshold_suggestions",
+                 "generate_operational_suggestions"):
+        def spy(self, *a, _n=name, **k):
+            order.append((_n, len(self.profile_store.get_past_cycles())))
+            return {}
+        monkeypatch.setattr(suggestion_engine.SuggestionEngine, name, spy)
+    churn.run(tmp_path, ("shipped",), None, jobs=1)
+    ops = [i for i, (n, _c) in enumerate(order) if n == "generate_operational_suggestions"]
+    assert ops
+    for i in ops:
+        same_end = [n for n, c in order[:i] if c == order[i][1]]
+        assert same_end[-2:] == ["generate_standby_floor_suggestions",
+                                 "generate_start_threshold_suggestions"], order

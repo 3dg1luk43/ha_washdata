@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "Definições WashData",
-        "description": "Mude o nome do dispositivo ou altere as suas definições principais. Tudo o resto está no [painel WashData](/ha-washdata) na barra lateral.",
+        "description": "Mude o nome do dispositivo ou altere as suas definições principais. Tudo o resto está no [painel WashData](/ha-washdata).",
         "data": {
           "name": "Nome do dispositivo",
           "device_type": "Tipo de dispositivo",
           "power_sensor": "Sensor de potência",
-          "min_power": "Limiar mínimo de potência (W)"
+          "min_power": "Limiar mínimo de potência (W)",
+          "show_in_sidebar": "Mostrar o WashData na barra lateral"
+        },
+        "data_description": {
+          "show_in_sidebar": "Aplica-se a todos os dispositivos WashData e a todos os utilizadores. Quando desligado, abra o WashData a partir da página de um dispositivo WashData (Aceder) ou em /ha-washdata e volte a ligá-lo aqui."
         }
       }
     },
     "error": {
+      "unknown": "Erro inesperado",
       "timer_default_message": "{device}: temporizador de {minutes} min",
       "timer_pause_action_title": "Retomar ciclo",
       "timer_pause_body_suffix": "O ciclo está em pausa. Abra o painel WashData para retomar.",
       "unload_dismiss_action_title": "Parar de lembrar",
+      "unload_done_action_title": "Descarregado",
+      "unload_home_action_title": "Lembrar-me em casa",
       "review_action_title": "Era {program}",
       "notify_live_waiting_message": "{device}: ainda nenhum perfil reconhecido.",
       "vs_typical_longer": "{pct}% mais longo do que o habitual",
@@ -167,8 +174,8 @@
           "description": "O dispositivo WashData."
         },
         "confidence_threshold": {
-          "name": "Limiar de confiança",
-          "description": "Confiança mínima de correspondência (0,50-0,95) para aplicar rótulos. Deixe vazio para usar a definição Confiança de Rotulagem Automática do dispositivo."
+          "name": "Limiar de semelhança",
+          "description": "Semelhança mínima (0,50-0,95) para aplicar rótulos. Deixe vazio para usar a definição Semelhança de Rotulagem Automática do dispositivo."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "IDs das tarefas pendentes"
           },
+          "tasks": {
+            "name": "Todas as tarefas"
+          },
           "due_tasks": {
             "name": "Tarefas pendentes",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Forçar fim do ciclo"
+        "name": "Concluir ciclo"
+      },
+      "cancel_cycle": {
+        "name": "Cancelar ciclo"
       },
       "pause_cycle": {
         "name": "Pausar ciclo"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Marcar como descarregado"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: «Forçar fim do ciclo» passou a ser «Concluir ciclo»",
+      "description": "Desde o WashData 0.6.3, o botão {finish} significa «o aparelho terminou»: o ciclo é guardado como concluído, a notificação de fim é enviada e o WashData aprende com ele. Um ciclo mais curto do que a «Duração Mínima do Ciclo» continua a ser guardado como interrompido, exceto se tiver atingido pelo menos 55% da duração habitual de um programa aprendido. É premido por: {users}.\n\nSe um deles o premir para parar um programa antes do tempo, altere-o para que prima, em vez deste, o botão «Cancelar ciclo» de {device}, que guarda o ciclo como interrompido e não envia a notificação de fim. Se a intenção é mesmo «Concluir ciclo», ignore este aviso. O aviso desaparece no próximo arranque, assim que nada premir o botão."
     }
   },
   "exceptions": {

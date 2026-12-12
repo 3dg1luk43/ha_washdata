@@ -90,6 +90,9 @@ class MockProfileStore:
     async def async_rebuild_envelope(self, profile_name: str) -> None:
         self.rebuilt_profiles.append(profile_name)
 
+    def settle_promotion(self, cycle, *, may_promote, keep=False):  # noqa: ARG002
+        return None  # register item 727a; its own tests use the real store
+
 @pytest.fixture
 def mock_entry():
     entry = MagicMock()

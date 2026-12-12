@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData-asetukset",
-        "description": "Nimeä laite uudelleen tai muuta sen perusasetuksia. Kaikki muu on sivupalkin [WashData-paneelissa](/ha-washdata).",
+        "description": "Nimeä laite uudelleen tai muuta sen perusasetuksia. Kaikki muu on [WashData-paneelissa](/ha-washdata).",
         "data": {
           "name": "Laitteen nimi",
           "device_type": "Laitteen tyyppi",
           "power_sensor": "Tehon anturi",
-          "min_power": "Minimitehokynnys (W)"
+          "min_power": "Minimitehokynnys (W)",
+          "show_in_sidebar": "Näytä WashData sivupalkissa"
+        },
+        "data_description": {
+          "show_in_sidebar": "Koskee kaikkia WashData-laitteita ja kaikkia käyttäjiä. Kun asetus on pois päältä, avaa WashData jonkin WashData-laitteen sivulta (Vieraile) tai osoitteesta /ha-washdata ja ota se takaisin käyttöön täällä."
         }
       }
     },
     "error": {
+      "unknown": "Odottamaton virhe",
       "timer_default_message": "{device}: {minutes} min ajastin",
       "timer_pause_action_title": "Jatka sykliä",
       "timer_pause_body_suffix": "Sykli on keskeytetty. Avaa WashData-paneeli jatkaaksesi.",
       "unload_dismiss_action_title": "Lopeta muistuttaminen",
+      "unload_done_action_title": "Purettu",
+      "unload_home_action_title": "Muistuta kotona",
       "review_action_title": "Se oli {program}",
       "notify_live_waiting_message": "{device}: Yhtään profiilia ei ole vielä tunnistettu.",
       "vs_typical_longer": "{pct}% tavallista pidempi",
@@ -167,8 +174,8 @@
           "description": "Pesukone laite."
         },
         "confidence_threshold": {
-          "name": "Luottamuskynnys",
-          "description": "Vähimmäisosumavarmuus (0,50-0,95) tunnisteiden lisäämistä varten. Jätä tyhjäksi käyttääksesi laitteen Automaattimerkinnän varmuus -asetusta."
+          "name": "Samankaltaisuuskynnys",
+          "description": "Vähimmäissamankaltaisuus (0,50-0,95) tunnisteiden lisäämistä varten. Jätä tyhjäksi käyttääksesi laitteen Automaattimerkinnän samankaltaisuus -asetusta."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Ajankohtaisten tehtävien tunnukset"
           },
+          "tasks": {
+            "name": "Kaikki tehtävät"
+          },
           "due_tasks": {
             "name": "Ajankohtaiset tehtävät",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Pakota syklin lopetus"
+        "name": "Merkitse sykli valmiiksi"
+      },
+      "cancel_cycle": {
+        "name": "Peruuta sykli"
       },
       "pause_cycle": {
         "name": "Keskeytä sykli"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Merkitse puretuksi"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: ”Pakota syklin lopetus” on nyt ”Merkitse sykli valmiiksi”",
+      "description": "WashDatan versiosta 0.6.3 alkaen painike {finish} tarkoittaa ”laite on valmis”: sykli tallennetaan valmiina, valmistumisilmoitus lähetetään ja WashData oppii siitä. Ajo, joka on lyhyempi kuin Syklin vähimmäiskesto, tallennetaan silti keskeytyneenä, paitsi jos se kesti vähintään 55 % opitun ohjelman tavallisesta kestosta. Sitä painavat: {users}.\n\nJos jokin niistä painaa sitä pysäyttääkseen ohjelman ennenaikaisesti, muuta se painamaan sen sijaan laitteen {device} painiketta ”Peruuta sykli”, joka tallentaa syklin keskeytyneenä eikä lähetä valmistumisilmoitusta. Jos tarkoitus on todella ”Merkitse sykli valmiiksi”, ohita tämä huomautus. Huomautus poistuu seuraavassa käynnistyksessä, kun mikään ei enää paina painiketta."
     }
   },
   "exceptions": {

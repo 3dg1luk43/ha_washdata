@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData podešavanja",
-        "description": "Preimenuj uređaj ili promeni njegova osnovna podešavanja. Sve ostalo je u [WashData panelu](/ha-washdata) u bočnoj traci.",
+        "description": "Preimenuj uređaj ili promeni njegova osnovna podešavanja. Sve ostalo je u [WashData panelu](/ha-washdata).",
         "data": {
           "name": "Naziv uređaja",
           "device_type": "Tip uređaja",
           "power_sensor": "Senzor snage",
-          "min_power": "Minimalni prag snage (W)"
+          "min_power": "Minimalni prag snage (W)",
+          "show_in_sidebar": "Prikaži WashData u bočnoj traci"
+        },
+        "data_description": {
+          "show_in_sidebar": "Važi za sve WashData uređaje i sve korisnike. Kad je isključeno, otvori WashData sa stranice WashData uređaja (Otvori) ili na /ha-washdata i ovde ponovo uključi ovu opciju."
         }
       }
     },
     "error": {
+      "unknown": "Neočekivana greška",
       "timer_default_message": "{device}: tajmer {minutes} min",
       "timer_pause_action_title": "Nastavi ciklus",
       "timer_pause_body_suffix": "Ciklus je pauziran. Otvori WashData panel da nastaviš.",
       "unload_dismiss_action_title": "Prestani da podsećaš",
+      "unload_done_action_title": "Istovareno",
+      "unload_home_action_title": "Podseti me kod kuće",
       "review_action_title": "To je bio {program}",
       "notify_live_waiting_message": "{device}: Nijedan profil još nije podudaran.",
       "vs_typical_longer": "{pct}% duže nego obično",
@@ -167,8 +174,8 @@
           "description": "Uređaj veš mašine."
         },
         "confidence_threshold": {
-          "name": "Prag pouzdanosti",
-          "description": "Minimalna pouzdanost podudaranja (0,50–0,95) za primenu oznaka. Ostavite prazno da bi se koristilo podešavanje uređaja „Pouzdanost automatskog označavanja“."
+          "name": "Prag sličnosti",
+          "description": "Minimalna sličnost (0,50–0,95) za primenu oznaka. Ostavite prazno da bi se koristilo podešavanje uređaja „Sličnost za automatsko označavanje“."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID-jevi dospelih zadataka"
           },
+          "tasks": {
+            "name": "Svi zadaci"
+          },
           "due_tasks": {
             "name": "Dospeli zadaci",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Prisilno završi ciklus"
+        "name": "Završi ciklus"
+      },
+      "cancel_cycle": {
+        "name": "Otkaži ciklus"
       },
       "pause_cycle": {
         "name": "Pauziraj ciklus"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Označi kao istovareno"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Prisilno završi ciklus“ je sada „Završi ciklus“",
+      "description": "Od verzije WashData 0.6.3 dugme {finish} znači „uređaj je završio“: ciklus se čuva kao završen, šalje se obaveštenje o završetku i WashData uči iz njega. Rad kraći od podešavanja „Min. trajanje ciklusa“ i dalje se čuva kao prekinut, osim ako je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio. Pritiskaju ga: {users}.\n\nAko ga neka automatizacija ili skripta pritiska da bi prevremeno zaustavila program, neka umesto toga pritiska dugme „Otkaži ciklus“ uređaja {device}, koje ciklus čuva kao prekinut i ne šalje obaveštenje o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sledećem pokretanju čim dugme više ništa ne pritiska."
     }
   },
   "exceptions": {

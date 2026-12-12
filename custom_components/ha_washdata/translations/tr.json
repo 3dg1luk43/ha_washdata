@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData Ayarları",
-        "description": "Cihazı yeniden adlandırın veya temel ayarlarını değiştirin. Diğer her şey kenar çubuğundaki [WashData panelinde](/ha-washdata) bulunur.",
+        "description": "Cihazı yeniden adlandırın veya temel ayarlarını değiştirin. Diğer her şey [WashData panelinde](/ha-washdata) bulunur.",
         "data": {
           "name": "Cihaz Adı",
           "device_type": "Cihaz Türü",
           "power_sensor": "Güç Sensörü",
-          "min_power": "Minimum Güç Eşiği (W)"
+          "min_power": "Minimum Güç Eşiği (W)",
+          "show_in_sidebar": "WashData'yı kenar çubuğunda göster"
+        },
+        "data_description": {
+          "show_in_sidebar": "Tüm WashData cihazları ve tüm kullanıcılar için geçerlidir. Kapalıyken WashData'yı bir WashData cihazının sayfasından (Ziyaret) veya /ha-washdata adresinden açın ve buradan yeniden etkinleştirin."
         }
       }
     },
     "error": {
+      "unknown": "Beklenmeyen hata",
       "timer_default_message": "{device}: {minutes} dk zamanlayıcı",
       "timer_pause_action_title": "Döngüyü Devam Ettir",
       "timer_pause_body_suffix": "Döngü duraklatıldı. Devam ettirmek için WashData panelini açın.",
       "unload_dismiss_action_title": "Hatırlatmayı durdur",
+      "unload_done_action_title": "Boşaltıldı",
+      "unload_home_action_title": "Evde hatırlat",
       "review_action_title": "{program} idi",
       "notify_live_waiting_message": "{device}: Henüz eşleşen profil yok.",
       "vs_typical_longer": "olağandan %{pct} daha uzun",
@@ -167,8 +174,8 @@
           "description": "Çamaşır makinesi cihazı."
         },
         "confidence_threshold": {
-          "name": "Güven Eşiği",
-          "description": "Etiketleri uygulamak için minimum eşleşme güvenirliği (0,50-0,95). Cihazın Otomatik Etiket Güveni ayarını kullanmak için boş bırakın."
+          "name": "Benzerlik Eşiği",
+          "description": "Etiketleri uygulamak için minimum benzerlik (0,50-0,95). Cihazın Otomatik Etiket Benzerliği ayarını kullanmak için boş bırakın."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Zamanı gelen görev kimlikleri"
           },
+          "tasks": {
+            "name": "Tüm görevler"
+          },
           "due_tasks": {
             "name": "Zamanı gelen görevler",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Sonlandırma Döngüsünü Zorla"
+        "name": "Döngüyü Tamamla"
+      },
+      "cancel_cycle": {
+        "name": "Döngüyü İptal Et"
       },
       "pause_cycle": {
         "name": "Döngüyü Duraklat"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Boşaltıldı Olarak İşaretle"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: \"Sonlandırma Döngüsünü Zorla\" artık \"Döngüyü Tamamla\" oldu",
+      "description": "WashData 0.6.3'ten itibaren {finish} düğmesi \"cihaz bitirdi\" anlamına gelir: döngü tamamlanmış olarak kaydedilir, bitiş bildirimi gönderilir ve WashData bundan öğrenir. Min. Döngü Süresi'nden kısa bir çalışma, WashData'nın öğrendiği bir programın olağan süresinin en az %55'i kadar sürmedikçe yine de kesintiye uğramış olarak kaydedilir. Bu düğmeye basanlar: {users}.\n\nBunlardan biri düğmeye bir programı erken durdurmak için basıyorsa, onu bunun yerine {device} cihazının \"Döngüyü İptal Et\" düğmesine basacak şekilde değiştirin. Bu düğme döngüyü kesintiye uğramış olarak kaydeder ve bitiş bildirimi göndermez. Amaç gerçekten \"Döngüyü Tamamla\" ise bu mesajı yok sayın. Düğmeye artık hiçbir şey basmadığında bu mesaj bir sonraki başlatmada kaybolur."
     }
   },
   "exceptions": {

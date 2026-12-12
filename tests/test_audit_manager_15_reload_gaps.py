@@ -23,7 +23,7 @@
 """
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -51,6 +51,9 @@ def manager(hass: HomeAssistant) -> WashDataManager:
     ):
         mgr = WashDataManager(hass, entry)
     mgr.profile_store.get_duration_ratio_limits = MagicMock(return_value=(0.1, 1.8))
+    # Async on the real store: the reload's envelope rebuild awaits them.
+    mgr.profile_store.async_rebuild_all_envelopes = AsyncMock(return_value=0)
+    mgr.profile_store.async_save = AsyncMock()
     mgr._maybe_arm_door_end_dwell_if_open = MagicMock()
     mgr._notify_update = MagicMock()
     return mgr

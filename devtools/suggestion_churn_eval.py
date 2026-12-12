@@ -14,6 +14,9 @@ cycle end at a time.
 
 **Walk** (per corpus device, stored cycles in start order, all production code):
 
+* at every stored cycle end, whatever its status, the threshold correctives run
+  first (``LearningManager.run_threshold_correctives``: the standby floor, then the
+  steady-load start threshold), as ``LearningManager.process_cycle_end`` runs them;
 * every cycle that ended on its own commits its update intervals (``0.1 < dt < 1800``
   s from each real reading to the real reading before it, keepalives skipped, as
   the live clock runs: ``suggestion_loop_eval.stored_cycle_intervals``;
@@ -21,9 +24,6 @@ cycle end at a time.
   committed at least one (or its trace was pruned from the export: live it had
   them), the operational pass runs on the cadence model (``suggestion_loop_eval.cadence``: one ``learning.cycle_cadence``
   summary per cycle, the median over the last ``CADENCE_RECENT_CYCLES``);
-* at every stored cycle end, whatever its status, the threshold correctives run
-  (``LearningManager.run_threshold_correctives``: the standby floor, then the
-  steady-load start threshold);
 * when the labelled cycles that ended on their own grew, the model and then the
   detection pass run (``LearningManager.process_cycle_end``'s evidence rule), before
   the batch, so what they leave pending is part of the set the batch is judged with;
@@ -97,7 +97,6 @@ from custom_components.ha_washdata.const import (  # noqa: E402
 )
 from custom_components.ha_washdata.profile_store import _parse_start_dt  # noqa: E402
 from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
-    OWNER_BATCH,
     OWNER_DETECTION,
     OWNER_MODEL,
     OWNER_OPERATIONAL,
@@ -269,7 +268,8 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
     with legacy_patch(arm == "legacy"):
         for i, cycle in enumerate(past):
             cad = None
-            if learning._ended_on_its_own(cycle):  # noqa: SLF001
+            # Live close_cycle_cadence's rule: a Finish's intervals never count.
+            if learning.counts_for_cadence(cycle):
                 # The newest _CYCLE_MAX_INTERVALS, as LearningManager._pending_intervals keeps.
                 intervals = _intervals(cycle)[-learning._CYCLE_MAX_INTERVALS:]  # noqa: SLF001
                 per_cycle.append(intervals)
@@ -309,27 +309,25 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
 
             def gate(sug: dict[str, Any], owner: str) -> None:
                 lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
-                stored = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                          if isinstance(v, dict)}
-                lm._withdraw_joint_drops(stored, eng.for_job().joint_end_gate_drops(stored))  # noqa: SLF001
 
+            # LearningManager.run_threshold_correctives: every cycle end, whatever
+            # its status (PR #529 review: the start pass proposes Start Threshold
+            # with no cadence and no batch), then the operational pass, as
+            # LearningManager.process_cycle_end runs them: a correction still
+            # stored holds back a pump's Off Delay (PR #558 review).
+            gate(eng.for_job().generate_standby_floor_suggestions(), OWNER_STANDBY_FLOOR)
+            gate(eng.for_job().generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
             if cad is not None:
                 ends += 1
                 gate(eng.for_job().generate_operational_suggestions(*cad), OWNER_OPERATIONAL)
-            # LearningManager.run_threshold_correctives: every cycle end, whatever
-            # its status, after the operational pass (PR #529 review: the start
-            # pass proposes Start Threshold with no cadence and no batch).
-            gate(eng.for_job().generate_standby_floor_suggestions(), OWNER_STANDBY_FLOOR)
-            gate(eng.for_job().generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
             if run_model:
                 # Before the batch, as production spawns them: a value they leave
                 # pending is part of the set the batch's proposals are judged with.
                 last_evidence = evidence
                 gate(eng.for_job().generate_model_suggestions(), OWNER_MODEL)
                 gate(eng.for_job().generate_detection_suggestions(), OWNER_DETECTION)
-            if run_batch:
+            if run_batch:  # the batch pass is retired (register item 720)
                 last_batch = labelled
-                gate(eng.for_job().run_batch_simulation(lm._batch_cycles()), OWNER_BATCH)  # noqa: SLF001
             # Apply all, as the handler writes it (every visible key, its own
             # end-gate check and threshold-pair refusal): what is judged is what is
             # carried forward. Only the counted keys are reported.

@@ -23,6 +23,7 @@ import logging
 import math
 import traceback
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, Callable, cast
@@ -43,6 +44,7 @@ from .const import (
     TERMINAL_QUIET_MIN_S,
     DISHWASHER_QUIET_RELEASE_TERMINAL_MARGIN,
     ANTI_WRINKLE_ELIGIBLE_REASONS,
+    EndGate,
     TerminationReason,
     STATE_OFF,
     STATE_DELAY_WAIT,
@@ -122,6 +124,10 @@ from .const import (
     ANTI_CREASE_PROGRAMME_END_HEAD_FACTOR,
     ANTI_CREASE_PROGRAMME_END_HOLD_S,
     ANTI_CREASE_PROGRAMME_END_EVAL_S,
+    ANTI_CREASE_PROGRAMME_END_PULSE_SPIN_FRAC,
+    ANTI_CREASE_PROGRAMME_END_NO_PULSE_QUIET_S,
+    ANTI_CREASE_PROGRAMME_END_DENSE_INTERVAL_S,
+    ANTI_CREASE_PROGRAMME_END_DENSE_SHARE,
     QUIET_PULSE_DEVICE_TYPES,
     QUIET_PULSE_MAX_S,
     RUN_EXPECT_FLOOR_RATIO,
@@ -163,6 +169,12 @@ ML_END_GUARD_MAX_DEFER_SECONDS = 1800.0  # cap the extra wait the guard may add 
 # (data-clock seconds). Safe to cache: the guard only ever *defers* and terminal
 # drop only ever *shortens*, so both tolerate a value up to this window stale.
 ML_PROVIDER_THROTTLE_SECONDS = 30.0
+
+#: Half ``match_interval`` until the first commit (audit LIVE-17, register item 404).
+#: A module flag so ``devtools/eta_eval.py --pre-404`` can replay the old cadence
+#: without touching ``_match_committed``, which the dishwasher end holds read
+#: (register item 722).
+HALVE_UNCOMMITTED_MATCH_INTERVAL = True
 # ENDING energy gate vs a flat standby (audit DETECT-08, item 95 residual). The
 # gate's bar is end_energy_threshold x 3600 / off_delay as a MEAN power (1.0 W at
 # 180 s, 0.1 W at 1800 s), so a standby sitting between that bar and the stop
@@ -564,12 +576,18 @@ class MatchContext:
     # (`progress.anticrease_programme_tail`). Set, the anti-crease finalise opens
     # only on the programme-end event. None: not armed.
     programme_tail_s: Any = None
+    # 19 (#541): the device's tail evidence, ``(pulsed, item9_armed)``
+    # (`progress.anticrease_tail_evidence`): whether its stored tails show drum
+    # pulses, and whether the heater-relative tails arm this match by themselves (the
+    # matched program's own tail or the device's habit). None: no
+    # evidence, which reads as item 9 alone (no pulse rule, no clock fallback).
+    tail_evidence: Any = None
 
     def __getitem__(self, index: Any) -> Any:
         return self.as_sequence()[index]
 
     def __len__(self) -> int:
-        return 18
+        return 19
 
     def as_sequence(self) -> tuple[Any, ...]:
         return (
@@ -580,6 +598,7 @@ class MatchContext:
             self.pause_catalogue, self.stall_catalogue, self.hazard_catalogue,
             self.run_expected_s,
             self.programme_tail_s,
+            self.tail_evidence,
         )
 
 
@@ -958,6 +977,17 @@ class CycleDetector:
         # manager injected to advance the quiet timers. Deliberately not reset per
         # cycle: it describes the sensor, not the run.
         self._last_real_reading_time: datetime | None = None
+        # Its power: Finish trusts only quiet the sensor itself reported (PR #558
+        # review: injected readings alone made a trusted Finish).
+        self._last_real_power: float | None = None
+        # The last real reading from before a restart: only Finish reads it, while
+        # the sensor has not reported since. ``_last_real_reading_time`` stays None
+        # until it does (items 742/744: no standby close on a sensor not yet heard).
+        self._real_reading_before_restart: tuple[datetime, float] | None = None
+        # Spans HA was down for (snapshot save to restore) and recovered sensor
+        # outages: no reading could arrive, so Finish does not count them as quiet
+        # (PR #558 review). Newest last.
+        self._unobserved_spans: list[tuple[datetime, datetime]] = []
         # When the power sensor's state became unavailable / unknown / non-numeric
         # (register item 266): set by the manager, cleared by the next real
         # reading. Sensor state like the field above, so not reset per cycle.
@@ -988,6 +1018,13 @@ class CycleDetector:
         # mid-pulse just lets that pulse reset the tallies as before.
         self._quiet_pulse: _QuietPulse | None = None
         self._quiet_pulse_spans: list[tuple[datetime, datetime]] = []
+        # (last activity, seconds): the accepted pulses of the current quiet run.
+        self._quiet_pulse_run: tuple[datetime | None, float] = (None, 0.0)
+        # The Stop Threshold the last reading was judged under, and when it was
+        # last seen lowered: quiet measured under a higher Stop is not quiet under
+        # the lower one, so Finish counts its quiet from there (PR #558 review).
+        self._stop_w_seen: float | None = None
+        self._stop_lowered_at: datetime | None = None
         self._last_process_time: datetime | None = None
 
         # New State Machine trackers
@@ -1017,8 +1054,20 @@ class CycleDetector:
 
         # Profile Matching Tracker
         self._last_match_time: datetime | None = None
-        # Whether the manager has committed a program this cycle (set_match_committed).
+        # Whether the manager has committed a program this cycle (set_match_committed),
+        # and which names that program covers (None: not named, any guess counts).
         self._match_committed: bool = False
+        self._committed_family: frozenset[str] | None = None
+        # Register item 725: an end the Completion Minimum alone filed as interrupted
+        # waits on the manager's cycle-end label (``hold_end_for_label``): shown as
+        # ending until it is counted as finished or settled as interrupted.
+        self._end_cb_active: bool = False
+        self._end_cb_finish: bool = False
+        # An end held for its label that would go into the anti-crease watch once
+        # counted finished: (tail floor or None,), else None (PR #558 review).
+        self._held_end_anti_wrinkle: tuple[Any, ...] | None = None  # (tail floor, programme-end hold deadline?)
+        self._end_hold_requested: bool = False
+        self._end_label_pending: bool = False
         self._expected_duration: float = 0.0
         self._last_match_confidence: float = 0.0
         # Element 12: the longest expected duration among the candidates the
@@ -1087,7 +1136,14 @@ class CycleDetector:
         # `_anticrease_programme_ended`'s throttle: (cycle start, the reading it
         # last read the trace at, the programme end it found or None, whether that
         # read opened the gate).
-        self._programme_end_memo: tuple[Any, datetime, datetime | None, bool] | None = None
+        self._programme_end_memo: (
+            tuple[Any, datetime, datetime | None, bool, float, float] | None
+        ) = None
+        # Element 19 (#541): (pulsed, item9_armed), or None (item 9 alone).
+        self._matched_tail_evidence: tuple[bool, bool] | None = None
+        # `_anticrease_shape_clock`'s throttle: (cycle start, last read, verdict).
+        # (cycle start, read at, verdict, Stop Threshold it was read at)
+        self._shape_clock_memo: tuple[Any, datetime, bool, float] | None = None
         # Register item 498: the longest pause in the catalogue of every match
         # revoked this cycle, which bounds a verified pause the revoke orphaned
         # (`_release_orphaned_pause`). 0.0: no evidence, the floor applies.
@@ -1236,6 +1292,8 @@ class CycleDetector:
         state = self._state
         if self._probe_hidden and state == STATE_STARTING:
             state = self._probe_hidden_state
+        if state == STATE_INTERRUPTED and self._end_label_pending:
+            return STATE_ENDING  # item 725: the cycle-end label has not decided yet
         if state == STATE_OFF and self._idle_shown and self._idle_bounds() is not None:
             return STATE_IDLE
         if self._stall_active and state in (STATE_RUNNING, STATE_ENDING):
@@ -1248,6 +1306,8 @@ class CycleDetector:
         exposed = self.exposed_state
         if exposed == STATE_IDLE:
             return STATE_IDLE.capitalize()
+        if exposed == STATE_ENDING and self._end_label_pending:
+            return STATE_ENDING.capitalize()
         if self._stall_active and exposed == STATE_PAUSED:
             return STALL_SUB_STATE
         if self._probe_hidden and self._state == STATE_STARTING:
@@ -1463,6 +1523,20 @@ class CycleDetector:
         stays in, as before: its evidence includes the current match's reading
         of it. The stored trace keeps every reading."""
         return self._cut_readings(self._gate_spans())
+
+    def user_paused_s(self, timestamp: datetime) -> float:
+        """Seconds of user pause in the cycle up to ``timestamp``: every finished
+        pause and the one still open. The clock :meth:`progress_elapsed_s` expects
+        its caller to have taken them out of (the manager's own is net of them;
+        the Playground's switch event, PR #558 review). 0.0 with no cycle open."""
+        start = self._current_cycle_start
+        if start is None:
+            return 0.0
+        total = sum(n for _at, n in self._user_pause_spans)
+        since = self._user_pause_since
+        if self._user_paused and since is not None:
+            total += max(0.0, (dt_util.as_utc(timestamp) - max(since, start)).total_seconds())
+        return total
 
     def open_user_pause_s(self) -> float:
         """Seconds of the user pause still open that :meth:`_match_readings` spans
@@ -1971,7 +2045,7 @@ class CycleDetector:
         if not force and self._last_match_time:
             elapsed = (timestamp - self._last_match_time).total_seconds()
             interval = float(self._config.match_interval)
-            if not getattr(self, "_match_committed", True):
+            if HALVE_UNCOMMITTED_MATCH_INTERVAL and not getattr(self, "_match_committed", True):
                 interval /= 2.0
             if elapsed < interval:
                 return
@@ -2078,6 +2152,15 @@ class CycleDetector:
         except (TypeError, ValueError, OverflowError):
             return None
         return value if math.isfinite(value) and value >= 0 else None
+
+    @staticmethod
+    def _sanitize_tail_evidence(raw: Any) -> tuple[bool, bool] | None:
+        """Element 19 as ``(pulsed, item9_armed)`` booleans, else None."""
+        if isinstance(raw, (tuple, list)) and len(raw) == 2 and all(
+            isinstance(x, bool) for x in raw
+        ):
+            return (raw[0], raw[1])
+        return None
 
     @staticmethod
     def _sanitize_positive(raw: Any) -> float | None:
@@ -2627,6 +2710,10 @@ class CycleDetector:
             self._matched_programme_tail_s = self._sanitize_programme_tail(
                 result_seq[17] if len(result_seq) >= 18 else None
             )
+            # Element 19 (#541): likewise.
+            self._matched_tail_evidence = self._sanitize_tail_evidence(
+                result_seq[18] if len(result_seq) >= 19 else None
+            )
             self._stall_now = None  # the current match is re-read for a run in progress
         else:
             # Assume MatchResult object or similar (future proofing)
@@ -2653,6 +2740,7 @@ class CycleDetector:
             self._matched_hazard_catalogue = None
             self._matched_run_expected_s = None
             self._matched_programme_tail_s = None
+            self._matched_tail_evidence = None
 
         elif match_name:
             # If sanitization rejected the expected_duration, treat the match
@@ -2718,7 +2806,9 @@ class CycleDetector:
         """Set or clear the verified pause flag."""
         self._verified_pause = verified
 
-    def set_match_committed(self, committed: bool) -> None:
+    def set_match_committed(
+        self, committed: bool, programme: Iterable[str] | None = None
+    ) -> None:
         """Mirror whether the caller has committed a program this cycle.
 
         Until it has, matches run at half ``match_interval`` (audit LIVE-17): at
@@ -2726,9 +2816,29 @@ class CycleDetector:
         300 s try was empty too and the first commit came a median 25 min in.
         Measured: right programme shown 56.2 -> 61.0% of cycle time, never
         committed 8 -> 4 of 247, +19% matcher CPU. Persistence stays a match
-        count, as in the measured arm.
+        count, as in the measured arm. The dishwasher drying and pump-out holds
+        read it too (register item 722): an uncommitted guess holds only at the
+        match threshold. A hand-picked program is not flagged committed; its match
+        carries similarity 1.0 once it lands.
+
+        ``programme`` names the committed program: it and its profile-group siblings
+        (``match_rules.committed_family``). The holds then count the commit only
+        while the guess they read is one of them (register item 723): the guess is
+        the matcher's per-check best, so a committed 60 min Quick whose tail guess
+        flipped to a 178 min Eco was held to 85% of the Eco. None (a caller that does
+        not name it): any guess, as before.
         """
         self._match_committed = bool(committed)
+        self._committed_family = (
+            frozenset(programme) if self._match_committed and programme is not None else None
+        )
+
+    def _commit_backs_guess(self) -> bool:
+        """Whether the commit vouches for the guess the detector holds (item 723)."""
+        if not getattr(self, "_match_committed", True):
+            return False
+        family = getattr(self, "_committed_family", None)
+        return family is None or self._matched_profile in family
 
     def set_user_paused(self, paused: bool, timestamp: datetime | None = None) -> None:
         """Mirror the user's Pause Cycle state (set by the manager).
@@ -2831,6 +2941,7 @@ class CycleDetector:
         self._quiet_pulse_spans = []
         self._last_match_time = None
         self._match_committed = False
+        self._committed_family = None
         self._matched_profile = None
         # Clear stale match state so the next cycle starts with clean defaults.
         # _expected_duration left at 0 tells the dishwasher end-spike gate that
@@ -2848,7 +2959,9 @@ class CycleDetector:
         self._matched_hazard_catalogue = None
         self._matched_run_expected_s = None
         self._matched_programme_tail_s = None
+        self._matched_tail_evidence = None
         self._programme_end_memo = None
+        self._shape_clock_memo = None
         self._orphaned_pause_evidence_s = 0.0
         # Element 12 belongs with them: its own comment claims a stale value can
         # never license a shortening for a different match, and that was only
@@ -3088,6 +3201,12 @@ class CycleDetector:
             if (timestamp - sp[1]).total_seconds() <= keep_s
         ]
         self._quiet_pulse_spans.append((pulse.start, timestamp))
+        # Every accepted pulse of this quiet run, kept past the span list's window,
+        # for Finish's quiet clock (PR #558 review): keyed on the activity the run
+        # follows, so real activity starts a new run.
+        if self._quiet_pulse_run[0] != pulse.last_active:
+            self._quiet_pulse_run = (pulse.last_active, 0.0)
+        self._quiet_pulse_run = (pulse.last_active, self._quiet_pulse_run[1] + span_s)
         self._logger.debug(
             "Short %.0fW pulse (%.0fs) left the quiet timers alone (#474): "
             "quiet %.0fs",
@@ -3107,6 +3226,7 @@ class CycleDetector:
         timestamp: datetime,
         synthetic: bool = False,
         observed: bool = True,
+        cadence: bool = True,
     ) -> None:
         """Process a new power reading using robust dt-aware logic.
 
@@ -3156,14 +3276,20 @@ class CycleDetector:
         # credited 3960 s of quiet and split the wash; audit DETECT-01). UTC has no
         # transitions, and mixed-zone comparisons elsewhere stay correct.
         timestamp = dt_util.as_utc(timestamp)
+        self._note_stop_threshold(timestamp)
         outage_since = self._sensor_outage_since
         if synthetic and self._record_synthetic:
             self._synthetic_ts.add(timestamp)
         if not synthetic:
             self._last_real_reading_time = timestamp
+            self._last_real_power = power
             if outage_since is not None:
-                # The sensor spoke: the outage is over (item 266).
+                # The sensor spoke: the outage is over (item 266). Nothing was
+                # observed in it, so Finish does not count it as quiet (PR #558
+                # review).
                 self._sensor_outage_since = None
+                if outage_since < timestamp:
+                    self._add_unobserved_span(outage_since, timestamp)
                 self._logger.debug(
                     "Power sensor reporting again after %.0fs unavailable; that "
                     "span was not counted as quiet",
@@ -3270,7 +3396,11 @@ class CycleDetector:
         # 1060 s. Skipping them leaves the estimate describing the plug, which is
         # the only thing it is supposed to describe; the accumulators below still
         # advance on every reading, synthetic or not.
-        if not synthetic:
+        # ``cadence=False`` is the Playground's synthetic quiet tail (PR #558 r13):
+        # a stand-in for whatever the plug sent after the recorded trace, so it
+        # advances everything a report does except this estimate, which stays the
+        # plug's own as live (its reports or the keepalives) leaves it.
+        if not synthetic and cadence:
             self._update_cadence(dt)
         self._last_process_time = timestamp
 
@@ -3535,6 +3665,11 @@ class CycleDetector:
                 if self._state == STATE_ANTI_WRINKLE
                 else None
             )
+            if tail_floor is not None:
+                # Clamped where it is read (PR #558 review): an options reload
+                # lowers anti_wrinkle_max_power in place, and a reading above the
+                # new ceiling must reach the exit / start logic below.
+                tail_floor = min(tail_floor, float(self._config.anti_wrinkle_max_power))
             if (
                 anti_wrinkle_active
                 and tail_floor is not None
@@ -4009,6 +4144,7 @@ class CycleDetector:
             if self._past_duration_cap(timestamp):
                 self._finish_cycle(
                     timestamp,
+                    end_gate=EndGate.DURATION_CAP,
                     status="force_stopped",
                     termination_reason=TerminationReason.FORCE_STOPPED,
                     duration_capped=True,
@@ -4048,6 +4184,7 @@ class CycleDetector:
             if self._past_duration_cap(timestamp):
                 self._finish_cycle(
                     timestamp,
+                    end_gate=EndGate.DURATION_CAP,
                     status="force_stopped",
                     termination_reason=TerminationReason.FORCE_STOPPED,
                     duration_capped=True,
@@ -4400,6 +4537,7 @@ class CycleDetector:
                             # actually reach - see _keep_tail_cap (#424).
                             self._finish_cycle(
                                 timestamp,
+                                end_gate=EndGate.SMART,
                                 status="completed",
                                 termination_reason=TerminationReason.SMART,
                                 keep_tail=True,
@@ -4458,6 +4596,7 @@ class CycleDetector:
                         )
                         self._finish_cycle(
                             timestamp,
+                            end_gate=EndGate.DURATION_ANCHORED,
                             status="completed",
                             termination_reason=TerminationReason.TIMEOUT,
                             keep_tail=False,
@@ -4678,6 +4817,7 @@ class CycleDetector:
                     )
                     self._finish_cycle(
                         timestamp,
+                        end_gate=EndGate.TERMINAL_DROP,
                         status="interrupted",
                         termination_reason=TerminationReason.TERMINAL_DROP,
                         keep_tail=False,
@@ -4714,6 +4854,7 @@ class CycleDetector:
                         keep_tail = self._config.device_type == "dishwasher"
                         self._finish_cycle(
                             timestamp,
+                            end_gate=EndGate.QUIET_WAIT_PULSES,
                             status="completed",
                             keep_tail=keep_tail,
                             tail_cap=self._keep_tail_cap(start_time),
@@ -4727,6 +4868,7 @@ class CycleDetector:
                     recent_e = integrate_wh(recent_ts, recent_p, max_gap_s=max_gap_s)
 
                     energy_ok = recent_e <= self.config.end_energy_threshold
+                    flat_skip = False
                     if not energy_ok and self._flat_standby_tail(timestamp):
                         # DETECT-08: the window's energy is a flat standby, not
                         # activity. Never before the full un-shortened wait, so a
@@ -4740,6 +4882,7 @@ class CycleDetector:
                             self._time_below_threshold,
                         )
                         energy_ok = True
+                        flat_skip = True
                     if energy_ok:
                         start_time = self._current_cycle_start or timestamp
                         current_duration = self._gate_elapsed_s(timestamp)  # item 511
@@ -4750,6 +4893,11 @@ class CycleDetector:
                         keep_tail = self._config.device_type == "dishwasher"
                         self._finish_cycle(
                             timestamp,
+                            end_gate=(
+                                EndGate.QUIET_WAIT_FLAT_STANDBY
+                                if flat_skip
+                                else EndGate.QUIET_WAIT
+                            ),
                             status="completed",
                             keep_tail=keep_tail,
                             tail_cap=self._keep_tail_cap(start_time),
@@ -4909,6 +5057,8 @@ class CycleDetector:
         old_state = self._state
         self._state = new_state
         self._state_enter_time = timestamp
+        if new_state not in (STATE_INTERRUPTED, STATE_STARTING):
+            self._end_label_pending = False  # item 725: that end is no longer shown
         self._time_in_state = 0.0
         self._sub_state = new_state.capitalize()  # Default substate
 
@@ -5104,8 +5254,13 @@ class CycleDetector:
         )
         return energy_gap_threshold_s(all_ts)
 
-    def _standby_band_plateau(self, timestamp: datetime) -> float | None:
+    def _standby_band_plateau(
+        self, timestamp: datetime, held: bool = False
+    ) -> float | None:
         """The stuck plateau's highest reading, or None when the cycle is not stuck.
+
+        ``held``: asked on the watchdog tick (:meth:`check_standby_band`), with the
+        last reading's level carried forward to ``timestamp``.
 
         Whether a RUNNING cycle is stuck on a flat standby plateau (#296).
 
@@ -5130,8 +5285,6 @@ class CycleDetector:
         needs_event = self._config.device_type in STANDBY_BAND_TERMINAL_EVENT_DEVICE_TYPES
         if self._config.device_type not in STANDBY_BAND_FINALIZE_DEVICE_TYPES and not needs_event:
             return None
-        if getattr(self, "_verified_pause", False):
-            return None
         if not (self._matched_profile and self._expected_duration > 0):
             return None
         start = self._current_cycle_start
@@ -5139,6 +5292,19 @@ class CycleDetector:
             return None
         current_duration = self._gate_elapsed_s(timestamp)  # item 511
         if current_duration < self._expected_duration * STANDBY_BAND_MIN_RATIO:
+            return None
+        # Item 611: not an envelope pause past a dishwasher's terminal event. Only
+        # the sustained-quiet release (#375) ends that pause, and a standby above
+        # the Stop Threshold never accrues quiet, so the pause held every standby
+        # close: 57 of 214 held-standby replays stayed open until the door on a
+        # silent plug. The pump-out and a whole window of standby after it are the
+        # evidence the programme ended; a user pause still holds. Item 743: on the
+        # readings path too (it was the watchdog tick only), so a plug that keeps
+        # re-reporting its standby closes like a silent one. After the duration
+        # gate: the event scan is the dearer of the two (PR #558 review).
+        if getattr(self, "_verified_pause", False) and not (
+            needs_event and not self._user_paused and self._terminal_event_seen(timestamp)
+        ):
             return None
         # #399 interaction, load-bearing since the gate above dropped from 2.0x to
         # 1.0x expected (#445): a washer can sit quiet below anti_wrinkle_max_power
@@ -5192,6 +5358,7 @@ class CycleDetector:
         oldest_in_window: datetime | None = None
         saw_older = False  # a reading older than the window exists -> full coverage
         _standby_boundary_ts: datetime | None = None
+        boundary_p = 0.0
         for ts, p in reversed(self._power_readings):
             if (timestamp - ts).total_seconds() <= STANDBY_BAND_WINDOW_S:
                 window.append(float(p))
@@ -5200,6 +5367,7 @@ class CycleDetector:
             else:
                 saw_older = True
                 _standby_boundary_ts = ts  # boundary: last reading before the window
+                boundary_p = float(p)
                 break
         # The plateau must actually SPAN the required window (data exists from
         # before it), not just a couple of recent samples, and have enough points
@@ -5209,7 +5377,21 @@ class CycleDetector:
         # would wrongly reject.  A coverage sanity (oldest >= 90% of the window)
         # plus an adjacent-gap check (``_window_has_outage_gap``) guard against a
         # sparse burst of samples sitting next to one old reading across a dropout.
-        if (
+        if held:
+            # Item 611, the watchdog tick on a silent plug: the last reading's level
+            # holds to `timestamp` (a change-only plug says nothing while it holds a
+            # flat standby) and the reading before the window holds into its start,
+            # so that reading's level is part of the window. The tick asks only
+            # after a whole window without a report (items 742 / 744), so that
+            # reading is the plug's last one and the window holds at most the
+            # watchdog's keepalives at its level. Only the gaps between real
+            # readings are judged; the silence after the last one is what the
+            # tick stands in for, as the keepalives it replaces did.
+            real = [_standby_boundary_ts, *window_ts] if _standby_boundary_ts else []
+            if not saw_older or (len(real) >= 2 and self._window_has_outage_gap(real)):
+                return None
+            window.append(boundary_p)
+        elif (
             oldest_in_window is None
             or not saw_older
             or len(window) < 3
@@ -5369,7 +5551,8 @@ class CycleDetector:
             and memo[1] == len(spans)
             and 0 < memo[2] <= n
             and readings[memo[2] - 1][0] == memo[3]
-            and all(float(p) <= memo[4] for _ts, p in itertools.islice(readings, memo[2], None))
+            # A slice: islice walks the whole prefix to reach the new readings.
+            and all(float(p) <= memo[4] for _ts, p in readings[memo[2]:])
         ):
             self._terminal_event_memo = (*memo[:2], n, readings[-1][0], *memo[4:])
             return memo[5]
@@ -5388,13 +5571,67 @@ class CycleDetector:
         self._terminal_event_memo = (start, len(spans), n, readings[-1][0], threshold, result)
         return result
 
-    def _maybe_finalize_standby_band(self, timestamp: datetime, power: float) -> bool:
+    def check_standby_band(self, timestamp: datetime) -> bool:
+        """Watchdog tick: the standby-band finalise without a reading (item 611);
+        True if it closed the cycle.
+
+        A change-only plug reports nothing while it holds a flat standby, and the
+        watchdog injects a keepalive only for a level at or below Min Power, after
+        ``off_delay`` of silence, so a standby above Min Power never closed and one
+        below waited for that silence first (#518: 10 min of it before the 10 min
+        window). The tick reads only the clock: the last reading's level, carried
+        forward. Where the readings path asks (RUNNING, or ENDING on a level at or
+        above the stop threshold), never in a recorded sensor outage.
+
+        Items 742 / 744: only once the sensor has sent nothing for a whole
+        ``STANDBY_BAND_WINDOW_S`` (``_last_real_reading_time``: a keepalive never
+        moves it). The window then holds no reading of the plug's, so the reading
+        before it is the plug's last one and step-hold proves the whole window at
+        its level. A plug still reporting is the readings path's (its minimum of
+        3 readings and 90% coverage): on a 120 s plug the tick ran between every
+        pair of reports and closed a 1-3 W soak 37.6 min before the programme end
+        (744), and the boundary reading of a window with readings of its own set
+        the plateau level and the trim ceiling, which stored a Quick Wash at 626
+        of 707 s (742). Costs: a plateau re-reported within the last window waits
+        for the readings path; a plug reporting every ~200-600 s gets no standby
+        close on the tick (the state before item 611); a plug slower than the
+        window still reaches the tick between two reports (no median-gap term: on
+        a change-only plug ``_recent_dts`` is long by construction and would delay
+        the silent-plug close); after a restart the manager's setup read is a real
+        reading, so a restored silent cycle waits one more window. Never set
+        (None): no close on the tick.
+        """
+        timestamp = dt_util.as_utc(timestamp)
+        if self._last_process_time is not None and timestamp <= self._last_process_time:
+            return False
+        if self._sensor_outage_since is not None or not self._power_readings:
+            return False
+        last_real = self._last_real_reading_time
+        if last_real is None or (timestamp - last_real).total_seconds() <= STANDBY_BAND_WINDOW_S:
+            return False  # the window keeps a reading 600 s old: strictly more
+        power = float(self._power_readings[-1][1])
+        if power < float(self._config.stop_threshold_w):
+            return False  # below stop the keepalives reach the readings path
+        if self._state not in (STATE_RUNNING, STATE_ENDING):
+            return False
+        if not self._maybe_finalize_standby_band(timestamp, power, held=True):
+            return False
+        # The watch that follows starts here: the next reading must not credit it
+        # the silence before the close (PR #558 review). The last real reading's
+        # time is left alone.
+        self._last_process_time = timestamp
+        return True
+
+    def _maybe_finalize_standby_band(
+        self, timestamp: datetime, power: float, held: bool = False
+    ) -> bool:
         """Finish the cycle when it is stuck on a standby plateau; True if it did.
 
         Called from RUNNING on every reading and from ENDING on every above-stop
-        reading (DETECT-03); `_standby_band_plateau` holds every gate.
+        reading (DETECT-03), and on the watchdog tick (``held``,
+        :meth:`check_standby_band`); `_standby_band_plateau` holds every gate.
         """
-        plateau_hi = self._standby_band_plateau(timestamp)
+        plateau_hi = self._standby_band_plateau(timestamp, held=held)
         if plateau_hi is None:
             return False
         near_stop = bool(getattr(self, "_standby_band_near_stop", False))
@@ -5446,6 +5683,7 @@ class CycleDetector:
         )
         self._finish_cycle(
             timestamp,
+            end_gate=EndGate.STANDBY_BAND if near_stop else EndGate.STANDBY_BAND_LOOSE,
             status="completed",
             termination_reason=TerminationReason.TIMEOUT,
             keep_tail=False,
@@ -5561,10 +5799,90 @@ class CycleDetector:
     def _anticrease_programme_ended(
         self, timestamp: datetime, current_duration: float
     ) -> bool:
+        """The clock half of ``_anticrease_gate_open`` when armed: the programme-end
+        event (``_anticrease_programme_event``), or, on a device the shape rule
+        alone arms, the quiet-trace clock (``_anticrease_shape_clock``, #541)."""
+        if self._anticrease_programme_event(timestamp, current_duration):
+            return True
+        return self._anticrease_shape_clock(timestamp, current_duration)
+
+    def _anticrease_shape_clock(self, timestamp: datetime, current_duration: float) -> bool:
+        """#541: on a device armed by the tail's shape alone (element 19: item 9
+        does not arm it), the 0.98 x expected clock the arming replaced, where the
+        event cannot read the trace at all and only on a quiet one.
+
+        A Miele W1's final spin reads under 8% of its heater, so the heater-relative
+        live end (``spin_rhythm.active_end_s``) is None on most of its runs and the
+        event never fires; without this, arming by the shape's ``tail_ref`` lost the
+        finalise HEAD's clock made on time (three runs on the reporter's
+        change-reporting plug, 2-9 min later). Opens past ``finalize ratio`` x
+        expected, on an unambiguous match, when the trace's heater-relative end is
+        None and its last ``ANTI_CREASE_PROGRAMME_END_QUIET_S`` read at a
+        time-weighted median at or under ``ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR``
+        x the Stop Threshold: no drum running, so not mid-rinse, where that clock
+        closed three soak runs 18.5-20.8 min early. A match item 9 arms (its
+        program's or the device's heater-relative tails) keeps its event-only rule
+        (on the #486 Miele the clock opened in a rinse hold, item 9).
+        Read at most every ``ANTI_CREASE_PROGRAMME_END_EVAL_S``; a reading above
+        ``anti_wrinkle_max_power`` ends a held verdict.
+        """
+        evidence = self._matched_tail_evidence
+        if evidence is None or evidence[1]:
+            return False
+        ratio = effective_anticrease_finalize_ratio(self._config.anti_crease_finalize_ratio)
+        if self._expected_duration <= 0 or current_duration < self._expected_duration * ratio:
+            return False
+        if self._match_ambiguous or self._match_prefix_ambiguous_full_shape:
+            return False
+        readings = self._power_readings
+        if len(readings) < 3:
+            return False
+        if float(readings[-1][1]) > float(self._config.anti_wrinkle_max_power):
+            self._shape_clock_memo = None
+            return False
+        start = self._current_cycle_start
+        memo = self._shape_clock_memo
+        stop_w = float(self._config.stop_threshold_w)
+        # Held only at the Stop Threshold it was read at: an options reload changes
+        # it in place (PR #558 review).
+        if (
+            memo is not None and memo[0] == start and memo[3] == stop_w
+            and timestamp < memo[1] + timedelta(seconds=ANTI_CREASE_PROGRAMME_END_EVAL_S)
+        ):
+            return memo[2]
+        # A finished user pause is not the programme's quiet: cut out as in
+        # `_anticrease_programme_event` (items 511/514), or a pause at 0 W then a
+        # short stretch of drum work read as a quiet window mid-programme.
+        spans = (
+            sorted(self._user_pause_spans) if USER_PAUSE_EXCLUDED_FROM_GATES else []
+        )
+        src = self._cut_readings(spans) if spans else readings
+        t0 = src[0][0]
+        offsets = np.array([(ts - t0).total_seconds() for ts, _p in src], dtype=float)
+        watts = np.array([float(p) for _ts, p in src], dtype=float)
+        last = float(offsets[-1])
+        ok = False
+        if last >= ANTI_CREASE_PROGRAMME_END_QUIET_S and spin_rhythm.active_end_s(
+            offsets, watts
+        ) is None:
+            median = spin_rhythm.tw_median(
+                offsets, watts, last - ANTI_CREASE_PROGRAMME_END_QUIET_S, last
+            )
+            ok = median is not None and median <= ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR * stop_w
+        self._shape_clock_memo = (start, timestamp, ok, stop_w)
+        if ok:
+            self._logger.debug(
+                "Anti-crease clock on a quiet trace: '%s' (expected %.0fs, elapsed %.0fs).",
+                self._matched_profile, self._expected_duration, current_duration,
+            )
+        return ok
+
+    def _anticrease_programme_event(
+        self, timestamp: datetime, current_duration: float
+    ) -> bool:
         """Whether the programme ended at least ``ANTI_CREASE_PROGRAMME_END_QUIET_S``
         ago and the run has been in its anti-crease tail since (audit 2026-11-03
-        item 9): the clock half of ``_anticrease_gate_open`` when armed
-        (``_anticrease_programme_end_armed``).
+        item 9): the event half of ``_anticrease_programme_ended``.
 
         Element 18 (``progress.anticrease_programme_tail``) is the matched
         profile's tail, 0.0 when only the device has the habit. Not before
@@ -5596,8 +5914,14 @@ class CycleDetector:
             return False
         start = self._current_cycle_start
         memo = self._programme_end_memo
-        if memo is not None and memo[0] == start:
-            _start, last_read, end_ts, ok = memo
+        # Read at the current Stop Threshold only (PR #558 review): see the shape clock.
+        # And at the current ceiling: a verdict read under a higher one may have
+        # passed a reading the lowered ceiling rejects.
+        if (
+            memo is not None and memo[0] == start
+            and memo[4] == float(self._config.stop_threshold_w) and memo[5] == ceiling
+        ):
+            _start, last_read, end_ts, ok, _stop, _ceiling = memo
             # An end found, its tail still short: read again when it can be long
             # enough. Otherwise every EVAL_S, and a positive read holds until then:
             # the 180 s window of `_is_anticrease_tail` passes or fails with the
@@ -5625,14 +5949,26 @@ class CycleDetector:
         src = self._cut_readings(spans) if spans else readings
         t0 = src[0][0]
         stop = float(self._config.stop_threshold_w)
+        offsets = [(ts - t0).total_seconds() for ts, _p in src]
+        # #541: on a device whose stored tails pulse (element 19), read by a plug too
+        # sparse to resolve a pulse, a quiet stretch without pulses may be a rinse
+        # whose drum the plug cannot see: it waits for NO_PULSE_QUIET_S. On a dense
+        # plug the drum would show, and an absent pulse is no evidence.
+        pulsed = bool(self._matched_tail_evidence and self._matched_tail_evidence[0])
+        sparse = pulsed and len(offsets) > 1 and float(np.mean(
+            np.diff(np.asarray(offsets, dtype=float)) <= ANTI_CREASE_PROGRAMME_END_DENSE_INTERVAL_S
+        )) < ANTI_CREASE_PROGRAMME_END_DENSE_SHARE
         found = spin_rhythm.programme_end_quiet(
-            [(ts - t0).total_seconds() for ts, _p in src],
+            offsets,
             [float(p) for _ts, p in src],
             stop * ANTI_CREASE_PROGRAMME_END_QUIET_FACTOR,
             ceiling,
             ANTI_CREASE_PROGRAMME_END_SPIN_GAP_S,
             head_s=ANTI_CREASE_PROGRAMME_END_QUIET_S,
             head_w=stop * ANTI_CREASE_PROGRAMME_END_HEAD_FACTOR,
+            pulse_spin_frac=ANTI_CREASE_PROGRAMME_END_PULSE_SPIN_FRAC,
+            need_pulses=pulsed and sparse,
+            no_pulse_quiet_s=ANTI_CREASE_PROGRAMME_END_NO_PULSE_QUIET_S,
         )
         end_ts = None
         if found is not None:
@@ -5645,7 +5981,7 @@ class CycleDetector:
                 shift += length
             end_ts = (start or t0) + timedelta(seconds=off + shift)
         ok = found is not None and found[1] >= ANTI_CREASE_PROGRAMME_END_QUIET_S
-        self._programme_end_memo = (start, timestamp, end_ts, ok)
+        self._programme_end_memo = (start, timestamp, end_ts, ok, stop, ceiling)
         if not ok:
             return False
         self._logger.debug(
@@ -5708,6 +6044,9 @@ class CycleDetector:
         # ENDING_HARD_FINALIZE could then close the cycle - that is the #296 hang.
         if self._anticrease_spin_pending(timestamp):
             return False
+        # Item 741: which path opened the gate, asked once. Armed, the programme
+        # end opened it; otherwise the clock (elapsed >= finalize ratio x expected).
+        armed = self._anticrease_programme_end_armed()
         max_power = float(self._config.anti_wrinkle_max_power)
         # Walk the tail; readings are chronological so we can break once outside the
         # window (O(window), not O(n)).
@@ -5732,12 +6071,25 @@ class CycleDetector:
         # ``saw_older`` plus a coverage sanity and an adjacent-gap check
         # (``_window_has_outage_gap``) is robust to sample phase/granularity while
         # rejecting a dropout-sized hole (mirrors _standby_band_plateau).
+        #
+        # Item 607: the window has to show a whole tail, not a sample count. The
+        # reading just before it is the level at its start (step-hold), so when that
+        # one is under max_power as well the whole window is tail at any cadence.
+        # The 90% coverage test alone never passed on a plug reporting every 37,
+        # 40, 50 or 70-90 s (its oldest reading inside the window sat 140-160 s
+        # back, under the 162 s bar), and the finalise waited for another path.
+        # Only adds windows with more tail than the 90% test accepts; the gap
+        # check below still rejects a hole between that reading and the window.
+        boundary_in_tail = _ac_boundary_ts is not None and boundary_p <= max_power
         if (
             oldest_in_window is None
             or not saw_older
-            or len(window) < 3
-            or (timestamp - oldest_in_window).total_seconds()
-            < ANTI_CREASE_CONFIRM_WINDOW_S * 0.9
+            or len(window) + int(boundary_in_tail) < 3
+            or (
+                not boundary_in_tail
+                and (timestamp - oldest_in_window).total_seconds()
+                < ANTI_CREASE_CONFIRM_WINDOW_S * 0.9
+            )
             or self._window_has_outage_gap(
                 [_ac_boundary_ts, *window_ts]
                 if _ac_boundary_ts is not None
@@ -5748,7 +6100,8 @@ class CycleDetector:
         if max(window) > max_power:
             return False  # a heating / high-spin reading in the window - still washing
         if self._anticrease_rest_pending(
-            timestamp, window_ts, window, _ac_boundary_ts, boundary_p
+            timestamp, window_ts, window, _ac_boundary_ts, boundary_p,
+            armed=armed, span=ANTI_CREASE_CONFIRM_WINDOW_S,
         ):
             return False
         return True
@@ -5760,9 +6113,12 @@ class CycleDetector:
         window: list[float],
         boundary_ts: datetime | None,
         boundary_p: float,
+        *,
+        armed: bool,
+        span: float,
     ) -> bool:
-        """Whether a dryer or washer-dryer past its expected duration is still in
-        its cool-down, not its anti-crease tail, so the finalise must wait (#514).
+        """Whether a run past its expected duration is still working, not in its
+        anti-crease tail, so the finalise must wait (#514, item 741).
 
         After the last heating a dryer can turn its drum for many minutes without a
         pause (120-230 W on the corpus and the reporter's), then rest near standby
@@ -5773,28 +6129,52 @@ class CycleDetector:
         two is the rest: the tail spends most of its time at its base, the
         cool-down almost none (a drum reversal a sparse plug catches is a single
         reading, which is why "any reading at rest" is not enough). So at least
-        half the window (step-hold time-weighted median) must sit at or under
-        ``ANTI_CREASE_REST_FACTOR`` x the anti-wrinkle exit level
-        (``max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, stop_threshold_w)``), the bar the
-        washer programme-end test applies to its tail.
+        half the window (step-hold time-weighted median) must sit at or under the
+        rest bar.
 
-        Delay-only and bounded like the #399 guard: never holds past
-        ``ANTI_CREASE_REST_WAIT_MAX_RATIO`` x expected (programme time, item 511),
-        so a tail whose base sits above the bar, or a drum that never rests, still
-        closes. Washers keep the window as it was (no cool-down; their
-        programme-end path already reads the tail's own rest).
+        Two paths, told apart by ``armed`` (``_anticrease_programme_end_armed``):
+
+        * Programme end (``armed``, a washer or washer-dryer whose programmes end
+          in a quiet tail): only a washer-dryer is tested (a washer's programme
+          end already reads the tail's own rest), the bar is
+          ``ANTI_CREASE_REST_FACTOR`` x the anti-wrinkle exit level
+          (``max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, stop_threshold_w)``, the bar the
+          washer programme-end test applies) and the hold ends at
+          ``ANTI_CREASE_REST_WAIT_MAX_RATIO`` x expected.
+        * Clock (the finalise ratio opened the gate, no programme end seen): every
+          anti-wrinkle type is tested, the bar is ``standby_near_stop_ceiling`` of
+          the exit level (max(2 x, + 3 W), so a 3 W anti-crease base on a sub-watt
+          Stop Threshold rests) and the hold ends at ``ENDING_HARD_FINALIZE_RATIO``
+          x expected (item 741). There the 180 s window passed a washer's
+          150-350 W rinse and spin, a washer-dryer's drying under a short wash
+          match and a dryer's cool-down still running at 1.25 x on a strictly
+          periodic plug (item 607 counts the reading before the window): 17-23 new
+          early ends per replayed 37-120 s arm with anti-wrinkle forced on. Cost:
+          a tail whose base sits above the bar, or a drum that never rests, now
+          finalises at 2 x expected instead of 1.25 x (a dryer) or 180 s after the
+          spin (a washer); no replayed real tail does.
+
+        Delay-only and bounded like the #399 guard (programme time, item 511).
+        ``span``: the window the finalise accepted, which the median is taken over.
         """
-        if self._config.device_type not in ANTI_CREASE_REST_DEVICE_TYPES:
+        if armed:
+            if self._config.device_type not in ANTI_CREASE_REST_DEVICE_TYPES:
+                return False
+        elif self._config.device_type not in (
+            DEVICE_TYPE_WASHING_MACHINE, DEVICE_TYPE_DRYER, DEVICE_TYPE_WASHER_DRYER,
+        ):
             return False
         expected = self._expected_duration
         if expected <= 0:
             return False
-        if self._gate_elapsed_s(timestamp) >= expected * ANTI_CREASE_REST_WAIT_MAX_RATIO:
+        # Item 741: the clock path holds to ENDING_HARD_FINALIZE_RATIO (above).
+        cap = ANTI_CREASE_REST_WAIT_MAX_RATIO if armed else ENDING_HARD_FINALIZE_RATIO
+        if self._gate_elapsed_s(timestamp) >= expected * cap:
             return False
-        rest_w = ANTI_CREASE_REST_FACTOR * max(
-            DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w)
+        exit_w = max(DEFAULT_ANTI_WRINKLE_EXIT_POWER, float(self._config.stop_threshold_w))
+        rest_w = (
+            ANTI_CREASE_REST_FACTOR * exit_w if armed else standby_near_stop_ceiling(exit_w)
         )
-        span = ANTI_CREASE_CONFIRM_WINDOW_S
         t0 = timestamp - timedelta(seconds=span)
         ts_list = list(reversed(window_ts))
         p_list = list(reversed(window))
@@ -5970,6 +6350,23 @@ class CycleDetector:
                 total += next_elapsed - max(elapsed, offset_s)
         return total
 
+    def _anticrease_tail_floor(self, timestamp: datetime) -> float:
+        """The anti-wrinkle tail floor (register item 393a): twice the lowest reading
+        of the last ``ANTI_CREASE_CONFIRM_WINDOW_S``, never under the anti-wrinkle
+        exit level. Read before ``_finish_cycle`` clears the readings."""
+        return max(
+            DEFAULT_ANTI_WRINKLE_EXIT_POWER,
+            float(self._config.stop_threshold_w),
+            2.0 * min(
+                (
+                    float(p)
+                    for ts, p in self._power_readings
+                    if (timestamp - ts).total_seconds() <= ANTI_CREASE_CONFIRM_WINDOW_S
+                ),
+                default=0.0,
+            ),
+        )
+
     def _maybe_finalize_anticrease_tail(self, timestamp: datetime) -> bool:
         """Finalise a cycle that has entered the anti-crease tail into
         STATE_ANTI_WRINKLE (#296).  Returns True if the cycle was finalised.
@@ -5984,21 +6381,6 @@ class CycleDetector:
             return False
         start_time = self._current_cycle_start or timestamp
         current_duration = (timestamp - start_time).total_seconds()
-        # Register item 393a: the tail's baseline, from the window that was just
-        # accepted as tail (read before _finish_cycle clears the readings). Twice
-        # its lowest reading, never under the anti-wrinkle exit level.
-        tail_floor = max(
-            DEFAULT_ANTI_WRINKLE_EXIT_POWER,
-            float(self._config.stop_threshold_w),
-            2.0 * min(
-                (
-                    float(p)
-                    for ts, p in self._power_readings
-                    if (timestamp - ts).total_seconds() <= ANTI_CREASE_CONFIRM_WINDOW_S
-                ),
-                default=0.0,
-            ),
-        )
         # Audit 2026-11-03 item 9: opened by the programme-end event rather than
         # the tail-inclusive expected end; the rest of the tail is still ahead.
         at_programme_end = self._anticrease_programme_end_armed()
@@ -6012,6 +6394,7 @@ class CycleDetector:
         )
         self._finish_cycle(
             timestamp,
+            end_gate=EndGate.ANTICREASE_FINALISE,
             status="completed",
             termination_reason=TerminationReason.SMART,
             keep_tail=True,
@@ -6040,13 +6423,14 @@ class CycleDetector:
             # expected_end" no longer does, and this paragraph used to claim it.
             tail_cap=self._keep_tail_cap(start_time),
         )
-        # After _finish_cycle, whose reset() clears it (register item 393a).
-        if self._state == STATE_ANTI_WRINKLE:
-            self._anticrease_tail_floor_w = tail_floor
-            if at_programme_end:
-                self._anticrease_tail_hold_until = timestamp + timedelta(
-                    seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S
-                )
+        # The tail floor (register item 393a) is set by _finish_cycle, capped at
+        # anti_wrinkle_max_power (items 560, 753); writing it again here undid the cap.
+        hold_until = timestamp + timedelta(seconds=ANTI_CREASE_PROGRAMME_END_HOLD_S)
+        if self._state == STATE_ANTI_WRINKLE and at_programme_end:
+            self._anticrease_tail_hold_until = hold_until
+        elif at_programme_end and self._held_end_anti_wrinkle is not None:
+            # Promoted after the end callback, the same hold (PR #558 review).
+            self._held_end_anti_wrinkle = (self._held_end_anti_wrinkle[0], hold_until)
         return True
 
     def _is_terminal_drop(self) -> bool:
@@ -6179,11 +6563,28 @@ class CycleDetector:
         # same one used by the end-spike arm gate, so both move together) so that
         # smart termination can catch the true end (~99% of expected) instead.
         # Confidence may be low this early, so the normal confidence gate is
-        # bypassed here.
-        if (
+        # bypassed here for a committed program; an uncommitted guess needs the
+        # match threshold (register item 722). The detector holds the matcher's
+        # per-check best guess whether or not the caller committed it: ungated, a
+        # 6.7 min Rinse guessed at similarity 0.22 to be a 178 min Eco was held to
+        # 85% of the Eco (~96 min late), and the pump-out wait below then to its end
+        # + 30 min. Commit alone cut a real, not yet committed Eco held at 0.658 (an
+        # early end 42 min before its programme end and a split, end_gate_eval).
+        # The commit counts only for the program it names (or a group sibling of
+        # it): a committed Quick does not vouch for a tail guess of Eco (item 723).
+        # No ambiguity test, unlike the floor above: dropping this hold is the risky
+        # direction, and an Eco torn between two long variants still needs it.
+        dw_hold = (
             self._config.device_type == "dishwasher"
             and self._matched_profile
             and self._expected_duration > 0
+            and (
+                self._commit_backs_guess()
+                or self._last_match_confidence >= self._config.match_confidence_threshold
+            )
+        )
+        if (
+            dw_hold
             and duration
             < (self._expected_duration * DISHWASHER_END_SPIKE_MIN_PROGRESS)
         ):
@@ -6209,7 +6610,9 @@ class CycleDetector:
         # past_wait_period kicks in and finalises; below it, the fallback
         # timeout's energy gate is the safety net for cycles whose pump-out
         # never arrives.
-        # Mirrors the STATE_ENDING pump-out wait so both paths release together.
+        # Mirrors the STATE_ENDING pump-out wait so both paths release together
+        # (that one needs a confident match past 99% of expected; this one also the
+        # item-722 gate above).
         # Keep deferring while we are still inside the wait window, UNLESS the cycle
         # has already reached its expected duration and has since been sustained-quiet
         # for DISHWASHER_END_SPIKE_QUIET_RELEASE_SECONDS - in which case any terminal
@@ -6223,9 +6626,7 @@ class CycleDetector:
             >= self._dishwasher_quiet_release_s()
         )
         if (
-            self._config.device_type == "dishwasher"
-            and self._matched_profile
-            and self._expected_duration > 0
+            dw_hold
             and not self._end_spike_seen
             and duration
             < (self._expected_duration + self._dishwasher_end_spike_wait_s())
@@ -6688,6 +7089,17 @@ class CycleDetector:
                 return floor
         return cap
 
+    def _terminal_spike_seen(self) -> bool:
+        """An end spike late enough to be the terminal pump-out: from 90% of the
+        expected length (see :meth:`_dishwasher_tail_cap`). Finish reads the same
+        test (PR #558 review): an 87% drain can be the pre-rinse one. No expected
+        length (unmatched), no test: any drain passed 90% of 0."""
+        return (
+            self._expected_duration > 0
+            and bool(getattr(self, "_end_spike_seen", False))
+            and getattr(self, "_end_spike_duration", 0.0) >= self._expected_duration * 0.90
+        )
+
     def _dishwasher_tail_cap(
         self, start_time: datetime, expected_end: datetime, last_active: datetime
     ) -> datetime:
@@ -6703,9 +7115,7 @@ class CycleDetector:
         # the error compounds in the direction that splits cycles. Same 0.90
         # test here, so a pre-rinse drain falls through to the measured quiet
         # span or the expected-end fallback below.
-        if getattr(self, "_end_spike_seen", False) and getattr(
-            self, "_end_spike_duration", 0.0
-        ) >= self._expected_duration * 0.90:
+        if self._terminal_spike_seen():
             return last_active
         quiet = self._matched_terminal_quiet_s
         if quiet is None:
@@ -6757,6 +7167,9 @@ class CycleDetector:
         flat_power_w: float | None = None,
         standby_band_w: float | None = None,
         loose_plateau_w: float | None = None,
+        *,
+        end_gate: EndGate,
+        drawing: bool = False,
     ) -> None:
         """Finalize cycle.
 
@@ -6764,6 +7177,8 @@ class CycleDetector:
             timestamp: Time of completion
             status: Cycle status string
             termination_reason: Reason for termination
+            end_gate: The end path that closed it (register item 753), stored as
+                ``end_gate`` and logged. Required, so no end path goes unnamed.
             keep_tail: If True, use current timestamp as end time and preserve
                        trailing zero readings (e.g. Smart Termination).
                        If False (default), snap back to last active time and trim
@@ -6903,77 +7318,384 @@ class CycleDetector:
             # another one (``suggestion_engine._stop_at_end``).
             cycle_data["finish_stop_threshold_w"] = stop_w
 
-        self._logger.info("Cycle Finished: %s, %.1f min", status, duration / 60)
-        self._on_cycle_end(cycle_data)
+        cycle_data["end_gate"] = end_gate
+        pressed = ""
+        if end_gate == EndGate.USER_FINISH and timestamp > end_time:
+            pressed = f", pressed {(timestamp - end_time).total_seconds() / 60:.1f} min after the stored end"
+        self._logger.info(
+            "Cycle ended by %s: %s, %s, %.1f min, program %s, quiet %.0f s%s",
+            end_gate, termination_reason, status, duration / 60,
+            self._matched_profile or "none", self._time_below_threshold, pressed,
+        )
+        # Register item 725: the manager may decide during this call (its final
+        # match can return without awaiting), before the terminal state is set.
+        self._end_cb_active = True
+        self._end_cb_finish = False
+        self._end_hold_requested = False
+        try:
+            self._on_cycle_end(cycle_data)
+        finally:
+            self._end_cb_active = False
 
+        # A Finish is a finished run whether trusted or not (item 753): a dryer
+        # pressed during its anti-crease tumbles keeps the watch, so the next
+        # tumble does not open a cycle.
+        anti_wrinkle_end = (
+            termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
+            or end_gate == EndGate.USER_FINISH
+        ) and self._anti_wrinkle_applies()
         target = STATE_FINISHED
-        if status == "interrupted":
+        if status == "interrupted" and not self._end_cb_finish:
             target = STATE_INTERRUPTED
         elif status == "force_stopped":
             target = STATE_FORCE_STOPPED
-        elif (
-            status == "completed"
-            and termination_reason in ANTI_WRINKLE_ELIGIBLE_REASONS
-            and self._config.anti_wrinkle_enabled
-            and self._config.device_type in (
-                DEVICE_TYPE_WASHING_MACHINE,
-                DEVICE_TYPE_DRYER,
-                DEVICE_TYPE_WASHER_DRYER,
-            )
-        ):
+        elif anti_wrinkle_end and (status == "completed" or self._end_cb_finish):
+            # Counted finished inside the end (item 725) is finished too (PR #558).
             target = STATE_ANTI_WRINKLE
 
+        # Set before the transition, whose callback refreshes the entities.
+        self._end_label_pending = target == STATE_INTERRUPTED and self._end_hold_requested
+        self._end_hold_requested = False
+        # Register item 560: every entry into anti-wrinkle gets the item-393a tail
+        # floor, not only the #296 finalise. After an ordinary end (a timeout, Smart
+        # Termination) the anti-crease tail is still ahead, and its first two
+        # readings over the exit level more than anti_wrinkle_max_duration apart (a
+        # send-on-change plug, a plug back from a dropout) opened a second cycle on
+        # the tail itself. A next wash's heating still leaves at once: the floor is
+        # capped at anti_wrinkle_max_power, since a Finish pressed while the heater
+        # ran read twice the heating power and held the next load off (item 753).
+        # A Finish pressed while the appliance still drew (``user``, untrusted) shows
+        # no tail to take a floor from: its readings are the running load, and a
+        # 250 W draw set a 400 W floor that held a 300 W next load off for the 2 h
+        # safety exit. The ordinary exit level and burst length apply (PR #558 review).
+        # The same for an External End fired while the appliance still drew, by the
+        # last reading or by the sensor's own state (``drawing``: a report the
+        # sampling throttle dropped, PR #558 review).
+        untrusted_finish = (
+            end_gate == EndGate.USER_FINISH and termination_reason == TerminationReason.USER
+        )
+        active_external = end_gate == EndGate.EXTERNAL and (
+            drawing
+            or (
+                bool(self._power_readings)
+                and float(self._power_readings[-1][1]) >= float(self._config.stop_threshold_w)
+            )
+        )
+        held_watch = (
+            target == STATE_INTERRUPTED and self._end_label_pending and anti_wrinkle_end
+        )
+        aw_floor = (
+            min(
+                self._anticrease_tail_floor(timestamp),
+                float(self._config.anti_wrinkle_max_power),
+            )
+            if (target == STATE_ANTI_WRINKLE or held_watch)
+            and not (untrusted_finish or active_external)
+            else None
+        )
         self.reset(target_state=target, timestamp=timestamp)
+        if aw_floor is not None and self._state == STATE_ANTI_WRINKLE:
+            self._anticrease_tail_floor_w = aw_floor
+        # Counted finished after the end, it enters the watch then (PR #558 review).
+        self._held_end_anti_wrinkle = (aw_floor,) if held_watch else None
+
+    def _anti_wrinkle_applies(self) -> bool:
+        """Anti-Wrinkle is on, for a type that has the watch."""
+        return bool(self._config.anti_wrinkle_enabled) and self._config.device_type in (
+            DEVICE_TYPE_WASHING_MACHINE,
+            DEVICE_TYPE_DRYER,
+            DEVICE_TYPE_WASHER_DRYER,
+        )
 
     # Stub methods for compatibility or simpler logic
-    def force_end(self, timestamp: datetime) -> None:
-        """Force the cycle to end immediately."""
+    def hold_end_for_label(self) -> None:
+        """Item 725: show the interrupted end being finished as ending until the
+        manager's cycle-end label settles it (``count_end_as_finished`` or
+        ``settle_end_label``). Only from inside the cycle-end callback."""
+        if self._end_cb_active:
+            self._end_hold_requested = True
+
+    def settle_end_label(self) -> None:
+        """Item 725: the cycle-end label kept the end interrupted; show it so."""
+        self._end_hold_requested = False
+        self._end_label_pending = False
+        self._held_end_anti_wrinkle = None
+
+    def count_end_as_finished(self, timestamp: datetime) -> bool:
+        """Show the cycle that just ended as Finished, not Interrupted (item 725).
+
+        The manager's cycle-end label found that the Completion Minimum alone filed
+        it as interrupted (``match_rules.completed_by_programme``). Inside the
+        cycle-end callback it sets the terminal state about to be entered; after
+        it, while still in that state, or in a start probe that would return to it
+        (item 515). False when the detector has moved on.
+        """
+        self._end_hold_requested = False
+        self._end_label_pending = False
+        if self._end_cb_active:
+            self._end_cb_finish = True
+            return True
+        watch, self._held_end_anti_wrinkle = self._held_end_anti_wrinkle, None
+        back = self._probe_terminal_from
+        probing = (
+            self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED
+        )
+        # The options can change while the label waits; and a start above the
+        # watch's ceiling is a new load, not a tumble: its probe is kept, returning
+        # to Finished (PR #558 review).
+        if watch is not None and (
+            not self._anti_wrinkle_applies()
+            or (
+                probing
+                and max((float(p) for _t, p in self._power_readings), default=0.0)
+                > float(self._config.anti_wrinkle_max_power)
+            )
+        ):
+            watch = None
+        if watch is not None and (
+            self._state == STATE_INTERRUPTED
+            or (self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED)
+        ):
+            # A finished end with anti-wrinkle on goes into the watch, as a natural
+            # end does; a start probe out of it was its first tumble (PR #558 review).
+            # A hand or External End's restart lockout runs on as it was: the reset
+            # would clear it, the direct path arms it after its reset (PR #558 review).
+            lockout = (self._ignore_power_until_idle, self._lockout_high_seconds)
+            self.reset(target_state=STATE_ANTI_WRINKLE, timestamp=timestamp)
+            if lockout[0]:
+                self._ignore_power_until_idle, self._lockout_high_seconds = lockout
+            if watch[0] is not None and self._state == STATE_ANTI_WRINKLE:
+                self._anticrease_tail_floor_w = watch[0]
+            if len(watch) > 1 and self._state == STATE_ANTI_WRINKLE:
+                self._anticrease_tail_hold_until = watch[1]
+            return True
+        if self._state == STATE_INTERRUPTED:
+            self._transition_to(STATE_FINISHED, timestamp)
+            return True
+        if self._state == STATE_STARTING and back is not None and back[0] == STATE_INTERRUPTED:
+            self._probe_terminal_from = (STATE_FINISHED, back[1], STATE_FINISHED.capitalize())
+            if self._probe_hidden_state == STATE_INTERRUPTED:
+                self._probe_hidden_state = STATE_FINISHED
+                self._probe_hidden_sub_state = STATE_FINISHED.capitalize()
+            return True
+        return False
+
+    def force_end(self, timestamp: datetime, *, gate: EndGate) -> None:
+        """Force the cycle to end immediately; ``gate`` names who forced it (item 753)."""
         if self._state != STATE_OFF:
             self._finish_cycle(
                 dt_util.as_utc(timestamp),
                 status="force_stopped",
                 termination_reason=TerminationReason.FORCE_STOPPED,
                 keep_tail=False,  # Force stop usually implies snap back to reality
+                end_gate=gate,
             )
             self._ignore_power_until_idle = False
 
-    def user_stop(self, reason: str = TerminationReason.USER) -> None:
-        """Handle a user-initiated stop, or another one with the same mechanics.
+    def user_stop(self, *, gate: EndGate = EndGate.USER_FINISH, drawing: bool = False) -> None:
+        """Finish pressed (register item 753), or the External End Trigger.
 
-        ``reason``: ``TerminationReason.EXTERNAL`` for the External End Trigger
-        (register 640): the same tail and restart lockout, since it can fire while
-        the appliance still draws, but a natural end in the statistics.
+        Finish means "it finished, WashData missed it": the stored end is the
+        natural one, never the press (a dishwasher keeps its measured drying
+        allowance, ``_keep_tail_cap``; anything else ends at its last activity),
+        matched or not. Pressed on an appliance already quiet
+        (:meth:`_finish_trusted`) it is ``user_finish``, a finished run; otherwise
+        ``user``, a hand end whose length learning does not trust.
+
+        ``gate=EndGate.EXTERNAL`` (register 640) keeps its own rule: stored under
+        ``TerminationReason.EXTERNAL``, a natural end in the statistics, the tail
+        kept to the trigger and capped only below Stop (audit DETECT-06).
+        Nothing while an ended run waits for its label (item 725): it has ended,
+        and a reset would hide the Finished the label can still give it (PR #558
+        review). ``drawing``: the power sensor reads at or above Stop now (a report
+        the sampling throttle dropped), so the press is no finished run whatever
+        the readings say (PR #558 review); on an External End it takes no tail
+        floor and no tail cap from a quiet last reading.
         """
-        if self._state != STATE_OFF:
-            now = utc_now()
-            # "Done now" keeps the tail only while the machine is still running.
-            # Pressed after the wash had already gone quiet - which is exactly when
-            # a user stops it, because WashData missed the end - the whole wait was
-            # banked as cycle time (30 min late -> a 60 min wash stored as 90) and
-            # fed avg_duration like item 297's Smart tail. Cap it the same way
-            # (audit DETECT-06).
-            below_stop = bool(self._power_readings) and (
+        if self._state == STATE_OFF or (
+            self._state == STATE_INTERRUPTED and self._end_label_pending
+        ):
+            return
+        now = utc_now()
+        back = self._probe_terminal_from
+        if (
+            self._state == STATE_STARTING and self._end_label_pending
+            and back is not None and back[0] == STATE_INTERRUPTED
+        ):
+            # A probe out of an end still waiting for its label is no run yet:
+            # it goes back to that end, which keeps its held watch and its wait
+            # (PR #558 review). As Cancel does with a probe.
+            last_w = self._power_readings[-1][1] if self._power_readings else 0.0
+            self._return_probe_to_terminal(now, last_w)
+            self._arm_stop_lockout(now)
+            return
+        start = self._current_cycle_start or now
+        if gate == EndGate.EXTERNAL:
+            below_stop = not drawing and bool(self._power_readings) and (
                 self._power_readings[-1][1] < self._config.stop_threshold_w
             )
             self._finish_cycle(
                 now,
                 status="completed",
-                termination_reason=reason,
-                keep_tail=True,  # User implies "Done Now"
-                tail_cap=(
-                    self._keep_tail_cap(self._current_cycle_start or now)
-                    if below_stop
-                    else None
-                ),
+                termination_reason=TerminationReason.EXTERNAL,
+                keep_tail=True,
+                tail_cap=self._keep_tail_cap(start) if below_stop else None,
+                end_gate=gate,
+                drawing=drawing,
             )
-            # Prevent immediate restart if power is still high
-            self._ignore_power_until_idle = True
-            # Anchor the lockout clock to this stop instant. The next reading's
-            # dt is measured from the last processed sample, which predates the
-            # stop, so without this the high-power accumulator would count the
-            # pre-stop gap and release the lockout early (#267).
-            self._lockout_high_seconds = 0.0
-            self._last_process_time = now
+        else:
+            reason = (
+                TerminationReason.USER_FINISH
+                if not drawing and self._finish_trusted(now)
+                else TerminationReason.USER
+            )
+            cap = (
+                self._keep_tail_cap(start)
+                if self._config.device_type == DEVICE_TYPE_DISHWASHER
+                else None
+            )
+            self._finish_cycle(
+                now,
+                status="completed",
+                termination_reason=reason,
+                keep_tail=cap is not None,
+                tail_cap=cap,
+                end_gate=gate,
+            )
+        self._arm_stop_lockout(now)
+
+    def _note_stop_threshold(self, timestamp: datetime) -> None:
+        """Remember the Stop Threshold this reading is judged under, and when it
+        was lowered (an options reload assigns it in place)."""
+        try:
+            stop = float(self._config.stop_threshold_w)
+        except (TypeError, ValueError):
+            return
+        if self._stop_w_seen is not None and stop < self._stop_w_seen:
+            self._stop_lowered_at = timestamp
+            # Quiet counts from here, so a pulse before it is in no window Finish
+            # reads: not taken off it either (PR #558 review). One still open now is
+            # over-counted, the safe direction.
+            self._quiet_pulse_run = (self._quiet_pulse_run[0], 0.0)
+        self._stop_w_seen = stop
+
+    def _finish_trusted(self, now: datetime) -> bool:
+        """Whether a Finish at ``now`` describes a finished run (register item 753).
+
+        The appliance must be quiet: its last reading below Stop, nothing at or
+        above Stop for the Off Delay from the first low reading (an accepted short
+        pulse's span not counted, as in the end gates), and no verified pause (a programme or user
+        pause is not an end). A dishwasher can be quiet for an hour of silent
+        drying before its pump-out, so it also needs that pump-out seen (a spike
+        from 90% of the expected length, as the tail cap reads it) or the matched
+        programme's trusted length reached.
+        """
+        readings = self._power_readings
+        last_active = self._last_active_time
+        if not readings or last_active is None or self._verified_pause:
+            return False
+        if readings[-1][1] >= self._config.stop_threshold_w:
+            return False
+        # The sensor itself reported the quiet: its last report came after the
+        # last activity and below Stop. Injected readings alone (a keepalive, a
+        # no-update zero) are the manager's assumption, not a quiet appliance.
+        real_at, real_w = self._last_real_reading_time, self._last_real_power
+        if real_at is None and self._real_reading_before_restart is not None:
+            real_at, real_w = self._real_reading_before_restart
+        if (
+            real_at is None or real_w is None or real_at <= last_active
+            or real_w >= self._config.stop_threshold_w
+        ):
+            return False
+        # Stop lowered since the last reading: nothing has been read under it yet.
+        self._note_stop_threshold(now)
+        # The quiet starts at the first reading after the last activity: a
+        # change-only plug's high reading held until that one (#508).
+        quiet_from = last_active
+        for ts, _p in reversed(readings):
+            if ts <= last_active:
+                break
+            quiet_from = ts
+        # Quiet read under a higher Stop is not quiet under this one: it counts
+        # from the first reading under the lowered Stop (PR #558 review).
+        if self._stop_lowered_at is not None and self._stop_lowered_at > quiet_from:
+            quiet_from = self._stop_lowered_at
+        # A short pulse the end gates accepted (#474) is not quiet for them, so not
+        # for Finish either; the quiet on both sides of it counts (PR #558 review).
+        # Every pulse of this quiet run, including those aged out of the span list.
+        quiet_s = (now - quiet_from).total_seconds()
+        run_from, pulse_s = self._quiet_pulse_run
+        if run_from is not None and run_from == last_active:
+            quiet_s -= pulse_s
+        # Nor is the time HA was down, or the sensor had no value: no reading
+        # could arrive (PR #558 review). An outage still open counts to the press.
+        spans = list(self._unobserved_spans)
+        if self._sensor_outage_since is not None and self._sensor_outage_since < now:
+            spans.append((self._sensor_outage_since, now))
+        for gap_from, gap_to in spans:
+            lo, hi = max(gap_from, quiet_from), min(gap_to, now)
+            if hi > lo:
+                quiet_s -= (hi - lo).total_seconds()
+        if quiet_s < float(self._config.off_delay):
+            return False
+        if self._config.device_type != DEVICE_TYPE_DISHWASHER:
+            return True
+        if self._terminal_spike_seen():
+            return True
+        floor = self._matched_trusted_min_s
+        start = self._current_cycle_start
+        if floor is None or start is None:
+            return False
+        cap = self._keep_tail_cap(start)
+        end = min(now, cap) if cap is not None else last_active
+        return (end - start).total_seconds() >= float(floor)
+
+    def user_cancel(self) -> bool:
+        """Cancel pressed: "I stopped it early" (register item 753).
+
+        Acts only on a live cycle (STARTING, RUNNING, PAUSED, ENDING), so a press
+        after the end never closes an anti-crease watch or a finished state;
+        returns whether it ended one. A probe that never committed is dropped like
+        a false start (back to the terminal state it left, item 515). Otherwise stored ``interrupted`` / ``user_cancel`` at its
+        last activity: no finish notification, no Clean state, not learned from.
+        The restart lockout is Finish's, since the drum may still turn.
+        """
+        if self._state not in (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+            self._logger.info("Cancel pressed with no cycle running (%s): nothing to cancel", self._state)
+            return False
+        now = utc_now()
+        if self._state == STATE_STARTING and self._probe_terminal_from is not None:
+            # Item 515: a probe out of Finished / Interrupted / Force-Stopped goes
+            # back there, as when it falls back by itself.
+            self._logger.info(
+                "Cancel pressed on a probe out of %s: back there", self._probe_terminal_from[0]
+            )
+            last_w = self._power_readings[-1][1] if self._power_readings else 0.0
+            self._return_probe_to_terminal(now, last_w)
+        elif self._state == STATE_STARTING:
+            self._logger.info("Cancel pressed before the cycle started: dropped")
+            self.reset(timestamp=now)
+        else:
+            self._finish_cycle(
+                now,
+                status="interrupted",
+                termination_reason=TerminationReason.USER_CANCEL,
+                keep_tail=False,
+                end_gate=EndGate.USER_CANCEL,
+            )
+        self._arm_stop_lockout(now)
+        return True
+
+    def _arm_stop_lockout(self, now: datetime) -> None:
+        """No restart while the power is still high after a hand or door end."""
+        # Prevent immediate restart if power is still high
+        self._ignore_power_until_idle = True
+        # Anchor the lockout clock to this stop instant. The next reading's
+        # dt is measured from the last processed sample, which predates the
+        # stop, so without this the high-power accumulator would count the
+        # pre-stop gap and release the lockout early (#267).
+        self._lockout_high_seconds = 0.0
+        self._last_process_time = now
 
     def door_end_due(self, timestamp: datetime) -> bool:
         """Whether a door held open in PAUSED is the end of the run (#524).
@@ -7013,14 +7735,13 @@ class CycleDetector:
         now = utc_now()
         self._finish_cycle(
             now,
+            end_gate=EndGate.DOOR,
             status="completed",
             termination_reason=TerminationReason.DOOR,
             keep_tail=self._config.device_type == "dishwasher",
             tail_cap=self._keep_tail_cap(self._current_cycle_start or now),
         )
-        self._ignore_power_until_idle = True
-        self._lockout_high_seconds = 0.0
-        self._last_process_time = now
+        self._arm_stop_lockout(now)
 
 
     def get_power_trace(self) -> list[tuple[datetime, float]]:
@@ -7048,6 +7769,13 @@ class CycleDetector:
 
     def get_state_snapshot(self) -> dict[str, Any]:
         """Get a snapshot of the current state for persistence."""
+        saved_at = utc_now()
+        # An outage still open is saved as a span to the snapshot: the restart's
+        # own span starts there, so a Finish after the restore deducts both and
+        # neither overlaps (PR #558 review).
+        unobserved = list(self._unobserved_spans)
+        if self._sensor_outage_since is not None and self._sensor_outage_since < saved_at:
+            unobserved.append((self._sensor_outage_since, saved_at))
         return {
             "state": self._state,
             "sub_state": self._sub_state,
@@ -7113,6 +7841,11 @@ class CycleDetector:
             "matched_run_expected_s": self._matched_run_expected_s,
             # Element 18: a run restored into its match freeze never re-matches.
             "matched_programme_tail_s": self._matched_programme_tail_s,
+            # Element 19 (#541); an older snapshot restores None (item 9 alone).
+            "matched_tail_evidence": (
+                list(self._matched_tail_evidence)
+                if self._matched_tail_evidence is not None else None
+            ),
             "longest_candidate_duration": self._longest_candidate_duration,
             "ml_defer_start_duration": self._ml_defer_start_duration,
             # Without it a restart dropped the confidence to 0.0: Smart Termination
@@ -7136,6 +7869,22 @@ class CycleDetector:
             "user_pause_since": (
                 self._user_pause_since.isoformat() if self._user_pause_since else None
             ),
+            # PR #558 review: the accepted pulse time of the current quiet run and
+            # the Stop history Finish reads; without them a restart counted the
+            # pulses as quiet and forgot a lowered Stop.
+            "quiet_pulse_run": (
+                [self._quiet_pulse_run[0].isoformat(), self._quiet_pulse_run[1]]
+                if self._quiet_pulse_run[0] is not None else None
+            ),
+            "stop_w_seen": self._stop_w_seen,
+            "last_real_reading": self._last_real_reading_for_snapshot(),
+            "stop_lowered_at": (
+                self._stop_lowered_at.isoformat() if self._stop_lowered_at else None
+            ),
+            "snapshot_at": saved_at.isoformat(),
+            "unobserved_spans": [
+                [a.isoformat(), b.isoformat()] for a, b in unobserved
+            ],
         }
 
     @property
@@ -7398,6 +8147,7 @@ class CycleDetector:
         )
         self._finish_cycle(
             timestamp,
+            end_gate=EndGate.FLAT_POWER,
             status="force_stopped",
             termination_reason=TerminationReason.FORCE_STOPPED,
             keep_tail=False,
@@ -7428,7 +8178,7 @@ class CycleDetector:
             if self._state in (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
             else None
         )
-        self.force_end(timestamp)
+        self.force_end(timestamp, gate=EndGate.WATCHDOG_STALE_ACTIVE)
         if band is not None:
             self._logger.info(
                 "Stopped on a silent sensor at %.1f-%.1fW: no new cycle starts until "
@@ -7437,6 +8187,81 @@ class CycleDetector:
                 band[1],
             )
             self._lock_flat_band(band)
+
+    def _last_real_reading_for_snapshot(self) -> list[Any] | None:
+        """The last real reading, or the one from before a restart while the sensor
+        has not reported since, as ``[iso, watts]``."""
+        if self._last_real_reading_time is not None and self._last_real_power is not None:
+            return [self._last_real_reading_time.isoformat(), self._last_real_power]
+        if self._real_reading_before_restart is not None:
+            at, watts = self._real_reading_before_restart
+            return [at.isoformat(), watts]
+        return None
+
+    @staticmethod
+    def _restored_stamped_value(
+        raw: Any, *, signed: bool = False
+    ) -> tuple[datetime | None, float]:
+        """A snapshot's ``[iso time, number]`` pair (``quiet_pulse_run``,
+        ``last_real_reading``); an older or malformed one is ``(None, 0.0)``, so it
+        never costs the cycle the rest of the snapshot (PR #558 review). Negative
+        only when ``signed``: a reading in watts can be (a plug at -0.2 W), a
+        pulse length cannot."""
+        if not isinstance(raw, (list, tuple)) or len(raw) < 2:
+            return (None, 0.0)
+        try:
+            at = dt_util.parse_datetime(raw[0]) if isinstance(raw[0], str) else None
+            secs = float(raw[1]) if at else 0.0
+        except (TypeError, ValueError, OverflowError):
+            return (None, 0.0)
+        if at is None or not math.isfinite(secs) or (secs < 0 and not signed):
+            return (None, 0.0)
+        return (dt_util.as_utc(at), secs)
+
+    @staticmethod
+    def _restored_time(raw: Any) -> datetime | None:
+        """A snapshot's ISO time as UTC; an older or malformed one is None, so it
+        never costs the cycle the rest of the snapshot (PR #558 review)."""
+        if not isinstance(raw, str):
+            return None
+        try:
+            at = dt_util.parse_datetime(raw)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return dt_util.as_utc(at) if at is not None else None
+
+    def _add_unobserved_span(self, start: datetime, end: datetime) -> None:
+        """Record a span nothing was observed in (a recovered sensor outage), at
+        most eight kept: past that the two oldest merge, as on a restore."""
+        spans = sorted([*self._unobserved_spans, (start, end)])
+        while len(spans) > 8:
+            spans[0:2] = [(spans[0][0], max(spans[0][1], spans[1][1]))]
+        self._unobserved_spans = spans
+
+    def _restored_unobserved_spans(
+        self, snapshot: dict[str, Any], readings: list[tuple[datetime, float]]
+    ) -> list[tuple[datetime, datetime]]:
+        """The snapshot's spans plus this restart's: from the save (else the last
+        reading) to now. At most eight: past that the two oldest merge, so the
+        quiet seen between them counts as unseen too. Dropping one would count its
+        downtime as quiet (PR #558 review); merging only makes Finish wait."""
+        spans: list[tuple[datetime, datetime]] = []
+        raw = snapshot.get("unobserved_spans")
+        for pair in raw if isinstance(raw, list) else []:
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                a, b = self._restored_time(pair[0]), self._restored_time(pair[1])
+                if a is not None and b is not None and a < b:
+                    spans.append((a, b))
+        since = self._restored_time(snapshot.get("snapshot_at"))
+        if since is None and readings:
+            since = readings[-1][0]
+        back = utc_now()
+        if since is not None and since < back:
+            spans.append((since, back))
+        spans.sort()
+        while len(spans) > 8:
+            spans[0:2] = [(spans[0][0], max(spans[0][1], spans[1][1]))]
+        return spans
 
     def restore_state_snapshot(self, snapshot: dict[str, Any]) -> bool:
         """Restore state from snapshot; False when it could not be restored.
@@ -7532,7 +8357,11 @@ class CycleDetector:
             self._matched_programme_tail_s = self._sanitize_programme_tail(
                 snapshot.get("matched_programme_tail_s")
             )
+            self._matched_tail_evidence = self._sanitize_tail_evidence(
+                snapshot.get("matched_tail_evidence")
+            )
             self._programme_end_memo = None
+            self._shape_clock_memo = None
             # Unconditionally, because the hazard is the value already on the
             # object, not the one in the snapshot: this restores the ambiguity
             # flags the ENDING gate reads, so leaving the bound untouched pairs
@@ -7560,14 +8389,10 @@ class CycleDetector:
                 self._sanitize_positive(snapshot.get("anti_wrinkle_idle_time")) or 0.0
                 if in_tail else 0.0
             )
-            _hold = snapshot.get("anticrease_tail_hold_until")
-            _hold_dt = (
-                dt_util.parse_datetime(_hold)
-                if self._state in (STATE_ANTI_WRINKLE, STATE_OFF) and isinstance(_hold, str)
-                else None
-            )
             self._anticrease_tail_hold_until = (
-                dt_util.as_utc(_hold_dt) if _hold_dt is not None else None
+                self._restored_time(snapshot.get("anticrease_tail_hold_until"))
+                if self._state in (STATE_ANTI_WRINKLE, STATE_OFF)
+                else None
             )
             self._anti_wrinkle_candidate_start = None
             self._anti_wrinkle_candidate_peak = 0.0
@@ -7647,10 +8472,27 @@ class CycleDetector:
             self._user_pause_spans = self._sanitize_stall_spans(
                 snapshot.get("user_pause_spans")
             )
-            _since = snapshot.get("user_pause_since")
-            _since_dt = dt_util.parse_datetime(_since) if isinstance(_since, str) else None
-            self._user_pause_since = dt_util.as_utc(_since_dt) if _since_dt else None
+            self._user_pause_since = self._restored_time(snapshot.get("user_pause_since"))
             self._seed_stall_run()
+            self._quiet_pulse_run = self._restored_stamped_value(snapshot.get("quiet_pulse_run"))
+            real_at, real_w = self._restored_stamped_value(
+                snapshot.get("last_real_reading"), signed=True
+            )
+            self._real_reading_before_restart = (real_at, real_w) if real_at is not None else None
+            self._unobserved_spans = self._restored_unobserved_spans(
+                snapshot, list(self._power_readings)
+            )
+            seen = snapshot.get("stop_w_seen")
+            try:
+                seen_w = (
+                    float(seen)
+                    if isinstance(seen, (int, float)) and not isinstance(seen, bool)
+                    else None
+                )
+            except OverflowError:
+                seen_w = None
+            self._stop_w_seen = seen_w if seen_w is not None and math.isfinite(seen_w) else None
+            self._stop_lowered_at = self._restored_time(snapshot.get("stop_lowered_at"))
 
         except Exception:  # pylint: disable=broad-exception-caught
             self.restore_error = traceback.format_exc()

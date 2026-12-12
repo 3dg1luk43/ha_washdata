@@ -4,7 +4,7 @@
 
 This document is generated from `custom_components/ha_washdata/ws_schema.py`. Every command is prefixed with `ha_washdata/` on the wire. Do not edit by hand - run `python3 devtools/generate_ws_types.py`.
 
-**114 commands.**
+**116 commands.**
 
 | Command | Request params | Response type |
 | --- | --- | --- |
@@ -88,6 +88,8 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `pause_cycle` | entry_id | `OkResponse` |
 | `resume_cycle` | entry_id | `OkResponse` |
 | `terminate_cycle` | entry_id | `OkResponse` |
+| `cancel_cycle` | entry_id | `OkResponse` |
+| `mark_unloaded` | entry_id | `OkResponse` |
 | `get_playground_settings` | entry_id, include_suggestions? | `GetPlaygroundSettingsResponse` |
 | `save_playground_preset` | entry_id, name, values | `PlaygroundPresetsResponse` |
 | `delete_playground_preset` | entry_id, name | `PlaygroundPresetsResponse` |
@@ -118,8 +120,8 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `store_set_prefs` | entry_id, prefs | `StorePrefsResponse` |
 | `store_import_cycle` | entry_id, cycle_id, target_profile?, new_profile_name? | `StoreImportResponse` |
 | `store_upload_cycle` | entry_id, local_cycle_id, program, description? | `StoreUploadResponse` |
-| `store_upload_device` | entry_id, items, include_phases?, include_settings? | `StoreUploadDeviceResponse` |
-| `store_download_device` | entry_id, device_id, include_settings? | `StartTaskResponse` |
+| `store_upload_device` | entry_id, items, include_phases?, include_settings? | `StoreDeviceTaskResponse` |
+| `store_download_device` | entry_id, device_id, include_settings? | `StoreDeviceTaskResponse` |
 | `get_shareable_cycles` | entry_id | `GetShareableCyclesResponse` |
 | `blueprints/list` | refresh? | `BlueprintsListResponse` |
 
@@ -202,6 +204,7 @@ _None._
 | Field | Always present | Type |
 | --- | --- | --- |
 | `changelog` | yes | list[dict[str, any]] |
+| `sources` | yes | dict[str, any] |
 
 ## `ha_washdata/get_setup_status`
 
@@ -426,6 +429,7 @@ _None._
 | `programs_available` | yes | list[str] |
 | `programs` | yes | dict[str, list[str]] |
 | `lifetime_cycle_count` | yes | number |
+| `usage` | yes | dict[str, UsageWindow] |
 | `limits` | yes | MaintenanceLimits |
 
 ## `ha_washdata/add_maintenance_event`
@@ -1466,6 +1470,34 @@ _None._
 | --- | --- | --- |
 | `ok` | yes | bool |
 
+## `ha_washdata/cancel_cycle`
+
+**Request parameters**
+
+| Param | Required | Type |
+| --- | --- | --- |
+| `entry_id` | yes | str |
+
+**Response** (`OkResponse`)
+
+| Field | Always present | Type |
+| --- | --- | --- |
+| `ok` | yes | bool |
+
+## `ha_washdata/mark_unloaded`
+
+**Request parameters**
+
+| Param | Required | Type |
+| --- | --- | --- |
+| `entry_id` | yes | str |
+
+**Response** (`OkResponse`)
+
+| Field | Always present | Type |
+| --- | --- | --- |
+| `ok` | yes | bool |
+
 ## `ha_washdata/get_playground_settings`
 
 **Request parameters**
@@ -2011,8 +2043,12 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | Field | Always present | Type |
 | --- | --- | --- |
 | `store_cycle_id` | no | str |
+| `already_shared` | no | bool |
+| `program` | no | str |
 | `error` | no | str |
 | `detail` | no | str \| null |
+| `value` | no | str |
+| `max` | no | number |
 | `disabled` | no | bool |
 
 ## `ha_washdata/store_upload_device`
@@ -2026,16 +2062,13 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `include_phases` | no | list |
 | `include_settings` | no | bool |
 
-**Response** (`StoreUploadDeviceResponse`)
+**Response** (`StoreDeviceTaskResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
-| `ok` | no | bool |
-| `cycle_ids` | no | list |
-| `errors` | no | list |
-| `error` | no | str |
-| `detail` | no | str \| null |
+| `task_id` | no | str |
 | `disabled` | no | bool |
+| `error` | no | str |
 
 ## `ha_washdata/store_download_device`
 
@@ -2047,11 +2080,13 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `device_id` | yes | str |
 | `include_settings` | no | bool |
 
-**Response** (`StartTaskResponse`)
+**Response** (`StoreDeviceTaskResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
-| `task_id` | yes | str |
+| `task_id` | no | str |
+| `disabled` | no | bool |
+| `error` | no | str |
 
 ## `ha_washdata/get_shareable_cycles`
 
@@ -2103,3 +2138,20 @@ A command answering `StartTaskResponse` runs as a background task; its outcome a
 | `partial` | no | bool |
 | `failed_profiles` | no | number |
 | `error` | no | str |
+
+## `store_upload` (`StoreUploadDeviceResponse`)
+
+| Field | Always present | Type |
+| --- | --- | --- |
+| `ok` | no | bool |
+| `cycle_ids` | no | list |
+| `created` | no | number |
+| `duplicates` | no | number |
+| `results` | no | list |
+| `errors` | no | list |
+| `cancelled` | no | bool |
+| `error` | no | str |
+| `detail` | no | str \| null |
+| `value` | no | str |
+| `max` | no | number |
+| `disabled` | no | bool |

@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Pågått {time}",
+    "finish_at": "Klar kl. {time}",
+    "last_cycle": "Senaste cykel: {program}",
+    "last_cycle_plain": "Senaste cykel",
+    "cycles_total": "Cykler: {count}",
+    "per_week": "Cirka {per_week} cykler i veckan",
+    "per_week_one": "Cirka {per_week} cykel i veckan",
+    "per_week_other": "Cirka {per_week} cykler i veckan",
+    "ended": "Avslutad {when}",
     "min": "min",
     "entity_not_found": "Entitet hittades inte",
     "running_long": "Kör längre",
@@ -8,6 +17,18 @@
     "progress": "förlopp",
     "show_time_remaining": "Visa återstående tid",
     "show_percentage": "Visa procent",
+    "maintenance": {
+      "off": "Av",
+      "show_due": "Endast uppgifter att göra",
+      "show_all": "Alla uppgifter med förlopp",
+      "no_reminders": "Inga påminnelser inställda.",
+      "not_found": "Inga underhållspåminnelser hittades för den här apparaten.",
+      "setup": "Konfigurera dem i WashData",
+      "mark_done": "Markera som klar",
+      "confirm": "Tryck igen för att bekräfta",
+      "position_top": "Överst",
+      "position_bottom": "Nederst"
+    },
     "layout": {
       "tile": "Bricka (kompakt)",
       "detail": "Detalj (utförlig)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Pausa",
       "resume": "Återuppta",
-      "terminate": "Avsluta cykel",
+      "terminate": "Slutför",
       "record_start": "Starta inspelning",
       "record_stop": "Stoppa inspelning",
       "program": "Program",
-      "open_panel": "Öppna WashData"
+      "open_panel": "Öppna WashData",
+      "cancel": "Avbryt",
+      "unload": "Markera som lossad"
     },
     "editor": {
+      "show_power": "Visa aktuell effekt",
+      "show_elapsed": "Visa förfluten tid",
+      "show_finish_time": "Visa sluttid",
+      "show_last_cycle": "Visa senaste cykel när inaktiv",
+      "show_usage": "Visa antal cykler och hur ofta den körs",
+      "maintenance": "Underhållsuppgifter",
+      "maintenance_position": "Placering av underhållsuppgifter",
+      "maintenance_mark_done": "Visa knappen \"Markera som klar\"",
       "layout": "Layout",
       "entity": "Apparatentitet",
       "entities": "Apparater",
@@ -115,7 +146,7 @@
     "apply_trim": "Tillämpa beskärning",
     "auto_detect_split": "Autoidentifiera",
     "auto_label_cycles": "Automatisk märkning av cykler",
-    "auto_label_cycles_tip": "Namnge omärkta cykler vars matchningskonfidens klarar tröskeln.",
+    "auto_label_cycles_tip": "Namnge omärkta cykler vars likhet klarar tröskeln.",
     "cancel": "Avbryt",
     "clear_debug": "Rensa felsökningsdata",
     "clear_splits": "Rensa",
@@ -135,8 +166,8 @@
     "done": "Klar",
     "edit": "Redigera",
     "export": "Exportera",
-    "force_stop": "Tvångsstopp",
-    "force_stop_tip": "Avsluta den pågående cykeln omedelbart och markera den som tvångsstopad",
+    "force_stop": "Slutför",
+    "force_stop_tip": "Apparaten är klar men WashData missade det: avsluta cykeln nu som klar",
     "ignore": "Ignorera",
     "import_json": "Importera från JSON",
     "inspect": "Inspektera",
@@ -270,11 +301,20 @@
     "review_something_else": "Något annat…",
     "review_not_sure": "Inte säker",
     "review_prev": "Föregående cykel",
-    "review_next": "Nästa cykel"
+    "review_next": "Nästa cykel",
+    "apply_fix": "Tillämpa korrigering",
+    "cancel_cycle": "Avbryt",
+    "mark_unloaded": "Markera som lossad",
+    "mark_unloaded_tip": "Du har tagit ut tvätten: stoppa lossningspåminnelsen och rensa dess avisering",
+    "cancel_cycle_tip": "Du stoppade programmet i förtid: avsluta cykeln utan slutavisering och utan att WashData lär sig av den",
+    "keep_cycle": "Låt cykeln fortsätta"
   },
   "note": {
     "off_delay": {
       "effective": "En avslutad cykel väntar i själva verket {eff} s, inte {delay} s: Min. avlucka ({gap} s) är längre och har företräde."
+    },
+    "end_setting": {
+      "default": "Standard: {value}"
     }
   },
   "conflict": {
@@ -287,8 +327,8 @@
     "confidence": {
       "auto": "Måste vara vid eller över matchningströskel ({match})",
       "learning": "Måste vara vid eller över matchningströskel ({match})",
-      "match_for_auto": "Måste vara vid eller under automatisk-märknings-konfidensen ({alc})",
-      "match_for_learning": "Måste vara vid eller under inlärningskonfidensen ({lc})"
+      "match_for_auto": "Måste vara vid eller under \"Likhet för automärkning\" ({alc})",
+      "match_for_learning": "Måste vara vid eller under \"Likhet för inlärning\" ({lc})"
     },
     "duration_ratio": {
       "max": "Måste vara större än minimal varaktighetskvot ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Dålig profilkvalitet"
   },
   "lbl": {
+    "usage_range": "Period",
+    "usage_range_30": "senaste 30 dagarna",
+    "usage_range_90": "senaste 90 dagarna",
+    "usage_range_365": "senaste året",
+    "usage_range_all": "hela historiken",
     "task_name": "Uppgift",
     "every_cycles": "Intervall (cykler)",
     "every_days": "Intervall (dagar)",
@@ -431,7 +476,7 @@
     "cohesion_low": "⚠ låg samhörighet {pct} %",
     "compare_profiles": "Jämför med profiler",
     "confidence": "Konfidens",
-    "confidence_threshold": "Konfidenströskel",
+    "confidence_threshold": "Likhetströskel",
     "correct_duration": "Korrigera varaktighet (min, valfritt)",
     "correct_profile": "Korrigerad profil",
     "cost": "Kostnad",
@@ -496,12 +541,9 @@
     "pg_group_detection": "Detekteringsutlösare",
     "pg_group_timing": "Tidsregler",
     "pg_idle": "Inaktiv",
-    "pg_poor_match": "Dålig matchning",
     "pg_preset": "Förinställning för testytan",
     "pg_preset_name": "Namn på ny förinställning",
     "pg_preset_none": "Välj en förinställning…",
-    "pg_strong_match": "Stark matchning",
-    "pg_weak_match": "Svag matchning",
     "phase_name": "Fasnamn",
     "name": "Namn",
     "phase_timeline": "Fastidslinje",
@@ -548,7 +590,6 @@
     "quality": "Kvalitet",
     "tags": "Taggar",
     "at": "kl.",
-    "pct_match_confidence": "{pct}% matchkonfidens",
     "ha_restarted": "HA startades om",
     "from_start": "Från start",
     "to_end": "Till slut",
@@ -615,7 +656,6 @@
     "eta_mins": "~{n} min kvar",
     "pg_recent_runs": "Senaste körningar",
     "pg_load_run": "Ladda om den här körningen",
-    "pg_match_confidence": "Matchningssäkerhet",
     "n_imported_note": ", {n} importerade",
     "enable_online": "Aktivera onlinefunktioner",
     "anonymous": "Anonym",
@@ -685,6 +725,7 @@
     "rate_quality": "Betygsätt kvalitet",
     "pg_autolabel": "Automärkning",
     "pg_label_review": "Ber om granskning",
+    "pg_label_none": "Inte märkt",
     "pg_ev_match_reverted": "Matchning återkallad",
     "pg_ev_verified_pause": "Bekräftad paus",
     "n_samples": "{n} mätvärden",
@@ -718,7 +759,15 @@
     "bp_required": "obligatorisk",
     "pg_runs_as": "används som {value}",
     "review_this_cycle": "Denna cykel",
-    "review_usual": "Vanligt för {name}"
+    "review_usual": "Vanligt för {name}",
+    "similarity": "Likhet",
+    "pg_similarity": "Likhet",
+    "match_similarity": "likhet {value}",
+    "chg_src_suggestions": "från tillämpade förslag",
+    "chg_src_store": "från gemenskapsbutiken",
+    "chg_src_undo_import": "återställd med \"Ångra import\"",
+    "chg_src_import": "från en import",
+    "sug_safety_fix": "Korrigering"
   },
   "log": {
     "all_levels": "Alla nivåer",
@@ -800,8 +849,8 @@
     "wipe_all_title": "Radera all data",
     "wipe_all_msg": "⚠️ Detta raderar permanent ALLA cykler och profiler. Detta kan inte ångras.",
     "wipe_all_ok": "Radera allt",
-    "force_stop_title": "Tvångsstoppa cykel",
-    "force_stop_msg": "Tvångsstoppa den aktiva cykeln nu? Cykeln sparas som avbruten.",
+    "force_stop_title": "Slutför cykel",
+    "force_stop_msg": "Är apparaten klar? WashData sparar cykeln som klar och skickar slutaviseringen. En cykel som är kortare än Min. cykelvaraktighet sparas fortfarande som avbruten, såvida den inte har pågått minst 55 % av ett inlärt programs vanliga varaktighet. Om du stoppade programmet i förtid, använd Avbryt i stället.",
     "store_import": "Importera referenscykel",
     "store_share": "Dela till gemenskapsbutiken",
     "store_share_device": "Dela den här apparaten",
@@ -817,9 +866,20 @@
     "undo_import_ok": "Ångra import",
     "undo_import_title": "Ångra senaste import",
     "bp_replace_title": "Ersätta den installerade mallen?",
-    "bp_replace_library_msg": "Home Assistant har en annan version av \"{name}\". Ersätta den med den från mallbiblioteket? Automatiseringar som använder den ändras med den."
+    "bp_replace_library_msg": "Home Assistant har en annan version av \"{name}\". Ersätta den med den från mallbiblioteket? Automatiseringar som använder den ändras med den.",
+    "cancel_cycle_title": "Avbryt cykel",
+    "cancel_cycle_msg": "Avbryta cykeln? Den sparas som avbruten: ingen slutavisering, ingen lossningspåminnelse, och WashData lär sig inte av den.",
+    "cancel_start_msg": "Avbryta starten? Inget sparas: ingen slutavisering, ingen lossningspåminnelse, och WashData lär sig inte av den."
   },
   "msg": {
+    "usage_too_short": "Inte tillräckligt med historik än för att visa hur ofta apparaten körs.",
+    "usage_rate": "Cirka {per_week} cykler i veckan ({per_month} i månaden)",
+    "usage_rate_one": "Cirka {per_week} cykel i veckan ({per_month} i månaden)",
+    "usage_rate_other": "Cirka {per_week} cykler i veckan ({per_month} i månaden)",
+    "usage_gap": ", vanligtvis med {days} dagars mellanrum",
+    "usage_gap_one": ", vanligtvis med {days} dags mellanrum",
+    "usage_gap_other": ", vanligtvis med {days} dagars mellanrum",
+    "usage_none": "Inga cykler under den här perioden.",
     "custom_task_limit": "Du har nått gränsen på {max} uppgifter.",
     "custom_tasks_intro": "Lägg till allt annat du vill bli påmind om. En uppgift behöver göras när något av intervallen nås; lämna det ena tomt eller 0 för att bara använda det andra.",
     "maintenance_due_sensor_hint": "Den binära sensorn Dags för underhåll är på så länge någon uppgift behöver göras, för dina egna aviseringsautomationer.",
@@ -841,7 +901,7 @@
     "artifact_header_other": "{n} anomalier upptäcktes under denna cykel",
     "artifact_pause_detail": "Effekten föll till nära noll i ~{n}s och kom sedan tillbaka. Dörren öppnades troligen eller så pausades cykeln.",
     "artifact_spike_detail": "Drog över det normala effektbandet i ~{n} s.",
-    "auto_label_intro": "Tilldela profiler till omärkta cykler vars matchningskonfidens överstiger tröskeln.",
+    "auto_label_intro": "Tilldela profiler till omärkta cykler vars likhet överstiger tröskeln.",
     "cleanup_intro": "Alla märkta cykler överlagrade. Kryssa i avvikare och ta sedan bort deras märkning (de ligger kvar i historiken men formar inte längre den här profilen) eller radera dem.",
     "clear_debug_hint": "Ta bort lagrad felsökningsdata för att frigöra utrymme.",
     "collecting_data": "Samlar in data. Cykler som återstår innan finjustering kan starta: {need} ({current}/{min}).",
@@ -960,7 +1020,7 @@
     "toast_delete_failed": "Borttagning misslyckades: {error}",
     "toast_error": "Fel: {error}",
     "toast_failed": "Misslyckades: {error}",
-    "toast_force_stop_failed": "Tvångsstopp misslyckades: {error}",
+    "toast_force_stop_failed": "Kunde inte slutföra cykeln: {error}",
     "toast_name_required": "Namn krävs",
     "toast_no_automation": "Kan inte skapa automatisering här",
     "toast_profile_name_required": "Profilnamn krävs",
@@ -1082,6 +1142,7 @@
     "coverage_gap_cluster": "{count} nyliga omärkta cykler på cirka {min} min ser ut att vara ett program som du inte har skapat än.",
     "pg_label_yes": "Skulle märkas \"{name}\" vid cykelns slut",
     "pg_label_no": "Skulle be om granskning: {reason}",
+    "pg_label_skip": "Skulle varken märka cykeln eller be om granskning: {reason}",
     "live_match_debug_tip": "Konfidens: hur väl den aktuella effektkurvan matchar den bästa kandidatprofilen (0-100%). Tvetydig: de två bästa kandidaterna ligger inom 5% från varandra - etiketten är osäker tills cykeln är klar.",
     "feedback_detected": "WashData upptäckte: {name}",
     "pg_outcome_stale": "Inställningarna har ändrats sedan den här simuleringen kördes. Den visar fortfarande det gamla resultatet.",
@@ -1099,9 +1160,8 @@
     "hist_warn_naive_time_other": "{n} tidsstämplar saknar tidszon och lästes som UTC. Om filen använder lokal tid är cyklerna förskjutna med din UTC-förskjutning, och mätvärden kring ett sommartidsbyte kan försvinna.",
     "hist_tail_trimmed": "{min} min väntan efter att cykeln avslutats klipptes bort, precis som integrationen gör under drift",
     "invalid_threshold_pair": "Stopptröskel ({stop} W) måste vara under Starttröskel ({start} W). Inget sparades; ändra båda tillsammans.",
-    "end_gate_check_failed": "De föreslagna tidsinställningarna kunde inte kontrolleras mot den här apparatens pauser. Inget sparades; försök igen.",
+    "end_gate_check_failed": "Korrigeringen kunde inte kontrolleras mot den här apparatens cykler. Inget sparades; försök igen.",
     "analysis_superseded": "Inställningarna eller cykeldata ändrades under analysen. Kör den igen.",
-    "analysis_check_failed": "De föreslagna tidsinställningarna kunde inte kontrolleras mot den här apparatens pauser. Kör den igen.",
     "apply_cycles_changed": "En cykel sparades medan förslagen tillämpades. Ingen inställning ändrades och förslagen rensades. Kör förslagsanalysen igen.",
     "import_undo_hint": "En återställningspunkt från före den senaste importen ({when}) finns kvar: {profiles} profil(er) och {cycles} cykel/cykler.",
     "replace_undo_hint": "En återställningspunkt sparas först, så att du kan ångra den här importen under Exportera / Importera.",
@@ -1134,7 +1194,8 @@
     "extend_no_history": "Home Assistant har inga mätvärden från den här kontakten efter cykeln.",
     "extend_overlaps": "Slutet kan inte flyttas förbi starten av nästa cykel.",
     "extend_too_far": "Slutet kan flyttas högst 4 tim förbi den registrerade cykeln.",
-    "extend_not_live": "Endast en cykel som den här enheten har registrerat kan förlängas."
+    "extend_not_live": "Endast en cykel som den här enheten har registrerat kan förlängas.",
+    "toast_cancel_failed": "Kunde inte avbryta cykeln: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Diskmaskin: sekunder under Stopptröskel sedan senaste aktiviteten som krävs för att avsluta väntan på den sista tömningen efter den förväntade längden",
@@ -1239,7 +1300,7 @@
       "label": "Timing och vakthund"
     },
     "triggers": {
-      "intro": "Valfria tillägg: slututlösare, dörrsensor, pausbrytare och lossningspåminnelse.",
+      "intro": "Valfria tillägg: slututlösare, dörrsensor, pausbrytare och lossningsbekräftelse.",
       "label": "Utlösare och dörrar"
     }
   },
@@ -1269,15 +1330,15 @@
       "label": "Maks. skrynkelskyddseffekt"
     },
     "auto_label_confidence": {
-      "doc": "Matchningspoäng vid cykelslut vid eller över vilken programmet märks utan att fråga. Höj den för mer säkerhet; sänk den för att märka fler cykler automatiskt. Håll den över Inlärningskonfidens.",
-      "label": "Automärkningskonfidens"
+      "doc": "Likhet vid cykelslut vid eller över vilken programmet märks utan att fråga. Höj den för mer säkerhet; sänk den för att märka fler cykler automatiskt. Håll den över \"Likhet för inlärning\".",
+      "label": "Likhet för automärkning"
     },
     "auto_maintenance": {
       "doc": "Nattlig städning: märk gamla cykler som nu tydligt matchar ett program, bygg om programkurvor, uppdatera avvikelsemarkeringar och cykelhälsa, och ta bort felsökningsspår om Spara felsökningsspår är av. Cykler och deras effektspår behålls alltid.",
       "label": "Automatiskt underhåll (nattlig städning)"
     },
     "completion_min_seconds": {
-      "doc": "Cykler kortare än detta (testkörningar, öppna dörren för att lägga i en strumpa) sparas som Avbruten och får ingen slutavisering.",
+      "doc": "Cykler kortare än detta (testkörningar, öppna dörren för att lägga i en strumpa) sparas som Avbruten och får ingen slutavisering. Ett kort program som WashData har lärt sig räknas ändå som slutfört om det har pågått minst 55 % av sin vanliga varaktighet och minst 2,5 min (5 s för en pump).",
       "label": "Min. cykelvaraktighet"
     },
     "curve_preroll_seconds": {
@@ -1340,8 +1401,8 @@
       "label": "Min. varaktighet (Avbruten)"
     },
     "learning_confidence": {
-      "doc": "Lägsta matchningspoäng för att märka en avslutad cykel. En klar vinnare märks; ett jämnt fall hamnar i granskningskön under Cykler. Under detta märks eller frågas ingenting. Håll den under Automärkningskonfidens.",
-      "label": "Inlärningskonfidens"
+      "doc": "Lägsta likhet för att märka en avslutad cykel. En klar vinnare märks; ett jämnt fall hamnar i granskningskön under Cykler. Under detta märks eller frågas ingenting. Håll den under \"Likhet för automärkning\".",
+      "label": "Likhet för inlärning"
     },
     "linked_device": {
       "doc": "Valfritt. Visa den här WashData-enheten under en annan enhet (t.ex. den smarta kontakten) i Home Assistant, som \"Ansluten via ...\".",
@@ -1412,12 +1473,11 @@
       "label": "Direktframstegstjänster"
     },
     "notify_only_when_home": {
-      "doc": "Avisera bara när minst en av personerna ovan är hemma.",
       "label": "Meddela bara när hemma"
     },
     "notify_people": {
-      "doc": "person.*-entiteter som \"Meddela bara när hemma\" kontrollerar.",
-      "label": "Personer (för Bara när hemma)"
+      "doc": "Aviseringar hålls kvar tills minst en av dessa personer är hemma. Lämna tomt för att alltid avisera.",
+      "label": "Meddela bara när någon av dessa personer är hemma"
     },
     "notify_pre_complete_message": {
       "doc": "Text i varje liveuppdatering av förloppet. Mallvariabler: {device}, {program}, {minutes} (minuter kvar), {finish_time} (beräknad sluttid, t.ex. 14:30). Med någon annan variabel används standardtexten.",
@@ -1444,15 +1504,15 @@
       "label": "Meddelanderubrik"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuter efter att en cykel har avslutats innan påminnelsen \"töm maskinen\". 0 stänger av den.",
-      "label": "Lossningspåminnelsefördröjning"
+      "doc": "Minuter efter att en cykel har avslutats innan påminnelsen, och mellan upprepningar.",
+      "label": "Påminnelsefördröjning"
     },
     "notify_unload_repeat": {
-      "doc": "Skicka lossningspåminnelsen igen var \"Lossningspåminnelsefördröjning\" minut tills lossningen är bekräftad eller du trycker på \"Sluta påminna\" (mobilappen). Kräver en Dörrsensorentitet, en Lossningsbekräftelse-entitet eller \"Bekräfta lossning manuellt\".",
+      "doc": "Skicka påminnelsen igen var \"Påminnelsefördröjning\" minut tills lossningen är bekräftad eller du trycker på \"Sluta påminna\" (mobilappen). Om telefonens ägare inte är hemma visas \"Påminn mig hemma\" i stället: ägarens telefoner tystnar och får en påminnelse vid hemkomst.",
       "label": "Upprepa tills lossad"
     },
     "off_delay": {
-      "doc": "Hur länge effekten måste vara låg innan cykeln är klar. Kommer effekten tillbaka inom den tiden fortsätter cykeln. Diskmaskiner kan vara tysta i 20-60 min under torkning, så ställ in den längre än så.",
+      "doc": "Den kortaste tid effekten måste vara låg innan cykeln är klar. Kommer effekten tillbaka inom den tiden fortsätter cykeln. Långa pauser, som en diskmaskins torkning, täcks av Min. avlucka, så den här tiden behöver inte vara längre än dem.",
       "label": "Avfördröjning"
     },
     "pause_cuts_power": {
@@ -1484,7 +1544,7 @@
       "label": "Min. varaktighetsförhållande"
     },
     "profile_match_threshold": {
-      "doc": "Live-matchningspoäng som en cykel behöver innan smart avslutning eller skrynkelskyddsavslutet får avsluta den i förtid. Ändrar inte det visade programmet. Höj den om svaga matchningar avslutar cykler för tidigt; sänk den om tydliga matchningar väntar ut avfördröjningen.",
+      "doc": "Likhet som en live-matchning behöver innan smart avslutning eller skrynkelskyddsavslutet får avsluta cykeln i förtid. Ändrar inte det visade programmet. Höj den om svaga matchningar avslutar cykler för tidigt; sänk den om tydliga matchningar väntar ut avfördröjningen.",
       "label": "Matchningströskel"
     },
     "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
     },
     "unload_confirm_entity": {
       "label": "Lossningsbekräftelse-entitet",
-      "doc": "Valfritt. Valfri entitet som bekräftar att tvätten har tagits ut, för maskiner utan dörrsensor (en knapp, input_button, rörelsesensor, scen). Varje tillståndsändring räknas utom avstängning eller otillgänglig. Aktiverar även lossningspåminnelsen."
-    },
-    "unload_track_without_door": {
-      "label": "Bekräfta lossning manuellt",
-      "doc": "Kör lossningspåminnelsen utan dörrsensor eller bekräftelseentitet. Bekräfta lossningen från din egen automation med knappen \"Markera som lossad\" eller tjänsten ha_washdata.mark_unloaded. Ignoreras när en Dörrsensorentitet är angiven."
+      "doc": "Valfritt. Valfri entitet som bekräftar att tvätten har tagits ut, för maskiner utan dörrsensor (en knapp, input_button, rörelsesensor, scen). Varje tillståndsändring räknas utom avstängning eller otillgänglig."
     },
     "notify_icon_color": {
       "label": "Meddelandefärg",
@@ -1608,6 +1664,14 @@
     },
     "share_name": {
       "doc": "Visa ditt kontonamn som uppladdare av cykler du delar. Av: delas utan namn."
+    },
+    "notify_unload_enabled": {
+      "label": "Lossningspåminnelse",
+      "doc": "Påminner dig om att tömma maskinen efter en avslutad cykel. Fungerar på egen hand: tryck på \"Tömd\" i aviseringen (mobilappen) eller tryck på knappen \"Markera som lossad\". En Dörrsensorentitet eller en Lossningsbekräftelse-entitet (Utlösare och dörrar) bekräftar det också."
+    },
+    "notify_unload_message": {
+      "label": "Påminnelsemeddelande",
+      "doc": "Texten i påminnelsen. Variabler: {device}, {duration} (minuter sedan slutet), {duration_hm} (1 h 05 min), {delay} (Påminnelsefördröjning). Med någon annan variabel används standardtexten."
     }
   },
   "setting_group": {
@@ -1688,6 +1752,12 @@
     },
     "profile_evidence": {
       "label": "Profilunderlag"
+    },
+    "unload_confirmation": {
+      "label": "Lossningsbekräftelse"
+    },
+    "pump": {
+      "label": "Pump"
     }
   },
   "status": {
@@ -1732,21 +1802,9 @@
         "higher": "Färre automatiska märkningar – fler cykler går till granskning",
         "lower": "Fler automatiska märkningar – vissa kan vara felaktiga"
       },
-      "end_energy_threshold": {
-        "higher": "Avslutar bara cykler med betydande energiförbrukning",
-        "lower": "Avslutar även kortare eller energisnålare cykler"
-      },
       "learning_confidence": {
-        "higher": "Lär sig bara från mycket säkra matchningar – långsammare men mer tillförlitligt",
+        "higher": "Lär sig bara från nära matchningar; långsammare men mer tillförlitligt",
         "lower": "Lär sig från fler cykler – modellen kan bli mer oprecis"
-      },
-      "min_off_gap": {
-        "higher": "Längre paus krävs innan en ny cykel börjar",
-        "lower": "Kort paus räcker – körningar i följd kan delas upp"
-      },
-      "min_power": {
-        "higher": "Mindre känslig för standby-förbrukning – mycket tysta program kan missas",
-        "lower": "Känsligare – standby-förbrukning kan uppfattas som aktivitet"
       },
       "no_update_active_timeout": {
         "higher": "Mer tid innan en fast cykel tvingas stoppas",
@@ -1757,7 +1815,7 @@
         "lower": "Snabbare slutdetektering – passar apparater med tydligt på/av-beteende"
       },
       "profile_match_threshold": {
-        "higher": "Bara mycket säkra matchningar bekräftas – fler cykler förblir omärkta",
+        "higher": "Bara närmare matchningar bekräftas; fler cykler förblir omärkta",
         "lower": "Fler cykler matchas – vissa kan vara något felaktiga"
       },
       "start_threshold_w": {
@@ -1780,17 +1838,12 @@
       "match_interval_capped": "Begränsad så att {persistence} matchningar i följd får plats inom {pct}% av det kortaste programmet ({shortest}s); enbart uppdateringstakten (median={median}s) hade föreslagit ett längre intervall.",
       "match_interval_floored": "Det kortaste programmet ({shortest}s) skulle begränsa detta till {cap}s, under minimivärdet {minimum}s, så minimivärdet används: {persistence} matchningar i följd tar {budget}s, över {pct}% av det programmet. Matchningen körs bara när ett mätvärde kommer (median={median}s), så det kostar inget.",
       "max_duration_ratio": "Baserat på varaktigheter för märkta cykler (p95={p95}).",
-      "min_off_gap": "Baserat på {gaps} observerade mellanrum mellan cykler (p05={p05}s). Enhetsgolv: {floor}s.",
-      "min_off_gap_bridge": "Dimensionerad för att överbrygga den längsta tysta perioden inom en cykel: {span}s + 60s buffert, från {spans} överbryggade mellanrum över {cycles} rena cykler (håller sig under ditt kortaste mellanrum på {ceiling}s mellan två körningar).",
-      "min_power": "40% av den lägsta aktiva effekten vid p05 ({p05}W) över {cycles} rena cykler, vilket håller av-tröskeln under verklig förbrukning.{excl}",
       "no_update_timeout": "Baserat på observerad uppdateringstakt (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Använde ett enhetsspecifikt säkert minimum för {device} ({floor}s).",
       "off_delay_generic_floor": "Använde ett generiskt säkert minimum ({floor}s).",
       "off_delay_pauses": "Dimensionerad för att vara längre än verkliga pauser: p95 för pauser inom cykeln {p95}s + 60s buffert, från {pauses} pauser över {cycles} rena cykler (golv {floor}s).",
       "standby_floor": "Varje nylig cykel drog fortfarande {idle}W när den avslutades, så ett tröskelvärde under det kan aldrig registrera att apparaten slår av sig. Hålls ovan det; de {cycles} rena cyklerna i registret pausade aldrig under det i mer än {pause}s.",
-      "thr_batch": "Strax över den lägsta aktiva effekten (p05) över {cycles} cykler ({p05}W), så att starter fångas tidigt och stopptröskeln stannar under den lägsta drifteffekten.",
       "watchdog": "Hålls så lågt som är säkert (strax över p95-uppdateringsmellanrummet på {p95}s och minst 2x samplingsintervallet på {median}s, min. 30s) så att stillestånd upptäcks snabbt utan falska stopp.",
-      "end_energy_floor": "Höjd till den nedre gräns som stopptröskeln ({stop} W) under avfördröjningen ({off_delay} s) ger; lägre än så kan cykeln bara avslutas via en reservväg.",
       "max_duration_ratio_default": "Tillbaka till standardvärdet: ett lägre tak avvisar rätt program så fort en körning tar längre tid än vanligt.",
       "min_duration_ratio_default": "Tillbaka till standardvärdet: ett högre golv gör att en pågående cykel inte känns igen förrän den har kommit en bra bit.",
       "start_above_running": "Den här apparatens typiska låga drifteffekt är {low} W, men starttröskeln är {start} W, så en körning på den nivån registreras aldrig. Start satt till hälften av den nivån, stopp under det."
@@ -1855,10 +1908,13 @@
     "auto_label_complete": "Automatisk märkning klar",
     "automation_deleted": "Automatisering borttagen",
     "correction_submitted": "Korrigering skickad",
-    "cycle_force_stopped": "Cykel tvångsstoppad",
+    "cycle_force_stopped": "Cykel slutförd",
     "cycle_labelled": "Cykel märkt",
     "cycle_paused": "Cykel pausad",
     "cycle_resumed": "Cykel återupptagen",
+    "marked_unloaded": "Markerad som lossad",
+    "unload_nothing_waiting": "Inget väntar på att lossas",
+    "mark_unloaded_failed": "Kunde inte markera som lossad: {error}",
     "cycle_trimmed": "Cykel beskuren",
     "cycles_merged": "Cykler sammanslagna",
     "envelope_rebuilt": "Kuvert ombyggt",
@@ -1933,7 +1989,10 @@
     "store_import_failed": "Importen misslyckades: {error}",
     "store_imported": "Importerad till {profile}",
     "store_no_appliance": "Ange apparatens märke och modell i Inställningar först.",
+    "store_not_english": "Gemenskapsbutiken tar bara emot engelska: bokstäver A-Z, siffror och vanliga skiljetecken, högst {max} tecken. Ändra \"{value}\" och dela igen.",
+    "store_no_letter_or_digit": "Ett namn i gemenskapsbutiken måste innehålla minst en bokstav eller siffra. Ändra \"{value}\" och dela igen.",
     "store_share_failed": "Delningen misslyckades: {error}",
+    "store_already_shared": "Finns redan i gemenskapsbutiken som \"{program}\".",
     "store_shared": "Delad till gemenskapsbutiken, väntar på granskning.",
     "appliance_added": "Apparat tillagd, väntar på godkännande",
     "brand_added": "Märke tillagt, väntar på godkännande",
@@ -2009,7 +2068,9 @@
     "copy_failed": "Kopiering misslyckades. Markera texten och kopiera manuellt.",
     "automation_label_failed": "Automatisering skapad, men WashData-etiketten eller kategorin kunde inte läggas till.",
     "review_answered": "Sparat: {program}",
-    "cycle_extended": "Cykelns slut flyttat; de registrerade mätvärdena lades till"
+    "cycle_extended": "Cykelns slut flyttat; de registrerade mätvärdena lades till",
+    "cycle_cancelled": "Cykel avbruten",
+    "cancel_no_cycle": "Ingen aktiv cykel att avbryta"
   },
   "trend": {
     "down": "Nedåtgående trend",
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Namnet på det matchade programmet. Utan etikett betyder att ingen profil matchade vid cykelns slut.",
-    "status_tip": "Cykelresultat: Slutförd (naturligt slut), Avbruten (plötsligt effektfall), Tvångsstoppad (manuellt) eller Behöver granskning (feedback väntar).",
+    "status_tip": "Cykelresultat: Klar (avslutades av sig själv eller med Slutför), Avbruten (ett plötsligt effektfall eller Avbryt), Tvångsstoppad (avslutad av en säkerhetsgräns eller vakthunden) eller Behöver granskning (feedback väntar).",
     "date_tip": "Datum och tid då cykeln startade.",
     "duration_tip": "Total körtid för cykeln från start till slut.",
     "energy_tip": "Total förbrukad energi (kWh), beräknad från effekt över tid.",
     "cost_tip": "Energikostnad för den här cykeln, låst när den avslutades. Med Tidsviktad kostnad på debiteras varje ögonblick till sitt eget pris; annars till priset vid slutet. Ange ett pris i Inställningar för att fylla i detta.",
-    "confidence_tip": "Profilmatchkonfidens (0-100 %). Hur nära cykelns effektkurva matchade det identifierade programmet.",
     "flags_tip": "Gransknings-, anomali- och källflaggor för cykeln. Håll muspekaren över en ikon för detaljer.",
     "cost_dynamic_tip": "Tidsviktad: debiterad till det pris som gällde under cykeln (effektivt {price} {cur}/kWh).",
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Hur mycket cykelns effektkurva, varaktighet och energi liknar programmets, från 0 till 1. Ett mått på likhet, inte sannolikheten att programmet är rätt."
   },
   "stat": {
     "avg": "snitt",
@@ -2049,7 +2110,7 @@
     "last_run": "senaste körning {v}",
     "score": "poäng {pct}%",
     "duration_cv": "varaktighets-CV {pct}%",
-    "avg_confidence": "snitt-konfidens {pct}%"
+    "avg_similarity": "snittlikhet {value}"
   },
   "pg_evd": {
     "detected": "Detekteringen upptäckte att en cykel hade startat.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Märke inte med i listan? Lägg till det i gemenskapskatalogen",
     "add_appliance": "Modell inte med i listan? Lägg till din apparat i gemenskapskatalogen",
-    "add_profile": "Lägg till en profil för den här apparaten på gemenskapssidan"
+    "add_profile": "Lägg till en profil för den här apparaten på gemenskapssidan",
+    "sug_safety_fix": "Rättar en inställning som hindrar den här apparatens cykler från att avslutas eller starta. Den kan inte tystas."
   },
   "task": {
     "reprocess": {
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Laddar ned från butiken"
+    },
+    "store_upload": {
+      "running": "Delar till butiken"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Inget program passade",
-    "below_floor": "Under inlärningskonfidensen",
+    "below_floor": "Under \"Likhet för inlärning\"",
     "ambiguous": "Flaggad som tvetydig",
     "margin": "För nära tvåan",
     "unknown_profile": "Programmet finns inte längre",

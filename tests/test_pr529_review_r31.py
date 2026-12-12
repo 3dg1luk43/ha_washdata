@@ -21,15 +21,14 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.ha_washdata import learning
 from custom_components.ha_washdata.const import (
-    CONF_END_ENERGY_THRESHOLD,
     CONF_MIN_POWER,
-    CONF_OFF_DELAY,
     CONF_STOP_THRESHOLD_W,
+    CONF_WATCHDOG_INTERVAL,
     CUT_SHORT_REBUILD_KEY,
     DOMAIN,
     STORAGE_KEY,
 )
-from custom_components.ha_washdata.suggestion_engine import OWNER_BATCH
+from custom_components.ha_washdata.suggestion_engine import OWNER_OPERATIONAL
 
 POWER = "sensor.washer_power"
 _CLEAN_END = {"status": "completed", "termination_reason": "smart"}
@@ -170,7 +169,7 @@ async def test_an_apply_a_reload_stopped_does_not_start_the_cooldown(
     """Apply cleared the suggestions, then found the store restored and wrote no
     option; the cooldown stamp it had saved with the clear kept the same
     suggestion quiet for the next cycles. Stamped only with the options write."""
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(options={CONF_WATCHDOG_INTERVAL: 60})
     store = hass.data[DOMAIN][entry.entry_id].profile_store
     store._data["lifetime_cycle_count"] = 7  # noqa: SLF001
     key = f"{STORAGE_KEY}.{entry.entry_id}"
@@ -180,15 +179,17 @@ async def test_an_apply_a_reload_stopped_does_not_start_the_cooldown(
 
     real_clear = store.clear_suggestions
 
-    async def restored_meanwhile() -> None:
-        await real_clear()
+    async def restored_meanwhile(**kwargs: Any) -> None:
+        await real_clear(**kwargs)
         store._data_generation = getattr(store, "_data_generation", 0) + 1  # noqa: SLF001
 
     async def apply() -> dict[str, Any]:
-        store.set_suggestion(CONF_END_ENERGY_THRESHOLD, 0.02, reason="r", flags={"owner": OWNER_BATCH})
+        store.set_suggestion(
+            CONF_WATCHDOG_INTERVAL, 90, reason="r", flags={"owner": OWNER_OPERATIONAL}
+        )
         await client.send_json_auto_id({
             "type": f"{DOMAIN}/apply_suggestions", "entry_id": entry.entry_id,
-            "keys": [CONF_END_ENERGY_THRESHOLD],
+            "keys": [CONF_WATCHDOG_INTERVAL],
         })
         return await client.receive_json()
 
@@ -200,7 +201,7 @@ async def test_an_apply_a_reload_stopped_does_not_start_the_cooldown(
     assert on_disk() in (None, 0)
 
     res = await apply()
-    assert res["success"] and res["result"]["applied"] == [CONF_END_ENERGY_THRESHOLD]
+    assert res["success"] and res["result"]["applied"] == [CONF_WATCHDOG_INTERVAL]
     await hass.async_block_till_done()
     assert store.get_suggestion_apply_cycle_count() == 7
     assert on_disk() == 7

@@ -402,3 +402,79 @@ async def test_d7_get_settings_changelog_missing_manager():
     connection.send_result.assert_not_called()
 
 
+
+
+# ---------------------------------------------------------------------------
+# D7 provenance (0.6.3, assessment of #549/#550): who wrote each value
+# ---------------------------------------------------------------------------
+
+async def test_d7_rows_keep_their_source_and_the_map_follows_the_newest():
+    store = _make_store()
+    await store.async_record_settings_changes(
+        [{"key": "off_delay", "old": 180, "new": 373, "timestamp": "t0",
+          "source": "apply_suggestions"}]
+    )
+    await store.async_record_settings_changes(
+        [{"key": "off_delay", "old": 373, "new": 200, "timestamp": "t1", "source": "user"}]
+    )
+    log = store.get_settings_changelog()
+    assert [r.get("source") for r in log] == ["user", "apply_suggestions"]
+    assert store.get_settings_sources() == {
+        "off_delay": {"source": "user", "timestamp": "t1", "value": 200}
+    }
+
+
+async def test_d7_a_row_without_a_source_leaves_the_map_alone():
+    """Older callers and imported history rows carry no source: unknown, not "user"."""
+    store = _make_store()
+    await store.async_record_settings_changes(
+        [{"key": "min_power", "old": 1, "new": 2, "timestamp": "t0"}]
+    )
+    assert "source" not in store.get_settings_changelog()[0]
+    assert store.get_settings_sources() == {}
+
+
+async def test_d7_the_source_of_a_current_value_survives_the_cap():
+    """Apply all writes up to nine rows at once; the row that says who set a
+    value can leave the newest 50 while the value is still in force."""
+    store = _make_store()
+    await store.async_record_settings_changes(
+        [{"key": "min_off_gap", "old": 480, "new": 1647, "timestamp": "t0",
+          "source": "apply_suggestions"}]
+    )
+    for i in range(60):
+        await store.async_record_settings_changes(
+            [{"key": f"k{i}", "old": i, "new": i + 1, "timestamp": f"t{i + 1}",
+              "source": "user"}]
+        )
+    assert "min_off_gap" not in {r["key"] for r in store.get_settings_changelog()}
+    assert store.get_settings_sources()["min_off_gap"] == {
+        "source": "apply_suggestions", "timestamp": "t0", "value": 1647
+    }
+
+
+async def test_d7_a_failed_save_rolls_the_source_map_back_too():
+    store = _make_store()
+    await store.async_record_settings_changes(
+        [{"key": "a", "old": 1, "new": 2, "timestamp": "t0", "source": "user"}]
+    )
+    store.async_save = AsyncMock(side_effect=OSError("disk full"))
+    with pytest.raises(OSError):
+        await store.async_record_settings_changes(
+            [{"key": "a", "old": 2, "new": 3, "timestamp": "t1",
+              "source": "apply_suggestions"}]
+        )
+    assert store.get_settings_sources() == {
+        "a": {"source": "user", "timestamp": "t0", "value": 2}
+    }
+
+
+async def test_d7_a_stop_moved_by_another_setting_does_not_claim_the_stop():
+    """`_note_stop_in_force` records the Stop another setting moved (old == new on
+    the Stop key, with `old_effective`); that is not a write of the Stop setting."""
+    store = _make_store()
+    await store.async_record_settings_changes(
+        [{"key": "stop_threshold_w", "old": 1.5, "new": 1.5, "old_effective": 1.2,
+          "timestamp": "t0", "source": "apply_suggestions"}]
+    )
+    assert "stop_threshold_w" not in store.get_settings_sources()

@@ -69,7 +69,7 @@
     "apply_trim": "Aplicați tăierea",
     "auto_detect_split": "Detectare automată",
     "auto_label_cycles": "Etichetați ciclurile automat",
-    "auto_label_cycles_tip": "Denumiți ciclurile neetichetate a căror încredere de potrivire depășește pragul.",
+    "auto_label_cycles_tip": "Denumiți ciclurile neetichetate a căror asemănare depășește pragul.",
     "cancel": "Anulați",
     "clear_debug": "Curățați datele de depanare",
     "clear_splits": "Ștergeți",
@@ -89,8 +89,8 @@
     "done": "Terminat",
     "edit": "Editați",
     "export": "Exportați",
-    "force_stop": "Oprire forțată",
-    "force_stop_tip": "Termina imediat ciclul curent și marchează-l ca oprit forțat",
+    "force_stop": "Finalizare",
+    "force_stop_tip": "Aparatul a terminat, dar WashData nu a observat: încheiați acum ciclul ca finalizat",
     "ignore": "Ignorați",
     "import_json": "Importați din JSON",
     "inspect": "Inspectați",
@@ -225,7 +225,13 @@
     "review_something_else": "Altceva…",
     "review_not_sure": "Nu știu",
     "review_prev": "Ciclul anterior",
-    "review_next": "Ciclul următor"
+    "review_next": "Ciclul următor",
+    "apply_fix": "Aplicați corecția",
+    "cancel_cycle": "Anulare",
+    "mark_unloaded": "Marcați ca descărcat",
+    "mark_unloaded_tip": "Ați scos încărcătura: opriți mementoul de descărcare și ștergeți notificarea acestuia",
+    "cancel_cycle_tip": "Ați oprit programul mai devreme: încheiați ciclul fără notificare de finalizare și fără ca WashData să învețe din el",
+    "keep_cycle": "Continuați ciclul"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -245,8 +251,8 @@
     "confidence": {
       "auto": "Trebuie să fie cel puțin egal cu Pragul de potrivire ({match})",
       "learning": "Trebuie să fie cel puțin egal cu Pragul de potrivire ({match})",
-      "match_for_auto": "Trebuie să fie cel mult egal cu Încrederea de etichetare automată ({alc})",
-      "match_for_learning": "Trebuie să fie cel mult egal cu Încrederea de învățare ({lc})"
+      "match_for_auto": "Trebuie să fie cel mult egal cu „Asemănare pentru etichetare automată” ({alc})",
+      "match_for_learning": "Trebuie să fie cel mult egal cu „Asemănare pentru învățare” ({lc})"
     },
     "duration_ratio": {
       "max": "Trebuie să fie mai mare decât Raportul de durată minim ({min})",
@@ -348,6 +354,11 @@
     "poor": "⚠ Calitate slabă a profilului"
   },
   "lbl": {
+    "usage_range": "Perioadă",
+    "usage_range_30": "ultimele 30 de zile",
+    "usage_range_90": "ultimele 90 de zile",
+    "usage_range_365": "ultimul an",
+    "usage_range_all": "tot istoricul",
     "task_name": "Sarcină",
     "every_cycles": "La fiecare (cicluri)",
     "every_days": "La fiecare (zile)",
@@ -381,7 +392,7 @@
     "cohesion_low": "⚠ coeziune scăzută {pct}%",
     "compare_profiles": "Comparați cu profiluri",
     "confidence": "Încredere",
-    "confidence_threshold": "Pragul de încredere",
+    "confidence_threshold": "Pragul de asemănare",
     "correct_duration": "Durată corectată (min, opțional)",
     "correct_profile": "Profil corectat",
     "cost": "Cost",
@@ -448,12 +459,9 @@
     "pg_group_detection": "Declanșatoare de detectare",
     "pg_group_timing": "Reguli de temporizare",
     "pg_idle": "Inactiv",
-    "pg_poor_match": "Potrivire proastă",
     "pg_preset": "Presetare din Zona de test",
     "pg_preset_name": "Numele noii presetări",
     "pg_preset_none": "Selectează o presetare…",
-    "pg_strong_match": "Potrivire puternică",
-    "pg_weak_match": "Potrivire slabă",
     "phase_name": "Numele fazei",
     "name": "Nume",
     "phase_timeline": "Cronologie faze",
@@ -500,7 +508,6 @@
     "quality": "Calitate",
     "tags": "Etichete",
     "at": "la",
-    "pct_match_confidence": "{pct}% încredere de potrivire",
     "ha_restarted": "HA repornit",
     "from_start": "De la început",
     "to_end": "Până la sfârșit",
@@ -567,7 +574,6 @@
     "eta_mins": "~{n} min rămase",
     "pg_recent_runs": "Rulări recente",
     "pg_load_run": "Reîncarcă această rulare",
-    "pg_match_confidence": "Încrederea în potrivire",
     "n_imported_note": ", {n} importate",
     "enable_online": "Activați funcțiile online",
     "anonymous": "Anonim",
@@ -636,6 +642,7 @@
     "rate_quality": "Evaluați calitatea",
     "pg_autolabel": "Etichetare automată",
     "pg_label_review": "Solicită revizuire",
+    "pg_label_none": "Neetichetat",
     "pg_ev_match_reverted": "Potrivire anulată",
     "pg_ev_verified_pause": "Pauză verificată",
     "n_samples": "{n} de eșantioane",
@@ -671,7 +678,15 @@
     "bp_required": "obligatoriu",
     "pg_runs_as": "simulat cu {value}",
     "review_this_cycle": "Acest ciclu",
-    "review_usual": "Obișnuit pentru {name}"
+    "review_usual": "Obișnuit pentru {name}",
+    "similarity": "Asemănare",
+    "pg_similarity": "Asemănare",
+    "match_similarity": "asemănare {value}",
+    "chg_src_suggestions": "aplicat din sugestii",
+    "chg_src_store": "din magazinul comunității",
+    "chg_src_undo_import": "restaurat prin \"Anulați importul\"",
+    "chg_src_import": "dintr-un import",
+    "sug_safety_fix": "Corecție necesară"
   },
   "log": {
     "all_levels": "Toate nivelurile",
@@ -755,8 +770,8 @@
     "wipe_all_title": "Ștergeți toate datele",
     "wipe_all_msg": "⚠️ Aceasta șterge definitiv TOATE ciclurile și profilurile. Această acțiune nu poate fi anulată.",
     "wipe_all_ok": "Ștergeți tot",
-    "force_stop_title": "Opriți forțat ciclul",
-    "force_stop_msg": "Opriți forțat ciclul activ acum? Ciclul va fi salvat ca întrerupt.",
+    "force_stop_title": "Finalizați ciclul",
+    "force_stop_msg": "A terminat aparatul? WashData salvează ciclul ca finalizat și trimite notificarea de finalizare. Un ciclu mai scurt decât Durata Minimă a Ciclului este salvat în continuare ca întrerupt, cu excepția cazului în care a atins cel puțin 55% din durata obișnuită a unui program învățat. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
     "store_import": "Importați ciclu de referință",
     "store_share": "Partajați în magazinul comunității",
     "store_share_device": "Partajați acest dispozitiv",
@@ -772,9 +787,22 @@
     "undo_import_ok": "Anulați importul",
     "undo_import_title": "Anulați ultimul import",
     "bp_replace_title": "Înlocuiți șablonul instalat?",
-    "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el."
+    "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el.",
+    "cancel_cycle_title": "Anulați ciclul",
+    "cancel_cycle_msg": "Anulați ciclul? Este salvat ca întrerupt: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din el.",
+    "cancel_start_msg": "Anulați pornirea? Nu se salvează nimic: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din ea."
   },
   "msg": {
+    "usage_too_short": "Nu există încă suficient istoric pentru a arăta cât de des funcționează.",
+    "usage_rate": "Aproximativ {per_week} cicluri pe săptămână ({per_month} pe lună)",
+    "usage_rate_one": "Aproximativ {per_week} ciclu pe săptămână ({per_month} pe lună)",
+    "usage_rate_few": "Aproximativ {per_week} cicluri pe săptămână ({per_month} pe lună)",
+    "usage_rate_other": "Aproximativ {per_week} de cicluri pe săptămână ({per_month} pe lună)",
+    "usage_gap": ", de obicei o dată la {days} de zile",
+    "usage_gap_one": ", de obicei o dată la {days} zi",
+    "usage_gap_few": ", de obicei o dată la {days} zile",
+    "usage_gap_other": ", de obicei o dată la {days} de zile",
+    "usage_none": "Niciun ciclu în această perioadă.",
     "custom_task_limit": "Ați atins limita de {max} sarcini.",
     "custom_tasks_intro": "Adăugați orice altceva doriți să vi se amintească. O sarcină devine scadentă când este atins oricare dintre intervale; lăsați unul gol sau 0 pentru a-l folosi doar pe celălalt.",
     "maintenance_due_sensor_hint": "Senzorul binar Întreținere scadentă este activ cât timp există o sarcină scadentă, pentru propriile automatizări de notificare.",
@@ -797,7 +825,7 @@
     "artifact_header_other": "{n} de anomalii detectate în timpul acestui ciclu",
     "artifact_pause_detail": "Puterea a scăzut aproape la zero timp de ~{n}s, apoi a revenit. Probabil ușa a fost deschisă sau ciclul a fost pus pe pauză.",
     "artifact_spike_detail": "A depășit banda de putere obișnuită timp de ~{n}s.",
-    "auto_label_intro": "Atribuiți profiluri ciclurilor neetichetate a căror încredere de potrivire depășește pragul.",
+    "auto_label_intro": "Atribuiți profiluri ciclurilor neetichetate a căror asemănare depășește pragul.",
     "cleanup_intro": "Toate ciclurile etichetate suprapuse. Bifați valorile aberante, apoi eliminați-le eticheta (rămân în istoric, dar nu mai modelează acest profil) sau ștergeți-le.",
     "clear_debug_hint": "Eliminați datele de depanare stocate pentru a elibera spațiu.",
     "collecting_data": "Se colectează date. Cicluri încă necesare înainte ca reglajul fin să poată începe: {need} ({current}/{min}).",
@@ -919,7 +947,7 @@
     "toast_delete_failed": "Ștergere eșuată: {error}",
     "toast_error": "Eroare: {error}",
     "toast_failed": "Eșuat: {error}",
-    "toast_force_stop_failed": "Oprire forțată eșuată: {error}",
+    "toast_force_stop_failed": "Finalizare eșuată: {error}",
     "toast_name_required": "Nume obligatoriu",
     "toast_no_automation": "Nu se poate crea automatizare aici",
     "toast_profile_name_required": "Numele profilului este obligatoriu",
@@ -1043,6 +1071,7 @@
     "coverage_gap_cluster": "Ciclurile recente neetichetate ({count}) de aproximativ {min} min par să fie un singur program pe care nu l-ați creat încă.",
     "pg_label_yes": "Ar fi etichetat \"{name}\" la sfârșitul ciclului",
     "pg_label_no": "Ar solicita revizuire: {reason}",
+    "pg_label_skip": "Nu ar fi etichetat și nu ar solicita revizuire: {reason}",
     "live_match_debug_tip": "Încredere: cât de bine se potrivește curba de putere curentă cu profilul candidat principal (0-100%). Ambiguu: cei mai buni doi candidați au scoruri la mai puțin de 5% unul de altul; eticheta rămâne incertă până la finalul ciclului.",
     "feedback_detected": "WashData a detectat: {name}",
     "import_undo_hint": "Se păstrează un punct de restaurare de dinainte de ultimul import ({when}): {profiles} profil(uri) și {cycles} ciclu(ri).",
@@ -1050,9 +1079,8 @@
     "pg_in_sample_note": "Aceste cicluri au ajutat la construirea profilurilor cu care sunt comparate, deci rezultatele sunt optimiste: așteptați-vă la ceva mai puține potriviri corecte pe cicluri noi.",
     "hist_tail_trimmed": "Au fost eliminate {min} min de așteptare după sfârșitul ciclului, la fel cum face integrarea în timp real",
     "invalid_threshold_pair": "Pragul de Oprire ({stop} W) trebuie să fie sub Pragul de Pornire ({start} W). Nu s-a salvat nimic; modificați-le pe amândouă împreună.",
-    "end_gate_check_failed": "Setările de temporizare sugerate nu au putut fi verificate în raport cu pauzele acestui aparat. Nu s-a salvat nimic; încercați din nou.",
+    "end_gate_check_failed": "Corecția necesară nu a putut fi verificată în raport cu ciclurile acestui aparat. Nu s-a salvat nimic; încercați din nou.",
     "analysis_superseded": "Setările sau datele ciclurilor s-au schimbat în timpul analizei. Rulați-o din nou.",
-    "analysis_check_failed": "Setările de temporizare sugerate nu au putut fi verificate în raport cu pauzele acestui aparat. Rulați-o din nou.",
     "apply_cycles_changed": "Un ciclu a fost salvat în timp ce se aplicau sugestiile. Nicio setare nu a fost modificată, iar sugestiile au fost șterse. Rulați din nou analiza sugestiilor.",
     "hist_truncated": "oprit la limita de {n} citiri, așa că restul istoricului nu a fost analizat",
     "hist_warn_kw": "Cea mai mare citire este doar {w}. Acest senzor pare să raporteze kilowați; WashData are nevoie de wați, așa că nu se poate detecta niciun ciclu.",
@@ -1098,7 +1126,8 @@
     "extend_no_history": "Home Assistant nu are citiri de la această priză după ciclu.",
     "extend_overlaps": "Sfârșitul nu poate fi mutat după începutul ciclului următor.",
     "extend_too_far": "Sfârșitul poate fi mutat cu cel mult 4 h după ciclul înregistrat.",
-    "extend_not_live": "Doar un ciclu înregistrat de acest dispozitiv poate fi prelungit."
+    "extend_not_live": "Doar un ciclu înregistrat de acest dispozitiv poate fi prelungit.",
+    "toast_cancel_failed": "Anulare eșuată: {error}"
   },
   "phase_desc": {
     "anti_crease": "Rotiri scurte ocazionale ale tamburului după finalizare pentru a reduce șifonarea.",
@@ -1184,7 +1213,7 @@
       "label": "Temporizare și Watchdog"
     },
     "triggers": {
-      "intro": "Extra opționale: declanșator de final, senzor de ușă, comutator de pauză și memento de descărcare.",
+      "intro": "Extra opționale: declanșator de final, senzor de ușă, comutator de pauză și confirmare de descărcare.",
       "label": "Declanșatoare și Uși"
     }
   },
@@ -1214,15 +1243,15 @@
       "label": "Putere Maximă Anti-Șifonare"
     },
     "auto_label_confidence": {
-      "doc": "Scorul de potrivire la finalul ciclului de la care programul este etichetat fără întrebare. Creșteți-l pentru mai multă certitudine; scădeți-l pentru a eticheta automat mai multe cicluri. Păstrați-l peste Încredere Învățare.",
-      "label": "Încredere Etichetare Automată"
+      "doc": "Asemănarea la finalul ciclului de la care programul este etichetat fără întrebare. Creșteți-o pentru mai multă certitudine; scădeți-o pentru a eticheta automat mai multe cicluri. Păstrați-o peste „Asemănare pentru învățare”.",
+      "label": "Asemănare pentru etichetare automată"
     },
     "auto_maintenance": {
       "doc": "Curățare de noapte: etichetează ciclurile vechi care acum se potrivesc clar unui program, reconstruiește curbele programelor, actualizează marcajele de anomalie și sănătatea ciclurilor și elimină urmele de depanare dacă Salvați Urmele de Depanare este oprit. Ciclurile și urmele lor de putere sunt păstrate mereu.",
       "label": "Întreținere Automată (curățare nocturnă)"
     },
     "completion_min_seconds": {
-      "doc": "Ciclurile mai scurte de atât (rulări de test, ușa deschisă pentru a mai pune o șosetă) sunt salvate ca Întrerupt și nu primesc notificare de final.",
+      "doc": "Ciclurile mai scurte de atât (rulări de test, ușa deschisă pentru a mai pune o șosetă) sunt salvate ca Întrerupt și nu primesc notificare de final. Un program scurt pe care WashData l-a învățat contează totuși ca finalizat dacă a atins cel puțin 55% din durata sa obișnuită și cel puțin 2,5 min (5 s la o pompă).",
       "label": "Durata Minimă a Ciclului"
     },
     "curve_preroll_seconds": {
@@ -1285,8 +1314,8 @@
       "label": "Durata Minimă (Întrerupt)"
     },
     "learning_confidence": {
-      "doc": "Scorul minim de potrivire pentru a eticheta un ciclu încheiat. Un câștigător clar este etichetat; un caz strâns ajunge în coada de revizuire din Cicluri. Sub acest prag nu se etichetează și nu se întreabă nimic. Păstrați-l sub Încredere Etichetare Automată.",
-      "label": "Încredere Învățare"
+      "doc": "Asemănarea minimă pentru a eticheta un ciclu încheiat. Un câștigător clar este etichetat; un caz strâns ajunge în coada de revizuire din Cicluri. Sub acest prag nu se etichetează și nu se întreabă nimic. Păstrați-o sub „Asemănare pentru etichetare automată”.",
+      "label": "Asemănare pentru învățare"
     },
     "linked_device": {
       "doc": "Opțional. Afișați acest dispozitiv WashData sub alt dispozitiv (de ex. priza inteligentă) în Home Assistant, ca „Conectat prin ...”.",
@@ -1357,12 +1386,11 @@
       "label": "Servicii Progres în Timp Real"
     },
     "notify_only_when_home": {
-      "doc": "Notificați doar când cel puțin una dintre persoanele de mai sus este acasă.",
       "label": "Notificați Doar Când Acasă"
     },
     "notify_people": {
-      "doc": "Entități person.* pe care le verifică „Notificați Doar Când Acasă”.",
-      "label": "Persoane (pentru Doar Când Acasă)"
+      "doc": "Notificările așteaptă până când cel puțin una dintre aceste persoane este acasă. Lăsați gol pentru a notifica mereu.",
+      "label": "Notificați Doar Când Una Dintre Aceste Persoane Este Acasă"
     },
     "notify_pre_complete_message": {
       "doc": "Textul fiecărei actualizări de progres în timp real. Variabile de șablon: {device}, {program}, {minutes} (minute rămase), {finish_time} (ora estimată de finalizare, ex. 14:30). Cu orice altă variabilă se folosește textul implicit.",
@@ -1389,15 +1417,15 @@
       "label": "Titlu Notificare"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minute după finalul unui ciclu până la mementoul „descărcați mașina”. 0 îl dezactivează.",
-      "label": "Întârziere Reamintire Descărcare"
+      "doc": "Minute după finalul unui ciclu până la memento și între repetări.",
+      "label": "Întârziere Reamintire"
     },
     "notify_unload_repeat": {
-      "doc": "Retrimiteți mementoul de descărcare la fiecare „Întârziere Reamintire Descărcare” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă). Necesită o Entitate Senzor Ușă, o Entitate Confirmare Descărcare sau „Confirmă Descărcarea Manual”.",
+      "doc": "Retrimiteți mementoul la fiecare „Întârziere Reamintire” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă). Dacă proprietarul telefonului nu este acasă, apare în schimb „Amintește-mi acasă”: telefoanele sale tac și primesc un singur memento când ajunge.",
       "label": "Repetă Până la Confirmarea Descărcării"
     },
     "off_delay": {
-      "doc": "Cât timp trebuie să rămână puterea scăzută înainte ca ciclul să se încheie. Dacă puterea revine în acest timp, ciclul continuă. Mașinile de spălat vase pot sta 20-60 min în repaus la uscare, deci setați-o mai lungă de atât.",
+      "doc": "Timpul minim în care puterea trebuie să rămână scăzută înainte ca ciclul să se încheie. Dacă puterea revine în acest timp, ciclul continuă. Pauzele lungi, cum ar fi uscarea la o mașină de spălat vase, sunt acoperite de setarea Pauză Minimă de Oprire, deci această setare nu trebuie să le depășească.",
       "label": "Întârziere la Oprire"
     },
     "pause_cuts_power": {
@@ -1429,7 +1457,7 @@
       "label": "Raport Durată Minimă"
     },
     "profile_match_threshold": {
-      "doc": "Scorul de potrivire în timp real de care are nevoie un ciclu înainte ca Terminarea inteligentă sau finalul anti-șifonare să îl poată încheia mai devreme. Nu schimbă programul afișat. Creșteți-l dacă potrivirile slabe încheie ciclurile prea devreme; scădeți-l dacă potrivirile clare așteaptă întreaga întârziere la oprire.",
+      "doc": "Asemănarea de care are nevoie o potrivire în timp real înainte ca Terminarea inteligentă sau finalul anti-șifonare să poată încheia ciclul mai devreme. Nu schimbă programul afișat. Creșteți-o dacă potrivirile slabe încheie ciclurile prea devreme; scădeți-o dacă potrivirile clare așteaptă întreaga întârziere la oprire.",
       "label": "Prag de Potrivire"
     },
     "progress_reset_delay": {
@@ -1541,11 +1569,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entitate Confirmare Descărcare",
-      "doc": "Opțional. Orice entitate care confirmă că încărcătura a fost scoasă, pentru mașinile fără senzor de ușă (un buton, input_button, senzor de mișcare, scenă). Contează orice schimbare de stare, cu excepția opririi sau a trecerii în indisponibil. Activează și mementoul de descărcare."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmă Descărcarea Manual",
-      "doc": "Folosiți mementoul de descărcare fără senzor de ușă sau entitate de confirmare. Confirmați descărcarea din propria automatizare cu butonul „Marcați ca descărcat” sau cu serviciul ha_washdata.mark_unloaded. Ignorat când este setată o Entitate Senzor Ușă."
+      "doc": "Opțional. Orice entitate care confirmă că încărcătura a fost scoasă, pentru mașinile fără senzor de ușă (un buton, input_button, senzor de mișcare, scenă). Contează orice schimbare de stare, cu excepția opririi sau a trecerii în indisponibil."
     },
     "notify_icon_color": {
       "label": "Culoare Notificare",
@@ -1553,6 +1577,14 @@
     },
     "share_name": {
       "doc": "Afișați numele contului dvs. ca autor al ciclurilor pe care le partajați. Oprit: partajate fără nume."
+    },
+    "notify_unload_enabled": {
+      "label": "Reamintire Descărcare",
+      "doc": "După un ciclu încheiat, vă reamintește să scoateți încărcătura. Funcționează singur: atingeți „Descărcat” în notificare (aplicația mobilă) sau apăsați butonul Marcați ca descărcat. Descărcarea poate fi confirmată și de o Entitate Senzor Ușă sau de o Entitate Confirmare Descărcare (Declanșatoare și Uși)."
+    },
+    "notify_unload_message": {
+      "label": "Mesaj Reamintire",
+      "doc": "Corpul mementoului. Variabile: {device}, {duration} (minute de la final), {duration_hm} (1 h 05 min), {delay} (valoarea Întârziere Reamintire). Cu orice altă variabilă se folosește textul implicit."
     }
   },
   "setting_group": {
@@ -1633,6 +1665,12 @@
     },
     "profile_evidence": {
       "label": "Baza Profilurilor"
+    },
+    "unload_confirmation": {
+      "label": "Confirmare Descărcare"
+    },
+    "pump": {
+      "label": "Pompă"
     }
   },
   "status": {
@@ -1711,10 +1749,13 @@
     "auto_label_complete": "Etichetare automată finalizată",
     "automation_deleted": "Automatizare ștearsă",
     "correction_submitted": "Corecție trimisă",
-    "cycle_force_stopped": "Ciclu oprit forțat",
+    "cycle_force_stopped": "Ciclu finalizat",
     "cycle_labelled": "Ciclu etichetat",
     "cycle_paused": "Ciclu în pauză",
     "cycle_resumed": "Ciclu reluat",
+    "marked_unloaded": "Marcat ca descărcat",
+    "unload_nothing_waiting": "Nu există nimic de descărcat",
+    "mark_unloaded_failed": "Nu s-a putut marca ca descărcat: {error}",
     "cycle_trimmed": "Ciclu tăiat",
     "cycles_merged": "Cicluri îmbinate",
     "envelope_rebuilt": "Plic reconstruit",
@@ -1789,7 +1830,10 @@
     "store_import_failed": "Importul a eșuat: {error}",
     "store_imported": "Importat în {profile}",
     "store_no_appliance": "Stabiliți mai întâi marca și modelul aparatului dvs. în Setări.",
+    "store_not_english": "Magazinul comunității acceptă doar limba engleză: litere A-Z, cifre și punctuație obișnuită, cel mult {max} caractere. Modificați „{value}” și partajați din nou.",
+    "store_no_letter_or_digit": "În magazinul comunității, un nume trebuie să conțină cel puțin o literă sau o cifră. Modificați „{value}” și partajați din nou.",
     "store_share_failed": "Partajarea a eșuat: {error}",
+    "store_already_shared": "Există deja în magazinul comunității ca \"{program}\".",
     "store_shared": "Partajat în magazinul comunității, în așteptarea examinării.",
     "appliance_added": "Aparat adăugat, în așteptarea aprobării",
     "contrib_device_changed": "Adăugat în magazinul comunității, dar dispozitivul selectat s-a schimbat în timp ce formularul era deschis. Selectați-l în Setări.",
@@ -1867,7 +1911,9 @@
     "copy_failed": "Copiere eșuată. Selectați textul și copiați-l manual.",
     "automation_label_failed": "Automatizare creată, dar eticheta sau categoria WashData nu a putut fi adăugată.",
     "review_answered": "Salvat: {program}",
-    "cycle_extended": "Sfârșitul ciclului a fost mutat; citirile înregistrate au fost adăugate"
+    "cycle_extended": "Sfârșitul ciclului a fost mutat; citirile înregistrate au fost adăugate",
+    "cycle_cancelled": "Ciclu anulat",
+    "cancel_no_cycle": "Niciun ciclu activ de anulat"
   },
   "suggestion": {
     "observed_label": "Observat",
@@ -1876,21 +1922,9 @@
         "higher": "Etichetează mai puține cicluri automat; mai multe merg la revizuire",
         "lower": "Etichetează mai multe cicluri automat; unele pot fi identificate greșit"
       },
-      "end_energy_threshold": {
-        "higher": "Închide doar ciclurile care au consumat energie substanțială",
-        "lower": "Închide și cicluri scurte sau cu consum redus de energie"
-      },
       "learning_confidence": {
-        "higher": "Învață doar din potriviri foarte sigure – mai lent dar mai fiabil",
+        "higher": "Învață doar din potriviri apropiate; mai lent dar mai fiabil",
         "lower": "Învață din mai multe cicluri; modelul poate fi mai puțin precis"
-      },
-      "min_off_gap": {
-        "higher": "Este nevoie de mai mult timp de inactivitate înainte de a începe un nou ciclu",
-        "lower": "O pauză scurtă declanșează un nou ciclu – rulările consecutive pot fi împărțite"
-      },
-      "min_power": {
-        "higher": "Mai puțin sensibil la consumul de repaus; poate rata programe foarte silențioase",
-        "lower": "Mai sensibil; poate înregistra consumul în standby ca activitate"
       },
       "no_update_active_timeout": {
         "higher": "Mai mult timp înainte de a declara un ciclu blocat",
@@ -1901,7 +1935,7 @@
         "lower": "Detectare mai rapidă a finalului – funcționează bine pentru aparate cu pornire/oprire clară"
       },
       "profile_match_threshold": {
-        "higher": "Confirmă doar potriviri de înaltă încredere; mai multe cicluri rămân neetichetate",
+        "higher": "Confirmă doar potrivirile mai apropiate; mai multe cicluri rămân neetichetate",
         "lower": "Potrivește mai multe cicluri; unele pot fi ușor greșite"
       },
       "start_threshold_w": {
@@ -1924,17 +1958,12 @@
       "match_interval_capped": "Limitat astfel încât {persistence} potriviri consecutive să încapă în {pct}% din cel mai scurt program ({shortest}s); singură, cadența de actualizare (mediană={median}s) ar fi sugerat un interval mai lung.",
       "match_interval_floored": "Cel mai scurt program ({shortest}s) ar limita această valoare la {cap}s, sub minimul de {minimum}s, așa că se folosește minimul: {persistence} potriviri consecutive durează {budget}s, peste {pct}% din acel program. Potrivirea rulează doar când sosește o citire (mediana={median}s), deci nu costă nimic.",
       "max_duration_ratio": "Pe baza duratelor ciclurilor etichetate (p95={p95}).",
-      "min_off_gap": "Pe baza a {gaps} intervale între cicluri observate (p05={p05}s). Limita inferioară a dispozitivului: {floor}s.",
-      "min_off_gap_bridge": "Dimensionat pentru a acoperi cea mai lungă perioadă de liniște din interiorul unui ciclu: {span}s + 60s marjă, din {spans} intervale acoperite pe {cycles} cicluri curate (rămâne sub intervalul dvs. minim de {ceiling}s dintre două încărcături consecutive).",
-      "min_power": "40% din cea mai mică putere activă p05 ({p05}W) pe {cycles} cicluri curate, menținând pragul de oprire sub consumul real.{excl}",
       "no_update_timeout": "Pe baza cadenței de actualizare observate (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "S-a folosit minimul sigur specific dispozitivului pentru {device} ({floor}s).",
       "off_delay_generic_floor": "S-a folosit minimul sigur generic ({floor}s).",
       "off_delay_pauses": "Dimensionat pentru a depăși pauzele reale: pauza p95 din interiorul ciclului {p95}s + 60s marjă, din {pauses} pauze pe {cycles} cicluri curate (limită inferioară {floor}s).",
       "standby_floor": "Fiecare ciclu recent consuma încă {idle}W la final, deci un prag mai mic nu va putea detecta niciodată că aparatul se oprește. Menținut deasupra; cele {cycles} cicluri curate înregistrate nu au scăzut niciodată sub acest prag mai mult de {pause}s.",
-      "thr_batch": "Chiar peste cea mai mică putere activă (p05) din {cycles} cicluri ({p05}W), ca pornirile să fie prinse devreme și pragul de oprire să rămână sub cea mai mică putere de funcționare.",
       "watchdog": "Păstrat cât mai mic în siguranță (puțin peste intervalul de actualizare p95 de {p95}s și cel puțin 2x intervalul de eșantionare de {median}s, min. 30s), astfel încât blocajele să fie surprinse rapid fără opriri false.",
-      "end_energy_floor": "Ridicat la minimul implicat de pragul de oprire ({stop} W) pe durata întârzierii la oprire ({off_delay} s); sub acesta, ciclul se poate încheia doar printr-o cale de rezervă.",
       "max_duration_ratio_default": "Revenire la valoarea implicită: o limită superioară mai mică respinge programul corect ori de câte ori un ciclu durează mai mult decât de obicei.",
       "min_duration_ratio_default": "Revenire la valoarea implicită: o limită inferioară mai mare împiedică recunoașterea unui ciclu în desfășurare până când acesta este bine avansat.",
       "start_above_running": "Puterea de funcționare scăzută tipică a acestui aparat este {low} W, dar pragul de pornire este {start} W, deci un ciclu la acest nivel nu pornește niciodată. Pragul de pornire setat la jumătate din acest nivel, pragul de oprire sub acesta."
@@ -1994,17 +2023,17 @@
   },
   "col": {
     "profile_tip": "Numele programului corespunzător. Neetichetat înseamnă că niciun profil nu a corespuns la sfârșitul ciclului.",
-    "status_tip": "Rezultatul ciclului: Finalizat (sfârșit natural), Întrerupt (scădere bruscă de putere), Oprit forțat (manual) sau Necesită revizuire (feedback în așteptare).",
+    "status_tip": "Rezultatul ciclului: Finalizat (s-a încheiat singur sau prin Finalizare), Întrerupt (o scădere bruscă de putere sau Anulare), Oprit forțat (încheiat de o limită de siguranță sau de watchdog) sau Necesită revizuire (feedback în așteptare).",
     "date_tip": "Data și ora la care a început ciclul.",
     "duration_tip": "Durata totală de rulare a ciclului, de la început până la sfârșit.",
     "energy_tip": "Energia totală consumată (kWh), calculată din putere în timp.",
     "cost_tip": "Costul energiei pentru acest ciclu, fixat la final. Cu Cost Ponderat în Timp activat, fiecare moment este taxat la propriul preț; altfel la prețul de la final. Setați un preț în Setări pentru a completa aceasta.",
-    "confidence_tip": "Încrederea de potrivire a profilului (0-100%). Cât de bine s-a potrivit curba de putere a ciclului cu programul identificat.",
     "flags_tip": "Semnale de revizuire, anomalie și sursă pentru ciclu. Treceți cu cursorul peste o pictogramă pentru detalii.",
     "cost_dynamic_tip": "Ponderat în timp: taxat la prețul în vigoare în timpul ciclului (preț efectiv {price} {cur}/kWh).",
     "dbg_conf": "Încr.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corel."
+    "dbg_corr": "Corel.",
+    "similarity_tip": "Cât de mult seamănă curba de putere, durata și energia ciclului cu cele ale programului, de la 0 la 1. O asemănare, nu probabilitatea ca programul să fie cel corect."
   },
   "stat": {
     "avg": "medie",
@@ -2015,7 +2044,7 @@
     "last_run": "ultima rulare {v}",
     "score": "scor {pct}%",
     "duration_cv": "CV al duratei {pct}%",
-    "avg_confidence": "încredere medie {pct}%"
+    "avg_similarity": "asemănare medie {value}"
   },
   "pg_evd": {
     "detected": "Detectorul a recunoscut că un ciclu a început.",
@@ -2075,7 +2104,8 @@
   "tip": {
     "add_brand": "Marca nu este listată? Adăugați-o în catalogul comunității",
     "add_appliance": "Modelul nu este listat? Adăugați aparatul dvs. în catalogul comunității",
-    "add_profile": "Adăugați un profil pentru acest aparat pe site-ul comunității"
+    "add_profile": "Adăugați un profil pentru acest aparat pe site-ul comunității",
+    "sug_safety_fix": "Corectează o setare care împiedică ciclurile acestui aparat să se încheie sau să pornească. Această sugestie nu poate fi dezactivată."
   },
   "task": {
     "reprocess": {
@@ -2110,6 +2140,9 @@
     },
     "store_download": {
       "running": "Se descarcă din magazin"
+    },
+    "store_upload": {
+      "running": "Se partajează în magazin"
     }
   },
   "setup": {
@@ -2156,6 +2189,16 @@
     }
   },
   "card": {
+    "elapsed": "Timp scurs: {time}",
+    "finish_at": "Se termină la {time}",
+    "last_cycle": "Ultimul ciclu: {program}",
+    "last_cycle_plain": "Ultimul ciclu",
+    "cycles_total": "Cicluri: {count}",
+    "per_week": "Aproximativ {per_week} cicluri pe săptămână",
+    "per_week_one": "Aproximativ {per_week} ciclu pe săptămână",
+    "per_week_few": "Aproximativ {per_week} cicluri pe săptămână",
+    "per_week_other": "Aproximativ {per_week} de cicluri pe săptămână",
+    "ended": "Finalizat {when}",
     "min": "min",
     "entity_not_found": "Entitate negăsită",
     "running_long": "Întârziere",
@@ -2164,6 +2207,18 @@
     "progress": "progres",
     "show_time_remaining": "Afișează timpul rămas",
     "show_percentage": "Afișează procentajul",
+    "maintenance": {
+      "off": "Oprit",
+      "show_due": "Doar sarcinile scadente",
+      "show_all": "Toate sarcinile, cu progresul lor",
+      "no_reminders": "Niciun memento setat.",
+      "not_found": "Nu s-au găsit mementouri de întreținere pentru acest aparat.",
+      "setup": "Configurați-le în WashData",
+      "mark_done": "Marcați ca efectuat",
+      "confirm": "Atingeți din nou pentru a confirma",
+      "position_top": "Sus",
+      "position_bottom": "Jos"
+    },
     "layout": {
       "tile": "Dală (compact)",
       "detail": "Detaliat (complet)",
@@ -2172,13 +2227,23 @@
     "btn": {
       "pause": "Pauză",
       "resume": "Reluare",
-      "terminate": "Încheie ciclul",
+      "terminate": "Finalizare",
       "record_start": "Porniți înregistrarea",
       "record_stop": "Opriți înregistrarea",
       "program": "Program",
-      "open_panel": "Deschide WashData"
+      "open_panel": "Deschide WashData",
+      "cancel": "Anulare",
+      "unload": "Marcați ca descărcat"
     },
     "editor": {
+      "show_power": "Afișează puterea actuală",
+      "show_elapsed": "Afișează timpul scurs",
+      "show_finish_time": "Afișează ora de finalizare",
+      "show_last_cycle": "Afișează ultimul ciclu când este inactiv",
+      "show_usage": "Afișează numărul de cicluri și frecvența de utilizare",
+      "maintenance": "Sarcini de întreținere",
+      "maintenance_position": "Poziția întreținerii",
+      "maintenance_mark_done": "Afișează butonul Marcați ca efectuat",
       "layout": "Aspect",
       "entity": "Entitatea aparatului",
       "entities": "Aparate",
@@ -2207,6 +2272,9 @@
   "note": {
     "off_delay": {
       "effective": "Un ciclu încheiat așteaptă de fapt {eff} s, nu {delay} s: Pauza Minimă de Oprire ({gap} s) este mai lungă și are prioritate."
+    },
+    "end_setting": {
+      "default": "Implicit: {value}"
     }
   },
   "access": {
@@ -2218,7 +2286,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Niciun program nu se potrivește",
-    "below_floor": "Sub Încredere Învățare",
+    "below_floor": "Sub „Asemănare pentru învățare”",
     "ambiguous": "Potrivire marcată ca ambiguă",
     "margin": "Prea aproape de al doilea candidat",
     "unknown_profile": "Programul nu mai există",

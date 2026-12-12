@@ -70,13 +70,14 @@
       data = data || {};
       window.__svc = [];
       return {
-        locale: { language: data.language || 'en' },
+        locale: { language: data.language || 'en', time_format: data.timeFormat, time_zone: data.timeZoneMode },
+        user: { is_admin: !!data.isAdmin },
         language: data.language || 'en',
         connection: {},
         states: data.states || {},
         entities: data.entities || {},
         devices: data.devices || {},
-        config: { currency: data.currency || 'EUR' },
+        config: { currency: data.currency || 'EUR', time_zone: data.timeZone || 'UTC' },
         callWS: () => Promise.resolve({ state_colors: data.stateColors || {} }),
         // Mirror HA: append the entity's unit when present, else the raw state.
         formatEntityState: (o) => {
@@ -87,7 +88,11 @@
           const u = o.attributes && o.attributes.unit_of_measurement;
           return u ? `${o.state} ${u}` : String(o.state);
         },
-        callService: (d, s, sd, t) => { window.__svc.push({ domain: d, service: s, data: sd, target: t }); },
+        callService: (d, s, sd, t) => {
+          window.__svc.push({ domain: d, service: s, data: sd, target: t });
+          // data.svcError: the service rejects, as HA does for a read-only user.
+          return data.svcError ? Promise.reject(new Error(data.svcError)) : Promise.resolve();
+        },
       };
     }
 

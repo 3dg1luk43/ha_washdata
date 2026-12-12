@@ -435,9 +435,14 @@ class _UploadRecorder:
         self.sent.append(args)
         return "store-cycle"
 
-    async def upload_device_bundle(self, *args: Any) -> dict[str, Any]:
+    async def upload_device_bundle(self, *args: Any, **_kw: Any) -> dict[str, Any]:
         self.sent.append(args)
         return {"ok": True, "cycle_ids": ["store-cycle"]}
+
+    async def cycle_exists(self, _cycle_id: str) -> bool:
+        # A fixed id is not the content hash the bridge predicts, so the second share
+        # looks like a copy elsewhere (item 746); "gone" lets it upload as this test wants.
+        return False
 
     def last_error(self) -> None:
         return None

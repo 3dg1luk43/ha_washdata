@@ -1,5 +1,16 @@
 {
   "card": {
+    "elapsed": "Praėjo {time}",
+    "finish_at": "Baigsis {time}",
+    "last_cycle": "Paskutinis ciklas: {program}",
+    "last_cycle_plain": "Paskutinis ciklas",
+    "cycles_total": "Ciklų: {count}",
+    "per_week": "Ciklų per savaitę: apie {per_week}",
+    "per_week_one": "Ciklų per savaitę: apie {per_week}",
+    "per_week_few": "Ciklų per savaitę: apie {per_week}",
+    "per_week_many": "Ciklų per savaitę: apie {per_week}",
+    "per_week_other": "Ciklų per savaitę: apie {per_week}",
+    "ended": "Baigėsi {when}",
     "min": "min",
     "entity_not_found": "Objektas nerastas",
     "running_long": "Veikia ilgai",
@@ -8,6 +19,18 @@
     "progress": "eiga",
     "show_time_remaining": "Rodyti likusį laiką",
     "show_percentage": "Rodyti procentus",
+    "maintenance": {
+      "off": "Išjungta",
+      "show_due": "Tik reikalingos užduotys",
+      "show_all": "Visos užduotys su eiga",
+      "no_reminders": "Priminimų nenustatyta.",
+      "not_found": "Šiam prietaisui nerasta priežiūros priminimų.",
+      "setup": "Nustatykite juos WashData skydelyje",
+      "mark_done": "Pažymėti kaip atliktą",
+      "confirm": "Bakstelėkite dar kartą, kad patvirtintumėte",
+      "position_top": "Viršuje",
+      "position_bottom": "Apačioje"
+    },
     "layout": {
       "tile": "Plytelė (kompaktiška)",
       "detail": "Detali (išsami)",
@@ -16,13 +39,23 @@
     "btn": {
       "pause": "Pristabdyti",
       "resume": "Tęsti",
-      "terminate": "Baigti ciklą",
+      "terminate": "Užbaigti",
       "record_start": "Pradėti įrašymą",
       "record_stop": "Sustabdyti įrašymą",
       "program": "Programa",
-      "open_panel": "Atidaryti WashData"
+      "open_panel": "Atidaryti WashData",
+      "cancel": "Atšaukti",
+      "unload": "Pažymėti kaip iškrautą"
     },
     "editor": {
+      "show_power": "Rodyti dabartinę galią",
+      "show_elapsed": "Rodyti praėjusį laiką",
+      "show_finish_time": "Rodyti pabaigos laiką",
+      "show_last_cycle": "Rodyti paskutinį ciklą, kai prietaisas neveikia",
+      "show_usage": "Rodyti ciklų skaičių ir veikimo dažnumą",
+      "maintenance": "Priežiūros užduotys",
+      "maintenance_position": "Priežiūros vieta",
+      "maintenance_mark_done": "Rodyti mygtuką „Pažymėti kaip atliktą“",
       "layout": "Išdėstymas",
       "entity": "Prietaiso objektas",
       "entities": "Prietaisai",
@@ -119,7 +152,7 @@
     "apply_trim": "Taikyti apkarpymą",
     "auto_detect_split": "Automatinis aptikimas",
     "auto_label_cycles": "Automatinio ženklinimo ciklai",
-    "auto_label_cycles_tip": "Priskirti programą nepažymėtiems ciklams, kurių atitikties patikimumas viršija slenkstį.",
+    "auto_label_cycles_tip": "Priskirti programą nepažymėtiems ciklams, kurių panašumas viršija slenkstį.",
     "cancel": "Atšaukti",
     "clear_debug": "Išvalyti derinimo duomenis",
     "clear_splits": "Išvalyti",
@@ -139,8 +172,8 @@
     "done": "Atlikta",
     "edit": "Redaguoti",
     "export": "Eksportuoti",
-    "force_stop": "Priverstinis sustabdymas",
-    "force_stop_tip": "Nedelsdami nutraukti dabartinį ciklą ir pažymėti jį kaip priverstinai sustabdytą",
+    "force_stop": "Užbaigti",
+    "force_stop_tip": "Prietaisas jau baigė, bet WashData to nepastebėjo: užbaigti ciklą dabar ir išsaugoti kaip užbaigtą",
     "ignore": "Ignoruoti",
     "import_json": "Importuoti iš JSON",
     "inspect": "Apžiūrėti",
@@ -278,11 +311,20 @@
     "review_something_else": "Kažkas kita…",
     "review_not_sure": "Nežinau",
     "review_prev": "Ankstesnis ciklas",
-    "review_next": "Kitas ciklas"
+    "review_next": "Kitas ciklas",
+    "apply_fix": "Taikyti pataisymą",
+    "cancel_cycle": "Atšaukti",
+    "mark_unloaded": "Pažymėti kaip iškrautą",
+    "mark_unloaded_tip": "Išėmėte turinį: sustabdyti iškrovimo priminimą ir išvalyti jo pranešimą",
+    "cancel_cycle_tip": "Sustabdėte programą anksčiau laiko: užbaigti ciklą be pabaigos pranešimo ir iš jo nesimokyti",
+    "keep_cycle": "Palikti ciklą veikti"
   },
   "note": {
     "off_delay": {
       "effective": "Pasibaigęs ciklas iš tikrųjų laukia {eff} s, o ne {delay} s: Min. išjungimo tarpas ({gap} s) yra ilgesnis ir turi pirmenybę."
+    },
+    "end_setting": {
+      "default": "Numatytoji reikšmė: {value}"
     }
   },
   "conflict": {
@@ -303,8 +345,8 @@
     "confidence": {
       "auto": "Turi būti lygus arba aukščiau atitikimo slenksčio ({match})",
       "learning": "Turi būti lygus arba aukščiau atitikimo slenksčio ({match})",
-      "match_for_auto": "Turi būti lygus arba žemiau automatinio žymėjimo pasitikėjimo ({alc})",
-      "match_for_learning": "Turi būti lygus arba žemiau mokymosi pasitikėjimo ({lc})"
+      "match_for_auto": "Negali viršyti Automatinio žymėjimo panašumo ({alc})",
+      "match_for_learning": "Negali viršyti Mokymosi panašumo ({lc})"
     },
     "duration_ratio": {
       "max": "Turi būti daugiau nei minimalaus trukmės santykio ({min})",
@@ -406,6 +448,11 @@
     "poor": "⚠ Prasta profilio kokybė"
   },
   "lbl": {
+    "usage_range": "Laikotarpis",
+    "usage_range_30": "pastarosios 30 dienų",
+    "usage_range_90": "pastarosios 90 dienų",
+    "usage_range_365": "pastarieji metai",
+    "usage_range_all": "visa istorija",
     "envelope_position_tip": "Padėtis atpažintos programos įrašytoje kreivėje: {pct}%. Nustatoma lyginant ciklą su profiliu, todėl lieka teisinga, kai ciklas ilgesnis ar trumpesnis. Atnaujinama, kai prietaisas tyli, todėl gali vėluoti.",
     "envelope_position": "kreivė {pct}%",
     "aria_playground_chart3": "Interaktyvus ciklo galios grafikas: užveskite žymeklį, kad nuskaitytumėte laiką/galią, slinkite arba priartinkite dviem pirštais, vilkite, kad pastumtumėte",
@@ -440,7 +487,7 @@
     "cohesion_low": "⚠ maža sanglauda {pct}%",
     "compare_profiles": "Palyginkite su profiliais",
     "confidence": "Pasitikėjimas",
-    "confidence_threshold": "Pasitikėjimo slenkstis",
+    "confidence_threshold": "Panašumo slenkstis",
     "correct_duration": "Tinkama trukmė (min., neprivaloma)",
     "correct_profile": "Teisingas profilis",
     "cost": "Kaina",
@@ -501,12 +548,9 @@
     "pg_group_detection": "Aptikimo trigeriai",
     "pg_group_timing": "Laiko taisyklės",
     "pg_idle": "Tuščia eiga",
-    "pg_poor_match": "Prasta atitiktis",
     "pg_preset": "Bandymų aikštelės rinkinys",
     "pg_preset_name": "Naujo rinkinio pavadinimas",
     "pg_preset_none": "Pasirinkite rinkinį…",
-    "pg_strong_match": "Stipri atitiktis",
-    "pg_weak_match": "Silpna atitiktis",
     "phase_name": "Fazės pavadinimas",
     "name": "Vardas",
     "phase_timeline": "Fazių laiko juosta",
@@ -553,7 +597,6 @@
     "quality": "Kokybė",
     "tags": "Žymos",
     "at": "ties",
-    "pct_match_confidence": "{pct}% atitikties pasitikėjimas",
     "ha_restarted": "HA paleista iš naujo",
     "from_start": "Nuo pradžios",
     "to_end": "Iki pabaigos",
@@ -620,7 +663,6 @@
     "eta_mins": "liko ~{n} min",
     "pg_recent_runs": "Naujausi vykdymai",
     "pg_load_run": "Iš naujo įkelti šį vykdymą",
-    "pg_match_confidence": "Atitikties patikimumas",
     "n_imported_note": ", {n} importuota",
     "enable_online": "Įjungti interneto funkcijas",
     "anonymous": "Anonimas",
@@ -689,6 +731,7 @@
     "rate_quality": "Įvertinti kokybę",
     "pg_autolabel": "Automatinis žymėjimas",
     "pg_label_review": "Prašo peržiūros",
+    "pg_label_none": "Be žymos",
     "pg_ev_match_reverted": "Atitiktis atšaukta",
     "pg_ev_verified_pause": "Patvirtinta pauzė",
     "n_samples": "{n} mėginių",
@@ -732,7 +775,15 @@
     "bp_required": "privaloma",
     "pg_runs_as": "naudojama reikšmė {value}",
     "review_this_cycle": "Šis ciklas",
-    "review_usual": "Įprasta programai {name}"
+    "review_usual": "Įprasta programai {name}",
+    "similarity": "Panašumas",
+    "pg_similarity": "Panašumas",
+    "match_similarity": "panašumas {value}",
+    "chg_src_suggestions": "pritaikyta iš pasiūlymų",
+    "chg_src_store": "iš Bendruomenės parduotuvės",
+    "chg_src_undo_import": "atkurta per „Anuliuoti importą“",
+    "chg_src_import": "iš importo",
+    "sug_safety_fix": "Būtinas pataisymas"
   },
   "log": {
     "all_levels": "Visi lygiai",
@@ -816,8 +867,8 @@
     "wipe_all_title": "Ištrinti visus duomenis",
     "wipe_all_msg": "⚠️ Tai visam laikui ištrina VISUS ciklus ir profilius. To nebus galima atšaukti.",
     "wipe_all_ok": "Ištrinti viską",
-    "force_stop_title": "Priverstinai sustabdyti ciklą",
-    "force_stop_msg": "Priverstinai sustabdyti aktyvų ciklą dabar? Ciklas bus išsaugotas kaip nutrauktas.",
+    "force_stop_title": "Užbaigti ciklą",
+    "force_stop_msg": "Ar prietaisas baigė darbą? WashData išsaugo ciklą kaip užbaigtą ir išsiunčia pabaigos pranešimą. Ciklas, trumpesnis nei Min. ciklo trukmė, vis tiek išsaugomas kaip nutrauktas, nebent jis truko ne mažiau kaip 55 % išmoktos programos įprastos trukmės. Jei programą sustabdėte anksčiau laiko, verčiau naudokite „Atšaukti“.",
     "store_import": "Importuoti etaloninį ciklą",
     "store_share": "Bendrinti bendruomenės parduotuvėje",
     "store_share_device": "Bendrinti šį įrenginį",
@@ -835,9 +886,24 @@
     "undo_import_ok": "Anuliuoti importą",
     "undo_import_title": "Anuliuoti paskutinį importą",
     "bp_replace_title": "Pakeisti įdiegtą šabloną?",
-    "bp_replace_library_msg": "Home Assistant turi kitą \"{name}\" versiją. Pakeisti ją versija iš šablonų bibliotekos? Ją naudojančios automatikos pasikeis kartu."
+    "bp_replace_library_msg": "Home Assistant turi kitą \"{name}\" versiją. Pakeisti ją versija iš šablonų bibliotekos? Ją naudojančios automatikos pasikeis kartu.",
+    "cancel_cycle_title": "Atšaukti ciklą",
+    "cancel_cycle_msg": "Atšaukti ciklą? Jis išsaugomas kaip nutrauktas: jokio pabaigos pranešimo, jokio iškrovimo priminimo, o WashData iš jo nesimoko.",
+    "cancel_start_msg": "Atšaukti paleidimą? Nieko neišsaugoma: jokio pabaigos pranešimo, jokio iškrovimo priminimo, o WashData iš jo nesimoko."
   },
   "msg": {
+    "usage_too_short": "Dar per mažai istorijos, kad būtų galima parodyti, kaip dažnai prietaisas veikia.",
+    "usage_rate": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_one": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_few": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_many": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_rate_other": "Ciklų per savaitę: apie {per_week} ({per_month} per mėnesį)",
+    "usage_gap": ", paprastai kas {days} dienų",
+    "usage_gap_one": ", paprastai kas {days} dieną",
+    "usage_gap_few": ", paprastai kas {days} dienas",
+    "usage_gap_many": ", paprastai kas {days} dienos",
+    "usage_gap_other": ", paprastai kas {days} dienų",
+    "usage_none": "Šiuo laikotarpiu ciklų nėra.",
     "pg_canvas_empty3": "Pasirinkite ciklą aukščiau ir paspauskite Vykdyti, kad jį simuliuotumėte. Tada užveskite žymeklį, kad nuskaitytumėte reikšmes, slinkite arba priartinkite dviem pirštais ir vilkite, kad pastumtumėte.",
     "pg_preset_delete_confirm": "Ištrinti rinkinį „{name}“?",
     "pg_preset_limit": "Pasiekta rinkinių riba ({n})",
@@ -857,7 +923,7 @@
     "artifact_header_other": "Per šį ciklą aptikta {n} anomalijų",
     "artifact_pause_detail": "Galia maždaug {n}s krito beveik iki nulio, tada atsinaujino. Greičiausiai buvo atidarytos durys arba ciklas pristabdytas.",
     "artifact_spike_detail": "Viršijo įprastą galios juostą maždaug {n}s.",
-    "auto_label_intro": "Priskirkite profilius nepažymėtiems ciklams, kurių atitikties patikimumas pašalina slenkstį.",
+    "auto_label_intro": "Priskirkite profilius nepažymėtiems ciklams, kurių panašumas viršija slenkstį.",
     "cleanup_intro": "Visi pažymėti ciklai rodomi vienas ant kito. Pasirinkite nuokrypius ir panaikinkite jų žymėjimą (liks istorijoje, bet nebeformuos šio profilio) arba ištrinkite juos.",
     "clear_debug_hint": "Pašalinkite saugomus derinimo duomenis, kad atlaisvintumėte vietos.",
     "collecting_data": "Renkami duomenys. Dar reikia ciklų, kad galėtų prasidėti tikslus derinimas: {need} ({current}/{min}).",
@@ -978,7 +1044,7 @@
     "toast_delete_failed": "Ištrynimas nepavyko: {error}",
     "toast_error": "Klaida: {error}",
     "toast_failed": "Nepavyko: {error}",
-    "toast_force_stop_failed": "Priverstinis sustabdymas nepavyko: {error}",
+    "toast_force_stop_failed": "Užbaigti nepavyko: {error}",
     "toast_name_required": "Reikia pavadinimo",
     "toast_no_automation": "Čia negalima sukurti automatizavimo",
     "toast_profile_name_required": "Profilio pavadinimas yra privalomas",
@@ -1108,6 +1174,7 @@
     "coverage_gap_cluster": "Naujausi nepažymėti ciklai ({count}), trunkantys apie {min} min, atrodo kaip viena programa, kurios dar nesukūrėte.",
     "pg_label_yes": "Ciklo pabaigoje būtų pažymėtas kaip „{name}“",
     "pg_label_no": "Būtų prašoma peržiūros: {reason}",
+    "pg_label_skip": "Nebūtų pažymėtas ir nebūtų prašoma peržiūros: {reason}",
     "live_match_debug_tip": "Pasitikėjimas: kaip tiksliai dabartinė galios kreivė atitinka geriausią kandidatinį profilį (0-100%). Neaiški: dviejų geriausių kandidatų balai skiriasi mažiau nei 5% - žyma neaiški, kol ciklas nesibaigs.",
     "feedback_detected": "WashData aptiko: {name}",
     "import_undo_hint": "Saugomas atkūrimo taškas, sukurtas prieš paskutinį importą ({when}): {profiles} profilių ir {cycles} ciklų.",
@@ -1136,9 +1203,8 @@
     "cycle_context_none": "Recorder neturi rodmenų prieš šį ciklą ir po jo (Home Assistant pagal numatytuosius nustatymus saugo 10 dienų istoriją).",
     "cycle_context_tip": "Tik rodymui: rodo galios jutiklio recorder istoriją aplink šį ciklą, jei ji dar saugoma. Norėdami nepavykusius paleidimo bandymus pridėti prie būsimų ciklų, naudokite „Kreivės įžanginės sekundės“ (Nustatymai > Aptikimas > Ciklo pradžia); tai pakeičia išsaugotas trukmes.",
     "invalid_threshold_pair": "Sustabdymo slenkstis ({stop} W) turi būti mažesnis už Paleidimo slenkstį ({start} W). Niekas neišsaugota; keiskite abu kartu.",
-    "end_gate_check_failed": "Nepavyko patikrinti siūlomų laiko nustatymų pagal šio prietaiso pauzes. Niekas neišsaugota; bandykite dar kartą.",
+    "end_gate_check_failed": "Nepavyko patikrinti būtino pataisymo pagal šio prietaiso ciklus. Niekas neišsaugota; bandykite dar kartą.",
     "analysis_superseded": "Analizės metu pasikeitė nustatymai arba ciklų duomenys. Paleiskite ją dar kartą.",
-    "analysis_check_failed": "Nepavyko patikrinti siūlomų laiko nustatymų pagal šio prietaiso pauzes. Paleiskite ją dar kartą.",
     "apply_cycles_changed": "Taikant pasiūlymus buvo išsaugotas ciklas. Joks nustatymas nepakeistas, o pasiūlymai išvalyti. Paleiskite pasiūlymų analizę dar kartą.",
     "bp_admin_only": "Šablonus diegia administratorius.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1170,7 +1236,8 @@
     "extend_no_history": "Home Assistant neturi šio kištuko rodmenų po ciklo.",
     "extend_overlaps": "Pabaigos negalima perkelti už kito ciklo pradžios.",
     "extend_too_far": "Pabaigą galima perkelti ne daugiau kaip 4 val. už įrašyto ciklo.",
-    "extend_not_live": "Pratęsti galima tik ciklą, kurį įrašė šis įrenginys."
+    "extend_not_live": "Pratęsti galima tik ciklą, kurį įrašė šis įrenginys.",
+    "toast_cancel_failed": "Atšaukti nepavyko: {error}"
   },
   "phase_desc": {
     "anti_crease": "Po pagrindinio ciklo būgnas intermitiškai sukasi, kad išvengtų audinių raukšlių.",
@@ -1256,7 +1323,7 @@
       "label": "Laikas ir stebėjimas"
     },
     "triggers": {
-      "intro": "Pasirenkami priedai: pabaigos trigeris, durų jutiklis, pauzės jungiklis ir iškrovimo priminimas.",
+      "intro": "Pasirenkami priedai: pabaigos trigeris, durų jutiklis, pauzės jungiklis ir iškrovimo patvirtinimas.",
       "label": "Trigeriai ir durys"
     }
   },
@@ -1286,15 +1353,15 @@
       "label": "Maks. apsaugos nuo raukšlių galia"
     },
     "auto_label_confidence": {
-      "doc": "Atitikties balas ciklo pabaigoje, nuo kurio programa pažymima neklausiant. Padidinkite, jei norite daugiau tikrumo; sumažinkite, kad daugiau ciklų būtų pažymima automatiškai. Laikykite jį virš Mokymosi pasitikėjimo.",
-      "label": "Automatinio žymėjimo pasitikėjimas"
+      "doc": "Panašumas ciklo pabaigoje, nuo kurio programa pažymima neklausiant. Padidinkite, jei norite daugiau tikrumo; sumažinkite, kad daugiau ciklų būtų pažymima automatiškai. Laikykite jį virš Mokymosi panašumo.",
+      "label": "Automatinio žymėjimo panašumas"
     },
     "auto_maintenance": {
       "doc": "Naktinis valymas: pažymi senus ciklus, kurie dabar aiškiai atitinka programą, iš naujo sudaro programų kreives, atnaujina anomalijų žymes ir ciklų sveikatą, o išjungus \"Įrašyti derinimo pėdsakus\" pašalina derinimo pėdsakus. Ciklai ir jų galios įrašai visada išsaugomi.",
       "label": "Automatinė priežiūra (naktinis valymas)"
     },
     "completion_min_seconds": {
-      "doc": "Trumpesni ciklai (bandomieji paleidimai, durelių atidarymas įdėti kojinę) išsaugomi kaip nutraukti ir pabaigos pranešimo negauna.",
+      "doc": "Trumpesni ciklai (bandomieji paleidimai, durelių atidarymas įdėti kojinę) išsaugomi kaip nutraukti ir pabaigos pranešimo negauna. Trumpa programa, kurią WashData išmoko, vis tiek laikoma užbaigta, jei truko ne mažiau kaip 55 % įprastos savo trukmės ir ne trumpiau kaip 2,5 min (siurblio atveju 5 s).",
       "label": "Min. ciklo trukmė"
     },
     "curve_preroll_seconds": {
@@ -1357,8 +1424,8 @@
       "label": "Min. trukmė (Pertraukė)"
     },
     "learning_confidence": {
-      "doc": "Mažiausias atitikties balas baigtam ciklui pažymėti. Aiškus nugalėtojas pažymimas; jei rezultatai artimi, ciklas patenka į peržiūros eilę skiltyje Ciklai. Žemiau šios reikšmės niekas nežymima ir neklausiama. Laikykite ją mažesnę už Automatinio žymėjimo pasitikėjimą.",
-      "label": "Mokymosi pasitikėjimas"
+      "doc": "Mažiausias panašumas baigtam ciklui pažymėti. Aiškus nugalėtojas pažymimas; jei rezultatai artimi, ciklas patenka į peržiūros eilę skiltyje Ciklai. Žemiau šios reikšmės niekas nežymima ir neklausiama. Laikykite jį mažesnį už Automatinio žymėjimo panašumą.",
+      "label": "Mokymosi panašumas"
     },
     "linked_device": {
       "doc": "Nebūtina. Rodyti šį WashData įrenginį po kitu įrenginiu (pvz., išmaniuoju kištuku) Home Assistant, kaip „Prisijungta per ...“.",
@@ -1429,12 +1496,11 @@
       "label": "Tiesioginės pažangos paslaugos"
     },
     "notify_only_when_home": {
-      "doc": "Pranešti tik tada, kai bent vienas iš aukščiau nurodytų žmonių yra namuose.",
       "label": "Pranešti tik kai namuose"
     },
     "notify_people": {
-      "doc": "person.* objektai, kuriuos tikrina „Pranešti tik kai namuose“.",
-      "label": "Žmonės (kai namuose)"
+      "doc": "Pranešimai laukia, kol bent vienas iš šių žmonių bus namuose. Palikite tuščią, kad būtų pranešama visada.",
+      "label": "Pranešti tik tada, kai namuose yra kas nors iš šių žmonių"
     },
     "notify_pre_complete_message": {
       "doc": "Kiekvieno tiesioginio eigos atnaujinimo tekstas. Šablono kintamieji: {device}, {program}, {minutes} (likusios minutės), {finish_time} (numatoma pabaiga, pvz. 14:30). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
@@ -1461,15 +1527,15 @@
       "label": "Pranešimo pavadinimas"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutės po ciklo pabaigos iki priminimo „iškrauti mašiną“. 0 jį išjungia.",
-      "label": "Iškrovimo priminimo delsimas"
+      "doc": "Minutės po ciklo pabaigos iki priminimo ir tarp pakartojimų.",
+      "label": "Priminimo delsimas"
     },
     "notify_unload_repeat": {
-      "doc": "Kartoti iškrovimo priminimą kas „Iškrovimo priminimo delsimas“ minučių, kol iškrovimas patvirtinamas arba paliečiate „Nustoti priminti“ (mobilioji programėlė). Reikalingas Durų jutiklio objektas, Iškrovimo patvirtinimo objektas arba „Patvirtinti iškrovimą rankiniu būdu“.",
+      "doc": "Siųsti priminimą iš naujo kas „Priminimo delsimas“ minučių, kol iškrovimas patvirtinamas arba paliečiate „Nustoti priminti“ (mobilioji programėlė). Jei telefono savininko nėra namuose, vietoj to rodoma „Priminti namuose“: jo telefonai nutyla ir gauna vieną priminimą, kai jis grįžta namo.",
       "label": "Kartoti, kol bus iškrauta"
     },
     "off_delay": {
-      "doc": "Kiek laiko galia turi išlikti žema, kol ciklas laikomas baigtu. Jei per tą laiką galia grįžta, ciklas tęsiasi. Indaplovės džiovindamos gali būti neaktyvios 20-60 min, todėl nustatykite ilgiau.",
+      "doc": "Trumpiausias laikas, kurį galia turi išlikti žema, kol ciklas laikomas baigtu. Jei per tą laiką galia grįžta, ciklas tęsiasi. Ilgas pauzes, pavyzdžiui, indaplovės džiovinimą, apima Min. išjungimo tarpas, todėl šis nustatymas neturi būti ilgesnis už jas.",
       "label": "Išjungimo delsimas"
     },
     "pause_cuts_power": {
@@ -1501,7 +1567,7 @@
       "label": "Min. trukmės santykis"
     },
     "profile_match_threshold": {
-      "doc": "Tiesioginės atitikties balas, kurio ciklui reikia, kad išmanusis užbaigimas ar apsaugos nuo raukšlių užbaigimas galėtų jį užbaigti anksčiau. Rodomos programos jis nekeičia. Padidinkite, jei silpnos atitiktys per anksti užbaigia ciklus; sumažinkite, jei aiškios atitiktys laukia išjungimo delsimo.",
+      "doc": "Panašumas, kurio reikia tiesioginei atitikčiai, kad išmanusis užbaigimas ar apsaugos nuo raukšlių užbaigimas galėtų ciklą užbaigti anksčiau. Rodomos programos jis nekeičia. Padidinkite, jei silpnos atitiktys per anksti užbaigia ciklus; sumažinkite, jei aiškios atitiktys laukia išjungimo delsimo.",
       "label": "Atitikimo slenkstis"
     },
     "progress_reset_delay": {
@@ -1613,11 +1679,7 @@
     },
     "unload_confirm_entity": {
       "label": "Iškrovimo patvirtinimo objektas",
-      "doc": "Nebūtina. Bet koks objektas, patvirtinantis, kad turinys išimtas, mašinoms be durų jutiklio (mygtukas, input_button, judesio jutiklis, scena). Skaičiuojamas kiekvienas būsenos pasikeitimas, išskyrus išjungimą ar nepasiekiamumą. Taip pat įjungia iškrovimo priminimą."
-    },
-    "unload_track_without_door": {
-      "label": "Patvirtinti iškrovimą rankiniu būdu",
-      "doc": "Naudoti iškrovimo priminimą be durų jutiklio ar patvirtinimo objekto. Iškrovimą patvirtinkite savo automatizavimu per mygtuką „Pažymėti kaip iškrautą“ arba paslaugą ha_washdata.mark_unloaded. Ignoruojama, kai nustatytas Durų jutiklio objektas."
+      "doc": "Nebūtina. Bet koks objektas, patvirtinantis, kad turinys išimtas, mašinoms be durų jutiklio (mygtukas, input_button, judesio jutiklis, scena). Skaičiuojamas kiekvienas būsenos pasikeitimas, išskyrus išjungimą ar nepasiekiamumą."
     },
     "notify_icon_color": {
       "label": "Pranešimo spalva",
@@ -1625,6 +1687,14 @@
     },
     "share_name": {
       "doc": "Rodyti paskyros vardą kaip jūsų bendrinamų ciklų įkėlėjo. Išjungta: bendrinama be vardo."
+    },
+    "notify_unload_enabled": {
+      "label": "Iškrovimo priminimas",
+      "doc": "Pasibaigus ciklui, primena išimti turinį. Veikia savarankiškai: palieskite „Iškrauta“ pranešime (mobilioji programėlė) arba paspauskite mygtuką „Pažymėti kaip iškrautą“. Iškrovimą taip pat patvirtina Durų jutiklio objektas arba Iškrovimo patvirtinimo objektas (Trigeriai ir durys)."
+    },
+    "notify_unload_message": {
+      "label": "Priminimo žinutė",
+      "doc": "Priminimo tekstas. Kintamieji: {device}, {duration} (minutės nuo pabaigos), {duration_hm} (1 h 05 min), {delay} (Priminimo delsimas). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
     }
   },
   "setting_group": {
@@ -1705,6 +1775,12 @@
     },
     "profile_evidence": {
       "label": "Profilio duomenys"
+    },
+    "unload_confirmation": {
+      "label": "Iškrovimo patvirtinimas"
+    },
+    "pump": {
+      "label": "Siurblys"
     }
   },
   "status": {
@@ -1715,7 +1791,7 @@
     "clear": "Vienareikšmiška",
     "completed": "Užbaigta",
     "fine_tuning": "patikslinu dabar...",
-    "force_stopped": "Jėga sustojo",
+    "force_stopped": "Priverstinai sustabdyta",
     "idle": "Tuščia eiga",
     "interrupted": "Pertraukė",
     "ready": "Paruošta apdoroti",
@@ -1784,10 +1860,13 @@
     "auto_label_complete": "Automatinis žymėjimas baigtas",
     "automation_deleted": "Automatika ištrinta",
     "correction_submitted": "Pateiktas pataisymas",
-    "cycle_force_stopped": "Ciklas priverstinai sustabdytas",
+    "cycle_force_stopped": "Ciklas užbaigtas",
     "cycle_labelled": "Ciklas pažymėtas",
     "cycle_paused": "Ciklas pristabdytas",
     "cycle_resumed": "Ciklas atnaujintas",
+    "marked_unloaded": "Pažymėta kaip iškrauta",
+    "unload_nothing_waiting": "Niekas nelaukia iškrovimo",
+    "mark_unloaded_failed": "Nepavyko patvirtinti iškrovimo: {error}",
     "cycle_trimmed": "Apkarpytas ciklas",
     "cycles_merged": "Ciklai sujungti",
     "envelope_rebuilt": "Vokas perstatytas",
@@ -1862,7 +1941,10 @@
     "store_import_failed": "Nepavyko importuoti: {error}",
     "store_imported": "Importuota į {profile}",
     "store_no_appliance": "Pirmiausia nustatymuose nurodykite prietaiso prekės ženklą ir modelį.",
+    "store_not_english": "Bendruomenės parduotuvė priima tik tekstą anglų kalba: raides A-Z, skaitmenis ir įprastus skyrybos ženklus, ne daugiau kaip {max} simbolių. Pakeiskite „{value}“ ir bendrinkite dar kartą.",
+    "store_no_letter_or_digit": "Pavadinime, kurį bendrinate bendruomenės parduotuvėje, turi būti bent viena raidė arba skaitmuo. Pakeiskite „{value}“ ir bendrinkite dar kartą.",
     "store_share_failed": "Nepavyko bendrinti: {error}",
+    "store_already_shared": "Jau yra bendruomenės parduotuvėje pavadinimu „{program}“.",
     "store_shared": "Bendrinta bendruomenės parduotuvėje - laukiama peržiūros.",
     "appliance_added": "Prietaisas pridėtas - laukiama patvirtinimo",
     "brand_added": "Prekės ženklas pridėtas - laukiama patvirtinimo",
@@ -1941,7 +2023,9 @@
     "copy_failed": "Kopijuoti nepavyko. Pasirinkite tekstą ir nukopijuokite rankiniu būdu.",
     "automation_label_failed": "Automatizavimas sukurtas, tačiau WashData žymos ar kategorijos nepavyko pridėti.",
     "review_answered": "Išsaugota: {program}",
-    "cycle_extended": "Ciklo pabaiga perkelta; įrašyti rodmenys pridėti"
+    "cycle_extended": "Ciklo pabaiga perkelta; įrašyti rodmenys pridėti",
+    "cycle_cancelled": "Ciklas atšauktas",
+    "cancel_no_cycle": "Nėra aktyvaus ciklo, kurį būtų galima atšaukti"
   },
   "suggestion": {
     "observed_label": "Pastebėta",
@@ -1950,21 +2034,9 @@
         "higher": "Automatiškai pažymi mažiau ciklų; daugiau siunčiama peržiūrėti",
         "lower": "Automatiškai pažymi daugiau ciklų; kai kurie gali būti neteisingai identifikuoti"
       },
-      "end_energy_threshold": {
-        "higher": "Uždaro tik ciklus, kurie sunaudojo daug energijos",
-        "lower": "Uždaro ir trumpesnius arba mažiau energijos naudojančius ciklus"
-      },
       "learning_confidence": {
-        "higher": "Mokosi tik iš labai tikrų atitikimų – lėčiau, bet patikimiau",
+        "higher": "Mokosi tik iš artimų atitikčių; lėčiau, bet patikimiau",
         "lower": "Mokosi iš daugiau ciklų; modelis gali būti triukšmingesnis"
-      },
-      "min_off_gap": {
-        "higher": "Prieš naują ciklą reikia ilgesnio neveiklumo laikotarpio",
-        "lower": "Trumpas neveiklumas paleidžia naują ciklą – vienas po kito einantys paleidimai gali išsiskirti"
-      },
-      "min_power": {
-        "higher": "Mažiau jautrus budėjimo galiai; gali praleisti labai tylias programas",
-        "lower": "Jautresnė; gali registruoti budėjimo galios sąnaudas kaip veiklą"
       },
       "no_update_active_timeout": {
         "higher": "Daugiau laiko prieš paskelbiant ciklą įstrigusiu",
@@ -1975,7 +2047,7 @@
         "lower": "Greitesnis pabaigos aptikimas – tinka aiškiems įjungimo/išjungimo prietaisams"
       },
       "profile_match_threshold": {
-        "higher": "Patvirtina tik aukšto pasitikėjimo atitikimus; daugiau ciklų lieka nepažymėtų",
+        "higher": "Patvirtina tik artimesnes atitiktis; daugiau ciklų lieka nepažymėtų",
         "lower": "Atitinka daugiau ciklų; kai kurie gali būti šiek tiek neteisingi"
       },
       "start_threshold_w": {
@@ -1998,17 +2070,12 @@
       "match_interval_capped": "Apribota taip, kad {persistence} iš eilės einančios atitiktys tilptų į {pct}% trumpiausios programos ({shortest}s); vien atnaujinimo dažnis (mediana={median}s) būtų pasiūlęs ilgesnį intervalą.",
       "match_interval_floored": "Trumpiausia programa ({shortest}s) apribotų šią reikšmę iki {cap}s, o tai mažiau nei {minimum}s minimumas, todėl naudojamas minimumas: {persistence} atitiktys iš eilės užtrunka {budget}s, daugiau nei {pct}% tos programos. Atitikimas vykdomas tik gavus rodmenį (mediana={median}s), todėl tai nieko nekainuoja.",
       "max_duration_ratio": "Pagrįsta pažymėtų ciklų trukmėmis (p95={p95}).",
-      "min_off_gap": "Pagrįsta {gaps} stebimais tarpcikliniais tarpais (p05={p05}s). Prietaiso apatinė riba: {floor}s.",
-      "min_off_gap_bridge": "Nustatyta taip, kad perdengtų ilgiausią tylos tarpsnį ciklo viduje: {span}s + 60s buferis, iš {spans} perdengtų tarpų per {cycles} švarius ciklus (lieka žemiau trumpiausio jūsų tarpo tarp dviejų paleidimų iš eilės, kuris yra {ceiling}s).",
-      "min_power": "40% p05 mažiausios aktyvios galios ({p05}W) per {cycles} švarius ciklus, išlaikant išjungimo slenkstį žemiau realaus suvartojimo.{excl}",
       "no_update_timeout": "Pagrįsta stebimu atnaujinimo dažniu (p95={p95}s) * 20 (min. 60s).",
       "off_delay_device_floor": "Naudotas prietaisui {device} būdingas saugus minimumas ({floor}s).",
       "off_delay_generic_floor": "Naudotas bendrinis saugus minimumas ({floor}s).",
       "off_delay_pauses": "Nustatyta taip, kad viršytų realias pauzes: p95 ciklo vidinė pauzė {p95}s + 60s buferis, iš {pauses} pauzių per {cycles} švarius ciklus (apatinė riba {floor}s).",
       "standby_floor": "Kiekvienas pastarasis ciklas vis dar naudojo {idle}W, kai baigėsi, todėl slenkstis žemiau šios vertės niekada nepastebės prietaiso išsijungimo. Paliktas aukščiau šios vertės; {cycles} švarūs ciklai įrašuose niekada nenukrito žemiau jo daugiau nei {pause}s.",
-      "thr_batch": "Šiek tiek virš mažiausios aktyvios galios (p05) per {cycles} ciklus ({p05}W), kad pradžia būtų aptikta anksti, o sustabdymo slenkstis liktų žemiau mažiausios veikimo galios.",
       "watchdog": "Paliktas kuo mažesnis, kiek saugu (vos didesnis nei p95 atnaujinimo tarpas {p95}s ir bent 2x mėginių ėmimo intervalas {median}s, min. 30s), kad strigtys būtų aptiktos greitai be klaidingų sustabdymų.",
-      "end_energy_floor": "Padidinta iki minimumo, kurį lemia sustabdymo slenkstis ({stop} W) per išjungimo delsimą ({off_delay} s); žemiau jo ciklas gali baigtis tik atsarginiu būdu.",
       "max_duration_ratio_default": "Grąžinta numatytoji reikšmė: žemesnė viršutinė riba atmeta teisingą programą kiekvieną kartą, kai ciklas trunka ilgiau nei įprastai.",
       "min_duration_ratio_default": "Grąžinta numatytoji reikšmė: aukštesnė apatinė riba neleidžia atpažinti vykstančio ciklo, kol jis gerokai neįsibėgėja.",
       "start_above_running": "Įprasta žema šio prietaiso veikimo galia yra {low} W, bet paleidimo slenkstis yra {start} W, todėl tokiu lygiu veikiantis ciklas niekada neprasideda. Paleidimo slenkstis nustatomas ties puse šio lygio, sustabdymo slenkstis žemiau jo."
@@ -2068,17 +2135,17 @@
   },
   "col": {
     "profile_tip": "Atitikusios programos pavadinimas. Nepažymėta reiškia, kad ciklo pabaigoje neatitiko joks profilis.",
-    "status_tip": "Ciklo rezultatas: Baigta (natūrali pabaiga), Nutraukta (staigus galios kritimas), Priverstinai sustabdyta (rankiniu būdu) arba Reikia peržiūros (laukia atsiliepimo).",
+    "status_tip": "Ciklo rezultatas: Užbaigta (baigėsi savaime arba mygtuku „Užbaigti“), Pertraukė (staigus galios kritimas arba „Atšaukti“), Priverstinai sustabdyta (užbaigė saugos riba arba stebėjimas) arba Reikia peržiūros (laukia atsiliepimo).",
     "date_tip": "Data ir laikas, kada ciklas prasidėjo.",
     "duration_tip": "Bendra ciklo veikimo trukmė nuo pradžios iki pabaigos.",
     "energy_tip": "Bendras suvartotos energijos kiekis (kWh), apskaičiuotas iš galios per laiką.",
     "cost_tip": "Šio ciklo energijos kaina, užfiksuota jam pasibaigus. Kai įjungta „Pagal laiką svertinė kaina“, kiekviena akimirka įkainojama savo kaina; kitaip taikoma pabaigos kaina. Nustatykite kainą Nustatymuose, kad tai būtų užpildyta.",
-    "confidence_tip": "Profilio atitikties pasitikėjimas (0–100 %). Kaip glaudžiai ciklo galios kreivė atitiko atpažintą programą.",
     "flags_tip": "Ciklo peržiūros, anomalijų ir šaltinio žymės. Užveskite pelę ant piktogramos, kad matytumėte detales.",
     "cost_dynamic_tip": "Pagal laiką sverta: įkainota pagal ciklo metu galiojusią kainą (faktinė {price} {cur}/kWh).",
     "dbg_conf": "Pasit.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Kiek ciklo galios kreivė, trukmė ir energija panašios į programos, nuo 0 iki 1. Tai panašumas, o ne tikimybė, kad programa teisinga."
   },
   "stat": {
     "avg": "vid.",
@@ -2089,7 +2156,7 @@
     "last_run": "paskutinis paleidimas {v}",
     "score": "balas {pct}%",
     "duration_cv": "trukmės CV {pct}%",
-    "avg_confidence": "vid. pasitikėjimas {pct}%"
+    "avg_similarity": "vid. panašumas {value}"
   },
   "pg_evd": {
     "detected": "Detektorius atpažino, kad ciklas prasidėjo.",
@@ -2149,7 +2216,8 @@
   "tip": {
     "add_brand": "Prekės ženklo nėra sąraše? Pridėkite jį į bendruomenės katalogą",
     "add_appliance": "Modelio nėra sąraše? Pridėkite savo prietaisą į bendruomenės katalogą",
-    "add_profile": "Pridėkite šio prietaiso profilį bendruomenės svetainėje"
+    "add_profile": "Pridėkite šio prietaiso profilį bendruomenės svetainėje",
+    "sug_safety_fix": "Ištaiso nustatymą, dėl kurio šio prietaiso ciklai nesibaigia arba neprasideda. Jo negalima nutildyti."
   },
   "task": {
     "reprocess": {
@@ -2184,6 +2252,9 @@
     },
     "store_download": {
       "running": "Atsisiunčiama iš parduotuvės"
+    },
+    "store_upload": {
+      "running": "Bendrinama parduotuvėje"
     }
   },
   "setup": {
@@ -2238,7 +2309,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Netiko jokia programa",
-    "below_floor": "Žemiau mokymosi pasitikėjimo",
+    "below_floor": "Žemiau Mokymosi panašumo",
     "ambiguous": "Pažymėta kaip neaiški",
     "margin": "Per arti antrosios vietos",
     "unknown_profile": "Programa nebeegzistuoja",

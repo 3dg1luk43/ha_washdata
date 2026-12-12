@@ -45,17 +45,24 @@
           "name": "Ime naprave",
           "device_type": "Vrsta naprave",
           "power_sensor": "Senzor moči",
-          "min_power": "Najmanjši prag moči (W)"
+          "min_power": "Najmanjši prag moči (W)",
+          "show_in_sidebar": "Pokaži WashData v stranski vrstici"
+        },
+        "data_description": {
+          "show_in_sidebar": "Velja za vse naprave WashData in vse uporabnike. Ko je izklopljeno, odprite WashData s strani naprave WashData (Obišči) ali na /ha-washdata in to možnost tukaj znova vklopite."
         },
         "title": "Nastavitve WashData",
-        "description": "Preimenujte napravo ali spremenite njene osnovne nastavitve. Vse drugo je v [plošči WashData](/ha-washdata) v stranski vrstici."
+        "description": "Preimenujte napravo ali spremenite njene osnovne nastavitve. Vse drugo je v [plošči WashData](/ha-washdata)."
       }
     },
     "error": {
+      "unknown": "Nepričakovana napaka",
       "timer_default_message": "{device}: časovnik {minutes} min",
       "timer_pause_action_title": "Nadaljuj cikel",
       "timer_pause_body_suffix": "Cikel je zaustavljen. Odprite ploščo WashData za nadaljevanje.",
       "unload_dismiss_action_title": "Nehaj opominjati",
+      "unload_done_action_title": "Raztovorjeno",
+      "unload_home_action_title": "Opomni me doma",
       "review_action_title": "To je bil {program}",
       "notify_live_waiting_message": "{device}: Noben profil se še ne ujema.",
       "vs_typical_longer": "{pct}% dlje kot običajno",
@@ -167,8 +174,8 @@
           "description": "Naprava pralnega stroja."
         },
         "confidence_threshold": {
-          "name": "Prag zaupanja",
-          "description": "Najmanjše zaupanje ujemanja (0,50–0,95) za uporabo oznak. Pustite prazno, da se uporabi nastavitev naprave „Zaupanje samodejnega označevanja“."
+          "name": "Prag podobnosti",
+          "description": "Najmanjša podobnost (0,50–0,95) za uporabo oznak. Pustite prazno, da se uporabi nastavitev naprave „Podobnost za samodejno označevanje“."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID-ji nalog na vrsti"
           },
+          "tasks": {
+            "name": "Vse naloge"
+          },
           "due_tasks": {
             "name": "Naloge na vrsti",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Prisilni konec cikla"
+        "name": "Zaključek cikla"
+      },
+      "cancel_cycle": {
+        "name": "Preklic cikla"
       },
       "pause_cycle": {
         "name": "Premor cikla"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Označi kot raztovorjeno"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Prisilni konec cikla“ je zdaj „Zaključek cikla“",
+      "description": "Od različice WashData 0.6.3 gumb {finish} pomeni „naprava je končala“: cikel se shrani kot končan, pošlje se obvestilo o koncu in WashData se iz njega uči. Tek, krajši od nastavitve „Min. trajanje cikla“, se še vedno shrani kot prekinjen, razen če je trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil. Pritiskajo ga: {users}.\n\nČe ga avtomatizacija ali skripta pritiska, da bi predčasno ustavila program, naj namesto tega pritiska gumb „Preklic cikla“ naprave {device}, ki cikel shrani kot prekinjen in ne pošlje obvestila o koncu. Če je mišljen „Zaključek cikla“, to prezrite. Sporočilo izgine ob naslednjem zagonu, ko gumba ne pritiska nič več."
     }
   },
   "exceptions": {

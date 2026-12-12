@@ -69,7 +69,7 @@
     "apply_trim": "Aplicar recorte",
     "auto_detect_split": "Detección automática",
     "auto_label_cycles": "Ciclos de etiquetado automático",
-    "auto_label_cycles_tip": "Poner nombre a los ciclos sin etiquetar cuya confianza de coincidencia supera el umbral.",
+    "auto_label_cycles_tip": "Poner nombre a los ciclos sin etiquetar cuya similitud supera el umbral.",
     "cancel": "Cancelar",
     "clear_debug": "Borrar datos de depuración",
     "clear_splits": "Borrar",
@@ -89,8 +89,8 @@
     "done": "Hecho",
     "edit": "Editar",
     "export": "Exportar",
-    "force_stop": "Forzar parada",
-    "force_stop_tip": "Terminar inmediatamente el ciclo actual y marcarlo como detenido forzadamente",
+    "force_stop": "Finalizar",
+    "force_stop_tip": "El electrodoméstico ha terminado, pero WashData no lo detectó: finalizar ahora el ciclo como terminado",
     "ignore": "Ignorar",
     "import_json": "Importar desde JSON",
     "inspect": "Inspeccionar",
@@ -225,7 +225,13 @@
     "review_something_else": "Otra cosa…",
     "review_not_sure": "No lo sé",
     "review_prev": "Ciclo anterior",
-    "review_next": "Ciclo siguiente"
+    "review_next": "Ciclo siguiente",
+    "apply_fix": "Aplicar corrección",
+    "cancel_cycle": "Cancelar",
+    "mark_unloaded": "Marcar como descargado",
+    "mark_unloaded_tip": "Sacó la carga: detener el recordatorio de descarga y borrar su notificación",
+    "cancel_cycle_tip": "Detuvo el programa antes de tiempo: finalizar el ciclo sin notificación de fin y sin aprender de él",
+    "keep_cycle": "Mantener ciclo"
   },
   "conflict": {
     "anti_wrinkle_max": {
@@ -245,8 +251,8 @@
     "confidence": {
       "auto": "Debe ser mayor o igual al Umbral de coincidencia ({match})",
       "learning": "Debe ser mayor o igual al Umbral de coincidencia ({match})",
-      "match_for_auto": "Debe ser menor o igual a la Confianza de etiquetado automático ({alc})",
-      "match_for_learning": "Debe ser menor o igual a la Confianza de aprendizaje ({lc})"
+      "match_for_auto": "Debe ser menor o igual a la Similitud de etiquetado automático ({alc})",
+      "match_for_learning": "Debe ser menor o igual a la Similitud de aprendizaje ({lc})"
     },
     "duration_ratio": {
       "max": "Debe ser mayor que el Ratio de duración mínimo ({min})",
@@ -348,6 +354,11 @@
     "poor": "⚠ Calidad de perfil deficiente"
   },
   "lbl": {
+    "usage_range": "Período",
+    "usage_range_30": "últimos 30 días",
+    "usage_range_90": "últimos 90 días",
+    "usage_range_365": "último año",
+    "usage_range_all": "todo el historial",
     "task_name": "Tarea",
     "every_cycles": "Cada (ciclos)",
     "every_days": "Cada (días)",
@@ -381,7 +392,7 @@
     "cohesion_low": "⚠ cohesión baja {pct}%",
     "compare_profiles": "Comparar con perfiles",
     "confidence": "Confianza",
-    "confidence_threshold": "Umbral de confianza",
+    "confidence_threshold": "Umbral de similitud",
     "correct_duration": "Duración correcta (min, opcional)",
     "correct_profile": "Perfil correcto",
     "cost": "Costo",
@@ -448,12 +459,9 @@
     "pg_group_detection": "Activadores de detección",
     "pg_group_timing": "Reglas de tiempo",
     "pg_idle": "Inactivo",
-    "pg_poor_match": "Coincidencia deficiente",
     "pg_preset": "Preajuste de la Zona de pruebas",
     "pg_preset_name": "Nombre del nuevo preajuste",
     "pg_preset_none": "Seleccione un preajuste…",
-    "pg_strong_match": "Coincidencia fuerte",
-    "pg_weak_match": "Coincidencia débil",
     "phase_name": "Nombre de la fase",
     "name": "Nombre",
     "phase_timeline": "Cronología de fases",
@@ -500,7 +508,6 @@
     "quality": "Calidad",
     "tags": "Etiquetas",
     "at": "a las",
-    "pct_match_confidence": "{pct}% de confianza de coincidencia",
     "ha_restarted": "HA reiniciado",
     "from_start": "Desde el inicio",
     "to_end": "Hasta el final",
@@ -567,7 +574,6 @@
     "eta_mins": "quedan ~{n} min",
     "pg_recent_runs": "Ejecuciones recientes",
     "pg_load_run": "Volver a cargar esta ejecución",
-    "pg_match_confidence": "Confianza de coincidencia",
     "n_imported_note": ", {n} importados",
     "enable_online": "Activar funciones en línea",
     "anonymous": "Anónimo",
@@ -636,6 +642,7 @@
     "rate_quality": "Valorar la calidad",
     "pg_autolabel": "Etiquetado automático",
     "pg_label_review": "Solicita revisión",
+    "pg_label_none": "Sin etiquetar",
     "pg_ev_match_reverted": "Coincidencia revertida",
     "pg_ev_verified_pause": "Pausa verificada",
     "n_samples": "{n} muestras",
@@ -671,7 +678,15 @@
     "bp_required": "obligatorio",
     "pg_runs_as": "se simula con {value}",
     "review_this_cycle": "Este ciclo",
-    "review_usual": "Habitual para {name}"
+    "review_usual": "Habitual para {name}",
+    "similarity": "Similitud",
+    "pg_similarity": "Similitud",
+    "match_similarity": "similitud {value}",
+    "chg_src_suggestions": "aplicado desde las sugerencias",
+    "chg_src_store": "desde la tienda de la comunidad",
+    "chg_src_undo_import": "restaurado con «Deshacer importación»",
+    "chg_src_import": "desde una importación",
+    "sug_safety_fix": "Corrección necesaria"
   },
   "log": {
     "all_levels": "Todos los niveles",
@@ -755,8 +770,8 @@
     "wipe_all_title": "Borrar todos los datos",
     "wipe_all_msg": "⚠️ Esto elimina permanentemente TODOS los ciclos y perfiles. Esto no se puede deshacer.",
     "wipe_all_ok": "Borrar todo",
-    "force_stop_title": "Forzar parada del ciclo",
-    "force_stop_msg": "¿Forzar la parada del ciclo activo ahora? El ciclo se guardará como interrumpido.",
+    "force_stop_title": "Finalizar ciclo",
+    "force_stop_msg": "¿Ha terminado el electrodoméstico? WashData guarda el ciclo como terminado y envía la notificación de fin. Un ciclo más corto que la Duración mínima del ciclo se sigue guardando como interrumpido, salvo que haya alcanzado al menos el 55 % de la duración habitual de un programa aprendido. Si detuvo el programa antes de tiempo, use Cancelar en su lugar.",
     "store_import": "Importar ciclo de referencia",
     "store_share": "Compartir en la tienda de la comunidad",
     "store_share_device": "Compartir este dispositivo",
@@ -772,9 +787,21 @@
     "undo_import_ok": "Deshacer importación",
     "undo_import_title": "Deshacer la última importación",
     "bp_replace_title": "¿Reemplazar la plantilla instalada?",
-    "bp_replace_library_msg": "Home Assistant tiene otra versión de «{name}». ¿Reemplazarla por la de la biblioteca de plantillas? Las automatizaciones que la usan cambian con ella."
+    "bp_replace_library_msg": "Home Assistant tiene otra versión de «{name}». ¿Reemplazarla por la de la biblioteca de plantillas? Las automatizaciones que la usan cambian con ella.",
+    "cancel_cycle_title": "Cancelar ciclo",
+    "cancel_cycle_msg": "¿Cancelar el ciclo? Se guarda como interrumpido: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él.",
+    "cancel_start_msg": "¿Cancelar el inicio? No se guarda nada: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él."
   },
   "msg": {
+    "usage_too_short": "Aún no hay suficiente historial para mostrar con qué frecuencia se usa.",
+    "usage_rate": "Unos {per_week} ciclos por semana ({per_month} al mes)",
+    "usage_rate_one": "Aproximadamente {per_week} ciclo por semana ({per_month} al mes)",
+    "usage_rate_other": "Unos {per_week} ciclos por semana ({per_month} al mes)",
+    "usage_gap": ", normalmente cada {days} días",
+    "usage_gap_one": ", normalmente cada {days} día",
+    "usage_gap_many": ", normalmente cada {days} días",
+    "usage_gap_other": ", normalmente cada {days} días",
+    "usage_none": "No hay ciclos en este período.",
     "custom_task_limit": "Ha alcanzado el límite de {max} tareas.",
     "custom_tasks_intro": "Agregue cualquier otra cosa que quiera que se le recuerde. Una tarea queda pendiente cuando se alcanza cualquiera de los dos intervalos; deje uno vacío o en 0 para usar solo el otro.",
     "maintenance_due_sensor_hint": "El sensor binario Mantenimiento pendiente está activado mientras haya alguna tarea pendiente, para sus propias automatizaciones de notificación.",
@@ -797,7 +824,7 @@
     "artifact_header_other": "{n} anomalías detectadas durante este ciclo",
     "artifact_pause_detail": "La potencia cayó casi a cero durante ~{n}s y luego volvió. Probablemente se abrió la puerta o se pausó el ciclo.",
     "artifact_spike_detail": "Superó la banda de potencia habitual durante ~{n}s.",
-    "auto_label_intro": "Asigne perfiles a ciclos sin etiquetar cuya confianza de coincidencia supere el umbral.",
+    "auto_label_intro": "Asigne perfiles a ciclos sin etiquetar cuya similitud supere el umbral.",
     "cleanup_intro": "Todos los ciclos etiquetados superpuestos. Marque los atípicos y luego quíteles la etiqueta (se quedan en el historial, pero dejan de dar forma a este perfil) o elimínelos.",
     "clear_debug_hint": "Elimine los datos de depuración almacenados para liberar espacio.",
     "collecting_data": "Recopilando datos. Ciclos que faltan para que pueda comenzar el ajuste fino: {need} ({current}/{min}).",
@@ -919,7 +946,7 @@
     "toast_delete_failed": "Error al eliminar: {error}",
     "toast_error": "Error: {error}",
     "toast_failed": "Fallido: {error}",
-    "toast_force_stop_failed": "Error al forzar detención: {error}",
+    "toast_force_stop_failed": "Error al finalizar: {error}",
     "toast_name_required": "Se requiere nombre",
     "toast_no_automation": "No se puede crear automatización aquí",
     "toast_profile_name_required": "Se requiere nombre de perfil",
@@ -1043,6 +1070,7 @@
     "coverage_gap_cluster": "{count} ciclos recientes sin etiquetar de unos {min} min parecen un programa que aún no ha creado.",
     "pg_label_yes": "Se etiquetaría como \"{name}\" al final del ciclo",
     "pg_label_no": "Solicitaría revisión: {reason}",
+    "pg_label_skip": "No se etiquetaría ni se solicitaría revisión: {reason}",
     "live_match_debug_tip": "Confianza: qué tan bien coincide la curva de potencia actual con el perfil candidato principal (0-100%). Ambiguo: los dos mejores candidatos puntúan a menos de un 5% entre sí; la etiqueta es incierta hasta que termine el ciclo.",
     "feedback_detected": "WashData detectó: {name}",
     "import_undo_hint": "Se conserva un punto de restauración de antes de la última importación ({when}): {profiles} perfil(es) y {cycles} ciclo(s).",
@@ -1050,9 +1078,8 @@
     "pg_in_sample_note": "Estos ciclos ayudaron a construir los perfiles con los que se comparan, así que los resultados son optimistas: espere algunas coincidencias correctas menos en ciclos nuevos.",
     "hist_tail_trimmed": "Se recortaron {min} min de espera tras el fin del ciclo, como hace la integración en vivo",
     "invalid_threshold_pair": "El Umbral de parada ({stop} W) debe ser inferior al Umbral de inicio ({start} W). No se ha guardado nada; cambie ambos a la vez.",
-    "end_gate_check_failed": "No se pudieron comprobar los ajustes de tiempo sugeridos con las pausas de este electrodoméstico. No se ha guardado nada; vuelva a intentarlo.",
+    "end_gate_check_failed": "No se pudo comprobar la corrección necesaria con los ciclos de este electrodoméstico. No se ha guardado nada; vuelva a intentarlo.",
     "analysis_superseded": "Los ajustes o los datos de los ciclos cambiaron durante el análisis. Vuelva a ejecutarlo.",
-    "analysis_check_failed": "No se pudieron comprobar los ajustes de tiempo sugeridos con las pausas de este electrodoméstico. Vuelva a ejecutarlo.",
     "apply_cycles_changed": "Se guardó un ciclo mientras se aplicaban las sugerencias. No se cambió ningún ajuste y las sugerencias se borraron. Vuelva a ejecutar el análisis de sugerencias.",
     "hist_truncated": "se detuvo en el límite de {n} lecturas, así que el resto del historial no se analizó",
     "hist_warn_kw": "La lectura más alta es solo {w}. Parece que este sensor informa en kilovatios; WashData necesita vatios, así que no se puede detectar ningún ciclo.",
@@ -1098,7 +1125,8 @@
     "extend_no_history": "Home Assistant no tiene lecturas de este enchufe después del ciclo.",
     "extend_overlaps": "El final no puede ir más allá del inicio del ciclo siguiente.",
     "extend_too_far": "El final puede ir como máximo 4 h más allá del ciclo registrado.",
-    "extend_not_live": "Solo se puede ampliar un ciclo registrado por este dispositivo."
+    "extend_not_live": "Solo se puede ampliar un ciclo registrado por este dispositivo.",
+    "toast_cancel_failed": "Error al cancelar: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lavavajillas: segundos por debajo del Umbral de parada desde la última actividad necesarios para terminar la espera del vaciado final tras la duración esperada",
@@ -1203,7 +1231,7 @@
       "label": "Temporización y vigilancia"
     },
     "triggers": {
-      "intro": "Extras opcionales: disparador de fin, sensor de puerta, interruptor de pausa y recordatorio de descarga.",
+      "intro": "Extras opcionales: disparador de fin, sensor de puerta, interruptor de pausa y confirmación de descarga.",
       "label": "Disparadores y puertas"
     }
   },
@@ -1233,15 +1261,15 @@
       "label": "Potencia máxima antiarrugas"
     },
     "auto_label_confidence": {
-      "doc": "Puntuación de coincidencia al final del ciclo a partir de la cual el programa se etiqueta sin preguntar. Súbala para tener más certeza; bájela para etiquetar más ciclos automáticamente. Manténgala por encima de la Confianza de aprendizaje.",
-      "label": "Confianza de etiquetado automático"
+      "doc": "Similitud al final del ciclo a partir de la cual el programa se etiqueta sin preguntar. Súbala para tener más certeza; bájela para etiquetar más ciclos automáticamente. Manténgala por encima de la Similitud de aprendizaje.",
+      "label": "Similitud de etiquetado automático"
     },
     "auto_maintenance": {
       "doc": "Limpieza nocturna: etiqueta ciclos antiguos que ahora coinciden claramente con un programa, reconstruye las curvas de los programas, actualiza las marcas de anomalía y la salud de los ciclos, y elimina las trazas de depuración si Guardar trazas de depuración está desactivado. Los ciclos y sus trazas de potencia se conservan siempre.",
       "label": "Mantenimiento automático (limpieza nocturna)"
     },
     "completion_min_seconds": {
-      "doc": "Los ciclos más cortos que esto (pruebas, abrir la puerta para añadir un calcetín) se guardan como Interrumpido y no reciben notificación de fin.",
+      "doc": "Los ciclos más cortos que esto (pruebas, abrir la puerta para añadir un calcetín) se guardan como Interrumpido y no reciben notificación de fin. Un programa corto que WashData ha aprendido sigue contando como terminado si ha alcanzado al menos el 55 % de su duración habitual y al menos 2,5 min (5 s en una bomba).",
       "label": "Duración mínima del ciclo"
     },
     "curve_preroll_seconds": {
@@ -1304,8 +1332,8 @@
       "label": "Duración mínima (interrumpido)"
     },
     "learning_confidence": {
-      "doc": "Puntuación de coincidencia mínima para etiquetar un ciclo terminado. Un ganador claro se etiqueta; un caso dudoso va a la cola de revisión de Ciclos. Por debajo, no se etiqueta ni se pregunta nada. Manténgala por debajo de la Confianza de etiquetado automático.",
-      "label": "Confianza de aprendizaje"
+      "doc": "Similitud mínima para etiquetar un ciclo terminado. Un ganador claro se etiqueta; un caso dudoso va a la cola de revisión de Ciclos. Por debajo, no se etiqueta ni se pregunta nada. Manténgala por debajo de la Similitud de etiquetado automático.",
+      "label": "Similitud de aprendizaje"
     },
     "linked_device": {
       "doc": "Opcional. Mostrar este dispositivo WashData bajo otro dispositivo (p. ej. el enchufe inteligente) en Home Assistant, como \"Conectado a través de ...\".",
@@ -1376,12 +1404,11 @@
       "label": "Servicios de progreso en vivo"
     },
     "notify_only_when_home": {
-      "doc": "Notificar solo cuando al menos una de las personas de arriba esté en casa.",
       "label": "Notificar solo cuando esté en casa"
     },
     "notify_people": {
-      "doc": "Entidades person.* que comprueba \"Notificar solo cuando esté en casa\".",
-      "label": "Personas (para solo cuando esté en casa)"
+      "doc": "Las notificaciones esperan hasta que al menos una de estas personas esté en casa. Déjelo vacío para notificar siempre.",
+      "label": "Notificar solo cuando una de estas personas esté en casa"
     },
     "notify_pre_complete_message": {
       "doc": "Texto de cada actualización de progreso en vivo. Variables de plantilla: {device}, {program}, {minutes} (minutos restantes), {finish_time} (hora de finalización estimada, ej. 14:30). Cualquier otra variable hace que se use el texto predeterminado.",
@@ -1408,15 +1435,15 @@
       "label": "Título de notificación"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutos tras el final de un ciclo antes del recordatorio \"descargar la máquina\". 0 lo desactiva.",
-      "label": "Retardo del recordatorio de descarga"
+      "doc": "Minutos tras el final de un ciclo antes del recordatorio, y entre repeticiones.",
+      "label": "Retardo del recordatorio"
     },
     "notify_unload_repeat": {
-      "doc": "Reenviar el recordatorio de descarga cada \"Retardo del recordatorio de descarga\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil). Requiere una Entidad de sensor de puerta, una Entidad de confirmación de descarga o \"Confirmar la descarga manualmente\".",
+      "doc": "Reenviar el recordatorio cada \"Retardo del recordatorio\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil). Si el dueño del teléfono no está en casa, se muestra \"Recordármelo en casa\" en su lugar: sus teléfonos se silencian y reciben un único recordatorio cuando llega.",
       "label": "Repetir hasta confirmar la descarga"
     },
     "off_delay": {
-      "doc": "Cuánto tiempo debe mantenerse baja la potencia antes de dar el ciclo por terminado. Si la potencia vuelve en ese tiempo, el ciclo continúa. Los lavavajillas pueden estar en reposo 20-60 min mientras secan, así que póngalo más largo que eso.",
+      "doc": "El tiempo mínimo que la potencia debe mantenerse baja antes de dar el ciclo por terminado. Si la potencia vuelve en ese tiempo, el ciclo continúa. Las pausas largas, como el secado de un lavavajillas, las cubre la Brecha mínima de apagado, así que este valor no necesita superarlas.",
       "label": "Retardo de apagado"
     },
     "pause_cuts_power": {
@@ -1448,7 +1475,7 @@
       "label": "Proporción mínima de duración"
     },
     "profile_match_threshold": {
-      "doc": "Puntuación de coincidencia en vivo que necesita un ciclo antes de que la Terminación inteligente o el final antiarrugas puedan terminarlo antes de tiempo. No cambia el programa mostrado. Súbala si coincidencias débiles terminan ciclos demasiado pronto; bájela si coincidencias claras esperan todo el retardo de apagado.",
+      "doc": "Similitud que necesita una coincidencia en vivo antes de que la Terminación inteligente o el final antiarrugas puedan terminar el ciclo antes de tiempo. No cambia el programa mostrado. Súbala si coincidencias débiles terminan ciclos demasiado pronto; bájela si coincidencias claras esperan todo el retardo de apagado.",
       "label": "Umbral de coincidencia"
     },
     "progress_reset_delay": {
@@ -1560,11 +1587,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entidad de confirmación de descarga",
-      "doc": "Opcional. Cualquier entidad que confirme que se ha sacado la carga, para máquinas sin sensor de puerta (un botón, input_button, sensor de movimiento, escena). Cuenta cualquier cambio de estado excepto apagarse o quedar no disponible. También activa el recordatorio de descarga."
-    },
-    "unload_track_without_door": {
-      "label": "Confirmar la descarga manualmente",
-      "doc": "Usar el recordatorio de descarga sin sensor de puerta ni entidad de confirmación. Confirme la descarga desde su propia automatización con el botón \"Marcar como descargado\" o el servicio ha_washdata.mark_unloaded. Se ignora si hay una Entidad de sensor de puerta configurada."
+      "doc": "Opcional. Cualquier entidad que confirme que se ha sacado la carga, para máquinas sin sensor de puerta (un botón, input_button, sensor de movimiento, escena). Cuenta cualquier cambio de estado excepto apagarse o quedar no disponible."
     },
     "notify_icon_color": {
       "label": "Color de notificación",
@@ -1572,6 +1595,14 @@
     },
     "share_name": {
       "doc": "Mostrar el nombre de su cuenta como autor de los ciclos que comparte. Desactivado: se comparten sin nombre."
+    },
+    "notify_unload_enabled": {
+      "label": "Recordatorio de descarga",
+      "doc": "Tras un ciclo terminado, le recuerda sacar la carga. Funciona por sí solo: pulse \"Descargado\" en la notificación (aplicación móvil) o el botón Marcar como descargado. Una Entidad de sensor de puerta o una Entidad de confirmación de descarga (Disparadores y puertas) también lo confirma."
+    },
+    "notify_unload_message": {
+      "label": "Mensaje del recordatorio",
+      "doc": "Cuerpo del recordatorio. Variables: {device}, {duration} (minutos desde el final), {duration_hm} (1 h 05 min), {delay} (el Retardo del recordatorio). Cualquier otra variable hace que se use el texto predeterminado."
     }
   },
   "setting_group": {
@@ -1652,6 +1683,12 @@
     },
     "profile_evidence": {
       "label": "Base de los perfiles"
+    },
+    "unload_confirmation": {
+      "label": "Confirmación de descarga"
+    },
+    "pump": {
+      "label": "Bomba"
     }
   },
   "status": {
@@ -1662,7 +1699,7 @@
     "clear": "Inequívoco",
     "completed": "Terminado",
     "fine_tuning": "afinando ahora...",
-    "force_stopped": "Fuerza detenida",
+    "force_stopped": "Parada forzada",
     "idle": "Inactivo",
     "interrupted": "interrumpido",
     "ready": "Listo para procesar",
@@ -1730,10 +1767,13 @@
     "auto_label_complete": "Etiqueta automática completa",
     "automation_deleted": "Automatización eliminada",
     "correction_submitted": "Corrección enviada",
-    "cycle_force_stopped": "Ciclo detenido a la fuerza",
+    "cycle_force_stopped": "Ciclo terminado",
     "cycle_labelled": "Ciclo etiquetado",
     "cycle_paused": "Ciclo en pausa",
     "cycle_resumed": "Ciclo reanudado",
+    "marked_unloaded": "Marcado como descargado",
+    "unload_nothing_waiting": "No hay nada pendiente de descargar",
+    "mark_unloaded_failed": "Error al marcar como descargado: {error}",
     "cycle_trimmed": "Ciclo recortado",
     "cycles_merged": "Ciclos fusionados",
     "envelope_rebuilt": "Sobre reconstruido",
@@ -1808,7 +1848,10 @@
     "store_import_failed": "Error al importar: {error}",
     "store_imported": "Importado en {profile}",
     "store_no_appliance": "Primero configure la marca y el modelo de su electrodoméstico en Ajustes.",
+    "store_not_english": "La tienda de la comunidad solo admite inglés: letras A-Z, dígitos y puntuación común, hasta {max} caracteres. Cambie \"{value}\" y vuelva a compartir.",
+    "store_no_letter_or_digit": "En la tienda de la comunidad, un nombre debe tener al menos una letra o un dígito. Cambie \"{value}\" y vuelva a compartir.",
     "store_share_failed": "Error al compartir: {error}",
+    "store_already_shared": "Ya está en la tienda de la comunidad como \"{program}\".",
     "store_shared": "Compartido en la tienda de la comunidad, pendiente de revisión.",
     "appliance_added": "Electrodoméstico añadido, a la espera de aprobación",
     "contrib_device_changed": "Añadido a la tienda de la comunidad, pero el dispositivo seleccionado cambió mientras el formulario estaba abierto. Selecciónelo en Ajustes.",
@@ -1886,7 +1929,9 @@
     "copy_failed": "Error al copiar. Seleccione el texto y cópielo manualmente.",
     "automation_label_failed": "Automatización creada, pero no se pudo añadir la etiqueta o categoría WashData.",
     "review_answered": "Guardado: {program}",
-    "cycle_extended": "Final del ciclo movido; se añadieron las lecturas registradas"
+    "cycle_extended": "Final del ciclo movido; se añadieron las lecturas registradas",
+    "cycle_cancelled": "Ciclo cancelado",
+    "cancel_no_cycle": "No hay ningún ciclo activo para cancelar"
   },
   "suggestion": {
     "observed_label": "Observado",
@@ -1895,21 +1940,9 @@
         "higher": "Etiqueta menos ciclos automáticamente; más van a revisión",
         "lower": "Etiqueta más ciclos automáticamente; algunos pueden ser mal identificados"
       },
-      "end_energy_threshold": {
-        "higher": "Solo cierra ciclos que usaron energía significativa",
-        "lower": "También cierra ciclos cortos o de baja energía"
-      },
       "learning_confidence": {
-        "higher": "Aprende solo de coincidencias muy confiables – más lento pero más fiable",
+        "higher": "Aprende solo de coincidencias cercanas; más lento pero más fiable",
         "lower": "Aprende de más ciclos; el modelo puede ser menos preciso"
-      },
-      "min_off_gap": {
-        "higher": "Se necesita más tiempo de inactividad antes de iniciar un nuevo ciclo",
-        "lower": "Un breve reposo inicia un nuevo ciclo – ejecuciones consecutivas pueden dividirse"
-      },
-      "min_power": {
-        "higher": "Menos sensible al consumo en reposo; puede perder programas muy silenciosos",
-        "lower": "Más sensible; puede registrar el consumo en espera como actividad"
       },
       "no_update_active_timeout": {
         "higher": "Más tiempo antes de declarar un ciclo atascado",
@@ -1920,7 +1953,7 @@
         "lower": "Detección de fin más rápida – ideal para electrodomésticos con encendido/apagado limpio"
       },
       "profile_match_threshold": {
-        "higher": "Solo confirma coincidencias de alta confianza; más ciclos quedan sin etiquetar",
+        "higher": "Solo confirma coincidencias más cercanas; más ciclos quedan sin etiquetar",
         "lower": "Coincide con más ciclos; algunos pueden ser ligeramente incorrectos"
       },
       "start_threshold_w": {
@@ -1943,17 +1976,12 @@
       "match_interval_capped": "Limitado para que {persistence} coincidencias consecutivas quepan en el {pct}% del programa más corto ({shortest}s); la cadencia de actualización por sí sola (mediana={median}s) habría sugerido un intervalo más largo.",
       "match_interval_floored": "El programa más corto ({shortest}s) limitaría este valor a {cap}s, por debajo del mínimo de {minimum}s, así que se usa el mínimo: {persistence} coincidencias seguidas tardan {budget}s, más del {pct}% de ese programa. La coincidencia solo se ejecuta cuando llega una lectura (mediana={median}s), así que no cuesta nada.",
       "max_duration_ratio": "Según las duraciones de los ciclos etiquetados (p95={p95}).",
-      "min_off_gap": "Según {gaps} intervalos entre ciclos observados (p05={p05}s). Mínimo del dispositivo: {floor}s.",
-      "min_off_gap_bridge": "Dimensionado para cubrir el periodo de silencio más largo dentro de un ciclo: {span}s + 60s de margen, a partir de {spans} intervalos cubiertos en {cycles} ciclos limpios (se mantiene por debajo de su intervalo mínimo de {ceiling}s entre cargas consecutivas).",
-      "min_power": "40% de la potencia activa más baja en el p05 ({p05}W) en {cycles} ciclos limpios, manteniendo el umbral de apagado por debajo del consumo real.{excl}",
       "no_update_timeout": "Según la cadencia de actualización observada (p95={p95}s) * 20 (mín. 60s).",
       "off_delay_device_floor": "Se ha usado el mínimo seguro específico del dispositivo para {device} ({floor}s).",
       "off_delay_generic_floor": "Se ha usado el mínimo seguro genérico ({floor}s).",
       "off_delay_pauses": "Dimensionado para superar las pausas reales: pausa intraciclo p95 {p95}s + 60s de margen, a partir de {pauses} pausas en {cycles} ciclos limpios (mínimo {floor}s).",
       "standby_floor": "Cada ciclo reciente seguía consumiendo {idle}W cuando terminó, por lo que un umbral por debajo de eso nunca podrá detectar que el electrodoméstico se apaga. Mantenido por encima; los {cycles} ciclos limpios registrados nunca bajaron por debajo durante más de {pause}s.",
-      "thr_batch": "Justo por encima de la potencia activa más baja (p05) en {cycles} ciclos ({p05}W), para detectar pronto los arranques y que el umbral de parada quede por debajo de la potencia de funcionamiento más baja.",
       "watchdog": "Se mantiene lo más bajo que resulta seguro (justo por encima del intervalo de actualización p95 de {p95}s y al menos 2x el intervalo de muestreo de {median}s, mín. 30s) para detectar rápido los bloqueos sin paradas falsas.",
-      "end_energy_floor": "Elevado al mínimo que implican el umbral de parada ({stop} W) durante el retardo de apagado ({off_delay} s); por debajo, el ciclo solo puede terminar mediante una vía de respaldo.",
       "max_duration_ratio_default": "Vuelta al valor predeterminado: un techo más bajo rechaza el programa correcto siempre que un ciclo dura más de lo habitual.",
       "min_duration_ratio_default": "Vuelta al valor predeterminado: un mínimo más alto impide reconocer un ciclo en marcha hasta que está bien avanzado.",
       "start_above_running": "La potencia de funcionamiento baja típica de este electrodoméstico es {low} W, pero el umbral de inicio es {start} W, así que un ciclo a ese nivel nunca arranca. Umbral de inicio fijado en la mitad de ese nivel, umbral de parada por debajo."
@@ -1994,17 +2022,17 @@
   },
   "col": {
     "profile_tip": "Nombre del programa coincidente. Sin etiqueta significa que ningún perfil coincidió al final del ciclo.",
-    "status_tip": "Resultado del ciclo: Completado (fin natural), Interrumpido (caída brusca de potencia), Detenido forzadamente (manual) o Necesita revisión (comentario pendiente).",
+    "status_tip": "Resultado del ciclo: Terminado (terminó por sí solo o con Finalizar), Interrumpido (una caída brusca de potencia o Cancelar), Parada forzada (detenido por un límite de seguridad o por la vigilancia) o Necesita revisión (comentarios pendientes).",
     "date_tip": "Fecha y hora de inicio del ciclo.",
     "duration_tip": "Tiempo total de ejecución del ciclo, de principio a fin.",
     "energy_tip": "Energía total consumida (kWh), calculada a partir de la potencia a lo largo del tiempo.",
     "cost_tip": "Costo de energía de este ciclo, fijado al terminar. Con Costo ponderado en el tiempo activado, cada momento se cobra a su propio precio; si no, al precio del final. Configure un precio en Ajustes para rellenar esto.",
-    "confidence_tip": "Confianza de coincidencia del perfil (0-100%). Qué tan cerca coincidió la curva de potencia del ciclo con el programa identificado.",
     "flags_tip": "Indicadores de revisión, anomalía y origen del ciclo. Pase el cursor sobre un icono para ver los detalles.",
     "cost_dynamic_tip": "Ponderado en el tiempo: cobrado al precio vigente durante el ciclo (precio efectivo {price} {cur}/kWh).",
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Corr."
+    "dbg_corr": "Corr.",
+    "similarity_tip": "Cuánto se parecen la curva de potencia, la duración y la energía del ciclo a las del programa, de 0 a 1. Un parecido, no la probabilidad de que el programa sea el correcto."
   },
   "stat": {
     "avg": "prom.",
@@ -2015,7 +2043,7 @@
     "last_run": "última ejec. {v}",
     "score": "puntuación {pct}%",
     "duration_cv": "CV de duración {pct}%",
-    "avg_confidence": "confianza prom. {pct}%"
+    "avg_similarity": "similitud prom. {value}"
   },
   "pg_evd": {
     "detected": "El detector reconoció que un ciclo había comenzado.",
@@ -2075,7 +2103,8 @@
   "tip": {
     "add_brand": "¿La marca no aparece? Añádala al catálogo de la comunidad",
     "add_appliance": "¿El modelo no aparece? Añada su electrodoméstico al catálogo de la comunidad",
-    "add_profile": "Añada un perfil para este electrodoméstico en el sitio de la comunidad"
+    "add_profile": "Añada un perfil para este electrodoméstico en el sitio de la comunidad",
+    "sug_safety_fix": "Corrige un ajuste que impide que los ciclos de este electrodoméstico terminen o empiecen. Esta sugerencia no se puede silenciar."
   },
   "task": {
     "reprocess": {
@@ -2110,6 +2139,9 @@
     },
     "store_download": {
       "running": "Descargando de la tienda"
+    },
+    "store_upload": {
+      "running": "Compartiendo en la tienda"
     }
   },
   "setup": {
@@ -2156,6 +2188,15 @@
     }
   },
   "card": {
+    "elapsed": "Transcurrido: {time}",
+    "finish_at": "Termina a las {time}",
+    "last_cycle": "Último ciclo: {program}",
+    "last_cycle_plain": "Último ciclo",
+    "cycles_total": "Ciclos: {count}",
+    "per_week": "Unos {per_week} ciclos por semana",
+    "per_week_one": "Aproximadamente {per_week} ciclo por semana",
+    "per_week_other": "Unos {per_week} ciclos por semana",
+    "ended": "Terminado {when}",
     "min": "min",
     "entity_not_found": "Entidad no encontrada",
     "running_long": "Con retraso",
@@ -2164,6 +2205,18 @@
     "progress": "progreso",
     "show_time_remaining": "Mostrar tiempo restante",
     "show_percentage": "Mostrar porcentaje",
+    "maintenance": {
+      "off": "Desactivado",
+      "show_due": "Solo tareas pendientes",
+      "show_all": "Todas las tareas con su progreso",
+      "no_reminders": "No hay recordatorios configurados.",
+      "not_found": "No se encontraron recordatorios de mantenimiento para este electrodoméstico.",
+      "setup": "Configúrelos en WashData",
+      "mark_done": "Registrar como hecho",
+      "confirm": "Toque de nuevo para confirmar",
+      "position_top": "Arriba",
+      "position_bottom": "Abajo"
+    },
     "layout": {
       "tile": "Mosaico (compacto)",
       "detail": "Detalle (completo)",
@@ -2172,13 +2225,23 @@
     "btn": {
       "pause": "Pausa",
       "resume": "Reanudar",
-      "terminate": "Finalizar ciclo",
+      "terminate": "Finalizar",
       "record_start": "Iniciar grabación",
       "record_stop": "Detener grabación",
       "program": "Programa",
-      "open_panel": "Abrir WashData"
+      "open_panel": "Abrir WashData",
+      "cancel": "Cancelar",
+      "unload": "Marcar como descargado"
     },
     "editor": {
+      "show_power": "Mostrar potencia actual",
+      "show_elapsed": "Mostrar tiempo transcurrido",
+      "show_finish_time": "Mostrar hora de finalización",
+      "show_last_cycle": "Mostrar último ciclo cuando está inactivo",
+      "show_usage": "Mostrar número de ciclos y frecuencia de uso",
+      "maintenance": "Tareas de mantenimiento",
+      "maintenance_position": "Posición del mantenimiento",
+      "maintenance_mark_done": "Mostrar el botón Registrar como hecho",
       "layout": "Diseño",
       "entity": "Entidad del electrodoméstico",
       "entities": "Electrodomésticos",
@@ -2207,6 +2270,9 @@
   "note": {
     "off_delay": {
       "effective": "Un ciclo terminado espera en realidad {eff} s, no {delay} s: la Brecha mínima de apagado ({gap} s) es mayor y tiene prioridad."
+    },
+    "end_setting": {
+      "default": "Predeterminado: {value}"
     }
   },
   "access": {
@@ -2218,7 +2284,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ningún programa coincide",
-    "below_floor": "Por debajo de la Confianza de aprendizaje",
+    "below_floor": "Por debajo de la Similitud de aprendizaje",
     "ambiguous": "Coincidencia marcada como ambigua",
     "margin": "Demasiado cerca del segundo candidato",
     "unknown_profile": "El programa ya no existe",

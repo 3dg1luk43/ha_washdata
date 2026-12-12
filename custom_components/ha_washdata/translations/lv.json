@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData iestatījumi",
-        "description": "Pārdēvējiet ierīci vai mainiet tās galvenos iestatījumus. Viss pārējais ir [WashData panelī](/ha-washdata) sānjoslā.",
+        "description": "Pārdēvējiet ierīci vai mainiet tās galvenos iestatījumus. Viss pārējais ir [WashData panelī](/ha-washdata).",
         "data": {
           "name": "Ierīces nosaukums",
           "device_type": "Ierīces veids",
           "power_sensor": "Jaudas sensors",
-          "min_power": "Minimālās jaudas slieksnis (W)"
+          "min_power": "Minimālās jaudas slieksnis (W)",
+          "show_in_sidebar": "Rādīt WashData sānjoslā"
+        },
+        "data_description": {
+          "show_in_sidebar": "Attiecas uz visām WashData ierīcēm un visiem lietotājiem. Ja izslēgts, atveriet WashData no WashData ierīces lapas (Pāriet) vai adresē /ha-washdata un ieslēdziet to atkal šeit."
         }
       }
     },
     "error": {
+      "unknown": "Negaidīta kļūda",
       "timer_default_message": "{device}: {minutes} min. taimeris",
       "timer_pause_action_title": "Atsākt ciklu",
       "timer_pause_body_suffix": "Cikls ir apturēts. Atveriet WashData paneli, lai atsāktu.",
       "unload_dismiss_action_title": "Pārtraukt atgādināšanu",
+      "unload_done_action_title": "Izkrauts",
+      "unload_home_action_title": "Atgādināt mājās",
       "review_action_title": "Tā bija {program}",
       "notify_live_waiting_message": "{device}: Vēl nav atpazīts neviens profils.",
       "vs_typical_longer": "{pct}% ilgāk nekā parasti",
@@ -167,8 +174,8 @@
           "description": "Veļas mašīnas ierīce."
         },
         "confidence_threshold": {
-          "name": "Pārliecības slieksnis",
-          "description": "Minimālā atbilstības ticamība (0,50-0,95), lai lietotu etiķetes. Atstājiet tukšu, lai izmantotu ierīces iestatījumu Automātiskās marķēšanas pārliecība."
+          "name": "Līdzības slieksnis",
+          "description": "Minimālā līdzība (0,50-0,95), lai lietotu etiķetes. Atstājiet tukšu, lai izmantotu ierīces iestatījumu Automātiskās marķēšanas līdzība."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Jāveicamo uzdevumu ID"
           },
+          "tasks": {
+            "name": "Visi uzdevumi"
+          },
           "due_tasks": {
             "name": "Jāveicamie uzdevumi",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Piespiedu beigu cikls"
+        "name": "Pabeigt ciklu"
+      },
+      "cancel_cycle": {
+        "name": "Atcelt ciklu"
       },
       "pause_cycle": {
         "name": "Apturēt ciklu"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Atzīmēt kā izkrautu"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Piespiedu beigu cikls“ tagad ir „Pabeigt ciklu“",
+      "description": "Kopš WashData 0.6.3 versijas poga {finish} nozīmē „ierīce ir beigusi darbu“: cikls tiek saglabāts kā pabeigts, tiek nosūtīts pabeigšanas paziņojums, un WashData no tā mācās. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, joprojām tiek saglabāts kā pārtraukts, ja vien tas nav ilgis vismaz 55% no kādas iemācītas programmas parastā ilguma. To nospiež: {users}.\n\nJa kāds no tiem to nospiež, lai priekšlaicīgi apturētu programmu, mainiet to, lai tas šīs pogas vietā nospiestu ierīces {device} pogu „Atcelt ciklu“, kas saglabā ciklu kā pārtrauktu un nesūta pabeigšanas paziņojumu. Ja tiešām ir domāts „Pabeigt ciklu“, neņemiet vērā šo paziņojumu. Šis paziņojums pazudīs nākamajā startēšanas reizē, kad pogu vairs nekas nespiedīs."
     }
   },
   "exceptions": {

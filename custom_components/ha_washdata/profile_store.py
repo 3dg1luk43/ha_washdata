@@ -34,7 +34,7 @@ import threading
 import time
 import uuid
 from array import array
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, TypeAlias, cast
@@ -46,7 +46,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    COMPLETION_BY_PROGRAMME_REASONS,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
+    DEVICE_TYPE_WASHING_MACHINE,
     CADENCE_RECENT_CYCLES,
+    CORRECTION_KEYS,
     CONF_STOP_THRESHOLD_W,
     TERMINAL_BLIP_MIN_W,
     TERMINAL_BLIP_RATIO,
@@ -140,7 +145,7 @@ from .signal_processing import (
     terminal_event_measure as _terminal_event_walk,
     terminal_quiet_seen as _terminal_quiet_seen,
 )
-from . import analysis, spin_rhythm
+from . import analysis, match_rules, spin_rhythm
 from .time_utils import (
     SYNTHETIC_OFFSETS_KEY,
     migrate_power_data_to_offsets,
@@ -212,6 +217,12 @@ CycleDict: TypeAlias = dict[str, Any]
 # `auto_label_backfill` is the #344 import's own marker: an auto-labelled backfilled cycle
 # feeds its profile's envelope immediately, so a wrong guess shifts what later cycles match
 # against and has to stay distinguishable from a confirmed label.
+#: Ends whose length is not a programme length even when stored completed: an
+#: untrusted hand end (item 753), a Cancel and a watchdog force end.
+_NOT_A_PROGRAMME_LENGTH = frozenset({
+    TerminationReason.USER, TerminationReason.USER_CANCEL, TerminationReason.FORCE_STOPPED,
+})
+
 _AUTO_LABEL_SOURCES = (
     "auto_match", "auto_label_post", "auto_label_service", "auto_label_backfill",
 )
@@ -876,6 +887,19 @@ def _cut_short_sources(runs: list[tuple[Any, Any]]) -> list[Any]:
         return [("run", k) for k in range(len(runs))]
 
 
+def shapes_profile(cycle: Any, profile_name: str) -> bool:
+    """Whether an evidence cycle is one ``profile_name``'s envelope rebuild learns
+    from, its length and learned ``avg_duration`` included. Never raises."""
+    try:
+        return (
+            cycle.get("profile_name") == profile_name
+            and cycle.get("status") in ("completed", "force_stopped")
+            and cycle.get("duration", 0) > 60
+        )
+    except (AttributeError, TypeError):
+        return False
+
+
 def filter_duration_outliers(durations: list[float]) -> list[float]:
     """Return a robust duration set with extreme outliers removed.
 
@@ -1504,6 +1528,21 @@ class StoreRetiredError(RuntimeError):
         ),
     ) -> None:
         super().__init__(message)
+
+
+def raw_cycle_durations(cycles: Iterable[CycleDict]) -> list[float]:
+    """The lengths a rebuild with no envelope falls back to: each run's duration
+    correction, else its duration, runs over a minute only. Shared with the
+    Playground's replay (PR #558 review)."""
+    out: list[float] = []
+    for c in cycles:
+        try:
+            d = float(c.get("manual_duration") or c.get("duration", 0))
+        except (TypeError, ValueError, OverflowError):
+            continue  # a value no float holds: an imported or hand-edited store
+        if math.isfinite(d) and d > 60:
+            out.append(d)
+    return out
 
 
 class WashDataStore(Store[JSONDict]):
@@ -2937,6 +2976,7 @@ def unwrap_import_payload(payload: Any) -> tuple[dict[str, Any], dict[str, Any]]
         "version": version,
         "entry_data": _strip_redacted_dict(payload.get("entry_data", {})),
         "entry_options": _strip_redacted_dict(payload.get("entry_options", {})),
+        "options_version": payload.get("options_version"),
         "device_fingerprint": fingerprint if isinstance(fingerprint, dict) else {},
         "exported_at": payload.get("exported_at"),
         "supplied_keys": supplied_keys,
@@ -3530,8 +3570,9 @@ class ProfileStore:
         # The detector's stop threshold, pushed in by the manager like device_type.
         # Where an imported dishwasher cycle's last activity sits is judged at it
         # (`_cut_backfill_tails_nosave`, #518); None = the store cannot judge, so
-        # nothing is cut.
-        self.stop_threshold_w: float | None = None
+        # nothing is cut. A washer's envelope build reads it too (its quiet tail,
+        # #541), so a change bumps ``envelope_settings_revision`` (the property).
+        self._stop_threshold_w: float | None = None
         # Which cycle categories may shape a profile (see CONF_PROFILE_EVIDENCE_SOURCES).
         # Pushed in by the manager from entry options, the way energy_mode is; the store
         # has no access to them itself. Defaults to all three, i.e. pre-setting behaviour.
@@ -3549,10 +3590,21 @@ class ProfileStore:
         # the lock (audit PLAYGROUND-22). Never held across an await.
         self._cached_sample_segments: dict[tuple[str, float], Segment] = {}
         self._sample_segment_lock = threading.Lock()
-        self._terminal_quiet_cache: dict[str, tuple[tuple[int, str, int], float | None]] = {}
+        self._terminal_quiet_cache: dict[
+            str, tuple[tuple[int, str, int, int], float | None]
+        ] = {}
         # Legacy (unstamped) maintenance entries: task id -> ((log time, odometer,
-        # record count), cycles since). See _maintenance_since.
-        self._legacy_maintenance_cache: dict[str, tuple[tuple[str, int, int], int]] = {}
+        # record count, status generation), cycles since). See _maintenance_since.
+        self._legacy_maintenance_cache: dict[str, tuple[tuple[Any, ...], int]] = {}
+        # The live detector's config (the Completion Minimum and the false-start
+        # floor), pushed in by the manager: a short run the user labels is promoted
+        # to completed against it (register item 727a). None (tests, the
+        # Playground's store): no promotion, a revert still works.
+        self.detector_config: Any = None
+        # Bumped on every status promotion or revert of a stored cycle: the caches
+        # keyed on the history's shape (count, last id) that read ``status``
+        # include it (register item 727a).
+        self._status_generation: int = 0
         # Cache for group cohesion scores to avoid re-running DTW on the event loop
         # every 5 minutes.  Keyed by sorted-members tuple; invalidated when profile_groups
         # content changes (tracked by a simple generation counter).
@@ -3678,6 +3730,12 @@ class ProfileStore:
         repeatedly proposing a value the user has rejected (e.g. a stop/start
         threshold that breaks an anti-crease-tuned device). Never raises.
         """
+        # The keys a correction writes cannot be muted (register item 720): a lock
+        # stored on one by an older version is ignored by every reader, and kept in
+        # the raw list so a downgrade finds it again.
+        return [k for k in self._raw_locked_suggestions() if k not in CORRECTION_KEYS]
+
+    def _raw_locked_suggestions(self) -> list[str]:
         raw = self._data.get("locked_suggestions")
         return [str(k) for k in raw] if isinstance(raw, list) else []
 
@@ -3686,8 +3744,11 @@ class ProfileStore:
 
         Locking also drops any currently-pending suggestion for the key so it
         disappears immediately; unlocking lets the auto-tuner surface it again.
+        Reads and writes the raw list, so a hidden lock on a correction key
+        survives any other mute or unmute (``ws_set_suggestion_lock`` refuses new
+        ones).
         """
-        cur = set(self.get_locked_suggestions())
+        cur = set(self._raw_locked_suggestions())
         if locked:
             cur.add(key)
             self.delete_suggestion(key)
@@ -3696,9 +3757,24 @@ class ProfileStore:
         self._data["locked_suggestions"] = sorted(cur)
         await self.async_save()
 
-    async def clear_suggestions(self) -> None:
-        """Clear all pending suggestions and persist."""
-        self._data["suggestions"] = {}
+    async def clear_suggestions(
+        self,
+        *,
+        keys: Any = None,
+        keep: Callable[[str, Any], bool] | None = None,
+    ) -> None:
+        """Clear pending suggestions and persist: all of them, only ``keys`` (what
+        an Apply wrote), or all but the entries ``keep`` accepts (Dismiss keeps the
+        corrections, register item 720)."""
+        # A non-map (an import stored a list) reads as empty and is replaced (PR #558 review).
+        current = self.get_suggestions()
+        if keys is not None:
+            drop = set(keys)
+            self._data["suggestions"] = {k: v for k, v in current.items() if k not in drop}
+        elif keep is not None:
+            self._data["suggestions"] = {k: v for k, v in current.items() if keep(k, v)}
+        else:
+            self._data["suggestions"] = {}
         await self.async_save()
 
     def get_cadence_summaries(self, sensor: str | None = None) -> list[list[float]]:
@@ -3752,12 +3828,33 @@ class ProfileStore:
             pass
         return []
 
+    def get_settings_sources(self) -> dict[str, dict[str, Any]]:
+        """Which writer last set each setting: ``{key: {"source", "timestamp", "value"}}``.
+
+        Kept beside the changelog and NOT capped with it: an Apply all writes up to
+        nine rows at once, so the row that says who set a value can leave the
+        newest 50 while the value is still in force (assessment of #549/#550).
+        Device-local: not an export category. A key without an entry has an
+        unknown source (set before 0.6.3); an entry whose ``value`` differs from
+        the option in force was overwritten by a writer that records nothing (a
+        config-entry migration, the reconfigure flow), so its source is unknown
+        too. Never raises.
+        """
+        try:
+            raw = self._data.get("settings_sources", {})
+            if isinstance(raw, dict):
+                return raw
+        except Exception:  # pylint: disable=broad-exception-caught
+            pass
+        return {}
+
     async def async_record_settings_changes(self, changes: list[dict]) -> None:
         """Append settings-change entries and persist (capped at the newest 50).
 
         Each entry is normalized to ``{"key", "old", "new", "timestamp"}`` (plus a
-        Stop Threshold row's ``old_effective``) and prepended so the list stays
-        most-recent-first. No-op on empty/invalid input.
+        Stop Threshold row's ``old_effective`` and the writer's ``source``) and
+        prepended so the list stays most-recent-first. A row with a ``source``
+        also updates ``settings_sources`` for its key. No-op on empty/invalid input.
         """
         if not changes:
             return
@@ -3768,6 +3865,11 @@ class ProfileStore:
         # Snapshot for the rollback below. Shallow copy is enough: entries are only
         # ever inserted or dropped wholesale, never edited in place.
         before = list(log)
+        sources_raw = self._data.get("settings_sources")
+        sources_before = dict(sources_raw) if isinstance(sources_raw, dict) else None
+        sources = dict(sources_raw) if isinstance(sources_raw, dict) else {}
+
+        from .suggestion_engine import is_effective_stop_row  # noqa: PLC0415
 
         now_iso = dt_util.now().isoformat()
         added = False
@@ -3783,11 +3885,25 @@ class ProfileStore:
             # A Stop Threshold row's resolved previous value (ws_api._note_stop_in_force).
             if ch.get("old_effective") is not None:
                 row["old_effective"] = ch.get("old_effective")
+            # Who wrote it (ws_api._record_option_changes: user, apply_suggestions,
+            # store_download, ...). The row is skipped by readers that do not know it.
+            source = ch.get("source")
+            if isinstance(source, str) and source:
+                row["source"] = source
+                # A Stop another setting moved is not a write of the Stop setting.
+                # The value is kept so a reader can tell a later write that records
+                # nothing (a config-entry migration, the reconfigure flow) from the
+                # one described: a different current value means the source is unknown.
+                if not is_effective_stop_row(row):
+                    sources[row["key"]] = {
+                        "source": source, "timestamp": row["timestamp"], "value": row["new"],
+                    }
             log.insert(0, row)
             added = True
 
         if not added:
             return
+        self._data["settings_sources"] = sources
 
         # Newest first by the time each row records, not by position: a history
         # merge appends the imported rows after the local ones whatever their age,
@@ -3836,6 +3952,10 @@ class ProfileStore:
             # by whatever saves next. Restored here rather than at the call sites so
             # every caller gets it, and the snapshot is taken before any mutation.
             self._data["settings_changelog"] = before
+            if sources_before is None:
+                self._data.pop("settings_sources", None)
+            else:
+                self._data["settings_sources"] = sources_before
             raise
 
     # ─── On-device ML model versions (Stage 4) ────────────────────────────────
@@ -4111,7 +4231,7 @@ class ProfileStore:
         cycles = self.get_past_cycles()
         key = (
             id(cycles), len(cycles), id(cycles[-1]) if cycles else None,
-            getattr(self, "_start_edit_gen", 0),
+            getattr(self, "_start_edit_gen", 0), self.status_generation,
         )
         cached = getattr(self, "_last_finished_cache", None)
         if cached is not None and cached[0] == key:
@@ -4127,6 +4247,15 @@ class ProfileStore:
         )
         self._last_finished_cache = (key, best_idx, best)
         return cast("CycleDict | None", best)
+
+    @property
+    def status_generation(self) -> int:
+        """Moves on every promotion or revert of a stored cycle's status (item 727a).
+
+        For a cache keyed on the history's shape that reads ``status``: a label
+        that promotes a run in place changes neither the count nor the last id.
+        """
+        return int(getattr(self, "_status_generation", 0))
 
     # ── Legacy per-device community-store account ─────────────────────────────
     def get_store_account(self) -> dict[str, Any]:
@@ -4210,6 +4339,23 @@ class ProfileStore:
         preparation, so the ranking can be the intermediate settings' (the #530
         check, PR #529 review)."""
         return int(getattr(self, "_match_settings_revision", 0))
+
+    @property
+    def stop_threshold_w(self) -> float | None:
+        """The detector's Stop Threshold, pushed in by the manager."""
+        return getattr(self, "_stop_threshold_w", None)
+
+    @stop_threshold_w.setter
+    def stop_threshold_w(self, value: float | None) -> None:
+        # A washer's envelope build finds the quiet tail at it (`_shape_tail_w`,
+        # #541) while it runs, so a change, even one changed back before the
+        # build ends, discards that build (PR #558 review). Not a match setting:
+        # the matcher does not read it.
+        if getattr(self, "_stop_threshold_w", None) != value:
+            self._envelope_settings_revision = (
+                getattr(self, "_envelope_settings_revision", 0) + 1
+            )
+        self._stop_threshold_w = value
 
     @property
     def envelope_settings_revision(self) -> int:
@@ -4335,6 +4481,20 @@ class ProfileStore:
                 return match, origin
         return None, ""
 
+    def set_cycle_store_share(self, cycle_id: str, share: dict[str, str] | None) -> bool:
+        """Record (or with None clear) where a cycle was shared in the community store:
+        ``{"cycle_id", "profile_id", "program"}``. The store bridge reads it to refuse a
+        second copy after the program or appliance is renamed (item 746). In memory
+        only; the caller saves. Returns False when no stored cycle has that id."""
+        cycle, _origin = self.find_stored_cycle(cycle_id)
+        if cycle is None:
+            return False
+        if share:
+            cycle["store_share"] = dict(share)
+        else:
+            cycle.pop("store_share", None)
+        return True
+
     def get_shareable_cycles(self) -> list[dict[str, Any]]:
         """Recorded/golden reference cycles eligible to share to the community store.
 
@@ -4451,7 +4611,7 @@ class ProfileStore:
         }
         if meta.get("sampling_interval"):
             # ignore a malformed sampling_interval rather than raise mid-import
-            with contextlib.suppress(TypeError, ValueError):
+            with contextlib.suppress(TypeError, ValueError, OverflowError):
                 cycle["sampling_interval"] = float(meta["sampling_interval"])
         # Only the real-history-to-reference import supplies this (register item
         # 353). A community-store download has no termination_reason and never
@@ -4534,8 +4694,30 @@ class ProfileStore:
         profiles = self.get_profiles()
         for g in raw.values():
             if isinstance(g, dict) and isinstance(g.get("members"), list):
-                g["members"] = [m for m in g["members"] if m in profiles]
+                kept = [m for m in g["members"] if m in profiles]
+                # Written only when a member went: the Playground and the match
+                # snapshots read this from the executor, and a write on every
+                # read raced a panel edit of the same list (PR #558 review).
+                if len(kept) != len(g["members"]):
+                    g["members"] = kept
         return cast(dict[str, JSONDict], raw)
+
+    def profile_groups_snapshot(self) -> dict[str, JSONDict]:
+        """A copy of the profile groups without deleted members. Never writes.
+
+        For readers off the loop (the Playground, a replay's snapshots): the
+        lazy pruning in ``get_profile_groups`` writes the stored list, which could
+        replace a panel edit made meanwhile (PR #558 review).
+        """
+        raw = self._data.get("profile_groups")
+        if not isinstance(raw, dict):
+            return {}
+        profiles = self.get_profiles()
+        out = copy.deepcopy(raw)
+        for g in out.values():
+            if isinstance(g, dict) and isinstance(g.get("members"), list):
+                g["members"] = [m for m in g["members"] if m in profiles]
+        return cast(dict[str, JSONDict], out)
 
     def _members_in_other_groups(self, members: list[str], exclude: str | None) -> dict[str, str]:
         """Map any member already assigned to a DIFFERENT group -> that group name."""
@@ -4681,7 +4863,7 @@ class ProfileStore:
         they cannot be read: ``_grouped_snapshots`` then reads them itself.
         Never raises."""
         try:
-            return copy.deepcopy(self.get_profile_groups())
+            return self.profile_groups_snapshot()
         except Exception:  # pylint: disable=broad-exception-caught
             return None
 
@@ -4706,7 +4888,7 @@ class ProfileStore:
         when called); the store's current ones when omitted.
         """
         if groups is None:
-            groups = self.get_profile_groups()
+            groups = self.profile_groups_snapshot()
         if not groups:
             return snapshots, {}, {}
         by_name = {s["name"]: s for s in snapshots}
@@ -4878,15 +5060,50 @@ class ProfileStore:
     # A1: Underrun anomaly helpers
     # ------------------------------------------------------------------
 
-    def get_profile_median_duration(self, profile_name: str) -> float | None:
-        """Median cycle duration (s) for this profile across all labeled cycles. Never raises."""
+    def get_profile_median_duration(
+        self, profile_name: str, exclude_id: str | None = None, *,
+        completed_only: bool = False, min_count: int = 2, natural_only: bool = False,
+    ) -> float | None:
+        """Median cycle duration (s) for this profile across all labeled cycles,
+        without the cycle ``exclude_id`` (the Playground's replayed one).
+        ``completed_only``: finished runs only, the programme length item 725
+        compares to (an underrun must not qualify another, PR #558 review), never
+        an untrusted hand end, a Cancel or a force end stored completed, each
+        at its corrected ``manual_duration`` when plausible, as the envelope
+        learns it. ``natural_only``: runs that ended naturally
+        (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
+        stop or a force end; the same correction. ``min_count``: fewer durations
+        give None. Never raises.
+
+        Both of those name the programme length a run is promoted against, a
+        "what does this profile look like" reading: with Real cycles excluded
+        from the evidence they read none (PR #558 review). The plain median
+        (the underrun display) keeps the observed history."""
+        corrected = completed_only or natural_only
         try:
+            if corrected and EVIDENCE_REAL_CYCLES not in self._evidence_sources:
+                return None
             durations = [
-                float(c["duration"])
+                (corrected and _sane_manual_duration(
+                    c.get("manual_duration"), float(c["duration"])
+                )) or float(c["duration"])
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
+                and (exclude_id is None or c.get("id") != exclude_id)
+                and (not completed_only or (
+                    c.get("status") == "completed"
+                    # A hand stop or a force end is no programme length, even
+                    # stored completed (PR #558 review).
+                    and c.get("termination_reason") not in _NOT_A_PROGRAMME_LENGTH
+                ))
+                and (not natural_only or (
+                    c.get("status") in ("completed", "interrupted")
+                    and c.get("termination_reason") in COMPLETION_BY_PROGRAMME_REASONS
+                ))
             ]
-            return float(np.median(durations)) if len(durations) >= 2 else None
+            # A stored "0" or a NaN is no length (PR #558 review).
+            durations = [d for d in durations if math.isfinite(d) and d > 0]
+            return float(np.median(durations)) if len(durations) >= max(1, min_count) else None
         except Exception:  # noqa: BLE001
             return None
 
@@ -4913,10 +5130,19 @@ class ProfileStore:
     # A4: Profile warm-up mode helper
     # ------------------------------------------------------------------
 
-    def get_profile_labeled_count(self, profile_name: str) -> int:
-        """Number of labeled cycles for this profile. Never raises."""
+    def get_profile_labeled_count(
+        self, profile_name: str, exclude_id: str | None = None, *, every_list: bool = False,
+    ) -> int:
+        """Number of labeled cycles for this profile, without ``exclude_id``.
+        ``every_list``: imported reference and backfilled runs too
+        (``iter_stored_cycles``). Never raises."""
         try:
-            return sum(1 for c in self.get_past_cycles() if c.get("profile_name") == profile_name)
+            pool = self.iter_stored_cycles() if every_list else self.get_past_cycles()
+            return sum(
+                1 for c in pool
+                if c.get("profile_name") == profile_name
+                and (exclude_id is None or c.get("id") != exclude_id)
+            )
         except Exception:  # noqa: BLE001
             return 0
 
@@ -5488,14 +5714,27 @@ class ProfileStore:
             else:
                 # The date scan reads every stored record, and the maintenance sensor
                 # asks on every power reading, so it is cached until a cycle is added
-                # (odometer), deleted (record count) or the task is logged again.
-                key = (when.isoformat(), odometer, len(self.get_past_cycles()))
+                # (odometer), deleted (record count), changes status (the scan counts
+                # completed runs, item 727a), moves its start (a trim or merge) or the
+                # history is replaced, or the task is logged again. The stored ids
+                # too: a split and a delete together leave the count where it was.
+                past = self.get_past_cycles()
+                try:
+                    key: tuple[Any, ...] | None = (
+                        when.isoformat(), odometer, len(past),
+                        hash(tuple(c.get("id") for c in past if isinstance(c, dict))),
+                        self.status_generation, getattr(self, "_start_edit_gen", 0),
+                        getattr(self, "_data_generation", 0),
+                    )
+                except TypeError:
+                    key = None  # an imported id that cannot be hashed: scan, no cache
                 cached = self._legacy_maintenance_cache.get(task_id)
-                if cached is not None and cached[0] == key:
+                if key is not None and cached is not None and cached[0] == key:
                     cycles = cached[1]
                 else:
                     cycles = self._cycles_after(when)
-                    self._legacy_maintenance_cache[task_id] = (key, cycles)
+                    if key is not None:
+                        self._legacy_maintenance_cache[task_id] = (key, cycles)
             return cycles, self._days_since(when)
         origin = self._maintenance_origin(task_id)
         if origin is not None:
@@ -7280,6 +7519,7 @@ class ProfileStore:
             profile["sample_cycle_id"] = chosen.get("id")
             if chosen.get("duration"):
                 profile["avg_duration"] = chosen["duration"]
+                profile["duration_from_run"] = True
             if foreign:
                 stats["foreign_samples"] += 1
 
@@ -8114,17 +8354,18 @@ class ProfileStore:
             MANUAL_DURATION_SPAN_BOUNDS[0], MANUAL_DURATION_SPAN_BOUNDS[1], trace_span_s,
         )
 
-    def _rebuild_envelope_sync(
-        self, labeled_cycles: list[CycleDict]
-    ) -> tuple[Any, list[float]] | None:
-        """Sync worker to parse data and build envelope (run in executor).
-
-        Degenerate cycles (a near-flat trace whose peak is a tiny fraction of the
-        profile's typical peak - e.g. a run where the power sensor wasn't
-        reporting) are excluded so they cannot pollute the envelope average that
-        the live matcher scores against, or drag ``avg_duration`` around.
-        User-pinned golden cycles are always kept.
-        """
+    def _envelope_members(self, labeled_cycles: list[CycleDict]) -> tuple[
+        list[tuple[CycleDict, Any]],
+        list[tuple[list[float], list[float], float]],
+        list[float],
+        list[bool],
+        frozenset[str],
+    ] | None:
+        """The runs an envelope build learns from, as :meth:`_rebuild_envelope_sync`
+        reads them: ``(decoded, members, durations, golden_mask, cut_short_ids)``,
+        ``members`` the ``(offsets, watts, duration)`` triples, or None without one.
+        Also the Playground's, for its tail references at an overridden Stop
+        Threshold (PR #558 review)."""
         # First pass: decompress everything and record each cycle's peak so we
         # can judge degeneracy relative to the profile (works for both a 2000W
         # dishwasher and a low-power pump).
@@ -8277,6 +8518,23 @@ class ProfileStore:
 
         if not raw_cycles_data:
             return None
+        return decoded, raw_cycles_data, durations, golden_mask, cut_short_ids
+
+    def _rebuild_envelope_sync(
+        self, labeled_cycles: list[CycleDict]
+    ) -> tuple[Any, list[float]] | None:
+        """Sync worker to parse data and build envelope (run in executor).
+
+        Degenerate cycles (a near-flat trace whose peak is a tiny fraction of the
+        profile's typical peak - e.g. a run where the power sensor wasn't
+        reporting) are excluded so they cannot pollute the envelope average that
+        the live matcher scores against, or drag ``avg_duration`` around.
+        User-pinned golden cycles are always kept.
+        """
+        members = self._envelope_members(labeled_cycles)
+        if members is None:
+            return None
+        decoded, raw_cycles_data, durations, golden_mask, cut_short_ids = members
 
         # Run Heavy Computation. When the profile has user-verified "golden"
         # cycles, they define the reference shape (see compute_envelope_worker).
@@ -8300,9 +8558,25 @@ class ProfileStore:
         built.energy_ref = analysis.member_energy_reference(raw_cycles_data)
         if self.energy_mode == "integrated":
             built.spin_ref = spin_rhythm.member_rhythm_reference(raw_cycles_data)
-            # The quiet anti-crease tail after the programme end, for the ETA (#486).
-            built.tail_ref = spin_rhythm.member_tail_reference(raw_cycles_data)
+            # The quiet anti-crease tail after the programme end, for the ETA (#486)
+            # and element 18; on a washing machine also by the tail's shape (#541).
+            built.tail_ref = spin_rhythm.member_tail_reference(
+                raw_cycles_data, self._shape_tail_w()
+            )
         return built
+
+    def _shape_tail_w(self) -> float | None:
+        """The Stop Threshold a washing machine's quiet tail is also found by (by its
+        shape, #541), else None: a dryer's or a washer-dryer's quiet stretch after
+        heating is cool-down or anti-wrinkle, and read as the programme end it would
+        shorten the countdown and arm element 18 there."""
+        if self.device_type != DEVICE_TYPE_WASHING_MACHINE:
+            return None
+        try:
+            stop = float(self.stop_threshold_w) if self.stop_threshold_w is not None else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return stop if stop is not None and math.isfinite(stop) and stop > 0 else None
 
     def _cycle_peak(self, cycle: CycleDict) -> float:
         """Peak power of a cycle's trace (0.0 if it has none).
@@ -8568,16 +8842,22 @@ class ProfileStore:
                 for k in ("min_duration", "max_duration", "avg_duration", "sample_cycle_id")
             )
         # The device type too: the build filters a dishwasher's cut-off runs
-        # (#531), so a type change must not reuse the other type's build.
+        # (#531), so a type change must not reuse the other type's build. And a
+        # washer's Stop Threshold, which finds its quiet tail (`tail_ref`, #541).
         evidence = (
-            tuple(self._evidence_sources), self.dtw_bandwidth, self.device_type, tuple(rows),
+            tuple(self._evidence_sources), self.dtw_bandwidth, self.device_type,
+            self._shape_tail_w(), tuple(rows),
         )
         return evidence, built, refs
 
-    async def async_rebuild_envelope(self, profile_name: str) -> bool:
+    async def async_rebuild_envelope(self, profile_name: str, *, keep_saved: bool = False) -> bool:
         """
         Build/rebuild statistical envelope for a profile asynchronously.
         Offloads heavy DTW/normalization to executor.
+
+        ``keep_saved`` (a Stop change, where the runs are unchanged): a build that
+        makes no curve of its runs keeps the envelope it had (PR #558 review). A
+        build with no runs left, or one a newer build superseded, still has none.
 
         A no-op when nothing it reads changed since this profile's last successful
         build (:meth:`_envelope_inputs`): the build is deterministic, so it would
@@ -8602,7 +8882,7 @@ class ProfileStore:
         replaced store, a removed profile or an unloaded entry ends it as before.
         """
         for _attempt in range(_ENVELOPE_BUILD_ATTEMPTS):
-            built = await self._async_build_envelope_once(profile_name)
+            built = await self._async_build_envelope_once(profile_name, keep_saved=keep_saved)
             if built is not None:
                 return built
             if self.retired:
@@ -8612,7 +8892,9 @@ class ProfileStore:
             )
         return False
 
-    async def _async_build_envelope_once(self, profile_name: str) -> bool | None:
+    async def _async_build_envelope_once(
+        self, profile_name: str, *, keep_saved: bool = False
+    ) -> bool | None:
         """One build of :meth:`async_rebuild_envelope`: its result, or ``None``
         when a setting the build reads changed during it (discarded, may run
         again)."""
@@ -8654,13 +8936,7 @@ class ProfileStore:
         self._cohesion_cache_generation += 1
         # 1. Gather Data (Main Thread)
         def _eligible(seq: list[CycleDict]) -> list[CycleDict]:
-            return [
-                c
-                for c in seq
-                if c.get("profile_name") == profile_name
-                and c.get("status") in ("completed", "force_stopped")
-                and c.get("duration", 0) > 60
-            ]
+            return [c for c in seq if shapes_profile(c, profile_name)]
 
         # Real cycles drive usage stats (energy/count). Imported reference cycles and
         # backfilled history cycles additionally shape the curves + matching duration,
@@ -8683,6 +8959,13 @@ class ProfileStore:
         if not shape_cycles:
             if profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
+            # No run shapes it any more: the length set by hand is the program's
+            # again, not the one learned from a run since unlabelled (PR #558 review).
+            prof = self._data.get("profiles", {}).get(profile_name)
+            if isinstance(prof, dict):
+                hand = match_rules.profile_duration(prof.get("set_duration"))
+                if hand is not None:
+                    prof["avg_duration"] = hand
             return False
 
         # Kept for the fallback path + duration-stat code below (behaviour is
@@ -8720,17 +9003,13 @@ class ProfileStore:
             # Still update profile min/max/avg from raw cycle durations so that
             # a duration correction via feedback is immediately reflected in stats.
             if labeled_cycles and profile_name in self._data.get("profiles", {}):
-                raw_durs = [
-                    float(c.get("manual_duration") or c.get("duration", 0))
-                    for c in labeled_cycles
-                ]
-                raw_durs = [d for d in raw_durs if d > 60]
+                raw_durs = raw_cycle_durations(labeled_cycles)
                 if raw_durs:
                     raw_arr_fallback = np.array(raw_durs, dtype=float)
                     self._data["profiles"][profile_name]["min_duration"] = float(np.min(raw_arr_fallback))
                     self._data["profiles"][profile_name]["max_duration"] = float(np.max(raw_arr_fallback))
                     self._data["profiles"][profile_name]["avg_duration"] = float(np.mean(raw_arr_fallback))
-            if profile_name in self._data.get("envelopes", {}):
+            if not keep_saved and profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
             return False
 
@@ -8769,7 +9048,7 @@ class ProfileStore:
                 )
 
         if not result:
-            if profile_name in self._data.get("envelopes", {}):
+            if not keep_saved and profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
             return False
 
@@ -9024,6 +9303,29 @@ class ProfileStore:
         marker = self._data.get(CUT_SHORT_REBUILD_KEY)
         return not (type(marker) is int and marker >= CUT_SHORT_RULE_REVISION)
 
+    def traced_evidence_profiles(self) -> set[str]:
+        """The profiles with a traced evidence cycle: the ones an envelope rebuild can
+        build from. One known only by its saved envelope (an import without its
+        cycles) is not among them; rebuilding it would delete that envelope."""
+        profiles = set(self._data.get("profiles") or {})
+        found: set[str] = set()
+        for c in self.iter_evidence_cycles():
+            if not isinstance(c, dict) or not c.get("profile_name"):
+                continue
+            name = str(c.get("profile_name"))
+            raw = c.get("power_data")
+            # A programme already found is not decoded again, and a trace under
+            # three points is skipped undecoded: this runs on the event loop (PR
+            # #558 review).
+            if name in found or name not in profiles or not isinstance(raw, list) or len(raw) < 3:
+                continue
+            # Only a cycle the rebuild learns from (``shapes_profile``): one with only
+            # interrupted traces would rebuild to nothing (PR #558 review). The
+            # envelope build skips a trace under three points (PR #558 review).
+            if shapes_profile(c, c.get("profile_name")) and len(decompress_power_data(c)) >= 3:
+                found.add(name)
+        return found
+
     async def async_rebuild_for_cut_short_rule(self, device_type: str | None = None) -> int:
         """Rebuild, once, every profile that has traced evidence cycles (#531).
 
@@ -9050,12 +9352,7 @@ class ProfileStore:
                 )
 
             def _names() -> set[str]:
-                profiles = set(self._data.get("profiles") or {})
-                return {
-                    str(c.get("profile_name"))
-                    for c in self.iter_evidence_cycles()
-                    if isinstance(c, dict) and c.get("profile_name") and c.get("power_data")
-                } & profiles
+                return self.traced_evidence_profiles()
 
             failed: list[str] = []
             done: set[str] = set()
@@ -10340,12 +10637,14 @@ class ProfileStore:
                 kept[id(raw)] = hit
         self._trace_summaries = kept
 
-    def _terminal_quiet_fingerprint(self, profile_name: str) -> tuple[int, str, int]:
+    def _terminal_quiet_fingerprint(self, profile_name: str) -> tuple[int, str, int, int]:
         """Cheap stand-in for "has this profile's evidence changed?".
 
         Ids and durations only, no trace decompression, so it costs microseconds
         against the tens of milliseconds it guards. See the caller for why the
-        summed duration is in here and a bare count is not enough.
+        summed duration is in here and a bare count is not enough. The status
+        generation too: its readers keep only completed cycles, and a label can
+        promote one in place (register item 727a).
         """
         count = 0
         last_id = ""
@@ -10359,7 +10658,7 @@ class ProfileStore:
                 total += float(cycle.get("duration") or 0.0)
             except (TypeError, ValueError, OverflowError):
                 continue
-        return (count, last_id, int(total))
+        return (count, last_id, int(total), self.status_generation)
 
     def profile_terminal_high_block(
         self,
@@ -12302,19 +12601,31 @@ class ProfileStore:
         pass, so the profile is usable the moment it is created (mirroring
         :meth:`assign_profile_to_cycle`).
         """
-        cycle, _origin = self.find_stored_cycle(source_cycle_id)
+        cycle, origin = self.find_stored_cycle(source_cycle_id)
         if not cycle:
             raise ValueError("Cycle not found")
 
         # The cycle may be moving here from another profile: that profile must not
         # keep it as its sample, and its envelope loses the cycle.
         leaving = cycle.get("profile_name")
+        # The user named it, as in assign_profile_to_cycle: a later bulk Auto-label
+        # must not overwrite it (register item 727a).
+        if leaving and leaving != name and not cycle.get("original_auto_label"):
+            if cycle.get("label_source", "") in _AUTO_LABEL_SOURCES:
+                cycle["original_auto_label"] = leaving
         cycle["profile_name"] = name
+        cycle["label_source"] = "manual"
 
         self._data.setdefault("profiles", {})[name] = {
             "avg_duration": cycle["duration"],
+            # Copied from a run, never entered (PR #558 review): match_rules.entered_length.
+            "duration_from_run": True,
             "sample_cycle_id": source_cycle_id,
         }
+        if origin == "past":
+            # Register item 727a, as in assign_profile_to_cycle: the new programme's
+            # only run is the one it is named after.
+            self.settle_promotion(cycle, may_promote=True, keep=leaving == name)
 
         if leaving and leaving != name:
             self.heal_profile_sample(leaving)
@@ -12544,23 +12855,29 @@ class ProfileStore:
             raise ValueError(f"Profile '{name}' already exists")
 
         profile_data: JSONDict = {}
+        labelled_past: CycleDict | None = None
         if reference_cycle_id:
-            cycle = next(
-                (c for c in self.iter_stored_cycles() if c.get("id") == reference_cycle_id),
-                None,
-            )
+            cycle, origin = self.find_stored_cycle(reference_cycle_id)
             if cycle:
                 profile_data = {
                     "avg_duration": cycle["duration"],
+                    "duration_from_run": True,  # copied, not entered (PR #558 review)
                     "sample_cycle_id": reference_cycle_id,
                 }
                 # Label the reference cycle with the new profile so that
-                # statistics are immediately populated after creation.
+                # statistics are immediately populated after creation. The user
+                # picked it, so the label is theirs (register item 727a).
                 if not cycle.get("profile_name"):
                     cycle["profile_name"] = name
+                    cycle["label_source"] = "manual"
+                    if origin == "past":
+                        labelled_past = cycle
         elif avg_duration is not None and avg_duration > 0:
+            # The entered length is also the hand-set one a no-evidence rebuild
+            # returns to, as an edit stores it (PR #558 review).
             profile_data = {
                 "avg_duration": float(avg_duration),
+                "set_duration": float(avg_duration),
             }
 
         # Create profile with minimal data (will be updated when cycles are labeled)
@@ -12570,6 +12887,9 @@ class ProfileStore:
         # duration only: as the sample it would make this profile a copy of that
         # programme's run in the matcher (the state the setup repair clears).
         self.heal_profile_sample(name)
+        if labelled_past is not None:
+            # Register item 727a, as in assign_profile_to_cycle.
+            self.settle_promotion(labelled_past, may_promote=True)
 
         # Build the envelope from any already-labeled cycles (e.g. reference cycle above)
         await self.async_rebuild_envelope(name)
@@ -12640,6 +12960,11 @@ class ProfileStore:
             )
         elif avg_duration is not None and avg_duration > 0:
             profiles[target_name]["avg_duration"] = float(avg_duration)
+            # A new hand length, and the one the programme returns to when no run
+            # shapes it: a run already holding the sample (an interrupted one) means
+            # no first run records it later (PR #558 review).
+            profiles[target_name]["set_duration"] = float(avg_duration)
+            profiles[target_name].pop("duration_from_run", None)
             self._logger.info(
                 "Updated baseline duration for '%s' to %ss",
                 target_name,
@@ -12718,10 +13043,14 @@ class ProfileStore:
         # profile_name too, so they would otherwise keep a dangling label for a
         # deleted profile.
         count = 0
+        past = {id(c) for c in self.get_past_cycles()}
         for cycle in self.iter_stored_cycles():
             if cycle.get("profile_name") == name:
                 if unlabel_cycles:
                     cycle["profile_name"] = None
+                    if id(cycle) in past:
+                        # A run its label promoted is interrupted again (item 727a).
+                        self.settle_promotion(cycle, may_promote=False)
                 count += 1
         self._rename_maintenance_program(name, None)  # #480
 
@@ -12769,6 +13098,7 @@ class ProfileStore:
         # sensor where a silent reset reads as a meter replacement. Both remain
         # correctable by hand - the panel's Maintenance tab edits the cycle count.
         self._data["settings_changelog"] = []
+        self._data.pop("settings_sources", None)
         self._data["suggestion_apply_cycle_count"] = 0
         self._data["cadence_summaries"] = []
         self._cached_sample_segments = {}
@@ -12777,6 +13107,85 @@ class ProfileStore:
         await self.async_save()
         await self._async_write_active()
         self._logger.info("Cleared all WashData storage")
+
+    def settle_promotion(
+        self, cycle: CycleDict, *, may_promote: bool, keep: bool = False,
+        set_length_s: float | None = None,
+    ) -> str | None:
+        """A stored run's status after its label changed (register items 725, 727a).
+
+        ``match_rules.promotion_change`` on ``cycle`` as now labelled, against that
+        programme's length without it (``programme_length_s`` with ``exclude_id``),
+        read after the caller seeded the profile. A programme with nothing to
+        compare (no other labelled run and no stated length) takes the run as
+        named; one whose other runs all stopped short has no length and promotes
+        nothing. ``may_promote``: the label is the user's, on a cycle of
+        ``past_cycles``; the minima are the live detector's (``detector_config``,
+        pushed in by the manager), and without them nothing is promoted.
+        ``keep``: neither the label nor the run moved. ``set_length_s``: the
+        profile's length as it was before the caller seeded it from this run (a
+        length set by hand), used in place of the seeded one. A promotion marks
+        ``status_promoted = "user_label"``; a revert restores ``interrupted`` and
+        drops the marker (``cycle_end`` marks the manager's item 725 promotion).
+        Only the status and the marker change: the odometer, lifetime energy and
+        cost, the maintenance log and notifications never follow a later change.
+        Synchronous, no rebuild, no save; the caller rebuilds the label's envelope
+        afterwards. Returns ``match_rules.PROMOTE`` / ``REVERT`` or None.
+        """
+        if not isinstance(cycle, dict):
+            return None
+        if cycle.get("status_promoted") and cycle.get("status") != "completed":
+            cycle.pop("status_promoted", None)  # stale: the status moved on its own
+        label = cycle.get("profile_name")
+        programme: float | None = None
+        if label:
+            profiles = self.get_profiles()
+            if set_length_s is not None and isinstance(profiles, dict):
+                profiles = {**profiles, str(label): {
+                    **(profiles.get(str(label)) or {}), "avg_duration": set_length_s,
+                }}
+            programme = match_rules.programme_length_s(
+                self, str(label), profiles, exclude_id=cycle.get("id")
+            )
+            if programme is None and not self.get_profile_labeled_count(
+                str(label), exclude_id=cycle.get("id"), every_list=True
+            ):
+                # Nothing to compare: the run is the programme as named. Runs that
+                # all stopped short leave no length, so nothing is promoted.
+                programme = match_rules.profile_duration(cycle.get("duration"))
+        cfg = getattr(self, "detector_config", None)
+        # The minima that filed the run, not today's (PR #558 review).
+        filed = match_rules.filed_minima(cycle, (
+            getattr(cfg, "interrupted_min_seconds", None),
+            getattr(cfg, "completion_min_seconds", None),
+        ))
+        change = match_rules.promotion_change(
+            cycle, programme,
+            may_promote=may_promote, keep=keep,
+            interrupted_min_s=filed[0],
+            completion_min_s=filed[1],
+        )
+        if change == match_rules.PROMOTE:
+            cycle["status"] = "completed"
+            cycle["status_promoted"] = "user_label"
+            # Its intervals were dropped at its end: kept apart from the marker,
+            # which a trim or merge clears (PR #558 review).
+            cycle["no_cadence"] = True
+            self._logger.info(
+                "Cycle %s of %.0fs is under the Completion Minimum but ran program "
+                "'%s' to its length: counted as finished now that it is labelled.",
+                cycle.get("id"), float(cycle.get("duration") or 0.0), label,
+            )
+        elif change == match_rules.REVERT:
+            cycle["status"] = "interrupted"
+            cycle.pop("status_promoted", None)
+            self._logger.info(
+                "Cycle %s is interrupted again: its label %r no longer makes it a "
+                "finished run.", cycle.get("id"), label,
+            )
+        if change is not None:
+            self._status_generation = self.status_generation + 1
+        return change
 
     async def assign_profile_to_cycle(
         self, cycle_id: str, profile_name: str | None
@@ -12811,11 +13220,29 @@ class ProfileStore:
         cycle["label_source"] = "manual" if profile_name else None
 
         # Update profile metadata if this is the first cycle
+        set_length: float | None = None
         if profile_name:
             profile = self._data["profiles"][profile_name]
             if not profile.get("sample_cycle_id"):
+                # A length set by hand is what the promotion below compares the
+                # run with, not the run's own duration seeded here (PR #558 review).
+                # The one kept apart wins; avg_duration is that length only on a
+                # program no run has shaped yet (one from before set_duration), else
+                # a run's learned length replaced the one set by hand (PR #558 review).
+                set_length = match_rules.profile_duration(profile.get("set_duration"))
+                if set_length is None and not self.get_profile_labeled_count(
+                    profile_name, exclude_id=cycle_id, every_list=True
+                ):
+                    set_length = match_rules.entered_length(profile)
+                if set_length is not None:
+                    # Kept apart from the learned length: when the last run it
+                    # learned from leaves, the program goes back to it (PR #558
+                    # review: an unlabelled promotion left its own length behind).
+                    profile["set_duration"] = set_length
                 profile["sample_cycle_id"] = cycle_id
                 profile["avg_duration"] = cycle["duration"]
+                if set_length is None:
+                    profile["duration_from_run"] = True
             self.heal_profile_sample(profile_name)
 
         # The profile this cycle left must not keep it as its sample: with no other
@@ -12823,6 +13250,24 @@ class ProfileStore:
         # (the rebuild below re-points only a profile with cycles left to build from).
         if old_profile and old_profile != profile_name:
             self.heal_profile_sample(old_profile)
+
+        # Register item 727a: a short run the Completion Minimum alone filed as
+        # interrupted counts as finished once the user names a programme it ran to
+        # length (the same label again promotes a run labelled before 0.6.3, and
+        # never reverts one). Unlabelled, or named a programme it is an underrun
+        # of, a promoted run is interrupted again. Before the rebuilds, so the
+        # envelope learns from it.
+        self.settle_promotion(
+            cycle,
+            may_promote=bool(profile_name),
+            keep=bool(profile_name) and profile_name == old_profile,
+            set_length_s=set_length,
+        )
+        if set_length is not None and cycle.get("status") == "interrupted":
+            # An underrun of the length set by hand: that length stays the
+            # program's, else naming the same program again compared the run with
+            # its own duration and counted it as finished (PR #558 review).
+            self._data["profiles"][profile_name]["avg_duration"] = set_length
 
         # Rebuild envelopes for affected profiles
         if old_profile and old_profile != profile_name:
@@ -12979,6 +13424,11 @@ class ProfileStore:
             if cycle.get("label_source") == "manual":
                 stats["skipped"] += 1
                 continue
+            # A Cancel is never labelled, at its end or here (item 753, PR #558
+            # review): it would count toward the programme's statistics.
+            if cycle.get("termination_reason") == TerminationReason.USER_CANCEL:
+                stats["skipped"] += 1
+                continue
 
             # Reconstruct power data for matching
             power_data = decompress_power_data(cycle)
@@ -12998,6 +13448,14 @@ class ProfileStore:
                 else self._data.get("past_cycles", [])
             )
             if not any(c is cycle for c in pool):
+                stats["skipped"] += 1
+                continue
+            # Nor one the user labelled while it matched (the label handler takes no
+            # write lock): a manual label, or any label when this pass only fills
+            # unlabelled cycles (PR #558 review).
+            if cycle.get("label_source") == "manual" or (
+                not overwrite and cycle.get("profile_name")
+            ):
                 stats["skipped"] += 1
                 continue
 
@@ -13049,6 +13507,12 @@ class ProfileStore:
                         if leaving and leaving != match.best_profile:
                             self.heal_profile_sample(leaving)
                             touched.add(leaving)
+                        # A matcher guess never promotes; it can only take back a
+                        # promotion the new programme does not support (item 727a).
+                        self.settle_promotion(
+                            target, may_promote=False,
+                            keep=leaving == match.best_profile,
+                        )
                     target["match_confidence"] = float(match.label_confidence)
                     target["label_source"] = source
                     if ranking:
@@ -13257,6 +13721,10 @@ class ProfileStore:
             out_entry_options = _shareable_settings(opts) if "settings" in cats else {}
         return {
             "version": STORAGE_VERSION,
+            # The config-entry schema of ``entry_options``: an import tells an
+            # export from before a settings change by it (PR #558 review: a
+            # pre-0.6.3 unload reminder has no switch).
+            "options_version": [CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION],
             "entry_id": self.entry_id,
             "exported_at": dt_util.now().isoformat(),
             "device_fingerprint": device_fingerprint,
@@ -13388,6 +13856,9 @@ class ProfileStore:
             "created_at": dt_util.now().isoformat(),
             "source": str(source or "import"),
             "store_version": STORAGE_VERSION,
+            # The options' schema, so an undo knows a restore point from before the
+            # unload reminder's switch (0.6.3, minor 17; item 752).
+            "entry_minor_version": CONFIG_ENTRY_MINOR_VERSION,
             "counts": self._pre_import_counts(self._data),
             "entry_options": dict(entry_options) if isinstance(entry_options, dict) else None,
             # A whole store, so its traces and envelopes go compact like the main
@@ -13520,6 +13991,7 @@ class ProfileStore:
             "restored_from": raw.get("created_at"),
             "counts": self._pre_import_counts(data),
             "entry_options": dict(entry_options) if isinstance(entry_options, dict) else None,
+            "entry_minor_version": raw.get("entry_minor_version"),
         }
 
     async def async_import_data(
@@ -13582,6 +14054,10 @@ class ProfileStore:
             supplied = supplied - _CADENCE_PAIR_KEYS
             for key in _CADENCE_PAIR_KEYS:
                 data_dict.pop(key, None)
+        # Who wrote each setting is this device's own record (0.6.3): exported for
+        # analysis, never imported. The import's option write stamps what it changes.
+        data_dict.pop("settings_sources", None)
+        supplied = supplied - {"settings_sources"}
         kept = {
             key: value
             for key, value in self._data.items()
@@ -13667,6 +14143,7 @@ class ProfileStore:
         return {
             "entry_data": meta.get("entry_data", {}),
             "entry_options": meta.get("entry_options", {}),
+            "options_version": meta.get("options_version"),
             "restore_point_saved": restore_point_saved,
             # The stored cycles are now the payload's, run under its options: the
             # options write records its Stop row as Undo Import's (PR #529 review).
@@ -13784,14 +14261,43 @@ class ProfileStore:
             # the wipe guard checks usability, not mere presence, for reference-bound cycles.
             return any(_usable_reference_pairs(c.get("power_data")) is not None for c in cs)
 
-        def _any_real_importable(cs: list[dict[str, Any]]) -> bool:
-            # A real-history record is skipped in Step 3 if it lacks start_time/duration (the
-            # fields _add_cycle_data requires), so the wipe guard requires at least one record
-            # that carries both -- otherwise an all-malformed selection wipes past_cycles and
-            # refills nothing.
-            return any(
-                c.get("start_time") is not None and c.get("duration") is not None for c in cs
+        def _real_duration(c: dict[str, Any]) -> float | None:
+            # A real-history record's length, finite and positive, else None: "abc"
+            # stored as one broke every median of its programme (PR #558 review).
+            try:
+                dur = float(c.get("duration"))  # type: ignore[arg-type]
+            except (TypeError, ValueError, OverflowError):
+                return None
+            return dur if math.isfinite(dur) and dur > 0 else None
+
+        def _start_ok(value: Any) -> bool:
+            # A start _add_cycle_data can read: a datetime, an ISO string or a
+            # timestamp ({} passed a None check and raised there, PR #558 review).
+            if _parse_start_dt(value) is not None:
+                return True
+            if isinstance(value, str):
+                try:
+                    return math.isfinite(float(value))
+                except (TypeError, ValueError, OverflowError):
+                    return False
+            return False
+
+        def _real_row_ok(c: dict[str, Any]) -> bool:
+            # What Step 3 inserts as real history: a readable start_time and a
+            # usable duration (the fields _add_cycle_data requires), and a meta it
+            # can copy.
+            meta_v = c.get("meta")
+            return (
+                _start_ok(c.get("start_time"))
+                and _real_duration(c) is not None
+                and (not meta_v or isinstance(meta_v, dict))
             )
+
+        def _any_real_importable(cs: list[dict[str, Any]]) -> bool:
+            # The wipe guard reads Step 3's own test, so a selection none of whose
+            # records it inserts never wipes past_cycles to refill nothing (a meta
+            # it could not copy passed the guard, PR #558 review).
+            return any(_real_row_ok(c) for c in cs)
 
         # Replace-mode anti-data-loss guard: never wipe a destination unless the file has a
         # SELECTED set that will actually refill it. Guarding on the post-filter sets (not raw
@@ -13800,15 +14306,25 @@ class ProfileStore:
         # one usable trace so an all-degenerate selection can't wipe-then-add-nothing. Profiles
         # are never wiped (per-name overwrite/copy), so a profiles-only replace needs no guard.
         if mode == "replace":
-            if "reference_cycles" in cats and not _any_usable(selected_refs):
+            # Both categories can write the reference list: the guard reads what
+            # either brings it (PR #558 review). Step 2 skips a reference with no
+            # programme name, and Step 3 an interrupted cycle bound for reference
+            # storage (item 754), so neither refills it.
+            to_refs: list[dict[str, Any]] = []
+            if "reference_cycles" in cats:
+                to_refs += [c for c in selected_refs if c.get("profile_name")]
+            if "real_cycles" in cats and cycle_destination == "reference":
+                to_refs += [c for c in selected_past if c.get("status") != "interrupted"]
+            if (
+                "reference_cycles" in cats
+                or ("real_cycles" in cats and cycle_destination == "reference")
+            ) and not _any_usable(to_refs):
                 raise ValueError(
                     "Import payload has no usable reference cycles — aborting to prevent data loss"
+                    if "reference_cycles" in cats
+                    else "Import payload has no usable cycles — aborting to prevent data loss"
                 )
             if "real_cycles" in cats:
-                if cycle_destination == "reference" and not _any_usable(selected_past):
-                    raise ValueError(
-                        "Import payload has no usable cycles — aborting to prevent data loss"
-                    )
                 if cycle_destination == "real_history" and not _any_real_importable(selected_past):
                     raise ValueError(
                         "Import payload contains no real cycles — aborting to prevent data loss"
@@ -13889,10 +14405,19 @@ class ProfileStore:
                     name_remap[name] = name
                     created_profiles += 1
 
-        def _ensure_profile(name: str, duration: float) -> None:
+        def _ensure_profile(name: str, duration: Any) -> None:
             nonlocal created_profiles
             if name and name not in local_profiles:
-                local_profiles[name] = {"avg_duration": float(duration or 0)}
+                # A duration that is no number seeds 0 s, as a missing one: the
+                # preflight counted the cycle by its trace, so it must insert
+                # (PR #558 review: "bad" saved an empty reference list).
+                try:
+                    seed = float(duration or 0)
+                except (TypeError, ValueError, OverflowError):
+                    seed = 0.0
+                local_profiles[name] = {
+                    "avg_duration": seed if math.isfinite(seed) and seed > 0 else 0.0
+                }
                 created_profiles += 1
 
         # Replace-mode wipes (hoisted so the id pools + dedup set below reflect the
@@ -13902,14 +14427,23 @@ class ProfileStore:
         # when the reference_cycles category itself is ticked. The empty-payload guard above
         # already refused to run if the file had nothing to replace it with.
         wipe_past = False
+        wiped_references: list[CycleDict] | None = None
+        wiped_past: tuple[list[CycleDict], Any] | None = None
         if mode == "replace":
             wipe_reference = "reference_cycles" in cats or (
                 "real_cycles" in cats and cycle_destination == "reference"
             )
             wipe_past = "real_cycles" in cats and cycle_destination == "real_history"
             if wipe_reference:
+                # Put back if nothing refills it (checked after Step 3).
+                wiped_references = list(self._data.get("reference_cycles") or [])
                 self._data["reference_cycles"] = []
             if wipe_past:
+                # Put back if nothing refills it (checked after Step 3).
+                wiped_past = (
+                    list(self._data.get("past_cycles") or []),
+                    self._data.get("settings_changelog"),
+                )
                 self._data["past_cycles"] = []
                 # The local settings history describes none of another appliance's
                 # cycles that replace them (PR #529 review): listed, no Stop read.
@@ -13919,11 +14453,6 @@ class ProfileStore:
                     str(meta.get("entry_id") or "") != str(self.entry_id)
                 ):
                     self._data["settings_changelog"] = _mark_changelog_imported(local_log)
-                if on_replace is not None:
-                    try:
-                        on_replace()
-                    except Exception:  # noqa: BLE001 - the import itself must complete
-                        self._logger.debug("Import follow-up failed", exc_info=True)
 
         # O(N) id pools threaded through the bulk cycle adds so SHA-id uniqueness stays
         # O(1) amortized instead of rebuilding the id set from the growing destination on
@@ -14039,6 +14568,11 @@ class ProfileStore:
                 orig = str(c.get("profile_name") or "")
                 target = name_remap.get(orig, orig)
                 if cycle_destination == "reference":
+                    # Stored as completed below, so an interrupted run (a false
+                    # start, a plug pull, a Cancel) would shape the envelope
+                    # (register item 754).
+                    if c.get("status") == "interrupted":
+                        continue
                     raw_sid = c.get("id")
                     dkey = _ref_dedup_key(raw_sid)
                     if dkey and dkey in existing_ref_sources:
@@ -14110,10 +14644,14 @@ class ProfileStore:
                     orig_id = str(c.get("id") or "")
                     if orig_id and orig_id in known_ids:
                         continue  # already imported / round-trip -> skip duplicate
-                    if c.get("start_time") is None or c.get("duration") is None:
-                        continue  # malformed real record (add_cycle needs both) -> skip, don't raise
-                    _ensure_profile(target, c.get("duration") or 0)
+                    duration = _real_duration(c)
+                    if duration is None or not _real_row_ok(c):
+                        # Malformed real record -> skip, don't raise.
+                        malformed_skipped += 1
+                        continue
+                    _ensure_profile(target, duration)
                     cyc = dict(c)
+                    cyc["duration"] = duration
                     cyc["profile_name"] = target or None
                     meta_c = dict(cyc.get("meta") or {})
                     if orig_id:
@@ -14131,6 +14669,48 @@ class ProfileStore:
               except Exception:  # noqa: BLE001 - skip a malformed record, never abort the import
                   malformed_skipped += 1
                   self._logger.debug("selective import: skipped a malformed cycle", exc_info=True)
+
+        # A replace whose every selected reference failed to insert (a malformed
+        # record the preflight could not see) keeps the list it wiped rather than
+        # saving an empty one (PR #558 review).
+        if wiped_references and not self._data.get("reference_cycles"):
+            self._logger.warning(
+                "Import inserted no reference cycle: keeping the %d already stored",
+                len(wiped_references),
+            )
+            self._data["reference_cycles"] = wiped_references
+        # The same for real history: a record the preflight passed and the insert
+        # still refused keeps the history (PR #558 review).
+        if wiped_past is not None and not self._data.get("past_cycles"):
+            if wiped_past[0]:
+                self._logger.warning(
+                    "Import inserted no real cycle: keeping the %d already stored",
+                    len(wiped_past[0]),
+                )
+            self._data["past_cycles"] = wiped_past[0]
+            if wiped_past[1] is None:
+                self._data.pop("settings_changelog", None)
+            else:
+                self._data["settings_changelog"] = wiped_past[1]
+        # Replaced only once a row went in: then the cadence measured on the old
+        # history goes, and the result says so (its settings history marked). A
+        # Replace that inserted nothing kept both (PR #558 review).
+        replaced_past = wiped_past is not None and real_imported > 0
+        if replaced_past and on_replace is not None:
+            try:
+                on_replace()
+            except Exception:  # noqa: BLE001 - the import itself must complete
+                self._logger.debug("Import follow-up failed", exc_info=True)
+        # The programmes whose references the replace removed: rebuilt below (Step
+        # 5), or a skipped interrupted trace left them their deleted references'
+        # envelope (PR #558 review).
+        ref_orphans: set[str] = set()
+        if wiped_references and self._data.get("reference_cycles") is not wiped_references:
+            kept_ids = {c.get("id") for c in self._data.get("reference_cycles") or []}
+            ref_orphans = {
+                str(c["profile_name"]) for c in wiped_references
+                if isinstance(c, dict) and c.get("profile_name") and c.get("id") not in kept_ids
+            }
 
         # ── Step 3b: backfill cycles (this machine's recovered history) ────────
         # Additive in both modes (see the docstring), deduped against every stored
@@ -14156,7 +14736,9 @@ class ProfileStore:
             room = max(0, HISTORY_IMPORT_MAX_TOTAL_CYCLES - len(backfill_target))
             for c in selected_backfill:
                 try:
-                    start, duration = c.get("start_time"), c.get("duration")
+                    # A usable length, as real history: "bad" kept no dedup key, so
+                    # the same file imported again added the row again (PR #558 review).
+                    start, duration = c.get("start_time"), _real_duration(c)
                     if start is None or duration is None:
                         malformed_skipped += 1  # _add_cycle_data needs both
                         continue
@@ -14173,6 +14755,7 @@ class ProfileStore:
                     if target:
                         _ensure_profile(target, duration)
                     cyc = dict(c)
+                    cyc["duration"] = duration
                     cyc["profile_name"] = target or None
                     meta_c = dict(cyc.get("meta") or {})
                     meta_c.setdefault("source", HISTORY_IMPORT_SOURCE)
@@ -14263,6 +14846,7 @@ class ProfileStore:
         # ── Step 5: envelopes -- carry for definition-only profiles, rebuild the rest ─
         src_envs = data_dict.get("envelopes") if isinstance(data_dict.get("envelopes"), dict) else {}
         local_envs = self._data.setdefault("envelopes", {})
+        carried: set[str] = set()
         for orig, new_name in name_remap.items():
             if new_name in touched:
                 continue  # will be rebuilt from imported cycles
@@ -14272,15 +14856,54 @@ class ProfileStore:
             # discarded — otherwise matching keeps using the old shape).
             if orig in src_envs and (new_name not in local_envs or new_name in overwritten):
                 local_envs[new_name] = src_envs[orig]  # keep it matchable without raw traces
+                carried.add(new_name)
+        # The programmes repaired below, by identity: a Delete or Rename does not
+        # take this import's lock, and a Rename during a rebuild await moves the
+        # definition to another key (PR #558 review).
+        tracked = {
+            n: local_profiles[n]
+            for n in set(name_remap.values()) | touched | ref_orphans
+            if isinstance(local_profiles.get(n), dict)
+        }
+
+        def _now_named(n: str) -> str | None:
+            obj = tracked.get(n)
+            if obj is None or local_profiles.get(n) is obj:
+                return n if n in local_profiles else None
+            return next((k for k, v in local_profiles.items() if v is obj), None)
+
         for p in sorted(touched):
-            await self.async_rebuild_envelope(p)
+            name = _now_named(p)
+            if name is not None:
+                await self.async_rebuild_envelope(name)
+        # A programme given the file's envelope above keeps it; any other whose
+        # references went is rebuilt from what still shapes it (none: its envelope
+        # goes), its sample re-pointed. The file defining it is not enough: with no
+        # envelope carried, the old one was built from the removed references (PR
+        # #558 review).
+        for p in sorted(ref_orphans - touched - carried):
+            name = _now_named(p)
+            if name is None:
+                continue
+            await self.async_rebuild_envelope(name)
+            name = _now_named(p)  # again after the await
+            prof = local_profiles.get(name) if name is not None else None
+            if not isinstance(prof, dict):
+                continue
+            sid = prof.get("sample_cycle_id")
+            if sid and self.find_stored_cycle(sid)[0] is None:
+                prof["sample_cycle_id"] = self._own_sample_cycle_id(name)
         # A profile definition carries the SOURCE store's sample id, and imported
         # cycles get fresh ids. Dangling, it made `cleanup_orphaned_profiles` delete a
         # definition-only import at the next maintenance or label edit; on a round
         # trip it can name a local cycle of another programme. Re-point it at one of
         # the profile's own cycles, else clear it (the carried envelope still matches).
-        for new_name in sorted(set(name_remap.values())):
-            prof = local_profiles.get(new_name)
+        # Every programme this import rebuilt or took references from too: a replace
+        # whose rebuild found nothing to shape it left its sample on a removed
+        # reference, and the orphan cleanup then deleted it (PR #558 review).
+        for orig_name in sorted(set(name_remap.values()) | touched | ref_orphans):
+            new_name = _now_named(orig_name)
+            prof = local_profiles.get(new_name) if new_name is not None else None
             if not isinstance(prof, dict):
                 continue
             sid = prof.get("sample_cycle_id")
@@ -14322,7 +14945,7 @@ class ProfileStore:
             "restore_point_saved": restore_point_saved,
             # The real history was replaced: its cycles ran under the imported
             # settings, not this device's (the settings-history Stop rows).
-            "replaced_past_cycles": wipe_past,
+            "replaced_past_cycles": replaced_past,
         }
 
     async def delete_cycle(self, cycle_id: str) -> bool:
@@ -14583,6 +15206,9 @@ class ProfileStore:
 
         # Clear manual_duration override - trimmed duration is now authoritative
         cycle.pop("manual_duration", None)
+        # The user reshaped the run: its status stays, and no later label takes
+        # back a promotion of it (register item 727a).
+        cycle.pop("status_promoted", None)
 
         extended = extension is not None and new_end_s > old_end_s
         if extended:
@@ -15125,6 +15751,10 @@ class ProfileStore:
         c1["profile_name"] = target_profile
         # Remove manual_duration override so the freshly computed duration is shown
         c1.pop("manual_duration", None)
+        # A new run: the status stays, and no later label takes it back (item 727a).
+        c1.pop("status_promoted", None)
+        # The first part's gate no longer says how the merged cycle ended (item 753).
+        c1.pop("end_gate", None)
 
         # Generate new compressed power_data [offset, power]
         new_power_data: list[list[float]] = []

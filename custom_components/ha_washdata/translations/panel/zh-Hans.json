@@ -1,5 +1,13 @@
 {
     "card": {
+        "elapsed": "已运行 {time}",
+        "finish_at": "预计 {time} 完成",
+        "last_cycle": "上次周期：{program}",
+        "last_cycle_plain": "上次周期",
+        "cycles_total": "周期数：{count}",
+        "per_week": "每周约 {per_week} 个周期",
+        "per_week_other": "每周约 {per_week} 个周期",
+        "ended": "{when} 结束",
         "min": "分钟",
         "entity_not_found": "未找到实体",
         "running_long": "运行超时",
@@ -8,6 +16,18 @@
         "progress": "进度",
         "show_time_remaining": "显示剩余时间",
         "show_percentage": "显示百分比",
+        "maintenance": {
+            "off": "关闭",
+            "show_due": "仅到期任务",
+            "show_all": "所有任务及进度",
+            "no_reminders": "未设置提醒。",
+            "not_found": "未找到此设备的维护提醒。",
+            "setup": "在 WashData 中设置",
+            "mark_done": "记录完成",
+            "confirm": "再次点按以确认",
+            "position_top": "顶部",
+            "position_bottom": "底部"
+        },
         "layout": {
             "tile": "磁贴（紧凑）",
             "detail": "详情（丰富）",
@@ -16,13 +36,23 @@
         "btn": {
             "pause": "暂停",
             "resume": "继续",
-            "terminate": "结束周期",
+            "terminate": "标记完成",
             "record_start": "开始录制",
             "record_stop": "停止录制",
             "program": "程序",
-            "open_panel": "打开 WashData"
+            "open_panel": "打开 WashData",
+            "cancel": "中止",
+            "unload": "标记为已卸载"
         },
         "editor": {
+            "show_power": "显示当前功率",
+            "show_elapsed": "显示已运行时间",
+            "show_finish_time": "显示完成时间",
+            "show_last_cycle": "空闲时显示上次周期",
+            "show_usage": "显示周期数和运行频率",
+            "maintenance": "维护任务",
+            "maintenance_position": "维护位置",
+            "maintenance_mark_done": "显示“记录完成”按钮",
             "layout": "布局",
             "entity": "电器实体",
             "entities": "电器",
@@ -110,7 +140,7 @@
         "apply_trim": "应用裁剪",
         "auto_detect_split": "自动检测",
         "auto_label_cycles": "自动标记周期",
-        "auto_label_cycles_tip": "为匹配置信度达到阈值的未标记周期命名。",
+        "auto_label_cycles_tip": "为相似度达到阈值的未标记周期命名。",
         "cancel": "取消",
         "clear_debug": "清除调试数据",
         "clear_splits": "清除",
@@ -130,8 +160,8 @@
         "done": "完成",
         "edit": "编辑",
         "export": "导出",
-        "force_stop": "强制停止",
-        "force_stop_tip": "立即结束当前周期并将其标记为强制停止",
+        "force_stop": "标记完成",
+        "force_stop_tip": "设备已运行结束，但 WashData 未检测到：立即将周期作为已完成结束",
         "ignore": "忽略",
         "import_json": "从 JSON 导入",
         "inspect": "检查",
@@ -266,11 +296,20 @@
         "review_something_else": "其他…",
         "review_not_sure": "不确定",
         "review_prev": "上一个周期",
-        "review_next": "下一个周期"
+        "review_next": "下一个周期",
+        "apply_fix": "应用修复",
+        "cancel_cycle": "中止",
+        "mark_unloaded": "标记为已卸载",
+        "mark_unloaded_tip": "您已取出物品：停止卸载提醒并清除其通知",
+        "cancel_cycle_tip": "您提前停止了程序：结束周期，不发送完成通知，也不从中学习",
+        "keep_cycle": "保持运行"
     },
     "note": {
         "off_delay": {
             "effective": "已结束的周期实际等待 {eff} 秒，而不是 {delay} 秒：最小关闭间隔（{gap} 秒）更长，优先生效。"
+        },
+        "end_setting": {
+            "default": "默认：{value}"
         }
     },
     "conflict": {
@@ -283,8 +322,8 @@
         "confidence": {
             "auto": "必须不低于匹配阈值 ({match})",
             "learning": "必须不低于匹配阈值 ({match})",
-            "match_for_auto": "必须不超过自动标记置信度 ({alc})",
-            "match_for_learning": "必须不超过学习置信度 ({lc})"
+            "match_for_auto": "必须不超过自动标记相似度 ({alc})",
+            "match_for_learning": "必须不超过学习相似度 ({lc})"
         },
         "duration_ratio": {
             "max": "必须大于最小时长比例 ({min})",
@@ -394,6 +433,11 @@
         "poor": "⚠ 配置文件质量差"
     },
     "lbl": {
+        "usage_range": "时间范围",
+        "usage_range_30": "最近 30 天",
+        "usage_range_90": "最近 90 天",
+        "usage_range_365": "最近一年",
+        "usage_range_all": "全部历史",
         "envelope_position_tip": "在匹配程序记录曲线上的位置：{pct}%。通过将周期与配置文件对齐得出，因此运行偏长或偏短时仍然准确。在设备静默时更新，因此可能滞后。",
         "envelope_position": "曲线 {pct}%",
         "aria_playground_chart3": "交互式周期功率图：悬停查看时间/功率，滚动或双指缩放，拖动平移",
@@ -427,7 +471,7 @@
         "cohesion_low": "⚠ 低凝聚力 {pct}%",
         "compare_profiles": "与配置文件比较",
         "confidence": "置信度",
-        "confidence_threshold": "置信度阈值",
+        "confidence_threshold": "相似度阈值",
         "correct_duration": "修正时长（分钟，可选）",
         "correct_profile": "修正配置文件",
         "cost": "费用",
@@ -486,12 +530,9 @@
         "pg_group_detection": "检测触发条件",
         "pg_group_timing": "计时规则",
         "pg_idle": "空闲",
-        "pg_poor_match": "匹配较差",
         "pg_preset": "试验场预设",
         "pg_preset_name": "新预设名称",
         "pg_preset_none": "选择预设…",
-        "pg_strong_match": "强匹配",
-        "pg_weak_match": "弱匹配",
         "phase_name": "阶段名称",
         "name": "名称",
         "phase_timeline": "阶段时间线",
@@ -538,7 +579,6 @@
         "quality": "质量",
         "tags": "标签",
         "at": "于",
-        "pct_match_confidence": "{pct}% 匹配置信度",
         "ha_restarted": "HA 已重启",
         "from_start": "从开始",
         "to_end": "到结束",
@@ -605,7 +645,6 @@
         "eta_mins": "剩~{n}分",
         "pg_recent_runs": "最近的运行",
         "pg_load_run": "重新加载此运行",
-        "pg_match_confidence": "匹配置信度",
         "n_imported_note": "，已导入 {n} 个",
         "enable_online": "启用在线功能",
         "anonymous": "匿名",
@@ -674,6 +713,7 @@
         "rate_quality": "评价质量",
         "pg_autolabel": "自动标记",
         "pg_label_review": "请求审查",
+        "pg_label_none": "不标记",
         "pg_ev_match_reverted": "匹配已撤回",
         "pg_ev_verified_pause": "已验证暂停",
         "n_samples": "{n} 个样本",
@@ -711,7 +751,15 @@
         "bp_required": "必填",
         "pg_runs_as": "按 {value} 运行",
         "review_this_cycle": "此周期",
-        "review_usual": "{name} 的通常值"
+        "review_usual": "{name} 的通常值",
+        "similarity": "相似度",
+        "pg_similarity": "相似度",
+        "match_similarity": "相似度 {value}",
+        "chg_src_suggestions": "通过应用建议",
+        "chg_src_store": "来自社区商店",
+        "chg_src_undo_import": "通过“撤销导入”恢复",
+        "chg_src_import": "来自导入",
+        "sug_safety_fix": "必要修复"
     },
     "log": {
         "all_levels": "所有级别",
@@ -789,8 +837,8 @@
         "wipe_all_title": "清除所有数据",
         "wipe_all_msg": "⚠️ 这将永久删除所有周期和配置文件。此操作无法撤销。",
         "wipe_all_ok": "清除全部",
-        "force_stop_title": "强制停止周期",
-        "force_stop_msg": "立即强制停止当前周期吗？该周期将被保存为已中断。",
+        "force_stop_title": "标记周期完成",
+        "force_stop_msg": "设备已运行结束了吗？WashData 将把周期保存为已完成并发送完成通知。短于“最短周期时长”的运行仍会保存为已中断，除非其运行时间至少达到某个已学会程序通常时长的 55%。如果您提前停止了程序，请改用“中止”。",
         "store_import": "导入参考周期",
         "store_share": "分享到社区商店",
         "store_share_device": "分享此设备",
@@ -808,9 +856,18 @@
         "undo_import_ok": "撤销导入",
         "undo_import_title": "撤销上次导入",
         "bp_replace_title": "替换已安装的模板？",
-        "bp_replace_library_msg": "Home Assistant 中已有另一个版本的“{name}”。要用模板库中的版本替换吗？使用它的自动化也会随之改变。"
+        "bp_replace_library_msg": "Home Assistant 中已有另一个版本的“{name}”。要用模板库中的版本替换吗？使用它的自动化也会随之改变。",
+        "cancel_cycle_title": "中止周期",
+        "cancel_cycle_msg": "要中止周期吗？它将保存为已中断：不发送完成通知，不发送卸载提醒，WashData 也不会从中学习。",
+        "cancel_start_msg": "要中止启动吗？不会保存任何内容：不发送完成通知，不发送卸载提醒，WashData 也不会从中学习。"
     },
     "msg": {
+        "usage_too_short": "历史记录尚不足以显示其使用频率。",
+        "usage_rate": "每周约 {per_week} 个周期（每月 {per_month} 个）",
+        "usage_rate_other": "每周约 {per_week} 个周期（每月 {per_month} 个）",
+        "usage_gap": "，通常每 {days} 天一次",
+        "usage_gap_other": "，通常每 {days} 天一次",
+        "usage_none": "此期间没有周期。",
         "pg_canvas_empty3": "在上方选择一个周期并按“运行”进行模拟。然后悬停查看数值，滚动或双指缩放，拖动平移。",
         "pg_preset_delete_confirm": "删除预设“{name}”吗？",
         "pg_preset_limit": "已达预设数量上限（{n}）",
@@ -827,7 +884,7 @@
         "artifact_header_other": "此周期中检测到 {n} 个异常",
         "artifact_pause_detail": "功率降至接近零约 {n} 秒后恢复。可能是开了门或周期被暂停。",
         "artifact_spike_detail": "超出通常功率范围约 {n} 秒。",
-        "auto_label_intro": "为置信度达到阈值的未标记周期分配配置文件。",
+        "auto_label_intro": "为相似度达到阈值的未标记周期分配配置文件。",
         "cleanup_intro": "叠加显示所有已标记的周期。勾选离群值，然后取消其标记（保留在历史中，不再用于构建此配置文件）或将其删除。",
         "clear_debug_hint": "删除存储的调试数据以释放空间。",
         "collecting_data": "正在收集数据。开始微调前还需要的周期数：{need}（{current}/{min}）。",
@@ -939,7 +996,7 @@
         "toast_delete_failed": "删除失败：{error}",
         "toast_error": "错误：{error}",
         "toast_failed": "失败：{error}",
-        "toast_force_stop_failed": "强制停止失败：{error}",
+        "toast_force_stop_failed": "标记完成失败：{error}",
         "toast_name_required": "需要填写名称",
         "toast_no_automation": "此处无法创建自动化",
         "toast_profile_name_required": "配置文件名称为必填项",
@@ -1063,6 +1120,7 @@
         "coverage_gap_cluster": "最近有 {count} 个未标记周期（约 {min} 分钟）看起来是同一个您尚未创建的程序。",
         "pg_label_yes": "周期结束时将被标记为“{name}”",
         "pg_label_no": "将请求审查：{reason}",
+        "pg_label_skip": "不会标记，也不会请求审查：{reason}",
         "live_match_debug_tip": "置信度：当前功率曲线与排名第一的候选配置文件的吻合程度（0-100%）。不明确：两个最佳候选的得分相差不到 5%，在周期结束前标签尚不确定。",
         "feedback_detected": "WashData 检测到：{name}",
         "import_undo_hint": "已保留上次导入（{when}）之前的还原点：{profiles} 个配置文件和 {cycles} 个周期。",
@@ -1085,9 +1143,8 @@
         "cycle_context_none": "记录器中没有此周期前后的读数（Home Assistant 默认保留 10 天的历史）。",
         "cycle_context_tip": "仅用于显示：显示功率传感器在此周期前后的记录器历史（如仍保留）。若要将失败的启动尝试并入以后的周期，请使用“曲线前导采样”（设置 > 检测 > 周期开始），这会改变存储的时长。",
         "invalid_threshold_pair": "停止阈值（{stop} W）必须低于启动阈值（{start} W）。未保存任何内容；请同时修改这两个值。",
-        "end_gate_check_failed": "无法根据该设备的暂停情况检查建议的时间设置。未保存任何内容；请重试。",
+        "end_gate_check_failed": "无法根据该设备的周期检查此必要修复。未保存任何内容；请重试。",
         "analysis_superseded": "分析期间设置或周期数据已更改。请重新运行。",
-        "analysis_check_failed": "无法根据该设备的暂停情况检查建议的时间设置。请重新运行。",
         "apply_cycles_changed": "应用建议期间保存了一个周期。未更改任何设置，建议已清除。请重新运行建议分析。",
         "bp_admin_only": "模板由管理员安装。",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1116,7 +1173,8 @@
         "extend_no_history": "Home Assistant 没有此插座在周期结束后的读数。",
         "extend_overlaps": "结束点不能移到下一个周期的开始之后。",
         "extend_too_far": "结束点最多可移到已记录周期之后 4 小时。",
-        "extend_not_live": "只能延长由此设备记录的周期。"
+        "extend_not_live": "只能延长由此设备记录的周期。",
+        "toast_cancel_failed": "中止失败：{error}"
     },
     "pg_desc": {
         "completion_min_seconds": "计为真实周期的最短运行时间",
@@ -1217,7 +1275,7 @@
             "label": "计时与看门狗"
         },
         "triggers": {
-            "intro": "可选附加功能：结束触发器、门传感器、暂停开关和卸载提醒。",
+            "intro": "可选附加功能：结束触发器、门传感器、暂停开关和卸载确认。",
             "label": "触发器与门"
         },
         "dishwasher": {
@@ -1243,15 +1301,15 @@
             "label": "最大防皱功率"
         },
         "auto_label_confidence": {
-            "doc": "周期结束时匹配分数达到或高于此值，将不经询问直接标记程序。提高可要求更高的确定性；降低可自动标记更多周期。请保持高于学习置信度。",
-            "label": "自动标记置信度"
+            "doc": "周期结束时相似度达到或高于此值，将不经询问直接标记程序。提高可要求更高的确定性；降低可自动标记更多周期。请保持高于学习相似度。",
+            "label": "自动标记相似度"
         },
         "auto_maintenance": {
             "doc": "夜间清理：为现已明确匹配某个程序的旧周期添加标记，重建程序曲线，刷新异常标注和周期健康，并在「保存调试追踪」关闭时删除调试追踪。周期及其功率记录始终保留。",
             "label": "自动维护（每夜清理）"
         },
         "completion_min_seconds": {
-            "doc": "短于此值的周期（例如测试运行、开门添加袜子）将保存为“已中断”，且不发送完成通知。",
+            "doc": "短于此值的周期（例如测试运行、开门添加袜子）将保存为“已中断”，且不发送完成通知。但 WashData 已学会的短程序若至少运行了其通常时长的 55%，且至少 2.5 分钟（水泵为 5 秒），仍计为“已完成”。",
             "label": "最短周期时长"
         },
         "delay_confirm_seconds": {
@@ -1310,8 +1368,8 @@
             "label": "最短时长（已中断）"
         },
         "learning_confidence": {
-            "doc": "为已完成周期打标签所需的最低匹配分数。明确的胜出者会被标记；难分高下时进入“周期”中的审查队列。低于此值时既不标记也不询问。请保持低于自动标记置信度。",
-            "label": "学习置信度"
+            "doc": "为已完成周期打标签所需的最低相似度。明确的胜出者会被标记；难分高下时进入“周期”中的审查队列。低于此值时既不标记也不询问。请保持低于自动标记相似度。",
+            "label": "学习相似度"
         },
         "linked_device": {
             "doc": "可选。在 Home Assistant 中将此 WashData 设备显示在另一个设备（例如智能插座）下，显示为“通过...连接”。",
@@ -1382,12 +1440,11 @@
             "label": "实时进度服务"
         },
         "notify_only_when_home": {
-            "doc": "仅当上方至少一人在家时才发送通知。",
             "label": "仅在家时通知"
         },
         "notify_people": {
-            "doc": "“仅在家时通知”所检查的 person.* 实体。",
-            "label": "人员（仅在家时通知用）"
+            "doc": "通知将暂缓，直到所选人员中至少一人在家。留空则始终通知。",
+            "label": "仅当所选人员中有人在家时通知"
         },
         "notify_pre_complete_message": {
             "doc": "每次实时进度更新的正文。模板变量：{device}、{program}、{minutes}（剩余分钟数）、{finish_time}（预计完成时间，例如 14:30）。使用其他变量时将改用默认文本。",
@@ -1414,15 +1471,15 @@
             "label": "通知标题"
         },
         "notify_unload_delay_minutes": {
-            "doc": "周期结束后多少分钟发送“请取出物品”提醒。0 表示禁用。",
-            "label": "卸载提醒延迟"
+            "doc": "周期结束后多少分钟发送提醒，以及重复提醒的间隔。",
+            "label": "提醒延迟"
         },
         "notify_unload_repeat": {
-            "doc": "每隔“卸载提醒延迟”分钟重新发送卸载提醒，直到卸载被确认或您点按“停止提醒”（移动应用）。需要门传感器实体、卸载确认实体或“手动确认卸载”。",
+            "doc": "每隔“提醒延迟”分钟重新发送提醒，直到卸载被确认或您点按“停止提醒”（移动应用）。如果手机的主人不在家，则改为显示“到家时提醒”：其手机将不再提醒，到家时收到一次提醒。",
             "label": "重复直到卸载"
         },
         "off_delay": {
-            "doc": "功率必须保持低位多长时间，周期才算结束。在此时间内功率恢复则周期继续。洗碗机干燥时可能静止 20-60 分钟，因此请设置得比这更长。",
+            "doc": "功率必须保持低位的最短时间，达到后周期才算结束。在此时间内功率恢复则周期继续。洗碗机干燥等长时间暂停由最小关闭间隔处理，因此此设置无需比它们更长。",
             "label": "关闭延迟"
         },
         "pause_cuts_power": {
@@ -1454,7 +1511,7 @@
             "label": "最小时长比例"
         },
         "profile_match_threshold": {
-            "doc": "智能终止或防皱收尾提前结束周期所需的实时匹配分数。不会改变显示的程序。如果弱匹配导致周期过早结束，请调高；如果明确的匹配仍要等待关闭延迟，请调低。",
+            "doc": "智能终止或防皱收尾提前结束周期之前，实时匹配所需的相似度。不会改变显示的程序。如果弱匹配导致周期过早结束，请调高；如果明确的匹配仍要等待关闭延迟，请调低。",
             "label": "匹配阈值"
         },
         "progress_reset_delay": {
@@ -1578,11 +1635,7 @@
         },
         "unload_confirm_entity": {
             "label": "卸载确认实体",
-            "doc": "可选。用于确认物品已取出的任意实体，适用于没有门传感器的机器（按钮、input_button、运动传感器、场景）。除关闭或变为不可用外，每次状态变化都算作确认。同时会启用卸载提醒。"
-        },
-        "unload_track_without_door": {
-            "label": "手动确认卸载",
-            "doc": "在没有门传感器或确认实体的情况下运行卸载提醒。通过您自己的自动化，用“标记为已卸载”按钮或 ha_washdata.mark_unloaded 服务确认卸载。已设置门传感器实体时将忽略此项。"
+            "doc": "可选。用于确认物品已取出的任意实体，适用于没有门传感器的机器（按钮、input_button、运动传感器、场景）。除关闭或变为不可用外，每次状态变化都算作确认。"
         },
         "notify_icon_color": {
             "label": "通知颜色",
@@ -1590,6 +1643,14 @@
         },
         "share_name": {
             "doc": "将您的账户名称显示为所分享周期的上传者。关闭：分享时不显示名称。"
+        },
+        "notify_unload_enabled": {
+            "label": "卸载提醒",
+            "doc": "周期结束后，提醒您取出物品。可单独使用：点按通知上的“已卸载”（移动应用）或按下“标记为已卸载”按钮。门传感器实体或卸载确认实体（触发器与门）也可以确认。"
+        },
+        "notify_unload_message": {
+            "label": "提醒消息",
+            "doc": "提醒的正文。变量：{device}、{duration}（结束后的分钟数）、{duration_hm}（1 h 05 min）、{delay}（提醒延迟的值）。使用其他变量时将改用默认文本。"
         }
     },
     "setting_group": {
@@ -1670,6 +1731,12 @@
         },
         "profile_evidence": {
             "label": "配置文件依据"
+        },
+        "unload_confirmation": {
+            "label": "卸载确认"
+        },
+        "pump": {
+            "label": "泵"
         }
     },
     "status": {
@@ -1748,10 +1815,13 @@
         "auto_label_complete": "自动标记完成",
         "automation_deleted": "自动化已删除",
         "correction_submitted": "修正已提交",
-        "cycle_force_stopped": "周期已强制停止",
+        "cycle_force_stopped": "周期已标记为完成",
         "cycle_labelled": "周期已标记",
         "cycle_paused": "周期已暂停",
         "cycle_resumed": "周期已恢复",
+        "marked_unloaded": "已标记为已卸载",
+        "unload_nothing_waiting": "没有等待卸载的物品",
+        "mark_unloaded_failed": "标记为已卸载失败：{error}",
         "cycle_trimmed": "周期已裁剪",
         "cycles_merged": "周期已合并",
         "envelope_rebuilt": "包络已重建",
@@ -1826,7 +1896,10 @@
         "store_import_failed": "导入失败：{error}",
         "store_imported": "已导入到 {profile}",
         "store_no_appliance": "请先在设置中设置您的家电品牌和型号。",
+        "store_not_english": "社区商店仅接受英文：字母 A-Z、数字和常用标点，最多 {max} 个字符。请修改“{value}”后重新分享。",
+        "store_no_letter_or_digit": "社区商店中的名称至少需要包含一个字母或数字。请修改“{value}”后重新分享。",
         "store_share_failed": "分享失败：{error}",
+        "store_already_shared": "此周期已在社区商店中，程序名为“{program}”。",
         "store_shared": "已分享到社区商店（等待审核）",
         "appliance_added": "已添加家电（等待批准）",
         "brand_added": "已添加品牌（等待批准）",
@@ -1900,7 +1973,9 @@
         "copy_failed": "复制失败。请选择文本并手动复制。",
         "automation_label_failed": "自动化已创建，但无法添加 WashData 标签或类别。",
         "review_answered": "已保存：{program}",
-        "cycle_extended": "周期结束点已移动；已加入记录的读数"
+        "cycle_extended": "周期结束点已移动；已加入记录的读数",
+        "cycle_cancelled": "周期已中止",
+        "cancel_no_cycle": "没有可中止的运行周期"
     },
     "suggestion": {
         "observed_label": "观测值",
@@ -1909,21 +1984,9 @@
                 "higher": "自动标记的循环减少，更多循环进入审核",
                 "lower": "自动标记更多循环，部分可能被误识别"
             },
-            "end_energy_threshold": {
-                "higher": "仅关闭消耗大量能量的循环",
-                "lower": "也关闭较短或低能耗的循环"
-            },
             "learning_confidence": {
-                "higher": "仅从高置信度匹配中学习––较慢但更可靠",
+                "higher": "仅从接近的匹配中学习，较慢但更可靠",
                 "lower": "从更多循环中学习，模型可能更嘈杂"
-            },
-            "min_off_gap": {
-                "higher": "新循环开始前需要更长的空闲时间",
-                "lower": "短暂空闲即触发新循环––连续运行可能被拆分"
-            },
-            "min_power": {
-                "higher": "对待机功耗不那么敏感，可能遗漏非常安静的程序",
-                "lower": "更灵敏，可能将待机功耗记录为活动"
             },
             "no_update_active_timeout": {
                 "higher": "在判定循环卡住前等待更长时间",
@@ -1934,7 +1997,7 @@
                 "lower": "更快检测结束––适合干净的开关设备"
             },
             "profile_match_threshold": {
-                "higher": "仅提交高置信度匹配，更多循环保持未标记",
+                "higher": "仅提交更接近的匹配，更多循环保持未标记",
                 "lower": "匹配更多循环，部分可能略有偏差"
             },
             "start_threshold_w": {
@@ -1955,19 +2018,14 @@
             "completion_min_seconds_capped": "已限制为 {cap}，以便最短的程序仍能计入；p05 正常周期时长的一半（{minutes} min，{cycles} 个周期）会更长。{excl}",
             "match_interval": "基于观测到的更新频率（中位数={median}s） * 10。",
             "max_duration_ratio": "基于已标注的周期时长（p95={p95}）。",
-            "min_off_gap": "基于观测到的 {gaps} 个周期间间隔（p05={p05}s）。设备下限：{floor}s。",
-            "min_off_gap_bridge": "设定为足以跨过周期内最长的静默段：{span}s + 60s 缓冲，来自 {cycles} 个正常周期中的 {spans} 段已跨过的间隔（保持在您连续两次运行之间最短间隔 {ceiling}s 以内）。",
-            "min_power": "{cycles} 个正常周期中 p05 最低工作功率（{p05}W）的 40%，使关闭门限保持在实际功耗之下。{excl}",
             "no_update_timeout": "基于观测到的更新频率（p95={p95}s） * 20（最小 60s）。",
             "off_delay_device_floor": "对 {device} 使用了特定于设备的安全最小值（{floor}s）。",
             "off_delay_generic_floor": "使用了通用安全最小值（{floor}s）。",
             "off_delay_pauses": "设定为足以超过真实暂停：p95 周期内暂停 {p95}s + 60s 缓冲，来自 {cycles} 个正常周期中的 {pauses} 次暂停（下限 {floor}s）。",
             "standby_floor": "每个近期周期结束时仍在消耗 {idle} W，因此低于此值的阈值永远无法检测到设备关闭。阈值保持在其上方；记录中的 {cycles} 个正常周期从未在其下方暂停超过 {pause} 秒。",
-            "thr_batch": "略高于 {cycles} 个周期中的最低工作功率（p05，{p05}W），以便尽早捕捉启动，并使停止阈值保持在最低运行功率之下。",
             "watchdog": "在安全范围内保持尽可能低（略高于 p95 更新间隔 {p95}s，且至少为采样间隔 {median}s 的 2 倍，最小 30s），以便快速捕捉到停滞而不产生误停止。",
             "match_interval_capped": "已设上限，使 {persistence} 次连续匹配能落在最短程序（{shortest}s）的 {pct}% 之内；仅按更新频率（中位数={median}s）计算本会建议更长的间隔。",
             "match_interval_floored": "按最短程序（{shortest} 秒）计算，上限为 {cap} 秒，低于 {minimum} 秒的最小值，因此使用最小值：{persistence} 次连续匹配需要 {budget} 秒，超过该程序的 {pct}%。匹配只在有读数到达时运行（中位数={median} 秒），因此不会带来额外开销。",
-            "end_energy_floor": "已提高到停止阈值（{stop} W）和关闭延迟（{off_delay} s）所决定的下限；低于该值，周期只能通过备用路径结束。",
             "max_duration_ratio_default": "已恢复默认值：上限较低时，只要某次运行比平时长，就会排除正确的程序。",
             "min_duration_ratio_default": "已恢复默认值：下限较高时，运行中的周期要进行到相当程度后才会被识别。",
             "start_above_running": "该设备典型的低运行功率为 {low} W，但启动阈值为 {start} W，因此在该水平运行的周期永远不会开始。启动阈值设为该水平的一半，停止阈值低于该值。"
@@ -2008,17 +2066,17 @@
     },
     "col": {
         "profile_tip": "匹配的程序名称。未标记表示周期结束时没有配置文件匹配。",
-        "status_tip": "周期结果：已完成（自然结束）、已中断（功率骤降）、已强制停止（手动）或需要审查（反馈待处理）。",
+        "status_tip": "周期结果：已完成（自行结束或通过“标记完成”结束）、已中断（功率骤降或“中止”）、强制停止（因安全限制或看门狗而结束）或需要审查（反馈待处理）。",
         "date_tip": "周期开始的日期和时间。",
         "duration_tip": "从开始到结束的总周期运行时间。",
         "energy_tip": "消耗的总能量（kWh），根据功率随时间计算。",
         "cost_tip": "此周期的能耗成本，在结束时确定。启用“时间加权成本”时按各时刻的电价计费；否则按结束时的电价。在设置中设定价格即可显示。",
-        "confidence_tip": "配置文件匹配置信度（0-100%）。周期功率曲线与识别出的程序的匹配程度。",
         "flags_tip": "周期的审核、异常和来源标志。将鼠标悬停在图标上可查看详细信息。",
         "cost_dynamic_tip": "时间加权：按周期运行期间生效的电价计费（实际 {price} {cur}/kWh）。",
         "dbg_conf": "置信度",
         "dbg_mae": "MAE",
-        "dbg_corr": "相关"
+        "dbg_corr": "相关",
+        "similarity_tip": "周期的功率曲线、时长和能耗与程序的相似程度，范围 0 到 1。这是相似程度，而不是程序正确的概率。"
     },
     "stat": {
         "avg": "平均",
@@ -2029,7 +2087,7 @@
         "last_run": "上次运行 {v}",
         "score": "得分 {pct}%",
         "duration_cv": "时长 CV {pct}%",
-        "avg_confidence": "平均置信度 {pct}%"
+        "avg_similarity": "平均相似度 {value}"
     },
     "pg_evd": {
         "detected": "检测器识别到一个循环已经开始。",
@@ -2089,7 +2147,8 @@
     "tip": {
         "add_brand": "品牌未收录？将其添加到社区目录",
         "add_appliance": "型号未收录？将您的家电添加到社区目录",
-        "add_profile": "在社区网站上为此家电添加配置文件"
+        "add_profile": "在社区网站上为此家电添加配置文件",
+        "sug_safety_fix": "修复一项导致该设备周期无法结束或无法启动的设置。此建议无法屏蔽。"
     },
     "task": {
         "reprocess": {
@@ -2124,6 +2183,9 @@
         },
         "store_download": {
             "running": "正在从商店下载"
+        },
+        "store_upload": {
+            "running": "正在分享到商店"
         }
     },
     "setup": {
@@ -2178,7 +2240,7 @@
     },
     "pg_label_reason": {
         "no_winner": "没有合适的程序",
-        "below_floor": "低于学习置信度",
+        "below_floor": "低于学习相似度",
         "ambiguous": "被判定为不明确",
         "margin": "与第二名过于接近",
         "unknown_profile": "程序已不存在",

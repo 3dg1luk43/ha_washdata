@@ -532,6 +532,9 @@ class _MockProfileStoreForLearning:
     async def async_rebuild_envelope(self, profile_name: str) -> None:
         self.rebuilt_profiles.append(profile_name)
 
+    def settle_promotion(self, cycle, *, may_promote, keep=False):  # noqa: ARG002
+        return None  # register item 727a; its own tests use the real store
+
 
 def _learning_manager(mock_hass, labeled_count: int, auto_label_conf: float = 0.9):
     """Build a LearningManager with a configured profile store."""

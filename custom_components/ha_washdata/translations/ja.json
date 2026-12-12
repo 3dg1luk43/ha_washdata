@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData 設定",
-        "description": "デバイス名や主要な設定を変更します。その他の設定はすべて、サイドバーの [WashData パネル](/ha-washdata) にあります。",
+        "description": "デバイス名や主要な設定を変更します。その他の設定はすべて、[WashData パネル](/ha-washdata) にあります。",
         "data": {
           "name": "デバイス名",
           "device_type": "デバイスの種類",
           "power_sensor": "電力センサー",
-          "min_power": "最小電力しきい値 (W)"
+          "min_power": "最小電力しきい値 (W)",
+          "show_in_sidebar": "サイドバーに WashData を表示"
+        },
+        "data_description": {
+          "show_in_sidebar": "すべての WashData デバイスとすべてのユーザーに適用されます。オフの場合は、WashData デバイスのページ（「開く」）または /ha-washdata から WashData を開き、ここで再びオンにしてください。"
         }
       }
     },
     "error": {
+      "unknown": "予期しないエラーが発生しました",
       "timer_default_message": "{device}: {minutes} 分タイマー",
       "timer_pause_action_title": "サイクルを再開する",
       "timer_pause_body_suffix": "サイクルが一時停止中です。再開するには WashData パネルを開いてください。",
       "unload_dismiss_action_title": "リマインダーを停止",
+      "unload_done_action_title": "取り出し済み",
+      "unload_home_action_title": "帰宅時にリマインド",
       "review_action_title": "{program} でした",
       "notify_live_waiting_message": "{device}: まだ一致するプロファイルがありません。",
       "vs_typical_longer": "通常より {pct}% 長い",
@@ -167,8 +174,8 @@
           "description": "WashData デバイス。"
         },
         "confidence_threshold": {
-          "name": "信頼度しきい値",
-          "description": "ラベルを適用する最小照合信頼度（0.50-0.95）。空欄にすると、デバイスの「自動ラベル信頼度」設定が使用されます。"
+          "name": "類似度しきい値",
+          "description": "ラベルを適用する最小類似度（0.50-0.95）。空欄にすると、デバイスの「自動ラベル類似度」設定が使用されます。"
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "要対応タスク ID"
           },
+          "tasks": {
+            "name": "すべてのタスク"
+          },
           "due_tasks": {
             "name": "要対応タスク",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "サイクルを強制終了"
+        "name": "サイクルを完了にする"
+      },
+      "cancel_cycle": {
+        "name": "サイクルを中止する"
       },
       "pause_cycle": {
         "name": "サイクルを一時停止する"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "取り出し済みとしてマーク"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: 「サイクルを強制終了」は「サイクルを完了にする」になりました",
+      "description": "WashData 0.6.3 以降、{finish} ボタンは「家電の運転が終わった」ことを意味します。サイクルは完了として保存され、完了通知が送信され、WashData はそのサイクルから学習します。「サイクル最小時間」より短いサイクルは、WashData が学習したプログラムの通常の所要時間の55%以上運転した場合を除き、引き続き中断として保存されます。このボタンを押しているオートメーションとスクリプト: {users}。\n\nそのいずれかがプログラムを途中で止めるためにこのボタンを押している場合は、代わりに {device} の「サイクルを中止する」ボタンを押すように変更してください。こちらはサイクルを中断として保存し、完了通知は送信しません。「サイクルを完了にする」の意味で押している場合は、この通知を無視してください。このボタンを押すものがなくなれば、次回の起動時にこの通知は消えます。"
     }
   },
   "exceptions": {

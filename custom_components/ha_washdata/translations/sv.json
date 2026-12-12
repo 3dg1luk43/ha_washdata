@@ -45,17 +45,24 @@
           "name": "Enhetsnamn",
           "device_type": "Enhetstyp",
           "power_sensor": "Effektsensor",
-          "min_power": "Minsta effekttröskel (W)"
+          "min_power": "Minsta effekttröskel (W)",
+          "show_in_sidebar": "Visa WashData i sidofältet"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gäller alla WashData-enheter och alla användare. När det är avstängt öppnar du WashData från en WashData-enhetssida (Besök) eller på /ha-washdata och slår på det igen här."
         },
         "title": "WashData-inställningar",
-        "description": "Byt namn på enheten eller ändra dess grundinställningar. Allt annat finns i [WashData-panelen](/ha-washdata) i sidofältet."
+        "description": "Byt namn på enheten eller ändra dess grundinställningar. Allt annat finns i [WashData-panelen](/ha-washdata)."
       }
     },
     "error": {
+      "unknown": "Oväntat fel",
       "timer_default_message": "{device}: timer {minutes} min",
       "timer_pause_action_title": "Återuppta cykeln",
       "timer_pause_body_suffix": "Cykeln är pausad. Öppna WashData-panelen för att fortsätta.",
       "unload_dismiss_action_title": "Sluta påminna",
+      "unload_done_action_title": "Tömd",
+      "unload_home_action_title": "Påminn mig hemma",
       "review_action_title": "Det var {program}",
       "notify_live_waiting_message": "{device}: Ingen profil matchad ännu.",
       "vs_typical_longer": "{pct}% längre än vanligt",
@@ -167,8 +174,8 @@
           "description": "WashData-enheten."
         },
         "confidence_threshold": {
-          "name": "Konfidenströskel",
-          "description": "Minsta matchningskonfidens (0,50–0,95) för att applicera etiketter. Lämna tomt för att använda enhetens inställning \"Automärkningskonfidens\"."
+          "name": "Likhetströskel",
+          "description": "Minsta likhet (0,50–0,95) för att applicera etiketter. Lämna tomt för att använda enhetens inställning \"Likhet för automärkning\"."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID för uppgifter att göra"
           },
+          "tasks": {
+            "name": "Alla uppgifter"
+          },
           "due_tasks": {
             "name": "Uppgifter att göra",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Tvinga cykelavslut"
+        "name": "Slutför cykeln"
+      },
+      "cancel_cycle": {
+        "name": "Avbryt cykeln"
       },
       "pause_cycle": {
         "name": "Pauscykel"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Markera som lossad"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: \"Tvinga cykelavslut\" heter nu \"Slutför cykeln\"",
+      "description": "Från och med WashData 0.6.3 betyder knappen {finish} \"apparaten är klar\": cykeln sparas som färdig, aviseringen om att den är klar skickas och WashData lär sig av cykeln. En cykel som är kortare än Min. cykelvaraktighet sparas fortfarande som avbruten, såvida den inte har pågått minst 55 % av ett inlärt programs vanliga varaktighet. Följande trycker på den: {users}.\n\nOm någon av dem trycker på den för att stoppa ett program i förtid, låt den i stället trycka på knappen \"Avbryt cykeln\" för {device}. Den sparar cykeln som avbruten och skickar ingen avisering om att cykeln är klar. Om det är \"Slutför cykeln\" som avses kan du ignorera detta. Detta försvinner vid nästa start när inget längre trycker på knappen."
     }
   },
   "exceptions": {

@@ -44,6 +44,7 @@ import pytest
 from custom_components.ha_washdata import cycle_detector as cd_mod
 from custom_components.ha_washdata import match_rules
 from custom_components.ha_washdata.const import (
+    EndGate,
     CYCLE_DURATION_CAP_BASE_S,
     DEFAULT_UNMATCHED_WATCHDOG_CEILING_BY_DEVICE,
     STATE_ENDING,
@@ -226,6 +227,7 @@ def test_a_cap_stopped_cycle_labelled_into_a_programme_does_not_raise_the_next_c
         t += 30.0
     stop = cycles[0]
     assert stop["status"] == "force_stopped" and stop["duration_capped"] is True
+    assert stop["end_gate"] == "duration_cap"  # item 753
     assert stop["duration"] == pytest.approx(cap, abs=31.0)
 
     learned.append({**stop, "profile_name": "Cotton + Dry"})  # the user labels it
@@ -252,7 +254,7 @@ def test_another_force_stop_is_marked_as_not_the_cap() -> None:
         t += 30.0
         if det.state == "running" and t > 3600:
             break
-    det.force_end(T0 + timedelta(seconds=t))
+    det.force_end(T0 + timedelta(seconds=t), gate=EndGate.WATCHDOG_ZOMBIE)
     assert cycles and cycles[-1]["status"] == "force_stopped"
     assert cycles[-1]["duration_capped"] is False
 

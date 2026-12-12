@@ -1,0 +1,168 @@
+/**
+ * Register item 753: Finish ("it finished, WashData missed it") and Cancel
+ * ("I stopped it early") on the panel's status card and the Lovelace card.
+ *
+ * Finish keeps the terminate_cycle WS command and the force_end_cycle button;
+ * Cancel is the new cancel_cycle command and cancel_cycle button. Cancel is not
+ * offered during an anti-crease watch, which it never ends.
+ */
+
+import { test, expect } from '@playwright/test';
+import { bootPanel, getModal, assertWsCalled, assertWsNotCalled } from '../helpers/panel';
+import deviceRunning from '../fixtures/mock-data/device-running.json';
+
+function device(overrides: Record<string, unknown>) {
+  return { devices: [{ ...deviceRunning.devices[0], ...overrides }] };
+}
+
+const finish = '[data-action="terminate-cycle"]';
+const cancel = '[data-action="cancel-cycle"]';
+
+test.describe('panel status card', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+  });
+
+  test('a running cycle offers Finish and Cancel', async ({ page }) => {
+    await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
+    await expect(page.locator(finish)).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator(finish)).toHaveText('Finish');
+    await expect(page.locator(cancel)).toBeVisible();
+    await expect(page.locator(cancel)).toHaveText('Cancel');
+  });
+
+  test('Finish confirms, then sends terminate_cycle', async ({ page }) => {
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running' }),
+      'ha_washdata/terminate_cycle': { ok: true },
+    });
+    await page.locator(finish).click();
+    const modal = getModal(page);
+    await expect(modal).toContainText('Finish Cycle');
+    await expect(modal).toContainText('finish notification');
+    await modal.locator('[data-maction="ok"]').click();
+    await assertWsCalled(page, 'ha_washdata/terminate_cycle');
+    await assertWsNotCalled(page, 'ha_washdata/cancel_cycle');
+  });
+
+  test('Cancel on a start still being confirmed does not promise a saved record', async ({ page }) => {
+    // PR #558 review round 12: a Starting probe is dropped, not saved as interrupted.
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'starting' }),
+      'ha_washdata/cancel_cycle': { ok: true },
+    });
+    await page.locator(cancel).click();
+    const modal = getModal(page);
+    await expect(modal).toContainText('Nothing is saved');
+    await expect(modal).not.toContainText('saved as interrupted');
+  });
+
+  test('Cancel confirms, then sends cancel_cycle', async ({ page }) => {
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running' }),
+      'ha_washdata/cancel_cycle': { ok: true },
+    });
+    await page.locator(cancel).click();
+    const modal = getModal(page);
+    await expect(modal).toContainText('saved as interrupted');
+    // The dismiss button is not a second "Cancel" beside the confirming one.
+    await expect(modal.locator('[data-maction="cancel"]')).toHaveText('Keep Cycle');
+    await expect(modal.locator('[data-maction="ok"]')).toHaveText('Cancel Cycle');
+    await modal.locator('[data-maction="ok"]').click();
+    const calls = await assertWsCalled(page, 'ha_washdata/cancel_cycle');
+    expect(calls[0]).toMatchObject({ entry_id: deviceRunning.devices[0].entry_id });
+    await assertWsNotCalled(page, 'ha_washdata/terminate_cycle');
+  });
+
+  test('dismissing the Cancel confirm sends nothing', async ({ page }) => {
+    await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
+    await page.locator(cancel).click();
+    await getModal(page).locator('[data-maction="cancel"]').click();
+    await expect(getModal(page)).toHaveCount(0);
+    await assertWsNotCalled(page, 'ha_washdata/cancel_cycle');
+  });
+
+  test('an anti-crease watch offers Finish but not Cancel', async ({ page }) => {
+    await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'anti_wrinkle' }) });
+    await expect(page.locator(finish)).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator(cancel)).toHaveCount(0);
+  });
+
+  test('an idle device offers neither', async ({ page }) => {
+    await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'off', sub_state: 'Off' }) });
+    await expect(page.locator('.wd-badge').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator(finish)).toHaveCount(0);
+    await expect(page.locator(cancel)).toHaveCount(0);
+  });
+});
+
+// The Lovelace card finds each button by its translation key.
+const CARD: Record<string, any> = {
+  currency: 'EUR',
+  states: {
+    'sensor.wm_state': { state: 'running', attributes: { sub_state: 'Running' } },
+    'button.wm_finish': { state: '2026-01-01T00:00:00+00:00', attributes: {} },
+    'button.wm_cancel': { state: '2026-01-01T00:00:00+00:00', attributes: {} },
+  },
+  entities: {
+    'sensor.wm_state': { device_id: 'd1', platform: 'ha_washdata', translation_key: 'washer_state' },
+    'button.wm_finish': { device_id: 'd1', platform: 'ha_washdata', translation_key: 'force_end_cycle' },
+    'button.wm_cancel': { device_id: 'd1', platform: 'ha_washdata', translation_key: 'cancel_cycle' },
+  },
+  devices: { d1: { name: 'Washing Machine' } },
+};
+
+function cardWithState(state: string): Record<string, unknown> {
+  const clone = JSON.parse(JSON.stringify(CARD));
+  clone.states['sensor.wm_state'].state = state;
+  return clone;
+}
+
+test.describe('Lovelace card', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/card.html');
+    await page.waitForFunction(() => (window as any).__ready === true, { timeout: 10_000 });
+  });
+
+  async function mount(page: any, data: unknown) {
+    await page.evaluate(
+      ({ c, d }: any) => (window as any).__mountCard(c, d),
+      { c: { entity: 'sensor.wm_state', layout: 'detail', buttons: ['terminate', 'cancel'] }, d: data },
+    );
+  }
+
+  test('Finish and Cancel press their own buttons', async ({ page }) => {
+    await mount(page, CARD);
+    const info = await page.evaluate(() => {
+      const sr = (window as any).__card.shadowRoot;
+      const q = (b: string) => sr.querySelector(`.wd-act[data-btn="${b}"]`);
+      return {
+        finishTitle: q('terminate').title,
+        finishIcon: q('terminate').querySelector('ha-icon').getAttribute('icon'),
+        cancelTitle: q('cancel').title,
+        cancelIcon: q('cancel').querySelector('ha-icon').getAttribute('icon'),
+        cancelDisabled: q('cancel').hasAttribute('disabled'),
+      };
+    });
+    expect(info).toEqual({
+      finishTitle: 'Finish', finishIcon: 'mdi:flag-checkered',
+      cancelTitle: 'Cancel', cancelIcon: 'mdi:cancel', cancelDisabled: false,
+    });
+    await page.evaluate(() => (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="cancel"]').click());
+    await page.evaluate(() => (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="terminate"]').click());
+    const pressed = await page.evaluate(() =>
+      (window as any).__svcCalls().filter((c: any) => c.domain === 'button' && c.service === 'press').map((c: any) => c.data.entity_id),
+    );
+    expect(pressed).toEqual(['button.wm_cancel', 'button.wm_finish']);
+  });
+
+  test('Cancel is greyed out during an anti-crease watch and when idle', async ({ page }) => {
+    for (const state of ['anti_wrinkle', 'off']) {
+      await mount(page, cardWithState(state));
+      const disabled = await page.evaluate(() =>
+        (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="cancel"]').hasAttribute('disabled'),
+      );
+      expect(disabled, state).toBe(true);
+    }
+  });
+});

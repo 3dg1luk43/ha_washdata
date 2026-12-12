@@ -41,6 +41,7 @@ import voluptuous as vol
 
 from .const import (
     FAILED_RESTORE_STORE_SUFFIX,
+    FORCE_STOP_ISSUE,
     NOTIFY_QUEUE_STORE_SUFFIX,
     PRE_IMPORT_STORE_SUFFIX,
     STORAGE_KEY,
@@ -74,14 +75,20 @@ from .const import (
     CONF_NOTIFY_LIVE_SERVICES,
     CONF_NOTIFY_ACTIONS,
     CONF_NOTIFY_PEOPLE,
+    CONF_NOTIFY_ACTION_PEOPLE,
     CONF_NOTIFY_ONLY_WHEN_HOME,
+    CONF_DOOR_SENSOR_ENTITY,
+    CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
+    CONF_NOTIFY_UNLOAD_ENABLED,
+    CONF_UNLOAD_CONFIRM_ENTITY,
+    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_LIVE_INTERVAL_SECONDS,
     CONF_NOTIFY_LIVE_OVERRUN_PERCENT,
     CONF_NOTIFY_TIMEOUT_SECONDS,
     CONF_NOTIFY_CHANNEL,
     CONF_NOTIFY_FINISH_CHANNEL,
     CONF_NOTIFY_REMINDER_MESSAGE,
-    DEFAULT_NOTIFY_ONLY_WHEN_HOME,
     DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS,
     DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT,
     DEFAULT_NOTIFY_TIMEOUT_SECONDS,
@@ -421,17 +428,32 @@ def _convert_legacy_notify_service(options: dict[str, Any]) -> list[str]:
     return converted
 
 
-def _retire_options(options: dict[str, Any], data: dict[str, Any]) -> list[str]:
-    """Drop every ``RETIRED_OPTION_KEYS`` key from ``options`` and ``data``, in place.
+# The retired keys as the 3.11 -> 3.12 step and the one-pass legacy path drop them:
+# without the ones a later step folds in first. Dropped at 3.12, a 3.11 entry with
+# Notify Only When Home on would reach the 3.15 -> 3.16 step with the flag gone, which
+# reads as off, and lose its presence check (item 544).
+_RETIRED_KEYS_AT_3_12 = RETIRED_OPTION_KEYS - {
+    CONF_NOTIFY_ONLY_WHEN_HOME, CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+}
+
+
+def _retire_options(
+    options: dict[str, Any],
+    data: dict[str, Any],
+    keys: frozenset[str] = RETIRED_OPTION_KEYS,
+) -> list[str]:
+    """Drop every one of ``keys`` (all retired keys by default) from ``options`` and
+    ``data``, in place.
 
     ``notify_service`` is converted first (``_convert_legacy_notify_service``), so
     nobody's notifications change; every other retired key is read by nothing.
     Idempotent: on its own output it changes nothing and returns ``[]``. Returns
     the notification list keys filled. Shared by the 3.11 -> 3.12 step and the
-    one-pass legacy path; the import and undo-import strip the same set.
+    one-pass legacy path (both with ``_RETIRED_KEYS_AT_3_12``); the import and
+    undo-import strip the full set.
     """
     converted = _convert_legacy_notify_service(options)
-    for key in RETIRED_OPTION_KEYS:
+    for key in keys:
         options.pop(key, None)
         data.pop(key, None)
     return converted
@@ -454,6 +476,173 @@ def _merge_external_end_trigger(options: dict[str, Any], data: dict[str, Any]) -
     if options.get(CONF_EXTERNAL_END_TRIGGER_ENABLED):
         return False
     return bool(options.pop(CONF_EXTERNAL_END_TRIGGER, None))
+
+
+def _merge_only_when_home(
+    options: dict[str, Any], data: dict[str, Any]
+) -> tuple[str, list[str]] | None:
+    """Fold the retired Notify Only When Home flag into the people list (0.6.3,
+    item 544), in place.
+
+    Until 0.6.3 the presence check ran only while ``notify_only_when_home`` was on
+    (absent meant off) and ``notify_people`` was set; the list also filled the
+    ``person_entity_id`` / ``person_name`` variables of the legacy
+    ``notify_actions``, whatever the flag said. Since then a set list alone turns
+    the check on, so where the flag was off the list leaves ``notify_people``: to
+    the hidden ``notify_action_people`` when legacy actions are set (they keep
+    their variables), else nowhere (it had no effect). Coerced as the runtime read
+    them. The flag goes from options and data. Runs ONCE per entry, inside the
+    versioned migration (the 3.15 -> 3.16 step or the one-pass legacy path): on
+    its own output the absent flag reads as off and would clear a list that is on.
+    Returns ``("moved" | "cleared", people)`` when the list changed, else None.
+    """
+    flag = bool(options.pop(CONF_NOTIFY_ONLY_WHEN_HOME, False))
+    data.pop(CONF_NOTIFY_ONLY_WHEN_HOME, None)
+    people = list(options.get(CONF_NOTIFY_PEOPLE) or [])
+    if flag or not people:
+        return None
+    options[CONF_NOTIFY_PEOPLE] = []
+    if options.get(CONF_NOTIFY_ACTIONS):
+        options[CONF_NOTIFY_ACTION_PEOPLE] = people
+        return ("moved", people)
+    return ("cleared", people)
+
+
+def _fold_unload_reminder(options: dict[str, Any], data: dict[str, Any]) -> bool:
+    """Give the unload reminder its own on switch (0.6.3, item 752), in place.
+
+    Until 0.6.3 a reminder was sent when ``notify_unload_delay_minutes`` was above 0
+    and the Clean state could be entered: a door sensor, an unload confirmation
+    entity or ``unload_track_without_door``. The switch is on exactly there. A
+    delay of 0 meant off; the switch says that now, so the delay goes back to its
+    default (the key goes). The manual flag folds into the switch and goes from
+    options and data; the switch is written only when on (absent is off), so an
+    entry that never used the reminder is left as it was.
+    Runs ONCE per entry, inside the versioned migration (the 3.16 -> 3.17 step or
+    the one-pass legacy path): on its own output the absent flag reads as off.
+    Returns the switch.
+    """
+    manual = bool(options.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, False))
+    data.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
+    try:
+        # Whole minutes, as the manager and the payload fold read it: "0.5" is 0
+        # (off), not unreadable (PR #558 review).
+        delay = int(float(options.get(
+            CONF_NOTIFY_UNLOAD_DELAY_MINUTES, DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
+        )))
+    except (TypeError, ValueError, OverflowError):
+        delay = DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES
+    route = bool(
+        options.get(CONF_DOOR_SENSOR_ENTITY) or options.get(CONF_UNLOAD_CONFIRM_ENTITY)
+        or manual
+    )
+    enabled = delay > 0 and route
+    if delay <= 0:
+        options.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)  # absent: the default
+    if enabled:
+        options[CONF_NOTIFY_UNLOAD_ENABLED] = True  # absent: off
+    return enabled
+
+
+#: The config-entry schema (version, minor) that gave the unload reminder its
+#: switch (the 3.16 -> 3.17 step, item 752).
+UNLOAD_SWITCH_OPTIONS_VERSION = (3, 17)
+
+
+def options_predate_unload_switch(options_version: Any) -> bool:
+    """Whether an export's ``entry_options`` predate the unload reminder's switch.
+    An export without the marker (``options_version``, written since 0.6.3) does,
+    and so does a malformed one: only a list or tuple is sliced (an object's
+    ``[:2]`` is a KeyError since Python 3.12, PR #558 review)."""
+    if not isinstance(options_version, (list, tuple)) or len(options_version) < 2:
+        return True
+    try:
+        return tuple(int(v) for v in options_version[:2]) < UNLOAD_SWITCH_OPTIONS_VERSION
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return True
+
+
+def _fold_unload_reminder_payload(
+    payload: dict[str, Any], bindings: dict[str, Any], *, legacy: bool = False,
+    predates: bool = False,
+) -> None:
+    """Fold a pre-0.6.3 export's or restore point's unload settings, in place (752).
+
+    The import strips the retired flag like every retired key, which silently
+    turned its reminder off. Keyed, like #472's conversion, on what only such a
+    payload holds: ``unload_track_without_door`` or a delay of 0 ("off" then); a
+    payload carrying the switch is left alone. ``legacy``: the payload is known to
+    predate the switch (a restore point saved before 0.6.3), so a positive delay
+    with a route was on too. The route is read on this device's own door sensor
+    and confirmation entity (``bindings``): an import never carries the exporter's.
+    The switch is written either way, so "off" lands too (a legacy restore writes
+    it only when on: it replaces the options whole).
+
+    ``predates``: an export known to predate the switch (no or an older
+    ``options_version``). Its positive delay was on wherever this device has a
+    route, as the migration reads it (PR #558 review: a door-sensor device's
+    export holds the delay and no flag); only "on" is written, since the
+    exporter's own route is not in the export. Without a delay it says nothing.
+    """
+    try:
+        # Whole minutes, as the manager reads it: 0.5 is 0 there.
+        zero = int(float(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1))) <= 0
+    except (TypeError, ValueError, OverflowError):
+        zero = False
+    if CONF_NOTIFY_UNLOAD_ENABLED in payload:
+        # Beside the switch a delay under a minute is still the manager's "off":
+        # the default applies, as a Settings save drops it (PR #558 review).
+        if zero:
+            payload[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] = None
+        return
+    delay_on = predates and not zero and CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload
+    if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero and not delay_on:
+        return
+    legacy = legacy or (delay_on and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload)
+    view = {
+        **payload,
+        CONF_DOOR_SENSOR_ENTITY: bindings.get(CONF_DOOR_SENSOR_ENTITY),
+        CONF_UNLOAD_CONFIRM_ENTITY: bindings.get(CONF_UNLOAD_CONFIRM_ENTITY),
+    }
+    enabled = _fold_unload_reminder(view, {})
+    # A restore replaces the options whole, so there absent is off, as the
+    # migration writes it; an import merges, so "off" has to be written.
+    if enabled or not legacy:
+        payload[CONF_NOTIFY_UNLOAD_ENABLED] = enabled
+    payload.pop(CONF_UNLOAD_TRACK_WITHOUT_DOOR, None)
+    if CONF_NOTIFY_UNLOAD_DELAY_MINUTES not in view:
+        if zero and not legacy:
+            # An import merges: None removes this device's own delay, so the 0
+            # ("off") leaves the default as a restore or the migration does.
+            payload[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] = None
+        else:
+            payload.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
+
+
+def _log_only_when_home_merge(
+    log: Any, merged: tuple[str, list[str]] | None
+) -> None:
+    """The WARNING a cleared or moved people list leaves (item 544)."""
+    if merged is None:
+        return
+    action, people = merged
+    if action == "moved":
+        log.warning(
+            "Notify Only When Home was off, so the people %s were used only by the "
+            "old notification actions; since 0.6.3 a set people list means notify "
+            "only when one of them is home, so the list was cleared and the old "
+            "actions keep these people. Add them again in Settings > Notifications "
+            "to hold notifications until someone is home",
+            people,
+        )
+    else:
+        log.warning(
+            "Notify Only When Home was off, so the people %s had no effect; since "
+            "0.6.3 a set people list means notify only when one of them is home, so "
+            "the list was cleared. Add them again in Settings > Notifications to "
+            "hold notifications until someone is home",
+            people,
+        )
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -599,10 +788,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         new_opts = dict(entry.options)
         new_data = dict(entry.data)
         # Computed BEFORE the update, like the 3.10 -> 3.11 step.
-        removed = sorted((set(entry.options) | set(entry.data)) & RETIRED_OPTION_KEYS)
+        removed = sorted((set(entry.options) | set(entry.data)) & _RETIRED_KEYS_AT_3_12)
         old_type = new_opts.get(CONF_DEVICE_TYPE, new_data.get(CONF_DEVICE_TYPE))
         trigger_cleared = _merge_external_end_trigger(new_opts, new_data)
-        converted = _retire_options(new_opts, new_data)
+        # Not the flag Notify Only When Home: the 3.15 -> 3.16 step folds it.
+        converted = _retire_options(new_opts, new_data, _RETIRED_KEYS_AT_3_12)
         retyped = retire_device_type(new_opts, new_data)
         hass.config_entries.async_update_entry(
             entry, data=new_data, options=new_opts, minor_version=12
@@ -680,6 +870,39 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             moved or "none",
         )
 
+    # 3.15 -> 3.16: Notify Only When Home folds into the people list (0.6.3, item
+    # 544): a set list alone turns the presence check on. A list the flag left off
+    # is cleared, or kept hidden for the old notification actions' person
+    # variables, so nobody's notifications change. See _merge_only_when_home.
+    if version == 3 and minor_version == 15:
+        new_opts = dict(entry.options)
+        new_data = dict(entry.data)
+        merged = _merge_only_when_home(new_opts, new_data)
+        hass.config_entries.async_update_entry(
+            entry, data=new_data, options=new_opts, minor_version=16
+        )
+        minor_version = 16
+        _log_only_when_home_merge(_log, merged)
+        _log.debug(
+            "Migrated WashData entry from 3.15 to 3.16 (people list: %s)",
+            merged[0] if merged else "unchanged",
+        )
+
+    # 3.16 -> 3.17: the unload reminder gets its own on switch (0.6.3, item 752),
+    # on exactly where a reminder was sent; "Confirm Unload Manually" folds into it.
+    if version == 3 and minor_version == 16:
+        new_opts = dict(entry.options)
+        new_data = dict(entry.data)
+        enabled = _fold_unload_reminder(new_opts, new_data)
+        hass.config_entries.async_update_entry(
+            entry, data=new_data, options=new_opts, minor_version=17
+        )
+        minor_version = 17
+        _log.debug(
+            "Migrated WashData entry from 3.16 to 3.17 (unload reminder %s)",
+            "on" if enabled else "off",
+        )
+
     if version == CONFIG_ENTRY_VERSION and minor_version >= CONFIG_ENTRY_MINOR_VERSION:
         return True
 
@@ -722,7 +945,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # keys, so neither path changes what anyone receives. The external end
     # trigger is folded the same way, and every other retired key dropped.
     _merge_external_end_trigger(options, data)
-    _retire_options(options, data)
+    # And the 3.15 -> 3.16 fold, once, before the strip (which leaves its flag to it).
+    only_when_home_merged = _merge_only_when_home(options, data)
+    # And the 3.16 -> 3.17 fold, likewise.
+    _fold_unload_reminder(options, data)
+    _retire_options(options, data, _RETIRED_KEYS_AT_3_12)
 
     # (duration_tolerance, smoothing_window and profile_duration_tolerance are no
     # longer seeded: retired keys, read by nothing.)
@@ -783,7 +1010,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Normalize notification options (added in 0.3.2)
     options.setdefault(CONF_NOTIFY_ACTIONS, [])
     options.setdefault(CONF_NOTIFY_PEOPLE, [])
-    options.setdefault(CONF_NOTIFY_ONLY_WHEN_HOME, DEFAULT_NOTIFY_ONLY_WHEN_HOME)
     options.setdefault(
         CONF_NOTIFY_LIVE_INTERVAL_SECONDS, DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS
     )
@@ -885,6 +1111,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         version=CONFIG_ENTRY_VERSION,
         minor_version=CONFIG_ENTRY_MINOR_VERSION,
     )
+    _log_only_when_home_merge(_log, only_when_home_merged)
     _log.info(
         "Migrated WashData entry from version %s.%s to %s.%s",
         version, minor_version, CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION,
@@ -1018,6 +1245,10 @@ async def _async_setup_shared(
         hass.data[_ORPHAN_SWEEP_KEY] = True
         hass.async_create_background_task(
             _async_sweep_orphaned_stores(hass), "ha_washdata orphaned store sweep"
+        )
+        # #548: the 0.4.x charts Home Assistant still served without a login.
+        hass.async_create_background_task(
+            _async_remove_legacy_svgs(hass), "ha_washdata legacy svg cleanup"
         )
 
     # Register custom card via frontend.py - once per HA instance only.
@@ -1954,6 +2185,15 @@ def _apply_device_link(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
         linked_device_id = None
 
+    # #547: the device page's "Visit" link opens the panel on this device, a way in
+    # that does not depend on the sidebar entry.
+    panel_url = f"homeassistant://ha-washdata?device={entry.entry_id}"
+    if washdata_device.configuration_url != panel_url:
+        try:
+            registry.async_update_device(washdata_device.id, configuration_url=panel_url)
+        except (HomeAssistantError, ValueError) as err:
+            _log.debug("Could not set the device's panel link: %s", err)
+
     if washdata_device.via_device_id != linked_device_id:
         try:
             registry.async_update_device(
@@ -2021,13 +2261,30 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     devices on one install). HA calls this only for a deliberate delete, after the
     entry has unloaded; an unload or a reload never reaches it.
     """
+    from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
     from homeassistant.helpers.storage import Store  # noqa: PLC0415
 
+    ir.async_delete_issue(hass, DOMAIN, f"{FORCE_STOP_ISSUE}_{entry.entry_id}")  # item 757
     for key in _entry_store_keys(entry.entry_id):
         try:
             await Store(hass, 1, key).async_remove()
         except Exception:  # noqa: BLE001 - a leftover file must not block the delete
             _LOGGER.warning("Could not delete WashData store %s", key, exc_info=True)
+
+
+async def _async_remove_legacy_svgs(hass: HomeAssistant) -> None:
+    """#548: delete the 0.4.x SVG charts left under ``www/ha_washdata``. Never raises."""
+    try:
+        from .frontend import remove_legacy_svgs  # pylint: disable=import-outside-toplevel
+
+        removed = await hass.async_add_executor_job(remove_legacy_svgs, hass.config.config_dir)
+        if removed:
+            _LOGGER.info(
+                "Removed %d chart file(s) an older WashData left in www/ha_washdata, "
+                "which Home Assistant served without a login (#548)", removed,
+            )
+    except Exception:  # noqa: BLE001 - a cleanup must never affect setup
+        _LOGGER.debug("Legacy SVG cleanup failed", exc_info=True)
 
 
 async def _async_sweep_orphaned_stores(hass: HomeAssistant) -> None:

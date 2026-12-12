@@ -35,6 +35,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
@@ -130,11 +131,73 @@ def _seg(value: Any) -> str:
 
 # ── deterministic ids (must match the store's lib/ids.js exactly) ──────────────
 
+_COMBINING_MARKS = re.compile("[\u0300-\u036f]")
+_NON_ALNUM = re.compile(r"[\W_]+")  # str patterns are Unicode: \w = letters/digits of any script
+
+
 def normalize_token(s: Any) -> str:
-    """lowercase -> NFKD -> collapse non-alphanumerics to '-' -> trim '-'."""
-    text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower())
-    text = re.sub(r"[^a-z0-9]+", "-", text)
-    return text.strip("-")
+    """lowercase -> NFKD -> strip combining accents -> collapse non-letters/digits to '-'.
+
+    Same steps as the store's ``normalizeToken`` (tests/fixtures/store_id_vectors.json is
+    checked in both repos). Until 0.6.3 the accents became '-' and every non-Latin letter
+    was dropped, so "Vorwäsche" was ``vorwa-sche`` here and ``vorwasche`` on the website:
+    one program, two store ids (item 747). Lowercased again after NFKD, since a symbol
+    such as "℃" or "™" expands to capitals (item 750).
+    """
+    text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower()).lower()
+    text = _COMBINING_MARKS.sub("", text)
+    return _NON_ALNUM.sub("-", text).strip("-")
+
+
+# Store names and descriptions are written in English: printable ASCII plus "°" (item 751).
+# The store rules enforce it on every new brand, appliance and program; lib/english.js on the
+# website is the same rule, both tested against tests/fixtures/store_id_vectors.json.
+# Cleaning converts only what phone keyboards insert and what leaves the store id unchanged.
+_CLEAN_ENGLISH = (
+    (re.compile("[\u2018\u2019\u201a\u201b\u2032]"), "'"),
+    (re.compile("[\u201c\u201d\u201e\u201f\u2033]"), '"'),
+    (re.compile("[\u2010-\u2015\u2212]"), "-"),
+    (re.compile("[\u00a0\u2000-\u200a\u202f\u205f\u3000]"), " "),
+    (re.compile("\u2026"), "..."),
+    (re.compile("\u2103"), "\u00b0C"),
+)
+_NAME_CHARS = re.compile("[ -~\u00b0]*")
+_TEXT_CHARS = re.compile("[ -~\u00b0\t\r\n]*")
+_ASCII_ALNUM = re.compile("[A-Za-z0-9]")
+
+
+def clean_english(s: Any) -> str:
+    text = str(s if s is not None else "")
+    for pattern, repl in _CLEAN_ENGLISH:
+        text = pattern.sub(repl, text)
+    return text
+
+
+def english_name(s: Any, max_len: int) -> str | None:
+    """The cleaned, trimmed name, or None when it is empty, too long, has no ASCII letter or
+    digit, or holds a character outside the rule. Trims ASCII whitespace only, as the website."""
+    text = clean_english(s).strip(" \t\r\n")
+    if text and len(text) <= max_len and _NAME_CHARS.fullmatch(text) and _ASCII_ALNUM.search(text):
+        return text
+    return None
+
+
+def english_text(s: Any, max_len: int) -> str | None:
+    """The cleaned, trimmed text (empty allowed), or None when too long or outside the rule."""
+    text = clean_english(s).strip(" \t\r\n")
+    return text if len(text) <= max_len and _TEXT_CHARS.fullmatch(text) else None
+
+
+def store_phase(p: Any) -> dict[str, Any] | None:
+    """A phase as the store keeps it on a profile, or None for one without numeric bounds
+    (dropped rather than shipped as a bogus zero-length phase)."""
+    if not isinstance(p, dict):
+        return None
+    try:
+        return {"name": clean_english(p.get("name", "")).strip(" \t\r\n"),
+                "start": float(p["start"]), "end": float(p["end"])}
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def device_id(appliance_type: str, brand: str, model: str) -> str:
@@ -232,6 +295,14 @@ def _decode_doc(doc: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _instant(stamp: Any) -> float | None:
+    """An ISO-8601 UTC stamp as epoch seconds, else None."""
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _favorite_count(value: Any) -> int | float:
     """A row's ``favoriteCount`` as a number the browse can sort by: 0 when it is
     missing, a bool, a string or NaN (index rows and delta rows are both remote)."""
@@ -313,6 +384,23 @@ def trace_hash(profile_id_: str, pts: list[list[float]]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def store_cycle_id(profile_id_: str, points: list[list[float]]) -> str:
+    """The store cycle id :meth:`StoreClient.upload_reference_cycle` gives ``points``
+    (same truncation as the upload), so the bridge can tell an idempotent re-upload
+    from a second copy without uploading."""
+    return trace_hash(profile_id_, [p for p in (points or [])[:10000] if len(p) >= 2])
+
+
+def legacy_profile_id(appliance_type: str, brand: str, model: str, program: str) -> str:
+    """The store profile id WashData gave before 0.6.3 (accents became '-', non-Latin
+    letters were dropped; item 747). Kept only to recognise cycles shared under it, so
+    an upgrade does not share them a second time under the new id."""
+    def _tok(s: Any) -> str:
+        text = unicodedata.normalize("NFKD", str(s if s is not None else "").lower())
+        return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return "__".join((_tok(appliance_type), _tok(brand), _tok(model), _tok(program)))
+
+
 class StoreClient:
     """Read/write client for the store. One per manager; safe to keep for the entry."""
 
@@ -358,12 +446,22 @@ class StoreClient:
         self._id_token_rt: str | None = None  # refresh token that produced the cached id_token
         self._id_token_uid: str | None = None  # uid the token endpoint returned with it
         self._last_error: str | None = None  # short reason for the last failed write, for the UI
+        # The last upload refused for a name or text outside the English rule (item 751):
+        # {"error": "not_english", "value", "max"}, or {"error": "no_letter_or_digit",
+        # "value"}, for a translated message in the panel.
+        self._refusal: dict[str, Any] | None = None
         self._base = f"{self._FS}/projects/{project_id}/databases/(default)/documents"
         # key -> (expiry_epoch, value). Read-only catalog/config responses; see class docstring.
         self._read_cache: dict[str, tuple[float, Any]] = {}
         # Status changes this client made (device id -> (status, UTC stamp)): the daily
         # search index only learns of them at its next build. See _devices_from_index.
         self._status_overrides: dict[str, tuple[str, str]] = {}
+        # The same for brands this client promoted (brand_lc -> (status, UTC stamp)).
+        self._brand_status_overrides: dict[str, tuple[str, str]] = {}
+        # Parent counters this client's creates moved ("devices/<id>" -> [(UTC stamp,
+        # field)]): an indexed row keeps its old count until the next build, and the
+        # delta only carries new entries (PR #558 review). See _with_count_bumps.
+        self._count_bumps: dict[str, list[tuple[str, str]]] = {}
         # Bumped on every catalog invalidation; a read captures it before its query and only
         # caches the result if it is unchanged afterwards, so an in-flight read that spans an
         # invalidation cannot re-cache a pre-write snapshot.
@@ -379,6 +477,57 @@ class StoreClient:
 
     def last_error(self) -> str | None:
         return self._last_error
+
+    def last_refusal(self) -> dict[str, Any] | None:
+        return dict(self._refusal) if self._refusal else None
+
+    @staticmethod
+    def _english_docs(
+        b_id: str, d_id: str, p_id: str, brand: str, model: str, program: str,
+        description: str, phase_names: list[str],
+    ) -> list[tuple[str, list[tuple[str, int, bool]]]]:
+        """Each document an upload may create, with the names and texts it would write:
+        (path, [(value, max length, is free text)])."""
+        return [
+            (f"brands/{b_id}", [(brand, 40, False)]),
+            (f"devices/{d_id}", [(brand, 40, False), (model, 60, False)]),
+            # A phase name may be empty, as before; only its characters are checked.
+            (f"profiles/{p_id}", [(program, 60, False), (description, 2000, True)]
+             + [(n, 60, True) for n in phase_names]),
+        ]
+
+    async def _english_skips(
+        self, docs: list[tuple[str, list[tuple[str, int, bool]]]], known: dict[str, bool],
+    ) -> set[str] | None:
+        """Item 751: the store takes a NEW brand, appliance or program only with English
+        names and text (printable ASCII plus the degree sign); its rules refuse even the
+        create of an existing document with such a name. A document whose names break the
+        rule is read: one that exists is skipped (nothing to create), a missing one refuses
+        the upload before anything is written. Returns the paths to skip, or None with
+        last_refusal() set. Costs a read only for a name outside the rule."""
+        skip: set[str] = set()
+        for path, fields in docs:
+            bad = next(((v, cap) for v, cap, is_text in fields
+                        if (english_text(v, cap) if is_text else english_name(v, cap)) is None), None)
+            if bad is None:
+                continue
+            if path not in known:
+                # The id is raw text (a brand's is its lowercased name): encode it to read.
+                coll, _, doc_id = path.partition("/")
+                doc, reached = await self._fetch_doc(f"{coll}/{_seg(doc_id)}")
+                if not reached:
+                    self._last_error = "could not reach the store"
+                    # A code the panel translates, not this English (PR #558 review).
+                    self._refusal = {"error": STORE_UNREACHABLE}
+                    return None
+                known[path] = doc is not None
+            if known[path]:
+                skip.add(path)
+                continue
+            self._refusal = {"error": "not_english", "value": bad[0], "max": bad[1]}
+            self._last_error = f"not English: {bad[0]!r}"
+            return None
+        return skip
 
     @property
     def write_lock(self) -> asyncio.Lock:
@@ -689,10 +838,13 @@ class StoreClient:
         if index is None:
             return None
         rows = {r["id"]: r for r in index["devices"]}
+        fresh: set[str] = set()
         for r in await self._index_delta("devices", index["generatedAt"], _DEVICE_LIST_FIELDS):
             r.setdefault("brand_lc", str(r.get("brand") or "").lower())
             r.setdefault("model_lc", str(r.get("model") or "").lower())
             rows[r["id"]] = r
+            fresh.add(r["id"])
+        self._with_count_bumps("devices", rows, index["generatedAt"], fresh)
         # The delta only carries entries CREATED after the build, so a device this
         # client just promoted (confirm_device) still reads "pending" from the index.
         for did, (status, at) in self._status_overrides.items():
@@ -714,6 +866,33 @@ class StoreClient:
         self, brand: str | None = None, appliance_type: str | None = None,
         model_query: str | None = None, *, include_pending: bool = False, page_size: int = 500,
     ) -> list[dict[str, Any]]:
+        """Devices of a brand and type. The brand is matched under the cleaned name
+        an upload writes (``De’Longhi`` as ``de'longhi``) and, when that differs,
+        also under the raw one, where entries from before the cleaning live (PR
+        #558 review)."""
+        cleaned = clean_english(brand).strip(" \t\r\n") if brand else brand
+        if not brand or not cleaned or cleaned.lower() == brand.lower():
+            return await self._search_devices(
+                brand, appliance_type, model_query,
+                include_pending=include_pending, page_size=page_size,
+            )
+        found: dict[Any, dict[str, Any]] = {}
+        for name in (cleaned, brand):
+            for r in await self._search_devices(
+                name, appliance_type, model_query,
+                include_pending=include_pending, page_size=page_size,
+            ):
+                found.setdefault(r.get("id"), r)
+        out = sorted(
+            found.values(),
+            key=lambda r: (-_favorite_count(r.get("favoriteCount")), str(r.get("id"))),
+        )
+        return out[:page_size]
+
+    async def _search_devices(
+        self, brand: str | None = None, appliance_type: str | None = None,
+        model_query: str | None = None, *, include_pending: bool = False, page_size: int = 500,
+    ) -> list[dict[str, Any]]:
         # Cache the full per-brand/type device list (the model_query prefix filter is applied
         # in memory below), so one Firestore query serves every model prefix. page_size is a
         # full-catalog ceiling, not a UI page size: the in-memory filter can only match what
@@ -725,8 +904,15 @@ class StoreClient:
 
         def _finish(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if model_query:
-                p = model_query.lower()
-                rows = [r for r in rows if str(r.get("model_lc", "")).startswith(p)]
+                # Raw for rows from before the cleaning, cleaned for an upload's
+                # (``X–100`` stored as ``x-100``; PR #558 review). Lowered after
+                # cleaning: it can change case (``℃`` to ``°C``).
+                raw_p, clean_p = model_query.lower(), clean_english(model_query).lower()
+                rows = [
+                    r for r in rows
+                    for m in (str(r.get("model_lc", "")),)
+                    if m.startswith(raw_p) or clean_english(m).lower().startswith(clean_p)
+                ]
             return rows
 
         from_index = await self._devices_from_index(brand, appliance_type, include_pending, page_size)
@@ -806,9 +992,16 @@ class StoreClient:
         index = await self._catalog_index()
         if index is not None:
             rows = {r["id"]: r for r in index["brands"]}
+            fresh: set[str] = set()
             for r in await self._index_delta("brands", index["generatedAt"], _BRAND_LIST_FIELDS):
                 r.setdefault("brand_lc", str(r.get("id") or "").lower())
                 rows[r["id"]] = r
+                fresh.add(r["id"])
+            self._with_count_bumps("brands", rows, index["generatedAt"], fresh)
+            # A promotion this client made, which the index learns at its next build.
+            for bid, (status, at) in self._brand_status_overrides.items():
+                if bid in rows and at > index["generatedAt"]:
+                    rows[bid] = {**rows[bid], "status": status}
             out = [
                 r for r in rows.values()
                 if (include_pending or r.get("status") == "approved")
@@ -899,11 +1092,18 @@ class StoreClient:
         return await self._get_doc(f"devices/{_seg(device_id)}", cache_key=f"device:{device_id}")
 
     async def get_brand(self, brand: str) -> dict[str, Any] | None:
-        """The brand document for a brand name (doc id is the lowercased name)."""
-        b_id = brand_id(brand)
-        if not b_id:
-            return None
-        return await self._get_doc(f"brands/{_seg(b_id)}", cache_key=f"brand:{b_id}")
+        """The brand document for a brand name (doc id is the lowercased name).
+
+        Read under the cleaned name an upload writes (``De’Longhi`` is stored as
+        ``de'longhi``; PR #558 review), then under the raw one, where a brand created
+        before the names were cleaned still lives."""
+        cleaned = brand_id(clean_english(brand).strip(" \t\r\n"))
+        raw = brand_id(brand)
+        for b_id in dict.fromkeys(x for x in (cleaned, raw) if x):
+            doc = await self._get_doc(f"brands/{_seg(b_id)}", cache_key=f"brand:{b_id}")
+            if doc is not None:
+                return doc
+        return None
 
     async def catalog_entry(
         self, brand: str, model: str, appliance_type: str,
@@ -1070,6 +1270,15 @@ class StoreClient:
         doc = await self._get_doc(f"cycles/{_seg(cycle_id)}")
         return None if doc is None else self._with_decoded_trace(doc)
 
+    async def cycle_exists(self, cycle_id: str) -> bool | None:
+        """Whether a store cycle is still public. One read of its status only (a cycle
+        doc carries the whole trace). None when the store could not answer. A removed
+        cycle reads as 403 for everyone but its uploader, so it counts as gone."""
+        doc, reached = await self._fetch_doc(f"cycles/{_seg(cycle_id)}?mask.fieldPaths=status")
+        if not reached:
+            return None
+        return bool(doc) and doc.get("status") in ("pending", "approved")
+
     @staticmethod
     def _with_decoded_trace(cycle: dict[str, Any]) -> dict[str, Any]:
         """Attach ``importable`` = trace points when the cycleSchemaVersion is supported."""
@@ -1085,21 +1294,88 @@ class StoreClient:
 
     # ── write: upload a reference cycle (authed) ────────────────────────────────
 
-    async def _commit_create(self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt") -> bool:
+    async def _commit_create(
+        self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
+        counters: list[dict[str, Any]] | None = None,
+    ) -> bool:
         """Create-if-missing. Returns True on create OR if it already exists; False on
         real failure. Thin wrapper over :meth:`_commit_create_ex` (drops the created flag).
         """
-        ok, _created = await self._commit_create_ex(id_token, path, fields, server_ts_field)
+        ok, _created = await self._commit_create_ex(id_token, path, fields, server_ts_field, counters)
         return ok
 
+    def _counter_bump(self, parent: str, field: str, link: str, child_id: str) -> dict[str, Any]:
+        """A parent's denormalized ``field`` +1, naming the child that justifies it.
+
+        The store rules accept a counter +1 only when ``link`` (lastCycleId, ...) names a
+        child created in the same commit, so this write must ride with that create. It
+        is the wire form of the website's ``update({field: increment(1), link: id})``.
+        """
+        return {
+            "update": {"name": self._doc_path(parent), "fields": {link: _encode(child_id)}},
+            "updateMask": {"fieldPaths": [link]},
+            "updateTransforms": [{"fieldPath": field, "increment": _encode(1)}],
+            "currentDocument": {"exists": True},
+        }
+
+    def _note_count_bumps(self, counters: list[dict[str, Any]]) -> None:
+        """Record the parent counters a committed create moved (:meth:`_counter_bump`
+        writes), for :meth:`_with_count_bumps`. Only a create the store accepted
+        calls this, so a duplicate upload adds nothing."""
+        # To the millisecond: the index stamp carries fractions (PR #558 review).
+        now = time.time()
+        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)) + f".{int(now % 1 * 1000):03d}Z"
+        for write in counters:
+            try:
+                rel = str(write["update"]["name"]).split("/documents/", 1)[1]
+                field = str(write["updateTransforms"][0]["fieldPath"])
+            except (KeyError, IndexError, TypeError):
+                continue
+            self._count_bumps.setdefault(rel, []).append((at, field))
+
+    def _with_count_bumps(
+        self, collection: str, rows: dict[str, dict[str, Any]], generated_at: str,
+        fresh: set[str],
+    ) -> None:
+        """Add to the index rows of ``collection`` the counts this client's creates
+        moved after the index was built (a first programme shared to an indexed
+        device showed no programme until the next build, PR #558 review), at no
+        read. Rows in ``fresh`` (the delta, read from Firestore after the write)
+        already carry them; bumps the index has caught up with are dropped."""
+        built = _instant(generated_at)
+        for rel in list(self._count_bumps):
+            # As instants, not text: "54Z" sorts after "54.111Z" (PR #558 review).
+            later = [
+                (at, f) for at, f in self._count_bumps[rel]
+                if built is None or (_instant(at) or math.inf) > built
+            ]
+            if not later:
+                self._count_bumps.pop(rel, None)
+                continue
+            self._count_bumps[rel] = later
+            coll, _sep, rid = rel.partition("/")
+            if coll != collection or rid not in rows or rid in fresh:
+                continue
+            row = dict(rows[rid])
+            for _at, field in later:
+                row[field] = _favorite_count(row.get(field)) + 1
+            rows[rid] = row
+
     async def _commit_create_ex(
-        self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt"
+        self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
+        counters: list[dict[str, Any]] | None = None,
     ) -> tuple[bool, bool]:
         """Create a document if it does not already exist, stamping ``server_ts_field``
         with the server request time (so the store rules' ``createdAt == request.time``
         holds). Returns ``(ok, created)``: ``created=False`` means the doc already
         existed (a benign no-op that supports idempotent re-upload); ``ok=False`` is a
         real failure.
+
+        ``counters`` (:meth:`_counter_bump` writes) go in the same commit, so the parents'
+        counts move only when the child is really created. Until 0.6.3 the integration
+        sent none, and the store showed programs with recordings as empty (item 745).
+        Counters are best-effort like the website's: if that commit is refused for any
+        reason other than "already exists", the child is created alone.
         """
         write: dict[str, Any] = {
             "update": {
@@ -1111,6 +1387,19 @@ class StoreClient:
                 {"fieldPath": server_ts_field, "setToServerValue": "REQUEST_TIME"}
             ],
         }
+        if counters:
+            ok, body = await self._commit(id_token, [write, *counters])
+            if ok:
+                # The counters move the parents' counts too (a recording bumps its
+                # device's cycleCount), so any create with them drops the cached
+                # catalogue rows, the index-delta ones included (PR #558 review),
+                # and the indexed rows show them until the next build.
+                self._note_count_bumps(counters)
+                self._invalidate_catalog_cache()
+                return (True, True)
+            if "ALREADY_EXISTS" in body:
+                return (True, False)
+            _LOGGER.debug("Store create %s with counters refused, retrying without: %s", path, body[:200])
         try:
             async with self._sess().post(
                 f"{self._base}:commit",
@@ -1143,6 +1432,7 @@ class StoreClient:
     async def upload_reference_cycle(
         self, refresh_token: str, uid: str, uploader_name: str | None, meta: dict[str, Any],
         points: list[list[float]], stats: dict[str, Any], qc: int, return_status: bool = False,
+        _known: dict[str, bool] | None = None,
     ) -> str | None | dict[str, Any]:
         """Ensure brand/device/profile docs exist, then create the reference cycle.
 
@@ -1157,6 +1447,7 @@ class StoreClient:
             return {"id": cid, "created": created} if return_status else cid
 
         self._last_error = None
+        self._refusal = None
         token = await self.ensure_id_token(refresh_token)
         if not token:
             return _out(None, False)
@@ -1176,7 +1467,9 @@ class StoreClient:
             if not isinstance(_val, str) or not _val.strip():
                 self._last_error = f"invalid or missing upload metadata: {_key}"
                 return _out(None, False)
-            required[_key] = _val.strip()
+            # Cleaned as the website does (curly quotes, dashes, odd spaces; the store id
+            # stays the same), so the stored name is the one the rule checks.
+            required[_key] = clean_english(_val).strip(" \t\r\n")
         appliance = required["applianceType"]
         brand = required["brand"]
         model = required["model"]
@@ -1190,9 +1483,24 @@ class StoreClient:
             self._last_error = f"unsupported appliance type {appliance!r} (only washer/dryer/dishwasher/washer_dryer)"
             return _out(None, False)
 
+        # A name with no letter or digit (only emoji or punctuation) has an empty id token,
+        # so every such program of a device would share the id "<device>__".
+        for _key, _val in (("brand", brand), ("model", model), ("program", program)):
+            if not normalize_token(_val):
+                self._last_error = f"{_key} needs at least one letter or digit"
+                # The panel's own message names the value (no English from here).
+                self._refusal = {"error": "no_letter_or_digit", "value": _val}
+                return _out(None, False)
         b_id = brand_id(brand)
         d_id = device_id(appliance, brand, model)
         p_id = profile_id(d_id, program)
+        # An appliance shared before the names were cleaned keeps its raw brand id
+        # (``de’longhi``): its recordings and counts stay there, not under a second
+        # brand (PR #558 review). Read only when the cleaning changed the id.
+        resolved = await self._appliance_brand_id(meta["brand"], b_id, d_id)
+        if resolved is None:
+            return _out(None, False)
+        b_id, legacy_brand = resolved
         qc_code = qc if qc in (1, 2, 3) else 3
         try:
             pts = [[float(p[0]), float(p[1])] for p in (points or [])[:10000] if len(p) >= 2]
@@ -1203,10 +1511,24 @@ class StoreClient:
             self._last_error = "empty or too-short trace"
             return _out(None, False)
 
+        description = clean_english(meta.get("description") or "").strip(" \t\r\n")
+        phases = meta.get("phases")
+        valid_phases = [vp for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
+        skip = await self._english_skips(self._english_docs(
+            b_id, d_id, p_id, brand, model, program, description, [vp["name"] for vp in valid_phases],
+        ), _known if _known is not None else {})
+        if skip is None:
+            return _out(None, False)
+        if legacy_brand:
+            # Both exist (the appliance was read): nothing to create.
+            skip |= {f"brands/{b_id}", f"devices/{d_id}"}
+
         # 1-3: brand/device/profile (create-if-missing; rules deny updating existing).
-        ok = await self._commit_create(token, f"brands/{b_id}", {
-            "brand": brand, "brand_lc": b_id, "status": "pending", "createdByUid": uid,
-        })
+        ok = True
+        if f"brands/{b_id}" not in skip:
+            ok = await self._commit_create(token, f"brands/{b_id}", {
+                "brand": brand, "brand_lc": b_id, "status": "pending", "createdByUid": uid,
+            })
         device_fields: dict[str, Any] = {
             "applianceType": appliance, "brand": brand, "brand_lc": b_id,
             "model": model, "model_lc": model.lower(), "status": "pending",
@@ -1225,33 +1547,27 @@ class StoreClient:
             filtered = sanitize_shared_settings(settings)
             if filtered:
                 device_fields["settings"] = filtered
-        ok = ok and await self._commit_create(token, f"devices/{d_id}", device_fields)
+        ok = ok and (f"devices/{d_id}" in skip or await self._commit_create(
+            token, f"devices/{d_id}", device_fields,
+            counters=[self._counter_bump(f"brands/{b_id}", "deviceCount", "lastDeviceId", d_id)],
+        ))
         profile_fields: dict[str, Any] = {
             "deviceId": d_id, "applianceType": appliance, "program": program,
-            "program_lc": program.lower(), "description": meta.get("description", ""),
+            "program_lc": program.lower(), "description": description,
             "status": "pending", "createdByUid": uid,
         }
         # Stage 2: bundle the program's phase map onto the profile doc when the caller
         # supplies it. The profile create rule allows extra fields, so this needs no
         # rules change; phases attach at create time (updating an existing profile's
         # phases is an owner action -> Stage 5).
-        phases = meta.get("phases")
-        if isinstance(phases, list) and phases:
-            def _valid_phase(p: Any) -> dict[str, Any] | None:
-                # Drop a phase with non-numeric start/end rather than coercing it to
-                # 0.0 (which would ship a bogus zero-length phase to the catalog).
-                try:
-                    return {"name": str(p.get("name", "")), "start": float(p["start"]), "end": float(p["end"])}
-                except (KeyError, TypeError, ValueError, OverflowError):
-                    return None
-            valid_phases = [
-                vp for vp in (_valid_phase(p) for p in phases if isinstance(p, dict)) if vp is not None
-            ]
-            if valid_phases:
-                profile_fields["phases"] = valid_phases
-                profile_fields["phaseSourceCycleId"] = str(meta.get("phaseSourceCycleId") or "")
-                profile_fields["phasesSchemaVersion"] = 1
-        ok = ok and await self._commit_create(token, f"profiles/{p_id}", profile_fields)
+        if valid_phases:
+            profile_fields["phases"] = valid_phases
+            profile_fields["phaseSourceCycleId"] = str(meta.get("phaseSourceCycleId") or "")
+            profile_fields["phasesSchemaVersion"] = 1
+        ok = ok and (f"profiles/{p_id}" in skip or await self._commit_create(
+            token, f"profiles/{p_id}", profile_fields,
+            counters=[self._counter_bump(f"devices/{d_id}", "profileCount", "lastProfileId", p_id)],
+        ))
         if not ok:
             return _out(None, False)
 
@@ -1270,18 +1586,45 @@ class StoreClient:
             "stats": stats if isinstance(stats, dict) else {},
             "cycleSchemaVersion": 1, "downloads": 0, "commentCount": 0, "confirmCount": 0, "qc": qc_code,
         }
-        cyc_ok, created = await self._commit_create_ex(token, f"cycles/{cyc_id}", cycle_fields)
+        # The program, device and brand cycle counts move in the same commit (the store
+        # rules accept a +1 only alongside the new child it names). A separate increment
+        # from here was refused by those rules and once left the counters stuck at 0.
+        cyc_ok, created = await self._commit_create_ex(
+            token, f"cycles/{cyc_id}", cycle_fields,
+            counters=[
+                self._counter_bump(f"profiles/{p_id}", "cycleCount", "lastCycleId", cyc_id),
+                self._counter_bump(f"devices/{d_id}", "cycleCount", "lastCycleId", cyc_id),
+                self._counter_bump(f"brands/{b_id}", "cycleCount", "lastCycleId", cyc_id),
+            ],
+        )
         if not cyc_ok:
             return _out(None, False)
-        # NB: the integration never maintains cycle/profile counts: the website
-        # increments them in the same batched write that creates the item (the store
-        # rules only allow +1 alongside a new child). A best-effort increment from
-        # here that a rule denied is what once left the browse counters stuck at 0.
         return _out(cyc_id, created)
+
+    async def _appliance_brand_id(
+        self, raw_brand: Any, b_id: str, d_id: str,
+    ) -> tuple[str, bool] | None:
+        """``(brand id, legacy)``: an appliance shared before the names were cleaned
+        keeps its raw brand id (``de’longhi``), so its recordings and counts stay
+        there, not under a second brand (PR #558 review). Read only when the cleaning
+        changed the id; None, with the refusal set, when the store was unreachable."""
+        if brand_id(str(raw_brand or "").strip(" \t\r\n")) == b_id:
+            return b_id, False
+        existing, reached = await self._fetch_doc(f"devices/{_seg(d_id)}")
+        if not reached:
+            self._last_error = "could not reach the store"
+            self._refusal = {"error": STORE_UNREACHABLE}
+            return None
+        old_b = existing.get("brand_lc") if isinstance(existing, dict) else None
+        if isinstance(old_b, str) and old_b and old_b != b_id:
+            return old_b, True
+        return b_id, False
 
     async def upload_device_bundle(
         self, refresh_token: str, uid: str, uploader_name: str | None,
         device_meta: dict[str, Any], items: list[dict[str, Any]],
+        should_cancel: Callable[[], bool] | None = None,
+        committed: list[str | None] | None = None,
     ) -> dict[str, Any]:
         """Upload a whole-device bundle: one item per selected reference cycle.
 
@@ -1289,20 +1632,76 @@ class StoreClient:
         ``{program, points, stats, qc, sampleIntervalSec}``. Reuses
         ``upload_reference_cycle`` per item, which idempotently upserts the
         brand/device/profile chain (existing ancestors are treated as success) and
-        creates the cycle. Returns ``{ok, cycle_ids, created, duplicates, errors}``:
+        creates the cycle. Returns ``{ok, cycle_ids, created, duplicates, errors, results}``:
         ``created`` counts newly-uploaded cycles, ``duplicates`` counts ones whose
-        identical trace was already in the store (both still land in ``cycle_ids``).
-        Never raises.
+        identical trace was already in the store (both still land in ``cycle_ids``);
+        ``results`` is one store cycle id (or None on failure) per item, in item order.
+        ``should_cancel``: read before each item's upload; once True the rest are not
+        sent and the result carries ``cancelled`` with what was already committed
+        (PR #558 review). ``committed``, when given, is filled with ``results`` as
+        each item finishes, so a caller cancelled mid-bundle (an entry unload) still
+        knows what the store took. Never raises.
         """
         cycle_ids: list[str] = []
+        results: list[str | None] = committed if committed is not None else []
         errors: list[str] = []
         created = 0
         duplicates = 0
         token = await self.ensure_id_token(refresh_token)
         if not token:
             return {"ok": False, "cycle_ids": [], "created": 0, "duplicates": 0,
-                    "errors": [self._last_error or "not_connected"]}
+                    "errors": [self._last_error or "not_connected"],
+                    "results": [None] * len(items or [])}
+        # Item 751: refuse the whole bundle before any write when a program it would
+        # create (or the brand or appliance) is not in English; the reads are shared with
+        # the uploads below.
+        self._refusal = None
+        known: dict[str, bool] = {}
+        appliance = str(device_meta.get("applianceType") or "")
+        brand = clean_english(device_meta.get("brand") or "").strip(" \t\r\n")
+        model = clean_english(device_meta.get("model") or "").strip(" \t\r\n")
+        d_id = device_id(appliance, brand, model)
+        # The appliance's own brand id, as a single share reads it (PR #558 review).
+        resolved = await self._appliance_brand_id(device_meta.get("brand"), brand_id(brand), d_id)
+        if resolved is None:
+            return {"ok": False, **(self._refusal or {}), "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": [self._last_error or "upload failed"],
+                    "results": [None] * len(items or [])}
+        b_id = resolved[0]
+
+        def _cancelled_early() -> dict[str, Any]:
+            return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
+
         for it in items or []:
+            # Each check reads the store under the write lock: a cancel stops the
+            # preflight and wins over a refusal found after it (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                return _cancelled_early()
+            program = clean_english(it.get("program") or "").strip(" \t\r\n")
+            empty = next((v for v in (brand, model, program) if not normalize_token(v)), None)
+            if empty is not None:
+                # Refused before any write too, with a code the panel words itself.
+                self._refusal = {"error": "no_letter_or_digit", "value": empty}
+                self._last_error = "a name needs at least one letter or digit"
+                return {"ok": False, **self._refusal, "cycle_ids": [], "created": 0,
+                        "duplicates": 0, "errors": [self._last_error],
+                        "results": [None] * len(items or [])}
+            phases = it.get("phases")
+            names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
+            docs = self._english_docs(b_id, d_id, profile_id(d_id, program), brand, model, program, "", names)
+            skips = await self._english_skips(docs, known)
+            if should_cancel is not None and should_cancel():
+                return _cancelled_early()
+            if skips is None:
+                return {"ok": False, **(self._refusal or {"error": "upload_failed"}), "cycle_ids": [],
+                        "created": 0, "duplicates": 0, "errors": [self._last_error or "upload failed"],
+                        "results": [None] * len(items or [])}
+        cancelled = False
+        for it in items or []:
+            if should_cancel is not None and should_cancel():
+                cancelled = True
+                break
             meta = {
                 "applianceType": device_meta.get("applianceType"),
                 "brand": device_meta.get("brand"),
@@ -1318,9 +1717,10 @@ class StoreClient:
             res = await self.upload_reference_cycle(
                 refresh_token, uid, uploader_name, meta,
                 it.get("points") or [], it.get("stats") or {}, int(it.get("qc") or 3),
-                return_status=True,
+                return_status=True, _known=known,
             )
             cid = res.get("id") if isinstance(res, dict) else res
+            results.append(cid or None)
             if cid:
                 cycle_ids.append(cid)
                 if isinstance(res, dict) and res.get("created"):
@@ -1329,8 +1729,12 @@ class StoreClient:
                     duplicates += 1
             else:
                 errors.append(self._last_error or f"failed to upload {it.get('program')!r}")
-        return {"ok": not errors, "cycle_ids": cycle_ids,
-                "created": created, "duplicates": duplicates, "errors": errors}
+        out = {"ok": not errors and not cancelled, "cycle_ids": cycle_ids,
+               "created": created, "duplicates": duplicates, "errors": errors,
+               "results": results + [None] * (len(items or []) - len(results))}
+        if cancelled:
+            out["cancelled"] = True
+        return out
 
     # ── community catalog: confirm + rate a device (authed) ──────────────────────
 
@@ -1350,6 +1754,34 @@ class StoreClient:
 
     def _doc_path(self, rel: str) -> str:
         return f"projects/{self._pid}/databases/(default)/documents/{rel}"
+
+    async def _maybe_promote_brand(self, token: str, brand_lc: str) -> None:
+        """Approve a pending brand once enough of its devices are (website parity:
+        ``_maybePromoteBrand``). Best-effort; the store rule is the real guard."""
+        brand, _reached = await self._fetch_doc(f"brands/{_seg(brand_lc)}")
+        if not brand or brand.get("status") != "pending":
+            return
+        cfg = await self.get_config()
+        try:
+            threshold = int(cfg.get("brandConfirmThreshold") or cfg.get("confirmThreshold") or 5)
+        except (TypeError, ValueError, OverflowError):
+            threshold = 5
+        try:
+            approved = int(brand.get("approvedDeviceCount") or 0)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if approved < threshold:
+            return
+        if (await self._commit(token, [{
+            "update": {"name": self._doc_path(f"brands/{brand_lc}"), "fields": {"status": _encode("approved")}},
+            "updateMask": {"fieldPaths": ["status"]},
+            "currentDocument": {"exists": True},
+        }]))[0]:
+            self._brand_status_overrides[brand_lc] = (
+                "approved", time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
+            )
+            # get_brand reads the cache, not the overrides (PR #558 review).
+            self._invalidate_catalog_cache()
 
     async def confirm_device(self, refresh_token: str, uid: str, device_id: str) -> dict[str, Any] | None:
         """Confirm a device (one per user). Bumps the honest confirmCount in the same
@@ -1398,14 +1830,39 @@ class StoreClient:
                 "updateMask": {"fieldPaths": ["status"]},
                 "currentDocument": {"exists": True},
             }]
-            if (await self._commit(token, promote))[0]:
+            # Credit the brand in the same commit, as the website does: its approved-device
+            # count is what auto-approves the brand, and the rule checks this very device
+            # flips to approved. Missing until 0.6.3 (item 745). If the brand write is
+            # refused (e.g. no brand doc), the device is still promoted on its own.
+            b_lc = str(dev.get("brand_lc") or "")
+            credited = False
+            if b_lc and "/" not in b_lc:
+                credit = {
+                    "update": {"name": self._doc_path(f"brands/{b_lc}"),
+                               "fields": {"lastApprovedDeviceId": _encode(device_id)}},
+                    "updateMask": {"fieldPaths": ["lastApprovedDeviceId"]},
+                    "updateTransforms": [{"fieldPath": "approvedDeviceCount", "increment": _encode(1)}],
+                    "currentDocument": {"exists": True},
+                }
+                credited = (await self._commit(token, [*promote, credit]))[0]
+            if credited or (await self._commit(token, promote))[0]:
                 status = "approved"
+                if b_lc and "/" not in b_lc:
+                    await self._maybe_promote_brand(token, b_lc)
                 self._status_overrides[device_id] = (
                     status, time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
                 )
                 # Promotion changes catalog visibility (pending -> approved); drop cached
                 # listings so the newly-approved device shows in approved-only searches now.
                 self._invalidate_catalog_cache()
+        elif status == "approved":
+            # The device was credited when it was promoted; a brand flip that failed
+            # then is retried here, without a second credit (r16 B25). One brand read,
+            # skipped once this client has seen the brand approved.
+            b_lc = str(dev.get("brand_lc") or "")
+            if (b_lc and "/" not in b_lc
+                    and self._brand_status_overrides.get(b_lc, ("",))[0] != "approved"):
+                await self._maybe_promote_brand(token, b_lc)
         return {"confirmed": True, "confirmCount": count, "status": status}
 
     async def rate_device(self, refresh_token: str, uid: str, device_id: str, rating: int) -> bool:

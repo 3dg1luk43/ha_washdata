@@ -1,5 +1,15 @@
 {
   "card": {
+    "elapsed": "Proteklo {time}",
+    "finish_at": "Gotovo u {time}",
+    "last_cycle": "Zadnji ciklus: {program}",
+    "last_cycle_plain": "Zadnji ciklus",
+    "cycles_total": "Ciklusi: {count}",
+    "per_week": "Oko {per_week} ciklusa tjedno",
+    "per_week_one": "Oko {per_week} ciklusa tjedno",
+    "per_week_few": "Oko {per_week} ciklusa tjedno",
+    "per_week_other": "Oko {per_week} ciklusa tjedno",
+    "ended": "Završeno {when}",
     "min": "min",
     "entity_not_found": "Entitet nije pronađen",
     "running_long": "Traje predugo",
@@ -8,6 +18,18 @@
     "progress": "napredak",
     "show_time_remaining": "Prikaži preostalo vrijeme",
     "show_percentage": "Prikaži postotak",
+    "maintenance": {
+      "off": "Isključeno",
+      "show_due": "Samo zadaci na redu",
+      "show_all": "Svi zadaci s napretkom",
+      "no_reminders": "Nema postavljenih podsjetnika.",
+      "not_found": "Za ovaj uređaj nisu pronađeni podsjetnici za održavanje.",
+      "setup": "Postavite ih u WashData",
+      "mark_done": "Označi kao obavljeno",
+      "confirm": "Dodirnite ponovno za potvrdu",
+      "position_top": "Gore",
+      "position_bottom": "Dolje"
+    },
     "layout": {
       "tile": "Pločica (kompaktno)",
       "detail": "Detaljno (bogato)",
@@ -16,13 +38,23 @@
     "btn": {
       "pause": "Pauziraj",
       "resume": "Nastavi",
-      "terminate": "Završi ciklus",
+      "terminate": "Završi",
       "record_start": "Započni snimanje",
       "record_stop": "Zaustavi snimanje",
       "program": "Program",
-      "open_panel": "Otvori WashData"
+      "open_panel": "Otvori WashData",
+      "cancel": "Otkaži",
+      "unload": "Označi kao istovareno"
     },
     "editor": {
+      "show_power": "Prikaži trenutnu snagu",
+      "show_elapsed": "Prikaži proteklo vrijeme",
+      "show_finish_time": "Prikaži vrijeme završetka",
+      "show_last_cycle": "Prikaži zadnji ciklus u mirovanju",
+      "show_usage": "Prikaži broj ciklusa i koliko često uređaj radi",
+      "maintenance": "Zadaci održavanja",
+      "maintenance_position": "Položaj zadataka održavanja",
+      "maintenance_mark_done": "Prikaži gumb „Označi kao obavljeno”",
       "layout": "Izgled",
       "entity": "Entitet uređaja",
       "entities": "Uređaji",
@@ -116,7 +148,7 @@
     "apply_trim": "Primijeni obrezivanje",
     "auto_detect_split": "Automatsko otkrivanje",
     "auto_label_cycles": "Ciklusi automatskog označavanja",
-    "auto_label_cycles_tip": "Imenujte neoznačene cikluse čija pouzdanost podudaranja prelazi prag.",
+    "auto_label_cycles_tip": "Imenujte neoznačene cikluse čija sličnost prelazi prag.",
     "cancel": "Otkaži",
     "clear_debug": "Očisti podatke o otklanjanju pogrešaka",
     "clear_splits": "Očisti",
@@ -145,8 +177,8 @@
     "done": "Gotovo",
     "edit": "Uredi",
     "export": "Izvezi",
-    "force_stop": "Prisilno zaustavljanje",
-    "force_stop_tip": "Odmah završi trenutni ciklus i označi ga kao prisilno zaustavljen",
+    "force_stop": "Završi",
+    "force_stop_tip": "Uređaj je završio, ali WashData to nije primijetio: zatvori ciklus sada kao završen",
     "ignore": "Zanemari",
     "import_json": "Uvoz iz JSON-a",
     "inspect": "Pregledaj",
@@ -274,11 +306,20 @@
     "review_something_else": "Nešto drugo…",
     "review_not_sure": "Ne znam sigurno",
     "review_prev": "Prethodni ciklus",
-    "review_next": "Sljedeći ciklus"
+    "review_next": "Sljedeći ciklus",
+    "apply_fix": "Primijeni ispravak",
+    "cancel_cycle": "Otkaži",
+    "mark_unloaded": "Označi kao istovareno",
+    "mark_unloaded_tip": "Izvadili ste sadržaj: zaustavi podsjetnik za istovar i ukloni njegovu obavijest",
+    "cancel_cycle_tip": "Zaustavili ste program prije vremena: završi ciklus bez obavijesti o završetku i bez učenja iz njega",
+    "keep_cycle": "Zadrži ciklus"
   },
   "note": {
     "off_delay": {
       "effective": "Završen ciklus zapravo čeka {eff} s, a ne {delay} s: Min. razmak isključivanja ({gap} s) dulji je i ima prednost."
+    },
+    "end_setting": {
+      "default": "Zadano: {value}"
     }
   },
   "conflict": {
@@ -291,8 +332,8 @@
     "confidence": {
       "auto": "Mora biti jednak ili iznad Praga podudaranja ({match})",
       "learning": "Mora biti jednak ili iznad Praga podudaranja ({match})",
-      "match_for_auto": "Mora biti jednak ili ispod Pouzdanosti za automatsko označavanje ({alc})",
-      "match_for_learning": "Mora biti jednak ili ispod Pouzdanosti učenja ({lc})"
+      "match_for_auto": "Ne smije biti iznad Sličnosti za automatsko označavanje ({alc})",
+      "match_for_learning": "Ne smije biti iznad Sličnosti za učenje ({lc})"
     },
     "duration_ratio": {
       "max": "Mora biti veći od Min. omjera trajanja ({min})",
@@ -402,6 +443,11 @@
     "poor": "⚠ Loša kvaliteta profila"
   },
   "lbl": {
+    "usage_range": "Razdoblje",
+    "usage_range_30": "posljednjih 30 dana",
+    "usage_range_90": "posljednjih 90 dana",
+    "usage_range_365": "posljednja godina",
+    "usage_range_all": "cijela povijest",
     "envelope_position_tip": "Položaj na snimljenoj krivulji podudarenog programa: {pct}%. Određuje se poravnavanjem ciklusa s profilom, pa ostaje točan kad je rad dulji ili kraći. Osvježava se dok je uređaj tih, pa može kasniti.",
     "envelope_position": "krivulja {pct}%",
     "aria_playground_chart3": "Interaktivni grafikon snage ciklusa: prijeđite mišem za prikaz vremena/snage, pomičite kotačić ili koristite dva prsta za zumiranje, povucite za pomicanje",
@@ -435,7 +481,7 @@
     "cohesion_low": "⚠ niska kohezija {pct}%",
     "compare_profiles": "Usporedi s profilima",
     "confidence": "Povjerenje",
-    "confidence_threshold": "Prag povjerenja",
+    "confidence_threshold": "Prag sličnosti",
     "correct_duration": "Točno trajanje (min, izborno)",
     "correct_profile": "Ispravan profil",
     "cost": "trošak",
@@ -497,12 +543,9 @@
     "pg_group_detection": "Okidači otkrivanja",
     "pg_group_timing": "Pravila vremena",
     "pg_idle": "Neaktivno",
-    "pg_poor_match": "Loše podudaranje",
     "pg_preset": "Preset pješčanika",
     "pg_preset_name": "Ime novog preseta",
     "pg_preset_none": "Odaberite preset…",
-    "pg_strong_match": "Snažno podudaranje",
-    "pg_weak_match": "Slabo podudaranje",
     "phase_name": "Ime faze",
     "name": "Ime",
     "phase_timeline": "Vremenska crta faza",
@@ -549,7 +592,6 @@
     "quality": "Kvaliteta",
     "tags": "Oznake",
     "at": "u",
-    "pct_match_confidence": "{pct}% pouzdanosti podudaranja",
     "ha_restarted": "HA ponovno pokrenut",
     "from_start": "Od početka",
     "to_end": "Do kraja",
@@ -616,7 +658,6 @@
     "eta_mins": "još ~{n} min",
     "pg_recent_runs": "Nedavna pokretanja",
     "pg_load_run": "Ponovno učitaj ovo pokretanje",
-    "pg_match_confidence": "Pouzdanost podudaranja",
     "n_imported_note": ", {n} uvezeno",
     "enable_online": "Omogući online značajke",
     "anonymous": "Anonimno",
@@ -684,6 +725,7 @@
     "rate_quality": "Ocijeni kvalitetu",
     "pg_autolabel": "Automatsko označavanje",
     "pg_label_review": "Traži pregled",
+    "pg_label_none": "Bez oznake",
     "pg_ev_match_reverted": "Podudaranje poništeno",
     "pg_ev_verified_pause": "Potvrđena pauza",
     "n_samples": "{n} uzoraka",
@@ -725,7 +767,15 @@
     "bp_required": "obavezno",
     "pg_runs_as": "simulacija koristi {value}",
     "review_this_cycle": "Ovaj ciklus",
-    "review_usual": "Uobičajeno za {name}"
+    "review_usual": "Uobičajeno za {name}",
+    "similarity": "Sličnost",
+    "pg_similarity": "Sličnost",
+    "match_similarity": "sličnost {value}",
+    "chg_src_suggestions": "primijenjeno iz prijedloga",
+    "chg_src_store": "iz Zajedničke trgovine",
+    "chg_src_undo_import": "vraćeno putem „Poništi uvoz”",
+    "chg_src_import": "iz uvoza",
+    "sug_safety_fix": "Nužan ispravak"
   },
   "log": {
     "all_levels": "Sve razine",
@@ -807,8 +857,8 @@
     "wipe_all_title": "Obriši sve podatke",
     "wipe_all_msg": "⚠️ Ovo trajno briše SVE cikluse i profile. Ovo se ne može poništiti.",
     "wipe_all_ok": "Obriši sve",
-    "force_stop_title": "Prisilno zaustavi ciklus",
-    "force_stop_msg": "Prisilno zaustaviti aktivni ciklus sada? Ciklus će biti spremljen kao prekinut.",
+    "force_stop_title": "Završi ciklus",
+    "force_stop_msg": "Je li uređaj završio? WashData sprema ciklus kao završen i šalje obavijest o završetku. Rad kraći od postavke „Min. trajanje ciklusa“ i dalje se sprema kao prekinut, osim ako je trajao barem 55 % uobičajenog trajanja programa koji je WashData naučio. Ako ste program zaustavili prije vremena, umjesto toga upotrijebite Otkaži.",
     "store_import": "Uvezi referentni ciklus",
     "store_share": "Podijeli u zajedničku trgovinu",
     "store_share_device": "Podijeli postavke uređaja",
@@ -826,9 +876,22 @@
     "undo_import_ok": "Poništi uvoz",
     "undo_import_title": "Poništi zadnji uvoz",
     "bp_replace_title": "Zamijeniti instalirani predložak?",
-    "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zamijeniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste mijenjaju se s njim."
+    "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zamijeniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste mijenjaju se s njim.",
+    "cancel_cycle_title": "Otkaži ciklus",
+    "cancel_cycle_msg": "Otkazati ciklus? Sprema se kao prekinut: bez obavijesti o završetku, bez podsjetnika za istovar i WashData iz njega ne uči.",
+    "cancel_start_msg": "Otkazati pokretanje? Ništa se ne sprema: bez obavijesti o završetku, bez podsjetnika za istovar i WashData iz njega ne uči."
   },
   "msg": {
+    "usage_too_short": "Još nema dovoljno povijesti za prikaz koliko često uređaj radi.",
+    "usage_rate": "Oko {per_week} ciklusa tjedno ({per_month} mjesečno)",
+    "usage_rate_one": "Oko {per_week} ciklusa tjedno ({per_month} mjesečno)",
+    "usage_rate_few": "Oko {per_week} ciklusa tjedno ({per_month} mjesečno)",
+    "usage_rate_other": "Oko {per_week} ciklusa tjedno ({per_month} mjesečno)",
+    "usage_gap": ", obično svakih {days} dana",
+    "usage_gap_one": ", obično svaki {days} dan",
+    "usage_gap_few": ", obično svaka {days} dana",
+    "usage_gap_other": ", obično svakih {days} dana",
+    "usage_none": "Nema ciklusa u ovom razdoblju.",
     "pg_canvas_empty3": "Odaberite ciklus iznad i pritisnite Pokreni da ga simulirate. Zatim prijeđite mišem za prikaz vrijednosti, pomičite kotačić ili koristite dva prsta za zumiranje i povucite za pomicanje.",
     "pg_preset_delete_confirm": "Izbrisati preset \"{name}\"?",
     "pg_preset_limit": "Dosegnut limit preseta ({n})",
@@ -847,7 +910,7 @@
     "artifact_header_other": "Tijekom ovog ciklusa otkriveno je {n} anomalija",
     "artifact_pause_detail": "Snaga je pala gotovo na nulu na ~{n}s, a zatim se vratila. Vjerojatno su vrata otvorena ili je ciklus pauziran.",
     "artifact_spike_detail": "Poraslo iznad uobičajenog pojasa snage ~{n}s.",
-    "auto_label_intro": "Dodijelite profile neoznačenim ciklusima čija pouzdanost podudaranja prelazi prag.",
+    "auto_label_intro": "Dodijelite profile neoznačenim ciklusima čija sličnost prelazi prag.",
     "cleanup_intro": "Svi označeni ciklusi jedan preko drugoga. Označite odstupajuće, zatim im uklonite oznaku (ostaju u povijesti, ali više ne oblikuju ovaj profil) ili ih izbrišite.",
     "clear_debug_hint": "Uklonite pohranjene podatke o otklanjanju pogrešaka da biste oslobodili prostor.",
     "collecting_data": "Prikupljanje podataka. Još potrebnih ciklusa prije početka finog podešavanja: {need} ({current}/{min}).",
@@ -974,7 +1037,7 @@
     "toast_delete_failed": "Brisanje neuspješno: {error}",
     "toast_error": "Pogreška: {error}",
     "toast_failed": "Neuspješno: {error}",
-    "toast_force_stop_failed": "Prisilno zaustavljanje neuspješno: {error}",
+    "toast_force_stop_failed": "Završavanje nije uspjelo: {error}",
     "toast_name_required": "Naziv je obavezan",
     "toast_no_automation": "Ovdje nije moguće stvoriti automatizaciju",
     "toast_profile_name_required": "Naziv profila je obavezan",
@@ -1093,6 +1156,7 @@
     "coverage_gap_cluster": "Nedavni neoznačeni ciklusi ({count}) od otprilike {min} min izgledaju kao jedan program koji još niste stvorili.",
     "pg_label_yes": "Na kraju ciklusa bio bi označen kao \"{name}\"",
     "pg_label_no": "Bio bi poslan na pregled: {reason}",
+    "pg_label_skip": "Ne bi bio označen ni poslan na pregled: {reason}",
     "live_match_debug_tip": "Povjerenje: koliko točno trenutačna krivulja snage odgovara najboljem profilu kandidatu (0-100 %). Nejasno: rezultati dvaju najboljih kandidata razlikuju se za manje od 5 %, pa je oznaka nesigurna dok ciklus ne završi.",
     "feedback_detected": "WashData je prepoznao: {name}",
     "import_undo_hint": "Čuva se točka vraćanja od prije zadnjeg uvoza ({when}): {profiles} profila i {cycles} ciklusa.",
@@ -1119,9 +1183,8 @@
     "cycle_context_none": "Recorder nema očitanja oko ovog ciklusa (Home Assistant standardno čuva povijest 10 dana).",
     "cycle_context_tip": "Samo za prikaz: pokazuje povijest senzora snage iz recordera oko ovog ciklusa, ako je još spremljena. Da biste neuspjele pokušaje pokretanja dodali budućim ciklusima, koristite Uvodne sekunde krivulje (Postavke > Otkrivanje > Početak ciklusa), što mijenja spremljena trajanja.",
     "invalid_threshold_pair": "Prag zaustavljanja ({stop} W) mora biti ispod Praga pokretanja ({start} W). Ništa nije spremljeno; promijenite obje vrijednosti zajedno.",
-    "end_gate_check_failed": "Predložene postavke vremena nije bilo moguće provjeriti u odnosu na pauze ovog uređaja. Ništa nije spremljeno; pokušajte ponovno.",
+    "end_gate_check_failed": "Nužni ispravak nije bilo moguće provjeriti u odnosu na cikluse ovog uređaja. Ništa nije spremljeno; pokušajte ponovno.",
     "analysis_superseded": "Postavke ili podaci o ciklusima promijenili su se tijekom analize. Pokrenite je ponovno.",
-    "analysis_check_failed": "Predložene postavke vremena nije bilo moguće provjeriti u odnosu na pauze ovog uređaja. Pokrenite je ponovno.",
     "apply_cycles_changed": "Ciklus je spremljen dok su se prijedlozi primjenjivali. Nijedna postavka nije promijenjena, a prijedlozi su obrisani. Ponovno pokrenite analizu prijedloga.",
     "bp_admin_only": "Predloške instalira administrator.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1152,7 +1215,8 @@
     "extend_no_history": "Home Assistant nema očitanja ovog utikača nakon ciklusa.",
     "extend_overlaps": "Kraj se ne može pomaknuti iza početka sljedećeg ciklusa.",
     "extend_too_far": "Kraj se može pomaknuti najviše 4 h iza zabilježenog ciklusa.",
-    "extend_not_live": "Produljiti se može samo ciklus koji je zabilježio ovaj uređaj."
+    "extend_not_live": "Produljiti se može samo ciklus koji je zabilježio ovaj uređaj.",
+    "toast_cancel_failed": "Otkazivanje nije uspjelo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Povremeno kratko okretanje bubnja nakon završetka kako bi se smanjile bore.",
@@ -1238,7 +1302,7 @@
       "label": "Tajming i nadzor"
     },
     "triggers": {
-      "intro": "Neobavezni dodaci: okidač završetka, senzor vrata, prekidač za pauzu i podsjetnik za istovar.",
+      "intro": "Neobavezni dodaci: okidač završetka, senzor vrata, prekidač za pauzu i potvrda istovara.",
       "label": "Okidači i vrata"
     }
   },
@@ -1268,15 +1332,15 @@
       "label": "Maks. snaga anti-bora"
     },
     "auto_label_confidence": {
-      "doc": "Rezultat podudaranja na kraju ciklusa od kojeg se program označava bez pitanja. Povećajte za veću sigurnost; smanjite da se automatski označi više ciklusa. Držite iznad Pouzdanosti učenja.",
-      "label": "Pouzdanost za automatsko označavanje"
+      "doc": "Sličnost na kraju ciklusa od koje se program označava bez pitanja. Povećajte za veću sigurnost; smanjite da se automatski označi više ciklusa. Držite iznad Sličnosti za učenje.",
+      "label": "Sličnost za automatsko označavanje"
     },
     "auto_maintenance": {
       "doc": "Noćno čišćenje: označava starije cikluse koji sada jasno odgovaraju programu, ponovno gradi krivulje programa, osvježava oznake anomalija i zdravlje ciklusa te uklanja tragove za otklanjanje pogrešaka ako je Spremi tragove za otklanjanje pogrešaka isključeno. Ciklusi i njihovi zapisi snage uvijek se čuvaju.",
       "label": "Automatsko održavanje (noćno čišćenje)"
     },
     "completion_min_seconds": {
-      "doc": "Ciklusi kraći od ovoga (probni radovi, otvaranje vrata za dodavanje čarape) spremaju se kao prekinuti i ne dobivaju obavijest o završetku.",
+      "doc": "Ciklusi kraći od ovoga (probni radovi, otvaranje vrata za dodavanje čarape) spremaju se kao prekinuti i ne dobivaju obavijest o završetku. Kratki program koji je WashData naučio ipak se broji kao završen ako je trajao barem 55 % svog uobičajenog vremena i barem 2,5 min (kod pumpe 5 s).",
       "label": "Min. trajanje ciklusa"
     },
     "curve_preroll_seconds": {
@@ -1339,8 +1403,8 @@
       "label": "Min. trajanje (Prekinut)"
     },
     "learning_confidence": {
-      "doc": "Najniži rezultat podudaranja za označavanje završenog ciklusa. Jasan pobjednik se označava; tijesan rezultat ide u red za pregled u Ciklusima. Ispod ove vrijednosti ništa se ne označava niti pita. Držite je ispod Pouzdanosti za automatsko označavanje.",
-      "label": "Pouzdanost učenja"
+      "doc": "Najniža sličnost za označavanje završenog ciklusa. Jasan pobjednik se označava; tijesan rezultat ide u red za pregled u Ciklusima. Ispod ove vrijednosti ništa se ne označava niti pita. Držite je ispod Sličnosti za automatsko označavanje.",
+      "label": "Sličnost za učenje"
     },
     "linked_device": {
       "doc": "Neobavezno. Prikažite ovaj WashData uređaj ispod drugog uređaja (npr. pametnog utikača) u Home Assistantu, kao \"Povezano putem ...\".",
@@ -1411,12 +1475,11 @@
       "label": "Usluge za praćenje uživo"
     },
     "notify_only_when_home": {
-      "doc": "Obavještavajte samo kad je barem jedna od osoba iznad kod kuće.",
       "label": "Obavijesti samo kod kuće"
     },
     "notify_people": {
-      "doc": "person.* entiteti koje provjerava \"Obavijesti samo kod kuće\".",
-      "label": "Osobe (za obavijesti samo kod kuće)"
+      "doc": "Obavijesti čekaju dok barem jedna od ovih osoba ne bude kod kuće. Ostavite prazno da biste uvijek primali obavijesti.",
+      "label": "Obavijesti samo kad je jedna od ovih osoba kod kuće"
     },
     "notify_pre_complete_message": {
       "doc": "Tekst svakog ažuriranja napretka uživo. Varijable predloška: {device}, {program}, {minutes} (preostale minute), {finish_time} (procijenjeni završetak, npr. 14:30). Za svaku drugu varijablu koristi se zadani tekst.",
@@ -1443,15 +1506,15 @@
       "label": "Naslov obavijesti"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minute nakon završetka ciklusa prije podsjetnika \"istovarite stroj\". 0 ga isključuje.",
-      "label": "Odgoda podsjetnika za istovar"
+      "doc": "Minute od završetka ciklusa do podsjetnika i između ponavljanja.",
+      "label": "Odgoda podsjetnika"
     },
     "notify_unload_repeat": {
-      "doc": "Ponovno šaljite podsjetnik za istovar svakih \"Odgoda podsjetnika za istovar\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani podsjećati\" (mobilna aplikacija). Zahtijeva Entitet senzora vrata, Entitet potvrde istovara ili \"Ručno potvrdi istovar\".",
+      "doc": "Ponovno šaljite podsjetnik svakih \"Odgoda podsjetnika\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani podsjećati\" (mobilna aplikacija). Ako vlasnik telefona nije kod kuće, umjesto toga prikazuje se \"Podsjeti me kod kuće\": njegovi telefoni utihnu i dobiju jedan podsjetnik kad stigne kući.",
       "label": "Ponavljaj do istovara"
     },
     "off_delay": {
-      "doc": "Koliko dugo snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Perilice posuđa mogu mirovati 20-60 min tijekom sušenja, pa postavite dulje od toga.",
+      "doc": "Najkraće vrijeme tijekom kojeg snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Duge pauze, poput sušenja perilice posuđa, pokriva Min. razmak isključivanja, pa ovo vrijeme ne mora biti dulje od njih.",
       "label": "Odgoda isključivanja"
     },
     "pause_cuts_power": {
@@ -1483,7 +1546,7 @@
       "label": "Min. omjer trajanja"
     },
     "profile_match_threshold": {
-      "doc": "Rezultat podudaranja uživo koji ciklus treba prije nego što ga Pametni završetak ili završetak anti-bore smije ranije završiti. Ne mijenja prikazani program. Povećajte ako slaba podudaranja prerano završavaju cikluse; smanjite ako jasna podudaranja čekaju odgodu isključivanja.",
+      "doc": "Sličnost koju podudaranje uživo treba prije nego što Pametni završetak ili završetak anti-bore smije ranije završiti ciklus. Ne mijenja prikazani program. Povećajte ako slaba podudaranja prerano završavaju cikluse; smanjite ako jasna podudaranja čekaju odgodu isključivanja.",
       "label": "Prag podudaranja"
     },
     "progress_reset_delay": {
@@ -1595,11 +1658,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entitet potvrde istovara",
-      "doc": "Neobavezno. Bilo koji entitet koji potvrđuje da je sadržaj izvađen, za strojeve bez senzora vrata (gumb, input_button, senzor pokreta, scena). Broji se svaka promjena stanja osim isključivanja i nedostupnosti. Uključuje i podsjetnik za istovar."
-    },
-    "unload_track_without_door": {
-      "label": "Ručno potvrdi istovar",
-      "doc": "Pokrenite podsjetnik za istovar bez senzora vrata ili entiteta potvrde. Potvrdite istovar iz vlastite automatizacije gumbom \"Označi kao istovareno\" ili uslugom ha_washdata.mark_unloaded. Zanemaruje se kad je postavljen Entitet senzora vrata."
+      "doc": "Neobavezno. Bilo koji entitet koji potvrđuje da je sadržaj izvađen, za strojeve bez senzora vrata (gumb, input_button, senzor pokreta, scena). Broji se svaka promjena stanja osim isključivanja i nedostupnosti."
     },
     "notify_icon_color": {
       "label": "Boja obavijesti",
@@ -1607,6 +1666,14 @@
     },
     "share_name": {
       "doc": "Prikažite naziv svog računa kao autora ciklusa koje dijelite. Isključeno: dijeli se bez imena."
+    },
+    "notify_unload_enabled": {
+      "label": "Podsjetnik za istovar",
+      "doc": "Nakon završenog ciklusa podsjeća vas da izvadite sadržaj. Radi samostalno: dodirnite \"Istovareno\" u obavijesti (mobilna aplikacija) ili pritisnite gumb \"Označi kao istovareno\". Potvrditi to može i Entitet senzora vrata ili Entitet potvrde istovara (Okidači i vrata)."
+    },
+    "notify_unload_message": {
+      "label": "Poruka podsjetnika",
+      "doc": "Tekst podsjetnika. Varijable: {device}, {duration} (minute od završetka), {duration_hm} (1 h 05 min), {delay} (\"Odgoda podsjetnika\"). Za svaku drugu varijablu koristi se zadani tekst."
     }
   },
   "setting_group": {
@@ -1687,6 +1754,12 @@
     },
     "profile_evidence": {
       "label": "Osnova profila"
+    },
+    "unload_confirmation": {
+      "label": "Potvrda istovara"
+    },
+    "pump": {
+      "label": "Pumpa"
     }
   },
   "status": {
@@ -1731,21 +1804,9 @@
         "higher": "Manje ciklusa se automatski označava; više ih ide na pregled",
         "lower": "Više ciklusa se automatski označava; neki mogu biti pogrešno identificirani"
       },
-      "end_energy_threshold": {
-        "higher": "Zatvara samo cikluse sa značajnom potrošnjom energije",
-        "lower": "Zatvara i kraće ili manje energetske cikluse"
-      },
       "learning_confidence": {
-        "higher": "Uči samo iz visoko pouzdanih podudaranja – sporije, ali pouzdanije",
+        "higher": "Uči samo iz bliskih podudaranja; sporije, ali pouzdanije",
         "lower": "Uči iz više ciklusa; model može biti manje precizan"
-      },
-      "min_off_gap": {
-        "higher": "Potreban je duži odmor prije početka novog ciklusa",
-        "lower": "Kratki odmor pokreće novi ciklus – uzastopni ciklusi se mogu razdijeliti"
-      },
-      "min_power": {
-        "higher": "Manje osjetljiv na potrošnju u mirovanju; može propustiti tihe programe",
-        "lower": "Osjetljiviji; može bilježiti potrošnju u pripravnosti kao aktivnost"
       },
       "no_update_active_timeout": {
         "higher": "Više vremena prije proglašavanja ciklusa zaglavljenim",
@@ -1756,7 +1817,7 @@
         "lower": "Brže otkrivanje kraja – dobro za uređaje s čistim uključivanjem/isključivanjem"
       },
       "profile_match_threshold": {
-        "higher": "Potvrđuje samo visoko pouzdana podudaranja; više ciklusa ostaje neoznačeno",
+        "higher": "Potvrđuje samo bliža podudaranja; više ciklusa ostaje neoznačeno",
         "lower": "Podudara više ciklusa; neki mogu biti blago pogrešni"
       },
       "start_threshold_w": {
@@ -1779,17 +1840,12 @@
       "match_interval_capped": "Ograničeno tako da {persistence} uzastopnih podudaranja stane u {pct}% najkraćeg programa ({shortest}s); sama učestalost ažuriranja (medijan={median}s) predložila bi dulji interval.",
       "match_interval_floored": "Najkraći program ({shortest}s) ograničio bi ovo na {cap}s, ispod minimuma od {minimum}s, pa se koristi minimum: {persistence} uzastopnih podudaranja traje {budget}s, više od {pct}% tog programa. Podudaranje se izvodi samo kad stigne očitanje (medijan={median}s), pa to ništa ne košta.",
       "max_duration_ratio": "Na temelju trajanja označenih ciklusa (p95={p95}).",
-      "min_off_gap": "Na temelju {gaps} uočenih razmaka između ciklusa (p05={p05}s). Donja granica uređaja: {floor}s.",
-      "min_off_gap_bridge": "Postavljeno tako da premosti najdulji tihi odsječak unutar ciklusa: {span}s + 60s rezerve, iz {spans} premoštenih razmaka kroz {cycles} čistih ciklusa (ostaje ispod vašeg najkraćeg razmaka između dva uzastopna pokretanja, koji iznosi {ceiling}s).",
-      "min_power": "40 % najniže radne snage p05 ({p05}W) kroz {cycles} čistih ciklusa, čime prag isključenja ostaje ispod stvarne potrošnje.{excl}",
       "no_update_timeout": "Na temelju uočene učestalosti ažuriranja (p95={p95}s) * 20 (najmanje 60s).",
       "off_delay_device_floor": "Korišten sigurni minimum specifičan za uređaj {device} ({floor}s).",
       "off_delay_generic_floor": "Korišten opći sigurni minimum ({floor}s).",
       "off_delay_pauses": "Postavljeno tako da nadmaši stvarne pauze: pauza unutar ciklusa p95 {p95}s + 60s rezerve, iz {pauses} pauza kroz {cycles} čistih ciklusa (donja granica {floor}s).",
       "standby_floor": "Svaki nedavni ciklus je i dalje trošio {idle}W u trenutku završetka, pa prag ispod te vrijednosti nikad ne može registrirati isključivanje uređaja. Zadržan je iznad nje; {cycles} čistih ciklusa u evidenciji nikada nije palo ispod njega dulje od {pause}s.",
-      "thr_batch": "Malo iznad najniže aktivne snage (p05) u {cycles} ciklusa ({p05}W), kako bi se počeci rano uhvatili, a prag zaustavljanja ostao ispod najniže radne snage.",
       "watchdog": "Zadržano što nižim uz sigurnost (tik iznad razmaka ažuriranja p95 od {p95}s i najmanje 2× intervala uzorkovanja od {median}s, najmanje 30s) kako bi se zastoji brzo uhvatili bez lažnih zaustavljanja.",
-      "end_energy_floor": "Povećano na minimum koji proizlazi iz praga zaustavljanja ({stop} W) tijekom odgode isključivanja ({off_delay} s); ispod toga ciklus može završiti samo rezervnim putem.",
       "max_duration_ratio_default": "Vraćeno na zadanu vrijednost: niža gornja granica odbacuje ispravan program kad god ciklus traje dulje nego obično.",
       "min_duration_ratio_default": "Vraćeno na zadanu vrijednost: viša donja granica sprječava prepoznavanje ciklusa u tijeku sve dok dobro ne odmakne.",
       "start_above_running": "Tipična niska radna snaga ovog uređaja je {low} W, ali prag pokretanja je {start} W, pa se ciklus na toj razini nikad ne pokrene. Prag pokretanja postavljen je na polovicu te razine, prag zaustavljanja ispod toga."
@@ -1854,10 +1910,13 @@
     "auto_label_complete": "Automatsko označavanje dovršeno",
     "automation_deleted": "Automatizacija izbrisana",
     "correction_submitted": "Ispravak je poslan",
-    "cycle_force_stopped": "Ciklus prisilno zaustavljen",
+    "cycle_force_stopped": "Ciklus završen",
     "cycle_labelled": "Ciklus označen",
     "cycle_paused": "Ciklus pauziran",
     "cycle_resumed": "Ciklus je nastavljen",
+    "marked_unloaded": "Označeno kao istovareno",
+    "unload_nothing_waiting": "Ništa ne čeka na istovar",
+    "mark_unloaded_failed": "Označavanje kao istovareno nije uspjelo: {error}",
     "cycle_trimmed": "Ciklus obrezan",
     "cycles_merged": "Ciklusi spojeni",
     "envelope_rebuilt": "Omotnica obnovljena",
@@ -1932,7 +1991,10 @@
     "store_import_failed": "Uvoz nije uspio: {error}",
     "store_imported": "Uvezeno u {profile}",
     "store_no_appliance": "Najprije postavite marku i model uređaja u Postavkama.",
+    "store_not_english": "Zajednička trgovina prihvaća samo engleski: slova A-Z, znamenke i uobičajenu interpunkciju, najviše {max} znakova. Promijenite „{value}” i podijelite ponovno.",
+    "store_no_letter_or_digit": "Naziv u zajedničkoj trgovini mora sadržavati barem jedno slovo ili znamenku. Promijenite „{value}” i podijelite ponovno.",
     "store_share_failed": "Dijeljenje nije uspjelo: {error}",
+    "store_already_shared": "Već je u zajedničkoj trgovini kao \"{program}\".",
     "store_shared": "Podijeljeno u zajedničku trgovinu, čeka pregled.",
     "contrib_device_changed": "Dodano u zajedničku trgovinu, ali se odabrani uređaj promijenio dok je obrazac bio otvoren. Odaberite ga u Postavkama.",
     "appliance_added": "Uređaj dodan, čeka odobrenje",
@@ -2010,7 +2072,9 @@
     "copy_failed": "Kopiranje nije uspjelo. Odaberite tekst i kopirajte ga ručno.",
     "automation_label_failed": "Automatizacija stvorena, ali se WashData oznaka ili kategorija nije mogla dodati.",
     "review_answered": "Spremljeno: {program}",
-    "cycle_extended": "Kraj ciklusa je pomaknut; zabilježena očitanja su dodana"
+    "cycle_extended": "Kraj ciklusa je pomaknut; zabilježena očitanja su dodana",
+    "cycle_cancelled": "Ciklus otkazan",
+    "cancel_no_cycle": "Nema aktivnog ciklusa za otkazivanje"
   },
   "trend": {
     "down": "Trend pada",
@@ -2048,17 +2112,17 @@
   },
   "col": {
     "profile_tip": "Naziv podudarnog programa. Bez oznake znači da se na kraju ciklusa nijedan profil nije podudarao.",
-    "status_tip": "Ishod ciklusa: Dovršeno (prirodni kraj), Prekinuto (nagli pad snage), Prisilno zaustavljeno (ručno) ili Potrebna provjera (čeka se povratna informacija).",
+    "status_tip": "Ishod ciklusa: Završeno (završio sam ili gumbom Završi), Prekinut (nagli pad snage ili Otkaži), Prisilno zaustavljeno (zaustavilo ga je sigurnosno ograničenje ili nadzor) ili Potreban pregled (čeka se povratna informacija).",
     "date_tip": "Datum i vrijeme početka ciklusa.",
     "duration_tip": "Ukupno vrijeme rada ciklusa od početka do kraja.",
     "energy_tip": "Ukupna potrošena energija (kWh), izračunata iz snage kroz vrijeme.",
     "cost_tip": "Trošak energije ovog ciklusa, utvrđen kad je završio. Uz uključen Vremenski ponderiran trošak svaki se trenutak naplaćuje po svojoj cijeni; inače po cijeni na kraju. Postavite cijenu u Postavkama da se ovo popuni.",
-    "confidence_tip": "Pouzdanost podudaranja profila (0-100%). Koliko se točno krivulja snage ciklusa podudarala s identificiranim programom.",
     "flags_tip": "Oznake zajednice i pokazatelji kvalitete podataka",
     "cost_dynamic_tip": "Vremenski ponderirano: naplaćeno po cijeni koja je vrijedila tijekom ciklusa (efektivno {price} {cur}/kWh).",
     "dbg_conf": "Povj.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Kor."
+    "dbg_corr": "Kor.",
+    "similarity_tip": "Koliko su krivulja snage, trajanje i energija ciklusa slični onima programa, od 0 do 1. Riječ je o sličnosti, a ne o vjerojatnosti da je program točan."
   },
   "stat": {
     "avg": "pros.",
@@ -2069,7 +2133,7 @@
     "last_run": "zadnje pokretanje {v}",
     "score": "rezultat {pct}%",
     "duration_cv": "CV trajanja {pct}%",
-    "avg_confidence": "pros. pouzdanost {pct}%"
+    "avg_similarity": "pros. sličnost {value}"
   },
   "pg_evd": {
     "detected": "Detektor je prepoznao da je ciklus započeo.",
@@ -2129,7 +2193,8 @@
   "tip": {
     "add_brand": "Marke nema na popisu? Dodajte je u katalog zajednice",
     "add_appliance": "Modela nema na popisu? Dodajte svoj uređaj u katalog zajednice",
-    "add_profile": "Dodajte profil za ovaj uređaj na web-mjestu zajednice"
+    "add_profile": "Dodajte profil za ovaj uređaj na web-mjestu zajednice",
+    "sug_safety_fix": "Ispravlja postavku zbog koje ciklusi ovog uređaja ne završavaju ili ne počinju. Ne može se utišati."
   },
   "task": {
     "reprocess": {
@@ -2164,6 +2229,9 @@
     },
     "store_download": {
       "running": "Preuzimanje iz trgovine"
+    },
+    "store_upload": {
+      "running": "Objavljivanje u trgovini"
     }
   },
   "setup": {
@@ -2218,7 +2286,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Nijedan program ne odgovara",
-    "below_floor": "Ispod praga \"Pouzdanost učenja\"",
+    "below_floor": "Ispod praga \"Sličnost za učenje\"",
     "ambiguous": "Označeno kao nejasno",
     "margin": "Preblizu drugom najboljem programu",
     "unknown_profile": "Program više ne postoji",

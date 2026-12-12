@@ -294,7 +294,9 @@ def test_anti_wrinkle_interrupted_cycle_no_transition(
     mock_callbacks: dict[str, Mock],
     freezer,
 ) -> None:
-    """Test that user-stopped cycles bypass anti-wrinkle (manual completion).
+    """A Finish keeps the anti-wrinkle watch (register item 753): before 0.6.3 a
+    hand stop bypassed it because it could be a cancel, and Cancel is its own
+    button now. Pressed while still drawing it is an untrusted Finish (``user``).
 
     The clock is frozen at the stop instant: `user_stop()` reads the wall clock,
     and against these 2023 readings an unfrozen one stored a 118 M s cycle - the
@@ -314,8 +316,8 @@ def test_anti_wrinkle_interrupted_cycle_no_transition(
     freezer.move_to(dt(900))
     detector.user_stop()
 
-    # A completed dryer cycle would enter ANTI_WRINKLE; a user stop must not.
-    assert detector.state == STATE_FINISHED
+    # A finished dryer cycle enters ANTI_WRINKLE, a Finish included (item 753).
+    assert detector.state == STATE_ANTI_WRINKLE
     cycle = mock_callbacks["on_cycle_end"].call_args[0][0]
     assert cycle["status"] == "completed"
     assert cycle["termination_reason"] == "user"

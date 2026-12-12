@@ -108,3 +108,23 @@ def test_the_held_level_starts_at_the_programme_end() -> None:
     prog_end = end_gate_eval._programme_end(pts, [t for t, p in pts if p > stop], "washing_machine")
     assert prog_end < pts[-1][0]
     assert start <= prog_end + 60.0
+
+
+def test_the_keepalives_are_listed_as_synthetic() -> None:
+    """Items 742 / 744: the rows the keepalive cadence adds are the watchdog's, so
+    they are listed in ``synthetic_offsets`` and the replay feeds them as live feeds
+    a keepalive (they never move the sensor's last report). The plug's own report of
+    the level is not one, and the other cadences add none."""
+    pts = [(float(t), 2000.0 if t < 1800 else 0.5) for t in range(0, 2400, 30)]
+    cyc, start, _end = end_gate_eval._with_standby_tail(
+        {"power_data": [[t, p] for t, p in pts]}, pts, 1.0, 1.25, 30.0, "keepalive", False,
+        lambda a, _b: [a + 615.0, a + 1215.0], "dishwasher",
+    )
+    assert cyc["synthetic_offsets"] == [round(start + 615.0, 1), round(start + 1215.0, 1)]
+    assert [start, 1.25] in cyc["power_data"]
+    for cadence in ("dense", "silent"):
+        other, _s, _e = end_gate_eval._with_standby_tail(
+            {"power_data": [[t, p] for t, p in pts], "synthetic_offsets": []}, pts, 1.0,
+            1.25, 30.0, cadence, False, lambda a, _b: [a + 615.0], "dishwasher",
+        )
+        assert "synthetic_offsets" not in other

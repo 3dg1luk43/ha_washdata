@@ -46,9 +46,10 @@ import subprocess
 import sys
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import aiohttp
 
@@ -577,6 +578,35 @@ async def cmd_notifications(args: argparse.Namespace) -> int:
     return 0
 
 
+# The box's Home Assistant logs in its own time zone (docker-compose.yml TZ,
+# configuration.yaml time_zone), as "YYYY-MM-DD HH:MM:SS.mmm".
+BOX_TZ = "Europe/Prague"
+
+
+def _parse_since(raw: str | None) -> datetime | None:
+    """``--since`` as an aware datetime; an ISO stamp without an offset is UTC
+    (the scripts take it from ``date -u``)."""
+    if not raw:
+        return None
+    when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _log_stamp(line: str) -> datetime | None:
+    """A log line's own time, aware, or None for a line without one. The log
+    prefix and an ISO ``--since`` cannot be compared as text: "2026-12-07 14:00"
+    sorts before "2026-12-07T13:00", so every line of the day was dropped."""
+    try:
+        # fold=1: the log carries no offset, so the repeated DST hour reads as
+        # its later instant; an error check may then keep extra lines, never
+        # drop one (PR #558 review).
+        return datetime.strptime(line[:23], "%Y-%m-%d %H:%M:%S.%f").replace(
+            tzinfo=ZoneInfo(BOX_TZ), fold=1
+        )
+    except ValueError:
+        return None
+
+
 async def cmd_errors(args: argparse.Namespace) -> int:
     """ERROR/WARNING lines from the box's log, including validation failures.
 
@@ -588,8 +618,15 @@ async def cmd_errors(args: argparse.Namespace) -> int:
         print(f"no log at {LOG_FILE}")
         return 0
     interesting = []
+    since = _parse_since(args.since)
+    keep = since is None
     for line in LOG_FILE.read_text(errors="replace").splitlines():
-        if args.since and line[:23] < args.since:
+        if since is not None:
+            stamp = _log_stamp(line)
+            if stamp is not None:
+                keep = stamp >= since
+            # A line without a stamp (a traceback's) goes with the line before it.
+        if not keep:
             continue
         if ("ERROR" in line or "WARNING" in line or "MultipleInvalid" in line
                 or "Traceback" in line):

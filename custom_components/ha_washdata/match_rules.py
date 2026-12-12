@@ -53,6 +53,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .const import (
+    COMPLETION_BY_PROGRAMME_REASONS,
+    CYCLE_UNDERRUN_ANOMALY_RATIO,
     CYCLE_DURATION_CAP_BASE_BY_DEVICE,
     CYCLE_DURATION_CAP_BASE_S,
     CYCLE_DURATION_CAP_LEGACY_SLACK_S,
@@ -152,7 +154,10 @@ def profile_duration(value: Any) -> float | None:
     survives a plain ``> 0`` test and ``sensor.py``'s ``int(time_remaining / 60)``
     then raises OverflowError (register items 211/229). OverflowError is caught
     because ``float(10**400)`` raises rather than returning ``inf`` (items 279/280).
+    A Boolean is no length (``True`` would read as 1 s, PR #558 review).
     """
+    if isinstance(value, bool):
+        return None
     try:
         avg = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -284,6 +289,28 @@ def analyze_trend(history: list[float]) -> bool:
 def program_is_committed(program: Any) -> bool:
     """Whether the detector should be told a program is committed (audit LIVE-17)."""
     return program not in _NOT_COMMITTED_FOR_DETECTOR
+
+
+def committed_family(program: Any, groups: Any) -> frozenset[str] | None:
+    """The guesses a committed ``program`` vouches for in the detector (item 723).
+
+    The program and every sibling in a profile group that holds it: Stage 5 picks
+    a member per check, so the detector can hold a sibling of the committed member.
+    ``groups`` is the store's ``profile_groups`` mapping. None when nothing is
+    committed. Shared by the manager and the Playground sim. Never raises.
+    """
+    if not program_is_committed(program):
+        return None
+    name = str(program)
+    family = {name}
+    try:
+        for group in (groups or {}).values():
+            members = group.get("members") if isinstance(group, dict) else None
+            if isinstance(members, list) and name in members:
+                family.update(str(m) for m in members)
+    except (AttributeError, TypeError):
+        pass
+    return frozenset(family)
 
 
 def detector_gate_inputs(
@@ -1080,6 +1107,213 @@ def cycle_end_label_verdict(
     if verdict and verdict not in profiles:
         verdict, reason = None, "unknown_profile"
     return verdict, reason
+
+
+def interrupted_by_minimum_only(
+    cycle: Any, *, interrupted_min_s: Any, completion_min_s: Any
+) -> bool:
+    """Whether only the Completion Minimum made this end interrupted (register item 725).
+
+    Interrupted after a natural end (``COMPLETION_BY_PROGRAMME_REASONS``), at least
+    the false-start floor and under the minimum. Pure, never raises.
+    """
+    try:
+        if cycle.get("status") != "interrupted":
+            return False
+        if cycle.get("termination_reason") not in COMPLETION_BY_PROGRAMME_REASONS:
+            return False
+        duration = profile_duration(cycle.get("duration"))
+        return duration is not None and (
+            float(interrupted_min_s) <= duration < float(completion_min_s)
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def filed_minima(cycle: Any, fallback: tuple[Any, Any]) -> tuple[Any, Any]:
+    """The (Interrupted, Completion) minima an interrupted end was filed by.
+
+    ``status_minima`` as the manager stored it at the end; ``fallback`` (today's
+    settings) for a run without it or with an unusable one, so a later label
+    judges a run as its end did (PR #558 review). Pure, never raises.
+    """
+    try:
+        raw = cycle.get("status_minima")
+        if isinstance(raw, (list, tuple)) and len(raw) == 2:
+            floor, minimum = (float(v) for v in raw)
+            if (
+                all(math.isfinite(v) and v >= 0.0 for v in (floor, minimum))
+                and not any(isinstance(v, bool) for v in raw)
+            ):
+                return raw[0], raw[1]
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        pass
+    return fallback
+
+
+def completed_by_programme(
+    cycle: Any, programme_s: Any, *, interrupted_min_s: Any, completion_min_s: Any
+) -> bool:
+    """Whether an interrupted cycle ended as its labelled programme (register item 725).
+
+    ``cycle`` is the finished cycle's data with its cycle-end label applied;
+    ``programme_s`` the labelled programme's median length (its ``avg_duration``
+    without two labelled cycles). True when only the Completion Minimum made it
+    interrupted (:func:`interrupted_by_minimum_only`) and it is no underrun of that
+    programme (``CYCLE_UNDERRUN_ANOMALY_RATIO``, the underrun badge's test). Pure,
+    never raises.
+    """
+    try:
+        if not cycle.get("profile_name") or not interrupted_by_minimum_only(
+            cycle, interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s
+        ):
+            return False
+        return reaches_programme_length(cycle.get("duration"), programme_s)
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def reaches_programme_length(duration_s: Any, programme_s: Any) -> bool:
+    """Whether a run of ``duration_s`` is no underrun of a ``programme_s`` programme.
+
+    At least ``CYCLE_UNDERRUN_ANOMALY_RATIO`` of it, the underrun badge's test
+    (register item 725). False when either length is unknown. Pure, never raises.
+    """
+    duration = profile_duration(duration_s)
+    programme = profile_duration(programme_s)
+    if duration is None or programme is None:
+        return False
+    return duration >= CYCLE_UNDERRUN_ANOMALY_RATIO * programme
+
+
+#: :func:`promotion_change`'s answers (register item 727a).
+PROMOTE = "promote"
+REVERT = "revert"
+
+
+def promotion_change(
+    cycle: Any,
+    programme_s: Any,
+    *,
+    may_promote: bool,
+    keep: bool = False,
+    interrupted_min_s: Any = None,
+    completion_min_s: Any = None,
+) -> str | None:
+    """How a stored cycle's status follows its label (register items 725, 727a).
+
+    ``cycle`` carries its current label; ``programme_s`` is that programme's
+    length without the cycle (:func:`programme_length_s` with ``exclude_id``).
+    A cycle promoted earlier (``status_promoted`` set, ``status`` completed)
+    stays completed while it is labelled with a programme it reaches the length
+    of (:func:`reaches_programme_length`; the marker already proves only the
+    Completion Minimum made it interrupted, so no minima are read), else
+    ``REVERT``. ``keep``: the label and the run are unchanged (a relabel to the
+    same programme), which never reverts, since the median moves as runs are
+    added. An unmarked interrupted cycle is ``PROMOTE`` when ``may_promote`` (a
+    label the user set) and :func:`completed_by_programme` holds with the given
+    minima (both required). None: nothing changes. Pure, never raises.
+    """
+    try:
+        if cycle.get("status_promoted") and cycle.get("status") == "completed":
+            if keep:
+                return None
+            if cycle.get("profile_name") and reaches_programme_length(
+                cycle.get("duration"), programme_s
+            ):
+                return None
+            return REVERT
+        if (
+            may_promote
+            and interrupted_min_s is not None
+            and completion_min_s is not None
+            and completed_by_programme(
+                cycle, programme_s,
+                interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
+            )
+        ):
+            return PROMOTE
+        return None
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def programme_length_s(
+    store: Any, profile: str, profiles: Any, *, exclude_id: Any = None
+) -> float | None:
+    """The labelled programme's length :func:`completed_by_programme` compares to.
+
+    The median over its labelled cycles that finished, one is enough
+    (``get_profile_median_duration`` with ``completed_only``: an underrun must not
+    qualify another, PR #558 review). Without one, the length set by hand
+    (``set_duration``): the user's statement outranks runs that never completed
+    (PR #558 review). Then the median of its natural ends (``natural_only``): a
+    programme whose runs all end under the Completion Minimum is item 725's own
+    case, and withholding a length there let the minimum ratchet over it
+    (``tests/test_suggestion_loop_fixed_point.py``). Never a stop or a force end.
+    Then ``avg_duration`` only while no stored cycle in any list carries the label
+    and no run has shaped it (:func:`entered_length`), so it is still the length
+    entered with the program: an imported reference or backfilled run shapes it
+    too (PR #558 review). Else None, so nothing is
+    promoted. ``exclude_id``: a stored cycle left out of the
+    median, the Playground's replayed one (the manager asks before the cycle is
+    stored, register item 727). ``profiles`` may be a callable returning them, called
+    only when the median is missing (the Playground's costs an envelope build). Never
+    raises.
+    """
+    try:
+        def _median(**which: bool) -> float | None:
+            # Only if usable: a finished run stored with duration "0" must not hide
+            # the natural ends.
+            median = store.get_profile_median_duration(
+                profile, exclude_id=exclude_id, min_count=1, **which
+            )
+            if isinstance(median, (int, float)) and not isinstance(median, bool):
+                return profile_duration(median)
+            return None
+
+        got = _median(completed_only=True)
+        if got is not None:
+            return got
+        if callable(profiles):
+            profiles = profiles()
+        prof = (profiles.get(profile) if isinstance(profiles, dict) else None) or {}
+        stated = profile_duration(prof.get("set_duration"))
+        if stated is not None:
+            return stated
+        got = _median(natural_only=True)
+        if got is not None:
+            return got
+        others = store.get_profile_labeled_count(
+            profile, exclude_id=exclude_id, every_list=True
+        )
+        if not isinstance(others, int) or isinstance(others, bool) or others:
+            return None
+        return entered_length(prof)
+    except Exception:  # noqa: BLE001 - a length lookup must never break the cycle end
+        return None
+
+
+def entered_length(prof: Any) -> float | None:
+    """The length entered with a program, else None. Never raises.
+
+    ``set_duration``, else an ``avg_duration`` no run has shaped: a program from
+    before ``set_duration``. A length copied from the run a program was made from
+    carries ``duration_from_run``. A run's build leaves ``min_duration`` /
+    ``max_duration`` behind, and its learned average stays when the run is
+    unlabelled, so that average is not one the user entered (PR #558 review: a
+    600 s run labelled and unlabelled promoted a 400 s natural end).
+    """
+    if not isinstance(prof, dict):
+        return None
+    stated = profile_duration(prof.get("set_duration"))
+    if stated is not None:
+        return stated
+    if "min_duration" in prof or "max_duration" in prof:
+        return None
+    if prof.get("duration_from_run"):
+        return None  # copied from a run the program was made from (PR #558 review)
+    return profile_duration(prof.get("avg_duration"))
 
 
 def display_sure_pct(margin: float | None) -> int:

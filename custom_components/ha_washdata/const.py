@@ -31,16 +31,60 @@ class TerminationReason(StrEnum):
     TIMEOUT = "timeout"          # low-power off_delay elapsed (normal completion)
     SMART = "smart"              # smart-termination heuristic finished the cycle
     FORCE_STOPPED = "force_stopped"  # watchdog / no-update force end
-    USER = "user"                # user manually stopped the cycle
+    # Ended by hand and its length is not a programme length: Finish pressed while
+    # the appliance still drew power or before it had been quiet for the Off Delay
+    # (register item 753), and every hand end stored before 0.6.3 (intent unknown).
+    USER = "user"
     TERMINAL_DROP = "terminal_drop"  # anomalously-early hard cliff-to-0 (opt-in)
     DOOR = "door"                # door held open at the end (#342, #524): natural
     EXTERNAL = "external"        # External End Trigger fired (register 640): natural
+    # Item 753: Finish pressed on an appliance already quiet at the press (the end
+    # WashData missed); a finished run, stored at its natural end.
+    USER_FINISH = "user_finish"
+    USER_CANCEL = "user_cancel"  # item 753: Cancel, stored interrupted
 
 
-#: Natural ends that automations still see as ``user``, the reason both carried
-#: until 0.6.1: stored under their own reason so the statistics count them as
-#: ends the appliance reached, reported as before so no automation changes.
-AUTOMATION_USER_REASONS = frozenset({TerminationReason.DOOR, TerminationReason.EXTERNAL})
+class EndGate(StrEnum):
+    """Which end path closed a cycle (register item 753), stored as ``end_gate``.
+
+    Finer than :class:`TerminationReason`, which stays the value learning and
+    automations read: no learning or end decision reads the gate. Values are
+    stable once shipped (never renamed or translated; new ones may be added).
+    """
+
+    QUIET_WAIT = "quiet_wait"                    # ENDING fallback, energy gate passed
+    QUIET_WAIT_FLAT_STANDBY = "quiet_wait_flat_standby"  # energy gate skipped (DETECT-08)
+    QUIET_WAIT_PULSES = "quiet_wait_pulses"      # window held only ignored pulses (#474)
+    DURATION_ANCHORED = "duration_anchored"      # duration-anchored finalize
+    STANDBY_BAND = "standby_band"                # standby-band finalize, near-stop tier
+    STANDBY_BAND_LOOSE = "standby_band_loose"    # standby-band finalize, loose tier
+    SMART = "smart"                              # Smart Termination
+    ANTICREASE_FINALISE = "anticrease_finalise"  # anti-crease finalise
+    TERMINAL_DROP = "terminal_drop"              # terminal-drop fast finalize
+    DURATION_CAP = "duration_cap"                # RUNNING / ENDING duration cap
+    FLAT_POWER = "flat_power"                    # flat-power stop
+    WATCHDOG_ZOMBIE = "watchdog_zombie"          # > 3x expected and > 4 h
+    WATCHDOG_UNMATCHED_CEILING = "watchdog_unmatched_ceiling"
+    WATCHDOG_GHOST = "watchdog_ghost"            # ghost suppressor (ghost_rules)
+    WATCHDOG_STALE_LOW_POWER = "watchdog_stale_low_power"
+    WATCHDOG_STALE_ACTIVE = "watchdog_stale_active"  # force_end_stuck
+    REPLAY_FLUSH = "replay_flush"                # a replay that never ended, flushed
+    DOOR = "door"                                # door held open at the end
+    EXTERNAL = "external"                        # External End Trigger
+    USER_FINISH = "user_finish"                  # Finish (button, panel, card, WS)
+    USER_CANCEL = "user_cancel"                  # Cancel
+    RECORDING = "recording"                      # saved from a manual recording
+
+
+#: Ends that automations see as ``user``: the door and External End Trigger ends,
+#: which carried it until 0.6.1 and are stored under their own reason so the
+#: statistics count them as ends the appliance reached, and every hand end (item
+#: 753). ``cycle_data.end_gate`` tells a Cancel (``user_cancel``) from a Finish
+#: (``user_finish``); ``status`` does not when a short Finish stays interrupted.
+AUTOMATION_USER_REASONS = frozenset({
+    TerminationReason.DOOR, TerminationReason.EXTERNAL,
+    TerminationReason.USER_FINISH, TerminationReason.USER_CANCEL,
+})
 
 
 def automation_termination_reason(reason: Any) -> Any:
@@ -48,11 +92,31 @@ def automation_termination_reason(reason: Any) -> Any:
     return TerminationReason.USER.value if reason in AUTOMATION_USER_REASONS else reason
 
 
+#: Register item 725: a cycle the Completion Minimum alone filed as interrupted ends
+#: as a programme when its cycle-end label (or a hand pick) names one it is not an
+#: underrun of (``CYCLE_UNDERRUN_ANOMALY_RATIO`` of that programme's median, the
+#: underrun badge's own test): a dishwasher's 6.7 min Rinse is not a false start.
+#: A cancelled 10.8 min Quick wash (0.37 of its median) stays interrupted. Real
+#: completed cycles run as short as 0.13-0.49 of their programme's median, so a
+#: short run is never demoted the other way. Only after a natural end (not a
+#: watchdog stop, a plug pull, a Cancel or an untrusted hand end); a trusted Finish
+#: (``USER_FINISH``: quiet at the press, item 753) is one.
+COMPLETION_BY_PROGRAMME_REASONS = frozenset({
+    TerminationReason.TIMEOUT, TerminationReason.SMART,
+    TerminationReason.DOOR, TerminationReason.EXTERNAL,
+    TerminationReason.USER_FINISH,
+})
+
 # Completed cycles stay eligible for anti-wrinkle handling only for these
-# reasons (a user-stopped cycle is intentionally excluded).
-ANTI_WRINKLE_ELIGIBLE_REASONS = frozenset(
-    {TerminationReason.TIMEOUT, TerminationReason.SMART}
-)
+# reasons. A hand end used to be excluded because it could be a cancel; Cancel is
+# its own button now (item 753), so a Finish is eligible (the detector also takes
+# an untrusted Finish, stored ``user``, by its gate). An External End Trigger end
+# is one too (#561): it fires at the programme end, before the anti-crease
+# tumbling, which otherwise opened a cycle that merged with the next load.
+ANTI_WRINKLE_ELIGIBLE_REASONS = frozenset({
+    TerminationReason.TIMEOUT, TerminationReason.SMART,
+    TerminationReason.USER_FINISH, TerminationReason.EXTERNAL,
+})
 
 # Configuration keys
 CONF_POWER_SENSOR = "power_sensor"
@@ -66,7 +130,15 @@ CONF_POWER_PROFILE_INTERVAL_MIN = "power_profile_interval_min"
 CONF_NOTIFY_SERVICE = "notify_service"  # Deprecated - kept for migration only
 CONF_NOTIFY_ACTIONS = "notify_actions"
 CONF_NOTIFY_PEOPLE = "notify_people"
+# Retired in 0.6.3 (register item 544): a non-empty notify_people list turns the
+# presence check on by itself. Kept for migration only (the 3.15 -> 3.16 step).
 CONF_NOTIFY_ONLY_WHEN_HOME = "notify_only_when_home"
+# Hidden, written only by the 3.15 -> 3.16 step (item 544): the people of an entry
+# whose list fed only the person_entity_id / person_name variables of its legacy
+# notify_actions (the presence check was off). Never shown, never imported, ignored
+# when a client submits it, and kept when notify_actions is emptied (inert there; a
+# settings-history Revert of the actions brings their people back).
+CONF_NOTIFY_ACTION_PEOPLE = "notify_action_people"
 # Retired by #478: the ha_washdata_* bus events always fire. Kept for migration only.
 CONF_NOTIFY_FIRE_EVENTS = "notify_fire_events"
 CONF_NOTIFY_EVENTS = "notify_events"  # Deprecated - kept for migration only
@@ -243,6 +315,12 @@ CONF_NOTIFY_UNLOAD_MESSAGE = "notify_unload_message"  # Template for the clean-l
 # Repeat the unload reminder every delay-minutes until the door opens or the user
 # taps the notification's "stop reminding" action (opt-in, #374).
 CONF_NOTIFY_UNLOAD_REPEAT = "notify_unload_repeat"
+# The unload reminder's on switch (item 752). On by itself it tracks the load after
+# every finished cycle, with no door sensor or confirmation entity: each reminder
+# carries an "Unloaded" action, and the Mark Unloaded button and service confirm too.
+# Folds the retired "Confirm Unload Manually" (CONF_UNLOAD_TRACK_WITHOUT_DOOR) in.
+CONF_NOTIFY_UNLOAD_ENABLED = "notify_unload_enabled"
+DEFAULT_NOTIFY_UNLOAD_ENABLED = False
 
 # Unload confirmation without a door sensor (#451). Not every machine can have a
 # contact sensor on its door (rented flat, steel door, no approval), and the Clean
@@ -253,10 +331,11 @@ CONF_NOTIFY_UNLOAD_REPEAT = "notify_unload_repeat"
 #   - a plain opt-in for the Mark Unloaded button / ha_washdata.mark_unloaded
 #     service, for a setup that confirms from its own automation.
 # Either one on its own also enables the Clean state on a device with no door
-# sensor; with neither set, behaviour is exactly as before.
+# sensor; with neither set, behaviour is exactly as before. Since 0.6.3 (item 752)
+# the opt-in is the reminder's own switch (CONF_NOTIFY_UNLOAD_ENABLED); the old key
+# is retired and folded in by the 3.16 -> 3.17 migration.
 CONF_UNLOAD_CONFIRM_ENTITY = "unload_confirm_entity"
 CONF_UNLOAD_TRACK_WITHOUT_DOOR = "unload_track_without_door"
-DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR = False
 
 # How long after the confirmation entity is first seen - or comes back from
 # unavailable/unknown - a transition out of `unknown` is still treated as a replay
@@ -312,8 +391,12 @@ DEFAULT_NOTIFY_FINISH_MESSAGE = "{device} finished. Duration: {duration} min."
 DEFAULT_NOTIFY_PRE_COMPLETE_MESSAGE = "{device}: Less than {minutes} minutes remaining."
 DEFAULT_NOTIFY_REMINDER_MESSAGE = "{device}: about {minutes} minutes left."
 DEFAULT_NOTIFY_LIVE_WAITING_MESSAGE = "{device}: No profile matched yet."
-DEFAULT_NOTIFY_ONLY_WHEN_HOME = False
 DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS = 300
+# #553: the start card stays at least this long before the live activity's handover
+# clears it (#446). The first live update leaves on the first running tick, in the
+# same second as the start card, and push delivery does not keep the two in order:
+# when the clear landed second, an iPhone removed the start card as it arrived.
+START_CARD_MIN_VISIBLE_S = 60.0
 DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT = 20
 DEFAULT_NOTIFY_LIVE_CHRONOMETER = False
 DEFAULT_NOTIFY_LIVE_STICKY = False  # #347: off = today's behaviour (tap dismisses)
@@ -1190,6 +1273,11 @@ STATE_ANTI_WRINKLE = "anti_wrinkle"
 STATE_INTERRUPTED = "interrupted"
 STATE_FORCE_STOPPED = "force_stopped"
 
+# Register item 757: the Repairs entry (one per device, ``<this>_<entry_id>``) that
+# names the automations and scripts pressing Force End Cycle, which means Finish
+# since 0.6.3 (item 753). A transition notice: drop it once 0.6.x is old.
+FORCE_STOP_ISSUE = "force_stop_is_finish"
+
 # States in which a cycle is in progress: what `binary_sensor.*_running` reports.
 # Only `running` used to count, so the sensor turned off during every soak, pause
 # and the end wait, and automations that treat "off" as "done" fired mid-cycle
@@ -1420,7 +1508,10 @@ BANKED_TAIL_REPAIR_MIN_S = 60.0
 # capture, a golden cycle). Shared by the banked-tail repair and the live
 # `_keep_tail_cap` (register item 384), so the two store the same duration.
 TRUSTED_LENGTH_FLOOR_FRAC = 0.9
-STANDBY_BAND_WINDOW_S = 600.0         # require a >=10 min flat plateau
+# A >= 10 min flat plateau. The watchdog tick (`check_standby_band`) also waits
+# this long after the sensor's last report (items 742 / 744), so the window it
+# judges holds no reading of the plug's.
+STANDBY_BAND_WINDOW_S = 600.0
 STANDBY_BAND_MAX_FRACTION = 0.10      # plateau level <= 10% of the cycle's peak
 STANDBY_BAND_FLATNESS_FRACTION = 0.03  # window (max-min) <= 3% of the cycle's peak
 STANDBY_BAND_FLATNESS_FLOOR_W = 2.0   # absolute flatness floor for low-peak devices
@@ -1549,6 +1640,17 @@ ANTI_CREASE_SPIN_ARM_MIN_MEMBERS = 2
 # out: no cool-down, 40 of 208 corpus washer tails never rest under the bar (a
 # low Stop Threshold under a 3 W anti-crease base would wait for the cap), and
 # the same replay gains them little (early 13 / 12 -> 11 / 11, splits 12 -> 11).
+# Item 741: these three apply as written on the programme-end path only (a
+# washer-dryer whose programmes end in a quiet tail). On the clock path (the
+# finalise ratio opened the gate) every anti-wrinkle type is tested, against
+# standby_near_stop_ceiling of the exit level (max(2 x, + 3 W), which admits that
+# 3 W base), held to ENDING_HARD_FINALIZE_RATIO x expected: with item 607's
+# boundary credit a washer's rinse, a washer-dryer drying under a short wash match
+# and a dryer still cooling at 1.25 x passed the window on a strictly periodic
+# plug. Forced-anti-wrinkle replays, early > 1 / > 5 min and cuts: exact 40 s with
+# the recorded tails 37 / 31 / 32 -> 22 / 17 / 17, native cadence 32 / 25 / 24 ->
+# 16 / 11 / 11; no run that ended on time ends more than 10 min later; the
+# shipped settings unchanged.
 ANTI_CREASE_REST_DEVICE_TYPES = (DEVICE_TYPE_DRYER, DEVICE_TYPE_WASHER_DRYER)
 ANTI_CREASE_REST_FACTOR = 2.0
 ANTI_CREASE_REST_WAIT_MAX_RATIO = 1.25
@@ -1613,6 +1715,73 @@ ANTI_CREASE_PROGRAMME_END_HEAD_FACTOR = 4.0
 ANTI_CREASE_PROGRAMME_END_HOLD_S = 2700.0
 # The event is re-read at most this often (it walks the whole trace).
 ANTI_CREASE_PROGRAMME_END_EVAL_S = 30.0
+
+# Issue #541: the tail found by its own shape. A Miele W1 runs its drum at 100-180 W
+# and its final spin at 150-230 W after a 2.3 kW heater, so the heater-relative rule
+# (spin_rhythm.active_end_s: the end is the last 60 s window at >= 8% of the heater,
+# nothing later above 4%) put the end inside the heater or before the final spin:
+# a tail in 19 of the reporter's 83 stored runs, KB30 tail_ref 4/22 with a 0 s
+# median, one profile of 16 with a tail, so element 18 stayed unarmed and the
+# anti-crease finalise fell back to 0.98 x expected, which closed three soak runs
+# 18.5-20.8 min before their programme end (a match to a shorter soak profile,
+# mid-rinse). On a washing machine, where the heater-relative rule finds no tail,
+# the programme ends with the last stretch above the Stop Threshold lasting
+# SHAPE_TAIL_SUSTAIN_S (readings closer than SHAPE_TAIL_BRIDGE_S join; each reading
+# holds at most SHAPE_TAIL_HOLD_CAP_S, so a lone report on a change-only plug is no
+# stretch), and what follows must read at a time-weighted median at or under it.
+# Only tail_ref reads it (the ETA and element 18); the programme ends of element 17
+# and the end-gate harness truth stay heater-relative. On the export: 53 of 83 runs
+# with a tail, 10 of 22 envelopes with one of their own (120-536 s).
+# With the live checks below, end_gate_eval --loo --all-formats --anti-wrinkle force
+# against 63538532: the export's anti-crease EARLY 3 -> 0, cut 8 -> 5, prog_early
+# 12 -> 9, prog_split 13 -> 10, the soak runs +5.0 / +5.0 / +10.5 min after their
+# programme end (were -20.2 / -18.5 / -20.8), dense KB30 / KB60 +27.4 -> +5.0 and
+# +63.6 -> +5.1, one run 27.5 min later (8adff5367c2f, its match switched to a
+# longer soak profile during the no-pulse wait); the corpus's washers and
+# washer-dryers identical (0 of 350 ends moved), and with anti-wrinkle off the
+# export identical too. eta_eval: corpus washers within 0.1 min MAE, the export's
+# programme MAE at 25-90% 37.1/26.7/24.3/16.5 -> 36.9/26.4/23.6/15.8 min.
+SHAPE_TAIL_SUSTAIN_S = 60.0
+SHAPE_TAIL_BRIDGE_S = 10.0
+SHAPE_TAIL_HOLD_CAP_S = 30.0
+# Issue #541, the live event (spin_rhythm.programme_end_quiet). A drum pulse is a
+# burst above QUIET_FACTOR x the Stop Threshold that ended within PULSE_MAX_S
+# (readings closer than SHAPE_TAIL_BRIDGE_S join), counted from PULSE_SKIP_S after
+# the programme end (the spin's run-down is not one). Every dense tail of both Miele
+# exports shows MIN_PULSES in its first 5 min (81 of 81), the first ~31-37 s in.
+ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S = 30.0
+ANTI_CREASE_PROGRAMME_END_PULSE_MAX_S = 30.0
+ANTI_CREASE_PROGRAMME_END_MIN_PULSES = 2
+# No reading of the tail (from PULSE_SKIP_S on) above this x the closing spin's
+# time-weighted median: an anti-crease turn moves spun laundry, a rinse turn moves
+# water. Tails reach 0.47 x at most (#486, p90 0.36; #541 0.33); the rinse turns
+# a change-reporting plug saw after an intermediate spin on the #541 washer reached
+# 0.69-0.78 x, and armed, those runs finalised 12-26 min early.
+ANTI_CREASE_PROGRAMME_END_PULSE_SPIN_FRAC = 0.5
+# On a device whose stored tails pulse and a plug too sparse to resolve a pulse, a
+# rinse after an intermediate spin reads as quiet as a tail (the #541 washer's
+# pre-November plug: 2 W for 5-12 min, late in the programme), so a tail without
+# MIN_PULSES is accepted only after this long. The longest such late gap on the
+# export is 12.3 min. Not on a device whose tails never pulse (0 of 71 tails on the
+# corpus's other washers): required there, it withheld 20 finalises, 0.5-27.5 min.
+ANTI_CREASE_PROGRAMME_END_NO_PULSE_QUIET_S = 900.0
+# A plug resolves a pulse when at least DENSE_SHARE of the trace's reading
+# intervals are at most DENSE_INTERVAL_S. Corpus devices sit at 0.00-0.08 (15-40 s
+# plugs) or 0.70-0.98 (3-7 s plugs). On a dense plug an absent pulse is no evidence
+# of a rinse (the drum shows), and required there it delayed two single-run #486
+# programmes (Feinwaesche 40, Wolle kalt) by 4.5-5 min.
+ANTI_CREASE_PROGRAMME_END_DENSE_INTERVAL_S = 10.0
+ANTI_CREASE_PROGRAMME_END_DENSE_SHARE = 0.5
+# The device's tail pulse habit (tail_ref "tails5" / "pulsed", summed over its
+# envelopes, progress.anticrease_tail_evidence): a member tail at least
+# TAIL_PULSE_MIN_TAIL_S long counts, pulsed when it shows MIN_PULSES in the
+# TAIL_PULSE_WINDOW_S after PULSE_SKIP_S; a habit when HABIT_SHARE of at least
+# HABIT_MIN_TAILS such tails pulse. #486 75/76, #541 9/21, #445 Miele 2/2, every
+# other corpus washer 0.
+TAIL_PULSE_MIN_TAIL_S = 330.0
+TAIL_PULSE_WINDOW_S = 300.0
+TAIL_PULSE_HABIT_SHARE = 0.25
+TAIL_PULSE_HABIT_MIN_TAILS = 2
 
 # Issue #474: a dryer's anti-crease tumble pulses (Miele T220A: ~125 W for 5-10 s
 # every ~70 s; #478 AEG TR719A4B: 130-300 W for 6-12 s every ~120 s) are above
@@ -1761,6 +1930,22 @@ DEFAULT_OFF_DELAY_BY_DEVICE = {
     DEVICE_TYPE_DISHWASHER: 1800,  # 30 min (Drying)
     DEVICE_TYPE_PUMP: 20,  # 20 s (Pumps cut off sharply; no warm-down phase)
 }
+
+# Register item 720: the end-setting optimisers are retired. The two corrections
+# that rescue a broken device (#458 Stop under the standby draw, #527 Start on a
+# steady load's running level) write these keys, and only they (with their
+# reconcile cascades) still produce suggestions for them, so a mute here could only
+# block a fix: none of them can be muted.
+CORRECTION_KEYS = (
+    CONF_STOP_THRESHOLD_W,
+    CONF_START_THRESHOLD_W,
+    CONF_POWER_OFF_THRESHOLD_W,
+    CONF_ANTI_WRINKLE_MAX_POWER,
+)
+# The device types that keep the Off Delay suggestion (item 720): on a pump it is the
+# only automatic route below the 180 s default, on a Threshold Device the end
+# settings are the whole end model, and the recorded corpus covers neither.
+OFF_DELAY_SUGGESTION_TYPES = (DEVICE_TYPE_PUMP, DEVICE_TYPE_OTHER)
 
 # The detector's hard cap on one cycle's wall-clock length (#502): zombie protection
 # for a run that never reaches an end. It was a flat 8 h, which cut a real 8.3 h
@@ -2260,7 +2445,7 @@ FAILED_RESTORE_STORE_SUFFIX = "failed_restore"
 # leaves an entry a version short, which then re-migrates on every start - and repeating
 # the literals in three places is what made that easy to do.
 CONFIG_ENTRY_VERSION = 3
-CONFIG_ENTRY_MINOR_VERSION = 15
+CONFIG_ENTRY_MINOR_VERSION = 17
 
 # Notification events
 EVENT_CYCLE_STARTED = "ha_washdata_cycle_started"
@@ -2515,7 +2700,9 @@ ML_TRAINING_INTERVAL_DAYS = 7  # scheduled retrain at most weekly
 # from options and data (after converting the two whose value still meant
 # something: ``notify_service`` into the per-event lists, #472, and a disabled
 # ``external_end_trigger_enabled`` into a cleared entity), and an import or an
-# undo-import strips them, so a stray copy can never come back.
+# undo-import strips them, so a stray copy can never come back. Retired later:
+# ``notify_only_when_home`` (0.6.3, item 544), folded into the people list by the
+# 3.15 -> 3.16 step, which the 3.11 -> 3.12 step leaves it for.
 RETIRED_OPTION_KEYS = frozenset({
     # Notifications: the pre-0.3 single-service pair (#472), the "Fire HA
     # events" toggle (#478: the bus events always fire).
@@ -2532,6 +2719,10 @@ RETIRED_OPTION_KEYS = frozenset({
     CONF_ML_TRAINING_INTERVAL_DAYS,
     # 0.5.9: the external end trigger is on whenever its entity is set.
     CONF_EXTERNAL_END_TRIGGER_ENABLED,
+    # 0.6.3 (item 544): a non-empty notify_people means "only when one is home".
+    CONF_NOTIFY_ONLY_WHEN_HOME,
+    # 0.6.3 (item 752): "Confirm Unload Manually" is the unload reminder's switch.
+    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
     # Leftovers of settings removed earlier that no step stripped.
     CONF_END_REPEAT_COUNT,
     CONF_SMOOTHING_WINDOW,

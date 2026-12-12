@@ -72,6 +72,9 @@ def manager(hass: HomeAssistant, mock_entry: Any) -> WashDataManager:
 
         mgr._current_power = 0.0
         mgr._notify_unload_delay_minutes = DELAY_MIN
+        mgr._notify_unload_enabled = True  # the reminder's switch (item 752)
+        # A door user: the standalone hold (item 752) has its own tests.
+        mgr._door_sensor_entity = "binary_sensor.test_door"
         mgr._notify_finish_services = ["notify.mobile_app_test"]
         mgr._notify_actions = []
         # High so the classic progress-reset does not clear the Clean state mid-test.
@@ -105,9 +108,12 @@ async def test_default_mode_fires_once(manager: WashDataManager) -> None:
         await _expiry(manager, base + timedelta(seconds=DELAY_S * i + 1))
 
     assert manager._dispatch_notification.call_count == 1
-    # No actionable button / sticky in the default one-shot reminder.
+    # The one-shot reminder carries only "Unloaded" (item 752): no "Stop
+    # reminding", not sticky.
     _, kwargs = manager._dispatch_notification.call_args
-    assert "actions" not in (kwargs.get("extra_vars") or {})
+    ev = kwargs.get("extra_vars") or {}
+    assert [a["action"] for a in ev["actions"]] == [manager._unload_done_action_id]
+    assert "sticky" not in ev
 
 
 @pytest.mark.asyncio
@@ -129,7 +135,9 @@ async def test_repeat_mode_fires_each_interval(manager: WashDataManager) -> None
     _, kwargs = manager._dispatch_notification.call_args
     ev = kwargs["extra_vars"]
     assert ev["sticky"] == "true"
-    assert ev["actions"][0]["action"] == manager._unload_dismiss_action_id
+    assert [a["action"] for a in ev["actions"]] == [
+        manager._unload_done_action_id, manager._unload_dismiss_action_id,
+    ]
 
 
 @pytest.mark.asyncio
@@ -156,7 +164,7 @@ async def test_dismiss_action_listener_sets_flag(
     """The mobile_app_notification_action event for this device stops the nag."""
     manager._notify_unload_repeat = True
     manager._clear_clean_notification = MagicMock()
-    manager._ensure_unload_dismiss_listener()
+    manager._ensure_unload_action_listener()
 
     hass.bus.async_fire(
         "mobile_app_notification_action",
@@ -180,12 +188,16 @@ def test_unload_nag_active_holds_terminal_state(manager: WashDataManager) -> Non
     """The terminal-state hold persists across repeats and releases on dismiss."""
     now = dt_util.now()
 
-    # Default (repeat off): held only until the single reminder is due.
+    # Default (repeat off): held until the single reminder is due, and once it went
+    # out until the unload is confirmed, bounded at delay x (cap + 1): its Unloaded
+    # button must still work (item 752).
+    bound = timedelta(seconds=DELAY_S * (NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS + 1) + 2)
     manager._notify_unload_repeat = False
     manager._notified_clean_laundry = False
     assert manager._unload_nag_active(now) is True  # first reminder still pending
     manager._notified_clean_laundry = True
-    assert manager._unload_nag_active(now + timedelta(seconds=DELAY_S + 1)) is False
+    assert manager._unload_nag_active(now + timedelta(seconds=DELAY_S + 1)) is True
+    assert manager._unload_nag_active(now + bound) is False
 
     # Repeat on: held indefinitely (even after the first reminder) until dismissed.
     manager._notify_unload_repeat = True
@@ -193,12 +205,14 @@ def test_unload_nag_active_holds_terminal_state(manager: WashDataManager) -> Non
     assert manager._unload_nag_active(now + timedelta(hours=6)) is True
     manager._unload_nag_dismissed = True
     assert manager._unload_nag_active(now + timedelta(hours=6)) is False
+    # "Stop reminding" ends the repeats, not the load inside (item 752).
+    assert manager._unload_nag_active(now + timedelta(hours=1)) is True
 
 
 def test_reset_clears_repeat_tracking(manager: WashDataManager) -> None:
     """Resetting the terminal state clears dismiss/last-nag tracking and the listener."""
     manager._notify_unload_repeat = True
-    manager._ensure_unload_dismiss_listener()
+    manager._ensure_unload_action_listener()
     manager._unload_nag_dismissed = True
     manager._last_unload_nag_time = dt_util.now()
     assert manager._remove_unload_action_listener is not None
@@ -231,8 +245,10 @@ async def test_repeat_mode_is_bounded_and_releases_the_hold(
 
     assert manager._dispatch_notification.call_count == NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
     assert manager._unload_nag_count == NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
-    # The terminal-state hold is released, so Off / progress-reset can proceed.
-    assert manager._unload_nag_active(dt_util.now()) is False
+    # The terminal-state hold is released at its bound (item 752: one interval
+    # after the last reminder at the latest), so Off / progress-reset can proceed.
+    end = base + timedelta(seconds=DELAY_S * (NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS + 1) + 2)
+    assert manager._unload_nag_active(end) is False
 
 
 @pytest.mark.asyncio

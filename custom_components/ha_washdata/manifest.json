@@ -2,6 +2,7 @@
   "domain": "ha_washdata",
   "name": "WashData",
   "after_dependencies": [
+    "blueprint",
     "conversation",
     "frontend",
     "lovelace",
@@ -21,5 +22,5 @@
   "requirements": [
     "numpy"
   ],
-  "version": "0.6.2"
+  "version": "0.6.3"
 }

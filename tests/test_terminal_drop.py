@@ -226,6 +226,7 @@ def test_terminal_provider_finalizes_early() -> None:
     _run_cycle_then_drop(det, zero_seconds=240)
     assert det.state == STATE_INTERRUPTED
     assert det._captured_end["termination_reason"] == TerminationReason.TERMINAL_DROP
+    assert det._captured_end["end_gate"] == "terminal_drop"  # item 753
     assert det._captured_end["status"] == "interrupted"
 
 

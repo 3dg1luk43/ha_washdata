@@ -9,7 +9,7 @@
 # so only the write-through can carry the state).
 #
 # Two devices on one power sensor, both reaching Clean together:
-#   "Clean Restart"  no door sensor, unload_track_without_door, a 1 min reminder
+#   "Clean Restart"  no door sensor, the reminder's switch alone (item 752), a 1 min reminder
 #   "Clean Door"     a door sensor, no reminder
 #
 #   ./check_clean_restart.sh          rebuild the box first (default)
@@ -92,7 +92,7 @@ ENTRY_A=$($HACTL setup-device --name "Clean Restart" --type washing_machine | ta
 ENTRY_B=$($HACTL setup-device --name "Clean Door" --type washing_machine | tail -1)
 common_options "$ENTRY_A"
 $HACTL set-options "$ENTRY_A" \
-  unload_track_without_door=true \
+  notify_unload_enabled=true \
   notify_finish_services='["notify.plain_testbox"]' \
   notify_unload_delay_minutes=1 \
   notify_unload_message="$NAG {device} {duration}" > /dev/null

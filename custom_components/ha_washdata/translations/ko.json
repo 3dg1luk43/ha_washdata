@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData 설정",
-        "description": "장치 이름이나 핵심 설정을 변경합니다. 그 밖의 모든 설정은 사이드바의 [WashData 패널](/ha-washdata)에 있습니다.",
+        "description": "장치 이름이나 핵심 설정을 변경합니다. 그 밖의 모든 설정은 [WashData 패널](/ha-washdata)에 있습니다.",
         "data": {
           "name": "장치 이름",
           "device_type": "장치 유형",
           "power_sensor": "전력 센서",
-          "min_power": "최소 전력 임계값 (W)"
+          "min_power": "최소 전력 임계값 (W)",
+          "show_in_sidebar": "사이드바에 WashData 표시"
+        },
+        "data_description": {
+          "show_in_sidebar": "모든 WashData 장치와 모든 사용자에게 적용됩니다. 꺼져 있으면 WashData 장치 페이지(방문) 또는 /ha-washdata에서 WashData를 열고 여기에서 다시 켜세요."
         }
       }
     },
     "error": {
+      "unknown": "예기치 않은 오류",
       "timer_default_message": "{device}: {minutes}분 타이머",
       "timer_pause_action_title": "사이클 재개",
       "timer_pause_body_suffix": "사이클이 일시 정지되었습니다. 재개하려면 WashData 패널을 여세요.",
       "unload_dismiss_action_title": "알림 중지",
+      "unload_done_action_title": "꺼냄 완료",
+      "unload_home_action_title": "귀가 시 알림",
       "review_action_title": "{program} 맞음",
       "notify_live_waiting_message": "{device}: 아직 일치하는 프로필이 없습니다.",
       "vs_typical_longer": "평소보다 {pct}% 더 김",
@@ -167,8 +174,8 @@
           "description": "WashData 장치입니다."
         },
         "confidence_threshold": {
-          "name": "신뢰도 임계값",
-          "description": "라벨을 적용하기 위한 최소 일치 신뢰도(0.50-0.95)입니다. 비워 두면 기기의 자동 라벨 신뢰도 설정이 사용됩니다."
+          "name": "유사도 임계값",
+          "description": "라벨을 적용하기 위한 최소 유사도(0.50-0.95)입니다. 비워 두면 기기의 자동 라벨 유사도 설정이 사용됩니다."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "예정 작업 ID"
           },
+          "tasks": {
+            "name": "모든 작업"
+          },
           "due_tasks": {
             "name": "예정 작업",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "사이클 강제 종료"
+        "name": "사이클 완료 처리"
+      },
+      "cancel_cycle": {
+        "name": "사이클 취소"
       },
       "pause_cycle": {
         "name": "사이클 일시 정지"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "꺼냄으로 표시"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: '사이클 강제 종료'가 '사이클 완료 처리'로 바뀌었습니다",
+      "description": "WashData 0.6.3부터 {finish} 버튼은 \"가전제품이 작동을 마쳤음\"을 의미합니다. 사이클이 완료됨으로 저장되고, 완료 알림이 전송되며, WashData가 이 사이클로부터 학습합니다. 사이클 최소 시간보다 짧은 실행은 WashData가 학습한 프로그램 평소 길이의 55% 이상 실행된 경우를 제외하면 여전히 중단됨으로 저장됩니다. 이 버튼을 누르는 자동화 및 스크립트: {users}.\n\n이 중 하나가 프로그램을 일찍 중지하려고 이 버튼을 누르는 경우, 대신 {device}의 '사이클 취소' 버튼을 누르도록 변경하세요. 이 버튼은 사이클을 중단됨으로 저장하며 완료 알림을 보내지 않습니다. '사이클 완료 처리'가 원래 의도라면 이 알림을 무시하세요. 이 버튼을 누르는 것이 없어지면 다음 시작 시 이 알림이 사라집니다."
     }
   },
   "exceptions": {

@@ -52,6 +52,7 @@ DEAD_STATES = (STATE_OFF, STATE_IDLE)
 def _manager(state: str, *, user_paused: bool) -> MagicMock:
     mgr = MagicMock()
     mgr.check_state = MagicMock(return_value=state)
+    mgr.detector.state = state
     mgr.is_user_paused = user_paused
     return mgr
 

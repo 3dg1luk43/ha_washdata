@@ -96,6 +96,29 @@ def _merge_structural_options(
     }
 
 
+async def _record_structural_changes(
+    hass: Any,
+    entry: config_entries.ConfigEntry,
+    new_options: dict[str, Any],
+    before: dict[str, Any] | None = None,
+) -> None:
+    """Record the structural fields this flow changes in the settings history, as a
+    hand edit: otherwise the source map kept naming an earlier writer of the same
+    value (Min Power 4 W by Apply, then 5 W and back to 4 W here; PR #558 review).
+    Under the options lock (PR #558 review). ``before`` (read just before the write)
+    only once the options are written: the reconfigure flow writes first; the options
+    flow records before HA writes its result, and with ``before`` the recorder read
+    the old options as the new ones (a Min Power change lost its Stop row)."""
+    # pylint: disable-next=import-outside-toplevel
+    from .ws_api import _record_option_changes
+
+    keys = (CONF_DEVICE_TYPE, CONF_POWER_SENSOR, CONF_MIN_POWER)
+    await _record_option_changes(
+        hass, entry, {k: new_options[k] for k in keys if k in new_options}, "reconfigure",
+        before=before,
+    )
+
+
 def _structural_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
     """Shared structural form (name, device type, power sensor, min power) for the
     reconfigure and options flows.
@@ -223,26 +246,39 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # pylint: disable=a
                 errors["base"] = "unknown"
 
             if not errors:
-                new_options = _merge_structural_options(entry, user_input)
-                # NB: intentionally do NOT write entry.data here — post-3.6 the
-                # structural fields live in options and the display name is carried
-                # by the entry title (see test_reconfigure_saves_and_aborts_on_valid_input).
-                # Update only (audit PLATFORM-15): the entry's update listener
-                # already reloads in place (sensor swap included, item 61);
-                # async_update_reload_and_abort ALSO scheduled a full unload/setup,
-                # which interrupted a running cycle and raced the in-place reload.
-                if entry.state is config_entries.ConfigEntryState.LOADED:
-                    self.hass.config_entries.async_update_entry(
-                        entry, title=user_input[CONF_NAME], options=new_options
-                    )
-                    return self.async_abort(reason="reconfigure_successful")
-                # Not loaded (a failed setup, often what the reconfigure is fixing):
-                # the update listener is registered only by a successful setup, so
-                # nothing would apply the options until a restart. Reload instead.
-                return self.async_update_reload_and_abort(
-                    entry, title=user_input[CONF_NAME], options=new_options,
-                    reason="reconfigure_successful",
-                )
+                # pylint: disable-next=import-outside-toplevel
+                from .ws_api import _entry_options_lock, _options_before
+
+                async with _entry_options_lock(self.hass, entry.entry_id):
+                    # Merged and written with nothing awaited between, under the
+                    # lock a panel save takes; the history row after (PR #558 review).
+                    before = _options_before(entry)
+                    new_options = _merge_structural_options(entry, user_input)
+                    # NB: intentionally do NOT write entry.data here: post-3.6 the
+                    # structural fields live in options and the display name is
+                    # carried by the entry title (see
+                    # test_reconfigure_saves_and_aborts_on_valid_input). Update only
+                    # (audit PLATFORM-15): the entry's update listener already
+                    # reloads in place (sensor swap included, item 61);
+                    # async_update_reload_and_abort ALSO scheduled a full
+                    # unload/setup, which interrupted a running cycle and raced the
+                    # in-place reload.
+                    if entry.state is config_entries.ConfigEntryState.LOADED:
+                        self.hass.config_entries.async_update_entry(
+                            entry, title=user_input[CONF_NAME], options=new_options
+                        )
+                        result = self.async_abort(reason="reconfigure_successful")
+                    else:
+                        # Not loaded (a failed setup, often what the reconfigure is
+                        # fixing): the update listener is registered only by a
+                        # successful setup, so nothing would apply the options until
+                        # a restart. Reload instead.
+                        result = self.async_update_reload_and_abort(
+                            entry, title=user_input[CONF_NAME], options=new_options,
+                            reason="reconfigure_successful",
+                        )
+                    await _record_structural_changes(self.hass, entry, new_options, before)
+                return result
 
         schema = _structural_schema(entry)
 
@@ -272,6 +308,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize options flow."""
         self._config_entry = config_entry
+        # The sidebar choice this form showed (#547), set when it is built.
+        self._sidebar_at_open: bool | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -280,20 +318,54 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         entry = self._config_entry
         errors: dict[str, str] = {}
 
+        # pylint: disable-next=import-outside-toplevel
+        from .ws_api import (
+            async_load_panel_config,
+            async_set_panel_in_sidebar,
+            panel_in_sidebar,
+            sidebar_apply_pending,
+        )
+
         if user_input is not None:
             if user_input.get(CONF_MIN_POWER, 0) <= 0:
                 errors[CONF_MIN_POWER] = "invalid_power"
             if sensor_error := _power_sensor_error(self.hass, user_input.get(CONF_POWER_SENSOR)):
                 errors[CONF_POWER_SENSOR] = sensor_error
             if not errors:
+                # #547: one setting for all WashData devices, kept with the panel's
+                # own config, never in this entry's options. Written when this form
+                # changed it: another appliance's form may have changed it since
+                # this one opened (PR #558 review). Or when a saved choice failed
+                # to apply: submitting it again retries it (PR #558 review).
+                shown = user_input.get("show_in_sidebar")
+                if isinstance(shown, bool) and (
+                    shown != self._sidebar_at_open or sidebar_apply_pending(self.hass)
+                ) and not await async_set_panel_in_sidebar(self.hass, shown):
+                    errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
+            if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
-                new_options = _merge_structural_options(entry, user_input)
+                # pylint: disable-next=import-outside-toplevel
+                from .ws_api import _entry_options_lock
+
+                async with _entry_options_lock(self.hass, entry.entry_id):
+                    # Under the lock a panel save takes, so none lands between this
+                    # history row and the flow's own write (PR #558 review): HA
+                    # writes ``data`` when the step returns, with nothing awaited.
+                    await _record_structural_changes(
+                        self.hass, entry, _merge_structural_options(entry, user_input)
+                    )
+                    # Merged after that await: a write landing during it is kept.
+                    new_options = _merge_structural_options(entry, user_input)
                 if new_name and new_name != entry.title:
                     # HA convention: the entry title carries the display name; do NOT
                     # write it into entry.data (matches the reconfigure flow).
                     self.hass.config_entries.async_update_entry(entry, title=new_name)
                 return self.async_create_entry(title="", data=new_options)
 
-        schema = _structural_schema(entry)
+        await async_load_panel_config(self.hass)
+        self._sidebar_at_open = panel_in_sidebar(self.hass)
+        schema = _structural_schema(entry).extend({
+            vol.Required("show_in_sidebar", default=self._sidebar_at_open): bool,
+        })
 
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

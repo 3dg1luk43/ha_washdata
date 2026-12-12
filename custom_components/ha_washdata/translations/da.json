@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData-indstillinger",
-        "description": "Omdøb enheden eller skift dens grundindstillinger. Alt andet findes i [WashData-panelet](/ha-washdata) i sidebjælken.",
+        "description": "Omdøb enheden eller skift dens grundindstillinger. Alt andet findes i [WashData-panelet](/ha-washdata).",
         "data": {
           "name": "Enhedsnavn",
           "device_type": "Enhedstype",
           "power_sensor": "Strømsensor",
-          "min_power": "Minimum effekttærskel (W)"
+          "min_power": "Minimum effekttærskel (W)",
+          "show_in_sidebar": "Vis WashData i sidebjælken"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gælder for alle WashData-enheder og alle brugere. Når den er slået fra, kan du åbne WashData fra en WashData-enhedsside (Besøg) eller på /ha-washdata og slå den til igen her."
         }
       }
     },
     "error": {
+      "unknown": "Uventet fejl",
       "timer_default_message": "{device}: timer på {minutes} min",
       "timer_pause_action_title": "Genoptag cyklus",
       "timer_pause_body_suffix": "Cyklussen er sat på pause. Åbn WashData-panelet for at genoptage.",
       "unload_dismiss_action_title": "Stop påmindelser",
+      "unload_done_action_title": "Tømt",
+      "unload_home_action_title": "Påmind mig hjemme",
       "review_action_title": "Det var {program}",
       "notify_live_waiting_message": "{device}: Ingen profil genkendt endnu.",
       "vs_typical_longer": "{pct}% længere end normalt",
@@ -167,8 +174,8 @@
           "description": "Vaskemaskinenheden."
         },
         "confidence_threshold": {
-          "name": "Tillidsgrænse",
-          "description": "Mindste matchkonfidens (0,50-0,95) for at anvende etiketter. Lad feltet stå tomt for at bruge enhedens indstilling \"Auto-mærkning konfidens\"."
+          "name": "Lighedstærskel",
+          "description": "Mindste lighed (0,50-0,95) for at anvende etiketter. Lad feltet stå tomt for at bruge enhedens indstilling \"Lighed for auto-mærkning\"."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Id'er for forfaldne opgaver"
           },
+          "tasks": {
+            "name": "Alle opgaver"
+          },
           "due_tasks": {
             "name": "Forfaldne opgaver",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Tving afslutningscyklus"
+        "name": "Afslut cyklus"
+      },
+      "cancel_cycle": {
+        "name": "Annuller cyklus"
       },
       "pause_cycle": {
         "name": "Pause cyklus"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Markér som aflæsset"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: \"Tving afslutningscyklus\" hedder nu \"Afslut cyklus\"",
+      "description": "Siden WashData 0.6.3 betyder knappen {finish} \"apparatet er færdigt\": cyklussen gemmes som færdig, notifikationen om færdig cyklus sendes, og WashData lærer af cyklussen. En cyklus, der er kortere end Minimum cyklusvarighed, gemmes stadig som afbrudt, medmindre den har kørt mindst 55 % af et lært programs sædvanlige varighed. Følgende trykker på den: {users}.\n\nHvis en af dem trykker på den for at stoppe et program før tid, så lad den i stedet trykke på knappen \"Annuller cyklus\" for {device}. Den gemmer cyklussen som afbrudt og sender ingen notifikation om færdig cyklus. Hvis det er \"Afslut cyklus\", der menes, kan du ignorere dette. Det forsvinder ved næste start, når intet længere trykker på knappen."
     }
   },
   "exceptions": {

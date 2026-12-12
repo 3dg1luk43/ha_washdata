@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData seadistused",
-        "description": "Nimetage seade ümber või muutke selle põhiseadeid. Kõik muu on külgribal olevas [WashData paneelis](/ha-washdata).",
+        "description": "Nimetage seade ümber või muutke selle põhiseadeid. Kõik muu on [WashData paneelis](/ha-washdata).",
         "data": {
           "name": "Seadme nimi",
           "device_type": "Seadme tüüp",
           "power_sensor": "Võimsusandur",
-          "min_power": "Minimaalne võimsuslävi (W)"
+          "min_power": "Minimaalne võimsuslävi (W)",
+          "show_in_sidebar": "Näita WashDatat külgribal"
+        },
+        "data_description": {
+          "show_in_sidebar": "Kehtib kõigile WashData seadmetele ja kõigile kasutajatele. Kui see on väljas, avage WashData mõne WashData seadme lehelt (Külasta) või aadressil /ha-washdata ja lülitage see siin uuesti sisse."
         }
       }
     },
     "error": {
+      "unknown": "Ootamatu viga",
       "timer_default_message": "{device}: {minutes} min taimer",
       "timer_pause_action_title": "Tsükli jätkamine",
       "timer_pause_body_suffix": "Tsükkel on peatatud. Jätkamiseks avage WashData paneel.",
       "unload_dismiss_action_title": "Lõpeta meeldetuletused",
+      "unload_done_action_title": "Maha laaditud",
+      "unload_home_action_title": "Tuleta kodus meelde",
       "review_action_title": "See oli {program}",
       "notify_live_waiting_message": "{device}: Ühtki profiili pole veel tuvastatud.",
       "vs_typical_longer": "{pct}% tavapärasest pikem",
@@ -167,8 +174,8 @@
           "description": "Pesumasina seade."
         },
         "confidence_threshold": {
-          "name": "Usalduse lävi",
-          "description": "Minimaalne vaste usaldusväärsus (0,50-0,95) siltide rakendamiseks. Jätke tühjaks, et kasutada seadme sätet Automaatse Sildi Usaldus."
+          "name": "Sarnasuse lävi",
+          "description": "Minimaalne sarnasus (0,50-0,95) siltide rakendamiseks. Jätke tühjaks, et kasutada seadme sätet Automaatse Sildi Sarnasus."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "Vajalike ülesannete ID-d"
           },
+          "tasks": {
+            "name": "Kõik ülesanded"
+          },
           "due_tasks": {
             "name": "Vajalikud ülesanded",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Sundlõpeta tsükkel"
+        "name": "Märgi tsükkel lõpetatuks"
+      },
+      "cancel_cycle": {
+        "name": "Tühista tsükkel"
       },
       "pause_cycle": {
         "name": "Peata tsükkel"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Märgi mahalaadituks"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Sundlõpeta tsükkel“ on nüüd „Märgi tsükkel lõpetatuks“",
+      "description": "Alates WashData versioonist 0.6.3 tähendab nupp {finish}, et „seade on lõpetanud“: tsükkel salvestatakse lõpetatuna, saadetakse lõpetamise teavitus ja WashData õpib sellest. Tsükkel, mis on lühem kui Min Tsükli Kestus, salvestatakse ikkagi katkestatuna, välja arvatud juhul, kui see kestis vähemalt 55% mõne õpitud programmi tavapärasest kestusest. Seda vajutavad: {users}.\n\nKui mõni neist vajutab seda programmi enneaegseks peatamiseks, muutke see nii, et see vajutaks hoopis seadme {device} nuppu „Tühista tsükkel“, mis salvestab tsükli katkestatuna ega saada lõpetamise teavitust. Kui mõeldud ongi „Märgi tsükkel lõpetatuks“, jätke see teade tähelepanuta. Teade kaob järgmisel käivitamisel, kui miski enam nuppu ei vajuta."
     }
   },
   "exceptions": {

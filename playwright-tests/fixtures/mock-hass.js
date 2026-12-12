@@ -69,6 +69,7 @@ window.__create_mock_hass = function (extra) {
           'ha_washdata/apply_history_import': { kind: 'history_import_apply', resKey: 'ha_washdata/__history_import_apply_result' },
           'ha_washdata/auto_label_cycles': { kind: 'auto_label', resKey: 'ha_washdata/auto_label_cycles' },
           'ha_washdata/store_download_device': { kind: 'store_download', resKey: 'ha_washdata/store_download_device' },
+          'ha_washdata/store_upload_device': { kind: 'store_upload', resKey: 'ha_washdata/store_upload_device' },
         };
         if (TASK_START[msg.type]) {
           const spec = TASK_START[msg.type];

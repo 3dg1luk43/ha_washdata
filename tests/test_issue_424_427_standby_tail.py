@@ -67,6 +67,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from custom_components.ha_washdata.const import (
+    EndGate,
     DEVICE_TYPE_DISHWASHER,
     DEVICE_TYPE_WASHING_MACHINE,
     GATE_CADENCE_MEDIAN_FACTOR,
@@ -250,6 +251,7 @@ class TestKeepTailCap:
         det._cycle_max_power = 1974.2
         det._finish_cycle(
             BASE + timedelta(seconds=15594.0),
+            end_gate=EndGate.SMART,
             status="completed",
             keep_tail=True,
             tail_cap=det._keep_tail_cap(BASE),
@@ -285,6 +287,7 @@ class TestKeepTailCap:
         det._cycle_max_power = 1974.2
         det._finish_cycle(
             BASE + timedelta(seconds=15594.0),
+            end_gate=EndGate.SMART,
             status="completed",
             keep_tail=True,
             tail_cap=det._keep_tail_cap(BASE),
@@ -367,6 +370,7 @@ class TestKeepTailCap:
         assert det._maybe_finalize_anticrease_tail(BASE + timedelta(seconds=15594.0))
 
         assert len(completed) == 1
+        assert completed[0]["end_gate"] == "anticrease_finalise"  # item 753
         # Pre-fix: 15594 s, i.e. 20 min of standby banked onto a 239 min programme.
         assert completed[0]["duration"] == pytest.approx(14338.0)
 
@@ -418,6 +422,7 @@ class TestKeepTailCap:
         ]
         det._finish_cycle(
             BASE + timedelta(seconds=15594.0),
+            end_gate=EndGate.SMART,
             status="completed",
             keep_tail=True,
         )

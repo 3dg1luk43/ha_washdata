@@ -42,21 +42,28 @@
     "step": {
       "init": {
         "title": "WashData Settings",
-        "description": "Rename the device or change its core settings. Everything else is in the [WashData panel](/ha-washdata) in the sidebar.",
+        "description": "Rename the device or change its core settings. Everything else is in the [WashData panel](/ha-washdata).",
         "data": {
           "name": "Device Name",
           "device_type": "Device Type",
           "power_sensor": "Power Sensor",
-          "min_power": "Minimum Power Threshold (W)"
+          "min_power": "Minimum Power Threshold (W)",
+          "show_in_sidebar": "Show WashData in the sidebar"
+        },
+        "data_description": {
+          "show_in_sidebar": "Applies to all WashData devices and all users. When off, open WashData from a WashData device page (Visit) or at /ha-washdata, and turn it back on here."
         }
       }
     },
     "error": {
+      "unknown": "Unexpected error",
       "invalid_power": "Power threshold must be greater than 0",
       "timer_default_message": "{device}: {minutes} min timer",
       "timer_pause_action_title": "Resume Cycle",
       "timer_pause_body_suffix": "The cycle is paused. Open the WashData panel to resume.",
       "unload_dismiss_action_title": "Stop reminding",
+      "unload_done_action_title": "Unloaded",
+      "unload_home_action_title": "Remind me at home",
       "review_action_title": "It was {program}",
       "vs_typical_longer": "{pct}% longer than usual",
       "vs_typical_shorter": "{pct}% shorter than usual",
@@ -212,8 +219,8 @@
           "description": "The WashData device."
         },
         "confidence_threshold": {
-          "name": "Confidence Threshold",
-          "description": "Minimum match confidence (0.50-0.95) to apply labels. Leave empty to use the device's Auto-Label Confidence setting."
+          "name": "Similarity Threshold",
+          "description": "Minimum similarity (0.50-0.95) to apply labels. Leave empty to use the device's Auto-Label Similarity setting."
         }
       }
     },
@@ -566,6 +573,9 @@
           "due_task_ids": {
             "name": "Due task IDs"
           },
+          "tasks": {
+            "name": "All tasks"
+          },
           "due_tasks": {
             "name": "Due tasks",
             "state": {
@@ -690,7 +700,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Force End Cycle"
+        "name": "Finish Cycle"
+      },
+      "cancel_cycle": {
+        "name": "Cancel Cycle"
       },
       "pause_cycle": {
         "name": "Pause Cycle"
@@ -707,6 +720,12 @@
       "mark_unloaded": {
         "name": "Mark Unloaded"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: Force End Cycle is now Finish Cycle",
+      "description": "Since WashData 0.6.3 the {finish} button means \"the appliance has finished\": the cycle is saved as finished, the finish notification is sent and WashData learns from it. A run shorter than Min Cycle Duration is still saved as interrupted, unless it ran at least 55% of a learned program's usual length. It is pressed by: {users}.\n\nIf one of them presses it to stop a program early, make it press the Cancel Cycle button of {device} instead, which saves the cycle as interrupted and sends no finish notification. If Finish is what it means, ignore this. This goes away at the next start once nothing presses the button."
     }
   },
   "exceptions": {

@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "Impostazioni WashData",
-        "description": "Rinomina il dispositivo o modifica le sue impostazioni principali. Tutto il resto è nel [pannello WashData](/ha-washdata) nella barra laterale.",
+        "description": "Rinomina il dispositivo o modifica le sue impostazioni principali. Tutto il resto è nel [pannello WashData](/ha-washdata).",
         "data": {
           "name": "Nome del dispositivo",
           "device_type": "Tipo di dispositivo",
           "power_sensor": "Sensore di potenza",
-          "min_power": "Soglia di potenza minima (W)"
+          "min_power": "Soglia di potenza minima (W)",
+          "show_in_sidebar": "Mostra WashData nella barra laterale"
+        },
+        "data_description": {
+          "show_in_sidebar": "Vale per tutti i dispositivi WashData e per tutti gli utenti. Se disattivato, apri WashData dalla pagina di un dispositivo WashData (Visita) o da /ha-washdata, e riattivalo qui."
         }
       }
     },
     "error": {
+      "unknown": "Errore imprevisto",
       "timer_default_message": "{device}: timer di {minutes} min",
       "timer_pause_action_title": "Riprendi ciclo",
       "timer_pause_body_suffix": "Il ciclo è in pausa. Apri il pannello WashData per riprendere.",
       "unload_dismiss_action_title": "Interrompi promemoria",
+      "unload_done_action_title": "Scaricato",
+      "unload_home_action_title": "Ricordamelo a casa",
       "review_action_title": "Era {program}",
       "notify_live_waiting_message": "{device}: nessun profilo ancora riconosciuto.",
       "vs_typical_longer": "{pct}% più lungo del solito",
@@ -167,8 +174,8 @@
           "description": "Il dispositivo WashData."
         },
         "confidence_threshold": {
-          "name": "Soglia di confidenza",
-          "description": "Confidenza di corrispondenza minima (0,50-0,95) per applicare le etichette. Lascia vuoto per usare l'impostazione Confidenza etichettatura automatica del dispositivo."
+          "name": "Soglia di somiglianza",
+          "description": "Somiglianza minima (0,50-0,95) per applicare le etichette. Lascia vuoto per usare l'impostazione Somiglianza per l'etichettatura automatica del dispositivo."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID attività in scadenza"
           },
+          "tasks": {
+            "name": "Tutte le attività"
+          },
           "due_tasks": {
             "name": "Attività in scadenza",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Termina ciclo forzatamente"
+        "name": "Termina ciclo"
+      },
+      "cancel_cycle": {
+        "name": "Annulla ciclo"
       },
       "pause_cycle": {
         "name": "Pausa ciclo"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Segna come scaricato"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: «Termina ciclo forzatamente» ora è «Termina ciclo»",
+      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Un ciclo più breve di «Durata minima ciclo» viene comunque salvato come interrotto, a meno che non abbia raggiunto almeno il 55% della durata abituale di un programma appreso. Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che salva il ciclo come interrotto e non invia la notifica di fine. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
     }
   },
   "exceptions": {

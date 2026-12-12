@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "WashData-Einstellungen",
-        "description": "Benennen Sie das Gerät um oder ändern Sie seine Grundeinstellungen. Alles andere finden Sie im [WashData-Panel](/ha-washdata) in der Seitenleiste.",
+        "description": "Benennen Sie das Gerät um oder ändern Sie seine Grundeinstellungen. Alles andere finden Sie im [WashData-Panel](/ha-washdata).",
         "data": {
           "name": "Name des Geräts",
           "device_type": "Gerätetyp",
           "power_sensor": "Leistungssensor",
-          "min_power": "Mindestleistungsschwelle (W)"
+          "min_power": "Mindestleistungsschwelle (W)",
+          "show_in_sidebar": "WashData in der Seitenleiste anzeigen"
+        },
+        "data_description": {
+          "show_in_sidebar": "Gilt für alle WashData-Geräte und alle Benutzer. Wenn ausgeschaltet, öffnen Sie WashData über eine WashData-Geräteseite (Besuchen) oder unter /ha-washdata und schalten es hier wieder ein."
         }
       }
     },
     "error": {
+      "unknown": "Unerwarteter Fehler",
       "timer_default_message": "{device}: {minutes}-Min.-Timer",
       "timer_pause_action_title": "Zyklus fortsetzen",
       "timer_pause_body_suffix": "Der Zyklus ist angehalten. Öffnen Sie das WashData-Panel, um fortzufahren.",
       "unload_dismiss_action_title": "Nicht mehr erinnern",
+      "unload_done_action_title": "Ausgeräumt",
+      "unload_home_action_title": "Zu Hause erinnern",
       "review_action_title": "Es war {program}",
       "notify_live_waiting_message": "{device}: Noch kein Profil erkannt.",
       "vs_typical_longer": "{pct}% länger als üblich",
@@ -167,8 +174,8 @@
           "description": "Das WashData-Gerät."
         },
         "confidence_threshold": {
-          "name": "Vertrauensschwellwert",
-          "description": "Mindestübereinstimmungskonfidenz (0,50–0,95) zum Anwenden von Zuordnungen. Lassen Sie das Feld leer, um die Geräteeinstellung „Automatische Beschriftungskonfidenz“ zu verwenden."
+          "name": "Ähnlichkeitsschwelle",
+          "description": "Mindestähnlichkeit (0,50–0,95) zum Anwenden von Zuordnungen. Lassen Sie das Feld leer, um die Geräteeinstellung „Ähnlichkeit für automatische Beschriftung“ zu verwenden."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "IDs fälliger Aufgaben"
           },
+          "tasks": {
+            "name": "Alle Aufgaben"
+          },
           "due_tasks": {
             "name": "Fällige Aufgaben",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Zyklusende erzwingen"
+        "name": "Zyklus abschließen"
+      },
+      "cancel_cycle": {
+        "name": "Zyklus abbrechen"
       },
       "pause_cycle": {
         "name": "Zyklus anhalten"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Als entladen markieren"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Zyklusende erzwingen“ heißt jetzt „Zyklus abschließen“",
+      "description": "Seit WashData 0.6.3 bedeutet die Schaltfläche {finish} „das Gerät ist fertig“: Der Zyklus wird als abgeschlossen gespeichert, die Fertig-Benachrichtigung wird gesendet und WashData lernt aus dem Zyklus. Ein Zyklus, der kürzer als die Mindestzyklusdauer ist, wird weiterhin als unterbrochen gespeichert, es sei denn, er lief mindestens 55 % der üblichen Dauer eines gelernten Programms. Gedrückt wird sie von: {users}.\n\nStoppt eines davon damit ein Programm vorzeitig, lassen Sie es stattdessen die Schaltfläche „Zyklus abbrechen“ von {device} drücken. Diese speichert den Zyklus als unterbrochen und sendet keine Fertig-Benachrichtigung. Ist „Zyklus abschließen“ gemeint, ignorieren Sie diesen Hinweis. Er verschwindet beim nächsten Start, sobald nichts mehr die Schaltfläche drückt."
     }
   },
   "exceptions": {

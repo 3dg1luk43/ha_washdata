@@ -1,0 +1,236 @@
+/**
+ * Run one github-script step of a workflow against an in-memory repository.
+ *
+ * GitHub Actions cannot run locally, so the caller (which has a YAML parser)
+ * extracts the SHIPPED script text and passes it here with a repository state;
+ * the script runs against a stubbed `github` / `context` / `core`, and every
+ * write it makes is recorded. Used for validate_pr.yml and the template gate of
+ * issue_validator.yml (devtools/issue_validator_harness.mjs covers the rest).
+ *
+ * Usage: node workflow_script_harness.mjs <spec.json>
+ *   spec: { script, eventName, payload, owner, repo, now,
+ *           items: [{ number, body, title, labels, state, user, author_association,
+ *                     created_at, updated_at, pull_request, files, comments, events, after_list,
+ *                     before_get, fail }] }
+ *   after_list: applied right after a listing first returns the item (issues or PRs).
+ *   before_get: applied right before the item is first read by number.
+ *   fail: { method: status } makes that call on the item throw (a 503, say), before
+ *         any side effect. Methods: get, pullsGet, listComments, listEvents, listFiles,
+ *         addLabels, removeLabel, createComment, updateComment, deleteComment, update,
+ *         pullsUpdate. Retry delays (setTimeout) fire at once.
+ *   out : { writes: [...], items: {number: {state, labels, comments}}, logs, failed }
+ */
+import fs from 'node:fs';
+
+const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
+
+const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const owner = spec.owner || 'o';
+const repo = spec.repo || 'r';
+const items = new Map();
+let nextComment = 1;
+for (const it of spec.items || []) {
+  items.set(it.number, {
+    number: it.number,
+    title: it.title || `item ${it.number}`,
+    body: it.body ?? '',
+    state: it.state || 'open',
+    labels: [...(it.labels || [])],
+    user: it.user || { login: 'contributor', type: 'User' },
+    author_association: it.author_association || 'CONTRIBUTOR',
+    created_at: it.created_at || spec.now || '2026-12-10T00:00:00Z',
+    // GitHub's `since` filters on the last update, not the creation (PR #558 review).
+    updated_at: it.updated_at || it.created_at || spec.now || '2026-12-10T00:00:00Z',
+    pull_request: it.pull_request || null,
+    files: it.files || [],
+    events: (it.events || []).map(e => ({ ...e })),
+    comments: (it.comments || []).map(c => ({
+      id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
+      author_association: c.author_association || 'NONE',
+      created_at: c.created_at || spec.now || '2026-12-10T00:00:00Z',
+    })),
+    // Applied right after the item is first listed: a change made while the
+    // script runs (a maintainer adds a label after the sweep lists the issue).
+    after_list: it.after_list || null,
+    before_get: it.before_get || null,
+    fail: it.fail || {},
+  });
+}
+const writes = [];
+const logs = [];
+let failed = null;
+
+const need = n => {
+  const it = items.get(Number(n));
+  if (!it) {
+    const e = new Error(`Not Found: #${n}`);
+    e.status = 404;
+    throw e;
+  }
+  return it;
+};
+// A call the spec makes fail on this item (a 503 from GitHub, say).
+const failIf = (it, method) => {
+  const status = it.fail[method];
+  if (status) {
+    const e = new Error(`HTTP ${status}: ${method} #${it.number}`);
+    e.status = status;
+    throw e;
+  }
+  return it;
+};
+// Only the items the listing returned: a hook on another item waits for its own.
+const applyAfterList = listed => {
+  for (const it of listed) {
+    if (it.after_list) {
+      Object.assign(it, it.after_list);
+      it.after_list = null;
+    }
+  }
+};
+const readByNumber = (n, method) => {
+  const it = need(n);
+  if (it.before_get) {
+    Object.assign(it, it.before_get);
+    it.before_get = null;
+  }
+  return failIf(it, method);
+};
+const issueView = it => ({
+  number: it.number, title: it.title, body: it.body, state: it.state,
+  user: it.user, author_association: it.author_association, created_at: it.created_at,
+  updated_at: it.updated_at,
+  labels: it.labels.map(name => ({ name })),
+  ...(it.pull_request ? { pull_request: it.pull_request } : {}),
+});
+const prView = it => ({ ...issueView(it), head: { sha: `sha${it.number}` } });
+
+const github = {
+  rest: {
+    issues: {
+      get: async ({ issue_number }) => ({ data: issueView(readByNumber(issue_number, 'get')) }),
+      listForRepo: async ({ state = 'open', since }) => {
+        const listed = [...items.values()]
+          .filter(it => state === 'all' || it.state === state)
+          .filter(it => !since || it.updated_at >= since);
+        const data = listed.map(issueView);
+        applyAfterList(listed);
+        return { data };
+      },
+      addLabels: async ({ issue_number, labels }) => {
+        const it = failIf(need(issue_number), 'addLabels');
+        for (const l of labels) if (!it.labels.includes(l)) it.labels.push(l);
+        writes.push({ op: 'addLabels', number: it.number, labels });
+      },
+      removeLabel: async ({ issue_number, name }) => {
+        const it = failIf(need(issue_number), 'removeLabel');
+        if (!it.labels.includes(name)) {
+          const e = new Error('Label does not exist');
+          e.status = 404;
+          throw e;
+        }
+        it.labels = it.labels.filter(l => l !== name);
+        writes.push({ op: 'removeLabel', number: it.number, name });
+      },
+      listComments: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listComments').comments] }),
+      listEvents: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listEvents').events] }),
+      createComment: async ({ issue_number, body }) => {
+        const it = failIf(need(issue_number), 'createComment');
+        it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });
+        writes.push({ op: 'createComment', number: it.number, body });
+      },
+      updateComment: async ({ comment_id, body }) => {
+        for (const it of items.values()) {
+          const c = it.comments.find(x => x.id === comment_id);
+          if (c) {
+            failIf(it, 'updateComment');
+            c.body = body;
+            writes.push({ op: 'updateComment', number: it.number, body });
+            return;
+          }
+        }
+        throw new Error(`no comment ${comment_id}`);
+      },
+      deleteComment: async ({ comment_id }) => {
+        for (const it of items.values()) {
+          const i = it.comments.findIndex(x => x.id === comment_id);
+          if (i >= 0) {
+            failIf(it, 'deleteComment');
+            it.comments.splice(i, 1);
+            writes.push({ op: 'deleteComment', number: it.number });
+            return;
+          }
+        }
+      },
+      update: async ({ issue_number, state }) => {
+        const it = failIf(need(issue_number), 'update');
+        if (state) it.state = state;
+        writes.push({ op: 'update', number: it.number, state });
+      },
+    },
+    pulls: {
+      list: async ({ state = 'open' }) => {
+        const listed = [...items.values()]
+          .filter(it => it.pull_request && (state === 'all' || it.state === state));
+        const data = listed.map(prView);
+        applyAfterList(listed);
+        return { data };
+      },
+      get: async ({ pull_number }) => ({ data: prView(readByNumber(pull_number, 'pullsGet')) }),
+      update: async ({ pull_number, state }) => {
+        const it = failIf(need(pull_number), 'pullsUpdate');
+        if (state) it.state = state;
+        writes.push({ op: 'closePr', number: it.number, state });
+      },
+      listFiles: async ({ pull_number }) => ({
+        data: failIf(need(pull_number), 'listFiles').files.map(filename => ({ filename })),
+      }),
+    },
+    repos: {
+      listReleases: async () => ({ data: spec.releases || [] }),
+    },
+  },
+  paginate: async (fn, params) => (await fn(params)).data,
+};
+const outputs = {};
+const core = {
+  setFailed: m => { failed = String(m); },
+  setOutput: (k, v) => { outputs[k] = String(v); },
+  warning: m => logs.push(`warning: ${m}`),
+  info: m => logs.push(String(m)),
+};
+const context = {
+  eventName: spec.eventName,
+  repo: { owner, repo },
+  payload: spec.payload || {},
+};
+
+const origLog = console.log;
+const origWarn = console.warn;
+console.log = (...a) => logs.push(a.map(String).join(' '));
+console.warn = (...a) => logs.push(`warn: ${a.map(String).join(' ')}`);
+const origSetTimeout = globalThis.setTimeout;
+// A retry's back-off fires at once: the script's waits are not what is tested.
+globalThis.setTimeout = (fn, _ms, ...args) => origSetTimeout(fn, 0, ...args);
+// The step's `env:` (the workflow passes job outputs to a script this way).
+for (const [k, v] of Object.entries(spec.env || {})) process.env[k] = String(v);
+try {
+  if (spec.now) {
+    const fixed = new Date(spec.now).getTime();
+    const RealDate = Date;
+    globalThis.Date = class extends RealDate {
+      constructor(...a) { super(...(a.length ? a : [fixed])); }
+      static now() { return fixed; }
+    };
+  }
+  await new AsyncFn('github', 'context', 'core', spec.script)(github, context, core);
+} finally {
+  console.log = origLog;
+  console.warn = origWarn;
+  globalThis.setTimeout = origSetTimeout;
+}
+const out = {};
+for (const it of items.values()) {
+  out[it.number] = { state: it.state, labels: it.labels, comments: it.comments.map(c => c.body) };
+}
+process.stdout.write(JSON.stringify({ writes, items: out, logs, failed, outputs }, null, 2));

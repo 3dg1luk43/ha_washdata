@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Kulunud {time}",
+    "finish_at": "Valmis kell {time}",
+    "last_cycle": "Viimane tsükkel: {program}",
+    "last_cycle_plain": "Viimane tsükkel",
+    "cycles_total": "Tsükleid: {count}",
+    "per_week": "Umbes {per_week} tsüklit nädalas",
+    "per_week_one": "Umbes {per_week} tsükkel nädalas",
+    "per_week_other": "Umbes {per_week} tsüklit nädalas",
+    "ended": "Lõppes {when}",
     "min": "min",
     "entity_not_found": "Olemit ei leitud",
     "running_long": "Töötab kaua",
@@ -8,6 +17,18 @@
     "progress": "edenemine",
     "show_time_remaining": "Näita järelejäänud aega",
     "show_percentage": "Näita protsenti",
+    "maintenance": {
+      "off": "Väljas",
+      "show_due": "Ainult vajalikud ülesanded",
+      "show_all": "Kõik ülesanded koos edenemisega",
+      "no_reminders": "Meeldetuletusi pole määratud.",
+      "not_found": "Selle seadme jaoks ei leitud hoolduse meeldetuletusi.",
+      "setup": "Seadista need WashDatas",
+      "mark_done": "Märgi tehtuks",
+      "confirm": "Kinnitamiseks puuduta uuesti",
+      "position_top": "Üleval",
+      "position_bottom": "All"
+    },
     "layout": {
       "tile": "Paan (kompaktne)",
       "detail": "Detailne (rikkalik)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Peata",
       "resume": "Jätka",
-      "terminate": "Lõpeta tsükkel",
+      "terminate": "Märgi lõpetatuks",
       "record_start": "Alusta salvestamist",
       "record_stop": "Lõpeta salvestamine",
       "program": "Programm",
-      "open_panel": "Ava WashData"
+      "open_panel": "Ava WashData",
+      "cancel": "Tühista",
+      "unload": "Märgi mahalaadituks"
     },
     "editor": {
+      "show_power": "Näita praegust võimsust",
+      "show_elapsed": "Näita kulunud aega",
+      "show_finish_time": "Näita lõpuaega",
+      "show_last_cycle": "Näita viimast tsüklit, kui seade on jõude",
+      "show_usage": "Näita tsüklite arvu ja kui sageli seade töötab",
+      "maintenance": "Hooldusülesanded",
+      "maintenance_position": "Hoolduse asukoht",
+      "maintenance_mark_done": "Näita nuppu \"Märgi tehtuks\"",
       "layout": "Paigutus",
       "entity": "Seadme olem",
       "entities": "Seadmed",
@@ -113,7 +144,7 @@
     "apply_trim": "Rakenda kärpimine",
     "auto_detect_split": "Automaatne tuvastamine",
     "auto_label_cycles": "Automaatsed märgistamise tsüklid",
-    "auto_label_cycles_tip": "Anna nimi märgistamata tsüklitele, mille vaste usaldus ületab läve.",
+    "auto_label_cycles_tip": "Anna nimi märgistamata tsüklitele, mille sarnasus ületab läve.",
     "cancel": "Tühista",
     "clear_debug": "Silumisandmete kustutamine",
     "clear_splits": "Tühjenda",
@@ -133,8 +164,8 @@
     "done": "Valmis",
     "edit": "Muuda",
     "export": "Ekspordi",
-    "force_stop": "Sundpeatus",
-    "force_stop_tip": "Lõpeta praegune tsükkel kohe ja märgi see sundpeatunuks",
+    "force_stop": "Märgi lõpetatuks",
+    "force_stop_tip": "Seade on lõpetanud, kuid WashData ei märganud seda: lõpeta tsükkel kohe ja salvesta see lõpetatuna",
     "ignore": "Ignoreeri",
     "import_json": "Import JSON-ist",
     "inspect": "Kontrollige",
@@ -270,11 +301,20 @@
     "review_something_else": "Midagi muud…",
     "review_not_sure": "Pole kindel",
     "review_prev": "Eelmine tsükkel",
-    "review_next": "Järgmine tsükkel"
+    "review_next": "Järgmine tsükkel",
+    "apply_fix": "Rakenda parandus",
+    "cancel_cycle": "Tühista",
+    "mark_unloaded": "Märgi mahalaadituks",
+    "mark_unloaded_tip": "Võtsite sisu välja: lõpeta mahalaadimise meeldetuletus ja eemalda selle teavitus",
+    "cancel_cycle_tip": "Peatasite programmi enne lõppu: lõpeta tsükkel ilma lõpetamise teavituseta ja ilma, et WashData sellest õpiks",
+    "keep_cycle": "Jäta tsükkel käima"
   },
   "note": {
     "off_delay": {
       "effective": "Lõppenud tsükkel ootab tegelikult {eff} s, mitte {delay} s: Min Väljalülitumise Vahe ({gap} s) on pikem ja see kehtib."
+    },
+    "end_setting": {
+      "default": "Vaikimisi: {value}"
     }
   },
   "conflict": {
@@ -295,8 +335,8 @@
     "confidence": {
       "auto": "Peab olema vähemalt vaste läve tasemel ({match})",
       "learning": "Peab olema vähemalt vaste läve tasemel ({match})",
-      "match_for_auto": "Peab olema kuni automaatse sildi usalduse ({alc})",
-      "match_for_learning": "Peab olema kuni õppimise usalduse tasemel ({lc})"
+      "match_for_auto": "Peab olema kuni Automaatse Sildi Sarnasuse tasemel ({alc})",
+      "match_for_learning": "Peab olema kuni Õppimise Sarnasuse tasemel ({lc})"
     },
     "duration_ratio": {
       "max": "Peab olema suurem kui minimaalse kestuse suhe ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Kehv profiili kvaliteet"
   },
   "lbl": {
+    "usage_range": "Periood",
+    "usage_range_30": "viimased 30 päeva",
+    "usage_range_90": "viimased 90 päeva",
+    "usage_range_365": "viimane aasta",
+    "usage_range_all": "kogu ajalugu",
     "envelope_position_tip": "Asukoht sobitatud programmi salvestatud kõveral: {pct}%. Leitakse tsükli joondamisel profiiliga, seega püsib õige ka pikema või lühema käivituse korral. Värskeneb, kui seade on vaikne, seega võib maha jääda.",
     "envelope_position": "kõver {pct}%",
     "aria_playground_chart3": "Interaktiivne tsükli võimsusgraafik: hõljuta aja/võimsuse lugemiseks, keri või näpista suumimiseks, lohista liigutamiseks",
@@ -432,7 +477,7 @@
     "cohesion_low": "⚠ madal ühtesus {pct}%",
     "compare_profiles": "Võrrelge profiilidega",
     "confidence": "Usaldus",
-    "confidence_threshold": "Usalduse lävi",
+    "confidence_threshold": "Sarnasuse lävi",
     "correct_duration": "Õige kestus (min, valikuline)",
     "correct_profile": "Õige profiil",
     "cost": "Maksumus",
@@ -491,12 +536,9 @@
     "pg_group_detection": "Tuvastamise päästikud",
     "pg_group_timing": "Ajastusreeglid",
     "pg_idle": "Jõude",
-    "pg_poor_match": "Halb vaste",
     "pg_preset": "Katseala eelseadistus",
     "pg_preset_name": "Uue eelseadistuse nimi",
     "pg_preset_none": "Vali eelseadistus…",
-    "pg_strong_match": "Tugev vaste",
-    "pg_weak_match": "Nõrk vaste",
     "phase_name": "Faasi nimi",
     "name": "Nimi",
     "phase_timeline": "Faaside ajajoon",
@@ -543,7 +585,6 @@
     "quality": "Kvaliteet",
     "tags": "Sildid",
     "at": "kell",
-    "pct_match_confidence": "{pct}% vaste usaldus",
     "ha_restarted": "HA taaskäivitatud",
     "from_start": "Algusest",
     "to_end": "Lõpuni",
@@ -610,7 +651,6 @@
     "eta_mins": "~{n} min jäänud",
     "pg_recent_runs": "Hiljutised käitused",
     "pg_load_run": "Laadi see käitus uuesti",
-    "pg_match_confidence": "Vaste kindlus",
     "n_imported_note": ", {n} imporditud",
     "enable_online": "Luba veebifunktsioonid",
     "anonymous": "Anonüümne",
@@ -679,6 +719,7 @@
     "rate_quality": "Hinda kvaliteeti",
     "pg_autolabel": "Automaatne märgistus",
     "pg_label_review": "Palub ülevaatamist",
+    "pg_label_none": "Märgistamata",
     "pg_ev_match_reverted": "Vaste tühistatud",
     "pg_ev_verified_pause": "Kinnitatud paus",
     "n_samples": "{n} proovi",
@@ -718,7 +759,15 @@
     "bp_required": "kohustuslik",
     "pg_runs_as": "kasutatakse väärtust {value}",
     "review_this_cycle": "See tsükkel",
-    "review_usual": "{name} tavaliselt"
+    "review_usual": "{name} tavaliselt",
+    "similarity": "Sarnasus",
+    "pg_similarity": "Sarnasus",
+    "match_similarity": "sarnasus {value}",
+    "chg_src_suggestions": "rakendatud soovitustest",
+    "chg_src_store": "Kogukonna poest",
+    "chg_src_undo_import": "taastatud toiminguga Võta import tagasi",
+    "chg_src_import": "impordist",
+    "sug_safety_fix": "Vajalik parandus"
   },
   "log": {
     "all_levels": "Kõik tasemed",
@@ -798,8 +847,8 @@
     "wipe_all_title": "Pühi kõik andmed",
     "wipe_all_msg": "⚠️ See kustutab jäädavalt KÕIK tsüklid ja profiilid. Seda ei saa tagasi võtta.",
     "wipe_all_ok": "Pühi kõik",
-    "force_stop_title": "Peata tsükkel jõuga",
-    "force_stop_msg": "Kas peatada aktiivne tsükkel kohe jõuga? Tsükkel salvestatakse katkestatuna.",
+    "force_stop_title": "Märgi tsükkel lõpetatuks",
+    "force_stop_msg": "Kas seade on lõpetanud? WashData salvestab tsükli lõpetatuna ja saadab lõpetamise teavituse. Tsükkel, mis on lühem kui Min Tsükli Kestus, salvestatakse ikkagi katkestatuna, välja arvatud juhul, kui see kestis vähemalt 55% mõne õpitud programmi tavapärasest kestusest. Kui peatasite programmi enne lõppu, kasutage selle asemel nuppu Tühista.",
     "store_import": "Impordi võrdlustsükkel",
     "store_share": "Jaga kogukonna poodi",
     "store_share_device": "Jaga seda seadet",
@@ -817,9 +866,20 @@
     "undo_import_ok": "Võta import tagasi",
     "undo_import_title": "Võta viimane import tagasi",
     "bp_replace_title": "Asenda installitud mall?",
-    "bp_replace_library_msg": "Home Assistantil on \"{name}\" teistsugune versioon. Kas asendada see mallide kogu versiooniga? Seda kasutavad automatiseerimised muutuvad koos sellega."
+    "bp_replace_library_msg": "Home Assistantil on \"{name}\" teistsugune versioon. Kas asendada see mallide kogu versiooniga? Seda kasutavad automatiseerimised muutuvad koos sellega.",
+    "cancel_cycle_title": "Tühista tsükkel",
+    "cancel_cycle_msg": "Kas tühistada tsükkel? See salvestatakse katkestatuna: lõpetamise teavitust ega mahalaadimise meeldetuletust ei saadeta ja WashData sellest ei õpi.",
+    "cancel_start_msg": "Kas tühistada käivitus? Midagi ei salvestata: lõpetamise teavitust ega mahalaadimise meeldetuletust ei saadeta ja WashData sellest ei õpi."
   },
   "msg": {
+    "usage_too_short": "Ajalugu pole veel piisavalt, et näidata, kui sageli see töötab.",
+    "usage_rate": "Umbes {per_week} tsüklit nädalas ({per_month} kuus)",
+    "usage_rate_one": "Umbes {per_week} tsükkel nädalas ({per_month} kuus)",
+    "usage_rate_other": "Umbes {per_week} tsüklit nädalas ({per_month} kuus)",
+    "usage_gap": ", tavaliselt iga {days} päeva järel",
+    "usage_gap_one": ", tavaliselt iga {days} päeva järel",
+    "usage_gap_other": ", tavaliselt iga {days} päeva järel",
+    "usage_none": "Sellel perioodil pole tsükleid.",
     "pg_canvas_empty3": "Vali ülalt tsükkel ja vajuta Käivita, et seda simuleerida. Seejärel hõljuta väärtuste lugemiseks, keri või näpista suumimiseks ja lohista liigutamiseks.",
     "pg_preset_delete_confirm": "Kas kustutada eelseadistus \"{name}\"?",
     "pg_preset_limit": "Eelseadistuste piir on täis ({n})",
@@ -837,7 +897,7 @@
     "artifact_header_other": "Selle tsükli jooksul tuvastati {n} anomaaliat",
     "artifact_pause_detail": "Võimsus langes umbes {n}s ajaks peaaegu nulli ja taastus siis. Tõenäoliselt avati uks või tsükkel peatati.",
     "artifact_spike_detail": "Ületas tavapärase võimsusriba umbes {n}s jooksul.",
-    "auto_label_intro": "Määrake profiilid märgistamata tsüklitele, mille sobivuse usaldus eemaldab läve.",
+    "auto_label_intro": "Määrake profiilid märgistamata tsüklitele, mille sarnasus ületab läve.",
     "cleanup_intro": "Kõik märgistatud tsüklid on kohakuti. Märgi kõrvalekalded ja eemalda nende märgistus (jäävad ajalukku, kuid ei kujunda enam seda profiili) või kustuta need.",
     "clear_debug_hint": "Ruumi vabastamiseks eemaldage salvestatud silumisandmed.",
     "collecting_data": "Andmete kogumine. Tsükleid on enne peenhäälestuse algust veel vaja: {need} ({current}/{min}).",
@@ -952,7 +1012,7 @@
     "toast_delete_failed": "Kustutamine ebaõnnestus: {error}",
     "toast_error": "Viga: {error}",
     "toast_failed": "Ebaõnnestus: {error}",
-    "toast_force_stop_failed": "Sunnitud peatamine ebaõnnestus: {error}",
+    "toast_force_stop_failed": "Lõpetatuks märkimine ebaõnnestus: {error}",
     "toast_name_required": "Nimi on nõutav",
     "toast_no_automation": "Siia ei saa automatiseerimist luua",
     "toast_profile_name_required": "Profiili nimi on nõutav",
@@ -1078,6 +1138,7 @@
     "coverage_gap_cluster": "{count} hiljutist märgistamata tsüklit kestusega umbes {min} min näivad olevat üks programm, mida pole veel loodud.",
     "pg_label_yes": "Märgistataks tsükli lõpus kui \"{name}\"",
     "pg_label_no": "Paluks ülevaatamist: {reason}",
+    "pg_label_skip": "Ei märgistataks ega küsitaks: {reason}",
     "live_match_debug_tip": "Usaldus: kui hästi praegune võimsuskõver vastab parimale kandidaatprofiilile (0-100%). Ebaselge: kahe parima kandidaadi skoorid erinevad teineteisest vähem kui 5% - silt jääb ebakindlaks, kuni tsükkel lõpeb.",
     "feedback_detected": "WashData tuvastas: {name}",
     "import_undo_hint": "Säilitatakse viimase impordi ({when}) eelne taastepunkt: {profiles} profiili ja {cycles} tsüklit.",
@@ -1102,9 +1163,8 @@
     "cycle_context_none": "Salvestis pole selle tsükli ümber ühtegi näitu (Home Assistant hoiab vaikimisi 10 päeva ajalugu).",
     "cycle_context_tip": "Ainult kuvamiseks: näitab võimsusanduri salvesti ajalugu selle tsükli ümber, kui see on veel alles. Katkenud käivituskatsete lisamiseks tulevastesse tsüklitesse kasutage sätet Kõvera eeljooks (Seaded > Tuvastamine > Tsükli Algus), mis muudab salvestatud kestusi.",
     "invalid_threshold_pair": "Peatumise Lävi ({stop} W) peab olema väiksem kui Käivitumise Lävi ({start} W). Midagi ei salvestatud; muutke mõlemat korraga.",
-    "end_gate_check_failed": "Soovitatud ajastussätteid ei õnnestunud selle seadme pauside suhtes kontrollida. Midagi ei salvestatud; proovige uuesti.",
+    "end_gate_check_failed": "Vajalikku parandust ei õnnestunud selle seadme tsüklite suhtes kontrollida. Midagi ei salvestatud; proovige uuesti.",
     "analysis_superseded": "Seaded või tsüklite andmed muutusid analüüsi ajal. Käivitage see uuesti.",
-    "analysis_check_failed": "Soovitatud ajastussätteid ei õnnestunud selle seadme pauside suhtes kontrollida. Käivitage see uuesti.",
     "apply_cycles_changed": "Soovituste rakendamise ajal salvestati tsükkel. Ühtegi sätet ei muudetud ja soovitused tühjendati. Käivitage soovituste analüüs uuesti.",
     "bp_admin_only": "Malle installib administraator.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1134,7 +1194,8 @@
     "extend_no_history": "Home Assistant ei ole pärast tsüklit selle pistiku näite salvestanud.",
     "extend_overlaps": "Lõppu ei saa nihutada järgmise tsükli algusest kaugemale.",
     "extend_too_far": "Lõppu saab nihutada salvestatud tsüklist kõige rohkem 4 h kaugemale.",
-    "extend_not_live": "Pikendada saab ainult tsüklit, mille on salvestanud see seade."
+    "extend_not_live": "Pikendada saab ainult tsüklit, mille on salvestanud see seade.",
+    "toast_cancel_failed": "Tühistamine ebaõnnestus: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Nõudepesumasin: sekundid allpool Peatumise Läve alates viimasest tegevusest, mida on vaja lõpliku tühjenduse ootamise lõpetamiseks pärast eeldatavat kestust",
@@ -1239,7 +1300,7 @@
       "label": "Ajastus ja Valvekoer"
     },
     "triggers": {
-      "intro": "Valikulised lisad: lõpu päästik, ukseandur, pausi lüliti ja mahalaadimise meeldetuletus.",
+      "intro": "Valikulised lisad: lõpu päästik, ukseandur, pausi lüliti ja mahalaadimise kinnitus.",
       "label": "Päästikud ja Uksed"
     }
   },
@@ -1269,15 +1330,15 @@
       "label": "Maks Kortsudevastane Võimsus"
     },
     "auto_label_confidence": {
-      "doc": "Vaste skoor tsükli lõpus, millest alates programm märgistatakse küsimata. Suurendage seda suurema kindluse jaoks; vähendage, et rohkem tsükleid automaatselt märgistada. Hoidke see suurem kui Õppimise Usaldus.",
-      "label": "Automaatse Sildi Usaldus"
+      "doc": "Sarnasus tsükli lõpus, millest alates programm märgistatakse küsimata. Suurendage seda suurema kindluse jaoks; vähendage, et rohkem tsükleid automaatselt märgistada. Hoidke see suurem kui Õppimise Sarnasus.",
+      "label": "Automaatse Sildi Sarnasus"
     },
     "auto_maintenance": {
       "doc": "Öine puhastus: märgistab vanad tsüklid, mis nüüd selgelt sobivad mõne programmiga, ehitab programmide kõverad uuesti, värskendab anomaaliate tähiseid ja tsüklite tervist ning eemaldab silumisjäljed, kui \"Salvesta Silumise Jäljed\" on väljas. Tsüklid ja nende võimsusjäljed säilitatakse alati.",
       "label": "Automaatne Hooldus (öine puhastus)"
     },
     "completion_min_seconds": {
-      "doc": "Sellest lühemad tsüklid (testkäivitused, ukse avamine soki lisamiseks) salvestatakse olekuga Katkestatud ja nende kohta lõputeavitust ei saadeta.",
+      "doc": "Sellest lühemad tsüklid (testkäivitused, ukse avamine soki lisamiseks) salvestatakse olekuga Katkestatud ja nende kohta lõputeavitust ei saadeta. Lühike programm, mille WashData on õppinud, loetakse siiski lõpetatuks, kui see kestis vähemalt 55% oma tavapärasest kestusest ja vähemalt 2,5 min (pumbal 5 s).",
       "label": "Min Tsükli Kestus"
     },
     "curve_preroll_seconds": {
@@ -1340,8 +1401,8 @@
       "label": "Min Kestus (Katkestatud)"
     },
     "learning_confidence": {
-      "doc": "Väikseim vasteskoor lõppenud tsükli sildistamiseks. Selge võitja saab sildi; napp tulemus läheb vahekaardi Tsüklid ülevaatusjärjekorda. Sellest allpool ei sildistata ega küsita midagi. Hoidke see väiksem kui Automaatse Sildi Usaldus.",
-      "label": "Õppimise Usaldus"
+      "doc": "Väikseim sarnasus lõppenud tsükli sildistamiseks. Selge võitja saab sildi; napp tulemus läheb vahekaardi Tsüklid ülevaatusjärjekorda. Sellest allpool ei sildistata ega küsita midagi. Hoidke see väiksem kui Automaatse Sildi Sarnasus.",
+      "label": "Õppimise Sarnasus"
     },
     "linked_device": {
       "doc": "Valikuline. Kuvage see WashData seade Home Assistantis teise seadme (nt nutipistiku) all kui \"Ühendatud ... kaudu\".",
@@ -1412,12 +1473,11 @@
       "label": "Reaalajas Edenemise Teenused"
     },
     "notify_only_when_home": {
-      "doc": "Saatke teavitusi ainult siis, kui vähemalt üks ülalolevatest inimestest on kodus.",
       "label": "Teavita Ainult Kodus Olles"
     },
     "notify_people": {
-      "doc": "person.* olemid, mida „Teavita Ainult Kodus Olles” kontrollib.",
-      "label": "Inimesed (Ainult Kodus Olles)"
+      "doc": "Teavitused ootavad, kuni vähemalt üks neist inimestest on kodus. Jätke tühjaks, et teavitada alati.",
+      "label": "Teavita Ainult, Kui Keegi Neist Inimestest On Kodus"
     },
     "notify_pre_complete_message": {
       "doc": "Iga reaalajas edenemisuuenduse tekst. Malli muutujad: {device}, {program}, {minutes} (järelejäänud minutid), {finish_time} (eeldatav lõpp, nt 14:30). Muu muutuja korral kasutatakse vaiketeksti.",
@@ -1444,15 +1504,15 @@
       "label": "Teavituse Pealkiri"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minutid pärast tsükli lõppu enne \"masina mahalaadimise\" meeldetuletust. 0 keelab selle.",
-      "label": "Mahalaadimise Meeldetuletuse Viivitus"
+      "doc": "Minutid pärast tsükli lõppu enne meeldetuletust ja korduste vahel.",
+      "label": "Meeldetuletuse Viivitus"
     },
     "notify_unload_repeat": {
-      "doc": "Saadab mahalaadimise meeldetuletuse iga „Mahalaadimise Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus). Vajab üht neist: Ukse Anduri Olem, Mahalaadimise Kinnituse Olem või „Kinnita Mahalaadimine Käsitsi“.",
+      "doc": "Saadab meeldetuletuse iga „Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus). Kui telefoni omanik pole kodus, kuvatakse selle asemel „Tuleta kodus meelde“: tema telefonid vaikivad ja saavad ühe meeldetuletuse, kui ta koju jõuab.",
       "label": "Korda, kuni on maha laaditud"
     },
     "off_delay": {
-      "doc": "Kui kaua peab võimsus madalal püsima, enne kui tsükkel on lõppenud. Kui võimsus selle aja jooksul taastub, tsükkel jätkub. Nõudepesumasinad võivad kuivatamise ajal olla 20-60 min jõude, seega seadke see sellest pikemaks.",
+      "doc": "Lühim aeg, mille jooksul peab võimsus madalal püsima, enne kui tsükkel on lõppenud. Kui võimsus selle aja jooksul taastub, tsükkel jätkub. Pikki pause, näiteks nõudepesumasina kuivatamist, katab Min Väljalülitumise Vahe, seega ei pea see säte neist kauem kestma.",
       "label": "Väljalülitumise Viivitus"
     },
     "pause_cuts_power": {
@@ -1484,7 +1544,7 @@
       "label": "Min Kestuse Suhe"
     },
     "profile_match_threshold": {
-      "doc": "Reaalajas vaste skoor, mida tsükkel vajab, enne kui nutikas lõpetamine või kortsudevastane lõpetamine tohib selle varem lõpetada. Kuvatavat programmi see ei muuda. Tõstke seda, kui nõrgad vasted lõpetavad tsükleid liiga vara; langetage, kui selged vasted ootavad väljalülitumise viivituse ära.",
+      "doc": "Sarnasus, mida reaalajas vaste vajab, enne kui nutikas lõpetamine või kortsudevastane lõpetamine tohib tsükli varem lõpetada. Kuvatavat programmi see ei muuda. Tõstke seda, kui nõrgad vasted lõpetavad tsükleid liiga vara; langetage, kui selged vasted ootavad väljalülitumise viivituse ära.",
       "label": "Vaste Lävi"
     },
     "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
     },
     "unload_confirm_entity": {
       "label": "Mahalaadimise Kinnituse Olem",
-      "doc": "Valikuline. Mis tahes olem, mis kinnitab, et sisu on välja võetud, masinatele ilma ukseandurita (nupp, input_button, liikumisandur, stseen). Kinnituseks loetakse iga olekumuutust, välja arvatud väljalülitumine või kättesaamatuks muutumine. Lülitab sisse ka mahalaadimise meeldetuletuse."
-    },
-    "unload_track_without_door": {
-      "label": "Kinnita Mahalaadimine Käsitsi",
-      "doc": "Kasutage mahalaadimise meeldetuletust ilma ukseanduri või kinnitusolemita. Kinnitage mahalaadimine oma automaatikast nupuga „Märgi mahalaadituks“ või teenusega ha_washdata.mark_unloaded. Eiratakse, kui Ukse Anduri Olem on määratud."
+      "doc": "Valikuline. Mis tahes olem, mis kinnitab, et sisu on välja võetud, masinatele ilma ukseandurita (nupp, input_button, liikumisandur, stseen). Kinnituseks loetakse iga olekumuutust, välja arvatud väljalülitumine või kättesaamatuks muutumine."
     },
     "notify_icon_color": {
       "label": "Teavituse Värv",
@@ -1608,6 +1664,14 @@
     },
     "share_name": {
       "doc": "Näita oma konto nime jagatud tsüklite üleslaadijana. Väljas: jagatakse ilma nimeta."
+    },
+    "notify_unload_enabled": {
+      "label": "Mahalaadimise Meeldetuletus",
+      "doc": "Tuletab pärast tsükli lõppu meelde sisu välja võtta. Töötab iseseisvalt: puudutage teavitusel „Maha laaditud“ (mobiilirakendus) või vajutage nuppu „Märgi mahalaadituks“. Mahalaadimise kinnitab ka Ukse Anduri Olem või Mahalaadimise Kinnituse Olem (Päästikud ja Uksed)."
+    },
+    "notify_unload_message": {
+      "label": "Meeldetuletuse Sõnum",
+      "doc": "Meeldetuletuse tekst. Muutujad: {device}, {duration} (minutid lõpust), {duration_hm} (1 h 05 min), {delay} (Meeldetuletuse Viivitus). Muu muutuja korral kasutatakse vaiketeksti."
     }
   },
   "setting_group": {
@@ -1688,6 +1752,12 @@
     },
     "profile_evidence": {
       "label": "Profiili alusandmed"
+    },
+    "unload_confirmation": {
+      "label": "Mahalaadimise Kinnitus"
+    },
+    "pump": {
+      "label": "Pump"
     }
   },
   "status": {
@@ -1698,7 +1768,7 @@
     "clear": "Ühemõtteline",
     "completed": "Lõpetatud",
     "fine_tuning": "kohe peenhäälestus...",
-    "force_stopped": "Jõud peatus",
+    "force_stopped": "Sundpeatatud",
     "idle": "Tühikäik",
     "interrupted": "Katkestatud",
     "ready": "Töötlemiseks valmis",
@@ -1767,10 +1837,13 @@
     "auto_label_complete": "Automaatne silt on lõpetatud",
     "automation_deleted": "Automaatika kustutatud",
     "correction_submitted": "Parandus esitatud",
-    "cycle_force_stopped": "Tsükkel sundpeatatud",
+    "cycle_force_stopped": "Tsükkel märgiti lõpetatuks",
     "cycle_labelled": "Tsükkel märgistatud",
     "cycle_paused": "Tsükkel peatatud",
     "cycle_resumed": "Tsükkel jätkus",
+    "marked_unloaded": "Märgitud mahalaadituks",
+    "unload_nothing_waiting": "Midagi ei oota mahalaadimist",
+    "mark_unloaded_failed": "Mahalaadituks märkimine ebaõnnestus: {error}",
     "cycle_trimmed": "Tsükkel kärbitud",
     "cycles_merged": "Tsüklid liidetud",
     "envelope_rebuilt": "Ümbrik ümber ehitatud",
@@ -1845,7 +1918,10 @@
     "store_import_failed": "Import ebaõnnestus: {error}",
     "store_imported": "Imporditud profiili {profile}",
     "store_no_appliance": "Määra kõigepealt seadetes seadme bränd ja mudel.",
+    "store_not_english": "Kogukonna pood võtab vastu ainult ingliskeelset teksti: tähed A-Z, numbrid ja tavalised kirjavahemärgid, kuni {max} märki. Muuda \"{value}\" ja jaga uuesti.",
+    "store_no_letter_or_digit": "Kogukonna poodi jagatav nimi peab sisaldama vähemalt üht tähte või numbrit. Muuda \"{value}\" ja jaga uuesti.",
     "store_share_failed": "Jagamine ebaõnnestus: {error}",
+    "store_already_shared": "See tsükkel on juba kogukonna poes programmina \"{program}\".",
     "store_shared": "Jagatud kogukonna poodi - ootab ülevaatust.",
     "appliance_added": "Seade lisatud - ootab heakskiitu",
     "brand_added": "Bränd lisatud - ootab heakskiitu",
@@ -1920,7 +1996,9 @@
     "copy_failed": "Kopeerimine ebaõnnestus. Vali tekst ja kopeeri käsitsi.",
     "automation_label_failed": "Automatiseerimine loodud, kuid WashData silti või kategooriat ei saanud lisada.",
     "review_answered": "Salvestatud: {program}",
-    "cycle_extended": "Tsükli lõpp nihutatud; salvestatud näidud lisati"
+    "cycle_extended": "Tsükli lõpp nihutatud; salvestatud näidud lisati",
+    "cycle_cancelled": "Tsükkel tühistatud",
+    "cancel_no_cycle": "Tühistamiseks pole aktiivset tsüklit"
   },
   "suggestion": {
     "observed_label": "Mõõdetud",
@@ -1929,21 +2007,9 @@
         "higher": "Märgistab automaatselt vähem tsükleid; rohkem suunatakse ülevaatusele",
         "lower": "Märgistab automaatselt rohkem tsükleid; mõnda võidakse valesti tuvastada"
       },
-      "end_energy_threshold": {
-        "higher": "Sulgeb ainult tsüklid, mis kasutasid olulisel määral energiat",
-        "lower": "Sulgeb ka lühemad või madalama energiatarbe tsüklid"
-      },
       "learning_confidence": {
-        "higher": "Õpib ainult väga kindlatest vastetest – aeglasem, kuid usaldusväärsem",
+        "higher": "Õpib ainult lähedastest vastetest; aeglasem, kuid usaldusväärsem",
         "lower": "Õpib rohkematest tsüklitest; mudel võib olla müraram"
-      },
-      "min_off_gap": {
-        "higher": "Enne uue tsükli algust on vajalik pikem tegevusetus",
-        "lower": "Lühike tegevusetus käivitab uue tsükli – järjestikused käivitused võivad jaguneda"
-      },
-      "min_power": {
-        "higher": "Vähem tundlik ooterežiimi tarbimise suhtes; võib vahele jätta vaikse töörežiimi",
-        "lower": "Tundlikum; võib logida ooterežiimi tarbimise tegevusena"
       },
       "no_update_active_timeout": {
         "higher": "Rohkem aega enne tsükli kinni jäänuks kuulutamist",
@@ -1954,7 +2020,7 @@
         "lower": "Kiirem lõpu tuvastamine – sobib hästi selge sisse/välja seadmetele"
       },
       "profile_match_threshold": {
-        "higher": "Kinnitab ainult suure kindlusega vasteid; rohkem tsükleid jääb märgistamata",
+        "higher": "Kinnitab ainult lähedasemaid vasteid; rohkem tsükleid jääb märgistamata",
         "lower": "Sobib rohkema tsükliga; mõnda võib olla veidi vale"
       },
       "start_threshold_w": {
@@ -1977,17 +2043,12 @@
       "match_interval_capped": "Piiratud nii, et {persistence} järjestikust vastet mahuks lühima programmi ({shortest}s) {pct}% sisse; ainuüksi uuendustempo (mediaan={median}s) oleks soovitanud pikemat intervalli.",
       "match_interval_floored": "Lühim programm ({shortest}s) piiraks selle väärtusega {cap}s, mis jääb alla {minimum}s miinimumi, seega kasutatakse miinimumi: {persistence} järjestikust vastet võtab {budget}s, üle {pct}% sellest programmist. Sobitamine käib ainult näidu saabudes (mediaan={median}s), seega see ei maksa midagi.",
       "max_duration_ratio": "Põhineb märgistatud tsüklite kestustel (p95={p95}).",
-      "min_off_gap": "Põhineb {gaps} täheldatud tsüklitevahelisel pausil (p05={p05}s). Seadme alampiir: {floor}s.",
-      "min_off_gap_bridge": "Mõõdetud nii, et katab tsükli pikima vaikse lõigu: {span}s + 60s puhver, {spans} sillatud vahest {cycles} puhta tsükli lõikes (jääb alla teie lühima järjestikuste käivituste vahelise pausi, mis on {ceiling}s).",
-      "min_power": "40% madalaimast aktiivvõimsusest p05 juures ({p05}W) {cycles} puhta tsükli lõikes, hoides väljalülituse läve alla tegeliku tarbimise.{excl}",
       "no_update_timeout": "Põhineb täheldatud uuendustempol (p95={p95}s) * 20 (min 60s).",
       "off_delay_device_floor": "Kasutati seadmepõhist ohutut miinimumi seadmele {device} ({floor}s).",
       "off_delay_generic_floor": "Kasutati üldist ohutut miinimumi ({floor}s).",
       "off_delay_pauses": "Mõõdetud kestma kauem kui tegelikud pausid: p95 tsüklisisene paus {p95}s + 60s puhver, {pauses} pausist {cycles} puhta tsükli lõikes (alampiir {floor}s).",
       "standby_floor": "Iga viimane tsükkel tarbis lõppedes endiselt {idle} W, seega alla selle jääv lävi ei tuvasta kunagi seadme väljalülitumist. Hoitud sellest kõrgemal; salvestatud {cycles} puhast tsüklit ei ole kunagi peatunud selle all üle {pause} s.",
-      "thr_batch": "Veidi üle madalaima aktiivvõimsuse (p05) {cycles} tsükli lõikes ({p05}W), et käivitused tabataks vara ja seiskamislävi jääks alla madalaima töövõimsuse.",
       "watchdog": "Hoitakse nii madal kui ohutu (veidi üle p95 uuendusintervalli {p95}s ja vähemalt 2x proovivõtu intervall {median}s, min 30s), et seiskumised tuvastataks kiiresti ilma valeseisakuteta.",
-      "end_energy_floor": "Tõstetud miinimumini, mis tuleneb peatumise lävest ({stop} W) väljalülitumise viivituse ({off_delay} s) jooksul; sellest madalamal saab tsükkel lõppeda ainult varumehhanismi kaudu.",
       "max_duration_ratio_default": "Taastatud vaikeväärtus: madalam ülempiir lükkab õige programmi tagasi alati, kui tsükkel kestab tavalisest kauem.",
       "min_duration_ratio_default": "Taastatud vaikeväärtus: kõrgem alampiir takistab käimasoleva tsükli tuvastamist, kuni see on juba hästi käima läinud.",
       "start_above_running": "Selle seadme tüüpiline madal töövõimsus on {low} W, kuid käivitumise lävi on {start} W, seega sellel tasemel töötav tsükkel ei käivitu kunagi. Käivitumise lävi seatakse poolele sellest tasemest, peatumise lävi sellest allapoole."
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Vastendatud programmi nimi. Sildistamata tähendab, et tsükli lõpus ei sobitunud ükski profiil.",
-    "status_tip": "Tsükli tulemus: Lõpetatud (loomulik lõpp), Katkestatud (järsk võimsuse langus), Jõuga peatatud (käsitsi) või Vajab ülevaatust (tagasiside ootel).",
+    "status_tip": "Tsükli tulemus: Lõpetatud (lõppes ise või nupuga Märgi lõpetatuks), Katkestatud (järsk võimsuse langus või Tühista), Sundpeatatud (lõpetas ohutuspiirang või valvekoer) või Vajab ülevaatamist (tagasiside ootel).",
     "date_tip": "Kuupäev ja kellaaeg, mil tsükkel algas.",
     "duration_tip": "Tsükli kogukestus algusest lõpuni.",
     "energy_tip": "Kokku tarbitud energia (kWh), arvutatud võimsusest aja jooksul.",
     "cost_tip": "Selle tsükli energiakulu, fikseeritud lõpetamisel. Kui Ajaliselt Kaalutud Maksumus on sees, arvestatakse iga hetke selle enda hinnaga; muidu lõpu hinnaga. Selle täitmiseks määra hind seadetes.",
-    "confidence_tip": "Profiili vaste usaldus (0-100%). Kui täpselt tsükli võimsuskõver vastas tuvastatud programmile.",
     "flags_tip": "Tsükli ülevaatus-, anomaalia- ja allika embleemid. Hõljutage ikooni kohal üksikasja nägemiseks.",
     "cost_dynamic_tip": "Ajaliselt kaalutud: arvestatud tsükli ajal kehtinud hinna järgi (tegelik {price} {cur}/kWh).",
     "dbg_conf": "Usald.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Kui sarnased on tsükli võimsuskõver, kestus ja energia programmi omadega, vahemikus 0 kuni 1. See on sarnasus, mitte tõenäosus, et programm on õige."
   },
   "stat": {
     "avg": "keskm.",
@@ -2049,7 +2110,7 @@
     "last_run": "viimane käivitus {v}",
     "score": "skoor {pct}%",
     "duration_cv": "kestuse CV {pct}%",
-    "avg_confidence": "keskm. usaldus {pct}%"
+    "avg_similarity": "keskm. sarnasus {value}"
   },
   "pg_evd": {
     "detected": "Tuvastaja tuvastas, et tsükkel oli alanud.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Brändi pole loendis? Lisa see kogukonna kataloogi",
     "add_appliance": "Mudelit pole loendis? Lisa oma seade kogukonna kataloogi",
-    "add_profile": "Lisa sellele seadmele profiil kogukonna saidil"
+    "add_profile": "Lisa sellele seadmele profiil kogukonna saidil",
+    "sug_safety_fix": "Parandab sätte, mis takistab selle seadme tsükleid lõppemast või käivitumast. Seda ei saa vaigistada."
   },
   "task": {
     "reprocess": {
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Poest allalaadimine"
+    },
+    "store_upload": {
+      "running": "Poodi jagamine"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Ükski programm ei sobinud",
-    "below_floor": "Madalam kui Õppimise Usaldus",
+    "below_floor": "Madalam kui Õppimise Sarnasus",
     "ambiguous": "Märgitud ebaselgeks",
     "margin": "Liiga lähedal teisele kandidaadile",
     "unknown_profile": "Programmi pole enam olemas",

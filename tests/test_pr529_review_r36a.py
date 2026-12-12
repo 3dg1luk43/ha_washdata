@@ -11,8 +11,8 @@
   the same door ended it.
 * A stopped cycle whose last sample is NaN (a wholesale import keeps one) read
   as idling below the Stop Threshold and offset the cycles idling above it.
-* A Start withdrawn as inverted against a locked Stop left the Min Power cascade
-  its derived Stop had made.
+* A Start withdrawn as inverted against a locked Stop left the cascade its
+  derived Stop had made.
 """
 from __future__ import annotations
 
@@ -22,23 +22,23 @@ from unittest.mock import MagicMock, patch
 from custom_components.ha_washdata import match_rules
 from custom_components.ha_washdata.const import (
     CONF_DEVICE_TYPE,
-    CONF_MIN_OFF_GAP,
-    CONF_MIN_POWER,
-    CONF_OFF_DELAY,
+    CONF_NO_UPDATE_ACTIVE_TIMEOUT,
+    CONF_POWER_OFF_THRESHOLD_W,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
+    CONF_WATCHDOG_INTERVAL,
     DOMAIN,
     STATE_PAUSED,
 )
-from custom_components.ha_washdata.learning import OWNER_BATCH
 from custom_components.ha_washdata.suggestion_engine import (
+    OWNER_OPERATIONAL,
+    OWNER_START_THRESHOLD,
     SuggestionEngine,
     _idle_evidence_w,
     detect_standby_above_stop,
 )
 
 from .test_issue_524_door_ends_cycle import DOOR, OPTS, WASH_S, _paused_washer, _tick
-from .test_pr529_review_r35a import _Store
 
 # ── An incomplete fired #530 record starts the check afresh ──────────────────
 
@@ -194,10 +194,27 @@ def test_a_nan_last_sample_does_not_hide_a_standby_above_stop() -> None:
 # ── A withdrawn Start takes the cascades derived from it ─────────────────────
 
 
-class _LockedStore(_Store):
+class _LockedStore:
+    """The suggestion half of ProfileStore, in memory, with locked keys."""
+
     def __init__(self, locked: list[str]) -> None:
-        super().__init__()
+        self.suggestions: dict[str, Any] = {}
         self.locked = locked
+
+    def get_suggestions(self) -> dict[str, Any]:
+        return self.suggestions
+
+    def set_suggestion(self, key, value, reason=None, reason_key=None, reason_params=None, flags=None):
+        from custom_components.ha_washdata.profile_store import SUGGESTION_FLAG_KEYS  # noqa: PLC0415
+
+        entry: dict[str, Any] = {"value": value, "reason": reason}
+        for flag in SUGGESTION_FLAG_KEYS:
+            if flags and flags.get(flag):
+                entry[flag] = flags[flag]
+        self.suggestions[key] = entry
+
+    def delete_suggestion(self, key) -> None:
+        self.suggestions.pop(key, None)
 
     def get_locked_suggestions(self) -> list[str]:
         return list(self.locked)
@@ -205,22 +222,24 @@ class _LockedStore(_Store):
 
 _WASHER_OPTS = {
     CONF_DEVICE_TYPE: "washing_machine", CONF_START_THRESHOLD_W: 10.0,
-    CONF_STOP_THRESHOLD_W: 4.0, CONF_MIN_POWER: 5.0,
-    CONF_OFF_DELAY: 300, CONF_MIN_OFF_GAP: 300,
+    CONF_STOP_THRESHOLD_W: 4.0, CONF_POWER_OFF_THRESHOLD_W: 2.0,
+    CONF_WATCHDOG_INTERVAL: 60, CONF_NO_UPDATE_ACTIVE_TIMEOUT: 120,
 }
 
 
 def test_a_start_inverted_against_a_locked_stop_leaves_no_cascade_of_its_own() -> None:
     """Start 2 W proposed, Stop locked at 4 W: reconcile derived Stop 1.6 W and from
-    it Min Power 1.3 W; the lock dropped the Stop, the pair check the Start, and
-    the Min Power stayed without the change that justified it. An Off Delay
-    proposed beside it keeps its own Min Off Gap cascade."""
+    it Power-Off 1.0 W; the lock dropped the Stop, the pair check the Start, and
+    the Power-Off stayed without the change that justified it. A watchdog proposed
+    beside it keeps its own timeout cascade."""
     store = _LockedStore([CONF_STOP_THRESHOLD_W])
     eng = SuggestionEngine(MagicMock(), "e", store, device_type="washing_machine")
     eng._entry_options = lambda: dict(_WASHER_OPTS)  # noqa: SLF001
-    store.set_suggestion(CONF_START_THRESHOLD_W, 2.0, reason="r", flags={"owner": OWNER_BATCH})
-    store.set_suggestion(CONF_OFF_DELAY, 600, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(
+        CONF_START_THRESHOLD_W, 2.0, reason="r", flags={"owner": OWNER_START_THRESHOLD}
+    )
+    store.set_suggestion(CONF_WATCHDOG_INTERVAL, 150, reason="r", flags={"owner": OWNER_OPERATIONAL})
     eng._reconcile_stored_suggestions()  # noqa: SLF001
-    assert set(store.suggestions) == {CONF_OFF_DELAY, CONF_MIN_OFF_GAP}
-    assert store.suggestions[CONF_MIN_OFF_GAP]["cascade"] is True
-    assert store.suggestions[CONF_MIN_OFF_GAP]["value"] == 600
+    assert set(store.suggestions) == {CONF_WATCHDOG_INTERVAL, CONF_NO_UPDATE_ACTIVE_TIMEOUT}
+    assert store.suggestions[CONF_NO_UPDATE_ACTIVE_TIMEOUT]["cascade"] is True
+    assert store.suggestions[CONF_NO_UPDATE_ACTIVE_TIMEOUT]["value"] == 300

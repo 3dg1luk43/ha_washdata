@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "devtools"))
 
@@ -113,6 +115,16 @@ def test_compare_pairs_rows_and_counts_flips() -> None:
     assert "labelled +1" in dev_line and "wrong -1" in dev_line
     assert any(x.startswith("TOTAL gate:") for x in lines)
 
+
+
+def test_compare_refuses_an_arm_whose_last_live_replay_failed() -> None:
+    """PR #558 review round 18: a failed final replay keeps the truth sequence, so
+    its lab=None was paired and reported as a label change."""
+    lines: list[str] = []
+    before = _doc([_row(True, "A")])
+    after = _doc([{**_row(True, None), "live_error": True}])
+    assert cl.compare_docs(before, after, out=lines.append) == 2
+    assert any("live replay failed" in x for x in lines)
 
 def test_compare_refuses_unpaired_sequences_and_reports_nothing_to_pair() -> None:
     lines: list[str] = []
@@ -247,6 +259,31 @@ async def test_shipped_step_gate_label_is_stored_and_unasked_cycles_are_not_answ
     assert lm.answers == []
 
 
+class _ResA:
+    best_profile = "A"
+    confidence = 0.7
+
+
+@pytest.mark.parametrize(
+    ("live", "expected"),
+    [
+        (("A", 5000.0), 5000.0),   # committed live: the live expected duration
+        (("B", 6000.0), 5400.0),   # another programme shown: A's own average
+        ((None, None), 5400.0),    # never committed live (register item 581)
+    ],
+)
+async def test_shipped_step_live_commit_passes_the_managers_expected_duration(
+    live, expected
+) -> None:
+    st, data = _FakeStore(), {"past_cycles": []}
+    lm = _FakeLearning(st, raise_it=False)
+    await cl._shipped_step(  # noqa: SLF001
+        lm, st, data, {"id": "c1"}, 0, _ResA(), None, 0.7, 3600.0, "A", "shipped",
+        cl.answer_rng(0, "x"), live=live)
+    _stored, kw = lm.calls[0]
+    assert kw["detected_profile"] == "A" and kw["predicted_duration"] == expected
+
+
 def test_start_ts_reads_a_naive_stamp_as_utc(monkeypatch) -> None:
     """Older stores carry naive stamps; .timestamp() read them as the machine's
     local time, so they sorted hours off against aware ones."""
@@ -295,3 +332,90 @@ def test_a_trace_too_short_for_a_final_match_has_no_winner() -> None:
     matched it anyway. Its stand-in result names no programme."""
     res = cl._no_match()
     assert res.best_profile is None and res.ambiguity_margin == 0.0
+
+
+def test_a_failed_live_replay_is_not_a_cycle_with_no_commit(monkeypatch) -> None:
+    """PR #558 review round 8: a replay that returned ``{"error": ...}`` read as
+    "never committed" and was scored on the no-commit path; it is counted apart."""
+    import types  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import playground  # noqa: PLC0415
+
+    monkeypatch.setattr(playground, "simulate_cycle_detail", lambda *_a, **_k: {"error": "x"})
+    mgr = types.SimpleNamespace(
+        config_entry=types.SimpleNamespace(data={}, options={}),
+        detector=types.SimpleNamespace(config=None),
+    )
+    assert cl._live_end(None, mgr, {}) is None  # noqa: SLF001
+    rows = [
+        {"ok": True, "ok50": True, "lab": "A", "truth": "A", "q": False, "live_error": True},
+        {"ok": True, "ok50": True, "lab": "A", "truth": "A", "q": False, "live": None},
+    ]
+    assert cl.tally(rows)["live_error"] == 1
+    assert "live replay errors 1" in cl.fmt_tally(cl.tally(rows))
+
+
+async def test_a_failed_live_replay_stops_the_arm(monkeypatch) -> None:
+    """PR #558 review round 17: the failed row still ran the shipped learning step
+    on the non-live fallback, so every later row rested on a step no live run took.
+    The arm stops at the failure, marked; compare refuses to pair a short arm."""
+    import types  # pylint: disable=import-outside-toplevel
+    from unittest.mock import AsyncMock  # pylint: disable=import-outside-toplevel
+
+    st = types.SimpleNamespace(
+        async_rebuild_envelope=AsyncMock(),
+        async_match_profile=AsyncMock(return_value=cl._no_match()),  # noqa: SLF001
+        get_profiles=lambda: {},
+    )
+    mgr = types.SimpleNamespace(_learning_confidence=0.5, device_type="washing_machine")
+    monkeypatch.setattr(cl.E, "base_data", lambda _dev: {"profiles": {}})
+    monkeypatch.setattr(cl.E, "fresh_store", lambda *_a: (st, mgr))
+    monkeypatch.setattr(cl.E, "query_points", lambda _c: [(float(i), 100.0) for i in range(40)])
+    monkeypatch.setattr(cl.E, "cycle_duration", lambda *_a: 39.0)
+    monkeypatch.setattr(cl, "_learning_pass", lambda _m: object())
+    monkeypatch.setattr(cl, "_live_end", lambda *_a: None)
+    steps: list[int] = []
+
+    async def _step(*_a, **_k):
+        steps.append(1)
+        return "A", False, False
+
+    monkeypatch.setattr(cl, "_shipped_step", _step)
+    arm = sorted(cl.ANSWER_SHARE)[0]
+    seq = [{"profile_name": "A"}, {"profile_name": "A"}]
+    _t, rows = await cl.run_arm(types.SimpleNamespace(path="x"), arm, seq, [], {}, live_commit=True)
+    assert steps == []
+    assert len(rows) == 1 and rows[0]["live_error"] is True
+
+
+def test_a_replay_that_kept_no_end_shows_no_live_programme(monkeypatch) -> None:
+    """PR #558 review round 17: with no kept end, the outcome still named the last
+    match, which then read as the programme live showed at this cycle's end."""
+    import types  # pylint: disable=import-outside-toplevel
+
+    from custom_components.ha_washdata import playground  # noqa: PLC0415
+
+    mgr = types.SimpleNamespace(
+        config_entry=types.SimpleNamespace(data={}, options={}),
+        detector=types.SimpleNamespace(config=None),
+    )
+    out = {"outcome": {"detected": False, "matched_profile": "A", "expected_s": 5000.0}}
+    monkeypatch.setattr(playground, "simulate_cycle_detail", lambda *_a, **_k: out)
+    assert cl._live_end(None, mgr, {}) == (None, None)  # noqa: SLF001
+    out["outcome"] = {"detected": True, "matched_profile": "A", "expected_s": 5000.0}
+    assert cl._live_end(None, mgr, {}) == ("A", 5000.0)  # noqa: SLF001
+    out["outcome"] = {"detected": True, "matched_profile": None}
+    assert cl._live_end(None, mgr, {}) == (None, None)  # noqa: SLF001
+
+
+def test_the_summary_leaves_an_incomplete_arm_out_of_the_rates() -> None:
+    """PR #558 review round 19: one labelled cycle and a failed replay read as 50%
+    labelled in the device-type and total rates."""
+    lines: list[str] = []
+    doc = _doc([_row(True, "A"), {**_row(False, None), "live_error": True}])
+    doc["devices"].append({"path": "u/other.json", "dev": "washing_machine", "seeds": 2,
+                           "arms": {"gate": [_row(True, "A"), _row(True, "A")]}})
+    cl.summarize(doc, out=lines.append)
+    total = next(x for x in lines if x.startswith("TOTAL gate:"))
+    assert "n 2 " in total and "labelled 100.0%" in total
+    assert any("incomplete" in x for x in lines if x.startswith("u/washer.json"))

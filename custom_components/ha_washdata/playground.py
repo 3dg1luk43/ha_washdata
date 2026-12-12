@@ -46,6 +46,7 @@ from . import ghost_rules
 from . import match_rules
 from . import notification_rules as notif_rules
 from . import progress as progress_mod
+from . import spin_rhythm
 from .options_utils import option_float, option_int
 from .signal_processing import (
     compact_price_timeline,
@@ -55,6 +56,7 @@ from .signal_processing import (
 )
 from .const import (
     CONF_ANTI_WRINKLE_ENABLED,
+    DEVICE_TYPE_WASHING_MACHINE,
     CONF_ANTI_WRINKLE_IDLE_TIMEOUT,
     CONF_DISHWASHER_END_SPIKE_QUIET_RELEASE,
     CONF_SMART_TERMINATION_DURATION_RATIO,
@@ -98,9 +100,11 @@ from .const import (
     STATE_FINISHED,
     STATE_IDLE,
     STATE_OFF,
+    STATE_PAUSED,
     STATE_RUNNING,
     STATE_STARTING,
     STATE_UNKNOWN,
+    EndGate,
     TerminationReason,
     WATCHDOG_LATE_TICK_FACTOR,
     resolve_watchdog_interval_default,
@@ -119,6 +123,7 @@ from .profile_store import (
     MatchResult,
     ProfileStore,
     decompress_power_data,
+    shapes_profile,
 )
 from .detector_config import (
     terminal_drop_baseline_for,
@@ -381,6 +386,8 @@ _PLAYGROUND_START_DT = 5.0
 # watchdog): a keepalive is only fed while the detector waits below the stop
 # threshold, and its ENDING fallback ends that wait long before this.
 _MAX_KEEPALIVES_PER_GAP = 960
+# The states ``manager._watchdog_check_stuck_cycle`` acts in.
+_WATCHDOG_TICK_STATES = (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING)
 
 # The watchdog ghost suppressor's silence clock in a replay (register item 568).
 # A cycle the manager recorded lists the rows it injected (`synthetic_offsets`):
@@ -454,6 +461,39 @@ def _matching_config(store: Any, in_progress: bool = False) -> dict[str, Any]:
         "in_progress": bool(in_progress),
     }
 
+
+def _switch_programme_s(detector: Any, now: datetime, replay_t: float) -> float:
+    """The programme time at a match switch, as live counts it (PR #558 review):
+    from the detector's cycle start (a quiet prelude in the trace is not
+    programme time), less every user pause and banked stall. ``replay_t`` (the
+    replay offset) stands in when no cycle is open."""
+    started = getattr(detector, "current_cycle_start", None)
+    if isinstance(started, datetime):
+        cycle_t = (now - started).total_seconds() - detector.user_paused_s(now)
+    else:
+        cycle_t = float(replay_t)
+    return float(detector.progress_elapsed_s(max(0.0, cycle_t), now))
+
+def _timeout_alert(outcome: dict[str, Any], off_delay: Any) -> dict[str, Any] | None:
+    """The ``timeout_end`` alert of a TIMEOUT end, or None. It explains a quiet
+    wait (power dropped, the Off Delay elapsed), so only a quiet-wait end gets it:
+    a standby-band or other timeout-filed close did not wait out the Off Delay
+    (PR #558 review). A cycle stored before ``end_gate`` existed has none."""
+    gate = str(outcome.get("end_gate") or "")
+    if gate and not gate.startswith("quiet_wait"):
+        return None
+    try:
+        off_min = max(1, round(float(off_delay or 0) / 60))
+    except (TypeError, ValueError, OverflowError):
+        off_min = 1
+    if outcome.get("matched_profile") is None:
+        return {"code": "timeout_end", "severity": "warn",
+                "detail": (f"Ended only by the low-power timeout: no profile matched, "
+                           f"so smart end-prediction could not run and it waited out "
+                           f"the {off_min} min off-delay after power dropped.")}
+    return {"code": "timeout_end", "severity": "info",
+            "detail": (f"Ended by the low-power timeout, not smart prediction: it "
+                       f"waited out the {off_min} min off-delay after power dropped.")}
 
 class _InlineExecutor:
     """``hass`` for :class:`_SimStore`: an executor job runs inline, in this thread.
@@ -605,6 +645,66 @@ class _SimStore:
         )
 
 
+class _TailRefView:
+    """``store`` with each washer envelope's ``tail_ref`` rebuilt at the replay's
+    Stop Threshold (#541), as the live store rebuilds them when that threshold is
+    saved (``manager``, traced profiles only): a what-if Stop read the tails of the
+    stored one (PR #558 review). Built from the envelope build's own members
+    (``ProfileStore._envelope_members``) without the curve, once per profile; a
+    profile without a traced run keeps its stored envelope, as live. Everything
+    else is the store's own; the store is never written."""
+
+    def __init__(self, store: Any, stop_w: float) -> None:
+        self._store = store
+        self._stop_w = stop_w
+        self._envelopes: dict[str, Any] = {}
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._store, name)
+
+    def get_envelope(self, profile_name: str) -> Any:
+        if profile_name in self._envelopes:
+            return self._envelopes[profile_name]
+        env = self._store.get_envelope(profile_name)
+        if isinstance(env, dict):
+            try:
+                cycles = [
+                    c for c in self._store.iter_evidence_cycles()
+                    if shapes_profile(c, profile_name)
+                ]
+                members = self._store._envelope_members(cycles) if cycles else None  # noqa: SLF001
+                if members is not None:
+                    # At 0 W the live store reads no tail by its shape (round 18).
+                    quiet = self._stop_w if self._stop_w > 0 else None
+                    env = {
+                        **env,
+                        "tail_ref": spin_rhythm.member_tail_reference(members[1], quiet),
+                    }
+            except Exception:  # pylint: disable=broad-exception-caught
+                pass
+        self._envelopes[profile_name] = env
+        return env
+
+
+def _tail_ref_store(store: Any, base_config: Any, config: Any) -> Any:
+    """``store``, or a :class:`_TailRefView` of it when the replay overrides a
+    washing machine's Stop Threshold and the store builds its tails by it."""
+    try:
+        stop = float(config.stop_threshold_w)
+        if (
+            store is None
+            or stop == float(base_config.stop_threshold_w)
+            or getattr(config, "device_type", None) != DEVICE_TYPE_WASHING_MACHINE
+            or getattr(store, "energy_mode", None) != "integrated"
+            or not callable(getattr(type(store), "_envelope_members", None))
+            or not (math.isfinite(stop) and stop >= 0)
+        ):
+            return store
+        return _TailRefView(store, stop)
+    except (TypeError, ValueError, OverflowError, AttributeError):
+        return store
+
+
 def _readings_from_cycle(
     cycle: dict[str, Any],
 ) -> tuple[list[tuple[datetime, float]], list[tuple[float, float]], datetime]:
@@ -626,7 +726,7 @@ _SIM_SERIES_THROTTLE_S = 30.0  # cap estimator calls; 5s matched cadence made th
 # batch replays many cycles against one store and the baseline decompresses every
 # completed trace, so it is built once per list. The list is held, so its id
 # cannot be recycled while cached; an append changes the length in the key.
-_TERMINAL_DROP_BASELINES: dict[tuple[int, int, float], tuple[Any, Any]] = {}
+_TERMINAL_DROP_BASELINES: dict[tuple[int, int, float, int], tuple[Any, Any]] = {}
 _MAX_TERMINAL_DROP_BASELINES = 16
 
 
@@ -643,7 +743,12 @@ def _sim_terminal_drop_baseline(
         cycles = store.get_past_cycles()
         if not isinstance(cycles, list):
             return None, None
-        key = (id(cycles), len(cycles), float(stop_threshold_w))
+        # The status generation too: a label removed from a promoted run changes
+        # its status in place, not the list (item 727a, PR #558 review).
+        key = (
+            id(cycles), len(cycles), float(stop_threshold_w),
+            int(getattr(store, "status_generation", 0) or 0),
+        )
         hit = _TERMINAL_DROP_BASELINES.get(key)
         if hit is not None and hit[0] is cycles:
             return hit[1]
@@ -804,6 +909,9 @@ class _DetailSim:
         )
         self.compute_series = compute_series
         self.config = build_sim_config(base_config, settings_override)
+        # The progress readers and the end-gate inputs read the washer tails at
+        # the replay's Stop Threshold (PR #558 review); the matcher reads ``store``.
+        self.store = _tail_ref_store(store, base_config, self.config)
         self.device_type = _device_type_of(self.config)
         self.label = _cycle_label(cycle)
         self.readings, _points, self.base = _readings_from_cycle(cycle)
@@ -833,6 +941,7 @@ class _DetailSim:
             "detected": False,
             "detected_count": 0,
             "termination_reason": None,
+            "end_gate": None,
             "status": None,
             "final_duration_s": None,
             "matched_profile": None,
@@ -870,6 +979,8 @@ class _DetailSim:
         self.events: list[dict[str, Any]] = []
         self.series: list[dict[str, Any]] = []
         self.captured: list[dict[str, Any]] = []
+        # The store's profile groups, for the committed program's family (item 723).
+        self._groups: dict[str, Any] | None = None
         self.cursor = {"t": 0.0}
         self.last_match: dict[str, Any] = {
             "name": None, "conf": 0.0, "ambiguous": False, "expected": 0.0,
@@ -1070,8 +1181,13 @@ class _DetailSim:
         self.captured.append(cycle_data)
         self.discarded.append(discard)
         reason = cycle_data.get("termination_reason")
+        finished_event = None
         if discard is None:
-            self._emit("finished", f"reason={reason} status={cycle_data.get('status')}", "info")
+            finished_event = self._emit(
+                "finished",
+                f"reason={reason} status={cycle_data.get('status')}{_gate_suffix(cycle_data)}",
+                "info",
+            )
         else:
             # Never stored, never announced as finished: no Finished marker, and
             # this cycle's state events are flagged so no harness reads its ENDING
@@ -1092,7 +1208,23 @@ class _DetailSim:
             "live_result": self._last_result,
             # Replay offset at which WashData said "done" (end lag, PLAYGROUND-08).
             "t": self.cursor["t"],
+            # Its "finished" event, which the cycle-end label may restate (item 727).
+            "event": finished_event,
         })
+        # Register item 725 on every stored end, decided here as live decides it
+        # before the terminal state: a promoted run enters Finished, so its state
+        # events and samples agree with its outcome (PR #558 review).
+        if discard is None and match_rules.interrupted_by_minimum_only(
+            cycle_data,
+            interrupted_min_s=self.config.interrupted_min_seconds,
+            completion_min_s=self.config.completion_min_seconds,
+        ):
+            i = len(self.cycle_ends) - 1
+            label, reason = self._label_decision(cycle_data, self._last_result)
+            self.cycle_ends[i]["label"] = (label, reason)
+            if self._promote_end(i, label):
+                self.cycle_ends[i]["promoted"] = True
+                self.detector.count_end_as_finished(self._now())
         # ...and the terminal reset at its tail: the next cycle starts from "off"
         # with no live result, as live does once the cycle has been processed.
         st.current_program = "off"
@@ -1232,7 +1364,15 @@ class _DetailSim:
             user_paused=user_paused,
         ).verified_pause
         det.set_verified_pause(verified)
-        det.set_match_committed(match_rules.program_is_committed(st.current_program))
+        if self._groups is None:  # read once: a replay does not change them
+            try:
+                self._groups = dict(self.store.profile_groups_snapshot() or {})
+            except Exception:  # pylint: disable=broad-exception-caught
+                self._groups = {}
+        det.set_match_committed(
+            match_rules.program_is_committed(st.current_program),
+            programme=match_rules.committed_family(st.current_program, self._groups),
+        )
         self._report_tick(prev_program, bool(prev_verified), bool(verified), result)
         return self._match_context(tick, tick.phase_name, result)
 
@@ -1247,10 +1387,23 @@ class _DetailSim:
             if program and not before:
                 self._emit("match_commit", f"{program} (conf={float(st.last_confidence):.2f})")
             elif program:
-                self._emit(
+                event = self._emit(
                     "match_changed",
                     f"{before} -> {program} (conf={float(st.last_confidence):.2f})",
                 )
+                if event is not None:
+                    # The programme switched to, as a field: a name may itself
+                    # contain " -> " (PR #558 review).
+                    event["target"] = str(program)
+                    # What a harness needs to call the switch spent (PR #558
+                    # review): the length adopted and the programme time at the
+                    # switch, a banked stall left out (item 514).
+                    event["expected_s"] = (
+                        float(st.matched_duration) if st.matched_duration else None
+                    )
+                    event["programme_s"] = round(
+                        _switch_programme_s(self.detector, self._now(), self.cursor["t"]), 1
+                    )
             else:
                 self._emit("match_reverted", f"{before} -> detecting")
             self.last_logged.update(kind="matched" if program else "reverted", name=program)
@@ -1340,6 +1493,11 @@ class _DetailSim:
             # Element 18 (audit 2026-11-03 item 9), as the manager sends it.
             programme_tail_s=progress_mod.anticrease_programme_tail(
                 store, name, self.device_type
+            ),
+            # Element 19 (#541), as the manager sends it.
+            tail_evidence=(
+                progress_mod.anticrease_tail_evidence(store, self.device_type, name)
+                if name else None
             ),
         )
 
@@ -1503,12 +1661,21 @@ class _DetailSim:
                 # A gap with a recorded keepalive at either edge is one the live
                 # watchdog was ticking through: it fed nothing inside it, or the
                 # trace would hold that row too. No emulated keepalive there.
-                self._watchdog_keepalives(
+                self._watchdog_ticks(
                     ts, inject=not (synthetic is True or self._last_fed_synthetic)
                 )
-                self._watchdog_flat_tick(ts)
                 self.cursor["t"] = (ts - self.base).total_seconds()
                 if synthetic is True:
+                    # A recorded keepalive is a live tick: the timer's phase from
+                    # here on (PR #558 review), and that tick asked for the flat-power
+                    # stop, the standby-band close (item 611) and the ghost
+                    # suppressor first; a close there injected nothing.
+                    if self._wd_next is not None and self.watchdog_s > 0:
+                        self._wd_next = ts + timedelta(seconds=self.watchdog_s)
+                    if self._tick_checks(ts):
+                        self._last_real = (ts, power)
+                        self._last_fed_synthetic = True
+                        continue
                     self._feed_recorded_keepalive(power, ts)
                 else:
                     self.detector.process_reading(power, ts)
@@ -1573,24 +1740,32 @@ class _DetailSim:
         (item 568). Returns True when it did.
         """
         step = self.watchdog_s
-        report = self._report
-        if self._last_end is None or report is None or step <= 0:
+        if self._last_end is None or self._report is None or step <= 0:
             return False  # no previous end: no suspicious window, never due
-        det = self.detector
         while self._wd_next is not None and self._wd_next < until:
             tick = self._wd_next
             self._wd_next = tick + timedelta(seconds=step)
-            start = det.current_cycle_start
-            if start is None:
-                continue
-            if self._ghost_due(
-                (tick - start).total_seconds(), (tick - report[0]).total_seconds(), report[1]
-            ):
-                self.cursor["t"] = (tick - self.base).total_seconds()
-                det.force_end(tick)
-                self._sample(tick)
+            if self._ghost_tick(tick):
                 return True
         return False
+
+    def _ghost_tick(self, tick: datetime) -> bool:
+        """One watchdog tick's ghost suppressor at ``tick`` (item 568): True when it
+        force-ended the cycle."""
+        report = self._report
+        if self._last_end is None or report is None:
+            return False  # no previous end: no suspicious window, never due
+        start = self.detector.current_cycle_start
+        if start is None:
+            return False
+        if not self._ghost_due(
+            (tick - start).total_seconds(), (tick - report[0]).total_seconds(), report[1]
+        ):
+            return False
+        self.cursor["t"] = (tick - self.base).total_seconds()
+        self.detector.force_end(tick, gate=EndGate.WATCHDOG_GHOST)
+        self._sample(tick)
+        return True
 
     def _note_stall(self) -> None:
         """A ``stalled`` event when the detector starts showing a stall (#452).
@@ -1606,69 +1781,79 @@ class _DetailSim:
             info = self.detector.stall_info() or {}
             self._emit("stalled", f"stalled at {info.get('plateau_w')} W (display only)", "warn")
 
-    def _watchdog_keepalives(self, until: datetime, inject: bool = True) -> None:
-        """Inject the keepalives live would have injected before ``until`` (item 390).
+    def _watchdog_ticks(self, until: datetime, inject: bool = True) -> None:
+        """Every tick of the live watchdog before ``until``, on its own phase.
 
-        Mirrors the low-power branch of ``manager._watchdog_check_stuck_cycle``:
+        ``manager._start_watchdog`` starts a timer when the cycle runs, so its
+        ticks sit on that timer's phase (``_wd_next``) whatever the readings do,
+        and ``manager._watchdog_check_stuck_cycle`` runs each in this order: the
+        flat-power stop (``check_flat_power``, only once due), the standby-band
+        close once the sensor has been silent for an interval (item 611), the
+        ghost suppressor (item 568), then the low-power keepalive (item 390):
         while the detector waits below the stop threshold and the plug has been
-        silent for more than ``watchdog_interval``, each tick feeds the sensor's
-        last value as an observed synthetic reading. Without it a silent stretch
-        reached the detector as one interval at the next real reading - after the
-        power had already come back - so the end gates were never evaluated
-        inside it, and a soak that live 0.5.7 ends on (item 290 credits the
-        silence) replayed as one cycle. Ticks sit half an interval into each
-        period, the mean phase of a free-running timer. Traces recorded on 0.5.7+
-        already hold these readings, so for them this is a no-op. The ghost
-        suppressor runs in time order with them (``_watchdog_ghost_ticks``); the
-        watchdog's staleness, zombie and unmatched-idle force-ends are not emulated.
-        ``inject=False`` (a gap the cycle's recorded keepalives cover, item 568)
-        runs only the suppressor.
+        silent for more than ``watchdog_interval``, the sensor's last value as an
+        observed synthetic reading. Without the keepalives a silent stretch
+        reached the detector as one interval at the next real reading, after the
+        power had already come back, and a soak live ends on (item 290 credits
+        the silence) replayed as one cycle. The ticks once sat half an interval
+        into each period after the last row, which checked a standby close 15 s
+        early and then after the next report (PR #558 review). Traces recorded on
+        0.5.7+ already hold the keepalives; ``inject=False`` (a gap the cycle's
+        recorded keepalives cover, item 568) feeds none. The watchdog's staleness,
+        zombie and unmatched-idle force-ends are not emulated. Stops at the first
+        tick that ends the cycle.
         """
-        last = self._last_real
         step = self.watchdog_s
-        if last is None or step <= 0:
+        if step <= 0:
             return
-        if not inject:
-            self._watchdog_ghost_ticks(until)
-            return
-        prev_ts, prev_w = last
-        k = 1
-        while k <= _MAX_KEEPALIVES_PER_GAP:
-            ts = prev_ts + timedelta(seconds=step * (k + 0.5))
-            if ts >= until or not self.detector.is_waiting_low_power():
-                break
-            if self._watchdog_ghost_ticks(ts):
+        det = self.detector
+        n = 0
+        while (
+            self._wd_next is not None and self._wd_next < until and n < _MAX_KEEPALIVES_PER_GAP
+        ):
+            tick = self._wd_next
+            self._wd_next = tick + timedelta(seconds=step)
+            n += 1
+            last = self._last_real
+            if last is None or det.state not in _WATCHDOG_TICK_STATES:
+                continue
+            if self._tick_checks(tick):
                 return
-            self.cursor["t"] = (ts - self.base).total_seconds()
-            self.detector.process_reading(prev_w, ts, synthetic=True, observed=True)
-            self._sample(ts)
-            k += 1
-        self._watchdog_ghost_ticks(until)
+            if (
+                inject
+                and det.is_waiting_low_power()
+                and (tick - last[0]).total_seconds() > step
+            ):
+                self.cursor["t"] = (tick - self.base).total_seconds()
+                det.process_reading(last[1], tick, synthetic=True, observed=True)
+                self._sample(tick)
 
-    def _watchdog_flat_tick(self, until: datetime) -> None:
-        """The watchdog tick that asks for the flat-power stop before ``until``.
+    def _tick_checks(self, tick: datetime) -> bool:
+        """What one live watchdog tick asks before its keepalive, in its order: the
+        flat-power stop once due, the standby-band close (item 611), the ghost
+        suppressor (item 568). True when one of them ended the cycle."""
+        det = self.detector
+        if det.state not in _WATCHDOG_TICK_STATES:
+            return False
+        self.cursor["t"] = (tick - self.base).total_seconds()
+        due = det.flat_power_due_at()
+        if due is not None and tick >= due and det.check_flat_power(tick):
+            self._sample(tick)
+            return True
+        if self._standby_tick(tick):
+            self._sample(tick)
+            return True
+        return self._ghost_tick(tick)
 
-        Mirrors ``manager._watchdog_check_stuck_cycle``, which calls
-        ``CycleDetector.check_flat_power`` on every tick: in a silent stretch at
-        a flat level nothing else reaches the detector. The first tick at or after
-        the detector's due time, on the keepalives' phase (half an interval into
-        each period after the last real reading); a tick fires only when due, so
-        one call is the whole emulation.
-        """
-        last = self._last_real
-        step = self.watchdog_s
-        if last is None or step <= 0:
-            return
-        due = self.detector.flat_power_due_at()
-        if due is None or due >= until:
-            return
-        k = max(1, math.ceil((due - last[0]).total_seconds() / step - 0.5))
-        ts = last[0] + timedelta(seconds=step * (k + 0.5))
-        if ts >= until:
-            return
+    def _standby_tick(self, ts: datetime) -> bool:
+        """One watchdog tick's standby-band check at ``ts`` (item 611): as
+        ``manager._watchdog_check_stuck_cycle``, once the sensor has been silent
+        for a watchdog interval. True when it closed the cycle."""
+        report = self._report
+        if report is None or (ts - report[0]).total_seconds() <= self.watchdog_s:
+            return False
         self.cursor["t"] = (ts - self.base).total_seconds()
-        if self.detector.check_flat_power(ts):
-            self._sample(ts)
+        return bool(self.detector.check_standby_band(ts))
 
     def tail_step(self, ts: datetime) -> None:
         """One 0 W reading of the synthetic quiet tail at ``ts``.
@@ -1678,7 +1863,9 @@ class _DetailSim:
         """
         self._watchdog_ghost_ticks(ts)
         self.cursor["t"] = (ts - self.base).total_seconds()
-        self.detector.process_reading(0.0, ts)
+        # Not a report the plug's cadence is learnt from (PR #558 r13): live, its
+        # own reports or the watchdog's keepalives leave that estimate as it was.
+        self.detector.process_reading(0.0, ts, cadence=False)
         self._note_report(ts, 0.0)
         self._sample(ts)
 
@@ -1715,14 +1902,64 @@ class _DetailSim:
             if not self.kept and self.detector.state != STATE_OFF:
                 flush_ts = last_ts + timedelta(seconds=step * (i + 2))
                 self.cursor["t"] = (flush_ts - self.base).total_seconds()
-                self.detector.force_end(flush_ts)
+                self.detector.force_end(flush_ts, gate=EndGate.REPLAY_FLUSH)
         except Exception as exc:  # pylint: disable=broad-exception-caught
+            self._aborted = True
             _LOGGER.debug(
                 "Playground detail replay failed for %s: %s", self.cycle.get("id"), exc
             )
 
+    def _profiles_without_replayed(self, label: str) -> Any:
+        """The profiles as the manager read them at this end, before the run was
+        stored: when the replayed run is one the rebuild learned ``label``'s
+        ``avg_duration`` from, that average is unavailable, so the run is not
+        compared with itself (PR #558 review). Nothing is rebuilt: promotion reads
+        the average only while no other stored run carries the label
+        (:func:`match_rules.programme_length_s`), and then no run is left to learn it
+        from (PR #558 review). The length set by hand stays. Else the stored
+        profiles."""
+        profiles = self.store.get_profiles()
+        cid = self.cycle.get("id")
+        try:
+            if cid is None or not any(
+                c.get("id") == cid and shapes_profile(c, label)
+                for c in self.store.iter_evidence_cycles()
+            ):
+                return profiles
+            return {**profiles, label: {**(profiles.get(label) or {}), "avg_duration": None}}
+        except Exception:  # pylint: disable=broad-exception-caught
+            return profiles
+
+    def _promote_end(self, i: int, label: str | None) -> bool:
+        """Register item 725 on stored end ``i`` labelled ``label``, as the manager
+        at the cycle end, where the cycle is not stored yet: its own length stays
+        out of the median (item 727). The finished event then reads the stored
+        status. True when promoted."""
+        piece = self.captured[i]
+        if label is None or not match_rules.completed_by_programme(
+            {**piece, "profile_name": label},
+            match_rules.programme_length_s(
+                self.store, label, lambda: self._profiles_without_replayed(label),
+                exclude_id=self.cycle.get("id"),
+            ),
+            interrupted_min_s=self.config.interrupted_min_seconds,
+            completion_min_s=self.config.completion_min_seconds,
+        ):
+            return False
+        end = self.cycle_ends[i] if i < len(self.cycle_ends) else None
+        if end is not None and isinstance(end.get("event"), dict):
+            end["event"]["detail"] = (
+                f"reason={piece.get('termination_reason')} status=completed"
+                f"{_gate_suffix(piece)}"
+            )
+        return True
+
     def finalize(self) -> dict[str, Any]:
         outcome = self.outcome
+        if self._aborted:
+            # The replay stopped on an error part way: a partial outcome is not one
+            # the manager would have reached (PR #558 review).
+            outcome["aborted"] = True
         last_match = dict(self.last_match)
         # --- outcome --- (only the ends the manager would store, item 568)
         kept = [i for i, why in enumerate(self.discarded) if why is None]
@@ -1735,6 +1972,7 @@ class _DetailSim:
             outcome["detected"] = True
             outcome["detected_count"] = len(kept)
             outcome["termination_reason"] = primary.get("termination_reason")
+            outcome["end_gate"] = primary.get("end_gate")
             outcome["status"] = primary.get("status")
             outcome["final_duration_s"] = _safe_float(primary.get("duration"))
             # The program the manager displayed when THAT cycle ended, not whatever
@@ -1748,10 +1986,16 @@ class _DetailSim:
                     expected=float(end["expected"] or 0.0),
                     ambiguous=end["ambiguous"],
                 )
-                label, reason = self._label_decision(primary, end["live_result"])
+                decided = end.get("label")
+                label, reason = (
+                    decided if decided is not None
+                    else self._label_decision(primary, end["live_result"])
+                )
                 outcome["would_label"] = label is not None
                 outcome["label_profile"] = label
                 outcome["label_reason"] = reason
+                if end.get("promoted"):  # item 725, decided at its end
+                    outcome["status"] = "completed"
         outcome["matched_profile"] = last_match["name"]
         outcome["confidence"] = (
             round(float(last_match["conf"]), 3) if last_match["name"] else None
@@ -1829,16 +2073,9 @@ class _DetailSim:
                                       "force-stop finalized it in simulation. In real use it "
                                       "would keep counting as running until power stays low.")})
         elif outcome["detected"] and term == str(TerminationReason.TIMEOUT):
-            off_min = max(1, round(float(getattr(self.config, "off_delay", 0) or 0) / 60))
-            if outcome["matched_profile"] is None:
-                alerts.append({"code": "timeout_end", "severity": "warn",
-                               "detail": (f"Ended only by the low-power timeout: no profile matched, "
-                                          f"so smart end-prediction could not run and it waited out "
-                                          f"the {off_min} min off-delay after power dropped.")})
-            else:
-                alerts.append({"code": "timeout_end", "severity": "info",
-                               "detail": (f"Ended by the low-power timeout, not smart prediction: it "
-                                          f"waited out the {off_min} min off-delay after power dropped.")})
+            alert = _timeout_alert(outcome, getattr(self.config, "off_delay", 0))
+            if alert is not None:
+                alerts.append(alert)
         if expected_dur > 0 and final_dur > 0:
             ratio = final_dur / expected_dur
             outcome["overrun_ratio"] = round(ratio, 3)
@@ -1940,6 +2177,12 @@ def _end_timing(detail: dict[str, Any]) -> tuple[float | None, bool, bool]:
     return lag, lag is not None and lag < -_EARLY_END_S, split
 
 
+def _gate_suffix(cycle_data: dict[str, Any]) -> str:
+    """`` gate=<gate>`` for a "finished" event (item 753); parsers read the first token."""
+    gate = cycle_data.get("end_gate")
+    return f" gate={gate}" if gate else ""
+
+
 def _detail_to_row(detail: dict[str, Any]) -> dict[str, Any]:
     """Compact per-cycle row for the Test-on-history table from a detail sim."""
     o = detail.get("outcome", {})
@@ -1955,6 +2198,7 @@ def _detail_to_row(detail: dict[str, Any]) -> dict[str, Any]:
         "termination_reason": (
             str(o.get("termination_reason")) if o.get("termination_reason") else None
         ),
+        "end_gate": str(o.get("end_gate")) if o.get("end_gate") else None,
         "status": o.get("status"),
         "duration_s": o.get("final_duration_s"),
         "stored_duration_s": detail.get("duration_s"),
@@ -1971,6 +2215,19 @@ def _detail_to_row(detail: dict[str, Any]) -> dict[str, Any]:
         # carries its own date (PLAYGROUND-18).
         "start_time": (detail.get("start_time") if isinstance(detail.get("start_time"), str) else None),
     }
+
+
+def _sweep_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """:func:`_rows_summary` plus the ids of the runs scored: a sweep value is
+    compared with the current settings on the same runs (PR #558 review)."""
+    summary = _rows_summary(rows)
+    summary["scored"] = sorted(str(r.get("cycle_id")) for r in rows)
+    # A trim or a relabel during the sweep keeps the id and changes what is scored:
+    # each run's stored length and label are compared too (PR #558 review).
+    summary["inputs"] = sorted(
+        f"{r.get('cycle_id')}@{r.get('stored_duration_s')}@{r.get('label')}" for r in rows
+    )
+    return summary
 
 
 def _rows_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -2014,7 +2271,9 @@ def _run_rows(
             cycle, base_config, settings_override, store, options, price,
             compute_series=False, prebuilt=prebuilt,
         )
-        if "error" in detail:
+        # An aborted replay stopped on an error part way: its partial outcome is
+        # not one the manager would reach, so it is not scored (PR #558 review).
+        if "error" in detail or (detail.get("outcome") or {}).get("aborted"):
             continue
         rows.append(_detail_to_row(detail))
     return rows
@@ -2167,11 +2426,19 @@ def _sweep_min_gain(objective: str, n_cycles: int) -> float:
 def _sweep_regresses(summary: Any, baseline: Any) -> bool:
     """Does ``summary`` lose what the current setting has? The hard guard: a value
     that ends more cycles early, splits more of them, or detects fewer can never be
-    recommended, whatever its objective says (audit PLAYGROUND-08)."""
+    recommended, whatever its objective says (audit PLAYGROUND-08). Nor can one
+    scored on fewer runs: a replay that aborted is left out of its rates (PR #558
+    review)."""
     if not isinstance(summary, dict) or not isinstance(baseline, dict):
         return False
+    scored, base_scored = summary.get("scored"), baseline.get("scored")
+    inputs, base_inputs = summary.get("inputs"), baseline.get("inputs")
     return (
-        int(summary.get("early_end") or 0) > int(baseline.get("early_end") or 0)
+        # Aborts on other cycles leave the count and change what was scored.
+        (isinstance(scored, list) and isinstance(base_scored, list) and scored != base_scored)
+        or (isinstance(inputs, list) and isinstance(base_inputs, list) and inputs != base_inputs)
+        or int(summary.get("cycles") or 0) < int(baseline.get("cycles") or 0)
+        or int(summary.get("early_end") or 0) > int(baseline.get("early_end") or 0)
         or int(summary.get("split") or 0) > int(baseline.get("split") or 0)
         or int(summary.get("detected") or 0) < int(baseline.get("detected") or 0)
     )
@@ -2194,7 +2461,7 @@ def sweep_baseline(
         metric = objective_metric(rows, objective)
         return {
             "metric": round(metric, 4) if metric is not None else None,
-            "summary": _rows_summary(rows),
+            "summary": _sweep_summary(rows),
         }
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug("Playground sweep baseline failed: %s", exc)
@@ -2392,7 +2659,7 @@ def run_playground_sweep(
 
     def _metric_for(override: dict[str, Any]) -> tuple[float | None, dict[str, Any]]:
         rows = _run_rows(store, selected, base_config, override, options, price, prebuilt)
-        return objective_metric(rows, objective), _rows_summary(rows)
+        return objective_metric(rows, objective), _sweep_summary(rows)
 
     current_x = _sim_config_summary(base_config).get(
         _OVERRIDE_FIELD_MAP.get(param, (param,))[0]

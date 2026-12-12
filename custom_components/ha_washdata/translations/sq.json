@@ -42,20 +42,27 @@
     "step": {
       "init": {
         "title": "Cilësimet WashData",
-        "description": "Riemërtoni pajisjen ose ndryshoni cilësimet e saj bazë. Gjithçka tjetër është në [panelin WashData](/ha-washdata) në shiritin anësor.",
+        "description": "Riemërtoni pajisjen ose ndryshoni cilësimet e saj bazë. Gjithçka tjetër është në [panelin WashData](/ha-washdata).",
         "data": {
           "name": "Emri i pajisjes",
           "device_type": "Lloji i pajisjes",
           "power_sensor": "Sensori i fuqisë",
-          "min_power": "Pragu minimal i fuqisë (W)"
+          "min_power": "Pragu minimal i fuqisë (W)",
+          "show_in_sidebar": "Shfaq WashData në shiritin anësor"
+        },
+        "data_description": {
+          "show_in_sidebar": "Vlen për të gjitha pajisjet WashData dhe për të gjithë përdoruesit. Kur është i çaktivizuar, hapeni WashData nga faqja e një pajisjeje WashData (Vizitë) ose te /ha-washdata dhe aktivizojeni sërish këtu."
         }
       }
     },
     "error": {
+      "unknown": "Gabim i papritur",
       "timer_default_message": "{device}: kohëmatës {minutes} min",
       "timer_pause_action_title": "Rifillo ciklin",
       "timer_pause_body_suffix": "Cikli është në pauzë. Hapni panelin WashData për të vazhduar.",
       "unload_dismiss_action_title": "Ndalo kujtesat",
+      "unload_done_action_title": "U shkarkua",
+      "unload_home_action_title": "Më kujto në shtëpi",
       "review_action_title": "Ishte {program}",
       "notify_live_waiting_message": "{device}: Ende nuk është njohur asnjë profil.",
       "vs_typical_longer": "{pct}% më gjatë se zakonisht",
@@ -167,8 +174,8 @@
           "description": "Pajisja WashData."
         },
         "confidence_threshold": {
-          "name": "Pragu i besueshmërisë",
-          "description": "Besueshmëria minimale e përputhjes (0,50-0,95) për të aplikuar etiketat. Lëreni bosh për të përdorur cilësimin Besueshmëria e etiketimit automatik të pajisjes."
+          "name": "Pragu i ngjashmërisë",
+          "description": "Ngjashmëria minimale (0,50-0,95) për të aplikuar etiketat. Lëreni bosh për të përdorur cilësimin Ngjashmëria e etiketimit automatik të pajisjes."
         }
       }
     },
@@ -367,6 +374,9 @@
           "due_task_ids": {
             "name": "ID-të e detyrave të nevojshme"
           },
+          "tasks": {
+            "name": "Të gjitha detyrat"
+          },
           "due_tasks": {
             "name": "Detyrat e nevojshme",
             "state": {
@@ -491,7 +501,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Forco përfundimin e ciklit"
+        "name": "Përfundo ciklin"
+      },
+      "cancel_cycle": {
+        "name": "Anulo ciklin"
       },
       "pause_cycle": {
         "name": "Ndalo ciklin"
@@ -508,6 +521,12 @@
       "mark_unloaded": {
         "name": "Shëno si të shkarkuar"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: \"Forco përfundimin e ciklit\" tani është \"Përfundo ciklin\"",
+      "description": "Që nga WashData 0.6.3, butoni {finish} do të thotë \"pajisja ka përfunduar\": cikli ruhet si i përfunduar, dërgohet njoftimi i përfundimit dhe WashData mëson prej tij. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar. E shtypin: {users}.\n\nNëse ndonjëri prej tyre e shtyp për të ndaluar një program para kohe, ndryshojeni që të shtypë në vend të tij butonin \"Anulo ciklin\" të pajisjes {device}, i cili e ruan ciklin si të ndërprerë dhe nuk dërgon njoftimin e përfundimit. Nëse vërtet synohet \"Përfundo ciklin\", shpërfilleni këtë mesazh. Ky mesazh zhduket në nisjen e ardhshme, kur asgjë nuk e shtyp më butonin."
     }
   },
   "exceptions": {

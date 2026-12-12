@@ -411,7 +411,7 @@ class _TailSim:
         class _Det:
             _on_cycle_end = None
 
-            def force_end(self, _ts) -> None:
+            def force_end(self, _ts, **_kw) -> None:
                 sim.calls.append("force_end")
 
         self.detector = _Det()
@@ -463,7 +463,7 @@ class _ForceEndSim(_TailSim):
             def _on_cycle_end(self, data: dict) -> None:   # wrapped by the task
                 sim.kept.append(data)
 
-            def force_end(self, _ts) -> None:
+            def force_end(self, _ts, **_kw) -> None:
                 self._on_cycle_end({"duration": 2400.0, "status": "force_stopped",
                                     "start_time": "2026-10-01T08:00:00+00:00"})
 
@@ -510,45 +510,6 @@ def test_an_unmatched_force_end_is_a_failed_completion(monkeypatch):
     assert lp.unmatched["force_stopped_added"] == []
     res["unmatched"] = lp.unmatched
     assert loop.failures([res]) == []
-
-
-def test_apply_all_judges_the_end_gate_on_the_values_as_written(monkeypatch):
-    """PR #529 review: Apply all wrote what the pass-time check judged on the stored
-    set. The handler re-judges what it writes: here the off delay that made the
-    stored Min Off Gap safe is muted, so only the gap is written, and on its own it
-    ends this dishwasher's 50 min drying pause (below the stop, then the pump-out)."""
-    # 1 kW for 20 min, 0.5 W for 50 min, a 20 W pump-out, off: one 60 s trace.
-    trace = ([[t * 60.0, 1000.0] for t in range(20)]
-             + [[(20 + t) * 60.0, 0.5] for t in range(50)]
-             + [[(70 + t) * 60.0, 20.0] for t in range(3)]
-             + [[(73 + t) * 60.0, 0.0] for t in range(3)])
-    cycle = {"id": "dw", "start_time": "2026-10-01T08:00:00+00:00", "status": "completed",
-             "termination_reason": "smart", "duration": trace[-1][0], "power_data": trace}
-    data = {
-        "profiles": {}, "past_cycles": [cycle], "locked_suggestions": ["off_delay"],
-        "suggestions": {
-            # Judged together the 3300 s wait holds the pause; the stored gap is a
-            # fractional cascade, judged as the int the handler writes.
-            "off_delay": {"value": 3300, "reason": "r", "owner": "operational"},
-            "min_off_gap": {"value": 600.7, "reason": "r", "owner": "model", "cascade": True},
-        },
-    }
-    entry_data = {"device_type": "dishwasher", "name": "dw", "power_sensor": "sensor.dw"}
-    options = {"stop_threshold_w": 2.0, "start_threshold_w": 5.0, "off_delay": 180}
-    mgr = loop._manager(entry_data, options, "dw", data)  # noqa: SLF001
-    judged: list[dict] = []
-    real = SuggestionEngine.joint_end_gate_drops
-
-    def _spy(self, stored, *, strict=False):
-        judged.append({k: dict(v) for k, v in stored.items()})
-        return real(self, stored, strict=strict)
-
-    monkeypatch.setattr(SuggestionEngine, "joint_end_gate_drops", _spy)
-    updates, refused = loop.apply_all(mgr, {**entry_data, **options}, "dishwasher")
-    assert refused is None
-    assert "min_off_gap" not in updates
-    assert judged and judged[-1]["min_off_gap"]["value"] == 600
-    assert judged[-1]["min_off_gap"]["cascade"] is False
 
 
 # --------------------------------------------- unmatched arm: measured or skipped
@@ -615,39 +576,353 @@ def test_an_unmeasurable_cycle_is_listed_as_skipped_not_dropped(monkeypatch):
     assert um["splits_added"] == [] and um["interrupted_added"] == []
 
 
-def test_the_batch_reads_the_cycles_production_hands_it(monkeypatch):
-    """PR #529 review: the loop dropped labelled cycles without a trace before the
-    batch pass. ``LearningManager._batch_cycles`` keeps them: their start and end
-    bound the Min Off Gap merge ceiling (a run ending 100 s before the next load)."""
-    past = []
-    for j in range(6):
-        pts = _trace(j, 8, 20)
-        past.append({
-            "id": f"c{j}", "profile_name": "Quick", "label_source": "manual",
-            "status": "completed", "termination_reason": "timeout",
-            "start_time": f"2026-01-{j + 1:02d}T08:00:00+00:00",
-            "end_time": f"2026-01-{j + 1:02d}T09:30:00+00:00",
-            "duration": pts[-1][0], "power_data": pts,
-        })
-    past.insert(3, {
-        "id": "untraced", "profile_name": "Quick", "label_source": "manual",
-        "status": "completed", "termination_reason": "timeout", "duration": 3600.0,
-        "start_time": "2026-01-04T06:58:20+00:00", "end_time": "2026-01-04T07:58:20+00:00",
-        "power_data": [],
-    })
-    data = {"profiles": {}, "past_cycles": past, "envelopes": {}}
-    entry_data = {"device_type": "washing_machine", "name": "Synth"}
-    options = {"min_power": 2.0, "off_delay": 180}
-    mgr = loop._manager(entry_data, options, "Synth", data)  # noqa: SLF001
-    batched: list[list[str]] = []
 
-    def _spy(self, cycles):
-        batched.append([c.get("id") for c in cycles])
-        return {}
+# ---------------------------------------------------------------------------
+# Item 753: the relabel arm
+# ---------------------------------------------------------------------------
 
-    monkeypatch.setattr(SuggestionEngine, "run_batch_simulation", _spy)
-    loop.run_passes(mgr, None)
-    expected = [c["id"] for c in mgr.learning_manager._batch_cycles()]  # noqa: SLF001
-    assert batched == [expected]
-    assert "untraced" in batched[0]
 
+def _hand_end(quiet_rows: int, cid: str = "h") -> dict:
+    pts = [[float(t * 60), 400.0] for t in range(30)] + [
+        [float((30 + i) * 60), 0.5] for i in range(quiet_rows)
+    ]
+    return {"id": cid, "status": "completed", "termination_reason": "user",
+            "start_time": "2026-05-01T08:00:00+00:00",
+            "end_time": f"2026-05-01T08:{29 + quiet_rows:02d}:00+00:00",
+            "duration": pts[-1][0], "power_data": pts, "energy_wh": 999.0}
+
+
+def test_relabel_hand_ends_cuts_a_quiet_hand_end_at_its_last_activity() -> None:
+    quiet, busy = _hand_end(10, "q"), _hand_end(1, "b")  # 10 min vs 1 min quiet
+    timeout = {**_hand_end(10, "t"), "termination_reason": "timeout"}
+    out, n = loop.relabel_hand_ends([quiet, busy, timeout], 2.0, 180.0, "quiet")
+    assert n == 1
+    q, b, t = out
+    assert q["termination_reason"] == "user_finish" and q["end_gate"] == "user_finish"
+    assert q["duration"] == 29 * 60.0 and q["power_data"][-1] == [29 * 60.0, 400.0]
+    assert q["energy_wh"] == pytest.approx(400.0 * 29 / 60, rel=1e-3)
+    assert b is busy and t is timeout
+    out_all, n_all = loop.relabel_hand_ends([quiet, busy], 2.0, 180.0, "all")
+    assert n_all == 2 and out_all[1]["termination_reason"] == "user_finish"
+
+
+def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
+    def res(applied: dict, erased: int) -> dict:
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
+                "erased": [{}] * erased, "rounds": [{"applied": applied, "standby_advisory": False}]}
+
+    assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
+    bad = loop.compare_relabel([res({}, 0)], [res({"stop_threshold_w": [1, 2]}, 1)])
+    assert len(bad) == 2
+
+
+def test_relabel_keeps_a_dishwasher_hand_end_whole() -> None:
+    """PR #558 review: a dishwasher's quiet hand end already kept its measured
+    drying allowance (``_keep_tail_cap``), as the live Finish does, so the
+    relabel does not cut it at the last activity."""
+    quiet = _hand_end(10, "q")
+    # "all": the quiet arm leaves a dishwasher's hand end alone (round 17).
+    out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "all", device_type="dishwasher")
+    assert n == 1
+    (q,) = out
+    assert q["termination_reason"] == "user_finish" and q["end_gate"] == "user_finish"
+    assert q["duration"] == quiet["duration"] and q["power_data"] == quiet["power_data"]
+
+
+def test_the_relabel_gate_compares_which_cycles_were_erased() -> None:
+    """PR #558 review: one erased cycle each passed, though the arm erased another."""
+    def res(ids: list[str]) -> dict:
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
+                "erased": [{"id": i} for i in ids], "rounds": [{"applied": {}, "standby_advisory": False}]}
+
+    assert loop.compare_relabel([res(["a"])], [res(["a"])]) == []
+    assert len(loop.compare_relabel([res(["a"])], [res(["b"])])) == 1
+
+
+def test_relabel_measures_the_quiet_from_the_first_quiet_reading() -> None:
+    """PR #558 review: live counts the quiet before a Finish from the first reading
+    after the last activity; the harness counted from the last active reading, so
+    a 600 s step-hold read as 600 s of quiet."""
+    c = {
+        "id": "q", "termination_reason": "user", "status": "force_stopped",
+        "start_time": "2026-05-01T08:00:00+00:00",
+        "power_data": [[0.0, 400.0], [600.0, 400.0], [1200.0, 0.0]],
+    }
+    _out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "quiet")
+    assert n == 0
+    c2 = {**c, "power_data": [[0.0, 400.0], [600.0, 400.0], [1200.0, 0.0], [1500.0, 0.0]]}
+    _out, n = loop.relabel_hand_ends([c2], 2.0, 180.0, "quiet")
+    assert n == 1
+
+
+def test_a_comparison_with_no_paired_device_fails() -> None:
+    """PR #558 review: disjoint runs, or a device the arm dropped, passed silently."""
+    assert loop.compare_relabel([{"device": "a"}], [{"device": "b"}])
+
+
+def test_relabel_files_a_finish_under_the_minimum_as_live_does() -> None:
+    """PR #558 review round 8: a relabelled hand end cut under the Completion
+    Minimum stayed completed, where the live Finish files it interrupted, unless
+    its programme label promotes it (item 725); a long one is completed."""
+    unlabelled = _hand_end(10, "u")
+    labelled = {**_hand_end(10, "l"), "profile_name": "Quick"}
+    others = [{"id": f"o{i}", "profile_name": "Quick", "duration": 1800.0,
+               "termination_reason": "completed", "status": "completed"} for i in range(2)]
+    out, _n = loop.relabel_hand_ends(
+        [unlabelled, labelled, *others], 2.0, 180.0, "quiet",
+        interrupted_min_s=60.0, completion_min_s=2400.0,
+    )
+    u, lab = out[0], out[1]
+    assert u["duration"] == 29 * 60.0 and u["status"] == "interrupted"
+    assert lab["status"] == "completed" and lab["status_promoted"] == "cycle_end"
+    out, _n = loop.relabel_hand_ends(
+        [unlabelled], 2.0, 180.0, "quiet", interrupted_min_s=60.0, completion_min_s=600.0,
+    )
+    assert out[0]["status"] == "completed"
+
+
+def test_relabel_keeps_a_hand_end_with_no_reading_after_the_last_activity() -> None:
+    """PR #558 review round 9: a legacy USER export ending on a real active report
+    and a synthetic endpoint counted the gap to the press as quiet; live
+    ``_finish_trusted`` refuses a Finish with no reading under Stop."""
+    c = {
+        "id": "a", "termination_reason": "user", "status": "force_stopped",
+        "start_time": "2026-05-01T08:00:00+00:00",
+        "end_time": "2026-05-01T08:30:15+00:00",
+        "power_data": [[0.0, 400.0], [1800.0, 400.0], [1815.0, 0.0]],
+        "synthetic_offsets": [1815.0],
+    }
+    _out, n = loop.relabel_hand_ends([c], 2.0, 10.0, "quiet")
+    assert n == 0
+    _out, n_all = loop.relabel_hand_ends([c], 2.0, 10.0, "all")
+    assert n_all == 1
+
+
+def test_relabel_keeps_a_dishwasher_s_synthetic_tail_end() -> None:
+    """PR #558 review round 12: real readings to 660 s, a stored synthetic end at
+    900 s. Quiet mode accepted it by the stored end, then the dishwasher's "whole"
+    trace was rebuilt from the real readings only: 660 s, less energy."""
+    from custom_components.ha_washdata.time_utils import SYNTHETIC_OFFSETS_KEY
+    c = {"id": "d", "status": "completed", "termination_reason": "user",
+         "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:15:00+00:00",
+         "duration": 900.0, "power_data": [[0.0, 400.0], [600.0, 400.0], [660.0, 0.5], [900.0, 0.5]],
+         SYNTHETIC_OFFSETS_KEY: [900.0], "energy_wh": 999.0}
+    out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "all", device_type="dishwasher")
+    assert n == 1
+    (d,) = out
+    assert d["duration"] == 900.0 and d["power_data"][-1] == [900.0, 0.5]
+    assert d.get(SYNTHETIC_OFFSETS_KEY) == [900.0]
+
+
+def test_apply_all_writes_the_coerced_value_the_handler_writes(monkeypatch):
+    """PR #558 review round 13: the handler writes ``_coerce_suggested`` (4 dp) and
+    judges that; the harness wrote the raw float, so a kW-scale Stop of 0.00096 was
+    judged and written as 0.00096 instead of 0.001."""
+    from types import SimpleNamespace
+
+    seen: dict = {}
+
+    def visible(_store, _merged, _dtype):
+        yield "stop_threshold_w", {"value": 0.00096}, 0.001, False
+
+    async def check(_hass, _mgr, _visible, updates):
+        seen.update(updates)
+        return []
+
+    monkeypatch.setattr(loop.ws_api, "_visible_suggestions", visible)
+    monkeypatch.setattr(loop.ws_api, "_drop_unsafe_end_gate_updates", check)
+    monkeypatch.setattr(loop.ws_api, "inverted_threshold_pair", lambda *_a: None)
+    updates, refused = loop.apply_all(SimpleNamespace(profile_store=None), {}, "washing_machine")
+    assert refused is None
+    assert seen == {"stop_threshold_w": 0.001}
+    assert updates == {"stop_threshold_w": 0.001}
+
+
+def test_relabel_keeps_the_synthetic_readings_inside_the_kept_trace() -> None:
+    """PR #558 review round 14: the cut was built from the real readings only, so a
+    keepalive zero inside the run went too and the outage read as a steady 400 W:
+    more energy than the live Finish stores (it keeps them up to the last activity)."""
+    from custom_components.ha_washdata.signal_processing import integrate_cycle_wh
+
+    rows = [[0.0, 400.0], [300.0, 400.0], [360.0, 0.0], [420.0, 0.0], [480.0, 400.0],
+            [600.0, 400.0], [660.0, 0.5], [900.0, 0.5]]
+    c = {"id": "s", "status": "completed", "termination_reason": "user",
+         "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:15:00+00:00",
+         "duration": 900.0, "power_data": rows, "energy_wh": 999.0,
+         loop.SYNTHETIC_OFFSETS_KEY: [360.0, 420.0]}
+    out, n = loop.relabel_hand_ends([c], 2.0, 180.0, "quiet")
+    assert n == 1
+    kept = out[0]["power_data"]
+    assert kept == rows[:6]
+    assert out[0][loop.SYNTHETIC_OFFSETS_KEY] == [360.0, 420.0]
+    assert out[0]["energy_wh"] == round(integrate_cycle_wh(
+        np.array([t for t, _p in kept]), np.array([p for _t, p in kept])), 3)
+
+
+def test_a_promoted_replay_is_stored_as_finished() -> None:
+    """PR #558 review round 15: the Playground marks a promotion (item 725) only in
+    its end record, and the replay dropped that, so the loop stored the run as
+    interrupted where live stores it completed (``status_promoted="cycle_end"``)."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    start = datetime(2026, 10, 1, 10, 0, tzinfo=timezone.utc)
+    trace = [[0.0, 900.0], [200.0, 900.0], [400.0, 0.0]]
+    rep = {"captured": [{"start_time": start.isoformat(), "duration": 400.0,
+                         "status": "interrupted", "termination_reason": "timeout",
+                         "power_data": trace}],
+           "ends": [400.0], "base": start, "committed": [], "work_end": None,
+           "promoted": [True]}
+    store = SimpleNamespace(_add_cycle_data=lambda cd, target, id_pool: target.append(cd))
+    out, _iv, m = loop.assemble(
+        [{"id": "r", "profile_name": "Rinse", "power_data": trace}], {0: rep}, store,
+        SimpleNamespace(stop_threshold_w=2.0), {}, "dishwasher", (),
+    )
+    assert out[0]["status"] == "completed"
+    assert out[0]["status_promoted"] == "cycle_end"
+    assert m["interrupted"] == 0
+
+
+def test_the_quiet_arm_leaves_a_dishwasher_hand_end_alone() -> None:
+    """PR #558 review round 17: a dishwasher's Finish is trusted only with a
+    terminal pump-out or a matched trusted length, and a stored cycle holds
+    neither; the quiet arm relabelled it anyway. It is left as it was ("all"
+    stays the upper bound)."""
+    quiet = _hand_end(10, "q")
+    out, n = loop.relabel_hand_ends([quiet], 2.0, 180.0, "quiet", device_type="dishwasher")
+    assert n == 0 and out[0] is quiet
+
+
+def test_relabel_reads_a_hand_end_in_time_order() -> None:
+    """PR #558 review round 18: rows stored out of order were read by position, so
+    330 s of quiet measured 50 s and the hand end was skipped."""
+    c = {
+        "id": "o", "termination_reason": "user", "status": "force_stopped",
+        "start_time": "2026-05-01T08:00:00+00:00", "end_time": "2026-05-01T08:06:00+00:00",
+        "power_data": [[0.0, 100.0], [20.0, 100.0], [310.0, 0.0], [30.0, 0.0]],
+    }
+    out, n = loop.relabel_hand_ends([c], 2.0, 100.0, "quiet")
+    assert n == 1
+    assert out[0]["power_data"] == [[0.0, 100.0], [20.0, 100.0]] and out[0]["duration"] == 20.0
+
+
+def test_relabel_without_promotion_leaves_a_short_hand_end_interrupted() -> None:
+    """PR #558 review round 18: --no-promotion still promoted a relabelled short run
+    that ran its programme's length."""
+    c = {**_hand_end(10, "s"), "profile_name": "Quick"}
+    # Set by hand: an average learned from the run itself is not its length (round 22).
+    profiles = {"Quick": {"set_duration": 29 * 60.0}}
+    on, _n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0, profiles=profiles,
+    )
+    assert on[0]["status"] == "completed" and on[0]["status_promoted"] == "cycle_end"
+    off, _n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0,
+        profiles=profiles, promote=False,
+    )
+    assert off[0]["status"] == "interrupted" and "status_promoted" not in off[0]
+
+
+def test_the_relabel_gate_compares_the_cycles_each_arm_kept() -> None:
+    """PR #558 review round 18: a cycle the arm stored interrupted from round zero
+    was never in its erased list, and two id-less erased cycles compared equal."""
+    def res(kept: list[str], erased: list[dict]) -> dict:
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": kept,
+                "erased": erased, "rounds": [{"applied": {}, "standby_advisory": False}]}
+
+    assert loop.compare_relabel([res(["a", "b"], [])], [res(["a", "b"], [])]) == []
+    assert len(loop.compare_relabel([res(["a", "b"], [])], [res(["a"], [])])) == 1
+    bad = loop.compare_relabel([res([], [{"idx": 1}])], [res([], [{"idx": 2}])])
+    assert len(bad) == 1
+
+
+def test_relabel_reads_imported_runs_before_the_stated_length() -> None:
+    """PR #558 review round 19: the every-list count saw only the export's own runs,
+    so an imported reference run left `avg_duration` in play and the run was promoted."""
+    c = {**_hand_end(10, "s"), "profile_name": "Quick"}
+    ref = {"id": "ref", "profile_name": "Quick", "status": "completed", "duration": 1740.0}
+    out, _n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "quiet", interrupted_min_s=600.0, completion_min_s=3600.0,
+        profiles={"Quick": {"avg_duration": 1740.0}}, imported=[ref],
+    )
+    assert out[0]["status"] == "interrupted"
+
+
+def test_relabel_leaves_a_hand_end_whose_new_end_is_out_of_range() -> None:
+    """PR #558 review round 20: a start near the calendar's end raised
+    OverflowError and stopped the whole evaluation."""
+    edge = {**_hand_end(10, "e"), "start_time": "9999-12-31T23:59:00+00:00",
+            "end_time": None}
+    ok = _hand_end(10, "q")
+    out, n = loop.relabel_hand_ends([edge, ok], 2.0, 180.0, "all")
+    assert out[0] is edge and n == 1
+    assert out[1]["termination_reason"] == "user_finish"
+
+
+def test_a_retained_hand_end_counts_in_the_kept_comparison():
+    """PR #558 review round 21: with --no-promotion a relabelled hand end cut under
+    the Completion Minimum is interrupted in the arm and completed in the baseline,
+    but neither is replayed, so neither reached `kept`: the gate never saw the lost
+    completion. A retained row counts with its stored status; replay counts stay
+    replay-only."""
+    from types import SimpleNamespace
+
+    done = {"id": "h1", "profile_name": "Eco", "status": "completed", "duration": 3600.0}
+    cut = {**done, "status": "interrupted"}
+    store = SimpleNamespace(_add_cycle_data=lambda cd, target, id_pool: target.append(cd))
+    cfg = SimpleNamespace(stop_threshold_w=2.0)
+    _out, _iv, m = loop.assemble([done], {}, store, cfg, {}, "washing_machine", ())
+    assert m["retained"] == {0: "completed"} and m["outcome"] == {} and m["replayed"] == 0
+    assert loop._kept_whole([done], {}, m["retained"]) == ["h1#0"]  # noqa: SLF001
+    _out, _iv, m = loop.assemble([cut], {}, store, cfg, {}, "washing_machine", ())
+    assert loop._kept_whole([cut], {}, m["retained"]) == []  # noqa: SLF001
+
+
+def test_the_standby_advisory_reads_the_recorded_stop_changes(monkeypatch):
+    """PR #558 review round 21: the device list gives the advisory the Stop
+    Threshold changes the settings changelog recorded; the loop's report did not,
+    so cycles that ended under an older Stop were read under today's."""
+    seen: dict = {}
+    marker = [("2026-01-01", 5.0)]
+    monkeypatch.setattr(loop, "recorded_stop_changes", lambda store: marker)
+
+    def detect(past, stop, stop_changes=None):
+        seen["changes"] = stop_changes
+        return None
+
+    monkeypatch.setattr(loop, "detect_standby_above_stop", detect)
+    assert loop._standby_advisory_fires(object(), [], 2.0) is False  # noqa: SLF001
+    assert seen["changes"] is marker
+
+
+def test_an_id_less_hand_end_is_not_its_own_labelled_run() -> None:
+    """PR #558 review round 21: an id-less legacy hand end, the only Quick run, was
+    left in the length view (exclude_id=None): it gave no median, but its count
+    blocked the stated-length fallback, so a 180 s run of a 300 s programme stayed
+    interrupted."""
+    pts = [[float(t * 60), 400.0] for t in range(4)] + [
+        [float(t * 60), 0.5] for t in range(4, 15)
+    ]
+    # Stored interrupted, so it shaped no average: 300 s is the programme's own
+    # (round 22: an average the run itself shaped is not its length).
+    c = {"id": None, "profile_name": "Quick", "status": "interrupted",
+         "termination_reason": "user", "start_time": "2026-05-01T08:00:00+00:00",
+         "duration": pts[-1][0], "power_data": pts, "energy_wh": 10.0}
+    out, n = loop.relabel_hand_ends(
+        [c], 2.0, 180.0, "all", interrupted_min_s=120.0, completion_min_s=600.0,
+        profiles={"Quick": {"avg_duration": 300.0}},
+    )
+    assert n == 1
+    assert out[0]["duration"] == 180.0
+    assert out[0]["status"] == "completed"
+
+
+def test_rows_sharing_an_id_stay_apart_in_the_arm_comparison():
+    """PR #558 review round 21: two labelled rows with one id collapsed to one
+    entry, so one fragmenting in the arm went unseen while the other was kept."""
+    past = [{"id": "x", "profile_name": "Eco"}, {"id": "x", "profile_name": "Eco"}]
+    kept = loop._kept_whole(past, {0: [1, "completed"], 1: [1, "completed"]}, {})  # noqa: SLF001
+    assert len(kept) == 2
+    view = loop._arm_view({"erased": [{"id": "x", "idx": 1}], "rounds": [{}]})  # noqa: SLF001
+    assert view["erased_ids"] == {loop._row_key("x", 1)}  # noqa: SLF001
+    assert loop._row_key("x", 1) in kept  # noqa: SLF001

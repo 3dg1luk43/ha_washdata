@@ -18,14 +18,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from typing import Any
+
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.start import async_at_started
 
-from .const import DOMAIN, STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING, SIGNAL_WASHER_UPDATE
+from .const import DOMAIN, FORCE_STOP_ISSUE, STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING, SIGNAL_WASHER_UPDATE
 from .manager import WashDataManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +48,7 @@ async def async_setup_entry(
 
     async_add_entities([
         WashDataTerminateButton(manager, entry),
+        WashDataCancelCycleButton(manager, entry),
         WashDataPauseCycleButton(manager, entry),
         WashDataResumeCycleButton(manager, entry),
         WashDataRecordStartButton(manager, entry),
@@ -48,15 +56,166 @@ async def async_setup_entry(
         WashDataMarkUnloadedButton(manager, entry),
     ])
 
+    @callback
+    def _check_force_stop_users(_hass: HomeAssistant) -> None:
+        async_sync_force_stop_issue(hass, entry)
+
+    # Once started, so the automations and scripts are loaded (item 757).
+    entry.async_on_unload(async_at_started(hass, _check_force_stop_users))
+
+
+@callback
+def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list[str]:
+    """Item 757: list the automations and scripts that press Force End Cycle.
+
+    Since 0.6.3 that button means Finish (item 753), so one that pressed it to
+    abort a program now saves a finished run and sends the finish notification.
+    Raises a Repairs entry naming them, or clears it when none does; returns the
+    names. Reads the automation and script configs, so it runs once started.
+    """
+    issue_id = f"{FORCE_STOP_ISSUE}_{entry.entry_id}"
+    registry = er.async_get(hass)
+    finish = registry.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_force_end")
+    reg = registry.async_get(finish) if finish else None
+    users: list[str] = []
+    if finish and "automation" in hass.config.components:
+        from homeassistant.components.automation import (  # noqa: PLC0415
+            automations_with_device,
+            automations_with_entity,
+        )
+
+        users += _action_users(
+            hass, "automation", automations_with_entity(hass, finish), reg, finish
+        )
+        if reg is not None and reg.device_id:
+            users += _device_action_users(
+                hass, "automation", automations_with_device(hass, reg.device_id), reg
+            )
+    if finish and "script" in hass.config.components:
+        from homeassistant.components.script import (  # noqa: PLC0415
+            scripts_with_device,
+            scripts_with_entity,
+        )
+
+        users += _action_users(hass, "script", scripts_with_entity(hass, finish), reg, finish)
+        if reg is not None and reg.device_id:
+            users += _device_action_users(
+                hass, "script", scripts_with_device(hass, reg.device_id), reg
+            )
+    if not finish or not users:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return []
+    names = sorted({(state.name if (state := hass.states.get(e)) else e) for e in users})
+    ir.async_create_issue(
+        hass, DOMAIN, issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=FORCE_STOP_ISSUE,
+        translation_placeholders={"device": entry.title, "finish": finish, "users": ", ".join(names)},
+    )
+    _LOGGER.warning(
+        "%s: Force End Cycle now means Finish (0.6.3); pressed by %s. One that "
+        "aborts a program should press Cancel Cycle instead (see Repairs)",
+        entry.title, ", ".join(names),
+    )
+    return names
+
+
+def _targets(value: Any, ids: set[str]) -> bool:
+    """Whether an ``entity_id`` / ``device_id`` value names one of ``ids``: a
+    string, a list, or a template (counted, so a real press is never missed)."""
+    values = value if isinstance(value, list) else [value]
+    return any(
+        isinstance(v, str) and (v in ids or "{{" in v or "{%" in v) for v in values
+    )
+
+
+def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
+    """Whether a raw automation or script config presses the button: a device
+    action (``ids``: its registry id, which the UI writes, or its entity id) or
+    a ``button.press`` action naming it or its device. A trigger or condition on
+    its state only watches it (PR #558 review)."""
+    if isinstance(config, dict):
+        if (
+            config.get("domain") == "button"
+            and config.get("type") == "press"
+            and isinstance(config.get("entity_id"), str)
+            and config.get("entity_id") in ids
+        ):
+            return True
+        act = config.get("action") or config.get("service") or config.get("service_template")
+        # A templated action naming the button is counted, as a templated target
+        # is (PR #558 review): never rendered here, so a real press is not missed.
+        if act == "button.press" or (isinstance(act, str) and ("{{" in act or "{%" in act)):
+            target = config.get("target") if isinstance(config.get("target"), dict) else {}
+            data = config.get("data") if isinstance(config.get("data"), dict) else {}
+            # The legacy ``data_template`` key HA still accepts (PR #558 review).
+            legacy = (
+                config.get("data_template")
+                if isinstance(config.get("data_template"), dict) else {}
+            )
+            if any(
+                _targets(src.get("entity_id"), ids) for src in (config, target, data, legacy)
+            ):
+                return True
+            if device_id and _targets(target.get("device_id"), {device_id}):
+                return True
+        return any(_presses(v, ids, device_id) for v in config.values())
+    if isinstance(config, list):
+        return any(_presses(v, ids, device_id) for v in config)
+    return False
+
+
+def _action_users(
+    hass: HomeAssistant, domain: str, candidates: list[str], reg: er.RegistryEntry | None,
+    entity_id: str,
+) -> list[str]:
+    """The automations or scripts among ``candidates`` (those referencing the
+    button) that press it, not ones that only watch it. One whose config cannot
+    be read is kept: a real press is never missed."""
+    component = hass.data.get(DATA_INSTANCES, {}).get(domain)
+    ids = {entity_id, *((reg.id,) if reg is not None else ())}
+    device_id = reg.device_id if reg is not None else None
+    out: list[str] = []
+    for candidate in candidates:
+        entity = component.get_entity(candidate) if component is not None else None
+        config = getattr(entity, "raw_config", None) if entity is not None else None
+        if config is None or _presses(config, ids, device_id):
+            out.append(candidate)
+    return out
+
+
+def _device_action_users(
+    hass: HomeAssistant, domain: str, candidates: list[str], reg: er.RegistryEntry
+) -> list[str]:
+    """The automations or scripts among ``candidates`` (those referencing the
+    device) whose device action presses this button: a device action is recorded
+    under the device, not the entity, and the device has other buttons too."""
+    component = hass.data.get(DATA_INSTANCES, {}).get(domain)
+    ids = {reg.id, reg.entity_id}
+    out: list[str] = []
+    for entity_id in candidates:
+        entity = component.get_entity(entity_id) if component is not None else None
+        if entity is not None and _presses(
+            getattr(entity, "raw_config", None), ids, reg.device_id
+        ):
+            out.append(entity_id)
+    return out
+
 
 class WashDataTerminateButton(ButtonEntity):
-    """Button to force terminate the current cycle."""
+    """Finish: the cycle ended and WashData missed it (register item 753).
+
+    Formerly Force End Cycle: the unique id and translation key are kept, so
+    existing entity ids and automations keep working.
+    """
 
     _attr_should_poll = False  # state is pushed; nothing to poll (PERF-02)
 
     _attr_has_entity_name = True
     _attr_translation_key = "force_end_cycle"
-    _attr_icon = "mdi:stop-circle-outline"
+    _attr_icon = "mdi:flag-checkered"
 
     def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
         """Initialize the button."""
@@ -75,7 +234,54 @@ class WashDataTerminateButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Handle the button press."""
-        await self._manager.async_terminate_cycle()
+        # Before any await, so a Cancel pressed by the same call sees it.
+        context_id = self._context.id if self._context else None
+        self._manager.note_finish_press(context_id)
+        try:
+            await self._manager.async_terminate_cycle()
+        finally:
+            self._manager.finish_press_done(context_id)
+
+
+class WashDataCancelCycleButton(ButtonEntity):
+    """Cancel: the cycle was stopped early, stored interrupted (register item 753)."""
+
+    _attr_should_poll = False  # state is pushed; nothing to poll (PERF-02)
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "cancel_cycle"
+    _attr_icon = "mdi:cancel"
+
+    def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
+        """Initialize the button."""
+        self._manager = manager
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_cancel_cycle"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": entry.title,
+            "manufacturer": "WashData",
+        }
+
+    def press(self) -> None:
+        """Handle the button press."""
+        raise NotImplementedError()
+
+    async def async_press(self) -> None:
+        """Handle the button press.
+
+        A ``button.press`` aimed at the device presses Finish and Cancel together,
+        in an order that varies between restarts. One turn of the loop lets a
+        Finish of the same call note itself first, and the finished run wins
+        (PR #558 review). Only a Finish of this press counts: an automation's
+        later Cancel shares the context of its earlier Finish.
+        """
+        context_id = self._context.id if self._context else None
+        since = self._manager.finish_press_mark()
+        await asyncio.sleep(0)
+        if self._manager.finish_pressed_in(context_id, since):
+            return
+        await self._manager.async_cancel_cycle()
 
 
 class WashDataPauseCycleButton(ButtonEntity):
@@ -114,9 +320,13 @@ class WashDataPauseCycleButton(ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Only available when a cycle is active and not already user-paused."""
+        """Only available when a cycle is active and not already user-paused. The
+        detector's own state too, as the press checks it: an ended run waiting for
+        its label shows as ending (item 725, PR #558 review)."""
+        live = (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING)
         return (
-            self._manager.check_state() in (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING)
+            self._manager.check_state() in live
+            and self._manager.detector.state in live
             and not self._manager.is_user_paused
         )
 

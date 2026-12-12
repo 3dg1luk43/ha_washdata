@@ -1,5 +1,13 @@
 {
     "card": {
+        "elapsed": "경과 {time}",
+        "finish_at": "{time} 완료 예정",
+        "last_cycle": "마지막 주기: {program}",
+        "last_cycle_plain": "마지막 주기",
+        "cycles_total": "주기 수: {count}",
+        "per_week": "주기 주당 약 {per_week}회",
+        "per_week_other": "주기 주당 약 {per_week}회",
+        "ended": "{when} 종료",
         "min": "분",
         "entity_not_found": "엔티티를 찾을 수 없음",
         "running_long": "지연 중",
@@ -8,6 +16,18 @@
         "progress": "진행률",
         "show_time_remaining": "남은 시간 표시",
         "show_percentage": "백분율 표시",
+        "maintenance": {
+            "off": "끄기",
+            "show_due": "예정된 작업만",
+            "show_all": "모든 작업 (진행률 포함)",
+            "no_reminders": "설정된 알림이 없습니다.",
+            "not_found": "이 가전에 대한 유지보수 알림을 찾을 수 없습니다.",
+            "setup": "WashData에서 설정하기",
+            "mark_done": "완료 기록",
+            "confirm": "확인하려면 다시 탭하세요",
+            "position_top": "위",
+            "position_bottom": "아래"
+        },
         "layout": {
             "tile": "타일 (간단히)",
             "detail": "상세 (풍부하게)",
@@ -16,13 +36,23 @@
         "btn": {
             "pause": "일시정지",
             "resume": "재개",
-            "terminate": "주기 종료",
+            "terminate": "완료 처리",
             "record_start": "기록 시작",
             "record_stop": "기록 중지",
             "program": "프로그램",
-            "open_panel": "WashData 열기"
+            "open_panel": "WashData 열기",
+            "cancel": "취소",
+            "unload": "꺼냄으로 표시"
         },
         "editor": {
+            "show_power": "현재 전력 표시",
+            "show_elapsed": "경과 시간 표시",
+            "show_finish_time": "완료 시각 표시",
+            "show_last_cycle": "대기 중일 때 마지막 주기 표시",
+            "show_usage": "주기 수 및 작동 빈도 표시",
+            "maintenance": "유지보수 작업",
+            "maintenance_position": "유지보수 위치",
+            "maintenance_mark_done": "\"완료 기록\" 버튼 표시",
             "layout": "레이아웃",
             "entity": "기기 엔티티",
             "entities": "기기",
@@ -110,7 +140,7 @@
         "apply_trim": "자르기 적용",
         "auto_detect_split": "자동 감지",
         "auto_label_cycles": "사이클 자동 라벨 지정",
-        "auto_label_cycles_tip": "매칭 신뢰도가 임계값을 넘는 미라벨 사이클에 이름을 지정합니다.",
+        "auto_label_cycles_tip": "유사도가 임계값을 넘는 미라벨 사이클에 이름을 지정합니다.",
         "cancel": "취소",
         "clear_debug": "디버그 데이터 지우기",
         "clear_splits": "지우기",
@@ -130,8 +160,8 @@
         "done": "완료",
         "edit": "편집",
         "export": "내보내기",
-        "force_stop": "강제 정지",
-        "force_stop_tip": "현재 사이클을 즉시 종료하고 강제 정지로 표시합니다",
+        "force_stop": "완료 처리",
+        "force_stop_tip": "기기는 이미 작동을 마쳤지만 WashData가 감지하지 못한 경우: 지금 사이클을 완료로 종료합니다",
         "ignore": "무시",
         "import_json": "JSON에서 가져오기",
         "inspect": "검사",
@@ -266,11 +296,20 @@
         "review_something_else": "기타…",
         "review_not_sure": "잘 모르겠음",
         "review_prev": "이전 사이클",
-        "review_next": "다음 사이클"
+        "review_next": "다음 사이클",
+        "apply_fix": "수정 적용",
+        "cancel_cycle": "취소",
+        "mark_unloaded": "꺼냄으로 표시",
+        "mark_unloaded_tip": "내용물을 꺼낸 경우: 꺼내기 알림을 중지하고 표시된 알림을 지웁니다",
+        "cancel_cycle_tip": "프로그램을 일찍 멈춘 경우: 완료 알림 없이, 학습에 사용하지 않고 사이클을 종료합니다",
+        "keep_cycle": "사이클 계속"
     },
     "note": {
         "off_delay": {
             "effective": "완료된 사이클이 실제로 기다리는 시간은 {delay}초가 아니라 {eff}초입니다. 최소 오프 간격({gap}초)이 더 길어 우선 적용됩니다."
+        },
+        "end_setting": {
+            "default": "기본값: {value}"
         }
     },
     "conflict": {
@@ -283,8 +322,8 @@
         "confidence": {
             "auto": "매칭 임계값 ({match}) 이상이어야 합니다",
             "learning": "매칭 임계값 ({match}) 이상이어야 합니다",
-            "match_for_auto": "자동 라벨 신뢰도 ({alc}) 이하이어야 합니다",
-            "match_for_learning": "학습 신뢰도 ({lc}) 이하이어야 합니다"
+            "match_for_auto": "자동 라벨 유사도 ({alc}) 이하이어야 합니다",
+            "match_for_learning": "학습 유사도 ({lc}) 이하이어야 합니다"
         },
         "duration_ratio": {
             "max": "최소 기간 비율 ({min}) 보다 커야 합니다",
@@ -394,6 +433,11 @@
         "poor": "⚠ 프로파일 품질: 불량"
     },
     "lbl": {
+        "usage_range": "기간",
+        "usage_range_30": "최근 30일",
+        "usage_range_90": "최근 90일",
+        "usage_range_365": "최근 1년",
+        "usage_range_all": "전체 기록",
         "envelope_position_tip": "매칭된 프로그램의 기록 곡선상 위치: {pct}%. 사이클을 프로필에 정렬해 구하므로 운전이 길거나 짧아도 정확합니다. 기기가 조용할 때 갱신되므로 늦을 수 있습니다.",
         "envelope_position": "곡선 {pct}%",
         "aria_playground_chart3": "대화형 사이클 전력 그래프: 마우스를 올리면 시간/전력 표시, 스크롤 또는 두 손가락으로 확대/축소, 드래그하여 이동",
@@ -427,7 +471,7 @@
         "cohesion_low": "⚠ 낮은 응집도 {pct}%",
         "compare_profiles": "프로필과 비교",
         "confidence": "신뢰도",
-        "confidence_threshold": "신뢰도 임계값",
+        "confidence_threshold": "유사도 임계값",
         "correct_duration": "올바른 기간(분, 선택 사항)",
         "correct_profile": "올바른 프로필",
         "cost": "비용",
@@ -486,12 +530,9 @@
         "pg_group_detection": "감지 트리거",
         "pg_group_timing": "타이밍 규칙",
         "pg_idle": "대기",
-        "pg_poor_match": "불량 매칭",
         "pg_preset": "플레이그라운드 프리셋",
         "pg_preset_name": "새 프리셋 이름",
         "pg_preset_none": "프리셋 선택…",
-        "pg_strong_match": "강한 매칭",
-        "pg_weak_match": "약한 매칭",
         "phase_name": "단계 이름",
         "name": "이름",
         "phase_timeline": "단계 타임라인",
@@ -538,7 +579,6 @@
         "quality": "품질",
         "tags": "태그",
         "at": "시각",
-        "pct_match_confidence": "매칭 신뢰도 {pct}%",
         "ha_restarted": "HA 재시작됨",
         "from_start": "시작부터",
         "to_end": "끝까지",
@@ -605,7 +645,6 @@
         "eta_mins": "~{n}분 남음",
         "pg_recent_runs": "최근 실행",
         "pg_load_run": "이 실행 다시 불러오기",
-        "pg_match_confidence": "매칭 신뢰도",
         "n_imported_note": ", {n}개 가져옴",
         "enable_online": "온라인 기능 활성화",
         "anonymous": "익명",
@@ -674,6 +713,7 @@
         "rate_quality": "품질 평가",
         "pg_autolabel": "자동 라벨",
         "pg_label_review": "검토 요청",
+        "pg_label_none": "라벨 없음",
         "pg_ev_match_reverted": "매칭 취소",
         "pg_ev_verified_pause": "확인된 일시 중지",
         "n_samples": "샘플 {n}개",
@@ -711,7 +751,15 @@
         "bp_required": "필수",
         "pg_runs_as": "{value}(으)로 실행",
         "review_this_cycle": "이 사이클",
-        "review_usual": "{name} 평소 값"
+        "review_usual": "{name} 평소 값",
+        "similarity": "유사도",
+        "pg_similarity": "유사도",
+        "match_similarity": "유사도 {value}",
+        "chg_src_suggestions": "제안에서 적용됨",
+        "chg_src_store": "커뮤니티 스토어에서",
+        "chg_src_undo_import": "가져오기 실행 취소로 복원됨",
+        "chg_src_import": "가져오기에서",
+        "sug_safety_fix": "필수 수정"
     },
     "log": {
         "all_levels": "모든 레벨",
@@ -789,8 +837,8 @@
         "wipe_all_title": "모든 데이터 지우기",
         "wipe_all_msg": "⚠️ 모든 사이클과 프로필이 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다.",
         "wipe_all_ok": "전부 지우기",
-        "force_stop_title": "사이클 강제 정지",
-        "force_stop_msg": "지금 실행 중인 사이클을 강제 정지하시겠습니까? 사이클은 중단됨으로 저장됩니다.",
+        "force_stop_title": "사이클 완료 처리",
+        "force_stop_msg": "기기가 작동을 마쳤나요? WashData는 사이클을 완료로 저장하고 완료 알림을 보냅니다. 사이클 최소 시간보다 짧은 실행은 WashData가 학습한 프로그램 평소 길이의 55% 이상 실행된 경우를 제외하면 여전히 중단됨으로 저장됩니다. 프로그램을 일찍 멈춘 경우에는 대신 \"취소\"를 사용하세요.",
         "store_import": "참조 주기 가져오기",
         "store_share": "커뮤니티 스토어에 공유",
         "store_share_device": "이 기기 공유",
@@ -808,9 +856,18 @@
         "undo_import_ok": "가져오기 실행 취소",
         "undo_import_title": "마지막 가져오기 실행 취소",
         "bp_replace_title": "설치된 템플릿을 교체하시겠습니까?",
-        "bp_replace_library_msg": "Home Assistant에 다른 버전의 \"{name}\"이(가) 있습니다. 템플릿 라이브러리의 버전으로 교체하시겠습니까? 이를 사용하는 자동화도 함께 바뀝니다."
+        "bp_replace_library_msg": "Home Assistant에 다른 버전의 \"{name}\"이(가) 있습니다. 템플릿 라이브러리의 버전으로 교체하시겠습니까? 이를 사용하는 자동화도 함께 바뀝니다.",
+        "cancel_cycle_title": "사이클 취소",
+        "cancel_cycle_msg": "사이클을 취소하시겠습니까? 중단됨으로 저장됩니다. 완료 알림과 꺼내기 알림을 보내지 않으며, WashData는 이 사이클에서 학습하지 않습니다.",
+        "cancel_start_msg": "시작을 취소하시겠습니까? 아무것도 저장되지 않습니다. 완료 알림과 꺼내기 알림을 보내지 않으며, WashData는 이를 학습에 사용하지 않습니다."
     },
     "msg": {
+        "usage_too_short": "사용 빈도를 표시할 만큼 기록이 아직 충분하지 않습니다.",
+        "usage_rate": "사이클 주당 약 {per_week}회 (월 {per_month}회)",
+        "usage_rate_other": "사이클 주당 약 {per_week}회 (월 {per_month}회)",
+        "usage_gap": ", 보통 {days}일마다",
+        "usage_gap_other": ", 보통 {days}일마다",
+        "usage_none": "이 기간에는 사이클이 없습니다.",
         "pg_canvas_empty3": "위에서 사이클을 선택하고 실행을 눌러 시뮬레이션하세요. 그런 다음 마우스를 올려 값을 확인하고, 스크롤 또는 두 손가락으로 확대/축소하고, 드래그하여 이동할 수 있습니다.",
         "pg_preset_delete_confirm": "프리셋 \"{name}\"을(를) 삭제하시겠습니까?",
         "pg_preset_limit": "프리셋 개수 제한에 도달했습니다({n})",
@@ -827,7 +884,7 @@
         "artifact_header_other": "이 사이클 동안 이상 현상 {n}건이 감지되었습니다.",
         "artifact_pause_detail": "전력이 약 {n}초 동안 거의 0으로 떨어졌다가 재개되었습니다. 문이 열렸거나 사이클이 일시 정지된 것으로 보입니다.",
         "artifact_spike_detail": "일반 전력 범위 위로 약 {n}초 동안 나타났습니다.",
-        "auto_label_intro": "일치 신뢰도가 임계값을 클리어하는 레이블이 없는 주기에 프로필을 할당합니다.",
+        "auto_label_intro": "유사도가 임계값을 넘는 미라벨 사이클에 프로필을 할당합니다.",
         "cleanup_intro": "라벨이 지정된 모든 사이클을 겹쳐 보여줍니다. 이상값을 선택한 다음 라벨을 해제하거나(기록에는 남고 이 프로필에는 더 이상 반영되지 않음) 삭제하세요.",
         "clear_debug_hint": "저장된 디버그 데이터를 제거하여 여유 공간을 확보하세요.",
         "collecting_data": "데이터 수집 중입니다. 미세 조정을 시작하기까지 더 필요한 사이클: {need} ({current}/{min}).",
@@ -939,7 +996,7 @@
         "toast_delete_failed": "삭제 실패: {error}",
         "toast_error": "오류: {error}",
         "toast_failed": "실패: {error}",
-        "toast_force_stop_failed": "강제 중지 실패: {error}",
+        "toast_force_stop_failed": "완료 처리 실패: {error}",
         "toast_name_required": "이름이 필요합니다",
         "toast_no_automation": "여기서는 자동화를 생성할 수 없습니다",
         "toast_profile_name_required": "프로필 이름이 필요합니다",
@@ -1063,6 +1120,7 @@
         "coverage_gap_cluster": "약 {min}분 길이의 최근 라벨 없는 사이클 {count}개가 아직 만들지 않은 하나의 프로그램으로 보입니다.",
         "pg_label_yes": "사이클 종료 시 \"{name}\"(으)로 라벨이 지정됩니다",
         "pg_label_no": "검토를 요청합니다: {reason}",
+        "pg_label_skip": "라벨을 지정하지 않고 검토도 요청하지 않습니다: {reason}",
         "live_match_debug_tip": "신뢰도: 현재 전력 곡선이 최상위 후보 프로필과 얼마나 일치하는지 나타냅니다(0-100%). 모호함: 상위 두 후보의 점수 차이가 5% 이내입니다. 사이클이 끝날 때까지 라벨이 확정되지 않습니다.",
         "feedback_detected": "WashData 감지 결과: {name}",
         "import_undo_hint": "마지막 가져오기({when}) 이전의 복원 지점이 보관되어 있습니다: 프로필 {profiles}개, 사이클 {cycles}개.",
@@ -1085,9 +1143,8 @@
         "cycle_context_none": "레코더에 이 사이클 전후의 측정값이 없습니다(Home Assistant는 기본적으로 10일간의 이력을 보관합니다).",
         "cycle_context_tip": "표시 전용입니다. 이 사이클 전후의 전력 센서 레코더 이력을 아직 남아 있으면 보여 줍니다. 실패한 시작 시도를 이후 사이클에 포함하려면 곡선 프리롤(설정 > 감지 > 사이클 시작)을 사용하세요. 저장되는 소요 시간이 바뀝니다.",
         "invalid_threshold_pair": "중지 임계값({stop} W)은 시작 임계값({start} W)보다 낮아야 합니다. 아무것도 저장되지 않았습니다. 두 값을 함께 변경하세요.",
-        "end_gate_check_failed": "제안된 타이밍 설정을 이 기기의 일시 정지와 대조해 확인할 수 없었습니다. 아무것도 저장되지 않았습니다. 다시 시도하세요.",
+        "end_gate_check_failed": "필수 수정을 이 기기의 사이클과 대조해 확인할 수 없었습니다. 아무것도 저장되지 않았습니다. 다시 시도하세요.",
         "analysis_superseded": "분석 중에 설정 또는 사이클 데이터가 변경되었습니다. 다시 실행하세요.",
-        "analysis_check_failed": "제안된 타이밍 설정을 이 기기의 일시 정지와 대조해 확인할 수 없었습니다. 다시 실행하세요.",
         "apply_cycles_changed": "제안을 적용하는 동안 사이클이 저장되었습니다. 설정은 변경되지 않았고 제안은 지워졌습니다. 제안 분석을 다시 실행하세요.",
         "bp_admin_only": "관리자가 템플릿을 설치합니다.",
         "automation_alias_trigger": "{device}: {trigger}",
@@ -1116,7 +1173,8 @@
         "extend_no_history": "사이클 이후 이 플러그의 측정값이 Home Assistant에 없습니다.",
         "extend_overlaps": "끝 지점은 다음 사이클의 시작 이후로 이동할 수 없습니다.",
         "extend_too_far": "끝 지점은 기록된 사이클 이후 최대 4시간까지 이동할 수 있습니다.",
-        "extend_not_live": "이 기기가 기록한 사이클만 연장할 수 있습니다."
+        "extend_not_live": "이 기기가 기록한 사이클만 연장할 수 있습니다.",
+        "toast_cancel_failed": "취소 실패: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "실제 사이클로 인정되는 최단 실행",
@@ -1217,7 +1275,7 @@
             "label": "타이밍과 감시"
         },
         "triggers": {
-            "intro": "선택적 추가 기능: 종료 트리거, 문 센서, 일시 정지 스위치, 꺼내기 알림.",
+            "intro": "선택적 추가 기능: 종료 트리거, 문 센서, 일시 정지 스위치, 꺼내기 확인.",
             "label": "트리거와 문"
         },
         "dishwasher": {
@@ -1243,15 +1301,15 @@
             "label": "구김 방지 최대 전력"
         },
         "auto_label_confidence": {
-            "doc": "사이클 종료 시 매칭 점수가 이 값 이상이면 묻지 않고 프로그램 라벨을 지정합니다. 더 확실하게 하려면 높이고, 더 많은 사이클에 자동으로 라벨을 지정하려면 낮추세요. 학습 신뢰도보다 높게 유지하세요.",
-            "label": "자동 라벨 신뢰도"
+            "doc": "사이클 종료 시 유사도가 이 값 이상이면 묻지 않고 프로그램 라벨을 지정합니다. 더 확실하게 하려면 높이고, 더 많은 사이클에 자동으로 라벨을 지정하려면 낮추세요. 학습 유사도보다 높게 유지하세요.",
+            "label": "자동 라벨 유사도"
         },
         "auto_maintenance": {
             "doc": "야간 정리: 이제 특정 프로그램과 명확히 일치하는 오래된 사이클에 라벨을 지정하고, 프로그램 곡선을 다시 만들고, 이상 표시와 사이클 건강을 새로 고치며, \"디버그 추적 저장\"이 꺼져 있으면 디버그 추적을 제거합니다. 사이클과 전력 기록은 항상 보존됩니다.",
             "label": "자동 유지 관리 (야간 정리)"
         },
         "completion_min_seconds": {
-            "doc": "이보다 짧은 사이클(테스트 실행, 양말을 넣으려고 문을 연 경우 등)은 중단됨으로 저장되며 완료 알림을 보내지 않습니다.",
+            "doc": "이보다 짧은 사이클(테스트 실행, 양말을 넣으려고 문을 연 경우 등)은 중단됨으로 저장되며 완료 알림을 보내지 않습니다. 단, WashData가 학습한 짧은 프로그램은 평소 길이의 55% 이상, 그리고 2.5분 이상(펌프는 5초 이상) 실행되었다면 완료된 것으로 간주됩니다.",
             "label": "사이클 최소 시간"
         },
         "delay_confirm_seconds": {
@@ -1310,8 +1368,8 @@
             "label": "중단 판정 최소 시간"
         },
         "learning_confidence": {
-            "doc": "완료된 사이클에 라벨을 붙이는 최소 매칭 점수. 확실한 1위는 라벨이 붙고, 근소한 차이는 사이클 탭의 검토 대기열로 갑니다. 이보다 낮으면 라벨을 붙이지도, 묻지도 않습니다. 자동 라벨 신뢰도보다 낮게 유지하세요.",
-            "label": "학습 신뢰도"
+            "doc": "완료된 사이클에 라벨을 붙이는 최소 유사도. 확실한 1위는 라벨이 붙고, 근소한 차이는 사이클 탭의 검토 대기열로 갑니다. 이보다 낮으면 라벨을 붙이지도, 묻지도 않습니다. 자동 라벨 유사도보다 낮게 유지하세요.",
+            "label": "학습 유사도"
         },
         "linked_device": {
             "doc": "선택 사항. Home Assistant에서 이 WashData 장치를 다른 장치(예: 스마트 플러그) 아래에 \"Connected via ...\"로 표시합니다.",
@@ -1382,12 +1440,11 @@
             "label": "라이브 진행 서비스"
         },
         "notify_only_when_home": {
-            "doc": "위의 사람 중 한 명 이상이 집에 있을 때만 알립니다.",
             "label": "집에 있을 때만 알림"
         },
         "notify_people": {
-            "doc": "\"집에 있을 때만 알림\"이 확인하는 person.* 엔티티입니다.",
-            "label": "사람 (집에 있을 때)"
+            "doc": "이 사람들 중 한 명 이상이 집에 있을 때까지 알림이 보류됩니다. 비워 두면 항상 알립니다.",
+            "label": "이 사람들 중 한 명이라도 집에 있을 때만 알림"
         },
         "notify_pre_complete_message": {
             "doc": "각 라이브 진행 업데이트의 텍스트. 템플릿 변수: {device}, {program}, {minutes}(남은 분), {finish_time}(예상 완료 시각, 예: 14:30). 다른 변수를 쓰면 기본 텍스트가 사용됩니다.",
@@ -1414,15 +1471,15 @@
             "label": "알림 제목"
         },
         "notify_unload_delay_minutes": {
-            "doc": "사이클이 끝난 후 \"내용물 꺼내기\" 알림을 보내기까지의 시간(분)입니다. 0이면 비활성화됩니다.",
-            "label": "꺼내기 알림 지연"
+            "doc": "사이클이 끝난 후 알림을 보내기까지의 시간이자 반복 알림 사이의 간격(분)입니다.",
+            "label": "알림 지연"
         },
         "notify_unload_repeat": {
-            "doc": "꺼내기가 확인되거나 \"알림 중지\"를 누를 때까지(모바일 앱) \"꺼내기 알림 지연\" 분마다 꺼내기 알림을 다시 보냅니다. 문 센서 엔티티, 꺼내기 확인 엔티티 또는 \"꺼내기 수동 확인\"이 필요합니다.",
+            "doc": "꺼내기가 확인되거나 \"알림 중지\"를 누를 때까지(모바일 앱) \"알림 지연\" 분마다 알림을 다시 보냅니다. 휴대폰 주인이 집에 없으면 대신 \"귀가 시 알림\"이 표시됩니다. 그 사람의 휴대폰은 조용해지고, 집에 도착하면 알림을 한 번 받습니다.",
             "label": "꺼낼 때까지 반복"
         },
         "off_delay": {
-            "doc": "사이클이 완료되기 전에 전력이 낮게 유지되어야 하는 시간입니다. 이 시간 안에 전력이 돌아오면 사이클이 계속됩니다. 식기세척기는 건조 중 20-60분 동안 멈춰 있을 수 있으므로 그보다 길게 설정하세요.",
+            "doc": "사이클이 완료되기 전에 전력이 낮게 유지되어야 하는 최소 시간입니다. 이 시간 안에 전력이 돌아오면 사이클이 계속됩니다. 식기세척기의 건조 같은 긴 일시 정지는 최소 오프 간격이 처리하므로, 이 설정이 그보다 길 필요는 없습니다.",
             "label": "오프 지연"
         },
         "pause_cuts_power": {
@@ -1454,7 +1511,7 @@
             "label": "최소 기간 비율"
         },
         "profile_match_threshold": {
-            "doc": "스마트 종료나 구김 방지 확정이 사이클을 조기에 끝내기 위해 필요한 실시간 매칭 점수입니다. 표시되는 프로그램은 바뀌지 않습니다. 약한 매칭으로 사이클이 일찍 끝나면 높이고, 명확한 매칭인데도 오프 지연을 기다리면 낮추세요.",
+            "doc": "스마트 종료나 구김 방지 확정이 사이클을 조기에 끝내려면 실시간 매칭이 갖춰야 하는 유사도입니다. 표시되는 프로그램은 바뀌지 않습니다. 약한 매칭으로 사이클이 일찍 끝나면 높이고, 명확한 매칭인데도 오프 지연을 기다리면 낮추세요.",
             "label": "매칭 임계값"
         },
         "progress_reset_delay": {
@@ -1578,11 +1635,7 @@
         },
         "unload_confirm_entity": {
             "label": "꺼내기 확인 엔티티",
-            "doc": "선택 사항. 문 센서가 없는 기기를 위해 내용물을 꺼냈음을 확인하는 엔티티입니다(버튼, input_button, 동작 감지 센서, 장면 등). 꺼짐이나 사용 불가로 바뀌는 경우를 제외한 모든 상태 변화가 확인으로 인정됩니다. 꺼내기 알림도 활성화됩니다."
-        },
-        "unload_track_without_door": {
-            "label": "꺼내기 수동 확인",
-            "doc": "문 센서나 확인 엔티티 없이 꺼내기 알림을 실행합니다. 직접 만든 자동화에서 \"꺼냄으로 표시\" 버튼이나 ha_washdata.mark_unloaded 서비스로 꺼내기를 확인하세요. 문 센서 엔티티가 설정되어 있으면 무시됩니다."
+            "doc": "선택 사항. 문 센서가 없는 기기를 위해 내용물을 꺼냈음을 확인하는 엔티티입니다(버튼, input_button, 동작 감지 센서, 장면 등). 꺼짐이나 사용 불가로 바뀌는 경우를 제외한 모든 상태 변화가 확인으로 인정됩니다."
         },
         "notify_icon_color": {
             "label": "알림 색상",
@@ -1590,6 +1643,14 @@
         },
         "share_name": {
             "doc": "공유하는 사이클의 업로더로 계정 이름을 표시합니다. 꺼짐: 이름 없이 공유됩니다."
+        },
+        "notify_unload_enabled": {
+            "label": "꺼내기 알림",
+            "doc": "사이클이 끝나면 내용물을 꺼내라고 알려 줍니다. 단독으로 작동합니다: 알림에서 \"꺼냄 완료\"를 누르거나(모바일 앱) \"꺼냄으로 표시\" 버튼을 누르세요. 문 센서 엔티티나 꺼내기 확인 엔티티(트리거와 문)로도 확인됩니다."
+        },
+        "notify_unload_message": {
+            "label": "알림 메시지",
+            "doc": "알림 본문. 변수: {device}, {duration}(종료 후 지난 분), {duration_hm}(1 h 05 min), {delay}(알림 지연 값). 다른 변수를 쓰면 기본 텍스트가 사용됩니다."
         }
     },
     "setting_group": {
@@ -1670,6 +1731,12 @@
         },
         "profile_evidence": {
             "label": "프로필 근거"
+        },
+        "unload_confirmation": {
+            "label": "꺼내기 확인"
+        },
+        "pump": {
+            "label": "펌프"
         }
     },
     "status": {
@@ -1748,10 +1815,13 @@
         "auto_label_complete": "자동 라벨 완료",
         "automation_deleted": "자동화가 삭제되었습니다.",
         "correction_submitted": "수정사항이 제출되었습니다.",
-        "cycle_force_stopped": "사이클 강제 정지",
+        "cycle_force_stopped": "사이클 완료 처리됨",
         "cycle_labelled": "라벨이 붙은 사이클",
         "cycle_paused": "주기가 일시중지됨",
         "cycle_resumed": "사이클 재개",
+        "marked_unloaded": "꺼냄으로 표시했습니다",
+        "unload_nothing_waiting": "꺼내기를 기다리는 내용물이 없습니다",
+        "mark_unloaded_failed": "꺼냄 표시 실패: {error}",
         "cycle_trimmed": "사이클을 잘랐습니다",
         "cycles_merged": "사이클이 병합되었습니다.",
         "envelope_rebuilt": "봉투 재구축",
@@ -1826,7 +1896,10 @@
         "store_import_failed": "가져오기 실패: {error}",
         "store_imported": "{profile}(으)로 가져왔습니다",
         "store_no_appliance": "먼저 설정에서 가전제품 브랜드와 모델을 설정하세요.",
+        "store_not_english": "커뮤니티 스토어는 영어만 받습니다. 영문자 A-Z, 숫자, 일반 문장 부호로 최대 {max}자까지 쓸 수 있습니다. \"{value}\"을(를) 수정한 후 다시 공유하세요.",
+        "store_no_letter_or_digit": "커뮤니티 스토어에 올리는 이름에는 영문자나 숫자가 하나 이상 있어야 합니다. \"{value}\"을(를) 수정한 후 다시 공유하세요.",
         "store_share_failed": "공유 실패: {error}",
+        "store_already_shared": "이 사이클은 이미 커뮤니티 스토어에 \"{program}\" 프로그램으로 공유되어 있습니다.",
         "store_shared": "커뮤니티 스토어에 공유되었습니다 (검토 대기 중)",
         "appliance_added": "가전제품이 추가되었습니다 (승인 대기 중)",
         "brand_added": "브랜드가 추가되었습니다 (승인 대기 중)",
@@ -1900,7 +1973,9 @@
         "copy_failed": "복사 실패. 텍스트를 선택하여 수동으로 복사하세요.",
         "automation_label_failed": "자동화가 생성되었지만 WashData 라벨 또는 카테고리를 추가할 수 없었습니다.",
         "review_answered": "저장됨: {program}",
-        "cycle_extended": "사이클 끝 지점을 이동하고 기록된 측정값을 추가했습니다"
+        "cycle_extended": "사이클 끝 지점을 이동하고 기록된 측정값을 추가했습니다",
+        "cycle_cancelled": "사이클 취소됨",
+        "cancel_no_cycle": "취소할 실행 중인 사이클이 없습니다"
     },
     "suggestion": {
         "observed_label": "관측값",
@@ -1909,21 +1984,9 @@
                 "higher": "자동 라벨링 사이클이 줄어들고, 더 많이 검토로 넘어갑니다",
                 "lower": "더 많은 사이클을 자동 라벨링합니다. 일부는 잘못 식별될 수 있습니다"
             },
-            "end_energy_threshold": {
-                "higher": "상당한 에너지를 사용한 사이클만 종료합니다",
-                "lower": "짧거나 저에너지 사이클도 종료합니다"
-            },
             "learning_confidence": {
-                "higher": "매우 신뢰도 높은 매칭에서만 학습합니다. 느리지만 더 신뢰할 수 있습니다",
+                "higher": "가까운 매칭에서만 학습합니다. 느리지만 더 신뢰할 수 있습니다",
                 "lower": "더 많은 사이클에서 학습합니다. 모델에 노이즈가 더 많을 수 있습니다"
-            },
-            "min_off_gap": {
-                "higher": "새 사이클이 시작되기 전에 더 긴 대기 시간이 필요합니다",
-                "lower": "짧은 대기 시간으로 새 사이클이 시작됩니다. 연속 실행이 분할될 수 있습니다"
-            },
-            "min_power": {
-                "higher": "대기 전력 소비에 덜 민감합니다. 매우 조용한 프로그램을 놓칠 수 있습니다",
-                "lower": "더 민감합니다. 대기 전력을 활동으로 기록할 수 있습니다"
             },
             "no_update_active_timeout": {
                 "higher": "사이클이 멈췄다고 판단하기까지 더 많은 시간이 걸립니다",
@@ -1934,7 +1997,7 @@
                 "lower": "종료 감지가 빨라집니다. 깔끔한 온/오프 가전제품에 적합합니다"
             },
             "profile_match_threshold": {
-                "higher": "높은 신뢰도 매칭만 확정합니다. 더 많은 사이클이 라벨 없이 남습니다",
+                "higher": "더 가까운 매칭만 확정합니다. 더 많은 사이클이 라벨 없이 남습니다",
                 "lower": "더 많은 사이클을 매칭합니다. 일부가 약간 틀릴 수 있습니다"
             },
             "start_threshold_w": {
@@ -1955,19 +2018,14 @@
             "completion_min_seconds_capped": "가장 짧은 프로그램도 집계되도록 {cap}(으)로 제한했습니다. p05 정상 사이클 시간의 절반({minutes} min, {cycles} 사이클)은 이보다 깁니다.{excl}",
             "match_interval": "관측된 업데이트 주기 기반(중앙값={median}s) * 10.",
             "max_duration_ratio": "라벨이 지정된 사이클 시간 기반(p95={p95}).",
-            "min_off_gap": "관측된 {gaps}개 사이클 간 간격 기반(p05={p05}s). 기기 하한: {floor}s.",
-            "min_off_gap_bridge": "사이클 내에서 전력이 거의 없는 가장 긴 구간을 넘기도록 설정: {span}s + 60s 버퍼. {cycles}개 정상 사이클에 걸친 {spans}건의 넘긴 간격에서 산출(연속 실행 사이에 두는 최소 간격 {ceiling}s 미만 유지).",
-            "min_power": "{cycles}개 정상 사이클의 p05 최저 활성 전력({p05}W)의 40%. 꺼짐 게이트를 실제 소비 전력보다 낮게 유지합니다.{excl}",
             "no_update_timeout": "관측된 업데이트 주기 기반(p95={p95}s) * 20(최소 60s).",
             "off_delay_device_floor": "{device}에 대한 기기별 안전 최소값을 사용({floor}s).",
             "off_delay_generic_floor": "일반 안전 최소값을 사용({floor}s).",
             "off_delay_pauses": "실제 일시정지보다 길도록 설정: p95 사이클 내 일시정지 {p95}s + 60s 버퍼. {cycles}개 정상 사이클에 걸친 {pauses}건의 일시정지에서 산출(하한 {floor}s).",
             "standby_floor": "최근 모든 사이클이 종료 시 여전히 {idle} W를 소비하고 있었으므로, 그 미만의 임계값은 기기의 꺼짐을 감지할 수 없습니다. 임계값은 그 위로 유지됩니다. 기록된 {cycles}개의 정상 사이클은 그 아래로 {pause}초 이상 멈춘 적이 없습니다.",
-            "thr_batch": "{cycles} 사이클의 최저 활성 전력(p05, {p05}W) 바로 위입니다. 그래서 시작을 일찍 포착하고 중지 임계값은 최저 작동 전력보다 낮게 유지됩니다.",
             "watchdog": "안전한 범위에서 최대한 낮게 유지(p95 업데이트 간격 {p95}s보다 약간 크고, 샘플링 간격 {median}s의 2배 이상, 최소 30s). 잘못된 정지 없이 멈춤을 빠르게 감지합니다.",
             "match_interval_capped": "연속 {persistence}회 매칭이 최단 프로그램({shortest}s)의 {pct}% 안에 들어가도록 상한을 적용했습니다. 업데이트 주기(중앙값={median}s)만 고려했다면 더 긴 간격이 제안되었을 것입니다.",
             "match_interval_floored": "최단 프로그램({shortest} 초)으로는 상한이 {cap} 초가 되어 최소값 {minimum} 초보다 낮으므로 최소값을 사용합니다. 연속 {persistence}회 매칭에는 {budget} 초가 걸리며, 이는 해당 프로그램의 {pct}%를 넘습니다. 매칭은 측정값이 도착할 때만 실행되므로(중앙값={median} 초) 부담이 없습니다.",
-            "end_energy_floor": "중지 임계값 ({stop} W)과 오프 지연 ({off_delay} s)이 의미하는 하한으로 올렸습니다. 이보다 낮으면 사이클이 대체 경로로만 종료될 수 있습니다.",
             "max_duration_ratio_default": "기본값으로 되돌렸습니다. 상한이 낮으면 운전이 평소보다 길어질 때마다 올바른 프로그램이 제외됩니다.",
             "min_duration_ratio_default": "기본값으로 되돌렸습니다. 하한이 높으면 실행 중인 사이클이 상당히 진행될 때까지 인식되지 않습니다.",
             "start_above_running": "이 기기의 일반적인 낮은 작동 전력은 {low} W이지만 시작 임계값이 {start} W이므로, 그 수준으로 작동하는 사이클은 시작되지 않습니다. 시작 임계값은 그 수준의 절반으로, 중지 임계값은 그보다 낮게 설정합니다."
@@ -2008,17 +2066,17 @@
     },
     "col": {
         "profile_tip": "매칭된 프로그램 이름입니다. 라벨 없음은 사이클 종료 시 일치하는 프로필이 없음을 의미합니다.",
-        "status_tip": "사이클 결과: 완료됨(자연 종료), 중단됨(급격한 전력 강하), 강제 정지됨(수동), 또는 검토 필요(피드백 대기 중).",
+        "status_tip": "사이클 결과: 완료됨(스스로 끝났거나 \"완료 처리\"로 종료), 중단됨(급격한 전력 강하 또는 \"취소\"), 강제 정지됨(안전 한도 또는 워치독으로 종료), 또는 검토 필요(피드백 대기 중).",
         "date_tip": "사이클이 시작된 날짜와 시간입니다.",
         "duration_tip": "시작부터 종료까지의 총 사이클 실행 시간입니다.",
         "energy_tip": "사용한 총 에너지(kWh)로, 시간에 따른 전력으로 계산합니다.",
         "cost_tip": "이 사이클의 에너지 비용으로, 완료 시 확정됩니다. 시간 가중 비용을 켜면 각 시점의 가격으로, 끄면 종료 시점의 가격으로 계산됩니다. 값을 표시하려면 설정에서 가격을 지정하세요.",
-        "confidence_tip": "프로필 매칭 신뢰도(0-100%)입니다. 사이클 전력 곡선이 식별된 프로그램과 얼마나 근접하게 일치했는지를 나타냅니다.",
         "flags_tip": "사이클의 검토, 이상, 소스 플래그. 아이콘에 마우스를 올리면 세부 정보가 표시됩니다.",
         "cost_dynamic_tip": "시간 가중: 사이클 진행 중 적용되던 가격으로 계산됨(실효 {price} {cur}/kWh).",
         "dbg_conf": "신뢰도",
         "dbg_mae": "MAE",
-        "dbg_corr": "상관"
+        "dbg_corr": "상관",
+        "similarity_tip": "사이클의 전력 곡선, 지속 시간, 에너지가 프로그램과 얼마나 비슷한지를 0에서 1 사이로 나타냅니다. 비슷한 정도일 뿐, 프로그램이 맞을 확률이 아닙니다."
     },
     "stat": {
         "avg": "평균",
@@ -2029,7 +2087,7 @@
         "last_run": "마지막 실행 {v}",
         "score": "점수 {pct}%",
         "duration_cv": "지속 시간 CV {pct}%",
-        "avg_confidence": "평균 신뢰도 {pct}%"
+        "avg_similarity": "평균 유사도 {value}"
     },
     "pg_evd": {
         "detected": "감지기가 사이클 시작을 인식했습니다.",
@@ -2089,7 +2147,8 @@
     "tip": {
         "add_brand": "브랜드가 목록에 없나요? 커뮤니티 카탈로그에 추가하세요",
         "add_appliance": "모델이 목록에 없나요? 가전제품을 커뮤니티 카탈로그에 추가하세요",
-        "add_profile": "커뮤니티 사이트에서 이 가전제품의 프로필을 추가하세요"
+        "add_profile": "커뮤니티 사이트에서 이 가전제품의 프로필을 추가하세요",
+        "sug_safety_fix": "이 기기의 사이클이 끝나거나 시작되지 못하게 하는 설정을 수정합니다. 뮤트할 수 없습니다."
     },
     "task": {
         "reprocess": {
@@ -2124,6 +2183,9 @@
         },
         "store_download": {
             "running": "스토어에서 다운로드 중"
+        },
+        "store_upload": {
+            "running": "스토어에 공유 중"
         }
     },
     "setup": {
@@ -2178,7 +2240,7 @@
     },
     "pg_label_reason": {
         "no_winner": "맞는 프로그램 없음",
-        "below_floor": "학습 신뢰도 미만",
+        "below_floor": "학습 유사도 미만",
         "ambiguous": "모호함으로 표시됨",
         "margin": "차순위와의 차이가 너무 작음",
         "unknown_profile": "프로그램이 더 이상 존재하지 않음",

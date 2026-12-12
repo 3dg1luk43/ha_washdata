@@ -1,5 +1,14 @@
 {
   "card": {
+    "elapsed": "Kulunut {time}",
+    "finish_at": "Valmis klo {time}",
+    "last_cycle": "Viimeisin jakso: {program}",
+    "last_cycle_plain": "Viimeisin jakso",
+    "cycles_total": "Jaksoja: {count}",
+    "per_week": "Noin {per_week} jaksoa viikossa",
+    "per_week_one": "Noin {per_week} jakso viikossa",
+    "per_week_other": "Noin {per_week} jaksoa viikossa",
+    "ended": "Päättyi {when}",
     "min": "min",
     "entity_not_found": "Entiteettiä ei löytynyt",
     "running_long": "Käy pitkään",
@@ -8,6 +17,18 @@
     "progress": "edistyminen",
     "show_time_remaining": "Näytä jäljellä oleva aika",
     "show_percentage": "Näytä prosentti",
+    "maintenance": {
+      "off": "Pois",
+      "show_due": "Vain ajankohtaiset tehtävät",
+      "show_all": "Kaikki tehtävät edistymisineen",
+      "no_reminders": "Muistutuksia ei ole asetettu.",
+      "not_found": "Tälle laitteelle ei löytynyt huoltomuistutuksia.",
+      "setup": "Määritä ne WashDatassa",
+      "mark_done": "Kirjaa tehdyksi",
+      "confirm": "Vahvista napauttamalla uudelleen",
+      "position_top": "Ylhäällä",
+      "position_bottom": "Alhaalla"
+    },
     "layout": {
       "tile": "Ruutu (kompakti)",
       "detail": "Yksityiskohtainen (rikas)",
@@ -16,13 +37,23 @@
     "btn": {
       "pause": "Keskeytä",
       "resume": "Jatka",
-      "terminate": "Lopeta jakso",
+      "terminate": "Merkitse valmiiksi",
       "record_start": "Aloita tallennus",
       "record_stop": "Lopeta tallennus",
       "program": "Ohjelma",
-      "open_panel": "Avaa WashData"
+      "open_panel": "Avaa WashData",
+      "cancel": "Peruuta",
+      "unload": "Merkitse puretuksi"
     },
     "editor": {
+      "show_power": "Näytä nykyinen teho",
+      "show_elapsed": "Näytä kulunut aika",
+      "show_finish_time": "Näytä valmistumisaika",
+      "show_last_cycle": "Näytä viimeisin jakso laitteen ollessa vapaana",
+      "show_usage": "Näytä jaksojen määrä ja kuinka usein laite käy",
+      "maintenance": "Huoltotehtävät",
+      "maintenance_position": "Huollon sijainti",
+      "maintenance_mark_done": "Näytä \"Kirjaa tehdyksi\" -painike",
       "layout": "Asettelu",
       "entity": "Laitteen entiteetti",
       "entities": "Laitteet",
@@ -113,7 +144,7 @@
     "apply_trim": "Käytä leikkausta",
     "auto_detect_split": "Automaattinen tunnistus",
     "auto_label_cycles": "Automaattinen merkintäjaksot",
-    "auto_label_cycles_tip": "Nimeä merkitsemättömät syklit, joiden täsmäytysvarmuus ylittää kynnyksen.",
+    "auto_label_cycles_tip": "Nimeä merkitsemättömät syklit, joiden samankaltaisuus ylittää kynnyksen.",
     "cancel": "Peruuta",
     "clear_debug": "Tyhjennä virheenkorjaustiedot",
     "clear_splits": "Tyhjennä",
@@ -133,8 +164,8 @@
     "done": "Tehty",
     "edit": "Muokkaa",
     "export": "Vie",
-    "force_stop": "Pakota pysäytys",
-    "force_stop_tip": "Lopeta nykyinen sykli välittömästi ja merkitse se pakotetusti pysäytetyksi",
+    "force_stop": "Merkitse valmiiksi",
+    "force_stop_tip": "Laite on valmis, mutta WashData ei huomannut sitä: päätä sykli nyt valmiina",
     "ignore": "Sivuuta",
     "import_json": "Tuo JSONista",
     "inspect": "Tarkasta",
@@ -270,11 +301,20 @@
     "review_something_else": "Jokin muu…",
     "review_not_sure": "En ole varma",
     "review_prev": "Edellinen sykli",
-    "review_next": "Seuraava sykli"
+    "review_next": "Seuraava sykli",
+    "apply_fix": "Käytä korjausta",
+    "cancel_cycle": "Peruuta",
+    "mark_unloaded": "Merkitse puretuksi",
+    "mark_unloaded_tip": "Otit kuorman pois: lopeta purkamismuistutus ja poista sen ilmoitus",
+    "cancel_cycle_tip": "Pysäytit ohjelman ennen aikojaan: päätä sykli ilman valmistumisilmoitusta ja oppimatta siitä",
+    "keep_cycle": "Anna syklin jatkua"
   },
   "note": {
     "off_delay": {
       "effective": "Päättynyt jakso odottaa todellisuudessa {eff} s eikä {delay} s: Pienin sammutusväli ({gap} s) on pidempi ja menee edelle."
+    },
+    "end_setting": {
+      "default": "Oletus: {value}"
     }
   },
   "conflict": {
@@ -287,8 +327,8 @@
     "confidence": {
       "auto": "Täytyy olla vähintään täsmäytyskynnys ({match})",
       "learning": "Täytyy olla vähintään täsmäytyskynnys ({match})",
-      "match_for_auto": "Täytyy olla enintään automaattimerkinnän varmuus ({alc})",
-      "match_for_learning": "Täytyy olla enintään oppimisen varmuus ({lc})"
+      "match_for_auto": "Täytyy olla enintään Automaattimerkinnän samankaltaisuus ({alc})",
+      "match_for_learning": "Täytyy olla enintään Oppimisen samankaltaisuus ({lc})"
     },
     "duration_ratio": {
       "max": "Täytyy olla yli vähimmäiskestosuhteen ({min})",
@@ -398,6 +438,11 @@
     "poor": "⚠ Heikko profiililaatu"
   },
   "lbl": {
+    "usage_range": "Jakso",
+    "usage_range_30": "viimeiset 30 päivää",
+    "usage_range_90": "viimeiset 90 päivää",
+    "usage_range_365": "viimeinen vuosi",
+    "usage_range_all": "koko historia",
     "envelope_position_tip": "Sijainti täsmätyn ohjelman tallennetulla käyrällä: {pct} %. Löydetään kohdistamalla sykli profiiliin, joten se pysyy oikeana, vaikka ajo olisi pidempi tai lyhyempi. Päivittyy laitteen ollessa hiljaa, joten se voi jäädä jälkeen.",
     "envelope_position": "käyrä {pct} %",
     "aria_playground_chart3": "Interaktiivinen jakson tehokaavio: vie osoitin päälle lukeaksesi ajan/tehon, vieritä tai nipistä zoomataksesi, vedä panoroidaksesi",
@@ -432,7 +477,7 @@
     "cohesion_low": "⚠ matala koheesio {pct} %",
     "compare_profiles": "Vertaa profiileihin",
     "confidence": "Luottamus",
-    "confidence_threshold": "Luottamusraja",
+    "confidence_threshold": "Samankaltaisuusraja",
     "correct_duration": "Oikea kesto (min, valinnainen)",
     "correct_profile": "Oikea profiili",
     "cost": "Maksaa",
@@ -491,12 +536,9 @@
     "pg_group_detection": "Tunnistuksen laukaisimet",
     "pg_group_timing": "Ajoitussäännöt",
     "pg_idle": "Vapaana",
-    "pg_poor_match": "Huono osuma",
     "pg_preset": "Testialueen esiasetus",
     "pg_preset_name": "Uuden esiasetuksen nimi",
     "pg_preset_none": "Valitse esiasetus…",
-    "pg_strong_match": "Vahva osuma",
-    "pg_weak_match": "Heikko osuma",
     "phase_name": "Vaiheen nimi",
     "name": "Nimi",
     "phase_timeline": "Vaiheiden aikajana",
@@ -543,7 +585,6 @@
     "quality": "Laatu",
     "tags": "Tunnisteet",
     "at": "klo",
-    "pct_match_confidence": "{pct}% osumaluottamus",
     "ha_restarted": "HA käynnistyi uudelleen",
     "from_start": "Alusta",
     "to_end": "Loppuun",
@@ -610,7 +651,6 @@
     "eta_mins": "~{n} min jäljellä",
     "pg_recent_runs": "Viimeaikaiset ajot",
     "pg_load_run": "Lataa tämä ajo uudelleen",
-    "pg_match_confidence": "Osuman varmuus",
     "n_imported_note": ", {n} tuotua",
     "enable_online": "Ota verkkotoiminnot käyttöön",
     "anonymous": "Anonyymi",
@@ -679,6 +719,7 @@
     "rate_quality": "Arvioi laatu",
     "pg_autolabel": "Automaattimerkintä",
     "pg_label_review": "Pyytää tarkistusta",
+    "pg_label_none": "Ei merkintää",
     "pg_ev_match_reverted": "Osuma peruttu",
     "pg_ev_verified_pause": "Vahvistettu tauko",
     "n_samples": "{n} näytettä",
@@ -718,7 +759,15 @@
     "bp_required": "pakollinen",
     "pg_runs_as": "ajetaan arvolla {value}",
     "review_this_cycle": "Tämä sykli",
-    "review_usual": "{name} tavallisesti"
+    "review_usual": "{name} tavallisesti",
+    "similarity": "Samankaltaisuus",
+    "pg_similarity": "Samankaltaisuus",
+    "match_similarity": "samankaltaisuus {value}",
+    "chg_src_suggestions": "otettu käyttöön ehdotuksista",
+    "chg_src_store": "Yhteisökaupasta",
+    "chg_src_undo_import": "palautettu toiminnolla Kumoa tuonti",
+    "chg_src_import": "tuonnista",
+    "sug_safety_fix": "Välttämätön korjaus"
   },
   "log": {
     "all_levels": "Kaikki tasot",
@@ -798,8 +847,8 @@
     "wipe_all_title": "Pyyhi kaikki tiedot",
     "wipe_all_msg": "⚠️ Tämä poistaa pysyvästi KAIKKI syklit ja profiilit. Tätä ei voi kumota.",
     "wipe_all_ok": "Pyyhi kaikki",
-    "force_stop_title": "Pakota sykli pysähtymään",
-    "force_stop_msg": "Pakotetaanko aktiivinen sykli pysähtymään nyt? Sykli tallennetaan keskeytyneenä.",
+    "force_stop_title": "Merkitse sykli valmiiksi",
+    "force_stop_msg": "Onko laite valmis? WashData tallentaa syklin valmiina ja lähettää valmistumisilmoituksen. Ajo, joka on lyhyempi kuin Syklin vähimmäiskesto, tallennetaan silti keskeytettynä, paitsi jos se kesti vähintään 55 % opitun ohjelman tavallisesta kestosta. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
     "store_import": "Tuo viitesykli",
     "store_share": "Jaa yhteisökauppaan",
     "store_share_device": "Jaa tämä laite",
@@ -817,9 +866,20 @@
     "undo_import_ok": "Kumoa tuonti",
     "undo_import_title": "Kumoa viimeisin tuonti",
     "bp_replace_title": "Korvataanko asennettu malli?",
-    "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana."
+    "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana.",
+    "cancel_cycle_title": "Peruuta sykli",
+    "cancel_cycle_msg": "Peruutetaanko sykli? Se tallennetaan keskeytettynä: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä.",
+    "cancel_start_msg": "Peruutetaanko käynnistys? Mitään ei tallenneta: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä."
   },
   "msg": {
+    "usage_too_short": "Historiaa ei ole vielä tarpeeksi käyttötiheyden näyttämiseen.",
+    "usage_rate": "Noin {per_week} sykliä viikossa ({per_month} kuukaudessa)",
+    "usage_rate_one": "Noin {per_week} sykli viikossa ({per_month} kuukaudessa)",
+    "usage_rate_other": "Noin {per_week} sykliä viikossa ({per_month} kuukaudessa)",
+    "usage_gap": ", yleensä {days} päivän välein",
+    "usage_gap_one": ", yleensä {days} päivän välein",
+    "usage_gap_other": ", yleensä {days} päivän välein",
+    "usage_none": "Tällä jaksolla ei ole syklejä.",
     "pg_canvas_empty3": "Valitse jakso yltä ja paina Suorita simuloidaksesi sen. Vie sitten osoitin päälle lukeaksesi arvoja, vieritä tai nipistä zoomataksesi ja vedä panoroidaksesi.",
     "pg_preset_delete_confirm": "Poistetaanko esiasetus \"{name}\"?",
     "pg_preset_limit": "Esiasetusten enimmäismäärä täynnä ({n})",
@@ -837,7 +897,7 @@
     "artifact_header_other": "{n} poikkeamaa havaittu tämän syklin aikana",
     "artifact_pause_detail": "Teho laski lähes nollaan noin {n} sekunniksi ja palasi sitten. Ovi avattiin todennäköisesti tai sykli keskeytettiin.",
     "artifact_spike_detail": "Ylitti tavallisen tehon ylärajan noin {n} sekunnin ajan.",
-    "auto_label_intro": "Määritä profiilit nimeämättömille sykleille, joiden osuvuusvarmuus tyhjentää kynnyksen.",
+    "auto_label_intro": "Määritä profiilit nimeämättömille sykleille, joiden samankaltaisuus ylittää kynnyksen.",
     "cleanup_intro": "Kaikki merkityt syklit päällekkäin. Valitse poikkeamat ja poista niiden merkintä (ne jäävät historiaan, mutta eivät enää muovaa tätä profiilia) tai poista ne kokonaan.",
     "clear_debug_hint": "Poista tallennetut virheenkorjaustiedot vapauttaaksesi tilaa.",
     "collecting_data": "Kerätään tietoja. Syklejä tarvitaan vielä ennen hienosäädön aloittamista: {need} ({current}/{min}).",
@@ -952,7 +1012,7 @@
     "toast_delete_failed": "Poistaminen epäonnistui: {error}",
     "toast_error": "Virhe: {error}",
     "toast_failed": "Epäonnistui: {error}",
-    "toast_force_stop_failed": "Pakollinen pysäytys epäonnistui: {error}",
+    "toast_force_stop_failed": "Valmiiksi merkitseminen epäonnistui: {error}",
     "toast_name_required": "Nimi vaaditaan",
     "toast_no_automation": "Tähän ei voi luoda automaatiota",
     "toast_profile_name_required": "Profiilin nimi vaaditaan",
@@ -1078,6 +1138,7 @@
     "coverage_gap_cluster": "{count} viimeaikaista merkitsemätöntä, noin {min} min pituista sykliä näyttää yhdeltä ohjelmalta, jota et ole vielä luonut.",
     "pg_label_yes": "Merkittäisiin jakson lopussa nimellä \"{name}\"",
     "pg_label_no": "Pyytäisi tarkistusta: {reason}",
+    "pg_label_skip": "Ei merkittäisi eikä kysyttäisi: {reason}",
     "live_match_debug_tip": "Luottamus: kuinka hyvin nykyinen tehokäyrä vastaa parasta ehdokasprofiilia (0-100 %). Epäselvä: kahden parhaan ehdokkaan pisteet ovat 5 %:n sisällä toisistaan - merkintä on epävarma, kunnes sykli päättyy.",
     "feedback_detected": "WashData tunnisti: {name}",
     "import_undo_hint": "Viimeisintä tuontia ({when}) edeltävä palautuspiste säilytetään: {profiles} profiilia ja {cycles} jaksoa.",
@@ -1102,9 +1163,8 @@
     "cycle_context_none": "Tallentimessa ei ole lukemia tämän syklin ympäriltä (Home Assistant säilyttää oletuksena 10 päivän historian).",
     "cycle_context_tip": "Vain näyttöä varten: näyttää tehoanturin tallentimen historian tämän syklin ympäriltä, jos se on vielä tallessa. Jos haluat liittää keskeytyneet käynnistysyritykset tuleviin sykleihin, käytä asetusta Käyrän esijakso (Asetukset > Tunnistus > Syklin alku). Se muuttaa tallennettuja kestoja.",
     "invalid_threshold_pair": "Pysäytyskynnyksen ({stop} W) on oltava pienempi kuin Käynnistyskynnys ({start} W). Mitään ei tallennettu; muuta molempia yhdessä.",
-    "end_gate_check_failed": "Ehdotettuja ajoitusasetuksia ei voitu tarkistaa tämän laitteen taukoja vasten. Mitään ei tallennettu; yritä uudelleen.",
+    "end_gate_check_failed": "Välttämätöntä korjausta ei voitu tarkistaa tämän laitteen syklejä vasten. Mitään ei tallennettu; yritä uudelleen.",
     "analysis_superseded": "Asetukset tai jaksojen tiedot muuttuivat analyysin aikana. Suorita se uudelleen.",
-    "analysis_check_failed": "Ehdotettuja ajoitusasetuksia ei voitu tarkistaa tämän laitteen taukoja vasten. Suorita se uudelleen.",
     "apply_cycles_changed": "Jakso tallennettiin, kun ehdotuksia otettiin käyttöön. Mitään asetusta ei muutettu, ja ehdotukset tyhjennettiin. Suorita ehdotusanalyysi uudelleen.",
     "bp_admin_only": "Järjestelmänvalvoja asentaa mallit.",
     "automation_alias_trigger": "{device}: {trigger}",
@@ -1134,7 +1194,8 @@
     "extend_no_history": "Home Assistantilla ei ole tämän pistokkeen lukemia syklin jälkeen.",
     "extend_overlaps": "Loppua ei voi siirtää seuraavan syklin alun yli.",
     "extend_too_far": "Loppua voi siirtää enintään 4 t tallennetun syklin yli.",
-    "extend_not_live": "Vain tämän laitteen tallentaman syklin voi pidentää."
+    "extend_not_live": "Vain tämän laitteen tallentaman syklin voi pidentää.",
+    "toast_cancel_failed": "Peruuttaminen epäonnistui: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Astianpesukone: sekunnit Pysäytyskynnyksen alapuolella viimeisestä toiminnasta, joita tarvitaan lopullisen vedenpoiston odotuksen päättämiseen odotetun keston jälkeen",
@@ -1239,7 +1300,7 @@
       "label": "Ajoitus ja tarkkailija"
     },
     "triggers": {
-      "intro": "Valinnaiset lisät: päättymissignaali, ovianturi, taukokytkin ja purkamismuistutus.",
+      "intro": "Valinnaiset lisät: päättymissignaali, ovianturi, taukokytkin ja purkamisen vahvistus.",
       "label": "Käynnistysimpulssit ja ovet"
     }
   },
@@ -1269,15 +1330,15 @@
       "label": "Ryppyjeneston enimmäisteho"
     },
     "auto_label_confidence": {
-      "doc": "Jos täsmäytyspisteet syklin lopussa ovat tämä tai enemmän, ohjelma merkitään kysymättä. Nosta sitä suuremman varmuuden saamiseksi; laske sitä, jos haluat merkitä useampia syklejä automaattisesti. Pidä se suurempana kuin Oppimisen varmuus.",
-      "label": "Automaattimerkinnän varmuus"
+      "doc": "Jos samankaltaisuus syklin lopussa on tämä tai enemmän, ohjelma merkitään kysymättä. Nosta sitä suuremman varmuuden saamiseksi; laske sitä, jos haluat merkitä useampia syklejä automaattisesti. Pidä se suurempana kuin Oppimisen samankaltaisuus.",
+      "label": "Automaattimerkinnän samankaltaisuus"
     },
     "auto_maintenance": {
       "doc": "Yöllinen siivous: merkitse vanhat syklit, jotka nyt selvästi täsmäävät ohjelmaan, rakenna ohjelmien käyrät uudelleen, päivitä poikkeamamerkinnät ja syklien kunto sekä poista virheenkorjausjäljet, jos \"Tallenna virheenkorjausjäljet\" on pois päältä. Syklit ja niiden tehokäyrät säilytetään aina.",
       "label": "Automaattinen huolto (yösiivous)"
     },
     "completion_min_seconds": {
-      "doc": "Tätä lyhyemmät syklit (koeajot, oven avaaminen sukan lisäämiseksi) tallennetaan tilaan Keskeytetty, eikä niistä lähetetä valmistumisilmoitusta.",
+      "doc": "Tätä lyhyemmät syklit (koeajot, oven avaaminen sukan lisäämiseksi) tallennetaan tilaan Keskeytetty, eikä niistä lähetetä valmistumisilmoitusta. WashDatan oppima lyhyt ohjelma lasketaan silti valmistuneeksi, jos se kesti vähintään 55 % tavallisesta kestostaan ja vähintään 2,5 min (pumpulla 5 s).",
       "label": "Syklin vähimmäiskesto"
     },
     "curve_preroll_seconds": {
@@ -1340,8 +1401,8 @@
       "label": "Vähimmäiskesto (Keskeytetty)"
     },
     "learning_confidence": {
-      "doc": "Pienin täsmäytyspistemäärä valmiin syklin merkitsemiseen. Selvä voittaja merkitään; tiukka tapaus menee Syklit-välilehden tarkistusjonoon. Tämän alapuolella mitään ei merkitä eikä kysytä. Pidä se pienempänä kuin Automaattimerkinnän varmuus.",
-      "label": "Oppimisen varmuus"
+      "doc": "Pienin samankaltaisuus valmiin syklin merkitsemiseen. Selvä voittaja merkitään; tiukka tapaus menee Syklit-välilehden tarkistusjonoon. Tämän alapuolella mitään ei merkitä eikä kysytä. Pidä se pienempänä kuin Automaattimerkinnän samankaltaisuus.",
+      "label": "Oppimisen samankaltaisuus"
     },
     "linked_device": {
       "doc": "Valinnainen. Näytä tämä WashData-laite Home Assistantissa toisen laitteen (esim. älypistokkeen) alla muodossa \"Yhdistetty ...\".",
@@ -1412,12 +1473,11 @@
       "label": "Suoran edistymisen palvelut"
     },
     "notify_only_when_home": {
-      "doc": "Ilmoita vain, kun vähintään yksi yllä olevista henkilöistä on kotona.",
       "label": "Ilmoita vain kotona ollessa"
     },
     "notify_people": {
-      "doc": "person.*-entiteetit, jotka \"Ilmoita vain kotona ollessa\" tarkistaa.",
-      "label": "Henkilöt (Ilmoita vain kotona ollessa)"
+      "doc": "Ilmoitukset odottavat, kunnes vähintään yksi näistä henkilöistä on kotona. Jätä tyhjäksi, jos haluat ilmoitukset aina.",
+      "label": "Ilmoita vain, kun joku näistä henkilöistä on kotona"
     },
     "notify_pre_complete_message": {
       "doc": "Jokaisen live-edistymispäivityksen teksti. Mallin muuttujat: {device}, {program}, {minutes} (jäljellä olevat minuutit), {finish_time} (arvioitu valmistumisaika, esim. 14:30). Muulla muuttujalla käytetään oletustekstiä.",
@@ -1444,15 +1504,15 @@
       "label": "Ilmoituksen otsikko"
     },
     "notify_unload_delay_minutes": {
-      "doc": "Minuutit syklin päättymisestä \"pura kone\" -muistutukseen. 0 poistaa sen käytöstä.",
-      "label": "Purkamismuistutuksen viive"
+      "doc": "Minuutteja syklin päättymisestä muistutukseen ja toistojen välillä.",
+      "label": "Muistutuksen viive"
     },
     "notify_unload_repeat": {
-      "doc": "Lähetä purkamismuistutus uudelleen ”Purkamismuistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus). Vaatii jonkin näistä: ”Ovianturin entiteetti”, ”Purkamisen vahvistusentiteetti” tai ”Vahvista purkaminen manuaalisesti”.",
+      "doc": "Lähetä muistutus uudelleen ”Muistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus). Jos puhelimen omistaja ei ole kotona, näytetään sen sijaan ”Muistuta kotona”: hänen puhelimensa hiljenevät ja saavat yhden muistutuksen, kun hän saapuu kotiin.",
       "label": "Toista kunnes purettu"
     },
     "off_delay": {
-      "doc": "Kuinka kauan tehon on pysyttävä matalana, ennen kuin sykli on valmis. Jos teho palaa tänä aikana, sykli jatkuu. Astianpesukoneet voivat olla kuivauksen aikana hiljaa 20-60 min, joten aseta tämä sitä pidemmäksi.",
+      "doc": "Lyhin aika, jonka tehon on pysyttävä matalana, ennen kuin sykli on valmis. Jos teho palaa tänä aikana, sykli jatkuu. Pitkät tauot, kuten astianpesukoneen kuivaus, kattaa asetus Pienin sammutusväli, joten tämän asetuksen ei tarvitse olla niitä pidempi.",
       "label": "Sammutusviive"
     },
     "pause_cuts_power": {
@@ -1484,7 +1544,7 @@
       "label": "Vähimmäiskestosuhde"
     },
     "profile_match_threshold": {
-      "doc": "Reaaliaikaiset täsmäytyspisteet, jotka sykli tarvitsee, ennen kuin älykäs lopetus tai ryppyjeneston lopetus voi päättää sen aikaisin. Ei muuta näytettävää ohjelmaa. Nosta sitä, jos heikot täsmäytykset päättävät syklejä liian aikaisin; laske sitä, jos selvät täsmäytykset odottavat sammutusviiveen.",
+      "doc": "Samankaltaisuus, jonka reaaliaikainen täsmäytys tarvitsee, ennen kuin älykäs lopetus tai ryppyjeneston lopetus voi päättää syklin aikaisin. Ei muuta näytettävää ohjelmaa. Nosta sitä, jos heikot täsmäytykset päättävät syklejä liian aikaisin; laske sitä, jos selvät täsmäytykset odottavat sammutusviiveen.",
       "label": "Täsmäytyskynnys"
     },
     "progress_reset_delay": {
@@ -1596,11 +1656,7 @@
     },
     "unload_confirm_entity": {
       "label": "Purkamisen vahvistusentiteetti",
-      "doc": "Valinnainen. Mikä tahansa entiteetti, joka vahvistaa, että kuorma on otettu pois, koneille ilman ovianturia (painike, input_button, liiketunnistin, tilanne). Jokainen tilan muutos lasketaan, paitsi sammuminen tai siirtyminen tilaan Ei käytettävissä. Ottaa myös purkamismuistutuksen käyttöön."
-    },
-    "unload_track_without_door": {
-      "label": "Vahvista purkaminen manuaalisesti",
-      "doc": "Käytä purkamismuistutusta ilman ovianturia tai vahvistusentiteettiä. Vahvista purkaminen omalla automaatiollasi ”Merkitse puretuksi” -painikkeella tai palvelulla ha_washdata.mark_unloaded. Ohitetaan, jos ”Ovianturin entiteetti” on asetettu."
+      "doc": "Valinnainen. Mikä tahansa entiteetti, joka vahvistaa, että kuorma on otettu pois, koneille ilman ovianturia (painike, input_button, liiketunnistin, tilanne). Jokainen tilan muutos lasketaan, paitsi sammuminen tai siirtyminen tilaan Ei käytettävissä."
     },
     "notify_icon_color": {
       "label": "Ilmoituksen väri",
@@ -1608,6 +1664,14 @@
     },
     "share_name": {
       "doc": "Näytä tilisi nimi jakamiesi syklien lataajana. Pois: jaetaan ilman nimeä."
+    },
+    "notify_unload_enabled": {
+      "label": "Purkamismuistutus",
+      "doc": "Muistuttaa syklin päätyttyä ottamaan kuorman pois. Toimii itsenäisesti: napauta ilmoituksessa ”Purettu” (mobiilisovellus) tai paina ”Merkitse puretuksi” -painiketta. Myös ”Ovianturin entiteetti” tai ”Purkamisen vahvistusentiteetti” (Käynnistysimpulssit ja ovet) vahvistaa purkamisen."
+    },
+    "notify_unload_message": {
+      "label": "Muistutusviesti",
+      "doc": "Muistutuksen teksti. Muuttujat: {device}, {duration} (minuuttia päättymisestä), {duration_hm} (1 h 05 min), {delay} (Muistutuksen viive). Muulla muuttujalla käytetään oletustekstiä."
     }
   },
   "setting_group": {
@@ -1688,6 +1752,12 @@
     },
     "profile_evidence": {
       "label": "Profiilin lähteet"
+    },
+    "unload_confirmation": {
+      "label": "Purkamisen vahvistus"
+    },
+    "pump": {
+      "label": "Pumppu"
     }
   },
   "status": {
@@ -1698,7 +1768,7 @@
     "clear": "Selkeä",
     "completed": "Valmis",
     "fine_tuning": "hienosäätöä nyt...",
-    "force_stopped": "Voima pysähtyi",
+    "force_stopped": "Pakotettu pysäytys",
     "idle": "Tyhjäkäynti",
     "interrupted": "Keskeytetty",
     "ready": "Valmis käsiteltäväksi",
@@ -1732,21 +1802,9 @@
         "higher": "Vähemmän automaattisia merkintöjä – useammat syklit menevät tarkistukseen",
         "lower": "Enemmän automaattisia merkintöjä – osa voi olla virheellisiä"
       },
-      "end_energy_threshold": {
-        "higher": "Sulkee vain syklit, jotka kuluttivat merkittävästi energiaa",
-        "lower": "Sulkee myös lyhyemmät tai vähän energiaa kuluttavat syklit"
-      },
       "learning_confidence": {
-        "higher": "Oppii vain erittäin varmoista osumista – hitaampi mutta luotettavampi",
+        "higher": "Oppii vain läheisistä osumista; hitaampi mutta luotettavampi",
         "lower": "Oppii useammista sykleistä – malli voi olla epätarkempi"
-      },
-      "min_off_gap": {
-        "higher": "Pidempi tauko vaaditaan ennen uuden syklin alkua",
-        "lower": "Lyhyt tauko riittää – peräkkäiset ajot voivat jakaantua"
-      },
-      "min_power": {
-        "higher": "Vähemmän herkkä standby-teholle – hyvin hiljaiset ohjelmat voivat jäädä huomaamatta",
-        "lower": "Herkempi – standby-teho voidaan tunnistaa aktiviteetiksi"
       },
       "no_update_active_timeout": {
         "higher": "Enemmän aikaa ennen kuin jumiutunut sykli pakotetaan lopetettavaksi",
@@ -1757,7 +1815,7 @@
         "lower": "Nopeampi lopetuksen tunnistus – sopii laitteille, joilla on selkeä päällä/pois-käyttäytyminen"
       },
       "profile_match_threshold": {
-        "higher": "Vain erittäin varmat osumat vahvistetaan – useammat syklit jäävät merkitsemättä",
+        "higher": "Vahvistaa vain läheisemmät osumat; useammat syklit jäävät merkitsemättä",
         "lower": "Useammat syklit täsmäytetään – osa voi olla hieman väärin"
       },
       "start_threshold_w": {
@@ -1780,17 +1838,12 @@
       "match_interval_capped": "Rajoitettu niin, että {persistence} peräkkäistä täsmäystä mahtuu {pct} prosenttiin lyhimmästä ohjelmasta ({shortest}s); pelkkä päivitystahti (mediaani={median}s) olisi ehdottanut pidempää väliä.",
       "match_interval_floored": "Lyhin ohjelma ({shortest}s) rajaisi tämän arvoon {cap}s, alle {minimum}s vähimmäisarvon, joten käytetään vähimmäisarvoa: {persistence} peräkkäistä täsmäytystä kestää {budget}s, yli {pct} % kyseisestä ohjelmasta. Täsmäytys tehdään vain lukeman saapuessa (mediaani={median}s), joten tämä ei maksa mitään.",
       "max_duration_ratio": "Perustuu merkittyjen jaksojen kestoihin (p95={p95}).",
-      "min_off_gap": "Perustuu {gaps} havaittuun jaksojen väliseen taukoon (p05={p05}s). Laitteen alaraja: {floor}s.",
-      "min_off_gap_bridge": "Mitoitettu siltaamaan jakson pisin hiljainen vaihe: {span}s + 60s puskuri, {spans} sillatusta katkosta {cycles} puhtaan jakson joukossa (pysyy alle {ceiling}s, joka on lyhin peräkkäisten käynnistysten välinen taukosi).",
-      "min_power": "40% pienimmästä aktiivisesta tehosta p05:ssä ({p05}W) {cycles} puhtaan jakson joukossa, mikä pitää sammutuskynnyksen todellisen kulutuksen alapuolella.{excl}",
       "no_update_timeout": "Perustuu havaittuun päivitystahtiin (p95={p95}s) * 20 (väh. 60s).",
       "off_delay_device_floor": "Käytettiin laitekohtaista turvallista vähimmäisarvoa laitteelle {device} ({floor}s).",
       "off_delay_generic_floor": "Käytettiin yleistä turvallista vähimmäisarvoa ({floor}s).",
       "off_delay_pauses": "Mitoitettu kestämään todellisia taukoja pidempään: p95 jakson sisäiselle tauolle {p95}s + 60s puskuri, {pauses} tauosta {cycles} puhtaan jakson joukossa (alaraja {floor}s).",
       "standby_floor": "Jokainen viimeinen sykli otti yhä {idle} W loppuessaan, joten sen alapuolella oleva kynnys ei koskaan näe laitteen sammuvan. Pidetään sen yläpuolella; tallennetuista {cycles} puhtaista sykleistä mikään ei koskaan pysähtynyt sen alle yli {pause} sekunniksi.",
-      "thr_batch": "Juuri pienimmän aktiivisen tehon (p05) yläpuolella {cycles} syklin joukossa ({p05}W), jotta käynnistykset havaitaan aikaisin ja pysäytyskynnys pysyy pienimmän käyntitehon alapuolella.",
       "watchdog": "Pidetään niin matalana kuin on turvallista (hieman yli p95-päivitysvälin {p95}s ja vähintään 2x näytteenottoväli {median}s, väh. 30s), jotta pysähdykset havaitaan nopeasti ilman vääriä pysäytyksiä.",
-      "end_energy_floor": "Nostettu alarajaan, jonka pysäytyskynnys ({stop} W) sammutusviiveen ({off_delay} s) aikana edellyttää; sen alapuolella sykli voi päättyä vain varapolun kautta.",
       "max_duration_ratio_default": "Takaisin oletusarvoon: matalampi yläraja hylkää oikean ohjelman aina, kun ajo kestää tavallista pidempään.",
       "min_duration_ratio_default": "Takaisin oletusarvoon: korkeampi alaraja estää käynnissä olevan syklin tunnistamisen, kunnes se on jo pitkällä.",
       "start_above_running": "Tämän laitteen tyypillinen matala käyntiteho on {low} W, mutta käynnistyskynnys on {start} W, joten sillä tasolla käyvä sykli ei koskaan käynnisty. Käynnistyskynnys asetetaan puoleen tästä tasosta, pysäytyskynnys sen alle."
@@ -1856,10 +1909,13 @@
     "auto_label_complete": "Automaattinen tarra valmis",
     "automation_deleted": "Automaatio poistettu",
     "correction_submitted": "Oikaisu lähetetty",
-    "cycle_force_stopped": "Jakso pysäytetty",
+    "cycle_force_stopped": "Sykli merkitty valmiiksi",
     "cycle_labelled": "Sykli merkitty",
     "cycle_paused": "Jakso keskeytetty",
     "cycle_resumed": "Kierto jatkui",
+    "marked_unloaded": "Merkitty puretuksi",
+    "unload_nothing_waiting": "Mikään ei odota purkamista",
+    "mark_unloaded_failed": "Puretuksi merkitseminen epäonnistui: {error}",
     "cycle_trimmed": "Sykli leikattu",
     "cycles_merged": "Syklit yhdistettiin",
     "envelope_rebuilt": "Kirjekuori uusittu",
@@ -1934,7 +1990,10 @@
     "store_import_failed": "Tuonti epäonnistui: {error}",
     "store_imported": "Tuotu profiiliin {profile}",
     "store_no_appliance": "Aseta ensin laitteen merkki ja malli asetuksista.",
+    "store_not_english": "Yhteisökauppa hyväksyy vain englanninkielistä tekstiä: kirjaimet A-Z, numerot ja tavalliset välimerkit, enintään {max} merkkiä. Muuta \"{value}\" ja jaa uudelleen.",
+    "store_no_letter_or_digit": "Yhteisökauppaan jaettavassa nimessä on oltava vähintään yksi kirjain tai numero. Muuta \"{value}\" ja jaa uudelleen.",
     "store_share_failed": "Jakaminen epäonnistui: {error}",
+    "store_already_shared": "Tämä sykli on jo yhteisökaupassa ohjelmana \"{program}\".",
     "store_shared": "Jaettu yhteisökauppaan - odottaa tarkistusta.",
     "appliance_added": "Laite lisätty - odottaa hyväksyntää",
     "brand_added": "Merkki lisätty - odottaa hyväksyntää",
@@ -2009,7 +2068,9 @@
     "copy_failed": "Kopiointi epäonnistui. Valitse teksti ja kopioi käsin.",
     "automation_label_failed": "Automaatio luotu, mutta WashData-etikettiä tai -luokkaa ei voitu lisätä.",
     "review_answered": "Tallennettu: {program}",
-    "cycle_extended": "Syklin loppua siirretty; tallennetut lukemat lisättiin"
+    "cycle_extended": "Syklin loppua siirretty; tallennetut lukemat lisättiin",
+    "cycle_cancelled": "Sykli peruutettu",
+    "cancel_no_cycle": "Ei aktiivista sykliä peruutettavaksi"
   },
   "trend": {
     "down": "Trendikäs alaspäin",
@@ -2028,17 +2089,17 @@
   },
   "col": {
     "profile_tip": "Osunut ohjelman nimi. Merkitsemätön tarkoittaa, ettei yksikään profiili osunut syklin lopussa.",
-    "status_tip": "Syklin lopputulos: Valmistunut (luonnollinen loppu), Keskeytynyt (äkillinen tehon lasku), Pakotettu pysäytys (manuaalinen) tai Vaatii tarkistuksen (palaute odottaa).",
+    "status_tip": "Syklin lopputulos: Valmis (päättyi itsestään tai Merkitse valmiiksi -painikkeella), Keskeytetty (äkillinen tehon lasku tai Peruuta), Pakotettu pysäytys (turvaraja tai tarkkailija päätti sen) tai Vaatii tarkistuksen (palaute odottaa).",
     "date_tip": "Syklin alkamispäivä ja -aika.",
     "duration_tip": "Syklin kokonaiskesto alusta loppuun.",
     "energy_tip": "Kulutettu kokonaisenergia (kWh), laskettu tehosta ajan yli.",
     "cost_tip": "Tämän syklin energiakustannus, lukittu valmistuessa. Kun Aikapainotettu kustannus on käytössä, kukin hetki veloitetaan omalla hinnallaan; muuten lopun hinnalla. Aseta hinta Asetuksissa, niin tämä täyttyy.",
-    "confidence_tip": "Profiilin osumaluottamus (0-100%). Kuinka tarkasti syklin tehokäyrä osui tunnistettuun ohjelmaan.",
     "flags_tip": "Syklin tarkistus-, poikkeama- ja lähdeliput. Siirrä hiiri kuvakkeen päälle saadaksesi lisätiedot.",
     "cost_dynamic_tip": "Aikapainotettu: veloitettu syklin aikana voimassa olleella hinnalla (toteutunut {price} {cur}/kWh).",
     "dbg_conf": "Luott.",
     "dbg_mae": "MAE",
-    "dbg_corr": "Korr."
+    "dbg_corr": "Korr.",
+    "similarity_tip": "Kuinka paljon syklin tehokäyrä, kesto ja energia muistuttavat ohjelman vastaavia, asteikolla 0-1. Kuvaa samankaltaisuutta, ei todennäköisyyttä sille, että ohjelma on oikea."
   },
   "stat": {
     "avg": "ka.",
@@ -2049,7 +2110,7 @@
     "last_run": "viimeisin ajo {v}",
     "score": "pisteet {pct}%",
     "duration_cv": "keston CV {pct}%",
-    "avg_confidence": "ka. luottamus {pct}%"
+    "avg_similarity": "ka. samankaltaisuus {value}"
   },
   "pg_evd": {
     "detected": "Tunnistin havaitsi, että jakso oli alkanut.",
@@ -2109,7 +2170,8 @@
   "tip": {
     "add_brand": "Merkkiä ei ole listalla? Lisää se yhteisön luetteloon",
     "add_appliance": "Mallia ei ole listalla? Lisää laitteesi yhteisön luetteloon",
-    "add_profile": "Lisää profiili tälle laitteelle yhteisösivustolla"
+    "add_profile": "Lisää profiili tälle laitteelle yhteisösivustolla",
+    "sug_safety_fix": "Korjaa asetuksen, joka estää tämän laitteen syklejä päättymästä tai käynnistymästä. Sitä ei voi vaientaa."
   },
   "task": {
     "reprocess": {
@@ -2144,6 +2206,9 @@
     },
     "store_download": {
       "running": "Ladataan kaupasta"
+    },
+    "store_upload": {
+      "running": "Jaetaan kauppaan"
     }
   },
   "setup": {
@@ -2198,7 +2263,7 @@
   },
   "pg_label_reason": {
     "no_winner": "Mikään ohjelma ei sopinut",
-    "below_floor": "Oppimisen varmuuden alapuolella",
+    "below_floor": "Oppimisen samankaltaisuuden alapuolella",
     "ambiguous": "Merkitty epäselväksi",
     "margin": "Liian lähellä toiseksi parasta",
     "unknown_profile": "Ohjelmaa ei ole enää olemassa",

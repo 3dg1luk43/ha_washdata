@@ -39,7 +39,11 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .usage_stats import usage_summary
 from .const import (
+    STATE_ENDING,
+    CORRECTION_KEYS,
+    EndGate,
     BACKFILL_TAIL_TRACE_KEY,
     coerce_numeric_option,
     drop_invalid_numeric_options,
@@ -53,6 +57,8 @@ from .const import (
     ANTI_CREASE_FINALIZE_RATIO_MIN,
     ANTI_CREASE_FINALIZE_RATIO_MAX,
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     CONF_DOOR_SENSOR_ENTITY,
     CONF_UNLOAD_CONFIRM_ENTITY,
     CONF_ANTI_WRINKLE_MAX_POWER,
@@ -78,6 +84,7 @@ from .const import (
     CONF_NOTIFY_LIVE_SERVICES,
     CONF_NOTIFY_START_SERVICES,
     CONF_NOTIFY_PEOPLE,
+    CONF_NOTIFY_ACTION_PEOPLE,
     RETIRED_OPTION_KEYS,
     CONF_SAMPLING_INTERVAL,
     CONF_START_DURATION_THRESHOLD,
@@ -134,7 +141,6 @@ from .detector_config import (
 )
 from .learning import (
     AnalysisSupersededError,
-    EndGateCheckError,
     end_gate_evidence_token,
     review_choices,
 )
@@ -227,7 +233,9 @@ _CYCLE_STRIP_KEYS = frozenset(
 # tolerances, end_repeat_count; audit SUGGEST-01/04/12) or for a setting retired
 # since (the anti-wrinkle exit power, 0.5.9) - is never shown or applied.
 _SUGGESTION_KEYS: tuple[str, ...] = (
-    CONF_MIN_POWER,
+    # Min Power, Min Off Gap and End Energy are no longer suggested (register item
+    # 720: the end-setting optimisers are retired); Off Delay only on pumps and
+    # Threshold Devices (``is_live_suggestion``).
     CONF_OFF_DELAY,
     CONF_WATCHDOG_INTERVAL,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
@@ -237,10 +245,8 @@ _SUGGESTION_KEYS: tuple[str, ...] = (
     CONF_PROFILE_MATCH_INTERVAL,
     CONF_PROFILE_MATCH_MIN_DURATION_RATIO,
     CONF_PROFILE_MATCH_MAX_DURATION_RATIO,
-    CONF_MIN_OFF_GAP,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
-    CONF_END_ENERGY_THRESHOLD,
     CONF_COMPLETION_MIN_SECONDS,
     # Device-class-specific suggestions from reconcile_suggestions
     CONF_POWER_OFF_THRESHOLD_W,
@@ -254,7 +260,6 @@ _SUGGESTION_INT_KEYS: frozenset[str] = frozenset({
     CONF_WATCHDOG_INTERVAL,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_PROFILE_MATCH_INTERVAL,
-    CONF_MIN_OFF_GAP,
     CONF_COMPLETION_MIN_SECONDS,
     CONF_PUMP_STUCK_DURATION,
 })
@@ -303,21 +308,46 @@ def _visible_suggestions(
     produces, muted keys, and values equal to what the key already RUNS with - the
     effective default when it is unset, not ``None`` (SUGGEST-10).
     """
+    # Imported here to keep the ws_api import graph free of suggestion_engine.
+    from .suggestion_engine import (  # pylint: disable=import-outside-toplevel
+        correction_still_applies,
+        is_correction_entry,
+        is_live_suggestion,
+    )
+
     raw = store.get_suggestions() or {}
     try:
         muted = set(store.get_locked_suggestions() or [])
     except Exception:  # pylint: disable=broad-exception-caught
         muted = set()
     effective = effective_option_values(merged, device_type)
+
+    def _current(key: str) -> Any:
+        current = merged.get(key)
+        return effective.get(key) if current is None else current
+
+    # Register item 720: a correction only while it still moves its setting its own
+    # way (a hand-raised Stop, an entry imported from another device); its cascades
+    # only while one does.
+    corrections_apply = any(
+        isinstance(item, dict) and not item.get("cascade") and is_correction_entry(key, item)
+        and correction_still_applies(key, item, {key: _current(key)})
+        for key, item in raw.items()
+    )
     out: list[tuple[str, dict[str, Any], Any, Any]] = []
     for key in _SUGGESTION_KEYS:
         item = raw.get(key)
         if key in muted or not isinstance(item, dict) or item.get("value") is None:
             continue
+        if not is_live_suggestion(key, item, raw, device_type):
+            continue
+        current = _current(key)
+        if is_correction_entry(key, item) and (
+            not corrections_apply
+            or not correction_still_applies(key, item, {key: current})
+        ):
+            continue
         suggested = _coerce_suggested(key, item["value"])
-        current = merged.get(key)
-        if current is None:
-            current = effective.get(key)
         if _suggestion_equivalent(suggested, current):
             continue
         out.append((key, item, suggested, current))
@@ -326,57 +356,128 @@ def _visible_suggestions(
 
 async def _drop_unsafe_end_gate_updates(
     hass: HomeAssistant, manager: Any, visible: dict[str, Any], updates: dict[str, Any]
-) -> bool:
-    """Withdraw from ``updates`` what, written together, splits own cycles (PR #529).
+) -> list[str] | None:
+    """Withdraw from ``updates`` the corrections that no longer hold (register item 720).
 
-    A pass stores its values before its joint check
-    (``LearningManager._enforce_joint_end_gate``) can withdraw any, and Apply all
-    does not wait for it, so the stored set can briefly be one no pass would leave.
-    This judges exactly what is written. Never raises. False when the check could
-    not run: the caller writes nothing, since an unjudged end-gate set can split
-    cycles (PR #529 review). True otherwise, with ``updates`` withdrawn from.
+    For the corrections in the write (#458 / #527 and their cascades) the owning
+    passes run again on the current history: only the keys they still propose, with
+    the same value, are written (the passes end with the split check). An Off Delay
+    in the write (pumps and Threshold Devices) is judged again by the split check.
+    What fails is withdrawn from ``updates`` and returned, for the caller to
+    delete once it knows the settings it was judged on still hold
+    (:func:`_withdraw_judged`); the rest is written. Never raises. None (the caller
+    writes nothing) when the check could not run, or the judged cycles changed on
+    each of 3 attempts.
     """
     # Imported here to keep the ws_api import graph free of suggestion_engine.
-    from .suggestion_engine import END_GATE_KEYS  # pylint: disable=import-outside-toplevel
+    from .suggestion_engine import (  # pylint: disable=import-outside-toplevel
+        OWNER_STANDBY_FLOOR,
+        OWNER_START_THRESHOLD,
+        is_correction_entry,
+    )
 
-    if not any(key in END_GATE_KEYS for key in updates):
-        return True
+    corrections = [k for k in updates if is_correction_entry(k, visible.get(k))]
+    off_delay = CONF_OFF_DELAY in updates and CONF_OFF_DELAY not in corrections
+    if not corrections and not off_delay:
+        return []
     store = manager.profile_store
+    owners = {
+        (visible.get(k) or {}).get("owner") for k in corrections
+    } & {OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD}
+    if corrections and not owners:
+        # Only cascades selected (an older panel): judge them with every
+        # correction pass, whichever produced them.
+        owners = {OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD}
+
+    def _judge(engine: Any) -> list[str]:
+        # A check that cannot run aborts the write (handled below), never drops.
+        engine._raise_check_errors = True  # noqa: SLF001
+        drops: list[str] = []
+        if corrections:
+            proposed: dict[str, Any] = {}
+            if OWNER_STANDBY_FLOOR in owners:
+                proposed.update(engine.generate_standby_floor_suggestions())
+            if OWNER_START_THRESHOLD in owners:
+                proposed.update(engine.generate_start_threshold_suggestions())
+            proposed = engine._with_cascades(proposed) if proposed else {}  # noqa: SLF001
+            for key in corrections:
+                entry = proposed.get(key)
+                if not isinstance(entry, dict) or not _suggestion_equivalent(
+                    _coerce_suggested(key, entry.get("value")), updates[key]
+                ):
+                    drops.append(key)
+            # Only the whole proposal passed the split check: a subset (a cascade
+            # selected without its Stop) is judged as written (PR #558 review;
+            # 0.6.2 judged what was written).
+            kept = {k: updates[k] for k in corrections if k not in drops}
+            # Each pass checked its own proposal; values from both passes written
+            # together were never checked as one (PR #558 review): judge them so.
+            joint = len(owners) > 1 and len(kept) > 1
+            if kept and (set(kept) != set(proposed) or joint) and not engine.check_correction(kept).ok:
+                drops.extend(kept)
+        if off_delay:
+            verdict = engine.check_correction({CONF_OFF_DELAY: updates[CONF_OFF_DELAY]})
+            if not verdict.ok:
+                drops.append(CONF_OFF_DELAY)
+        return drops
+
     try:
-        engine = manager.learning_manager.suggestion_engine.for_job()
-        # As written: a cascade the selection carries is a value like any other
-        # here, not one derived from an off delay that may not be applied with it.
-        judged = {
-            key: {**visible[key], "value": val, "cascade": False}
-            for key, val in updates.items()
-        }
-        # A cycle stored or edited while the scan ran was judged or not by chance:
-        # judge again on the evidence as it now stands (PR #529 review); a store
-        # that keeps changing fails closed like a failed scan.
         for _attempt in range(3):
             before = end_gate_evidence_token(store)
+            # The job snapshot reads the entry and states: on the loop.
             drops = await hass.async_add_executor_job(
-                functools.partial(engine.joint_end_gate_drops, judged, strict=True)
+                _judge, manager.learning_manager.suggestion_engine.for_job()
             )
             if end_gate_evidence_token(store) == before:
                 break
         else:
-            _LOGGER.warning("Cycle evidence kept changing during the joint end-gate check")
-            return False
+            _LOGGER.warning("Cycle evidence kept changing during the correction check")
+            return None
     except Exception:  # pylint: disable=broad-exception-caught
-        _LOGGER.warning("Joint end-gate check on apply failed; nothing applied", exc_info=True)
-        return False
-    for key in list(drops or ()):
+        _LOGGER.warning("Correction check on apply failed; nothing applied", exc_info=True)
+        return None
+    if drops:
+        _LOGGER.info(
+            "Withdrawn at write time (the fault is gone or the values no longer pass "
+            "the check): %s", ", ".join(sorted(drops)),
+        )
+    for key in drops:
         updates.pop(key, None)
-    return True
+    return sorted(set(drops))
+
+
+async def _withdraw_judged(
+    store: Any, visible: dict[str, Any], keys: list[str], changed: list[bool] | None = None
+) -> bool:
+    """Delete the entries Apply judged and withdrew, then save; True if any went.
+
+    Only the entry object Apply selected (PR #558 review): analysis can replace it
+    during the check, even with the same value, and the replacement stays offered.
+    ``changed`` gets True once an entry left memory, before the save, so a caller
+    whose save raised can still announce it.
+    """
+    current = store.get_suggestions() or {}
+    gone = False
+    for key in keys:
+        cur = current.get(key)
+        if isinstance(cur, dict) and cur is not visible.get(key):
+            continue
+        if key in current:
+            store.delete_suggestion(key)
+            gone = True
+    if gone:
+        if changed is not None:
+            changed.append(True)
+        await store.async_save()
+    return gone
 
 
 def _end_gate_evidence(manager: Any, updates: dict[str, Any]) -> tuple[Any, ...] | None:
-    """The cycle evidence a write with a timing setting is judged on, else None.
+    """The cycle evidence a write with an end-gate setting is judged on, else None.
 
     Read right after ``_drop_unsafe_end_gate_updates`` accepted the write (no await
-    between), so it is the evidence the joint check judged; a cycle stored before
-    the write lands was not judged (PR #529 review).
+    between), so it is the evidence the correction check judged; a cycle stored
+    before the write lands was not judged (PR #529 review).
     """
     from .suggestion_engine import END_GATE_KEYS  # pylint: disable=import-outside-toplevel
 
@@ -500,34 +601,6 @@ def _power_scaler(manager: Any) -> Callable[[Any], float]:
         return cache[key]
 
     return _scale
-
-
-def _min_power_keeps_scale(
-    hass: HomeAssistant, merged: dict[str, Any], device_type: str, proposed: Any
-) -> bool:
-    """Does Min Power ``proposed`` read the power sensor in the unit the current one does?
-
-    ``power_unit_scale`` keeps a kilowatt sensor's readings raw under a Min Power
-    of 1 and a milliwatt one's from 1000, so a value across either line rescales
-    every reading while the thresholds stay put. The analysis never suggests one
-    (``SuggestionEngine._keeps_power_scale``), but a stored suggestion can come
-    from another device's export or an older build (PR #529 review). The unit is
-    the sensor's own, read as the engine reads it; a sensor not loaded yet, or
-    unavailable without a unit, must hold for every unit. Never raises.
-    """
-    try:
-        state = hass.states.get(str(merged.get(CONF_POWER_SENSOR) or ""))
-        unit = state.attributes.get("unit_of_measurement") if state is not None else None
-        known = state is not None and (
-            bool(str(unit or "").strip()) or state.state not in ("unavailable", "unknown")
-        )
-        current = effective_option_values(merged, device_type)[CONF_MIN_POWER]
-        return all(
-            power_unit_scale(u, current) == power_unit_scale(u, proposed)
-            for u in ([unit] if known else ["mW", "W", "kW"])
-        )
-    except Exception:  # pylint: disable=broad-exception-caught
-        return False
 
 
 async def _recorder_power(
@@ -764,6 +837,7 @@ _IMPORT_LOCAL_BINDING_KEYS = _OPTIONS_IDENTITY_KEYS | frozenset({
     CONF_EXTERNAL_END_TRIGGER,
     CONF_LINKED_DEVICE,
     CONF_NOTIFY_PEOPLE,
+    CONF_NOTIFY_ACTION_PEOPLE,  # item 544: people, like notify_people
     CONF_NOTIFY_ACTIONS,
     CONF_NOTIFY_START_SERVICES,
     CONF_NOTIFY_FINISH_SERVICES,
@@ -878,6 +952,13 @@ def _note_stop_in_force(
         })
 
 
+#: The writer names ``_record_option_changes`` receives, as a changelog row records
+#: them: a Settings save is the user's own; Apply all, the Community Store paths
+#: and Undo Import keep their names.
+# The reconfigure and options flows are hand edits too (PR #558 review).
+_CHANGELOG_SOURCES: dict[str, str] = {"set_options": "user", "reconfigure": "user"}
+
+
 def _options_before(entry: Any) -> dict[str, Any] | None:
     """The entry's merged options before a write, for ``_record_option_changes``."""
     try:
@@ -932,6 +1013,12 @@ async def _record_option_changes(
         changes = _diff_option_changes(old_effective, updates)
         if not changes:
             return
+        # Persist who wrote it: until 0.6.3 ``source`` only reached the debug log
+        # below, so an Apply all could not be told from a hand edit afterwards
+        # (assessment of #549/#550).
+        recorded_source = _CHANGELOG_SOURCES.get(source, source)
+        for change in changes:
+            change["source"] = recorded_source
         data = dict(getattr(entry, "data", {}) or {})
         if before is not None:
             # Written already: what the detector now runs with. ``updates`` holds
@@ -966,6 +1053,8 @@ async def _record_option_changes(
 _PANEL_STORE_VERSION = 1
 _PANEL_STORE_FILE = "ha_washdata_panel"
 _PANEL_DATA_KEY = "ha_washdata_panel_cfg"
+_SIDEBAR_APPLY_PENDING_KEY = f"{DOMAIN}_sidebar_apply_pending"
+_UNSET = object()
 
 _LEVEL_RANK = {"none": 0, "read": 1, "edit": 2, "full": 3}
 _PANEL_TABS = ("status", "history", "profiles", "settings", "automations", "tools", "panel", "ml_lab", "playground")
@@ -1112,7 +1201,12 @@ class _RingLogHandler(logging.Handler):
 
 def _default_panel_cfg() -> dict[str, Any]:
     return {
-        "panel": {"poll_interval_s": 5, "default_tab": "status", "hidden_tabs": []},
+        # show_in_sidebar (#547): set only from the options flow, never from the
+        # panel itself, so the panel can never hide the way back to itself.
+        "panel": {
+            "poll_interval_s": 5, "default_tab": "status", "hidden_tabs": [],
+            "show_in_sidebar": True,
+        },
         "rbac": {"enabled": False, "default_level": "none", "users": {}},
         "prefs": {},
     }
@@ -1139,7 +1233,9 @@ async def async_load_panel_config(hass: HomeAssistant) -> None:
                 cfg["prefs"] = loaded["prefs"]
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.warning("Failed to load panel config, using defaults: %s", exc)
-    hass.data[_PANEL_DATA_KEY] = {"store": store, "data": cfg}
+    # A concurrent load may have published first, and a write may already have
+    # gone to its holder: keep it (PR #558 review).
+    hass.data.setdefault(_PANEL_DATA_KEY, {"store": store, "data": cfg})
 
     if _LOG_BUFFER_KEY not in hass.data:
         handler = _RingLogHandler()
@@ -1157,6 +1253,47 @@ async def async_load_panel_config(hass: HomeAssistant) -> None:
 def _panel_data(hass: HomeAssistant) -> dict[str, Any]:
     holder = hass.data.get(_PANEL_DATA_KEY)
     return holder["data"] if holder else _default_panel_cfg()
+
+
+def panel_in_sidebar(hass: HomeAssistant) -> bool:
+    """#547: whether the WashData panel is shown in the sidebar (default yes)."""
+    return _panel_data(hass).get("panel", {}).get("show_in_sidebar", True) is not False
+
+
+async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
+    """#547: store the sidebar choice and apply it to the registered panel now.
+
+    False when the panel is registered and re-registering it failed (the choice
+    stays stored, so submitting it again retries); True otherwise, including no
+    panel yet, which applies it at its registration (PR #558 review).
+    """
+    await async_load_panel_config(hass)
+    panel = _panel_data(hass).setdefault("panel", {})
+    before = panel.get("show_in_sidebar", _UNSET)
+    panel["show_in_sidebar"] = bool(shown)
+    try:
+        await _save_panel_data(hass)
+    except Exception:  # noqa: BLE001
+        # Not saved: the previous choice stays, so a later save of another panel
+        # setting cannot persist this one (PR #558 review).
+        if before is _UNSET:
+            panel.pop("show_in_sidebar", None)
+        else:
+            panel["show_in_sidebar"] = before
+        _LOGGER.warning("Could not save the WashData sidebar choice", exc_info=True)
+        return False
+    from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel
+
+    applied = async_update_panel_sidebar(hass, bool(shown)) is not False
+    # Saved but not applied: a form submitting the same choice retries it.
+    hass.data[_SIDEBAR_APPLY_PENDING_KEY] = not applied
+    return applied
+
+
+def sidebar_apply_pending(hass: HomeAssistant) -> bool:
+    """Whether the saved sidebar choice failed to apply to the registered panel,
+    so a form submitting it unchanged must still write it (PR #558 review)."""
+    return bool(hass.data.get(_SIDEBAR_APPLY_PENDING_KEY))
 
 
 async def _save_panel_data(hass: HomeAssistant) -> None:
@@ -1564,6 +1701,75 @@ async def ws_store_import_cycle(hass, connection, msg):
     _send_result(connection, msg["id"], "store_import_cycle", res)
 
 
+def _store_share_target(
+    hass: HomeAssistant, entry_id: str
+) -> tuple[Any, dict[str, Any], str, str, str] | None:
+    """(manager, options, brand, model, appliance) a share uploads under, else None
+    (online features off or no such device). Brand or model may be empty."""
+    from .const import (  # pylint: disable=import-outside-toplevel
+        CONF_DEVICE_TYPE, CONF_STORE_BRAND, CONF_STORE_MODEL, DEFAULT_DEVICE_TYPE,
+    )
+
+    ctx = _store_ctx(hass, entry_id)
+    if ctx is None:
+        return None
+    manager, opts = ctx
+    appliance = opts.get(
+        CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE)
+    )
+    return (
+        manager, opts, str(opts.get(CONF_STORE_BRAND) or "").strip(),
+        str(opts.get(CONF_STORE_MODEL) or "").strip(), appliance,
+    )
+
+
+def _store_share_recheck(
+    hass: HomeAssistant, entry_id: str, confirmed: tuple[Any, dict[str, Any], str, str, str],
+) -> tuple[tuple[Any, dict[str, Any], str, str, str] | None, str | None]:
+    """``(target, None)``: the share target read again under the write lock, else
+    ``(None, reason)``.
+
+    A share can wait there behind a long write (Process History) while the entry
+    reloads: the retired manager and the selection read before the wait are not
+    what is shared (``entry_reloaded``, PR #558 review). Nor is another appliance:
+    a settings save meanwhile (same manager) that changed the brand, model or type
+    is refused, for the user to confirm the new destination
+    (``share_target_changed``, PR #558 review)."""
+    target = _store_share_target(hass, entry_id)
+    if target is None or target[0] is not confirmed[0]:
+        return None, "entry_reloaded"
+    if not target[2] or not target[3]:
+        return None, "no_appliance_declared"
+    if target[2:] != confirmed[2:]:
+        return None, "share_target_changed"
+    return target, None
+
+
+_SHARE_RECHECK_MESSAGES = {
+    "entry_reloaded": (
+        "The appliance was reloaded while the share waited. Nothing was shared; try again."
+    ),
+    "share_target_changed": (
+        "The appliance's brand, model or type changed while the share waited. "
+        "Nothing was shared; check the destination and try again."
+    ),
+}
+
+
+def _store_share_locked(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any], command: str,
+    confirmed: tuple[Any, dict[str, Any], str, str, str],
+) -> tuple[Any, dict[str, Any], str, str, str] | None:
+    """:func:`_store_share_recheck` for a share answered in the request: the
+    target, else None (replied)."""
+    target, reason = _store_share_recheck(hass, msg["entry_id"], confirmed)
+    if reason == "no_appliance_declared":
+        _send_result(connection, msg["id"], command, {"error": reason})
+    elif reason is not None:
+        connection.send_error(msg["id"], reason, _SHARE_RECHECK_MESSAGES[reason])
+    return target
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): "ha_washdata/store_upload_cycle", vol.Required("entry_id"): str,
     vol.Required("local_cycle_id"): str, vol.Required("program"): str,
@@ -1571,22 +1777,25 @@ async def ws_store_import_cycle(hass, connection, msg):
 })
 @websocket_api.async_response
 async def ws_store_upload_cycle(hass, connection, msg):
-    from .const import CONF_STORE_BRAND, CONF_STORE_MODEL, CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE
-    ctx = _store_ctx(hass, msg["entry_id"])
-    if ctx is None:
+    target = _store_share_target(hass, msg["entry_id"])
+    if target is None:
         _send_result(connection, msg["id"], "store_upload_cycle", {"disabled": True})
         return
-    manager, opts = ctx
-    brand = str(opts.get(CONF_STORE_BRAND) or "").strip()
-    model = str(opts.get(CONF_STORE_MODEL) or "").strip()
+    manager, _opts, brand, model, _appliance = target
     if not brand or not model:
         _send_result(connection, msg["id"], "store_upload_cycle", {"error": "no_appliance_declared"})
         return
-    appliance = opts.get(CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE))
-    res = await manager.store_bridge.share_cycle(
-        msg["local_cycle_id"], msg["program"], brand, model, appliance,
-        description=msg.get("description") or "",
-    )
+    # Locked like store_import_cycle: a share now records where the cycle went and
+    # saves the store (item 746), which must not interleave with an import or reprocess.
+    async with _entry_write_lock(hass, msg["entry_id"]):
+        target = _store_share_locked(hass, connection, msg, "store_upload_cycle", target)
+        if target is None:
+            return
+        _manager, _opts, brand, model, appliance = target
+        res = await manager.store_bridge.share_cycle(
+            msg["local_cycle_id"], msg["program"], brand, model, appliance,
+            description=msg.get("description") or "",
+        )
     _send_result(connection, msg["id"], "store_upload_cycle", res)
 
 
@@ -1600,31 +1809,82 @@ async def ws_store_upload_device(hass, connection, msg):
     """Share a whole-device bundle. Brand/model/type come from this device's options;
     ``items`` = the panel's tree selection ``[{local_cycle_id, program}]``;
     ``include_phases`` = programs whose phase map should ride along;
-    ``include_settings`` bundles the allow-listed recognition/matching settings."""
-    from .const import (
-        CONF_STORE_BRAND, CONF_STORE_MODEL, CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE,
-        sanitize_shared_settings,
-    )
-    ctx = _store_ctx(hass, msg["entry_id"])
-    if ctx is None:
+    ``include_settings`` bundles the allow-listed recognition/matching settings.
+    Runs as a registry task; replies ``{task_id}``."""
+    target = _store_share_target(hass, msg["entry_id"])
+    if target is None:
         _send_result(connection, msg["id"], "store_upload_device", {"disabled": True})
         return
-    manager, opts = ctx
-    brand = str(opts.get(CONF_STORE_BRAND) or "").strip()
-    model = str(opts.get(CONF_STORE_MODEL) or "").strip()
+    manager, _opts, brand, model, _appliance = target
     if not brand or not model:
         _send_result(connection, msg["id"], "store_upload_device", {"error": "no_appliance_declared"})
         return
-    appliance = opts.get(CONF_DEVICE_TYPE, manager.config_entry.data.get(CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE))
-    settings = None
-    if msg.get("include_settings"):
-        # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
-        settings = sanitize_shared_settings(dict(opts))
-    res = await manager.store_bridge.share_device(
-        brand, model, appliance, msg["items"],
-        include_phases=msg.get("include_phases"), settings=settings,
+    # A registry task, as the download (PR #558 review): the bundle's lookups and
+    # upload ran inside this request, holding the write lock with no task to follow
+    # after a disconnect. Its result is the old reply.
+    reg = task_registry.get_registry(hass)
+    task = reg.create(
+        msg["entry_id"], "store_upload", "Sharing to the store",
+        label_key="task.store_upload.running",
     )
-    _send_result(connection, msg["id"], "store_upload_device", res)
+    raw = hass.async_create_task(_store_upload_task(
+        hass, task, msg["entry_id"], target, list(msg["items"]),
+        msg.get("include_phases"), bool(msg.get("include_settings")),
+    ))
+    if raw is not None:
+        reg.link_asyncio_task(task.id, raw)
+    _send_result(connection, msg["id"], "store_upload_device", {"task_id": task.id})
+
+
+async def _store_upload_task(
+    hass: HomeAssistant, task: Any, entry_id: str,
+    confirmed: tuple[Any, dict[str, Any], str, str, str], items: list[dict[str, Any]],
+    include_phases: list[str] | None, include_settings: bool,
+) -> None:
+    """The bundle share of :func:`ws_store_upload_device`, under the write lock
+    imports and reprocess hold (see ws_store_upload_cycle), the destination checked
+    again inside it."""
+    from .const import sanitize_shared_settings  # pylint: disable=import-outside-toplevel
+
+    reg = task_registry.get_registry(hass)
+    committed: list[str | None] = []
+    try:
+        async with _entry_write_lock(hass, entry_id):
+            # Cancelled from its task pill while it waited for the lock (PR #558
+            # review): nothing was sent yet.
+            if task.cancel_requested:
+                reg.finish(task, state=task_registry.STATE_CANCELLED)
+                return
+            target, reason = _store_share_recheck(hass, entry_id, confirmed)
+            if target is None:
+                reg.finish(task, state=task_registry.STATE_DONE, result={"error": reason})
+                return
+            manager, opts, brand, model, appliance = target
+            settings = None
+            if include_settings:
+                # Only the allow-listed numeric thresholds; the WS layer owns entry.options.
+                settings = sanitize_shared_settings(dict(opts))
+            res = await manager.store_bridge.share_device(
+                brand, model, appliance, items,
+                include_phases=include_phases, settings=settings,
+                should_cancel=lambda: task.cancel_requested, committed=committed,
+            )
+        reg.finish(
+            task,
+            state=task_registry.STATE_CANCELLED if res.get("cancelled")
+            else task_registry.STATE_DONE,
+            result=res,
+        )
+    except asyncio.CancelledError:
+        # An entry unload cancelled it mid-bundle (PR #558 review): the task already
+        # reads cancelled; what the store took stays on its result (marked by the bridge).
+        reg.finish(task, state=task_registry.STATE_CANCELLED, result={
+            "cancelled": True, "ok": False, "cycle_ids": [c for c in committed if c],
+            "errors": [],
+        })
+        raise
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        reg.finish(task, state=task_registry.STATE_ERROR, error=str(exc))
 
 
 @websocket_api.websocket_command({
@@ -1756,12 +2016,16 @@ async def ws_blueprints_list(hass, connection, msg):
 
     Only while online features are on (``disabled`` otherwise): the library lives
     on GitHub. Cached; ``refresh`` asks for a new download (at most once a minute).
+    An administrator's items also say whether HA has that exact version installed
+    (``installed``, item 545); HA's ``blueprint/list`` is admin-only too.
     """
     from . import store_account  # pylint: disable=import-outside-toplevel
     if not store_account.online_enabled(hass):
         _send_result(connection, msg["id"], "blueprints/list", {"blueprints": [], "disabled": True})
         return
     data = await blueprint_catalog.async_get_library(hass, refresh=bool(msg.get("refresh")))
+    if data.get("blueprints") and getattr(getattr(connection, "user", None), "is_admin", False):
+        data = {**data, "blueprints": await blueprint_catalog.async_with_installed(hass, data["blueprints"])}
     _send_result(connection, msg["id"], "blueprints/list", data)
 
 
@@ -1830,8 +2094,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_set_ml_review,
         # On-device ML training (status + manual trigger + models revert)
         ws_get_ml_training_status, ws_trigger_ml_training, ws_revert_ml_models,
-        # Cycle controls (pause / resume / force-stop)
-        ws_pause_cycle, ws_resume_cycle, ws_terminate_cycle,
+        # Cycle controls (pause / resume / finish / cancel)
+        ws_pause_cycle, ws_resume_cycle, ws_terminate_cycle, ws_cancel_cycle,
+        # The load is out (item 752): the panel's route to the unload confirmation
+        ws_mark_unloaded,
         # Playground settings control panel: live values + named presets
         ws_get_playground_settings, ws_save_playground_preset, ws_delete_playground_preset,
         # Background-task registry (progress / cancel / reconnect-safe results)
@@ -1908,6 +2174,9 @@ def ws_get_devices(
             "feedback_count": 0,
             "recording": False,
             "is_user_paused": False,
+            "unload_pending": False,
+            # Set below while the run that ended waits for its final label (item 725).
+            "end_label_pending": False,
             "manual_program": False,
             "armed_program": None,
             # Defaulted here rather than only in the manager branch below: both are
@@ -1945,6 +2214,11 @@ def ws_get_devices(
                     info["detector_state"] = getattr(detector, "exposed_state", detector.state)
                     # Matching it (#452: "Stalled" while a stalled cycle shows paused).
                     info["sub_state"] = getattr(detector, "exposed_sub_state", detector.sub_state)
+                    # Shown as ending while the run that ended waits for its final
+                    # label (item 725): Finish and Cancel act on nothing there.
+                    info["end_label_pending"] = (
+                        info["detector_state"] == STATE_ENDING and detector.state != STATE_ENDING
+                    )
 
                 program: str | None = getattr(manager, "_current_program", None)
                 if program in (None, "off", "unknown", "detecting...", "restored..."):
@@ -2063,6 +2337,9 @@ def ws_get_devices(
                     except Exception:  # pylint: disable=broad-exception-caught
                         pass
                 info["is_user_paused"] = bool(getattr(manager, "is_user_paused", False))
+                # A finished load waits to be taken out (item 752): the panel offers
+                # Mark Unloaded exactly while the button entity is available.
+                info["unload_pending"] = bool(getattr(manager, "is_clean_state", False))
                 recorder = getattr(manager, "recorder", None)
                 if recorder is not None:
                     info["recording"] = bool(getattr(recorder, "is_recording", False))
@@ -2276,6 +2553,8 @@ def ws_get_options(
     # resolved default the panel's cadence conflict rules read.
     for key in RETIRED_OPTION_KEYS:
         options.pop(key, None)
+    # Hidden (item 544): no field shows it, and a save ignores a submitted copy.
+    options.pop(CONF_NOTIFY_ACTION_PEOPLE, None)
     # Device-resolved defaults for the cadence settings whose defaults vary by
     # device type (#396). The panel uses these as the render/conflict-check
     # fallback for an unset field so it shows (and validates against) the value the
@@ -2419,6 +2698,7 @@ async def ws_set_options(
         # drops above: a 0.75 ratio cleared to "" saved without a row and could
         # not be reverted (PR #529 review). Nothing is collected without an override.
         dropped_reset_keys: set[str] = set()
+        implied_keys: set[str] = set()  # written by a rule, not sent (recorded too)
 
         # Smart-Termination duration ratio (#393): fraction of expected duration, so it
         # is meaningless outside [0.50, 1.00] - clamp valid submissions to the range.
@@ -2489,6 +2769,24 @@ async def ws_set_options(
                 except (TypeError, ValueError, OverflowError):
                     new_options.pop(CONF_CURVE_PREROLL_SECONDS, None)
 
+        # Item 752: a delay of 0 was the retired "off" and the manager still reads it
+        # so; the switch says that now. Dropped so the default applies, as the
+        # migration and imports do (PR #558 review).
+        if CONF_NOTIFY_UNLOAD_DELAY_MINUTES in new_options:
+            try:
+                # Whole minutes, as the manager reads it: 0.5 is 0 there (PR #558 review).
+                if int(float(new_options[CONF_NOTIFY_UNLOAD_DELAY_MINUTES])) <= 0:
+                    new_options.pop(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, None)
+                    dropped_reset_keys.add(CONF_NOTIFY_UNLOAD_DELAY_MINUTES)
+                    # Sent without the switch (a settings-history Revert of the old
+                    # 0), it was "off": the switch goes off, recorded with it (PR
+                    # #558 review). Beside an explicit switch the switch decides.
+                    if CONF_NOTIFY_UNLOAD_ENABLED not in msg["options"]:
+                        new_options[CONF_NOTIFY_UNLOAD_ENABLED] = False
+                        implied_keys.add(CONF_NOTIFY_UNLOAD_ENABLED)
+            except (TypeError, ValueError, OverflowError):
+                pass  # the numeric check below drops it
+
         # A None outside the clearable selectors means "not set", not a value: the
         # per-setting Revert sends the changelog's `old`, which is null for a setting
         # never saved before. Stored, it would survive options.get(key, DEFAULT) and
@@ -2509,6 +2807,16 @@ async def ws_set_options(
         # must not write it back, and a stray stored copy goes with this save.
         for key in RETIRED_OPTION_KEYS:
             new_options.pop(key, None)
+
+        # Item 544: the hidden people list of the legacy notify_actions is the 3.16
+        # migration's alone. A submitted value is ignored (the stored one stays).
+        # It stays when Convert or Remove empties the actions, inert since no
+        # action reads it, so a settings-history Revert of the actions brings back
+        # their people too (PR #558 review).
+        if entry.options.get(CONF_NOTIFY_ACTION_PEOPLE):
+            new_options[CONF_NOTIFY_ACTION_PEOPLE] = entry.options[CONF_NOTIFY_ACTION_PEOPLE]
+        else:
+            new_options.pop(CONF_NOTIFY_ACTION_PEOPLE, None)
 
         # Register item 515: a save must not leave the stop threshold at or above
         # the start threshold. The panel's own conflict check holds such an edit
@@ -2562,7 +2870,7 @@ async def ws_set_options(
         written_merged = {**entry.data, **new_options}
         submitted_post = {
             k: written_merged.get(k)
-            for k in msg["options"]
+            for k in [*msg["options"], *sorted(implied_keys)]
             if k in new_options or k in dropped_null_keys or k in dropped_invalid_keys
             or k in dropped_reset_keys
         }
@@ -2619,6 +2927,7 @@ async def ws_get_settings_changelog(
         return
 
     changelog: list[dict[str, Any]] = []
+    sources: dict[str, Any] = {}
     try:
         store = getattr(manager, "profile_store", None)
         if store is not None:
@@ -2628,12 +2937,16 @@ async def ws_get_settings_changelog(
                 row for row in store.get_settings_changelog()
                 if not _is_effective_stop_row(row)
             ]
+            sources = dict(store.get_settings_sources())
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug(
             "Error fetching settings changelog for entry %s: %s", entry_id, exc
         )
 
-    _send_result(connection, msg["id"], "get_settings_changelog", {"changelog": changelog})
+    _send_result(
+        connection, msg["id"], "get_settings_changelog",
+        {"changelog": changelog, "sources": sources},
+    )
 
 
 @websocket_api.websocket_command(
@@ -3286,6 +3599,8 @@ async def ws_get_maintenance_log(
         "programs_available": sorted(store.get_profiles()),
         "programs": store.get_maintenance_programs(),
         "lifetime_cycle_count": manager.lifetime_cycle_count,
+        # How often it runs (#542), every window the Maintenance tab offers.
+        "usage": usage_summary(store.get_past_cycles(), dt_util.now()),
         "limits": {
             "tasks_max": MAINTENANCE_CUSTOM_TASK_MAX,
             "name_max": MAINTENANCE_TASK_NAME_MAX,
@@ -3357,7 +3672,8 @@ async def ws_set_lifetime_cycle_count(
                 # correction that had in fact been written, and left `previous` reading
                 # the new value on a retry - recording old == new.
                 await store.async_record_settings_changes(
-                    [{"key": "lifetime_cycle_count", "old": previous, "new": count}]
+                    [{"key": "lifetime_cycle_count", "old": previous, "new": count,
+                      "source": "user"}]
                 )
             except Exception:
                 # Undo only OUR write. A cycle completing during the await bumps the
@@ -3650,6 +3966,15 @@ async def ws_label_cycle(
                 connection.send_error(msg["id"], "invalid_format", "New profile name required")
                 return
             applied_profile: str | None = new_profile_name.strip()
+            # Create never replaces a programme: it would take this run's length as
+            # the programme's and promote the run against itself (PR #558 review).
+            if applied_profile in manager.profile_store.get_profiles():
+                connection.send_error(
+                    msg["id"], "profile_exists",
+                    f"A program named {applied_profile!r} already exists; pick it "
+                    "from the list instead.",
+                )
+                return
             await manager.profile_store.create_profile(applied_profile, cycle_id)
         else:
             applied_profile = profile_name
@@ -4178,6 +4503,9 @@ async def ws_process_recording(
                 "profile_name": profile_name,
                 "power_data": trimmed_data,
                 "status": "completed",
+                # Diagnostic only (item 753). No termination_reason: its absence is
+                # part of _is_recorded_cycle's signature for old recordings.
+                "end_gate": EndGate.RECORDING,
                 "meta": {"source": "recorder", "original_samples": len(data)},
                 # A recorded cycle is a hand-picked clean example -> it IS the golden
                 # reference. Prefill the single ml_review flag (recorded == golden;
@@ -4638,6 +4966,13 @@ def _schedule_post_import_repairs(hass: HomeAssistant, entry_id: str) -> None:
     current = _get_manager(hass, entry_id)
     if current is None or getattr(current, "_is_shutdown", False) is True:
         return
+    # Register item 720: an imported store may carry entries of retired passes; purge
+    # them now and re-derive the suggestions, also after an import that writes no
+    # settings (no reload follows that one).
+    learning = getattr(current, "learning_manager", None)
+    if learning is not None:
+        learning.purge_stale_suggestions()
+        current._spawn_tracked(learning.async_refresh_suggestions())  # noqa: SLF001
     current.async_schedule_banked_tail_repair()
     current.async_schedule_energy_rebuild()
     current.async_schedule_cut_short_rebuild()
@@ -4709,19 +5044,30 @@ async def async_apply_imported_entry_options(
     un-redacted identity; identity changes go through the reconfigure flow.
     The caller holds the per-entry write lock; order is always write -> options.
     """
-    from . import _convert_legacy_notify_service  # pylint: disable=import-outside-toplevel
+    from . import (  # pylint: disable=import-outside-toplevel
+        _convert_legacy_notify_service,
+        _fold_unload_reminder_payload,
+        options_predate_unload_switch,
+    )
 
-    entry_options_updates = dict(config_updates.get("entry_options", {}) or {})
-    # An export from before 0.5.9 can still carry the legacy notify_service:
-    # convert it as the 3.12 migration does, or the strip drops its target (#472).
-    _convert_legacy_notify_service(entry_options_updates)
-    for key in _IMPORT_STRIP_KEYS:
-        entry_options_updates.pop(key, None)
-    if not entry_options_updates:
-        return
     async with _entry_options_lock(hass, entry.entry_id):
         # Read INSIDE the lock: a snapshot taken before the `async with` suspended
         # would silently revert a ws_set_options that committed while we waited.
+        entry_options_updates = dict(config_updates.get("entry_options", {}) or {})
+        # An export from before 0.5.9 can still carry the legacy notify_service:
+        # convert it as the 3.12 migration does, or the strip drops its target (#472).
+        _convert_legacy_notify_service(entry_options_updates)
+        # One from before 0.6.3, the unload reminder's retired flag or delay 0 (item
+        # 752), read on this device's own door sensor and confirmation entity, as
+        # they are now (a save can clear them while this waits, PR #558 review).
+        _fold_unload_reminder_payload(
+            entry_options_updates, dict(entry.options),
+            predates=options_predate_unload_switch(config_updates.get("options_version")),
+        )
+        for key in _IMPORT_STRIP_KEYS:
+            entry_options_updates.pop(key, None)
+        if not entry_options_updates:
+            return
         # An export of a device type removed in 0.5.9 lands as generic, with that
         # type's own defaults kept as options (as the migration does).
         _merged = {**entry.options, **entry_options_updates}
@@ -5048,14 +5394,16 @@ async def ws_import_config_selective(
                     # order is always write -> options, so no deadlock.
                     async with _entry_options_lock(hass, entry_id):
                         filtered = _without_inverted_threshold_pair(
-                            entry, filtered, "store_device_package"
+                            entry, filtered, "import_config_selective"
                         )  # item 515
                         before = _options_before(entry)
                         hass.config_entries.async_update_entry(
                             entry, options={**entry.options, **filtered}
                         )
                         await _record_option_changes(
-                            hass, entry, filtered, "store_device_package", before=before,
+                            # The import wizard's own name: until 0.6.3 it said
+                            # "store_device_package", which only reached a debug log.
+                            hass, entry, filtered, "import_config_selective", before=before,
                             # Replaced cycles ran under the imported Stop (as the
                             # wholesale import, review of PR #529).
                             restores_cycles=bool(summary.get("replaced_past_cycles")),
@@ -5085,7 +5433,8 @@ async def ws_import_config_selective(
 
 
 async def _async_restore_entry_options(
-    hass: HomeAssistant, entry: ConfigEntry, snapshot_options: dict[str, Any]
+    hass: HomeAssistant, entry: ConfigEntry, snapshot_options: dict[str, Any],
+    *, legacy: bool = False,
 ) -> None:
     """Put ``entry.options`` back to what they were before the undone import.
 
@@ -5094,8 +5443,13 @@ async def _async_restore_entry_options(
     values. The import never wrote them (``_IMPORT_LOCAL_BINDING_KEYS``), so any
     change to them since was the user's own, and reverting it could re-point the
     device at a sensor it no longer uses. Same write-boundary hygiene as the import.
+    ``legacy``: the restore point was saved before 0.6.3 (no options schema), so its
+    unload reminder predates the switch (item 752).
     """
-    from . import _convert_legacy_notify_service  # pylint: disable=import-outside-toplevel
+    from . import (  # pylint: disable=import-outside-toplevel
+        _convert_legacy_notify_service,
+        _fold_unload_reminder_payload,
+    )
 
     async with _entry_options_lock(hass, entry.entry_id):
         current = dict(entry.options)
@@ -5104,6 +5458,8 @@ async def _async_restore_entry_options(
         # below drops it and the restored device stops notifying (#472).
         snapshot = dict(snapshot_options)
         _convert_legacy_notify_service(snapshot)
+        # One taken before 0.6.3 can hold the unload reminder's flag (item 752).
+        _fold_unload_reminder_payload(snapshot, current, legacy=legacy)
         restored = {
             k: v for k, v in snapshot.items() if k not in _IMPORT_STRIP_KEYS
         }
@@ -5178,7 +5534,13 @@ async def ws_undo_import(
             entry = _get_entry(hass, entry_id)
             snapshot_options = restored.get("entry_options")
             if entry is not None and isinstance(snapshot_options, dict):
-                await _async_restore_entry_options(hass, entry, snapshot_options)
+                # Restore points carry the options' minor version since 3.17,
+                # where the unload reminder got its switch (item 752).
+                schema = restored.get("entry_minor_version")
+                await _async_restore_entry_options(
+                    hass, entry, snapshot_options,
+                    legacy=not (type(schema) is int and schema >= 17),
+                )
             # The entry's manager as it is now, after the writes: a reload during
             # them retires the one captured above, and its tracked spawner does not
             # check for that, so the rebuilds would run against a dead store.
@@ -5274,6 +5636,8 @@ def _suggestion_list(manager: Any, merged: dict[str, Any], entry_id: str) -> dic
     The ``get_suggestions`` reply, and what a refused Apply hands back so the user
     confirms the values as they now stand (PR #529 review).
     """
+    from .suggestion_engine import is_correction_entry  # pylint: disable=import-outside-toplevel
+
     out: list[dict[str, Any]] = []
     try:
         for key, item, suggested, current in _visible_suggestions(
@@ -5294,6 +5658,8 @@ def _suggestion_list(manager: Any, merged: dict[str, Any], entry_id: str) -> dic
                     "exclusions": item.get("exclusions"),
                     "current": current,
                     "updated": item.get("updated"),
+                    # A #458 / #527 safety fix (register item 720): no mute, "Apply fix".
+                    "correction": is_correction_entry(key, item),
                 }
             )
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -5339,8 +5705,12 @@ async def ws_apply_suggestions(
         connection.send_error(msg["id"], "not_found", f"Entry {entry_id!r} not found")
         return
 
+    withdrawing: list[bool] = []
+    notified: list[bool] = []
+    manager = None
     try:
         updates: dict[str, Any] = {}
+        withdrew = False
         # Same critical section as ws_set_options (#442 follow-up): the changelog
         # snapshot and the options write must be atomic per entry. The selection is
         # inside it too, and a mute takes the same lock, so a mute that completed
@@ -5423,27 +5793,6 @@ async def ws_apply_suggestions(
                 # settings save can land while it is awaited or during the
                 # end-gate scan (PR #529).
                 fresh = {**entry.data, **entry.options}
-                # Nor a Min Power that changes the unit the sensor is read in: on
-                # a kW sensor 2 converts readings to watts and 0.8 keeps them raw,
-                # so the Start and Stop Thresholds (in watts) would judge kW
-                # values (PR #529 review). Withdrawn like an unsafe timing value.
-                if CONF_MIN_POWER in updates and not _min_power_keeps_scale(
-                    hass, fresh,
-                    getattr(manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
-                    updates[CONF_MIN_POWER],
-                ):
-                    updates.pop(CONF_MIN_POWER)
-                # Min Power alone moves an unset Start or Stop Threshold, which
-                # follows it (#450), past every threshold check: not without that
-                # threshold in the same write (PR #529 review).
-                def _drop_min_power_alone() -> None:
-                    if CONF_MIN_POWER in updates and any(
-                        fresh.get(key) is None and key not in updates
-                        for key in (CONF_START_THRESHOLD_W, CONF_STOP_THRESHOLD_W)
-                    ):
-                        updates.pop(CONF_MIN_POWER)
-
-                _drop_min_power_alone()
                 # An Undo Import takes the write lock, not this one: a store it
                 # replaces meanwhile was not the one these values were judged on
                 # (PR #529 review).
@@ -5479,26 +5828,34 @@ async def ws_apply_suggestions(
                         for key in updates
                     )
 
-                def _scale_kept() -> bool:
-                    # The sensor's unit is no option, so ``_still_current`` cannot
-                    # see it change during an await below (PR #529 review).
-                    return CONF_MIN_POWER not in updates or _min_power_keeps_scale(
-                        hass, fresh,
-                        getattr(manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
-                        updates[CONF_MIN_POWER],
-                    )
-
-                if not await _drop_unsafe_end_gate_updates(hass, manager, visible, updates):
+                withdrawn = await _drop_unsafe_end_gate_updates(hass, manager, visible, updates)
+                if withdrawn is None:
                     connection.send_error(
                         msg["id"], "end_gate_check_failed",
-                        "The suggested timing settings could not be checked against "
-                        "this appliance's pauses. Nothing was saved; try again.",
+                        "The required fix could not be checked against this appliance's "
+                        "cycles. Nothing was saved; try again.",
                     )
                     return
+                # The evidence the check judged: read before the withdrawal's save,
+                # which awaits, so a cycle stored meanwhile counts as new (PR #558
+                # review).
                 evidence = _end_gate_evidence(manager, updates)
-                # Again on what is left: the check can withdraw the threshold the
-                # Min Power cascade was written with (review of PR #529).
-                _drop_min_power_alone()
+                if withdrawn:
+                    # Judged on the settings and store read above: a reconfigure or
+                    # reload meanwhile leaves them offered, to be judged again (PR
+                    # #558 review). Saved and announced even when nothing else is
+                    # written, or a restart brought them back.
+                    if not _still_current():
+                        connection.send_error(
+                            msg["id"], "entry_reloaded",
+                            "The appliance was reloaded, its settings changed or its "
+                            "data restored while the suggestions were applied. Nothing "
+                            "was saved; try again.",
+                        )
+                        return
+                    withdrew = await _withdraw_judged(
+                        manager.profile_store, visible, withdrawn, withdrawing
+                    )
                 # Item 515: the reconciler keeps a stored start/stop pair ordered,
                 # but applying one of the two alone (a subset, a muted cascade, or
                 # a pair reconciled against options that changed since) could
@@ -5533,13 +5890,6 @@ async def ws_apply_suggestions(
                         "applied. Nothing was saved; try again.",
                     )
                     return
-                if updates and not _scale_kept():
-                    connection.send_error(
-                        msg["id"], "entry_reloaded",
-                        "The power sensor's unit changed while the suggestions were "
-                        "applied. Nothing was saved; try again.",
-                    )
-                    return
                 if updates:
                     # Clear before updating the entry: the reload async_update_entry
                     # schedules refreshes the suggestions, so persist the cleared
@@ -5549,7 +5899,13 @@ async def ws_apply_suggestions(
                     # The settings history is written last, once the options are
                     # (``_record_option_changes``): an Apply that stops before them
                     # records no change it did not make.
-                    await manager.profile_store.clear_suggestions()
+                    # Only what this write applies (register item 720): "Apply fix"
+                    # writes a correction alone and must leave the rest pending; the
+                    # reload's refresh reconciles any cascade left without a source.
+                    # The entries leave memory before the clear's save: announced on
+                    # every exit from here, a refused write too (PR #558 review).
+                    withdrawing.append(True)
+                    await manager.profile_store.clear_suggestions(keys=list(updates))
                     if not _still_current():
                         connection.send_error(
                             msg["id"], "entry_reloaded",
@@ -5573,16 +5929,6 @@ async def ws_apply_suggestions(
                             "again once they are offered again.",
                         )
                         return
-                    if not _scale_kept():
-                        # Last, with no await before the write: a Min Power across
-                        # the sensor's new unit line rescales every reading.
-                        connection.send_error(
-                            msg["id"], "entry_reloaded",
-                            "The power sensor's unit changed while the suggestions were "
-                            "applied. The suggestions were cleared, but no setting was "
-                            "saved; run the suggestion analysis again.",
-                        )
-                        return
                     # Suggested values are all tunables -> layer them onto the
                     # existing options; never spread entry.data into options.
                     new_options = {**entry.options, **updates}
@@ -5604,7 +5950,8 @@ async def ws_apply_suggestions(
             # Not from a manager a full unload retired during the awaits above: its
             # refresh can fire a device trigger (unload_pending) for an entry it
             # no longer runs (PR #529 review).
-            if updates and _get_manager(hass, entry_id) is manager:
+            if (updates or withdrew) and _get_manager(hass, entry_id) is manager:
+                notified.append(True)
                 manager.notify_update()
 
         # ``success`` False when nothing was written: every selected suggestion
@@ -5616,6 +5963,15 @@ async def ws_apply_suggestions(
         )
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
+    finally:
+        # A withdrawal or a clear already out of memory is announced on every exit
+        # while this manager still runs the entry: a save that raised, or a write
+        # the checks after it refused (PR #558 review).
+        if (
+            withdrawing and not notified and manager is not None
+            and _get_manager(hass, entry_id) is manager
+        ):
+            manager.notify_update()
 
 
 @websocket_api.websocket_command(
@@ -5627,7 +5983,11 @@ async def ws_clear_suggestions(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Discard all pending tuning suggestions for a device."""
+    """Discard the pending tuning suggestions for a device, except the corrections
+    (#458 / #527, register item 720): Dismiss and the clear after a Settings save
+    must not lose a fix for a device that cannot end or start a cycle."""
+    from .suggestion_engine import is_correction_entry  # pylint: disable=import-outside-toplevel
+
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
@@ -5635,7 +5995,7 @@ async def ws_clear_suggestions(
         return
 
     try:
-        await manager.profile_store.clear_suggestions()
+        await manager.profile_store.clear_suggestions(keep=is_correction_entry)
         manager.notify_update()
         _send_result(connection, msg["id"], "clear_suggestions", {"success": True})
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -5667,6 +6027,13 @@ async def ws_set_suggestion_lock(
     if msg["locked"] and key not in _SUGGESTION_KEYS:
         connection.send_error(msg["id"], "invalid_key", f"Unknown suggestion key: {key!r}")
         return
+    # The keys a correction writes cannot be muted (register item 720): only the
+    # #458 / #527 corrections still propose them, so a mute could only block a fix.
+    if msg["locked"] and key in CORRECTION_KEYS:
+        connection.send_error(
+            msg["id"], "not_mutable", f"{key} is only suggested as a required fix and cannot be muted"
+        )
+        return
     manager = _get_manager(hass, entry_id)
     if manager is None:
         _err_not_found(connection, msg["id"], entry_id)
@@ -5684,13 +6051,6 @@ async def ws_set_suggestion_lock(
         # Looked up after the write: an unload during it retires `manager`, and a
         # check spawned on it would save its retired store (review of PR #529).
         current = _get_manager(hass, entry_id)
-        learning = getattr(current, "learning_manager", None) if current is not None else None
-        if (
-            msg["locked"] and learning is not None
-            and getattr(current, "_is_shutdown", False) is not True
-        ):
-            # The muted entry may be what made another pending one safe (PR #529).
-            learning.schedule_joint_end_gate_check()
         if current is not manager:
             # A full reload replaced the manager during the write: the change went
             # to the retired store, and whether the live one loaded it depends on
@@ -5757,14 +6117,18 @@ async def ws_run_suggestion_analysis(
             )
             return
         manager.notify_update()
-        _send_result(connection, msg["id"], "run_suggestion_analysis", {"success": True, **(result or {})})
+        result = dict(result or {})
+        entry = _get_entry(hass, entry_id)
+        if entry is not None:
+            # What the Settings list shows, not the raw store (register item 720).
+            result["count"] = len(_visible_suggestions(
+                manager.profile_store, {**entry.data, **entry.options},
+                getattr(manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
+            ))
+        _send_result(connection, msg["id"], "run_suggestion_analysis", {"success": True, **result})
     except AnalysisSupersededError as exc:
         # Not complete: the panel shows msg.analysis_superseded (PR #529 review).
         connection.send_error(msg["id"], "analysis_superseded", str(exc))
-    except EndGateCheckError as exc:
-        # The stored set is unjudged: not complete, but what earlier passes stored
-        # stays (panel: msg.analysis_check_failed, PR #529 review).
-        connection.send_error(msg["id"], "analysis_check_failed", str(exc))
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
 
@@ -7626,7 +7990,7 @@ async def ws_terminate_cycle(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Force-terminate the active cycle."""
+    """Finish the active cycle: it ended and WashData missed it (item 753)."""
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
@@ -7634,6 +7998,44 @@ async def ws_terminate_cycle(
         return
     await manager.async_terminate_cycle()
     _send_result(connection, msg["id"], "terminate_cycle", {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_washdata/cancel_cycle", vol.Required("entry_id"): str}
+)
+@websocket_api.async_response
+async def ws_cancel_cycle(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Cancel the active cycle: stopped early, stored interrupted (item 753)."""
+    entry_id: str = msg["entry_id"]
+    manager = _get_manager(hass, entry_id)
+    if manager is None:
+        _err_not_found(connection, msg["id"], entry_id)
+        return
+    ok = await manager.async_cancel_cycle()
+    _send_result(connection, msg["id"], "cancel_cycle", {"ok": bool(ok)})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_washdata/mark_unloaded", vol.Required("entry_id"): str}
+)
+@websocket_api.async_response
+async def ws_mark_unloaded(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Confirm the finished load was taken out (item 752); ok False if none waited."""
+    entry_id: str = msg["entry_id"]
+    manager = _get_manager(hass, entry_id)
+    if manager is None:
+        _err_not_found(connection, msg["id"], entry_id)
+        return
+    ok = manager.mark_unloaded("panel", how="panel")
+    _send_result(connection, msg["id"], "mark_unloaded", {"ok": bool(ok)})
 
 
 # ─── Playground (F3): headless what-if replay + DTW visualizer ──────────────────
@@ -7745,12 +8147,21 @@ async def ws_get_playground_settings(
 
     include_suggestions = bool(msg.get("include_suggestions", True))
 
-    # Classic suggestions from the store (periodic analysis results), filtered to
-    # keys the Playground actually exposes — cheap dict read, no executor needed.
+    # Classic suggestions (periodic analysis results) as the Settings list shows them
+    # (register item 720: no retired or muted entry), minus the keys a correction
+    # writes (a fix, not a what-if), filtered to keys the Playground exposes.
     raw_sugg: dict[str, Any] = {}
     try:
-        raw_sugg = store.get_suggestions() if include_suggestions else {}
-        raw_sugg = raw_sugg or {}
+        if include_suggestions:
+            entry = _get_entry(hass, entry_id)
+            merged = {**entry.data, **entry.options} if entry is not None else dict(options or {})
+            raw_sugg = {
+                key: item for key, item, _s, _c in _visible_suggestions(
+                    store, merged,
+                    getattr(_manager, "device_type", None) or DEFAULT_DEVICE_TYPE,
+                )
+                if key not in CORRECTION_KEYS
+            }
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug(
             "Could not read Playground classic suggestions for %s: %s", entry_id, exc
@@ -8197,6 +8608,10 @@ async def _pg_detail_task(
         if not task.cancel_requested:
             await hass.async_add_executor_job(sim.run_tail)
         payload = await hass.async_add_executor_job(sim.finalize)
+        if not task.cancel_requested and (payload.get("outcome") or {}).get("aborted"):
+            # A step raised: what it holds is not the replay (PR #558 review).
+            reg.finish(task, state=task_registry.STATE_ERROR, error="replay_failed")
+            return
         payload["partial"] = task.cancel_requested
         reg.finish(
             task,

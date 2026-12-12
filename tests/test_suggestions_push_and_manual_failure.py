@@ -16,8 +16,8 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 """PR #529 review: what the suggestion passes report.
 
-* The Suggested Settings sensor does not poll. A background pass (a cycle end's,
-  the batch) or a refresh (startup, an options change) that changed the stored
+* The Suggested Settings sensor does not poll. A background pass (a cycle end's)
+  or a refresh (startup, an options change) that changed the stored
   suggestions sent no entity update, so on an idle appliance the sensor kept the
   old count until some unrelated update.
 * The manual "analyse now" reported success with the count of a partial run when
@@ -37,6 +37,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from custom_components.ha_washdata.const import (
     CONF_OFF_DELAY,
+    CONF_PROFILE_MATCH_MAX_DURATION_RATIO,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
     DOMAIN,
@@ -49,6 +50,13 @@ from custom_components.ha_washdata.suggestion_engine import (
     SuggestionEngine,
     steady_load_threshold_suggestions,
 )
+
+# A model-pass entry (owner ``model``), live on any device type.
+_KEY = CONF_PROFILE_MATCH_MAX_DURATION_RATIO
+
+
+def _proposal() -> dict[str, Any]:
+    return {_KEY: {"value": 1.4, "reason": "r"}}
 
 
 async def _boot(hass: HomeAssistant, setup_washdata_entry: Any) -> tuple[Any, Any, list[int]]:
@@ -89,26 +97,23 @@ async def test_a_background_pass_that_changes_the_suggestions_pushes_the_sensor(
     assert not manager.profile_store.get_suggestions()
     assert _sensor_state(hass, entry) == "0"
 
-    def propose() -> dict[str, Any]:
-        return {CONF_OFF_DELAY: {"value": 600, "reason": "r"}}
-
-    await lm._run_pass(propose, OWNER_MODEL, lm._config_generation)  # noqa: SLF001
+    await lm._run_pass(_proposal, OWNER_MODEL, lm._config_generation)  # noqa: SLF001
     await hass.async_block_till_done()
-    assert CONF_OFF_DELAY in manager.profile_store.get_suggestions()
+    assert _KEY in manager.profile_store.get_suggestions()
     assert pushes
     assert _shown(manager) != "0"
     assert _sensor_state(hass, entry) == _shown(manager)
 
     # The same result again changes nothing and pushes nothing.
     pushes.clear()
-    await lm._run_pass(propose, OWNER_MODEL, lm._config_generation)  # noqa: SLF001
+    await lm._run_pass(_proposal, OWNER_MODEL, lm._config_generation)  # noqa: SLF001
     await hass.async_block_till_done()
     assert pushes == []
 
     # The pass withdrawing what it owned is a change too.
     await lm._run_pass(dict, OWNER_MODEL, lm._config_generation)  # noqa: SLF001
     await hass.async_block_till_done()
-    assert CONF_OFF_DELAY not in manager.profile_store.get_suggestions()
+    assert _KEY not in manager.profile_store.get_suggestions()
     assert pushes
     assert _sensor_state(hass, entry) == _shown(manager)
 
@@ -131,10 +136,7 @@ async def test_no_push_after_an_unload(
     lm = manager.learning_manager
     manager._is_shutdown = True  # noqa: SLF001
     try:
-        await lm._run_pass(  # noqa: SLF001
-            lambda: {CONF_OFF_DELAY: {"value": 600, "reason": "r"}},
-            OWNER_MODEL, lm._config_generation,  # noqa: SLF001
-        )
+        await lm._run_pass(_proposal, OWNER_MODEL, lm._config_generation)  # noqa: SLF001
         await lm.async_refresh_suggestions()
         await hass.async_block_till_done()
     finally:
@@ -242,86 +244,31 @@ async def test_a_manual_analysis_superseded_on_every_run_is_no_success(
     assert len(runs) == MANUAL_ANALYSIS_ATTEMPTS
 
 
-async def test_a_manual_analysis_whose_joint_check_fails_is_no_success(
-    hass: HomeAssistant, setup_washdata_entry: Any, hass_ws_client: Any
-) -> None:
-    """A pass stored an end-gate value, then the joint check of the stored set
-    could not run. Non-strict, that read as "nothing to withdraw" and the panel
-    got a count; Apply all checks the same set strictly and can refuse it. The
-    manual analysis checks strictly too and replies ``analysis_check_failed``;
-    what the pass stored stays. A background refresh still never raises, and an
-    empty drop list from a check that ran is a success."""
-    entry, manager, _pushes = await _boot(hass, setup_washdata_entry)
-    lm = manager.learning_manager
-    seen: list[bool] = []
-    broken = {"on": True}
-
-    def joint(_self: Any, _stored: Any, *, strict: bool = False) -> list[str]:
-        seen.append(strict)
-        if broken["on"] and strict:
-            raise RuntimeError("scan broke")
-        return []
-
-    client = await hass_ws_client(hass)
-    with patch.object(
-        SuggestionEngine, "generate_model_suggestions",
-        lambda _self: {CONF_OFF_DELAY: {"value": 600, "reason": "r"}},
-    ), patch.object(SuggestionEngine, "joint_end_gate_drops", joint):
-        await client.send_json_auto_id(
-            {"type": f"{DOMAIN}/run_suggestion_analysis", "entry_id": entry.entry_id}
-        )
-        res = await client.receive_json()
-        assert res["success"] is False
-        assert res["error"]["code"] == "analysis_check_failed"
-        assert seen and all(seen)
-        assert CONF_OFF_DELAY in (manager.profile_store.get_suggestions() or {})
-        seen.clear()
-        await lm.async_refresh_suggestions()  # never raises
-        assert seen and not any(seen)
-        broken["on"] = False
-        await client.send_json_auto_id(
-            {"type": f"{DOMAIN}/run_suggestion_analysis", "entry_id": entry.entry_id}
-        )
-        ok = await client.receive_json()
-    assert ok["success"] is True and ok["result"]["count"] >= 1
-
-
 @pytest.mark.parametrize("supersede", ["options", "store"])
-@pytest.mark.parametrize("failing", ["pass", "joint_check"])
 async def test_a_manual_analysis_that_failed_after_it_was_superseded_runs_again(
-    hass: HomeAssistant, setup_washdata_entry: Any, hass_ws_client: Any,
-    supersede: str, failing: str,
+    hass: HomeAssistant, setup_washdata_entry: Any, hass_ws_client: Any, supersede: str,
 ) -> None:
     """PR #529 review: a pass that raised on options or a store replaced while it
-    ran answered ``unknown_error`` (or ``analysis_check_failed``), and nothing
-    analysed the replacement. Superseded, it runs again like a run that returned;
-    with nothing superseded the error still reaches the panel (tests above)."""
+    ran answered ``unknown_error``, and nothing analysed the replacement.
+    Superseded, it runs again like a run that returned; with nothing superseded
+    the error still reaches the panel (tests above)."""
     entry, manager, _pushes = await _boot(hass, setup_washdata_entry)
     lm, store = manager.learning_manager, manager.profile_store
     failed: list[int] = []
 
-    def supersede_and_fail() -> None:
-        failed.append(1)
-        if supersede == "options":
-            lm._config_generation += 1  # noqa: SLF001  (a refresh started)
-        else:
-            store._data_generation += 1  # noqa: SLF001  (Undo Import replaced it)
-        raise RuntimeError("read a store being replaced")
-
     def model(_self: Any) -> dict[str, Any]:
-        if failing == "pass" and not failed:
-            supersede_and_fail()
-        return {CONF_OFF_DELAY: {"value": 600, "reason": "r"}}
-
-    def joint(_self: Any, _stored: Any, *, strict: bool = False) -> list[str]:
-        if failing == "joint_check" and strict and not failed:
-            supersede_and_fail()
-        return []
+        if not failed:
+            failed.append(1)
+            if supersede == "options":
+                lm._config_generation += 1  # noqa: SLF001  (a refresh started)
+            else:
+                store._data_generation += 1  # noqa: SLF001  (Undo Import replaced it)
+            raise RuntimeError("read a store being replaced")
+        return _proposal()
 
     client = await hass_ws_client(hass)
     runs, wrapped = _count_manual_runs(lm)
-    with wrapped, patch.object(SuggestionEngine, "generate_model_suggestions", model), \
-            patch.object(SuggestionEngine, "joint_end_gate_drops", joint):
+    with wrapped, patch.object(SuggestionEngine, "generate_model_suggestions", model):
         await client.send_json_auto_id(
             {"type": f"{DOMAIN}/run_suggestion_analysis", "entry_id": entry.entry_id}
         )
@@ -329,8 +276,9 @@ async def test_a_manual_analysis_that_failed_after_it_was_superseded_runs_again(
     assert failed == [1]
     assert res["success"] is True, res
     assert len(runs) == 2
-    assert res["result"]["count"] == len(store.get_suggestions() or {})
-    assert CONF_OFF_DELAY in (store.get_suggestions() or {})
+    # The count the Settings list shows (register item 720).
+    assert str(res["result"]["count"]) == _shown(manager)
+    assert _KEY in (store.get_suggestions() or {})
 
 
 async def test_a_refresh_whose_store_was_replaced_runs_its_passes_again(

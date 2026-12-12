@@ -51,10 +51,20 @@ def test_release_stage_skips_the_suites_it_would_repeat(tmp_path):
     assert argv == [["devtools/release_check.sh", "--skip-tests"]]
 
 
+@pytest.mark.parametrize("name", ["fast", "slow"])
+def test_a_one_core_pytest_stage_still_runs_on_xdist(tmp_path, name):
+    """A 1-core grant used to run the suite in one process (``--serial``): one test
+    hung there after ~3600 others and grew to 17 GB before the OOM killer stopped it
+    (PR #558 round 13); the suites are run and kept green on xdist."""
+    argv = next(s for s in verify._stages() if s.name == name).build(1, tmp_path)[0].argv  # noqa: SLF001
+    assert "--serial" not in argv
+    assert argv[-2:] == ["-n", "2"]
+
+
 def test_core_counts_reach_every_parallel_stage(tmp_path):
     by = {s.name: s for s in verify._stages()}  # noqa: SLF001
     assert by["fast"].build(3, tmp_path)[0].argv[-2:] == ["-n", "3"]
-    assert by["slow"].build(1, tmp_path)[0].argv[-1] == "--serial"
+    assert by["slow"].build(4, tmp_path)[0].argv[-2:] == ["-n", "4"]
     end_gate = by["end-gate"].build(5, tmp_path)[0].argv
     assert "--jobs" in end_gate and "--jobs-file" in end_gate and by["end-gate"].elastic
     e2e = by["e2e"].build(2, tmp_path)[0].argv
@@ -485,15 +495,9 @@ def test_generated_installs_the_panel_build_deps_on_a_fresh_checkout(tmp_path, m
 
 def test_every_box_script_counts_as_a_busy_box():
     """`full --box` must not `up.sh --fresh` under a running box check: every
-    script in devtools/testbox that drives the container matches a busy pattern."""
-    import re
-
+    script in devtools/testbox that drives the container counts as a busy box."""
     scripts = sorted(p.name for p in (REPO / "devtools" / "testbox").glob("*.sh")
                      if p.name.startswith("check_") or p.name == "smoke.sh")
     assert "check_review_actions.sh" in scripts
     for name in scripts:
-        cmd = f"bash ./{name} --reuse"
-        assert any(re.search(p, cmd) for p in verify._BOX_SCRIPT_PATTERNS), name
-    # The bracket keeps pgrep from matching its own command line.
-    for pat in verify._BOX_SCRIPT_PATTERNS:
-        assert not re.search(pat, f"pgrep -af {pat}")
+        assert verify._box_script_of(["bash", f"./{name}", "--reuse"]) == name

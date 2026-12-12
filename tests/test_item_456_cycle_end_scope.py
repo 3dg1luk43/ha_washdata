@@ -309,3 +309,30 @@ async def test_profile_count_sensor_still_follows_its_profile(
     await settle(hass, freezer)
     assert len(mgr.profile_store.get_past_cycles()) == NEW_CYCLES
     assert hass.states.get(entity_id).state == str(CYCLES_PER_PROFILE + 1)
+
+
+async def test_rebuild_memo_follows_a_washers_stop_threshold(
+    hass: HomeAssistant, seeded: Any, monkeypatch: Any
+) -> None:
+    """PR #558 review: a washer's quiet tail (``tail_ref``, #541) is found at the
+    Stop Threshold, so a new threshold must not reuse the old build."""
+    _entry, mgr = seeded
+    ps = mgr.profile_store
+    builds: list[str] = []
+    real = ProfileStore._rebuild_envelope_sync
+
+    def counted(self: ProfileStore, cycles: list[Any]) -> Any:
+        builds.append("build")
+        return real(self, cycles)
+
+    monkeypatch.setattr(ProfileStore, "_rebuild_envelope_sync", counted)
+    monkeypatch.setattr(ps, "device_type", "washing_machine")
+    name = "Program 1"
+    ps.stop_threshold_w = 2.0
+    await ps.async_rebuild_envelope(name)
+    builds.clear()
+    assert await ps.async_rebuild_envelope(name)
+    assert not builds
+    ps.stop_threshold_w = 4.0
+    assert await ps.async_rebuild_envelope(name)
+    assert builds

@@ -101,9 +101,14 @@ wash + dry combination.
 | `binary_sensor.<name>_maintenance_due` | On when a maintenance reminder is due |
 | `select.<name>_cycle_program` | Pick the program by hand |
 | `button.<name>_pause_cycle` / `_resume_cycle` | Pause and resume a cycle (Pause can also cut the plug's power) |
-| `button.<name>_force_end_cycle` | End a stuck cycle |
+| `button.<name>_finish_cycle` (`_force_end_cycle` on installs before 0.6.3) | Finish: the appliance is done but WashData missed it. Saved as finished and notified. Like any end, a run under Min Cycle Duration is saved interrupted, with no finish notification, unless it is labelled with a learned program and ran at least 55% of that program's usual length; a Finish pressed before the power had stayed below Stop for the Off Delay never counts that way |
+| `button.<name>_cancel_cycle` | Cancel: you stopped the program early. A detected cycle is saved as interrupted (no finish notification, nothing learned); one not yet confirmed as started is dropped, and so is a blip (below). During a manual recording it stops the recording, which is kept for processing |
 | `button.<name>_mark_unloaded` | Confirm the load is out (available in `clean`) |
 | `sensor.<name>_pump_runs_last_24_h` | Pump devices only: runs in the last 24 h |
+
+A blip is never saved, however it ends (Finish and Cancel too): a run under 60 s that used under
+0.05 Wh, or on a dishwasher a run under 5 min and 1 Wh that starts within 10 min of the previous
+end (its pump-out).
 
 State meanings: `idle` means the display is on between cycles; `paused` covers quiet spells and a
 cycle halted on standby power (sub-state Stalled); `user_paused` is your own pause; `ending` is the
