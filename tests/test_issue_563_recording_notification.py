@@ -110,6 +110,19 @@ async def test_starting_a_recording_sends_the_card(
     assert cards[0].data["message"] == "REC idle 0"
 
 
+async def test_a_recording_started_under_load_shows_that_power(
+    hass: HomeAssistant, setup_washdata_entry, freezer
+) -> None:
+    """Before the recording's first reading the card reads the plug's current
+    power for both the activity and the watts, never "running, 0 W"."""
+    _entry, manager, calls = await _setup(hass, setup_washdata_entry)
+    await _power(hass, freezer, 420.0, 30)
+    await manager.async_start_recording()
+    await hass.async_block_till_done()
+    assert manager.recorder.last_power is None
+    assert _cards(calls)[0].data["message"] == "REC running 420"
+
+
 async def test_the_card_is_off_by_default(hass: HomeAssistant, setup_washdata_entry) -> None:
     _entry, manager, calls = await _setup(hass, setup_washdata_entry, **{CONF_NOTIFY_RECORDING: False})
     await manager.async_start_recording()

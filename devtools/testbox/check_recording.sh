@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# The manual recording card and long-recording warning (#563), on a real Home
+# Assistant: the card reaches the mobile target with its tag, running clock and
+# Stop button, the warning posts a sidebar card, and tapping Stop (the
+# `mobile_app_notification_action` event the companion app sends) stops and keeps
+# the recording and clears both. The unit tests mock the bus; this proves the
+# payload passes HA's notify schema and the action listener is wired. About 2 min.
+#
+#   ./check_recording.sh          reuses the running box
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+PY="$REPO/.venv/bin/python3"
+HACTL="$PY $HERE/hactl.py"
+SENSOR="sensor.washdata_power"
+
+cd "$HERE"
+if ! curl -fsS -o /dev/null "http://127.0.0.1:8321/manifest.json" 2>/dev/null; then
+  ./up.sh
+fi
+
+ENTRY=$($HACTL setup-device --name "Test Washer" --type washing_machine | tail -1)
+DEVICE=$($HACTL device-id --entry "$ENTRY" | tail -1)
+echo "entry_id: $ENTRY  device_id: $DEVICE"
+SINCE=$(date -u +%Y-%m-%dT%H:%M:%S)
+
+echo
+echo "== the card on, the warning after 0.01 h (36 s)"
+$HACTL set-options "$ENTRY" \
+  power_sensor="$SENSOR" \
+  notify_live_services='["notify.mobile_app_testbox"]' \
+  notify_finish_services='["notify.mobile_app_testbox"]' \
+  notify_recording_enabled=true \
+  notify_recording_warn_hours=0.01 > /dev/null
+sleep 3
+
+echo
+echo "== start a recording, the appliance drawing 300 W"
+$HACTL set "$SENSOR" 300 > /dev/null
+sleep 2
+$HACTL call ha_washdata.record_start device_id="$DEVICE" > /dev/null
+for w in 310 305 300; do $HACTL set "$SENSOR" "$w" > /dev/null; sleep 2; done
+
+echo "waiting 45 s for the warning"
+sleep 45
+
+echo
+echo "== the card and the warning"
+$HACTL notifications --json --since "$SINCE" > /tmp/check_recording_capture.json
+$HACTL ws persistent_notification/get > /tmp/check_recording_pn.json
+# PASS lines go to stderr; stdout carries the Stop action id.
+STOP_ID=$($PY - "$ENTRY" <<'EOF'
+import json, sys
+entry = sys.argv[1]
+tag = f"ha_washdata_{entry}_recording"
+recs = json.load(open("/tmp/check_recording_capture.json"))
+cards = [r for r in recs if (r.get("data") or {}).get("tag") == tag and r["message"] != "clear_notification"]
+fail = []
+if not cards:
+    sys.exit("FAIL: no recording card reached notify.mobile_app_testbox")
+first = cards[0]["data"]
+print(f"  {len(cards)} card send(s); first: {cards[0]['message']!r}", file=sys.stderr)
+for key, want in (("chronometer", True), ("sticky", "true"), ("ttl", 0)):
+    if first.get(key) != want:
+        fail.append(f"{key}={first.get(key)!r}, wanted {want!r}")
+if not isinstance(first.get("when"), int):
+    fail.append(f"when={first.get('when')!r}, wanted the start epoch")
+if "timeout" in first:
+    fail.append("the card carries a timeout")
+if "is recording: running, 300 W" not in cards[0]["message"]:
+    fail.append(f"the first card does not say running at 300 W: {cards[0]['message']!r}")
+actions = first.get("actions") or []
+if not actions or not str(actions[0].get("action", "")).startswith("REC_STOP_WD_"):
+    fail.append(f"no Stop action: {actions!r}")
+warn = [r for r in cards if "has been recording for" in r["message"]]
+if not warn:
+    fail.append("no warning on the card")
+pns = json.load(open("/tmp/check_recording_pn.json"))
+if not any(p.get("notification_id") == f"ha_washdata_{entry}_recording_warning" for p in pns):
+    fail.append("no sidebar warning")
+if fail:
+    sys.exit("FAIL: " + "; ".join(fail))
+print("  PASS  card: tag, chronometer, when, sticky, no timeout, Stop action", file=sys.stderr)
+print("  PASS  warning on the card and in the sidebar", file=sys.stderr)
+print(actions[0]["action"])
+EOF
+)
+STOP_ID=$(echo "$STOP_ID" | tail -1)
+echo "  stop action: $STOP_ID"
+
+echo
+echo "== tap Stop"
+SINCE2=$(date -u +%Y-%m-%dT%H:%M:%S)
+$HACTL ws fire_event event_type=mobile_app_notification_action event_data="{\"action\": \"$STOP_ID\"}" > /dev/null
+sleep 5
+$HACTL ws ha_washdata/get_recording_state entry_id="$ENTRY" > /tmp/check_recording_state.json
+$HACTL notifications --json --since "$SINCE2" > /tmp/check_recording_capture2.json
+$HACTL ws persistent_notification/get > /tmp/check_recording_pn2.json
+$PY - "$ENTRY" <<'EOF'
+import json, sys
+entry = sys.argv[1]
+fail = []
+state = json.load(open("/tmp/check_recording_state.json"))
+if state.get("state") != "stopped" or not state.get("sample_count"):
+    fail.append(f"not stopped with its samples kept: {state!r}")
+recs = json.load(open("/tmp/check_recording_capture2.json"))
+tag = f"ha_washdata_{entry}_recording"
+if not any(r["message"] == "clear_notification" and (r.get("data") or {}).get("tag") == tag for r in recs):
+    fail.append("the card was not cleared")
+pns = json.load(open("/tmp/check_recording_pn2.json"))
+if any(p.get("notification_id") == f"ha_washdata_{entry}_recording_warning" for p in pns):
+    fail.append("the sidebar warning stayed")
+if fail:
+    sys.exit("FAIL: " + "; ".join(fail))
+print("  PASS  Stop stopped the recording, cleared the card and the sidebar warning")
+EOF
+
+echo
+echo "== nothing rejected or raised"
+$HACTL errors --since "$SINCE"
+
+echo
+echo "== restore"
+$HACTL set-options "$ENTRY" notify_recording_enabled=false notify_recording_warn_hours=8 > /dev/null
+$HACTL set "$SENSOR" 0 > /dev/null
+echo "ALL CHECKS PASSED"

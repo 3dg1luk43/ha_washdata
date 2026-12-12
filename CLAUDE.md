@@ -511,5 +511,5 @@ update is pending; do not create the folder.
 Box scripts (`devtools/testbox/`): `smoke.sh` (~4 min), `check_notify_actions.sh` (~1 min),
 `check_unload_confirm.sh` (~3 min), `check_finish_cancel.sh` (~3 min), `check_extend_end.sh`
 (~2 min), `check_clean_restart.sh` (~8 min), `check_review_actions.sh` (~10 min),
-`check_safety_fix.sh` (#458/#527 corrections on a Threshold Device and a pump); drive it with
-`./hactl.py ws ha_washdata/<command> key=value`.
+`check_safety_fix.sh` (#458/#527 corrections on a Threshold Device and a pump), `check_recording.sh`
+(#563 recording card and warning, ~2 min); drive it with `./hactl.py ws ha_washdata/<command> key=value`.

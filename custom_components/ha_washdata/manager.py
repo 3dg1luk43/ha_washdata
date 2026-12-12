@@ -12960,11 +12960,14 @@ class WashDataManager:
             return None
         return f"{self._recording_stop_prefix}{int(start.timestamp())}"
 
+    def _recording_power(self) -> float | None:
+        """The recording's last reading; before its first, the plug's current power."""
+        power = self.recorder.last_power
+        return self._current_power if power is None else power
+
     def _recording_activity(self) -> str:
         """``running`` at or above the Stop threshold, else ``idle``."""
-        power = self.recorder.last_power
-        if power is None:
-            power = self._current_power
+        power = self._recording_power()
         try:
             running = float(power) >= float(self.detector.config.stop_threshold_w)
         except (TypeError, ValueError):
@@ -12998,7 +13001,7 @@ class WashDataManager:
             )
         else:
             activity = self._recording_activity()
-            power = self.recorder.last_power
+            power = self._recording_power()
             msg = self._safe_format_template(
                 self.config_entry.options.get(
                     CONF_NOTIFY_RECORDING_MESSAGE, DEFAULT_NOTIFY_RECORDING_MESSAGE
@@ -13009,7 +13012,7 @@ class WashDataManager:
                     f"recording_activity_{activity}",
                     UI_STRING_FALLBACKS[f"recording_activity_{activity}"],
                 ),
-                power=f"{power:.0f}" if power is not None else "0",
+                power=f"{float(power):.0f}" if isinstance(power, (int, float)) else "0",
                 elapsed=elapsed,
             )
         start = self.recorder.start_time
