@@ -60,7 +60,10 @@ echo "mine" > config/www/ha_washdata/profiles/notes.txt
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API/local/ha_washdata/profiles/profile_auto_wash.svg")
 [ "$CODE" = 200 ] && pass "served without a login before (HTTP $CODE)" || echo "  note  served as HTTP $CODE before"
 ENTRY=$($HACTL setup-device --name "Sidebar Check" --type washing_machine --power-sensor sensor.sidebar_check_power | tail -1)
-$HACTL restart > /dev/null && $HACTL wait > /dev/null
+# Each on its own line: before `&&`, set -e ignored a failed restart and the
+# checks below read the boot before it (PR #558 review).
+$HACTL restart > /dev/null
+$HACTL wait > /dev/null
 "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 if [ ! -e config/www/ha_washdata/feedback/comparison_abc123.svg ] && [ ! -e config/www/ha_washdata/profiles/profile_auto_wash.svg ]; then
@@ -90,7 +93,10 @@ sleep 2
 [ "$(panel_title)" = "None" ] && pass "hidden: no sidebar title" || fail "title after hiding: $(panel_title)"
 URL_PATH=$($HACTL ws get_panels | "$PY" -c 'import json,sys; p=json.load(sys.stdin).get("ha-washdata"); print(p and p.get("url_path"))')
 [ "$URL_PATH" = "ha-washdata" ] && pass "still registered at /ha-washdata (routable)" || fail "panel url_path: $URL_PATH"
-$HACTL restart > /dev/null && $HACTL wait > /dev/null
+# Each on its own line: before `&&`, set -e ignored a failed restart and the
+# checks below read the boot before it (PR #558 review).
+$HACTL restart > /dev/null
+$HACTL wait > /dev/null
 "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 [ "$(panel_title)" = "None" ] && pass "still hidden after a restart" || fail "title after restart: $(panel_title)"

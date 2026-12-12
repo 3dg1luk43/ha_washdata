@@ -33,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -348,6 +349,10 @@ def _same(
     #558 review). Both sides are alive for the whole call, so their ids hold."""
     if type(have) is not type(want):
         return False
+    if isinstance(have, float) and math.isnan(have):
+        # HA takes ``.nan`` as an input default; a NaN is never equal to itself, so
+        # the same template read as another version (PR #558 review).
+        return math.isnan(want)
     if not isinstance(have, (dict, list, tuple)):
         return bool(have == want)
     done = set() if _done is None else _done

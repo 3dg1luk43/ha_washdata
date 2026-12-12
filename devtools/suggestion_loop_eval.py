@@ -1153,9 +1153,17 @@ class _LabelledLengths:
     # read it since PR #558 review).
     _evidence_sources = tuple(PROFILE_EVIDENCE_SOURCES)
 
-    def __init__(self, cycles: list[dict], imported: list[dict] | None = None) -> None:
+    def __init__(
+        self, cycles: list[dict], imported: list[dict] | None = None,
+        evidence_sources: Any = None,
+    ) -> None:
         self._cycles = cycles
         self._imported = imported or []
+        # The export's own selection, as the store a manager builds from it reads
+        # it: with real cycles excluded the live median is none, and a run promoted
+        # against them here was one the live path refused (PR #558 review).
+        if evidence_sources:
+            self._evidence_sources = tuple(evidence_sources)
 
     def get_past_cycles(self) -> list[dict]:
         return [c for c in self._cycles if isinstance(c, dict)]
@@ -1170,7 +1178,9 @@ class _LabelledLengths:
     def without(self, cycle: dict) -> _LabelledLengths:
         """This view without ``cycle``, by identity: an id-less source row has no
         ``exclude_id`` to leave it out by (PR #558 review)."""
-        return _LabelledLengths([c for c in self._cycles if c is not cycle], self._imported)
+        return _LabelledLengths(
+            [c for c in self._cycles if c is not cycle], self._imported, self._evidence_sources
+        )
 
 
 def _without_learned(profiles: dict | None, cycle: dict, label: str) -> dict:
@@ -1211,6 +1221,7 @@ def relabel_hand_ends(
     device_type: str | None = None, *, interrupted_min_s: float | None = None,
     completion_min_s: float | None = None, profiles: dict | None = None,
     promote: bool = True, imported: list[dict] | None = None,
+    evidence_sources: Any = None,
 ) -> tuple[list[dict], int]:
     """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
 
@@ -1227,11 +1238,13 @@ def relabel_hand_ends(
     completed, interrupted under the Interrupted or Completion Minimum unless its
     stored label is a programme it ran to the length of (item 725, as the
     manager's cycle end; the stored label stands in for the cycle-end verdict).
+    ``evidence_sources``: the store's evidence selection, which the programme
+    length reads (PR #558 review); None is every source.
     Returns the new list and how many were relabelled.
     """
     from custom_components.ha_washdata import match_rules  # noqa: PLC0415
 
-    lengths = _LabelledLengths(cycles, imported)
+    lengths = _LabelledLengths(cycles, imported, evidence_sources)
     out: list[dict] = []
     n = 0
     for c in cycles:
@@ -1342,7 +1355,8 @@ class DeviceLoop:
         self.entry_data, self.options = ev.entry_dicts(dev, {})
         self.relabelled = 0
         if relabel:
-            cfg0 = _manager(self.entry_data, self.options, self.title, {}).detector.config
+            mgr0 = _manager(self.entry_data, self.options, self.title, {})
+            cfg0 = mgr0.detector.config
             self.base["past_cycles"], self.relabelled = relabel_hand_ends(
                 list(self.base.get("past_cycles") or []),
                 float(cfg0.stop_threshold_w), float(cfg0.off_delay), relabel,
@@ -1352,6 +1366,7 @@ class DeviceLoop:
                 profiles=self.base.get("profiles"), promote=promote,
                 imported=list(self.base.get("reference_cycles") or [])
                 + list(self.base.get("backfill_cycles") or []),
+                evidence_sources=mgr0.profile_store.evidence_sources,
             )
         self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm

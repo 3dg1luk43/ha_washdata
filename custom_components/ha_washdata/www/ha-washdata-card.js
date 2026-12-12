@@ -985,7 +985,10 @@ class WashDataCard extends HTMLElement {
         && this._maintError.device === this._resolveRoles()._deviceId
         ? '<div class="secondary merror" role="alert">' + esc(this._maintError.text) + "</div>" : "";
       return '<div class="mrow' + (due ? " due" : "") + '"><ha-icon icon="mdi:wrench-clock"></ha-icon><div class="minfo">' +
-        '<div class="primary">' + esc(t.name || t.id) + "</div>" +
+        // A built-in task in the viewer's language (its maint.* string); the name the
+        // entity carries is the system language's. A custom task's id has no such
+        // key, so its own name stays (PR #558 review).
+        '<div class="primary">' + esc(this._t("maint." + t.id, null, t.name || t.id)) + "</div>" +
         '<div class="secondary">' + esc(this._maintProgress(t)) + "</div>" + err + "</div>" + btn + "</div>";
     }).join("");
     if (focusTask) {

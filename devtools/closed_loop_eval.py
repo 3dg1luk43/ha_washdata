@@ -222,6 +222,8 @@ def tally(rows: list[dict]) -> dict[str, int]:
         t["ans"] = sum(1 for r in rows if r.get("ans"))
     if any(r.get("live_error") for r in rows):
         t["live_error"] = sum(1 for r in rows if r.get("live_error"))
+    if any(r.get("no_end") for r in rows):
+        t["no_end"] = sum(1 for r in rows if r.get("no_end"))
     return t
 
 
@@ -239,7 +241,8 @@ def fmt_tally(t: dict[str, int]) -> str:
             f"labelled {_pct(t.get('lab', 0), n):.1f}% wrong-labels {t.get('wrong', 0)} "
             f"({_pct(t.get('wrong', 0), t.get('lab', 0)):.1f}% of labels)"
             + (f" questions {t['q']} answered {t.get('ans', 0)}" if "q" in t else "")
-            + (f" live replay errors {t['live_error']}" if t.get("live_error") else ""))
+            + (f" live replay errors {t['live_error']}" if t.get("live_error") else "")
+            + (f" replays with no kept end {t['no_end']}" if t.get("no_end") else ""))
 
 
 def load_doc(path: str | Path) -> dict:
@@ -422,13 +425,16 @@ def _no_match() -> Any:
                        ambiguity_margin=0.0)
 
 
-def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None] | None:
+def _live_end(
+    st: Any, mgr: Any, cycle: dict
+) -> tuple[str | None, float | None] | bool | None:
     """What the live matcher showed when ``cycle`` ended: the Playground replay (the
     real detector, matcher and ``match_rules``) against the store built so far.
     ``(programme, its expected duration)``, ``(None, None)`` if none was committed,
     None if the replay failed (counted apart, not as no commit: PR #558 review).
-    A replay that kept no end showed no programme at one: ``(None, None)``; the
-    last match it names belongs to a discarded piece (PR #558 review)."""
+    False if the replay kept no end: live stored no cycle, so nothing is learned
+    from it (PR #558 review); the last match it names belongs to a discarded
+    piece."""
     from custom_components.ha_washdata import playground  # noqa: PLC0415
 
     opts = {**mgr.config_entry.data, **mgr.config_entry.options}
@@ -440,7 +446,7 @@ def _live_end(st: Any, mgr: Any, cycle: dict) -> tuple[str | None, float | None]
     if outcome.get("aborted"):
         return None  # stopped on an error part way: a failure, not a live result
     if not outcome.get("detected"):
-        return (None, None)
+        return False
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
 
@@ -497,6 +503,15 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
                     "mg": round(float(res.ambiguity_margin or 0.0), 4),
                     "q": False, "ans": False, "live_error": True})
                 break
+            if live is False:
+                # No kept end: live stored nothing here, so no learning step runs
+                # and no later row rests on this cycle (PR #558 review).
+                rows.append({"ok": res.best_profile == truth, "ok50": bool(
+                    res50 and res50.best_profile == truth), "lab": None, "truth": truth,
+                    "reason": reason, "best": res.best_profile, "lc": round(conf, 4),
+                    "mg": round(float(res.ambiguity_margin or 0.0), 4),
+                    "q": False, "ans": False, "no_end": True})
+                continue
             lab, raised, answered = await _shipped_step(
                 lm, st, data, c2, idx, res, verdict, conf, dur, truth, arm, rng, live=live)
             extra = {"q": raised, "ans": answered}

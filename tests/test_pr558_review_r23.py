@@ -163,7 +163,8 @@ async def test_a_replace_whose_insert_fails_keeps_the_history(store) -> None:  #
     store._data["past_cycles"] = [{**_cyc("mine", "Cotton 40", 2000)}]
     payload = _payload(profiles={"Cotton 40": {"avg_duration": 3600}},
                        past=[_cyc("p3", "Cotton 40", 2100)])
-    with patch.object(store, "_add_cycle_data", side_effect=RuntimeError("boom")):
+    # The Replace guard probes the first row (round 26), then the real insert fails.
+    with patch.object(store, "_add_cycle_data", side_effect=[None, RuntimeError("boom")]):
         summary = await store.async_import_data_selective(
             payload, selection={"categories": ["real_cycles"]}, mode="replace",
             cycle_destination="real_history", local_device_type="washing_machine",

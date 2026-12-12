@@ -2936,7 +2936,14 @@ class WashDataManager:
         ``traced_only`` (a Stop change, where the evidence is unchanged): only the
         profiles with traced runs, so an imported envelope with no runs is kept."""
         if traced_only:
-            for name in sorted(self.profile_store.traced_evidence_profiles()):
+            store = self.profile_store
+            generation = getattr(store, "_data_generation", 0)
+            for name in sorted(store.traced_evidence_profiles()):
+                # A store replaced meanwhile (an import) is not this sweep's: its
+                # programmes were listed from the old one, and one imported with an
+                # envelope and no runs lost it here (PR #558 review).
+                if getattr(store, "_data_generation", 0) != generation:
+                    break
                 # Its runs are unchanged: a build that made no curve of them (offsets
                 # that collapse, say) is no reason to lose the one it had. Decided in
                 # the build, so a newer one that removed it wins (PR #558 review).
@@ -5646,12 +5653,17 @@ class WashDataManager:
             )
             # A reminder that was held when HA restarted goes out again, as the
             # same reminder (not counted twice).
-            # Not before the restored door check: one opened while HA was down
-            # took the load out (PR #558 review). Bounded, as arrivals are.
+            # No reminder before the restored door check: one opened while HA was
+            # down took the load out (PR #558 review), and a repeat due meanwhile
+            # went out and cleared the held one (PR #558 review). Bounded, as
+            # arrivals are.
+            door_holds = self._restored_door_holds(now)
+            if door_holds:
+                first_due = repeat_due = False
             resend_due = (
                 self._held_reminder_resend
                 and self._notified_clean_laundry
-                and not self._restored_door_holds(now)
+                and not door_holds
             )
             # The resend is the held reminder itself, not the next repeat, even on a
             # tick where one fell due too (PR #558 review): it never takes a slot.
@@ -10373,7 +10385,7 @@ class WashDataManager:
         # Reset live-update state flags and counters.
         self._reset_live_notification_state()
 
-    def _clear_clean_notification(self) -> None:
+    def _clear_clean_notification(self, *, keep_listener: bool = False) -> None:
         """Dismiss a delivered clean-laundry reminder and purge any queued ones.
 
         The clean nag uses its own tag (``_clean_tag``) rather than the lifecycle
@@ -10381,10 +10393,15 @@ class WashDataManager:
         lifecycle clear here so a delivered reminder is removed from the mobile
         app instead of lingering. A clear for a non-existent tag is harmless, so
         this runs whenever the user has any clean/finish delivery configured.
+
+        ``keep_listener``: the load is still inside ("Stop reminding"), so the
+        action listener stays for an Unloaded tapped on another phone's card
+        before it clears (PR #558 review).
         """
         # Drop the repeat-reminder dismiss action listener too, so no stale mobile
         # action stays wired once the reminder is gone (#374).
-        self._remove_unload_dismiss_listener()
+        if not keep_listener:
+            self._remove_unload_dismiss_listener()
         # Drop any still-queued clean entries so they cannot replay later.
         self._drop_held_clean_reminders()
 
@@ -10592,7 +10609,7 @@ class WashDataManager:
                 self._drop_held_clean_reminders()
                 self._held_reminder_resend = False
                 self._persist_clean_state()
-                self._clear_clean_notification()
+                self._clear_clean_notification(keep_listener=True)
                 self._notify_update()
                 return
             if action.startswith(home_prefix):

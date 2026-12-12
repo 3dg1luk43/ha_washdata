@@ -61,6 +61,14 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
+
+def _selectors(spec: str) -> list[str] | None:
+    """The comma-separated cycle ids or prefixes of ``spec``, stripped; None when
+    one is empty: ``abc123,`` held an empty one, which every id starts with, so the
+    whole export was replayed (PR #558 review)."""
+    wanted = [w.strip() for w in str(spec).split(",")]
+    return wanted if all(wanted) else None
+
 def main(argv: list[str]) -> int:
     args = _parse(argv)
     export_sub, cid = args.export_sub, args.cid
@@ -105,7 +113,10 @@ def main(argv: list[str]) -> int:
         print(f"{path.name}: not replayed (no device type, or too few cycles)", file=sys.stderr)
         return 2
     _doc, device_type, cycles = found
-    wanted = cid.split(",")
+    wanted = _selectors(cid)
+    if wanted is None:
+        print(f"{cid!r}: an empty cycle id (every id starts with one)", file=sys.stderr)
+        return 2
     cis = [i for i, c in enumerate(cycles) if any(str(c.get("id")).startswith(w) for w in wanted)]
     captured_by: dict[int, dict[str, Any]] = {}
     real_sim = eg._simulate  # noqa: SLF001

@@ -401,7 +401,8 @@ def test_a_replay_that_kept_no_end_shows_no_live_programme(monkeypatch) -> None:
     )
     out = {"outcome": {"detected": False, "matched_profile": "A", "expected_s": 5000.0}}
     monkeypatch.setattr(playground, "simulate_cycle_detail", lambda *_a, **_k: out)
-    assert cl._live_end(None, mgr, {}) == (None, None)  # noqa: SLF001
+    # No kept end, no programme shown; round 26: told apart from no commit (False).
+    assert cl._live_end(None, mgr, {}) is False  # noqa: SLF001
     out["outcome"] = {"detected": True, "matched_profile": "A", "expected_s": 5000.0}
     assert cl._live_end(None, mgr, {}) == ("A", 5000.0)  # noqa: SLF001
     out["outcome"] = {"detected": True, "matched_profile": None}

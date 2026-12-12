@@ -754,17 +754,19 @@ LEGACY_SVG_PATTERNS: dict[str, tuple[str, ...]] = {
 
 
 def _warn_linked_charts(path: str, folders: dict[str, tuple[str, ...]]) -> None:
-    """Name a link that holds old charts: never deleted through it (PR #558 review)."""
-    try:
-        found = any(
-            name.endswith(".svg") and name.startswith(prefixes)
-            for sub, prefixes in folders.items()
-            for folder in (os.path.join(path, sub) if sub else path,)
-            if os.path.isdir(folder)
-            for name in os.listdir(folder)
-        )
-    except OSError:
-        return
+    """Name a link that holds old charts: never deleted through it (PR #558 review).
+    Each folder on its own: one that cannot be listed left the rest unchecked (PR
+    #558 review)."""
+    found = False
+    for sub, prefixes in folders.items():
+        folder = os.path.join(path, sub) if sub else path
+        try:
+            names = os.listdir(folder) if os.path.isdir(folder) else []
+        except OSError:
+            continue
+        if any(name.endswith(".svg") and name.startswith(prefixes) for name in names):
+            found = True
+            break
     if found:
         _LOGGER.warning(
             "%s is a link, so WashData left the old charts in it, which Home "

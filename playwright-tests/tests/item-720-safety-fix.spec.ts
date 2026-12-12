@@ -432,6 +432,32 @@ test('an edit that drops a cascade value puts back the saved one', async ({ page
   expect(got.pending).toEqual({ zz_other: 11 });
 });
 
+test('Discard drops a staged cascade edit and puts back the saved baseline', async ({ page }) => {
+  // PR #558 review round 26: Discard cleared the pending edits but kept an
+  // off-screen cascade value, which a later Save from another section wrote.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  await showSuggested(page);
+  const input = page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first();
+  await expect(input).toBeVisible();
+  const got = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._preCascadeOpts = JSON.parse(JSON.stringify(el._opts));
+    el._opts = { ...el._opts, zz_other: 30 };
+    el._cascadePending = { zz_other: 30 };
+    const inp = el.shadowRoot.querySelector('#wd-settings-form input[data-opt="stop_threshold_w"]');
+    inp.value = '12';
+    inp.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    let went = false;
+    el._guardUnsaved(() => { went = true; });
+    el._modal.onOk();
+    return { went, pending: el._cascadePending, pre: el._preCascadeOpts, other: el._opts.zz_other };
+  });
+  expect(got.went).toBe(true);
+  expect(got.pending).toEqual({});
+  expect(got.pre).toBeNull();
+  expect(got.other).toBeUndefined();
+});
+
 test('Apply fix moves the saved baseline even when the settings fetch fails', async ({ page }) => {
   // PR #558 review round 25: Apply fix saved Stop 2.75 but the get_options after
   // it failed, so the baseline kept the old Stop; typing that old value and

@@ -4187,7 +4187,14 @@ class HaWashdataPanel extends HTMLElement {
       title: this._t('modal.discard_settings_title', {}, 'Discard unsaved changes?'),
       message: this._tText('modal.discard_settings_msg', {n}, `${n} setting change(s) are not saved yet. Leave Settings and discard them?`),
       okLabel: this._t('btn.discard', {}, 'Discard'),
-      onOk: () => { this._pendingSettings = {}; this._dirtyOptKeys = new Set(); go(); },
+      onOk: () => {
+        this._pendingSettings = {}; this._dirtyOptKeys = new Set();
+        // The off-screen cascade edits go too, and the saved baseline comes back:
+        // kept, a later Save from another section wrote them (PR #558 review).
+        if (this._preCascadeOpts) this._opts = this._preCascadeOpts;
+        this._cascadePending = {}; this._preCascadeOpts = null;
+        go();
+      },
     };
     this._render();
   }

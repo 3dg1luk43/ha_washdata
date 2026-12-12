@@ -281,6 +281,15 @@ def _coerce_suggested(key: str, val: Any) -> Any:
         return val
 
 
+def _same_number(a: Any, b: Any) -> bool:
+    """``a`` and ``b`` are exactly the same value (numerically for numbers): what
+    a check judged is what is written."""
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError, OverflowError):
+        return bool(a == b)
+
+
 def _suggestion_equivalent(suggested: Any, current: Any) -> bool:
     """True when a suggested value is effectively the same as the current one.
 
@@ -413,7 +422,15 @@ async def _drop_unsafe_end_gate_updates(
             # Each pass checked its own proposal; values from both passes written
             # together were never checked as one (PR #558 review): judge them so.
             joint = len(owners) > 1 and len(kept) > 1
-            if kept and (set(kept) != set(proposed) or joint) and not engine.check_correction(kept).ok:
+            # Each value as written, not as proposed: Apply rounds to 4 dp, and a kW
+            # sensor's 0.00046 written as 0.0005 put a pause under Stop that the
+            # unrounded value had judged above it (PR #558 review).
+            rounded = any(
+                not _same_number((proposed.get(k) or {}).get("value"), updates[k])
+                for k in kept
+            )
+            if kept and (set(kept) != set(proposed) or joint or rounded) \
+                    and not engine.check_correction(kept).ok:
                 drops.extend(kept)
         if off_delay:
             verdict = engine.check_correction({CONF_OFF_DELAY: updates[CONF_OFF_DELAY]})
@@ -1275,11 +1292,18 @@ async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
         await _save_panel_data(hass)
     except Exception:  # noqa: BLE001
         # Not saved: the previous choice stays, so a later save of another panel
-        # setting cannot persist this one (PR #558 review).
-        if before is _UNSET:
-            panel.pop("show_in_sidebar", None)
-        else:
-            panel["show_in_sidebar"] = before
+        # setting cannot persist this one (PR #558 review). In the panel config
+        # published now: a panel save during the await replaced it with a copy that
+        # holds this choice, and the one changed above is no longer read (PR #558
+        # review). Left alone when that copy holds another value.
+        current = _panel_data(hass).get("panel")
+        for target in {id(panel): panel, id(current): current}.values():
+            if not isinstance(target, dict) or target.get("show_in_sidebar") is not bool(shown):
+                continue
+            if before is _UNSET:
+                target.pop("show_in_sidebar", None)
+            else:
+                target["show_in_sidebar"] = before
         _LOGGER.warning("Could not save the WashData sidebar choice", exc_info=True)
         return False
     from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel

@@ -462,6 +462,20 @@ def _matching_config(store: Any, in_progress: bool = False) -> dict[str, Any]:
     }
 
 
+def _duration_alert(ratio: float) -> dict[str, str] | None:
+    """The replay's length alert for ``ratio`` (its length over the programme's):
+    an overrun from ``CYCLE_OVERRUN_ANOMALY_RATIO``, an underrun strictly below
+    ``CYCLE_UNDERRUN_ANOMALY_RATIO``, the live underrun badge's boundary: a run at
+    exactly that share is the one item 725 promotes (PR #558 review)."""
+    if ratio >= CYCLE_OVERRUN_ANOMALY_RATIO:
+        return {"code": "overrun", "severity": "warn",
+                "detail": f"Ran {ratio:.0%} of the profile's typical duration."}
+    if ratio < CYCLE_UNDERRUN_ANOMALY_RATIO:
+        return {"code": "underrun", "severity": "warn",
+                "detail": f"Finished at {ratio:.0%} of typical duration."}
+    return None
+
+
 def _switch_programme_s(detector: Any, now: datetime, replay_t: float) -> float:
     """The programme time at a match switch, as live counts it (PR #558 review):
     from the detector's cycle start (a quiet prelude in the trace is not
@@ -1401,8 +1415,10 @@ class _DetailSim:
                     event["expected_s"] = (
                         float(st.matched_duration) if st.matched_duration else None
                     )
-                    event["programme_s"] = round(
-                        _switch_programme_s(self.detector, self._now(), self.cursor["t"]), 1
+                    # Unrounded: 299.96 s of a 300 s programme is not spent, and
+                    # rounded to 300.0 the harness counted it so (PR #558 review).
+                    event["programme_s"] = _switch_programme_s(
+                        self.detector, self._now(), self.cursor["t"]
                     )
             else:
                 self._emit("match_reverted", f"{before} -> detecting")
@@ -2079,12 +2095,9 @@ class _DetailSim:
         if expected_dur > 0 and final_dur > 0:
             ratio = final_dur / expected_dur
             outcome["overrun_ratio"] = round(ratio, 3)
-            if ratio >= CYCLE_OVERRUN_ANOMALY_RATIO:
-                alerts.append({"code": "overrun", "severity": "warn",
-                               "detail": f"Ran {ratio:.0%} of the profile's typical duration."})
-            elif ratio <= CYCLE_UNDERRUN_ANOMALY_RATIO:
-                alerts.append({"code": "underrun", "severity": "warn",
-                               "detail": f"Finished at {ratio:.0%} of typical duration."})
+            duration_alert = _duration_alert(ratio)
+            if duration_alert is not None:
+                alerts.append(duration_alert)
 
         series = self.series
         if len(series) > MAX_SERIES_PER_CYCLE:

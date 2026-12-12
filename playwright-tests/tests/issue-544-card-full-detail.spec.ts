@@ -75,6 +75,17 @@ test('due tasks at the bottom; nothing due shows no section', async ({ page }) =
   await expect(card(page).locator('#maint')).toBeHidden();
 });
 
+test('a built-in task reads in the viewer\'s language, a custom one keeps its name', async ({ page }) => {
+  // PR #558 review round 26: the entity names a built-in task in the system
+  // language, which the card showed as it was to a German viewer.
+  const custom = { id: 'custom_ab12cd34ef', name: 'Mein Sieb', cycles_since: 1, cycles_interval: 9, days_since: null, days_interval: 0, due: false };
+  const data: any = device('off', [], [{ ...FILTER, due: false }, custom]);
+  data.language = 'de';
+  await mount(page, { ...DETAIL, maintenance: 'all' }, data);
+  const names = card(page).locator('#maint .mrow .primary');
+  await expect(names).toHaveText(['Filter reinigen', 'Mein Sieb']);
+});
+
 test('every task, at the top', async ({ page }) => {
   await mount(page, { ...DETAIL, maintenance: 'all', maintenance_position: 'top' }, device('off', [SALT], ALL));
   const sec = card(page).locator('#maint');

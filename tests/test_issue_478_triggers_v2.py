@@ -385,8 +385,10 @@ async def test_a_cycle_fires_each_trigger_once_with_its_variables(
     assert finished[0]["status"] == "completed" and finished[0]["anomaly"] == "none"
     # The stored cycle's id, for ha_washdata.delete_cycle (#492).
     stored = _manager(hass, entry).profile_store.get_past_cycles()[-1]
-    assert finished[0]["cycle_id"] == stored["id"]
-    assert _of(calls, "ended_completed")[0]["cycle_id"] == stored["id"]
+    # Read back through a template: HA renders an all-digit id (one in ~280 cycles
+    # draws one) as a number, so it is compared as text.
+    assert str(finished[0]["cycle_id"]) == stored["id"]
+    assert str(_of(calls, "ended_completed")[0]["cycle_id"]) == stored["id"]
     assert len(_of(calls, "ended_completed")) == 1 and not _of(calls, "ended_interrupted")
     assert len(_of(calls, "unload_pending")) == 1
     assert len(_of(calls, "from_ending")) == 1

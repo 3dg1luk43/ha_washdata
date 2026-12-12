@@ -591,7 +591,9 @@ def _parse_cadence(spec: str) -> tuple[float, float]:
     # Rows are rounded to 0.1 s: a step that can fall under it makes duplicate
     # offsets, and one under float resolution never advances the clock. The gap
     # in decimal, as written: 0.3 - 0.2 is under 0.1 in floats (PR #558 review).
-    if not all(math.isfinite(v) for v in out) or out[1] < 0:
+    # The jitter's range too: uniform(-J, J) overflows past half the float range
+    # and stopped the run (PR #558 review).
+    if not all(math.isfinite(v) for v in (*out, 2.0 * out[1])) or out[1] < 0:
         raise ValueError(f"--cadence needs S - J >= 0.1 and J >= 0, got {spec!r}")
     try:
         gap = Decimal(step.strip()) - Decimal((jitter or "0").strip())
@@ -2061,6 +2063,11 @@ def _rows_by_key(
     shared: set[tuple[Any, Any]] = set()
     for r in rows:
         k = (r["export"], r["id"])
+        # A row with no id (an older file wrote "None") names no cycle: two such
+        # rows, one in each run, were paired as one cycle (PR #558 review).
+        if r["id"] in (None, "", "None"):
+            shared.add(k)
+            continue
         if k in by:
             shared.add(k)
         by[k] = r

@@ -3873,6 +3873,7 @@ class ProfileStore:
 
         now_iso = dt_util.now().isoformat()
         added = False
+        inserted: list[dict[str, Any]] = []
         for ch in changes:
             if not isinstance(ch, dict) or "key" not in ch:
                 continue
@@ -3899,6 +3900,7 @@ class ProfileStore:
                         "source": source, "timestamp": row["timestamp"], "value": row["new"],
                     }
             log.insert(0, row)
+            inserted.append(row)
             added = True
 
         if not added:
@@ -3945,18 +3947,54 @@ class ProfileStore:
         self._data["settings_changelog"] = log
         try:
             await self.async_save()
-        except Exception:
+        except BaseException:
             # Roll the insert back rather than leave an entry that was never
             # persisted: get_settings_changelog() reads straight off _data, so the
             # failed audit line would be shown as history and then written for real
             # by whatever saves next. Restored here rather than at the call sites so
             # every caller gets it, and the snapshot is taken before any mutation.
-            self._data["settings_changelog"] = before
-            if sources_before is None:
-                self._data.pop("settings_sources", None)
-            else:
-                self._data["settings_sources"] = sources_before
+            # A cancelled save too: the row stayed and the next save wrote it (PR
+            # #558 review). Only this call's rows and sources: another writer under
+            # another lock can have added its own during the await, and the whole
+            # snapshot put back took them out (PR #558 review).
+            self._rollback_settings_rows(inserted, before, sources_before, sources, _age)
             raise
+
+    def _rollback_settings_rows(
+        self,
+        inserted: list[dict[str, Any]],
+        before: list[Any],
+        sources_before: dict[str, Any] | None,
+        sources: dict[str, Any],
+        age: Callable[[Any], datetime],
+    ) -> None:
+        """Undo one :meth:`async_record_settings_changes` whose save failed: its own
+        rows out of the current log, the rows its cap dropped back in, and each
+        source it set back to the previous one while that is still its entry."""
+        mine = {id(r) for r in inserted}
+        cur = self._data.get("settings_changelog")
+        kept = [r for r in cur if id(r) not in mine] if isinstance(cur, list) else []
+        seen = {id(r) for r in kept}
+        kept += [r for r in before if id(r) not in seen]
+        kept.sort(key=age, reverse=True)
+        self._data["settings_changelog"] = kept
+        cur_src = self._data.get("settings_sources")
+        if not isinstance(cur_src, dict):
+            return
+        restored = dict(cur_src)
+        for key, entry in sources.items():
+            if restored.get(key) is not entry or (
+                sources_before is not None and sources_before.get(key) is entry
+            ):
+                continue  # another writer's, or one this call did not set
+            if sources_before is not None and key in sources_before:
+                restored[key] = sources_before[key]
+            else:
+                restored.pop(key, None)
+        if restored or sources_before is not None:
+            self._data["settings_sources"] = restored
+        else:
+            self._data.pop("settings_sources", None)
 
     # ─── On-device ML model versions (Stage 4) ────────────────────────────────
 
@@ -5083,10 +5121,21 @@ class ProfileStore:
         try:
             if corrected and EVIDENCE_REAL_CYCLES not in self._evidence_sources:
                 return None
+            def _length(c: CycleDict) -> float | None:
+                # Each row on its own: one unreadable duration ("bad") raised and
+                # took the programme's median with it (PR #558 review).
+                try:
+                    stored = float(c["duration"])
+                except (TypeError, ValueError, OverflowError):
+                    return None
+                if not math.isfinite(stored) or stored <= 0:
+                    return None
+                return (corrected and _sane_manual_duration(
+                    c.get("manual_duration"), stored
+                )) or stored
+
             durations = [
-                (corrected and _sane_manual_duration(
-                    c.get("manual_duration"), float(c["duration"])
-                )) or float(c["duration"])
+                _length(c)
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
                 and (exclude_id is None or c.get("id") != exclude_id)
@@ -5102,8 +5151,8 @@ class ProfileStore:
                 ))
             ]
             # A stored "0" or a NaN is no length (PR #558 review).
-            durations = [d for d in durations if math.isfinite(d) and d > 0]
-            return float(np.median(durations)) if len(durations) >= max(1, min_count) else None
+            lengths = [d for d in durations if d is not None and math.isfinite(d) and d > 0]
+            return float(np.median(lengths)) if len(lengths) >= max(1, min_count) else None
         except Exception:  # noqa: BLE001
             return None
 
@@ -14293,11 +14342,27 @@ class ProfileStore:
                 and (not meta_v or isinstance(meta_v, dict))
             )
 
+        def _real_row_inserts(c: dict[str, Any]) -> bool:
+            # Step 3's test, then its insert itself on a copy into a scratch list:
+            # a row both passed and the insert refused (``power_data: 1``) saved
+            # over the restore point before history was put back, so the earlier
+            # import could no longer be undone (PR #558 review).
+            if not _real_row_ok(c):
+                return False
+            probe = {**c, "duration": _real_duration(c), "meta": dict(c.get("meta") or {})}
+            probe.pop("id", None)
+            try:
+                self._add_cycle_data(probe, target=[])
+            except Exception:  # noqa: BLE001 - a row the insert refuses
+                return False
+            return True
+
         def _any_real_importable(cs: list[dict[str, Any]]) -> bool:
             # The wipe guard reads Step 3's own test, so a selection none of whose
             # records it inserts never wipes past_cycles to refill nothing (a meta
-            # it could not copy passed the guard, PR #558 review).
-            return any(_real_row_ok(c) for c in cs)
+            # it could not copy passed the guard, PR #558 review). Stops at the
+            # first row that goes in.
+            return any(_real_row_inserts(c) for c in cs)
 
         # Replace-mode anti-data-loss guard: never wipe a destination unless the file has a
         # SELECTED set that will actually refill it. Guarding on the post-filter sets (not raw
@@ -15753,6 +15818,12 @@ class ProfileStore:
         c1.pop("manual_duration", None)
         # A new run: the status stays, and no later label takes it back (item 727a).
         c1.pop("status_promoted", None)
+        # A consumed part whose intervals never entered the live cadence model keeps
+        # the merged trace out of it too: its readings are in it (PR #558 review).
+        if any(
+            c.get("no_cadence") for c in target_cycles[1:] if c.get("id") in ids_to_remove
+        ):
+            c1["no_cadence"] = True
         # The first part's gate no longer says how the merged cycle ended (item 753).
         c1.pop("end_gate", None)
 

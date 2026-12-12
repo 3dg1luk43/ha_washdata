@@ -386,6 +386,12 @@ def _parse_phase_envelope(
     if not _grid_in_order(time_grid):
         logger.debug("Envelope time grid of %s is out of order, not read", profile_name)
         return None
+    # The bands too: an envelope with no time grid gets one rebuilt at their
+    # length, outside the grid's own limit (PR #558 review). Such an envelope
+    # leaves the estimate to the linear fallback.
+    if any(arr.size > MAX_ALIGN_GRID_POINTS for arr in envelope_arrays.values()):
+        logger.debug("Envelope bands of %s are longer than a build makes, not read", profile_name)
+        return None
     for _arr in (*envelope_arrays.values(), time_grid):
         _arr.setflags(write=False)
     return envelope_arrays, time_grid, target_duration

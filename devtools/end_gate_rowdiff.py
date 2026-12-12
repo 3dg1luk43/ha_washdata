@@ -152,6 +152,11 @@ def _short(export: str) -> str:
     return export.removeprefix("cycle_data/")
 
 
+def _cell(value: object) -> str:
+    """``value`` as Markdown table cell text: a ``|`` escaped."""
+    return str(value).replace("|", "\\|")
+
+
 def _fmt_min(sec: float | None) -> str:
     return "-" if sec is None else f"{sec / 60.0:+.1f}"
 
@@ -273,14 +278,17 @@ def print_md(out: dict[str, Any]) -> None:
             ac_sb.append(f"ac {c['ac_final_after_min']}")
         if c["sb_final_after_min"] is not None:
             ac_sb.append(f"sb {c['sb_final_after_min']} {c['sb_via_after']}")
+        # Each text cell escaped after truncation: a programme named "Wash | Rinse"
+        # added a column (PR #558 review). The JSON keeps the values as they are.
         print(
-            f"| {c['verdict']} | {c['device_type']} | {c['export'][:38]} | {c['id']} | "
-            f"{str(c['label'])[:22]} | {'on' if c['anti_wrinkle'] else 'off'} | "
+            f"| {_cell(c['verdict'])} | {_cell(c['device_type'])} | {_cell(c['export'][:38])} | "
+            f"{_cell(c['id'])} | "
+            f"{_cell(str(c['label'])[:22])} | {'on' if c['anti_wrinkle'] else 'off'} | "
             f"{_fmt_min(None if c['first_lag_before_min'] is None else c['first_lag_before_min'] * 60)}"
             f" -> {_fmt_min(None if c['first_lag_after_min'] is None else c['first_lag_after_min'] * 60)} | "
-            f"{','.join(c['reasons_before'])} -> {','.join(c['reasons_after'])} | "
-            f"{c['pieces_before']} -> {c['pieces_after']} | {'; '.join(ac_sb)} | "
-            f"{_attribution(c)} |"
+            f"{_cell(','.join(c['reasons_before']))} -> {_cell(','.join(c['reasons_after']))} | "
+            f"{c['pieces_before']} -> {c['pieces_after']} | {_cell('; '.join(ac_sb))} | "
+            f"{_cell(_attribution(c))} |"
         )
     if any(c.get("reverted_by") or c.get("kept_by") for c in out["changed"]):
         att = Counter((c["verdict"], _attribution(c)) for c in out["changed"])
