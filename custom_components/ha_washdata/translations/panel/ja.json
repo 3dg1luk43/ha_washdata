@@ -1034,6 +1034,8 @@
         "pg_override_active": "編集した設定を現在の設定と比較して使用中",
         "pg_history_empty": "「実行」を押してサイクルを再生します。",
         "pg_history_summary": "{detected}/{total} 検出 · {correct} 正しくマッチ",
+        "pg_history_omitted": "{count} 件のサイクルは再生できず、除外されました",
+        "pg_history_omitted_other": "{count} 件のサイクルは再生できず、除外されました",
         "pg_sweep_no_metric": "この目的を評価するにはデータが不足しています。",
         "pg_sweep_intro2": "直近のサイクル全体で目的を最もよく満たす設定を見つけます。適用するまで何も変更されません。",
         "pg_row_load_hint": "このサイクルを上のグラフに読み込む",

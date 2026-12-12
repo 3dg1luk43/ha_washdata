@@ -587,15 +587,19 @@ def _fold_unload_reminder_payload(
     try:
         # Whole minutes, as the manager reads it: 0.5 is 0 there.
         zero = int(float(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1))) <= 0
+        readable = True
     except (TypeError, ValueError, OverflowError):
-        zero = False
+        # A blank or unreadable delay says nothing either (PR #558 review).
+        zero = readable = False
     if CONF_NOTIFY_UNLOAD_ENABLED in payload:
         # Beside the switch a delay under a minute is still the manager's "off":
         # the default applies, as a Settings save drops it (PR #558 review).
         if zero:
             payload[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] = None
         return
-    delay_on = predates and not zero and CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload
+    delay_on = (
+        predates and readable and not zero and CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload
+    )
     if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero and not delay_on:
         return
     legacy = legacy or (delay_on and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload)

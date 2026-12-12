@@ -9051,7 +9051,9 @@ class HaWashdataPanel extends HTMLElement {
       </div>`;
     }
     const s = h.summary || {};
-    const summaryLine = `<div style="font-size:.82em;color:var(--secondary-text-color);margin-bottom:8px">${this._t('msg.pg_history_summary', {detected: s.detected, correct: s.match_correct, total: s.cycles}, `${s.detected}/${s.cycles} detected · ${s.match_correct} matched correctly`)}</div>`;
+    const omittedN = Array.isArray(h.omitted) ? h.omitted.length : 0;
+    const omittedNote = omittedN ? ` · ${this._t('msg.pg_history_omitted', {count: omittedN}, `${omittedN} could not be replayed and are left out`)}` : '';
+    const summaryLine = `<div style="font-size:.82em;color:var(--secondary-text-color);margin-bottom:8px">${this._t('msg.pg_history_summary', {detected: s.detected, correct: s.match_correct, total: s.cycles}, `${s.detected}/${s.cycles} detected · ${s.match_correct} matched correctly`)}${omittedNote}</div>`;
     const cyc = id => (this._cycles || []).find(c => c.id === id);
     const baseById = {};
     (h.baseline_rows || []).forEach(r => { baseById[r.cycle_id] = r; });

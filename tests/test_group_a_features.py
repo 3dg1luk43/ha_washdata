@@ -496,6 +496,12 @@ class _MockProfileStoreForLearning:
     def get_profile_labeled_count(self, profile_name: str) -> int:
         return self._labeled_count
 
+    def keep_entered_length(self, profile_name: str, cycle_id: str):
+        return None
+
+    def note_label_change(self) -> None:
+        pass
+
     def profile_has_reference_cycles(self, profile_name: str) -> bool:
         return False
 

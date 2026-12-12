@@ -17,7 +17,7 @@
 """How often an appliance runs (#542). Pure, no Home Assistant, never raises.
 
 Counted from the cycles that ran (``notification_rules.cycle_end_is_finish``: every
-status but interrupted, as the finish notification counts them), observed live
+status but interrupted, as the finish notification counts them; never a Cancel), observed live
 (``past_cycles``, not reference or backfilled ones). A rate is the count over the
 window scaled to a week or a month, over the part of the window the history covers,
 so a 20-day history is not read as a quiet 90 days.
@@ -28,6 +28,7 @@ import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from .const import TerminationReason
 from .notification_rules import cycle_end_is_finish
 
 #: The windows the panel offers, in days (None = the whole history).
@@ -35,6 +36,16 @@ USAGE_WINDOWS_DAYS: tuple[int | None, ...] = (30, 90, 365, None)
 #: A rate needs at least this much history behind it.
 USAGE_MIN_SPAN_DAYS = 7.0
 DAYS_PER_MONTH = 30.44
+
+
+def _ran(cycle: Any) -> bool:
+    """A run that counts: a finished status, and not ended by Cancel (an imported
+    record can keep ``completed`` beside ``user_cancel``; PR #558 review)."""
+    return (
+        isinstance(cycle, dict)
+        and cycle_end_is_finish(cycle.get("status"))
+        and cycle.get("termination_reason") != TerminationReason.USER_CANCEL
+    )
 
 
 def _plus_days(when: datetime, days: int) -> datetime | None:
@@ -92,7 +103,7 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
         ] + [
             out
             for c in (cycles or [])
-            if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
+            if _ran(c)
             for s in (_start(c),) if s is not None
             for w in (30, 90, 365)
             # Each on its own: one no date can hold (a start in 9999) raised and
@@ -103,7 +114,7 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
             # A run stamped ahead of the clock is counted from its start (s <= now).
             s
             for c in (cycles or [])
-            if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
+            if _ran(c)
             for s in (_start(c),) if s is not None and s > now
         ]
         return min(due) if due else None
@@ -128,7 +139,7 @@ def usage_stats(cycles: Any, now: datetime, window_days: int | None) -> dict[str
             return out
         ran = sorted(
             s for c in (cycles or [])
-            if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
+            if _ran(c)
             for s in (_start(c),) if s is not None
         )
         lo = starts_all[0] if window_days is None else max(

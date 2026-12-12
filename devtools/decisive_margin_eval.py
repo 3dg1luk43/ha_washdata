@@ -374,7 +374,11 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 if commit_t is not None else None
             ),
             "commit_s": commit_t,
-            "notify_right": notified == label,
+            # A split replay's verdict is its longest piece's, not the first's this
+            # row scores: left out of the notify rate, counted (PR #558 review).
+            "notify_right": (
+                None if int(outcome.get("detected_count") or 0) > 1 else notified == label
+            ),
             "label_reason": outcome.get("label_reason"),
             "label": label,
             "changes": changes,
@@ -500,13 +504,14 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
             med = fracs[len(fracs) // 2] if fracs else None
             secs = sorted(r["commit_s"] for r in s if r.get("commit_s") is not None)
             med_min = secs[len(secs) // 2] / 60.0 if secs else None
+            notify = [r["notify_right"] for r in s if r.get("notify_right") is not None]
             print(
                 f"{scope or 'ALL':<18}{n:>5}"
                 f"{100.0 * sum(r['committed'] for r in s) / n:>7.1f}%"
                 f"{100.0 * sum(r['first_right'] for r in s) / n:>10.1f}%"
                 f"{100.0 * sum(r['final_right'] for r in s) / n:>10.1f}%"
-                f"{100.0 * sum(bool(r.get('notify_right')) for r in s) / n:>7.1f}%"
-                f"{sum(r['switches'] for r in s) / n:>8.2f}"
+                + (f"{100.0 * sum(notify) / len(notify):>7.1f}%" if notify else f"{'-':>8}")
+                + f"{sum(r['switches'] for r in s) / n:>8.2f}"
                 f"{sum(r['reverts'] for r in s) / n:>9.2f}"
                 f"{sum(r['wrong_to_right'] for r in s):>6}"
                 f"{sum(r['right_to_wrong'] for r in s):>6}"
@@ -539,9 +544,12 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         " programme shown where detecting was included), of them\nswitches, of them to"
         " the label;\nspent sw / ok = switches to a programme whose"
         " expected length was already reached, of them to the label (item 531)."
-        "\nAll counted on the first piece of a split replay, up to its finish, as the"
-        " notification metric reads it."
+        "\nAll counted on the first piece of a split replay, up to its finish; notify"
+        " leaves split replays out (its verdict is the longest piece's)."
     )
+    excluded = sum(1 for r in rows if "notify_right" in r and r["notify_right"] is None)
+    if excluded:
+        print(f"notify: {excluded} split replay(s) left out")
 
 
 def main(argv: list[str] | None = None) -> int:

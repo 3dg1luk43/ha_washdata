@@ -1034,6 +1034,8 @@
         "pg_override_active": "편집한 설정을 현재 설정과 비교하여 사용 중",
         "pg_history_empty": "실행을 눌러 사이클을 다시 재생하세요.",
         "pg_history_summary": "{detected}/{total} 감지됨 · {correct} 올바르게 매칭",
+        "pg_history_omitted": "사이클 {count}개는 재생할 수 없어 제외됨",
+        "pg_history_omitted_other": "사이클 {count}개는 재생할 수 없어 제외됨",
         "pg_sweep_no_metric": "이 목표를 평가하기에 데이터가 부족합니다.",
         "pg_sweep_intro2": "최근 사이클 전체에서 목표를 가장 잘 충족하는 설정을 찾습니다. 적용하기 전까지는 아무것도 변경되지 않습니다.",
         "pg_row_load_hint": "이 사이클을 위 그래프에 불러오기",

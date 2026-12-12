@@ -96,7 +96,8 @@ def test_an_aborted_cycles_probe_is_not_printed_with_the_next(monkeypatch) -> No
     harness._simulate = lambda *a: None
     monkeypatch.setattr(rt, "_harness", lambda: harness)
     monkeypatch.setattr(rt, "_print_row", lambda *_a: printed.append(list(rt._FIRES)))
-    assert rt.main(["w/export", "a1,a2"]) == 0
+    # The cycle with no row fails the run (PR #558 review round 28).
+    assert rt.main(["w/export", "a1,a2"]) == 1
     assert printed == [[{"ts": 1}]]
 
 

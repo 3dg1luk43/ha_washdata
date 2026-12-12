@@ -110,7 +110,8 @@ def main(argv: list[str]) -> int:
     path = matches[0]
     found = eg._export_doc(path, True, None)  # noqa: SLF001
     if found is None:
-        print(f"{path.name}: not replayed (no device type, or too few cycles)", file=sys.stderr)
+        print(f"{eg._export_key(path)}: not replayed (no device type, or too few cycles)",  # noqa: SLF001
+              file=sys.stderr)
         return 2
     _doc, device_type, cycles = found
     wanted = _selectors(cid)
@@ -122,7 +123,10 @@ def main(argv: list[str]) -> int:
     # exited 0 (PR #558 review): name every selector that matched nothing.
     unmatched = [w for w in wanted if not any(str(c.get("id")).startswith(w) for c in cycles)]
     for w in unmatched:
-        print(f"{w!r}: no cycle in {path.name} starts with it", file=sys.stderr)
+        # The public key, never the file name: contributors' real names are in some
+        # (PR #558 review).
+        print(f"{w!r}: no cycle in {eg._export_key(path)} starts with it",  # noqa: SLF001
+              file=sys.stderr)
     captured_by: dict[int, dict[str, Any]] = {}
     real_sim = eg._simulate  # noqa: SLF001
     current: list[int] = []
@@ -134,6 +138,7 @@ def main(argv: list[str]) -> int:
 
     eg._simulate = sim  # noqa: SLF001
     rc = 1
+    missing = False
     for ci in cis:
         current[:] = [ci]
         _FIRES.clear()  # an aborted cycle's fires are not the next one's (PR #558 review)
@@ -141,12 +146,14 @@ def main(argv: list[str]) -> int:
             path, False, True, all_formats=True, only=frozenset({ci}), memo=True, **flags,
         )
         if not rows:
-            print(f"cycle {cycles[ci].get('id')}: no row")
+            # A matched cycle that replays to no row fails the run (PR #558 review).
+            print(f"cycle {cycles[ci].get('id')}: no row", file=sys.stderr)
+            missing = True
             continue
         rc = 0
         _print_row(eg, path, device_type, cycles, ci, rows[0][1], captured_by[ci], window, n_events)
         print("\n" + "=" * 100 + "\n")
-    return 2 if unmatched else rc
+    return 2 if unmatched else (1 if missing else rc)
 
 
 #: What the detector held when the anti-crease finalise fired, per replay.

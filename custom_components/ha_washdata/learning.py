@@ -2023,9 +2023,13 @@ class LearningManager:
                 and cycle.get("label_source") in _AUTO_LABEL_SOURCES
             ):
                 cycle["original_auto_label"] = old
+            # The length entered with a program this run is the first to shape,
+            # kept as direct labelling keeps it (PR #558 review).
+            self.profile_store.keep_entered_length(profile_name, cycle_id)
             cycle["profile_name"] = profile_name
             cycle["auto_labeled"] = True
             cycle["label_source"] = source
+            self.profile_store.note_label_change()
             if manual_duration:
                 cycle["manual_duration"] = manual_duration
             if old and old != profile_name:

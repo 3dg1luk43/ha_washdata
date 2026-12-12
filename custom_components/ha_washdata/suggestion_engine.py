@@ -2822,7 +2822,11 @@ class SuggestionEngine:
                 not isinstance(cycle, dict)
                 or cycle.get("status") != "completed"
                 or cycle.get("termination_reason")
-                in (TerminationReason.USER, TerminationReason.FORCE_STOPPED)
+                in (
+                    TerminationReason.USER, TerminationReason.FORCE_STOPPED,
+                    # An imported Cancel can keep "completed" (PR #558 review).
+                    TerminationReason.USER_CANCEL,
+                )
             ):
                 continue
             synthetic = synthetic_offset_keys(cycle) or set()

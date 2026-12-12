@@ -1034,6 +1034,8 @@
         "pg_override_active": "正在使用您编辑的设置对比当前设置",
         "pg_history_empty": "按运行以重放您的周期。",
         "pg_history_summary": "{detected}/{total} 已检测 · {correct} 正确匹配",
+        "pg_history_omitted": "{count} 个周期无法重放，已被排除",
+        "pg_history_omitted_other": "{count} 个周期无法重放，已被排除",
         "pg_sweep_no_metric": "数据不足，无法为此目标评分。",
         "pg_sweep_intro2": "在您最近的周期中找到最能满足某个目标的设置。在您应用之前不会有任何更改。",
         "pg_row_load_hint": "在上方图表中加载此周期",

@@ -114,6 +114,12 @@ def test_a_legacy_matching_config_record_no_longer_reaches_the_matcher() -> None
 
 
 class _Store:
+    def keep_entered_length(self, profile_name, cycle_id):
+        return None
+
+    def note_label_change(self):
+        pass
+
     def __init__(self) -> None:
         self.pending: dict = {}
         self.past_cycles: list = []

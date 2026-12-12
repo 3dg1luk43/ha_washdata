@@ -34,6 +34,12 @@ from custom_components.ha_washdata.const import (
 
 # Mock ProfileStore
 class MockProfileStore:
+    def keep_entered_length(self, profile_name, cycle_id):
+        return None
+
+    def note_label_change(self):
+        pass
+
     def __init__(self):
         self.feedback = {}
         self.pending = {}

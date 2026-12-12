@@ -13268,6 +13268,29 @@ class ProfileStore:
             self._status_generation = self.status_generation + 1
         return change
 
+    def note_label_change(self) -> None:
+        """A label moved: the correction check's evidence token changes with it."""
+        self._label_generation = self.label_generation + 1
+
+    def keep_entered_length(self, profile_name: str, cycle_id: str) -> float | None:
+        """Before a run first shapes ``profile_name`` (no sample yet): the length the
+        user entered, kept apart as ``set_duration`` so the program goes back to it
+        when the last run it learned from leaves (PR #558 review: an unlabelled
+        promotion left its own length behind). ``set_duration`` wins; an
+        ``avg_duration`` counts only on a program no run has shaped (one from before
+        ``set_duration``), never one learned from another run. Returns that length."""
+        profile = self._data.get("profiles", {}).get(profile_name)
+        if not isinstance(profile, dict) or profile.get("sample_cycle_id"):
+            return None
+        set_length = match_rules.profile_duration(profile.get("set_duration"))
+        if set_length is None and not self.get_profile_labeled_count(
+            profile_name, exclude_id=cycle_id, every_list=True
+        ):
+            set_length = match_rules.entered_length(profile)
+        if set_length is not None:
+            profile["set_duration"] = set_length
+        return set_length
+
     async def assign_profile_to_cycle(
         self, cycle_id: str, profile_name: str | None
     ) -> None:
@@ -13299,7 +13322,7 @@ class ProfileStore:
         # Update cycle
         cycle["profile_name"] = profile_name if profile_name else None
         cycle["label_source"] = "manual" if profile_name else None
-        self._label_generation = self.label_generation + 1
+        self.note_label_change()
 
         # Update profile metadata if this is the first cycle
         set_length: float | None = None
@@ -13311,16 +13334,7 @@ class ProfileStore:
                 # The one kept apart wins; avg_duration is that length only on a
                 # program no run has shaped yet (one from before set_duration), else
                 # a run's learned length replaced the one set by hand (PR #558 review).
-                set_length = match_rules.profile_duration(profile.get("set_duration"))
-                if set_length is None and not self.get_profile_labeled_count(
-                    profile_name, exclude_id=cycle_id, every_list=True
-                ):
-                    set_length = match_rules.entered_length(profile)
-                if set_length is not None:
-                    # Kept apart from the learned length: when the last run it
-                    # learned from leaves, the program goes back to it (PR #558
-                    # review: an unlabelled promotion left its own length behind).
-                    profile["set_duration"] = set_length
+                set_length = self.keep_entered_length(profile_name, cycle_id)
                 profile["sample_cycle_id"] = cycle_id
                 profile["avg_duration"] = cycle["duration"]
                 if set_length is None:
@@ -13386,6 +13400,8 @@ class ProfileStore:
             raise ValueError(f"Profile '{profile_name}' not found. Create it first.")
         old_profile = ref.get("profile_name")
         ref["profile_name"] = profile_name if profile_name else None
+        # A reference label decides matchability too (PR #558 review).
+        self.note_label_change()
         touched: set[str] = set()
         if old_profile and old_profile != profile_name:
             # Re-point (or clear) a sample that was this cycle, as the real path does.
@@ -14519,6 +14535,10 @@ class ProfileStore:
                 local_profiles[name] = {
                     "avg_duration": seed if math.isfinite(seed) and seed > 0 else 0.0
                 }
+                if math.isfinite(seed) and seed > 0:
+                    # A run's length, not one entered: labelling the program's first
+                    # run must not keep it as set by hand (PR #558 review).
+                    local_profiles[name]["duration_from_run"] = True
                 created_profiles += 1
 
         def _adopt_inserted_profile(name: str, duration: Any, existed: bool) -> None:
@@ -14538,6 +14558,7 @@ class ProfileStore:
                 return
             if math.isfinite(seed) and seed > 0:
                 local_profiles[name]["avg_duration"] = seed
+                local_profiles[name]["duration_from_run"] = True
 
         # Replace-mode wipes (hoisted so the id pools + dedup set below reflect the
         # post-wipe lists). Each ticked cycle category clears the list it actually writes to
@@ -15888,8 +15909,12 @@ class ProfileStore:
         c1.pop("status_promoted", None)
         # A consumed part whose intervals never entered the live cadence model keeps
         # the merged trace out of it too: its readings are in it (PR #558 review).
+        # The live rule itself, so a Finish or an interrupted part counts as well.
+        from .learning import counts_for_cadence  # pylint: disable=import-outside-toplevel
+
         if any(
-            c.get("no_cadence") for c in target_cycles[1:] if c.get("id") in ids_to_remove
+            not counts_for_cadence(c)
+            for c in target_cycles[1:] if c.get("id") in ids_to_remove
         ):
             c1["no_cadence"] = True
         # The first part's gate no longer says how the merged cycle ended (item 753).

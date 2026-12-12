@@ -233,7 +233,6 @@ from .const import (
     DEFAULT_UNMATCHED_WATCHDOG_CEILING,
     DEFAULT_UNMATCHED_WATCHDOG_CEILING_BY_DEVICE,
     DEFAULT_MAX_DEFERRAL_SECONDS,
-    CYCLE_UNDERRUN_ANOMALY_RATIO,
     ENERGY_ANOMALY_Z_THRESHOLD,
     STATE_RUNNING,
     STATE_OFF,
@@ -500,6 +499,19 @@ def _sanitize_ranking(raw_list: list[dict[str, Any]], limit: int = 5) -> list[di
     return out
 
 
+def _held_skip(skip_services: Collection[str]) -> dict[str, list[str]]:
+    """A held notification's ``skip_services`` field, absent when it skips none: it
+    must skip the same notify services when released (PR #558 review)."""
+    return {"skip_services": sorted(skip_services)} if skip_services else {}
+
+
+def _held_skip_of(entry: dict[str, Any]) -> list[str]:
+    """The notify services a held (or restored) entry skips; a malformed field
+    skips none."""
+    raw = entry.get("skip_services")
+    return [s for s in raw if isinstance(s, str)] if isinstance(raw, list) else []
+
+
 def _apply_post_cycle_anomalies(cycle_data: dict[str, Any], store: Any) -> None:
     """Stamp the post-cycle A1 underrun and A2 energy anomalies onto ``cycle_data``.
 
@@ -520,8 +532,7 @@ def _apply_post_cycle_anomalies(cycle_data: dict[str, Any], store: Any) -> None:
                 if (
                     isinstance(_uc_median, (int, float))
                     and not isinstance(_uc_median, bool)
-                    and _uc_median > 0
-                    and _uc_dur < _uc_median * CYCLE_UNDERRUN_ANOMALY_RATIO
+                    and match_rules.is_underrun(_uc_dur, _uc_median)
                 ):
                     cycle_data["anomaly"] = "underrun"
                     cycle_data["underrun_ratio"] = round(_uc_dur / _uc_median, 3)
@@ -8571,8 +8582,10 @@ class WashDataManager:
         icon: str | None,
         event_type: str | None,
         extra_vars: dict[str, Any] | None,
+        skip_services: Collection[str] = (),
     ) -> None:
-        """Park a finish-type notification until the quiet window ends."""
+        """Park a finish-type notification until the quiet window ends; the notify
+        services it skips are kept with it (PR #558 review)."""
         if event_type == NOTIFY_EVENT_CLEAN:
             # One held unload reminder across both holds: each repeat replaces the
             # last, wherever it waits (PR #558 review).
@@ -8584,6 +8597,7 @@ class WashDataManager:
                 "icon": icon,
                 "event_type": event_type,
                 "extra_vars": extra_vars,
+                **_held_skip(skip_services),
             }
         )
         self._schedule_quiet_hours_flush()
@@ -8629,6 +8643,7 @@ class WashDataManager:
                 extra_vars=entry.get("extra_vars"),
                 allow_deferral=False,
                 allow_presence_deferral=True,
+                skip_services=_held_skip_of(entry),
             )
 
     def _cancel_quiet_hours_timer(self) -> None:
@@ -8786,6 +8801,7 @@ class WashDataManager:
                     icon=entry.get("icon"),
                     event_type=event_type,
                     extra_vars=extra if isinstance(extra, dict) else None,
+                    skip_services=_held_skip_of(entry),
                 )
                 restored += 1
         if restored:
@@ -9232,6 +9248,7 @@ class WashDataManager:
                 icon=icon,
                 event_type=event_type,
                 extra_vars=extra_vars,
+                skip_services=skip_services,
             )
             self._last_dispatch_deferred = True
             self._log_notification(event_type, message, deferred_reason="quiet hours")
@@ -9257,6 +9274,7 @@ class WashDataManager:
                         "icon": icon,
                         "event_type": event_type,
                         "extra_vars": extra_vars,
+                        **_held_skip(skip_services),
                     }
                 )
                 self._last_dispatch_deferred = True
@@ -9680,6 +9698,7 @@ class WashDataManager:
                 extra_vars=entry.get("extra_vars"),
                 allow_deferral=False,
                 allow_presence_deferral=False,
+                skip_services=_held_skip_of(entry),
             )
             if sent and entry.get("event_type") == NOTIFY_EVENT_LIVE:
                 ev_raw = entry.get("extra_vars")

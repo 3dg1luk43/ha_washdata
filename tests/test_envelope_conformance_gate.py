@@ -39,6 +39,12 @@ _CYCLE_ID = "cyc_env123"
 
 
 class _MockStore:
+    def keep_entered_length(self, profile_name, cycle_id):
+        return None
+
+    def note_label_change(self):
+        pass
+
     def __init__(self):
         self.pending: dict = {}
         self.past_cycles: list = []

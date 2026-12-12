@@ -276,11 +276,18 @@ def quiet_tail_end_s(offsets: Any, watts: Any, quiet_w: float) -> float | None:
         # A capped hold ends before the power did: the drum ran until the next
         # reading (PR #558 review).
         nxt = int(np.searchsorted(t, end, side="left"))
-        if 0 < nxt < t.size and float(t[nxt]) > end and float(p[nxt - 1]) > q:
+        run_on = 0 < nxt < t.size and float(t[nxt]) > end and float(p[nxt - 1]) > q
+        if run_on:
+            end = float(t[nxt])
+        if _sustained_after(t, p, q, end):
+            return None
+        if run_on:
+            # Still drawing there, too briefly to be a run of its own: the same draw,
+            # ended by its first report at or below the Stop Threshold (PR #558 review).
+            while nxt < t.size - 1 and float(p[nxt]) > q:
+                nxt += 1
             end = float(t[nxt])
         if span - end < _TAIL_MIN_S or end < (1.0 - _TAIL_MAX_TRIM) * span:
-            return None
-        if _sustained_after(t, p, q, end):
             return None
         median = tw_median(t, p, end, span)
         if median is None or median > q:

@@ -8421,6 +8421,7 @@ async def _pg_history_task(
         reg.update(task, total=len(ids))
         rows: list[dict[str, Any]] = []
         base_rows: list[dict[str, Any]] = []
+        omitted: list[str] = []
         for i in range(0, len(ids), _PG_HISTORY_CHUNK):
             if task.cancel_requested:
                 break
@@ -8431,8 +8432,9 @@ async def _pg_history_task(
             )
             rows.extend(r.get("rows") or [])
             base_rows.extend(r.get("baseline_rows") or [])
+            omitted.extend(r.get("omitted") or [])
             reg.update(task, done=min(len(ids), i + len(chunk)))
-        payload = playground.finalize_history(rows, base_rows, bool(override))
+        payload = playground.finalize_history(rows, base_rows, bool(override), omitted)
         payload["partial"] = task.cancel_requested
         reg.finish(
             task,

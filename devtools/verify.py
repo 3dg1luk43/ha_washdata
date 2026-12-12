@@ -346,8 +346,13 @@ def _ps_argv(args: str) -> list[str]:
     space (``bash /tmp/wash data/devtools/testbox/smoke.sh``): the shortest run of
     words ending in the script's name that is a file on disk becomes one word."""
     words = args.split()
+    j = _script_operand_index(words)
     for k in range(1, len(words)):
         if not _BOX_SCRIPT_RE.fullmatch(os.path.basename(words[k])):
+            continue
+        if j is not None and k < j:
+            # An option's value (``--rcfile /tmp/check_env.sh``), not the script:
+            # the search goes on to the operand (PR #558 review).
             continue
         for i in range(k - 1, 0, -1):
             if os.path.isfile(" ".join(words[i:k + 1])):
@@ -355,7 +360,6 @@ def _ps_argv(args: str) -> list[str]:
         # A relative path launched from another directory is not on disk here: a
         # path fragment ("tree/devtools/testbox/smoke.sh") joins back to the shell's
         # script operand (PR #558 review).
-        j = _script_operand_index(words)
         if "/" in words[k] and j is not None and j < k:
             return [*words[:j], " ".join(words[j:k + 1]), *words[k + 1:]]
         break

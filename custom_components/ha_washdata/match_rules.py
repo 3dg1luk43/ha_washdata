@@ -1173,17 +1173,31 @@ def completed_by_programme(
         return False
 
 
-def reaches_programme_length(duration_s: Any, programme_s: Any) -> bool:
-    """Whether a run of ``duration_s`` is no underrun of a ``programme_s`` programme.
+def is_underrun(duration_s: Any, programme_s: Any) -> bool:
+    """Whether a run of ``duration_s`` is an underrun of a ``programme_s`` programme.
 
-    At least ``CYCLE_UNDERRUN_ANOMALY_RATIO`` of it, the underrun badge's test
-    (register item 725). False when either length is unknown. Pure, never raises.
+    Under ``CYCLE_UNDERRUN_ANOMALY_RATIO`` of it, compared as a share so a run at
+    exactly that share is none (``0.55 * 100`` is ``55.00000000000001``, PR #558
+    review). The underrun badge, the Playground's alert and the promotion
+    (register item 725) all read it. False when either length is unknown. Pure,
+    never raises.
     """
     duration = profile_duration(duration_s)
     programme = profile_duration(programme_s)
     if duration is None or programme is None:
         return False
-    return duration >= CYCLE_UNDERRUN_ANOMALY_RATIO * programme
+    return duration / programme < CYCLE_UNDERRUN_ANOMALY_RATIO
+
+
+def reaches_programme_length(duration_s: Any, programme_s: Any) -> bool:
+    """Whether a run of ``duration_s`` is no underrun of a ``programme_s`` programme.
+
+    :func:`is_underrun`'s boundary (register item 725). False when either length
+    is unknown. Pure, never raises.
+    """
+    if profile_duration(duration_s) is None or profile_duration(programme_s) is None:
+        return False
+    return not is_underrun(duration_s, programme_s)
 
 
 #: :func:`promotion_change`'s answers (register item 727a).

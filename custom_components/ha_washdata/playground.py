@@ -2346,25 +2346,32 @@ def run_playground_history(
 
     override = settings_override or None
     rows = _run_rows(store, selected, base_config, override, options, price, prebuilt)
-    payload: dict[str, Any] = {"rows": rows, "summary": _rows_summary(rows)}
-
+    base_rows: list[dict[str, Any]] = []
     if override:
         base_rows = _run_rows(store, selected, base_config, None, options, price, prebuilt)
-        payload["baseline_rows"] = base_rows
-        payload["baseline_summary"] = _rows_summary(base_rows)
-        payload["diff"] = _diff_rows(base_rows, rows)
-    return payload
+        # Before and after compare the same cycles: one whose replay aborted on
+        # either side is left out of both (PR #558 review).
+        both = {r["cycle_id"] for r in rows} & {r["cycle_id"] for r in base_rows}
+        rows = [r for r in rows if r["cycle_id"] in both]
+        base_rows = [r for r in base_rows if r["cycle_id"] in both]
+    kept = {r["cycle_id"] for r in rows}
+    omitted = [c.get("id") for c in selected if c.get("id") and c.get("id") not in kept]
+    return finalize_history(rows, base_rows, bool(override), omitted)
 
 
 def finalize_history(
     rows: list[dict[str, Any]],
     baseline_rows: list[dict[str, Any]],
     has_override: bool,
+    omitted: list[str] | None = None,
 ) -> dict[str, Any]:
     """Assemble the Test-on-history payload from rows collected across chunks
     (used by the server-side task runner). Reuses the same summary/diff helpers as
-    the one-shot :func:`run_playground_history` so there is one aggregation path."""
-    payload: dict[str, Any] = {"rows": rows, "summary": _rows_summary(rows)}
+    the one-shot :func:`run_playground_history` so there is one aggregation path.
+    ``omitted`` names the cycles that could not be replayed (PR #558 review)."""
+    payload: dict[str, Any] = {
+        "rows": rows, "summary": _rows_summary(rows), "omitted": list(omitted or []),
+    }
     if has_override and baseline_rows:
         payload["baseline_rows"] = baseline_rows
         payload["baseline_summary"] = _rows_summary(baseline_rows)

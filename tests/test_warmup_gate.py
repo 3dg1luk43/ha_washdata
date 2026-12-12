@@ -37,6 +37,12 @@ _CYCLE_ID = "cyc_warmup"
 
 
 class _MockStore:
+    def keep_entered_length(self, profile_name, cycle_id):
+        return None
+
+    def note_label_change(self):
+        pass
+
     def __init__(self, labeled_count: int, has_reference: bool = False):
         self.pending: dict = {}
         self.past_cycles: list = []
