@@ -175,6 +175,7 @@ from custom_components.ha_washdata.const import (  # noqa: E402
     DEVICE_TYPE_DISHWASHER,
     DEFAULT_LEARNING_CONFIDENCE,
     MIN_SUGGESTION_COOLDOWN_CYCLES,
+    PROFILE_EVIDENCE_SOURCES,
     STATE_ENDING,
     STATE_FINISHED,
     STATE_OFF,
@@ -1148,6 +1149,10 @@ class _LabelledLengths:
     ``get_profile_labeled_count``, for ``match_rules.programme_length_s`` (a copy
     of the rule fell behind it, PR #558 review)."""
 
+    # Every source shapes a profile, as a store left at the default (the medians
+    # read it since PR #558 review).
+    _evidence_sources = tuple(PROFILE_EVIDENCE_SOURCES)
+
     def __init__(self, cycles: list[dict], imported: list[dict] | None = None) -> None:
         self._cycles = cycles
         self._imported = imported or []
@@ -1177,6 +1182,28 @@ def _without_learned(profiles: dict | None, cycle: dict, label: str) -> dict:
     if not isinstance(prof, dict) or not shapes_profile(cycle, label):
         return profiles
     return {**profiles, label: {**prof, "avg_duration": None}}
+
+
+def _restart_overlap_s(
+    gaps: Any, start: datetime | None, lo: float, hi: float
+) -> float | None:
+    """Seconds of a stored cycle's ``restart_gaps`` (HA down) inside offsets
+    ``[lo, hi]``; None when a gap cannot be placed (no start, a bad stamp)."""
+    if not gaps:
+        return 0.0
+    if start is None or not isinstance(gaps, list):
+        return None
+    lost = 0.0
+    for gap in gaps:
+        g_from = _parse_utc(gap.get("start_ts")) if isinstance(gap, dict) else None
+        g_to = _parse_utc(gap.get("end_ts")) if isinstance(gap, dict) else None
+        if g_from is None or g_to is None:
+            return None
+        a = max(lo, (g_from - start).total_seconds())
+        b = min(hi, (g_to - start).total_seconds())
+        if b > a:
+            lost += b - a
+    return lost
 
 
 def relabel_hand_ends(
@@ -1233,6 +1260,14 @@ def relabel_hand_ends(
         if start is not None and end is not None:
             end_off = max(end_off, (end - start).total_seconds())
         quiet = end_off - quiet_from
+        if mode == "quiet":
+            # Nor the time HA was down, as the live Finish leaves it out (PR #558
+            # review); a gap the start cannot place leaves the cycle as stored.
+            lost = _restart_overlap_s(c.get("restart_gaps"), start, quiet_from, end_off)
+            if lost is None:
+                out.append(c)
+                continue
+            quiet -= lost
         if mode == "quiet" and quiet < off_delay_s:
             out.append(c)
             continue
@@ -1976,6 +2011,7 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
     is erased that the baseline kept.
     """
     by = {r["device"]: _arm_view(r) for r in base}
+    raw = {r["device"]: r for r in base}
     bad: list[str] = []
     # A device the arm dropped, or runs with nothing in common, is no pass (PR #558).
     arm_devices = {r["device"] for r in arm}
@@ -1986,6 +2022,13 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
     for r in sorted(arm, key=lambda r: (r.get("device_type") or "", r["device"])):
         a, b = _arm_view(r), by.get(r["device"])
         if b is None:
+            continue
+        # A result from before ``kept`` was recorded has no completion evidence:
+        # incompatible, not an empty set that lets any loss pass (PR #558 review).
+        missing = [name for name, doc in (("baseline", raw[r["device"]]), ("arm", r))
+                   if "kept" not in doc]
+        if missing:
+            bad.append(f"{r['device']}: no 'kept' in the {' and '.join(missing)} result; re-run it")
             continue
         plus, minus = sorted(a["offered"] - b["offered"]), sorted(b["offered"] - a["offered"])
         corr = sorted(a["corrections"] - b["corrections"])

@@ -31,6 +31,7 @@ import pytest
 
 from custom_components.ha_washdata import store_client as sc
 from custom_components.ha_washdata.store_client import StoreClient, device_id, profile_id
+from custom_components.ha_washdata.store_client import STORE_UNREACHABLE
 from tests.test_store_bridge import BASE, FakeClient, bridge  # noqa: F401  (fixture)
 
 
@@ -149,11 +150,15 @@ async def test_store_copy_gone_allows_sharing_again(bridge):  # noqa: F811
 
 
 async def test_store_unreachable_keeps_the_refusal(bridge):  # noqa: F811
+    """No upload, and said as unreachable: an unanswered lookup is not the store
+    confirming the copy (PR #558 review), as for the old-id lookup."""
     br, ps, (cid, _) = await _setup(bridge)
     await br.share_cycle(cid, "Jeans 30", "Bosch", "WAT28660", "washer")
     br._client.exists = None
     res = await br.share_cycle(cid, "30 Jeans", "Bosch", "WAT28660", "washer")
-    assert res.get("already_shared") is True and br._client.uploads == 1
+    assert res == {"error": STORE_UNREACHABLE} and br._client.uploads == 1
+    cyc, _ = ps.find_stored_cycle(cid)
+    assert cyc["store_share"]["program"] == "Jeans 30"  # the marker stays
 
 
 async def test_device_share_skips_cycles_already_shared_elsewhere(bridge):  # noqa: F811

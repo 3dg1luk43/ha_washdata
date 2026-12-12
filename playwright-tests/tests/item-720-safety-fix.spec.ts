@@ -157,11 +157,12 @@ test('Apply fix leaves the settings alone when another device is selected meanwh
     'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
   });
   await showSuggested(page);
+  // A value only the refresh carries: it must not land on the device selected since.
   await setHandler(page, 'ha_washdata/get_options', {
-    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44 },
+    options: { ...options, stop_threshold_w: 7.77, start_threshold_w: 3.44 },
     defaults: OPTION_DEFAULTS,
   });
-  const before = await page.evaluate(() => {
+  await page.evaluate(() => {
     const el: any = document.querySelector('ha-washdata-panel');
     const orig = el._ws.bind(el);
     el._ws = async (msg: any) => {
@@ -170,14 +171,15 @@ test('Apply fix leaves the settings alone when another device is selected meanwh
       if (msg.type === 'ha_washdata/get_options') el._selIdx = 99;
       return r;
     };
-    return el._opts.stop_threshold_w;
   });
   await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
   await page.locator('[data-maction="ok"]').click();
   await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => (document.querySelector('ha-washdata-panel') as any)._opts.stop_threshold_w);
-  expect(after).toBe(before);
+  // The applied 2.75 went into the baseline while this device was selected (PR
+  // #558 review round 25); the refresh's 7.77 never did.
+  expect(after).toBe(2.75);
 });
 
 test('an edit made while Apply fix is in flight survives it', async ({ page }) => {
@@ -428,4 +430,26 @@ test('an edit that drops a cascade value puts back the saved one', async ({ page
   expect(got.now).toBe(got.saved);
   expect(got.other).toBe(11);
   expect(got.pending).toEqual({ zz_other: 11 });
+});
+
+test('Apply fix moves the saved baseline even when the settings fetch fails', async ({ page }) => {
+  // PR #558 review round 25: Apply fix saved Stop 2.75 but the get_options after
+  // it failed, so the baseline kept the old Stop; typing that old value and
+  // pressing Save reported "No changes to save" while 2.75 stayed saved.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    (window as any).__ws_errors['ha_washdata/get_options'] = { code: 'unknown_error', message: 'boom' };
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Apply failed', { timeout: 5_000 });
+  const saved = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return { stop: el._opts.stop_threshold_w, start: el._opts.start_threshold_w };
+  });
+  expect(saved).toEqual({ stop: 2.75, start: 3.44 });
 });

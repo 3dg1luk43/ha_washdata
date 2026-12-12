@@ -608,7 +608,7 @@ def test_relabel_hand_ends_cuts_a_quiet_hand_end_at_its_last_activity() -> None:
 
 def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
     def res(applied: dict, erased: int) -> dict:
-        return {"device": "d", "device_type": "washing_machine", "relabelled": 3,
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
                 "erased": [{}] * erased, "rounds": [{"applied": applied, "standby_advisory": False}]}
 
     assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
@@ -632,7 +632,7 @@ def test_relabel_keeps_a_dishwasher_hand_end_whole() -> None:
 def test_the_relabel_gate_compares_which_cycles_were_erased() -> None:
     """PR #558 review: one erased cycle each passed, though the arm erased another."""
     def res(ids: list[str]) -> dict:
-        return {"device": "d", "device_type": "washing_machine", "relabelled": 3,
+        return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
                 "erased": [{"id": i} for i in ids], "rounds": [{"applied": {}, "standby_advisory": False}]}
 
     assert loop.compare_relabel([res(["a"])], [res(["a"])]) == []

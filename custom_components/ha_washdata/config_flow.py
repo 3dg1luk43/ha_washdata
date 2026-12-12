@@ -308,6 +308,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize options flow."""
         self._config_entry = config_entry
+        # The sidebar choice this form showed (#547), set when it is built.
+        self._sidebar_at_open: bool | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -317,7 +319,12 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         # pylint: disable-next=import-outside-toplevel
-        from .ws_api import async_load_panel_config, async_set_panel_in_sidebar, panel_in_sidebar
+        from .ws_api import (
+            async_load_panel_config,
+            async_set_panel_in_sidebar,
+            panel_in_sidebar,
+            sidebar_apply_pending,
+        )
 
         if user_input is not None:
             if user_input.get(CONF_MIN_POWER, 0) <= 0:
@@ -326,14 +333,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 errors[CONF_POWER_SENSOR] = sensor_error
             if not errors:
                 # #547: one setting for all WashData devices, kept with the panel's
-                # own config, never in this entry's options. Written on every
-                # submit, not only on a change: the choice is kept in memory before
-                # the write and the re-registration, so a failed one is retried by
-                # submitting it again (PR #558 review).
+                # own config, never in this entry's options. Written when this form
+                # changed it: another appliance's form may have changed it since
+                # this one opened (PR #558 review). Or when a saved choice failed
+                # to apply: submitting it again retries it (PR #558 review).
                 shown = user_input.get("show_in_sidebar")
-                if isinstance(shown, bool) and not await async_set_panel_in_sidebar(
-                    self.hass, shown
-                ):
+                if isinstance(shown, bool) and (
+                    shown != self._sidebar_at_open or sidebar_apply_pending(self.hass)
+                ) and not await async_set_panel_in_sidebar(self.hass, shown):
                     errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
@@ -356,8 +363,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 return self.async_create_entry(title="", data=new_options)
 
         await async_load_panel_config(self.hass)
+        self._sidebar_at_open = panel_in_sidebar(self.hass)
         schema = _structural_schema(entry).extend({
-            vol.Required("show_in_sidebar", default=panel_in_sidebar(self.hass)): bool,
+            vol.Required("show_in_sidebar", default=self._sidebar_at_open): bool,
         })
 
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

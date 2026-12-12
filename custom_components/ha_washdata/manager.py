@@ -659,6 +659,14 @@ def _option_then_data(config_entry: Any, key: str, default: Any) -> Any:
     return config_entry.options.get(key, config_entry.data.get(key, default))
 
 
+def _notify_key(service: str) -> str:
+    """One phone's notify service under either spelling the panel accepts:
+    ``notify.mobile_app_phone`` and ``mobile_app_phone`` name the same one
+    (PR #558 review). Anything else is kept as given."""
+    text = str(service)
+    return text.split(".", 1)[1] if text.startswith("notify.") else text
+
+
 class WashDataManager:
     """Manages a single washing machine instance."""
 
@@ -822,9 +830,14 @@ class WashDataManager:
         self._remove_clean_door_recheck: Callable[[], None] | None = None
         # The restored-Clean door check waiting for the sensor's first usable state.
         self._clean_door_recheck_pending = False
-        # The service call the last Finish press came in: a Cancel of the same call
-        # yields to it (one device-targeted button.press presses both).
-        self._finish_press_context_id: str | None = None
+        # When that check began: a held reminder restored with it waits for the
+        # door at most _ARRIVAL_DOOR_WAIT_S, as arrivals do (PR #558 review).
+        self._clean_door_recheck_since: datetime | None = None
+        # Finish presses, for a Cancel of the same call (one device-targeted
+        # button.press presses both): the latest one's context and number, and how
+        # many of each context are still running (PR #558 review).
+        self._finish_press_last: tuple[str | None, int] = (None, 0)
+        self._finish_press_running: dict[str, int] = {}
         # Set by _dispatch_notification when a call is queued for later (quiet
         # hours / presence) rather than sent; read by dedup-flag callers.
         self._last_dispatch_deferred: bool = False
@@ -4468,6 +4481,7 @@ class WashDataManager:
         # an arrival before HA has started waits for that check (PR #558 review).
         if self._door_sensor_entity:
             self._clean_door_recheck_pending = True
+            self._clean_door_recheck_since = utc_now()
             self._remove_clean_door_recheck = async_at_started(
                 self.hass, self._recheck_restored_clean_door
             )
@@ -5632,7 +5646,13 @@ class WashDataManager:
             )
             # A reminder that was held when HA restarted goes out again, as the
             # same reminder (not counted twice).
-            resend_due = self._held_reminder_resend and self._notified_clean_laundry
+            # Not before the restored door check: one opened while HA was down
+            # took the load out (PR #558 review). Bounded, as arrivals are.
+            resend_due = (
+                self._held_reminder_resend
+                and self._notified_clean_laundry
+                and not self._restored_door_holds(now)
+            )
             # The resend is the held reminder itself, not the next repeat, even on a
             # tick where one fell due too (PR #558 review): it never takes a slot.
             bump = 1 if (first_due or repeat_due) and not resend_due else 0
@@ -10163,8 +10183,8 @@ class WashDataManager:
             self._start_card_sent_at = utc_now()
             self._lifecycle_replaced_phones = set()
             return
-        live = set(self._notify_live_services)
-        hit = live if services is None else set(services) & live
+        live = {_notify_key(s) for s in self._notify_live_services}
+        hit = live if services is None else {_notify_key(s) for s in services} & live
         if not hit:
             return
         self._lifecycle_replaced_phones |= hit
@@ -10249,7 +10269,7 @@ class WashDataManager:
         if not replaced:
             self._send_tag_clear(self._lifecycle_tag)
             return
-        rest = [s for s in self._notify_live_services if s not in replaced]
+        rest = [s for s in self._notify_live_services if _notify_key(s) not in replaced]
         if rest:
             self._send_tag_clear(self._lifecycle_tag, services=rest)
 
@@ -10863,6 +10883,16 @@ class WashDataManager:
             only_services=phones,
         )
 
+    def _restored_door_holds(self, now: datetime) -> bool:
+        """Whether the restored Clean state's door check still holds what it
+        guards: pending, and younger than ``_ARRIVAL_DOOR_WAIT_S``."""
+        since = self._clean_door_recheck_since
+        return (
+            self._clean_door_recheck_pending
+            and since is not None
+            and (now - since).total_seconds() < _ARRIVAL_DOOR_WAIT_S
+        )
+
     def _release_arrivals_awaiting_door(self, now: datetime | None = None) -> None:
         """Deliver the arrivals held for the door; with ``now``, only overdue ones."""
         for person, since in list(self._arrivals_awaiting_door.items()):
@@ -10978,6 +11008,13 @@ class WashDataManager:
         self._drop_held_clean_reminders()
         self._unload_home_waits = {}
         self._arrivals_awaiting_door = {}
+        # The restored load's door check goes with it: the next load has its own
+        # door (PR #558 review).
+        self._clean_door_recheck_pending = False
+        self._clean_door_recheck_since = None
+        if self._remove_clean_door_recheck is not None:
+            self._remove_clean_door_recheck()
+            self._remove_clean_door_recheck = None
         self._remove_unload_home_tracking()
         self._unload_nag_dismissed = False
         self._last_unload_nag_time = None
@@ -12581,13 +12618,36 @@ class WashDataManager:
         self._notify_update()
         return True
 
-    def note_finish_press(self, context_id: str | None) -> None:
-        """Remember the service call a Finish press came in (PR #558 review)."""
-        self._finish_press_context_id = context_id
+    def finish_press_mark(self) -> int:
+        """The number of the latest Finish press, for :meth:`finish_pressed_in`."""
+        return self._finish_press_last[1]
 
-    def finish_pressed_in(self, context_id: str | None) -> bool:
-        """Whether Finish was pressed by the service call ``context_id``."""
-        return context_id is not None and context_id == self._finish_press_context_id
+    def note_finish_press(self, context_id: str | None) -> None:
+        """A Finish press of the service call ``context_id`` starts (PR #558 review)."""
+        self._finish_press_last = (context_id, self._finish_press_last[1] + 1)
+        if context_id is not None:
+            running = self._finish_press_running
+            running[context_id] = running.get(context_id, 0) + 1
+
+    def finish_press_done(self, context_id: str | None) -> None:
+        """That Finish press returned."""
+        running = self._finish_press_running
+        if context_id is not None and context_id in running:
+            running[context_id] -= 1
+            if running[context_id] <= 0:
+                del running[context_id]
+
+    def finish_pressed_in(self, context_id: str | None, since: int) -> bool:
+        """Whether a Finish of the same press as a Cancel ran beside it: one of
+        ``context_id`` still running, or started after the Cancel's ``since``
+        (:meth:`finish_press_mark`). An automation's actions share one context,
+        so a Finish that returned before a later Cancel does not count."""
+        if context_id is None:
+            return False
+        if self._finish_press_running.get(context_id):
+            return True
+        last_context, number = self._finish_press_last
+        return last_context == context_id and number > since
 
     async def async_terminate_cycle(self) -> None:
         """Finish the current cycle via user request (register item 753): it ended

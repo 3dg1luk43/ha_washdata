@@ -47,6 +47,7 @@ from .const import (
     ETA_TAIL_MIN_MEMBERS,
     ETA_TAIL_MIN_S,
     ETA_TAIL_MIN_SHARE,
+    MAX_ALIGN_GRID_POINTS,
     STATE_ENDING,
     STATE_PAUSED,
     STATE_RUNNING,
@@ -333,9 +334,12 @@ def _grid_in_order(time_grid: Any) -> bool:
     increasing. A build makes one with ``np.linspace``; an imported or hand-edited
     envelope can carry any list: an unsorted one read its bands from the wrong
     places, and a repeated knot read a jump as the appliance's shape, without an
-    error (PR #558 review)."""
+    error (PR #558 review). No longer than a build makes one
+    (``MAX_ALIGN_GRID_POINTS``): the phase scan's cost grows with it (PR #558
+    review)."""
     return bool(
         time_grid.ndim == 1
+        and time_grid.size <= MAX_ALIGN_GRID_POINTS
         and np.all(np.isfinite(time_grid))
         and (time_grid.size < 2 or np.all(np.diff(time_grid) > 0))
     )

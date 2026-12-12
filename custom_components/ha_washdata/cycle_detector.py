@@ -1524,6 +1524,20 @@ class CycleDetector:
         of it. The stored trace keeps every reading."""
         return self._cut_readings(self._gate_spans())
 
+    def user_paused_s(self, timestamp: datetime) -> float:
+        """Seconds of user pause in the cycle up to ``timestamp``: every finished
+        pause and the one still open. The clock :meth:`progress_elapsed_s` expects
+        its caller to have taken them out of (the manager's own is net of them;
+        the Playground's switch event, PR #558 review). 0.0 with no cycle open."""
+        start = self._current_cycle_start
+        if start is None:
+            return 0.0
+        total = sum(n for _at, n in self._user_pause_spans)
+        since = self._user_pause_since
+        if self._user_paused and since is not None:
+            total += max(0.0, (dt_util.as_utc(timestamp) - max(since, start)).total_seconds())
+        return total
+
     def open_user_pause_s(self) -> float:
         """Seconds of the user pause still open that :meth:`_match_readings` spans
         (#530): it leaves out a pause only once the resume banks it, so up to the

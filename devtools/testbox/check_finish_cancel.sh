@@ -73,6 +73,18 @@ for e in button.finish_box_finish_cycle button.finish_box_cancel_cycle \
   if [ "$got" = "missing" ] || [ "$got" = "unavailable" ]; then fail "$e ($got)"; else pass "$e ($got)"; fi
 done
 
+cycle_head() {  # cycle_head <entry>: "id status reason gate" of the newest stored cycle
+  $HACTL ws ha_washdata/get_device_cycles entry_id="$1" | $PY -c '
+import json, sys
+cycles = json.load(sys.stdin).get("cycles") or []
+c = cycles[0] if cycles else {}
+print(c.get("id"), c.get("status"), c.get("termination_reason"), c.get("end_gate"))'
+}
+# On --reuse an earlier run's records are still there: the new ones must differ
+# (PR #558 review), so a press that did nothing cannot pass on an old record.
+PREV_F=$(cycle_head "$ENTRY_F" | cut -d' ' -f1)
+PREV_C=$(cycle_head "$ENTRY_C" | cut -d' ' -f1)
+
 echo
 echo "== a run starts on both"
 $HACTL set "$SENSOR" 0
@@ -95,18 +107,27 @@ sleep 20
 $HACTL call button.press entity_id=button.finish_box_finish_cycle > /dev/null
 sleep 5
 
-last_cycle() {  # last_cycle <entry>: "status reason gate" of the newest stored cycle
-  $HACTL ws ha_washdata/get_device_cycles entry_id="$1" | $PY -c '
-import json, sys
-cycles = json.load(sys.stdin).get("cycles") or []
-c = cycles[0] if cycles else {}
-print(c.get("status"), c.get("termination_reason"), c.get("end_gate"))'
-}
-LF=$(last_cycle "$ENTRY_F"); LC=$(last_cycle "$ENTRY_C")
+read -r IDF LF_REST <<< "$(cycle_head "$ENTRY_F")"
+read -r IDC LC_REST <<< "$(cycle_head "$ENTRY_C")"
+LF="$LF_REST"; LC="$LC_REST"
 echo
 echo "== stored"
-[ "$LF" = "completed user_finish user_finish" ] && pass "Finish: $LF" || fail "Finish: $LF (expected completed user_finish user_finish)"
-[ "$LC" = "interrupted user_cancel user_cancel" ] && pass "Cancel: $LC" || fail "Cancel: $LC (expected interrupted user_cancel user_cancel)"
+if [ "$IDF" != "$PREV_F" ] && [ "$LF" = "completed user_finish user_finish" ]; then
+  pass "Finish: $LF (new record $IDF)"
+else
+  fail "Finish: $IDF $LF (expected a new completed user_finish user_finish record)"
+fi
+if [ "$IDC" != "$PREV_C" ] && [ "$LC" = "interrupted user_cancel user_cancel" ]; then
+  pass "Cancel: $LC (new record $IDC)"
+else
+  fail "Cancel: $IDC $LC (expected a new interrupted user_cancel user_cancel record)"
+fi
+SC_AFTER=$(state sensor.cancel_box_state)
+case "$SC_AFTER" in
+  running|paused|ending|starting|Running|Paused|Ending|Starting)
+    fail "Cancel left a live cycle ($SC_AFTER)" ;;
+  *) pass "Cancel left no live cycle ($SC_AFTER)" ;;
+esac
 
 echo
 echo "== notifications"

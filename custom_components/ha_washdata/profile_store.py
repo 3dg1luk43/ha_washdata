@@ -4611,7 +4611,7 @@ class ProfileStore:
         }
         if meta.get("sampling_interval"):
             # ignore a malformed sampling_interval rather than raise mid-import
-            with contextlib.suppress(TypeError, ValueError):
+            with contextlib.suppress(TypeError, ValueError, OverflowError):
                 cycle["sampling_interval"] = float(meta["sampling_interval"])
         # Only the real-history-to-reference import supplies this (register item
         # 353). A community-store download has no termination_reason and never
@@ -5073,9 +5073,16 @@ class ProfileStore:
         learns it. ``natural_only``: runs that ended naturally
         (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
         stop or a force end; the same correction. ``min_count``: fewer durations
-        give None. Never raises."""
+        give None. Never raises.
+
+        Both of those name the programme length a run is promoted against, a
+        "what does this profile look like" reading: with Real cycles excluded
+        from the evidence they read none (PR #558 review). The plain median
+        (the underrun display) keeps the observed history."""
         corrected = completed_only or natural_only
         try:
+            if corrected and EVIDENCE_REAL_CYCLES not in self._evidence_sources:
+                return None
             durations = [
                 (corrected and _sane_manual_duration(
                     c.get("manual_duration"), float(c["duration"])
@@ -7512,6 +7519,7 @@ class ProfileStore:
             profile["sample_cycle_id"] = chosen.get("id")
             if chosen.get("duration"):
                 profile["avg_duration"] = chosen["duration"]
+                profile["duration_from_run"] = True
             if foreign:
                 stats["foreign_samples"] += 1
 
@@ -12610,6 +12618,8 @@ class ProfileStore:
 
         self._data.setdefault("profiles", {})[name] = {
             "avg_duration": cycle["duration"],
+            # Copied from a run, never entered (PR #558 review): match_rules.entered_length.
+            "duration_from_run": True,
             "sample_cycle_id": source_cycle_id,
         }
         if origin == "past":
@@ -12851,6 +12861,7 @@ class ProfileStore:
             if cycle:
                 profile_data = {
                     "avg_duration": cycle["duration"],
+                    "duration_from_run": True,  # copied, not entered (PR #558 review)
                     "sample_cycle_id": reference_cycle_id,
                 }
                 # Label the reference cycle with the new profile so that
@@ -12953,6 +12964,7 @@ class ProfileStore:
             # shapes it: a run already holding the sample (an interrupted one) means
             # no first run records it later (PR #558 review).
             profiles[target_name]["set_duration"] = float(avg_duration)
+            profiles[target_name].pop("duration_from_run", None)
             self._logger.info(
                 "Updated baseline duration for '%s' to %ss",
                 target_name,
@@ -13229,6 +13241,8 @@ class ProfileStore:
                     profile["set_duration"] = set_length
                 profile["sample_cycle_id"] = cycle_id
                 profile["avg_duration"] = cycle["duration"]
+                if set_length is None:
+                    profile["duration_from_run"] = True
             self.heal_profile_sample(profile_name)
 
         # The profile this cycle left must not keep it as its sample: with no other

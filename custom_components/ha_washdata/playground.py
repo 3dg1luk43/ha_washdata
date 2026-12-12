@@ -462,6 +462,39 @@ def _matching_config(store: Any, in_progress: bool = False) -> dict[str, Any]:
     }
 
 
+def _switch_programme_s(detector: Any, now: datetime, replay_t: float) -> float:
+    """The programme time at a match switch, as live counts it (PR #558 review):
+    from the detector's cycle start (a quiet prelude in the trace is not
+    programme time), less every user pause and banked stall. ``replay_t`` (the
+    replay offset) stands in when no cycle is open."""
+    started = getattr(detector, "current_cycle_start", None)
+    if isinstance(started, datetime):
+        cycle_t = (now - started).total_seconds() - detector.user_paused_s(now)
+    else:
+        cycle_t = float(replay_t)
+    return float(detector.progress_elapsed_s(max(0.0, cycle_t), now))
+
+def _timeout_alert(outcome: dict[str, Any], off_delay: Any) -> dict[str, Any] | None:
+    """The ``timeout_end`` alert of a TIMEOUT end, or None. It explains a quiet
+    wait (power dropped, the Off Delay elapsed), so only a quiet-wait end gets it:
+    a standby-band or other timeout-filed close did not wait out the Off Delay
+    (PR #558 review). A cycle stored before ``end_gate`` existed has none."""
+    gate = str(outcome.get("end_gate") or "")
+    if gate and not gate.startswith("quiet_wait"):
+        return None
+    try:
+        off_min = max(1, round(float(off_delay or 0) / 60))
+    except (TypeError, ValueError, OverflowError):
+        off_min = 1
+    if outcome.get("matched_profile") is None:
+        return {"code": "timeout_end", "severity": "warn",
+                "detail": (f"Ended only by the low-power timeout: no profile matched, "
+                           f"so smart end-prediction could not run and it waited out "
+                           f"the {off_min} min off-delay after power dropped.")}
+    return {"code": "timeout_end", "severity": "info",
+            "detail": (f"Ended by the low-power timeout, not smart prediction: it "
+                       f"waited out the {off_min} min off-delay after power dropped.")}
+
 class _InlineExecutor:
     """``hass`` for :class:`_SimStore`: an executor job runs inline, in this thread.
 
@@ -1368,15 +1401,8 @@ class _DetailSim:
                     event["expected_s"] = (
                         float(st.matched_duration) if st.matched_duration else None
                     )
-                    # From the detector's cycle start, as live counts it: a quiet
-                    # prelude in the trace is not programme time (PR #558 review).
-                    started = getattr(self.detector, "current_cycle_start", None)
-                    cycle_t = (
-                        (self._now() - started).total_seconds()
-                        if isinstance(started, datetime) else self.cursor["t"]
-                    )
                     event["programme_s"] = round(
-                        self.detector.progress_elapsed_s(max(0.0, cycle_t), self._now()), 1
+                        _switch_programme_s(self.detector, self._now(), self.cursor["t"]), 1
                     )
             else:
                 self._emit("match_reverted", f"{before} -> detecting")
@@ -2047,16 +2073,9 @@ class _DetailSim:
                                       "force-stop finalized it in simulation. In real use it "
                                       "would keep counting as running until power stays low.")})
         elif outcome["detected"] and term == str(TerminationReason.TIMEOUT):
-            off_min = max(1, round(float(getattr(self.config, "off_delay", 0) or 0) / 60))
-            if outcome["matched_profile"] is None:
-                alerts.append({"code": "timeout_end", "severity": "warn",
-                               "detail": (f"Ended only by the low-power timeout: no profile matched, "
-                                          f"so smart end-prediction could not run and it waited out "
-                                          f"the {off_min} min off-delay after power dropped.")})
-            else:
-                alerts.append({"code": "timeout_end", "severity": "info",
-                               "detail": (f"Ended by the low-power timeout, not smart prediction: it "
-                                          f"waited out the {off_min} min off-delay after power dropped.")})
+            alert = _timeout_alert(outcome, getattr(self.config, "off_delay", 0))
+            if alert is not None:
+                alerts.append(alert)
         if expected_dur > 0 and final_dur > 0:
             ratio = final_dur / expected_dur
             outcome["overrun_ratio"] = round(ratio, 3)

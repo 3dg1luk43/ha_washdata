@@ -1549,7 +1549,9 @@ def _round_power(value: float) -> float:
     return round(value, 1 - math.floor(math.log10(value)))
 
 
-def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[list[tuple[float, float]]]:
+def _cut_stopped_traces(
+    cycles: list[dict[str, Any]], floor_w: float, *, clean: list[dict[str, Any]] | None = None,
+) -> list[list[tuple[float, float]]]:
     """The hand- and force-stopped cycles of ``cycles``, each cut at its last real
     reading at or above ``floor_w``.
 
@@ -1561,7 +1563,13 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
     peak: a 20 W resume after a 3.4 W pause on a 2 kW washer was cut off with the
     pause it ends, so the pause the floor would end inside never reached the check
     (review of PR #529). Without the watchdog's synthetic rows.
+
+    ``clean``: the clean set the caller reads beside these. A trusted Finish
+    stored completed but outside it (the clean filter rejected it) is read here
+    too, once (PR #558 review). Without it, as for the end-gate evidence, which
+    already has every completed run, a completed Finish is not.
     """
+    clean_ids = {id(c) for c in clean} if clean is not None else None
     out: list[list[tuple[float, float]]] = []
     for cycle in cycles:
         if not isinstance(cycle, dict) or not (
@@ -1571,10 +1579,18 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
                 TerminationReason.USER, TerminationReason.FORCE_STOPPED,
             )
             # So is a trusted Finish under it: out of the clean set, its working
-            # trace is read here (PR #558 review). Completed, the clean set has it.
+            # trace is read here, as is a completed one the clean filter rejected
+            # (PR #558 review).
             or (
                 cycle.get("termination_reason") == TerminationReason.USER_FINISH
-                and cycle.get("status") == "interrupted"
+                and (
+                    cycle.get("status") == "interrupted"
+                    or (
+                        clean_ids is not None
+                        and cycle.get("status") == "completed"
+                        and id(cycle) not in clean_ids
+                    )
+                )
             )
         ):
             continue
@@ -1630,7 +1646,9 @@ def standby_stop_floor(
         # without them the floor was never "safe" exactly where it is needed (5 of
         # 8 hand stops on one washer, 7 of 8 on one dishwasher; audit 2026-11-16).
         # The cut keeps the waiting tail out, which is the standby, not a pause.
-        evidence = [_cycle_readings(c) for c in clean] + _cut_stopped_traces(cycles, floor)
+        evidence = [_cycle_readings(c) for c in clean] + _cut_stopped_traces(
+            cycles, floor, clean=clean
+        )
         checked = 0
         longest = 0.0
         for points in evidence:

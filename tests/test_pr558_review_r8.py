@@ -20,7 +20,8 @@ def _sim(stalled_s: float) -> playground._DetailSim:  # noqa: SLF001
     sim.last_logged = {"kind": "matched", "name": "A"}
     sim.last_match = {"name": "A", "conf": 0.8, "expected": 900.0, "ambiguous": False}
     sim.detector = types.SimpleNamespace(
-        progress_elapsed_s=lambda elapsed, _ts: max(0.0, elapsed - stalled_s)
+        progress_elapsed_s=lambda elapsed, _ts: max(0.0, elapsed - stalled_s),
+        user_paused_s=lambda _ts: 0.0,  # no user pause (round 25 reads it)
     )
     return sim
 

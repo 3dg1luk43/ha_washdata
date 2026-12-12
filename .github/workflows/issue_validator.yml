@@ -123,8 +123,8 @@ jobs:
                 const comments = await github.paginate(github.rest.issues.listComments, {
                   owner, repo, issue_number: issue.number, per_page: 100,
                 });
-                const notices = comments.filter(c => c.body && c.body.includes(MARKER));
-                const alreadyNoticed = notices.length > 0;
+                let notices = comments.filter(c => c.body && c.body.includes(MARKER));
+                let alreadyNoticed = notices.length > 0;
                 if (context.eventName === 'schedule') {
                   // The listing is minutes old by now: a maintainer may have labelled
                   // it, the author restored the template or closed it (PR #558 review).
@@ -148,6 +148,10 @@ jobs:
                     console.log(`#${issue.number}: a maintainer commented - leaving it.`);
                     continue;
                   }
+                  // A notice the opened-event run posted while the sweep ran counts:
+                  // no second one (PR #558 review).
+                  notices = freshComments.filter(c => c.body && c.body.includes(MARKER));
+                  alreadyNoticed = notices.length > 0;
                   const events = await github.paginate(github.rest.issues.listEvents, {
                     owner, repo, issue_number: issue.number, per_page: 100,
                   });

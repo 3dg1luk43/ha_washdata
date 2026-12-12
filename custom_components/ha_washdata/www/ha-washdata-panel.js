@@ -15337,6 +15337,13 @@ class HaWashdataPanel extends HTMLElement {
             delete this._pendingSettings[k];
             this._dirtyOptKeys.delete(k);
           }
+          // The saved baseline holds what Apply wrote now: when the settings fetch
+          // below fails, a Save must still compare with the saved value (PR #558
+          // review). Apply writes the previewed values or nothing.
+          const wrote = Object.fromEntries(
+            ((res && res.applied) || []).filter(k => k in (values || {})).map(k => [k, values[k]])
+          );
+          this._opts = {...(this._opts || {}), ...wrote};
         }
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });

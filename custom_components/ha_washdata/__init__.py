@@ -551,7 +551,11 @@ UNLOAD_SWITCH_OPTIONS_VERSION = (3, 17)
 
 def options_predate_unload_switch(options_version: Any) -> bool:
     """Whether an export's ``entry_options`` predate the unload reminder's switch.
-    An export without the marker (``options_version``, written since 0.6.3) does."""
+    An export without the marker (``options_version``, written since 0.6.3) does,
+    and so does a malformed one: only a list or tuple is sliced (an object's
+    ``[:2]`` is a KeyError since Python 3.12, PR #558 review)."""
+    if not isinstance(options_version, (list, tuple)) or len(options_version) < 2:
+        return True
     try:
         return tuple(int(v) for v in options_version[:2]) < UNLOAD_SWITCH_OPTIONS_VERSION
     except (TypeError, ValueError, IndexError, OverflowError):

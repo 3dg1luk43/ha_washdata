@@ -1053,6 +1053,8 @@ async def _record_option_changes(
 _PANEL_STORE_VERSION = 1
 _PANEL_STORE_FILE = "ha_washdata_panel"
 _PANEL_DATA_KEY = "ha_washdata_panel_cfg"
+_SIDEBAR_APPLY_PENDING_KEY = f"{DOMAIN}_sidebar_apply_pending"
+_UNSET = object()
 
 _LEVEL_RANK = {"none": 0, "read": 1, "edit": 2, "full": 3}
 _PANEL_TABS = ("status", "history", "profiles", "settings", "automations", "tools", "panel", "ml_lab", "playground")
@@ -1266,11 +1268,32 @@ async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
     panel yet, which applies it at its registration (PR #558 review).
     """
     await async_load_panel_config(hass)
-    _panel_data(hass).setdefault("panel", {})["show_in_sidebar"] = bool(shown)
-    await _save_panel_data(hass)
+    panel = _panel_data(hass).setdefault("panel", {})
+    before = panel.get("show_in_sidebar", _UNSET)
+    panel["show_in_sidebar"] = bool(shown)
+    try:
+        await _save_panel_data(hass)
+    except Exception:  # noqa: BLE001
+        # Not saved: the previous choice stays, so a later save of another panel
+        # setting cannot persist this one (PR #558 review).
+        if before is _UNSET:
+            panel.pop("show_in_sidebar", None)
+        else:
+            panel["show_in_sidebar"] = before
+        _LOGGER.warning("Could not save the WashData sidebar choice", exc_info=True)
+        return False
     from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel
 
-    return async_update_panel_sidebar(hass, bool(shown)) is not False
+    applied = async_update_panel_sidebar(hass, bool(shown)) is not False
+    # Saved but not applied: a form submitting the same choice retries it.
+    hass.data[_SIDEBAR_APPLY_PENDING_KEY] = not applied
+    return applied
+
+
+def sidebar_apply_pending(hass: HomeAssistant) -> bool:
+    """Whether the saved sidebar choice failed to apply to the registered panel,
+    so a form submitting it unchanged must still write it (PR #558 review)."""
+    return bool(hass.data.get(_SIDEBAR_APPLY_PENDING_KEY))
 
 
 async def _save_panel_data(hass: HomeAssistant) -> None:

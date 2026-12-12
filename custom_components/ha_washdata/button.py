@@ -235,8 +235,12 @@ class WashDataTerminateButton(ButtonEntity):
     async def async_press(self) -> None:
         """Handle the button press."""
         # Before any await, so a Cancel pressed by the same call sees it.
-        self._manager.note_finish_press(self._context.id if self._context else None)
-        await self._manager.async_terminate_cycle()
+        context_id = self._context.id if self._context else None
+        self._manager.note_finish_press(context_id)
+        try:
+            await self._manager.async_terminate_cycle()
+        finally:
+            self._manager.finish_press_done(context_id)
 
 
 class WashDataCancelCycleButton(ButtonEntity):
@@ -269,11 +273,13 @@ class WashDataCancelCycleButton(ButtonEntity):
         A ``button.press`` aimed at the device presses Finish and Cancel together,
         in an order that varies between restarts. One turn of the loop lets a
         Finish of the same call note itself first, and the finished run wins
-        (PR #558 review).
+        (PR #558 review). Only a Finish of this press counts: an automation's
+        later Cancel shares the context of its earlier Finish.
         """
         context_id = self._context.id if self._context else None
+        since = self._manager.finish_press_mark()
         await asyncio.sleep(0)
-        if self._manager.finish_pressed_in(context_id):
+        if self._manager.finish_pressed_in(context_id, since):
             return
         await self._manager.async_cancel_cycle()
 

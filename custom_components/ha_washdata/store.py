@@ -430,7 +430,7 @@ class StoreBridge:
     ) -> dict[str, Any] | None:
         """The store copy this cycle already has, when uploading would make a second
         one (``new_cid`` is the id this upload would get); None to go ahead;
-        ``{"error": STORE_UNREACHABLE}`` when the old-id lookup went unanswered.
+        ``{"error": STORE_UNREACHABLE}`` when a lookup went unanswered.
 
         The store cycle id hashes the program id, so sharing a recording again after
         renaming its program, or after changing the appliance's brand, model or type,
@@ -445,9 +445,14 @@ class StoreBridge:
         if isinstance(share, dict) and share.get("cycle_id"):
             if share["cycle_id"] == new_cid:
                 return None  # same id: the upload is an idempotent no-op
-            if await self._client.cycle_exists(str(share["cycle_id"])) is False:
+            known = await self._client.cycle_exists(str(share["cycle_id"]))
+            if known is False:
                 self._ps.set_cycle_store_share(local_cycle_id, None)
                 return None
+            if known is None:
+                # Unanswered: the marker stays, nothing is uploaded, and it is not
+                # reported as confirmed (PR #558 review), as the old-id lookup.
+                return {"error": STORE_UNREACHABLE}
             return share
         if legacy_pid == p_id:
             return None  # same id rule as before: a re-upload collides on the same id

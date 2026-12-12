@@ -154,7 +154,10 @@ def profile_duration(value: Any) -> float | None:
     survives a plain ``> 0`` test and ``sensor.py``'s ``int(time_remaining / 60)``
     then raises OverflowError (register items 211/229). OverflowError is caught
     because ``float(10**400)`` raises rather than returning ``inf`` (items 279/280).
+    A Boolean is no length (``True`` would read as 1 s, PR #558 review).
     """
+    if isinstance(value, bool):
+        return None
     try:
         avg = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -1295,7 +1298,8 @@ def entered_length(prof: Any) -> float | None:
     """The length entered with a program, else None. Never raises.
 
     ``set_duration``, else an ``avg_duration`` no run has shaped: a program from
-    before ``set_duration``. A run's build leaves ``min_duration`` /
+    before ``set_duration``. A length copied from the run a program was made from
+    carries ``duration_from_run``. A run's build leaves ``min_duration`` /
     ``max_duration`` behind, and its learned average stays when the run is
     unlabelled, so that average is not one the user entered (PR #558 review: a
     600 s run labelled and unlabelled promoted a 400 s natural end).
@@ -1307,6 +1311,8 @@ def entered_length(prof: Any) -> float | None:
         return stated
     if "min_duration" in prof or "max_duration" in prof:
         return None
+    if prof.get("duration_from_run"):
+        return None  # copied from a run the program was made from (PR #558 review)
     return profile_duration(prof.get("avg_duration"))
 
 
