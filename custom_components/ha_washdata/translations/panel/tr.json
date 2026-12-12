@@ -620,6 +620,8 @@
         "pg_alert_underrun": "Kısa sürdü",
         "pg_alert_did_not_finish": "Bitmedi",
         "pg_alert_discarded": "Sahte döngü veya tahliye olarak atıldı",
+        "pg_discard_ghost": "sahte döngü",
+        "pg_discard_pump_out": "tahliye",
         "pg_alert_false_end": "Birden fazla döngüye bölündü",
         "pg_alert_unmatched": "Eşleşmedi",
         "pg_alert_ambiguous": "Belirsiz eşleşme",

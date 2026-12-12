@@ -595,6 +595,8 @@
     "pg_alert_ambiguous": "Ambiguous match",
     "pg_alert_did_not_finish": "Did not finish",
     "pg_alert_discarded": "Discarded as a ghost or pump-out",
+    "pg_discard_ghost": "ghost",
+    "pg_discard_pump_out": "pump-out",
     "pg_alert_energy": "Energy anomaly",
     "pg_alert_false_end": "Split into multiple cycles",
     "pg_alert_indefinite": "Would run indefinitely",

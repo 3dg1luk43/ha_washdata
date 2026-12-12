@@ -621,6 +621,8 @@
     "pg_alert_underrun": "По-кратко от обичайното",
     "pg_alert_did_not_finish": "Не завърши",
     "pg_alert_discarded": "Отхвърлен като фалшив цикъл или източване",
+    "pg_discard_ghost": "фалшив цикъл",
+    "pg_discard_pump_out": "източване",
     "pg_alert_false_end": "Разделен на няколко цикъла",
     "pg_alert_unmatched": "Без съвпадение",
     "pg_alert_ambiguous": "Двусмислено съвпадение",

@@ -633,6 +633,8 @@
     "pg_alert_underrun": "Коротше звичайного",
     "pg_alert_did_not_finish": "Не завершився",
     "pg_alert_discarded": "Відкинуто як фантомний цикл або злив",
+    "pg_discard_ghost": "фантомний цикл",
+    "pg_discard_pump_out": "злив",
     "pg_alert_false_end": "Розбито на кілька циклів",
     "pg_alert_unmatched": "Без збігу",
     "pg_alert_ambiguous": "Неоднозначний збіг",

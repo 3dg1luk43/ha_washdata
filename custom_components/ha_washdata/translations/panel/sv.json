@@ -625,6 +625,8 @@
     "pg_alert_underrun": "För kort",
     "pg_alert_did_not_finish": "Slutfördes inte",
     "pg_alert_discarded": "Kasserad som spökcykel eller tömning",
+    "pg_discard_ghost": "spökcykel",
+    "pg_discard_pump_out": "tömning",
     "pg_alert_false_end": "Uppdelad i flera cykler",
     "pg_alert_unmatched": "Ingen matchning",
     "pg_alert_ambiguous": "Tvetydig matchning",

@@ -1836,6 +1836,10 @@ class LearningManager:
                 answered,
                 may_promote=answered.get("label_source") == "manual",
                 keep=before == (answered.get("profile_name"), answered.get("duration")),
+                # Why the run was filed interrupted is the filed length's question;
+                # whether it reached the programme is the corrected one's (PR #558
+                # review).
+                filed_duration_s=before[1],
             )
 
         # Remove from pending (add_pending_feedback was wrapper, remove is direct)

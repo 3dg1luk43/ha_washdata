@@ -3,17 +3,17 @@
   "assets": {
     "ha-washdata-panel.js": {
       "artifact": "ha-washdata-panel.min.js",
-      "source_sha256": "4a07ffd11869ba0c4593ad9cd6b3372530774b97f4cb9508fcba9351b5da7c00",
-      "artifact_sha256": "ac51c87b07bbe9d5b72621cb60ccaab18a7744f8f7001bb546142ee47d12b764",
-      "source_bytes": 1117558,
-      "artifact_bytes": 691796
+      "source_sha256": "79eb5d2aee3a7c96854c6aac4cdb21440b5bb326dfa10948994822bee1d51dd8",
+      "artifact_sha256": "809175602d6f7252bffb33fd2d06d466b65378f08860d7b87bac51fb63df8322",
+      "source_bytes": 1118794,
+      "artifact_bytes": 692300
     },
     "ha-washdata-card.js": {
       "artifact": "ha-washdata-card.min.js",
-      "source_sha256": "7077c27a00014dd1553d009abdd63ba1a3547ac2b842fe85e5aa1402ede678e3",
-      "artifact_sha256": "0beacbbd33177400b67357e1ed35febc6c705165077b21b70150f7d8c017c766",
-      "source_bytes": 81839,
-      "artifact_bytes": 43581
+      "source_sha256": "c7f7647f1e856d8d88df0eeb6cbc6bf94f4a8e54e3843cddb541c8b26ab5de7c",
+      "artifact_sha256": "4b1b09ef58ff632846d6c098978ef9dd05a206916464023463181a56787de175",
+      "source_bytes": 82199,
+      "artifact_bytes": 43727
     }
   }
 }

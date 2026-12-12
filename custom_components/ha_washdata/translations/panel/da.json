@@ -625,6 +625,8 @@
     "pg_alert_underrun": "For kort",
     "pg_alert_did_not_finish": "Blev ikke fuldført",
     "pg_alert_discarded": "Kasseret som spøgelsescyklus eller udpumpning",
+    "pg_discard_ghost": "spøgelsescyklus",
+    "pg_discard_pump_out": "udpumpning",
     "pg_alert_false_end": "Opdelt i flere cyklusser",
     "pg_alert_unmatched": "Uden match",
     "pg_alert_ambiguous": "Tvetydig match",

@@ -8956,7 +8956,7 @@ class HaWashdataPanel extends HTMLElement {
     const alertRows = alerts.length
       ? alerts.map(a => `<div class="wd-pg-alert" style="border-left-color:${sevColor[a.severity] || sevColor.info}">
           <span style="font-weight:600">${_esc(this._pgAlertLabel(a.code))}</span>
-          <div style="font-size:.78em;color:var(--secondary-text-color)">${_esc(a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || ''))}</div>
+          <div style="font-size:.78em;color:var(--secondary-text-color)">${_esc(this._alertDetail(a))}</div>
         </div>`).join('')
       : `<div style="font-size:.82em;color:var(--success-color,#4caf50)">✓ ${this._t('msg.pg_no_alerts', {}, 'No issues detected in this run.')}</div>`;
     // The reason, then the gate that ended it (item 753), e.g. "timeout · quiet_wait".
@@ -11638,7 +11638,7 @@ class HaWashdataPanel extends HTMLElement {
     // Anomaly detail when hovering inside a detected artifact span.
     (wd.artifacts || []).forEach(a => {
       if (x >= a.start_s && x <= a.end_s) {
-        const detail = a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || '');
+        const detail = this._alertDetail(a);
         lines.push(`<span style="color:var(--warning-color,#ff9800)">⚠ ${_esc(_artifactLabel(a.type, (k, v, f) => this._t(k, v, f)))}</span>: ${_esc(detail)}`);
       }
     });
@@ -12726,7 +12726,7 @@ class HaWashdataPanel extends HTMLElement {
     const arts = (m.mode === 'view' || m.mode === 'review') ? (cur.artifacts || []) : [];
     if (arts.length) {
       const items = arts.map(a => {
-        const detail = a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || '');
+        const detail = this._alertDetail(a);
         return `<li><b>${_esc(_artifactLabel(a.type, (k, v, f) => this._t(k, v, f)))}</b> ${this._t('lbl.at', {}, 'at')} ${_fmtClock(a.start_s)}–${_fmtClock(a.end_s)}: ${_esc(detail)}</li>`;
       }).join('');
       artifactBox = `<div class="wd-card" style="margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--warning-color,#ff9800)">
@@ -15383,6 +15383,20 @@ class HaWashdataPanel extends HTMLElement {
             ((res && res.applied) || []).filter(k => k in (values || {})).map(k => [k, values[k]])
           );
           this._opts = {...(this._opts || {}), ...wrote};
+          // With an off-screen cascade staged, Save and Discard read the baseline
+          // in _preCascadeOpts: it holds what Apply wrote too, and a cascade value
+          // Apply replaced goes unless a cascade staged it again since (PR #558 review).
+          if (this._preCascadeOpts) {
+            this._preCascadeOpts = {...this._preCascadeOpts, ...wrote};
+            const revNow = this._cascadeRev || {};
+            for (const k of Object.keys(wrote)) {
+              if (this._cascadePending && k in this._cascadePending
+                  && (revNow[k] || 0) === (sentCascadeRev[k] || 0)) {
+                delete this._cascadePending[k];
+              }
+            }
+            if (!Object.keys(this._cascadePending || {}).length) this._preCascadeOpts = null;
+          }
         }
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });
@@ -15416,6 +15430,22 @@ class HaWashdataPanel extends HTMLElement {
         await this._fetchSuggestions(eid);
       }
     });
+  }
+
+  // A replay alert's detail in the user's language. A discard alert names its
+  // reasons by code, each translated here (PR #558 review).
+  _alertDetail(a) {
+    if (!a || !a.detail_key) return (a && a.detail) || '';
+    const params = { ...(a.detail_params || {}) };
+    if (Array.isArray(params.reason_codes)) {
+      const names = {
+        ghost: this._tText('lbl.pg_discard_ghost', {}, 'ghost'),
+        pump_out: this._tText('lbl.pg_discard_pump_out', {}, 'pump-out'),
+      };
+      params.reasons = params.reason_codes.map(c => names[c] || String(c)).join(', ');
+      delete params.reason_codes;
+    }
+    return this._tText(a.detail_key, params, a.detail || '');
   }
 
   _onActSuggestions(a, btn, dev, eid, sr) {

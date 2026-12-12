@@ -614,6 +614,8 @@
         "pg_alert_underrun": "너무 짧음",
         "pg_alert_did_not_finish": "미완료",
         "pg_alert_discarded": "허위 사이클 또는 배수로 폐기됨",
+        "pg_discard_ghost": "허위 사이클",
+        "pg_discard_pump_out": "배수",
         "pg_alert_false_end": "여러 사이클로 분할됨",
         "pg_alert_unmatched": "매칭 안 됨",
         "pg_alert_ambiguous": "모호한 매칭",

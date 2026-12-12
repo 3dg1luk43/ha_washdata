@@ -538,7 +538,7 @@ class _MockProfileStoreForLearning:
     async def async_rebuild_envelope(self, profile_name: str) -> None:
         self.rebuilt_profiles.append(profile_name)
 
-    def settle_promotion(self, cycle, *, may_promote, keep=False):  # noqa: ARG002
+    def settle_promotion(self, cycle, *, may_promote, keep=False, filed_duration_s=None):  # noqa: ARG002
         return None  # register item 727a; its own tests use the real store
 
 

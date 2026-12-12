@@ -633,6 +633,8 @@
     "pg_alert_underrun": "Skrajšanje",
     "pg_alert_did_not_finish": "Ni končano",
     "pg_alert_discarded": "Zavrženo kot lažni cikel ali izčrpavanje",
+    "pg_discard_ghost": "lažni cikel",
+    "pg_discard_pump_out": "izčrpavanje",
     "pg_alert_false_end": "Razdeljeno na več ciklov",
     "pg_alert_unmatched": "Brez ujemanja",
     "pg_alert_ambiguous": "Dvoumno ujemanje",

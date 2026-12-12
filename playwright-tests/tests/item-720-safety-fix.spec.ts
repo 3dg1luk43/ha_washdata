@@ -547,3 +547,36 @@ test('a cascade value staged while Apply refreshes the settings survives it', as
     return { pending: el._cascadePending, aw: el._opts.anti_wrinkle_max_power, stop: el._opts.stop_threshold_w };
   }), { timeout: 5_000 }).toEqual({ pending: { anti_wrinkle_max_power: 100 }, aw: 100, stop: 2.75 });
 });
+
+test('Apply fix moves the cascade baseline when the settings refresh fails', async ({ page }) => {
+  // PR #558 review round 31: with an off-screen cascade staged, Apply updated only
+  // _opts; the baseline Save compares with kept the old Stop, so an edit back to
+  // that value was never sent, and Discard restored the stale baseline.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._preCascadeOpts = JSON.parse(JSON.stringify(el._opts));
+    el._cascadePending = { watchdog_interval: 11 };
+    el._opts = { ...el._opts, watchdog_interval: 11 };
+    (window as any).__ws_handlers['ha_washdata/get_options'] = () => Promise.reject(new Error('offline'));
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast').first()).toBeVisible({ timeout: 5_000 });
+  await page.waitForTimeout(300);
+  const st = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return {
+      base: { stop: el._preCascadeOpts && el._preCascadeOpts.stop_threshold_w,
+              start: el._preCascadeOpts && el._preCascadeOpts.start_threshold_w,
+              wd: el._preCascadeOpts && el._preCascadeOpts.watchdog_interval },
+      pending: el._cascadePending,
+    };
+  });
+  expect(st.base).toEqual({ stop: 2.75, start: 3.44, wd: options.watchdog_interval });
+  expect(st.pending).toEqual({ watchdog_interval: 11 });
+});

@@ -620,6 +620,8 @@
     "pg_alert_underrun": "Kestis lühemalt",
     "pg_alert_did_not_finish": "Ei lõpetanud",
     "pg_alert_discarded": "Hüljatud kui kummitustsükkel või väljapumpamine",
+    "pg_discard_ghost": "kummitustsükkel",
+    "pg_discard_pump_out": "väljapumpamine",
     "pg_alert_false_end": "Jagunes mitmeks tsükliks",
     "pg_alert_unmatched": "Vasteta",
     "pg_alert_ambiguous": "Ebaselge vaste",

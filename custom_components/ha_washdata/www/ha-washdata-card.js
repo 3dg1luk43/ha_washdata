@@ -184,7 +184,7 @@ class WashDataCard extends HTMLElement {
       throw new Error("Please define entities for the glance layout");
     }
     // A resume stamp belongs to the appliance it was taken on (PR #558 review).
-    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._wasStill = false; }
+    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; }
     this._cfg = { ...config, layout };
     // An armed Mark done belongs to the appliance and config it was armed on; so do
     // a failed one's message and a call still running (PR #558 review).
@@ -1277,9 +1277,14 @@ class WashDataCard extends HTMLElement {
     const changed = Date.parse(tr.last_changed || "");
     // Only a return to running ends a stand-still (a pause or a stall); any other
     // state change moved "Done at" later (PR #558 review).
-    const running = stateObj && String(stateObj.state).toLowerCase() === "running";
-    const ran = running ? Date.parse(stateObj.last_changed || "") : NaN;
-    const resumed = Math.max(isFinite(ran) ? ran : -Infinity,
+    const sNow = stateObj ? String(stateObj.state).toLowerCase() : "";
+    const ran = sNow === "running" ? Date.parse(stateObj.last_changed || "") : NaN;
+    // The cycle's last return to running stays its base through paused and ending;
+    // a newer reading still replaces it, and a stop or a new start clears it (PR
+    // #558 review).
+    if (isFinite(ran)) this._ranAt = ran;
+    else if (!["paused", "ending", "anti_wrinkle"].includes(sNow)) this._ranAt = undefined;
+    const resumed = Math.max(isFinite(this._ranAt) ? this._ranAt : -Infinity,
       isFinite(this._resumeAt) ? this._resumeAt : -Infinity);
     const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();

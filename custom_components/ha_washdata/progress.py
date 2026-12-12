@@ -248,12 +248,18 @@ def anticrease_tail_evidence(
             ref = env.get("tail_ref") if isinstance(env, dict) else None
             if not isinstance(ref, dict):
                 continue
-            tails5 += int(ref.get("tails5") or 0)
-            pulsed += int(ref.get("pulsed") or 0)
-            if int(ref.get("n") or 0) < ETA_TAIL_MIN_MEMBERS:
-                continue
-            rated += 1
-            habit += _hr_tail_habit(ref)
+            try:
+                ref_tails5 = int(ref.get("tails5") or 0)
+                ref_pulsed = int(ref.get("pulsed") or 0)
+                ref_rated = int(ref.get("n") or 0) >= ETA_TAIL_MIN_MEMBERS
+                ref_habit = _hr_tail_habit(ref) if ref_rated else False
+            except (TypeError, ValueError, OverflowError):
+                continue  # one unreadable reference (an import) keeps the others' evidence
+            tails5 += ref_tails5
+            pulsed += ref_pulsed
+            if ref_rated:
+                rated += 1
+                habit += ref_habit
         has_pulses = (
             tails5 >= TAIL_PULSE_HABIT_MIN_TAILS and pulsed >= TAIL_PULSE_HABIT_SHARE * tails5
         )

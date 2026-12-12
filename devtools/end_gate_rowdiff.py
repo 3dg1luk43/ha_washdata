@@ -132,16 +132,17 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
     """One verdict for a changed row pair, None when nothing changed."""
     if not _changed(b, a):
         return None
+    # An undetected run counts no cut and reads as "early" in ``_prog_early``: name
+    # it before the early branch can claim it (PR #558 review). Older rows carry no
+    # ``detected``.
+    if b.get("detected", True) and not a.get("detected", True):
+        return "detection lost"
     be, ae = EG._prog_early(b), EG._prog_early(a)  # noqa: SLF001
     bc, ac = _cut(b), _cut(a)
     if ae and not be:
         return "new early"
     if ac and not bc:
         return "new cut"
-    # An undetected run counts no cut and may stay "early": never a fix (PR #558
-    # review). Older rows carry no ``detected``.
-    if b.get("detected", True) and not a.get("detected", True):
-        return "detection lost"
     if be and not ae:
         return "early fixed"
     if bc and not ac:

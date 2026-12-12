@@ -25,6 +25,15 @@ DEVICE=$($HACTL device-id --entry "$ENTRY" | tail -1)
 echo "entry_id: $ENTRY  device_id: $DEVICE"
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%S)
 
+cleanup() {  # on any exit: no recording left running, options and sensor restored
+  local rc=$?
+  $HACTL call ha_washdata.record_stop device_id="$DEVICE" > /dev/null 2>&1 || true
+  $HACTL set-options "$ENTRY" notify_recording_enabled=false notify_recording_warn_hours=8 > /dev/null 2>&1 || true
+  $HACTL set "$SENSOR" 0 > /dev/null 2>&1 || true
+  exit "$rc"
+}
+trap cleanup EXIT
+
 echo
 echo "== the card on, the warning after 0.01 h (36 s)"
 $HACTL set-options "$ENTRY" \
@@ -118,10 +127,11 @@ EOF
 
 echo
 echo "== nothing rejected or raised"
-$HACTL errors --since "$SINCE"
-
-echo
-echo "== restore"
-$HACTL set-options "$ENTRY" notify_recording_enabled=false notify_recording_warn_hours=8 > /dev/null
-$HACTL set "$SENSOR" 0 > /dev/null
+ERR=$($HACTL errors --since "$SINCE" 2>/dev/null | grep -i -E "ha_washdata|Traceback|MultipleInvalid" || true)
+if [ -n "$ERR" ]; then
+  echo "$ERR"
+  echo "FAIL: errors logged during the check"
+  exit 1
+fi
+echo "  PASS  no ha_washdata error, traceback or schema rejection"
 echo "ALL CHECKS PASSED"

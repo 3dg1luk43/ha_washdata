@@ -625,6 +625,8 @@
     "pg_alert_underrun": "Te kort",
     "pg_alert_did_not_finish": "Niet voltooid",
     "pg_alert_discarded": "Verworpen als spookcyclus of wegpompen",
+    "pg_discard_ghost": "spookcyclus",
+    "pg_discard_pump_out": "wegpompen",
     "pg_alert_false_end": "Opgesplitst in meerdere cycli",
     "pg_alert_unmatched": "Geen match",
     "pg_alert_ambiguous": "Dubbelzinnige match",

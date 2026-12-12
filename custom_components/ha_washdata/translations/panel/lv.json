@@ -626,6 +626,8 @@
     "pg_alert_underrun": "Par īsu",
     "pg_alert_did_not_finish": "Nepabeidzās",
     "pg_alert_discarded": "Atmests kā viltus cikls vai ūdens izvadīšana",
+    "pg_discard_ghost": "viltus cikls",
+    "pg_discard_pump_out": "ūdens izvadīšana",
     "pg_alert_false_end": "Sadalījās vairākos ciklos",
     "pg_alert_unmatched": "Bez atbilstības",
     "pg_alert_ambiguous": "Neskaidra atbilstība",

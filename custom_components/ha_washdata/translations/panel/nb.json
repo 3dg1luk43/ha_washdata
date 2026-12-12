@@ -625,6 +625,8 @@
     "pg_alert_underrun": "For kort",
     "pg_alert_did_not_finish": "Ble ikke fullført",
     "pg_alert_discarded": "Forkastet som spøkelsessyklus eller tømming",
+    "pg_discard_ghost": "spøkelsessyklus",
+    "pg_discard_pump_out": "tømming",
     "pg_alert_false_end": "Delt i flere sykluser",
     "pg_alert_unmatched": "Uten treff",
     "pg_alert_ambiguous": "Tvetydig treff",

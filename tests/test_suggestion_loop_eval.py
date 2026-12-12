@@ -947,3 +947,27 @@ def test_a_truncated_replay_is_not_kept_whole():
     _out, _iv, m = loop.assemble([src], {0: rep}, store, cfg, {}, "washing_machine", ())
     assert m["truncated"] == 1 and m["outcome"][0] == [1, "completed"]
     assert loop._kept_whole([src], m["outcome"], m["retained"], m.get("truncated_rows")) == []  # noqa: SLF001
+
+
+def test_a_late_opened_replay_that_lasts_long_enough_is_still_truncated():
+    """PR #558 review round 31: the truncation test read the record's length only.
+    A record opened 600 s into a 1000 s activity and run on the quiet tail lasts
+    1000 s but covers 400 s of it: truncated, not kept whole."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    src = {"id": "t2", "profile_name": "Eco", "status": "completed", "duration": 1600.0,
+           "power_data": [[float(t), 500.0] for t in range(0, 1001, 10)]
+           + [[float(t), 0.0] for t in range(1010, 1601, 10)]}
+    cd = {"id": "r2", "status": "completed", "duration": 1000.0,
+          "start_time": "2026-01-01T10:10:00+00:00",
+          "power_data": [[float(t), 500.0] for t in range(0, 401, 10)]
+          + [[float(t), 0.0] for t in range(410, 1001, 10)]}
+    rep = {"captured": [cd], "ends": [1600.0], "committed": [], "promoted": [],
+           "base": datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc), "work_end": None,
+           "idle_above_stop": False}
+    store = SimpleNamespace(_add_cycle_data=lambda cd, target, id_pool: target.append(cd))
+    cfg = SimpleNamespace(stop_threshold_w=2.0)
+    _out, _iv, m = loop.assemble([src], {0: rep}, store, cfg, {}, "washing_machine", ())
+    assert m["truncated"] == 1
+    assert loop._kept_whole([src], m["outcome"], m["retained"], m.get("truncated_rows")) == []  # noqa: SLF001

@@ -1349,7 +1349,12 @@ _TASK_COMMANDS = frozenset({"subscribe_tasks", "cancel_task", "get_task_result"}
 # user could stop an admin's history import or reprocess. Read-level kinds are the
 # what-if Playground runs; admin kinds are started by admin-only commands.
 _READ_TASK_KINDS = frozenset({"pg_history", "pg_sweep", "pg_detail"})
-_ADMIN_TASK_KINDS = frozenset({"reprocess", "history_import", "history_import_apply"})
+# Started only by admin commands, so only an admin may cancel them; the two Store
+# uploads publish under the install-wide account (PR #558 review).
+_ADMIN_TASK_KINDS = frozenset({
+    "reprocess", "history_import", "history_import_apply",
+    "store_upload_cycle", "store_upload",
+})
 
 
 def _rbac_ok(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> bool:

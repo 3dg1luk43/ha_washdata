@@ -625,6 +625,8 @@
     "pg_alert_underrun": "Of stutt",
     "pg_alert_did_not_finish": "Lauk ekki",
     "pg_alert_discarded": "Fleygt sem draugalotu eða útdælingu",
+    "pg_discard_ghost": "draugalota",
+    "pg_discard_pump_out": "útdæling",
     "pg_alert_false_end": "Skipt í margar lotur",
     "pg_alert_unmatched": "Engin samsvörun",
     "pg_alert_ambiguous": "Óljós samsvörun",

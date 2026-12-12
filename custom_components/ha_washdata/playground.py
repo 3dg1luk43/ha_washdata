@@ -462,6 +462,11 @@ def _matching_config(store: Any, in_progress: bool = False) -> dict[str, Any]:
     }
 
 
+# English fallback names of the discard codes; the panel shows
+# ``lbl.pg_discard_<code>`` (PR #558 review).
+_DISCARD_NAMES_EN = {"ghost": "ghost", "pump_out": "pump-out"}
+
+
 def _alert(code: str, severity: str, detail: str, **params: Any) -> dict[str, Any]:
     """A replay alert: the panel shows ``msg.pg_alert_<code>_detail`` with
     ``params``, the English ``detail`` its fallback (no UI strings in Python)."""
@@ -2094,9 +2099,13 @@ class _DetailSim:
         if not outcome["detected"] and dropped:
             # It did end, as a run the manager discards (a ghost or a dishwasher
             # pump-out, item 568): not a replay that never reached an end.
-            why = ", ".join(sorted(set(dropped)))
+            # The codes for the panel to name in its language; ``reasons`` is the
+            # English list for older panels (PR #558 review).
+            codes = sorted(set(dropped))
+            why = ", ".join(_DISCARD_NAMES_EN.get(c, c) for c in codes)
             alerts.append(_alert("discarded", "warn",
-                                 f"Every end in the replay was discarded: {why}.", reasons=why))
+                                 f"Every end in the replay was discarded: {why}.",
+                                 reasons=why, reason_codes=codes))
         elif not outcome["detected"]:
             alerts.append(_alert("did_not_finish", "error",
                                  "Cycle never reached a terminal state in the replay."))

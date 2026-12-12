@@ -620,6 +620,8 @@
         "pg_alert_underrun": "Alulfutás",
         "pg_alert_did_not_finish": "Nem fejeződött be",
         "pg_alert_discarded": "Fantomciklusként vagy leeresztésként elvetve",
+        "pg_discard_ghost": "fantomciklus",
+        "pg_discard_pump_out": "leeresztés",
         "pg_alert_false_end": "Több ciklusra bomlott",
         "pg_alert_unmatched": "Nincs egyezés",
         "pg_alert_ambiguous": "Bizonytalan egyezés",

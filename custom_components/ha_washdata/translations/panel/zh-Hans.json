@@ -614,6 +614,8 @@
         "pg_alert_underrun": "运行过短",
         "pg_alert_did_not_finish": "未完成",
         "pg_alert_discarded": "判为误检周期或排水并丢弃",
+        "pg_discard_ghost": "误检周期",
+        "pg_discard_pump_out": "排水",
         "pg_alert_false_end": "拆分为多个周期",
         "pg_alert_unmatched": "未匹配",
         "pg_alert_ambiguous": "匹配不明确",

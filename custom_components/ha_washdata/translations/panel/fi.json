@@ -620,6 +620,8 @@
     "pg_alert_underrun": "Alitus",
     "pg_alert_did_not_finish": "Ei valmistunut",
     "pg_alert_discarded": "Hylätty haamujaksona tai vedenpoistona",
+    "pg_discard_ghost": "haamujakso",
+    "pg_discard_pump_out": "vedenpoisto",
     "pg_alert_false_end": "Jakautui useaan sykliin",
     "pg_alert_unmatched": "Ei osumaa",
     "pg_alert_ambiguous": "Epäselvä osuma",

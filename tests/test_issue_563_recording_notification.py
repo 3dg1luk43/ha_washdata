@@ -167,6 +167,23 @@ async def test_a_forgotten_recording_is_warned_about_each_period(
     assert len([c for c in _cards(calls) if "has been recording" in c.data["message"]]) == 2
 
 
+async def test_a_tiny_warning_period_is_bounded_not_a_crash(
+    hass: HomeAssistant, setup_washdata_entry, freezer
+) -> None:
+    """A stored 1e-310 h passed the >= 0 check; the division then overflowed in
+    the timer callback, which left no timer armed (PR #558 review)."""
+    _entry, manager, calls = await _setup(
+        hass, setup_washdata_entry, **{CONF_NOTIFY_RECORDING_WARN_HOURS: 1e-310}
+    )
+    await manager.async_start_recording()
+    await hass.async_block_till_done()
+    await _wait(hass, freezer, 40)
+    await _wait(hass, freezer, 40)
+    assert manager._remove_recording_timer is not None
+    warnings = [c for c in _cards(calls) if "has been recording" in c.data["message"]]
+    assert len(warnings) == 2  # bounded at 0.01 h (36 s): at 36 s and 72 s
+
+
 async def test_with_the_card_off_the_warning_reaches_the_finish_phones(
     hass: HomeAssistant, setup_washdata_entry, freezer
 ) -> None:

@@ -633,6 +633,8 @@
     "pg_alert_underrun": "Короче обычного",
     "pg_alert_did_not_finish": "Не завершился",
     "pg_alert_discarded": "Отброшен как ложный цикл или слив",
+    "pg_discard_ghost": "ложный цикл",
+    "pg_discard_pump_out": "слив",
     "pg_alert_false_end": "Разбит на несколько циклов",
     "pg_alert_unmatched": "Без совпадения",
     "pg_alert_ambiguous": "Неоднозначное совпадение",

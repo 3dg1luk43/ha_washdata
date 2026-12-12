@@ -1110,19 +1110,21 @@ def cycle_end_label_verdict(
 
 
 def interrupted_by_minimum_only(
-    cycle: Any, *, interrupted_min_s: Any, completion_min_s: Any
+    cycle: Any, *, interrupted_min_s: Any, completion_min_s: Any, duration_s: Any = None
 ) -> bool:
     """Whether only the Completion Minimum made this end interrupted (register item 725).
 
     Interrupted after a natural end (``COMPLETION_BY_PROGRAMME_REASONS``), at least
-    the false-start floor and under the minimum. Pure, never raises.
+    the false-start floor and under the minimum. ``duration_s``: the length the run
+    was filed with, when a correction has since replaced ``duration`` (PR #558
+    review). Pure, never raises.
     """
     try:
         if cycle.get("status") != "interrupted":
             return False
         if cycle.get("termination_reason") not in COMPLETION_BY_PROGRAMME_REASONS:
             return False
-        duration = profile_duration(cycle.get("duration"))
+        duration = profile_duration(cycle.get("duration") if duration_s is None else duration_s)
         return duration is not None and (
             float(interrupted_min_s) <= duration < float(completion_min_s)
         )
@@ -1152,7 +1154,8 @@ def filed_minima(cycle: Any, fallback: tuple[Any, Any]) -> tuple[Any, Any]:
 
 
 def completed_by_programme(
-    cycle: Any, programme_s: Any, *, interrupted_min_s: Any, completion_min_s: Any
+    cycle: Any, programme_s: Any, *, interrupted_min_s: Any, completion_min_s: Any,
+    filed_duration_s: Any = None,
 ) -> bool:
     """Whether an interrupted cycle ended as its labelled programme (register item 725).
 
@@ -1160,12 +1163,15 @@ def completed_by_programme(
     ``programme_s`` the labelled programme's median length (its ``avg_duration``
     without two labelled cycles). True when only the Completion Minimum made it
     interrupted (:func:`interrupted_by_minimum_only`) and it is no underrun of that
-    programme (``CYCLE_UNDERRUN_ANOMALY_RATIO``, the underrun badge's test). Pure,
-    never raises.
+    programme (``CYCLE_UNDERRUN_ANOMALY_RATIO``, the underrun badge's test).
+    ``filed_duration_s``: the length the run was filed with, when a corrected
+    ``duration`` replaced it; the minimum is judged on it, the programme length on
+    the corrected one. Pure, never raises.
     """
     try:
         if not cycle.get("profile_name") or not interrupted_by_minimum_only(
-            cycle, interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s
+            cycle, interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
+            duration_s=filed_duration_s,
         ):
             return False
         return reaches_programme_length(cycle.get("duration"), programme_s)
@@ -1213,6 +1219,7 @@ def promotion_change(
     keep: bool = False,
     interrupted_min_s: Any = None,
     completion_min_s: Any = None,
+    filed_duration_s: Any = None,
 ) -> str | None:
     """How a stored cycle's status follows its label (register items 725, 727a).
 
@@ -1226,7 +1233,8 @@ def promotion_change(
     same programme), which never reverts, since the median moves as runs are
     added. An unmarked interrupted cycle is ``PROMOTE`` when ``may_promote`` (a
     label the user set) and :func:`completed_by_programme` holds with the given
-    minima (both required). None: nothing changes. Pure, never raises.
+    minima (both required; ``filed_duration_s`` as there). None: nothing changes.
+    Pure, never raises.
     """
     try:
         if cycle.get("status_promoted") and cycle.get("status") == "completed":
@@ -1244,6 +1252,7 @@ def promotion_change(
             and completed_by_programme(
                 cycle, programme_s,
                 interrupted_min_s=interrupted_min_s, completion_min_s=completion_min_s,
+                filed_duration_s=filed_duration_s,
             )
         ):
             return PROMOTE

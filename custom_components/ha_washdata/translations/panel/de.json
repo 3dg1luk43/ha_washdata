@@ -625,6 +625,8 @@
     "pg_alert_underrun": "Zu kurz",
     "pg_alert_did_not_finish": "Nicht abgeschlossen",
     "pg_alert_discarded": "Als Geisterzyklus oder Abpumpen verworfen",
+    "pg_discard_ghost": "Geisterzyklus",
+    "pg_discard_pump_out": "Abpumpen",
     "pg_alert_false_end": "In mehrere Zyklen geteilt",
     "pg_alert_unmatched": "Nicht zugeordnet",
     "pg_alert_ambiguous": "Mehrdeutige Übereinstimmung",

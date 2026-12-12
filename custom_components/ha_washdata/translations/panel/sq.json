@@ -612,6 +612,8 @@
         "pg_alert_underrun": "Zgjati më shkurt",
         "pg_alert_did_not_finish": "Nuk përfundoi",
         "pg_alert_discarded": "U hodh poshtë si fantazmë ose zbrazje",
+        "pg_discard_ghost": "fantazmë",
+        "pg_discard_pump_out": "zbrazje",
         "pg_alert_false_end": "U nda në disa cikle",
         "pg_alert_unmatched": "Pa përputhje",
         "pg_alert_ambiguous": "Përputhje e paqartë",

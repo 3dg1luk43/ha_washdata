@@ -317,6 +317,10 @@ _TYPICAL_RUN_CYCLES = 20
 # which must never deliver it as a visible message.
 # The options.error.* strings the manager formats itself, as strings.json has them:
 # used only when no translation catalogue loads (a test keeps them equal).
+# The long-recording warning period's bounds, in hours (#563).
+_RECORDING_WARN_MIN_H = 0.01
+_RECORDING_WARN_MAX_H = 24.0 * 365
+
 UI_STRING_FALLBACKS: dict[str, str] = {
     "timer_default_message": "{device}: {minutes} min timer",
     "timer_pause_action_title": "Resume Cycle",
@@ -3622,7 +3626,7 @@ class WashDataManager:
             # is owed again if the switch comes back on for the same load.
             if self._clean_reminder_held() and self._notified_clean_laundry:
                 self._held_reminder_resend = True
-                self._held_resend_reached.clear()
+                self._held_resend_reached = self._queued_clean_skip()
             self._drop_held_clean_reminders()
 
         # Re-subscribe to external cycle end trigger
@@ -4407,8 +4411,11 @@ class WashDataManager:
             ),
             # Phones an arrival already gave the held reminder: its resend skips
             # them after a restart too (PR #558 review).
-            "held_reached": (
-                sorted(self._held_resend_reached) if self._held_reminder_resend else []
+            # A resend the presence queue holds keeps them as its skip list, which
+            # the queue does not persist for a Clean reminder (PR #558 review).
+            "held_reached": sorted(
+                self._held_resend_reached if self._held_reminder_resend
+                else self._queued_clean_skip()
             ),
             "nag_home_waits": {
                 person: dt_util.as_utc(since).isoformat()
@@ -4899,7 +4906,7 @@ class WashDataManager:
                 for n in self._pending_notifications
             ):
                 self._held_reminder_resend = True
-                self._held_resend_reached.clear()
+                self._held_resend_reached = self._queued_clean_skip()
             self._pending_notifications = []
 
     @callback
@@ -8589,14 +8596,18 @@ class WashDataManager:
 
         # Reset pause tracking for the next cycle, unless a start probe opened after
         # this end was paused: that pause, and the Resume that turns its switch back
-        # on, are the probe's (PR #558 review).
+        # on, are the probe's (PR #558 review). Owned means pressed after the probe
+        # began, not after this end: a Finish backdates the end to the last activity,
+        # so a pause pressed on this run can postdate it (PR #558 review).
         pause_start = self._user_pause_start
+        probe_start = self.detector.current_cycle_start
         if not (
             self._is_user_paused
             and self.detector.state == STATE_STARTING
             and isinstance(pause_start, datetime)
+            and isinstance(probe_start, datetime)
             and ended_at is not None
-            and pause_start >= ended_at
+            and pause_start >= max(ended_at, probe_start)
         ):
             self._is_user_paused = False
             self._user_pause_start = None
@@ -10844,6 +10855,16 @@ class WashDataManager:
             for n in (*self._pending_notifications, *self._quiet_pending_notifications)
         )
 
+    def _queued_clean_skip(self) -> set[str]:
+        """The phones a held unload reminder in the queues skips: those an arrival
+        already gave it (PR #558 review)."""
+        return {
+            service
+            for n in (*self._pending_notifications, *self._quiet_pending_notifications)
+            if n.get("event_type") == NOTIFY_EVENT_CLEAN
+            for service in _held_skip_of(n)
+        }
+
     # ------------------------------------------------------------------
     # "Remind me at home" (register item 760)
     # ------------------------------------------------------------------
@@ -12867,9 +12888,9 @@ class WashDataManager:
 
     async def async_terminate_cycle(self) -> bool:
         """Finish the current cycle via user request (register item 753): it ended
-        and WashData missed it. False when the press changed nothing: no cycle, or
-        an ended run still waiting for its label, which the detector keeps (PR #558
-        review); the panel then says so instead of "Cycle finished"."""
+        and WashData missed it. False when the press changed nothing: no cycle, a run
+        that already ended, or one still waiting for its label, which the detector
+        keeps (PR #558 review); the panel then says so instead of "Cycle finished"."""
         self._logger.warning("Finishing cycle by user request")
 
         # A manual recording pins the shown state at running (check_state) while the
@@ -12886,6 +12907,11 @@ class WashDataManager:
         det_state = self.detector.state
         if det_state == STATE_OFF or (
             det_state == STATE_INTERRUPTED and self.detector.end_label_pending
+        ) or (
+            # A run that already ended, shown until the state times out: the
+            # detector has no cycle left to finish (PR #558 review).
+            det_state in (STATE_FINISHED, STATE_INTERRUPTED, STATE_FORCE_STOPPED)
+            and self.detector.current_cycle_start is None
         ):
             self._notify_update()
             return stopped_recording
@@ -12934,10 +12960,12 @@ class WashDataManager:
             options.get(CONF_NOTIFY_RECORDING_WARN_HOURS, DEFAULT_NOTIFY_RECORDING_WARN_HOURS),
             float,
         )
-        self._notify_recording_warn_hours = (
-            float(hours) if hours is not None and hours >= 0
-            else float(DEFAULT_NOTIFY_RECORDING_WARN_HOURS)
-        )
+        if hours is None or not math.isfinite(hours) or hours < 0:
+            hours = DEFAULT_NOTIFY_RECORDING_WARN_HOURS
+        elif hours > 0:
+            # 0 is off; anything else is a period HA can schedule (36 s to a year).
+            hours = min(max(hours, _RECORDING_WARN_MIN_H), _RECORDING_WARN_MAX_H)
+        self._notify_recording_warn_hours = float(hours)
 
     @property
     def _recording_tag(self) -> str:
@@ -13246,7 +13274,10 @@ class WashDataManager:
                 self._notify_update()
                 return True
             stopped_recording = True
-        ended = self.detector.user_cancel(drawing=self._sensor_drawing_now())
+        # An unreadable sensor is no proof the appliance is idle: its last low
+        # reading may be stale, so the restart lockout stays (PR #558 review).
+        drawing = self._live_power_state() is None or self._sensor_drawing_now()
+        ended = self.detector.user_cancel(drawing=drawing)
         self._notify_update()
         return bool(ended or stopped_recording)
 

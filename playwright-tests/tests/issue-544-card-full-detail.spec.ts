@@ -467,6 +467,24 @@ test('a plain change to ending keeps the countdown base', async ({ page }) => {
   await expect(card(page).locator('#meta')).toContainText('Done at 12:40 PM');
 });
 
+test('a change from running to ending keeps the running anchor (PR #558 review)', async ({ page }) => {
+  // The remaining time last changed 20 min before the run started: "Done at" counts
+  // from the start, and a move to ending with no new reading must not drop that.
+  const d = device('running', [], ALL) as any;
+  d.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 20 * 60000).toISOString();
+  d.states['sensor.dw_state'].last_changed = NOW.toISOString();
+  await mount(page, { ...DETAIL, show_finish_time: true }, d);
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
+  await page.evaluate((now: string) => {
+    const el = (window as any).__card;
+    const h = el._hass;
+    const st = { ...h.states };
+    st['sensor.dw_state'] = { ...st['sensor.dw_state'], state: 'ending', last_changed: now, last_updated: now };
+    el.hass = { ...h, states: st };
+  }, NOW.toISOString());
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
+});
+
 test('a pace of one cycle a week is singular', async ({ page }) => {
   // PR #558 review round 17: the card's text had no plural forms.
   const d = device('off', [], ALL) as any;

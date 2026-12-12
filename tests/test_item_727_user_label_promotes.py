@@ -418,6 +418,24 @@ async def test_a_duration_only_answer_settles_under_the_users_label_only(
     assert _get(store, cid)["status"] == expected
 
 
+async def test_a_longer_corrected_duration_still_promotes(
+    store: ProfileStore, mock_hass: Any
+) -> None:
+    """PR #558 review round 31: the review wrote the corrected duration first, so a
+    correction past the Completion Minimum (950 s, filed under 900 s) read as "not
+    interrupted by the minimum" and the run stayed interrupted, while a shorter
+    correction promoted. Why it was interrupted is the filed run's question."""
+    store.get_profiles()["Rinse"] = {"avg_duration": 1000.0}
+    cid = _add(store, _rinse(label="Rinse", source="manual"))
+    _pending(store, cid, "Rinse")
+    lm = LearningManager(mock_hass, "e727", store)
+    with patch("custom_components.ha_washdata.learning.async_dispatcher_send"):
+        assert await lm.async_submit_cycle_feedback(cid, False, corrected_duration=950.0)
+    cyc = _get(store, cid)
+    assert cyc["duration"] == 950.0
+    assert cyc["status"] == "completed"
+
+
 async def test_labelling_a_promoted_run_still_marks_it_reviewed(
     store: ProfileStore, mock_hass: Any
 ) -> None:

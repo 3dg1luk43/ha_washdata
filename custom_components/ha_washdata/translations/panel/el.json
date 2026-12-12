@@ -612,6 +612,8 @@
         "pg_alert_underrun": "Υστέρηση",
         "pg_alert_did_not_finish": "Δεν ολοκληρώθηκε",
         "pg_alert_discarded": "Απορρίφθηκε ως ψευδής κύκλος ή αποστράγγιση",
+        "pg_discard_ghost": "ψευδής κύκλος",
+        "pg_discard_pump_out": "αποστράγγιση",
         "pg_alert_false_end": "Χωρίστηκε σε πολλούς κύκλους",
         "pg_alert_unmatched": "Χωρίς αντιστοίχιση",
         "pg_alert_ambiguous": "Ασαφής αντιστοίχιση",

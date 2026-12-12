@@ -633,6 +633,8 @@
     "pg_alert_underrun": "Skrócenie",
     "pg_alert_did_not_finish": "Nie zakończono",
     "pg_alert_discarded": "Odrzucono jako fałszywy cykl lub odpompowanie",
+    "pg_discard_ghost": "fałszywy cykl",
+    "pg_discard_pump_out": "odpompowanie",
     "pg_alert_false_end": "Podzielono na wiele cykli",
     "pg_alert_unmatched": "Bez dopasowania",
     "pg_alert_ambiguous": "Niejednoznaczne dopasowanie",

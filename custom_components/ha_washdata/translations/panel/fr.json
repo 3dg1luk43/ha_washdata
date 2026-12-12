@@ -543,6 +543,8 @@
     "pg_alert_underrun": "Trop court",
     "pg_alert_did_not_finish": "N'a pas terminé",
     "pg_alert_discarded": "Écarté comme fantôme ou vidange",
+    "pg_discard_ghost": "fantôme",
+    "pg_discard_pump_out": "vidange",
     "pg_alert_false_end": "Divisé en plusieurs cycles",
     "pg_alert_unmatched": "Sans correspondance",
     "pg_alert_ambiguous": "Correspondance ambiguë",

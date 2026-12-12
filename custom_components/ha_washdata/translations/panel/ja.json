@@ -614,6 +614,8 @@
         "pg_alert_underrun": "短すぎ",
         "pg_alert_did_not_finish": "未完了",
         "pg_alert_discarded": "誤検出サイクルまたは排水として破棄",
+        "pg_discard_ghost": "誤検出サイクル",
+        "pg_discard_pump_out": "排水",
         "pg_alert_false_end": "複数サイクルに分割",
         "pg_alert_unmatched": "マッチなし",
         "pg_alert_ambiguous": "あいまいなマッチ",

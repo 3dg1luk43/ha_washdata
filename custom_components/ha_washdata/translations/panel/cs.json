@@ -633,6 +633,8 @@
     "pg_alert_underrun": "Podběh",
     "pg_alert_did_not_finish": "Nedokončeno",
     "pg_alert_discarded": "Zahozeno jako falešný cyklus nebo odčerpání",
+    "pg_discard_ghost": "falešný cyklus",
+    "pg_discard_pump_out": "odčerpání",
     "pg_alert_false_end": "Rozděleno na více cyklů",
     "pg_alert_unmatched": "Bez shody",
     "pg_alert_ambiguous": "Nejednoznačná shoda",

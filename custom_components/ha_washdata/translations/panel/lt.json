@@ -632,6 +632,8 @@
     "pg_alert_underrun": "Per trumpai",
     "pg_alert_did_not_finish": "Nebaigta",
     "pg_alert_discarded": "Atmesta kaip netikras ciklas arba vandens išleidimas",
+    "pg_discard_ghost": "netikras ciklas",
+    "pg_discard_pump_out": "vandens išleidimas",
     "pg_alert_false_end": "Suskilo į kelis ciklus",
     "pg_alert_unmatched": "Be atitikties",
     "pg_alert_ambiguous": "Neaiški atitiktis",

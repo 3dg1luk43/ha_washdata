@@ -503,11 +503,6 @@ def _throttle(points: list[tuple[float, float]], s: float, min_p: float) -> list
     return kept
 
 
-def _active_span(points: list[tuple[float, float]], stop: float) -> float:
-    act = [t for t, p in points if p > stop]
-    return (act[-1] - act[0]) if len(act) >= 2 else 0.0
-
-
 def _real_readings(c: dict) -> list[tuple[float, float]]:
     """The trace's readings without the watchdog's keepalive rows."""
     synthetic = synthetic_offset_keys(c) or set()
@@ -876,8 +871,12 @@ def assemble(
         outcome[idx] = [len(kept), primary.get("status")]
         if rep.get("work_end") is not None and id(primary) in end_at:
             lag[idx] = end_at[id(primary)] - float(rep["work_end"])
-        span = _active_span(_cycle_readings(src), stop)
-        if span > 0 and float(primary.get("duration") or 0.0) < 0.9 * span:
+        act = [t for t, p in _cycle_readings(src) if p > stop]
+        # Placed in time, as the unmatched check does: a record opened late can
+        # reach the length on the quiet tail alone (PR #558 review).
+        if len(act) >= 2 and act[-1] > act[0] and not _covers_activity(
+            primary, act[0], act[-1] - act[0], rep.get("base")
+        ):
             m["truncated"] += 1
             truncated_rows.append(idx)
         for cd in kept:
@@ -1701,15 +1700,21 @@ def _unmatched_split(ended: list[dict], points: list[tuple[float, float]], stop:
     first, span = active
     if len(ended) != 1:
         return True
-    duration = float(ended[0].get("duration") or 0.0)
+    return not _covers_activity(ended[0], first, span, base)
+
+
+def _covers_activity(record: dict, first: float, span: float, base: datetime | None) -> bool:
+    """Whether ``record`` lasts 90% of the active window ``[first, first + span]``
+    and, when ``base`` (the replay's offset 0) places it, covers 90% of it."""
+    duration = float(record.get("duration") or 0.0)
     if duration < 0.9 * span:
-        return True
-    start = _parse_utc(ended[0].get("start_time")) if base is not None else None
-    if start is None:
         return False
+    start = _parse_utc(record.get("start_time")) if base is not None else None
+    if start is None:
+        return True
     opened = (start - base).total_seconds()
     covered = min(opened + duration, first + span) - max(opened, first)
-    return covered < 0.9 * span
+    return covered >= 0.9 * span
 
 
 class _NoProfiles:

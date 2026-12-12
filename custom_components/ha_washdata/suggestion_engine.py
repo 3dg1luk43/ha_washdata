@@ -3087,10 +3087,13 @@ class SuggestionEngine:
         # Never a start in the working band (over ``_STANDBY_PEAK_FRACTION`` of the
         # cycles' median peak): a unit read wrongly would stop every run from
         # starting (review of PR #529).
+        # A Cancel stopped a programme early, so its peak is not the appliance's
+        # working level, as the idle vote already holds (PR #558 review).
         peaks = [
             _cycle_peak_w(c, c.get("power_data") or [])
             for c in self.profile_store.get_past_cycles()[-20:]
             if isinstance(c, dict)
+            and c.get("termination_reason") != TerminationReason.USER_CANCEL
         ]
         peaks = [p for p in peaks if p > 0]
         if peaks and start_min >= _STANDBY_PEAK_FRACTION * float(np.median(peaks)):

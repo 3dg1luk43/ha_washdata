@@ -543,6 +543,8 @@
     "pg_alert_underrun": "Prea scurt",
     "pg_alert_did_not_finish": "Nu s-a terminat",
     "pg_alert_discarded": "Eliminat ca fantomă sau evacuare",
+    "pg_discard_ghost": "fantomă",
+    "pg_discard_pump_out": "evacuare",
     "pg_alert_false_end": "Împărțit în mai multe cicluri",
     "pg_alert_unmatched": "Fără potrivire",
     "pg_alert_ambiguous": "Potrivire ambiguă",

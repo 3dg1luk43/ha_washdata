@@ -621,6 +621,8 @@
         "pg_alert_underrun": "Пократко од вообичаено",
         "pg_alert_did_not_finish": "Не заврши",
         "pg_alert_discarded": "Отфрлен како лажен циклус или испумпување",
+        "pg_discard_ghost": "лажен циклус",
+        "pg_discard_pump_out": "испумпување",
         "pg_alert_false_end": "Поделен на повеќе циклуси",
         "pg_alert_unmatched": "Без совпаѓање",
         "pg_alert_ambiguous": "Двосмислено совпаѓање",

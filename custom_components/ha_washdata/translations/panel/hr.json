@@ -627,6 +627,8 @@
     "pg_alert_underrun": "Skraćenje",
     "pg_alert_did_not_finish": "Nije završeno",
     "pg_alert_discarded": "Odbačeno kao lažni ciklus ili ispumpavanje",
+    "pg_discard_ghost": "lažni ciklus",
+    "pg_discard_pump_out": "ispumpavanje",
     "pg_alert_false_end": "Podijeljeno na više ciklusa",
     "pg_alert_unmatched": "Bez podudaranja",
     "pg_alert_ambiguous": "Nejasno podudaranje",

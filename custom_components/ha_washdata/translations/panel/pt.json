@@ -543,6 +543,8 @@
     "pg_alert_underrun": "Demasiado curto",
     "pg_alert_did_not_finish": "Não terminou",
     "pg_alert_discarded": "Descartado como fantasma ou escoamento",
+    "pg_discard_ghost": "fantasma",
+    "pg_discard_pump_out": "escoamento",
     "pg_alert_false_end": "Dividido em vários ciclos",
     "pg_alert_unmatched": "Sem correspondência",
     "pg_alert_ambiguous": "Correspondência ambígua",

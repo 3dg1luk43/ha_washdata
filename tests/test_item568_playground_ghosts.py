@@ -195,4 +195,4 @@ def test_a_replay_whose_every_end_was_discarded_says_so() -> None:
     codes = {a["code"] for a in out["alerts"]}
     assert out["outcome"]["detected"] is False
     assert "discarded" in codes and "did_not_finish" not in codes
-    assert any("pump_out" in a["detail"] for a in out["alerts"] if a["code"] == "discarded")
+    assert any("pump-out" in a["detail"] for a in out["alerts"] if a["code"] == "discarded")

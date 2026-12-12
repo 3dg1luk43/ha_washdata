@@ -911,11 +911,13 @@ def _cut_short_sources(runs: list[tuple[Any, Any]]) -> list[Any]:
 
 def shapes_profile(cycle: Any, profile_name: str) -> bool:
     """Whether an evidence cycle is one ``profile_name``'s envelope rebuild learns
-    from, its length and learned ``avg_duration`` included. Never raises."""
+    from, its length and learned ``avg_duration`` included. A Cancel never does,
+    whatever status an import kept for it (PR #558 review). Never raises."""
     try:
         return (
             cycle.get("profile_name") == profile_name
             and cycle.get("status") in ("completed", "force_stopped")
+            and cycle.get("termination_reason") != TerminationReason.USER_CANCEL
             and cycle.get("duration", 0) > 60
         )
     except (AttributeError, TypeError):
@@ -5159,7 +5161,8 @@ class ProfileStore:
         without the cycle ``exclude_id`` (the Playground's replayed one).
         ``completed_only``: finished runs only, the programme length item 725
         compares to (an underrun must not qualify another, PR #558 review), never
-        an untrusted hand end, a Cancel or a force end stored completed, each
+        an untrusted hand end, a Cancel, a force end stored completed or a run
+        promoted to completed against this very length (``status_promoted``), each
         at its corrected ``manual_duration`` when plausible, as the envelope
         learns it. ``natural_only``: runs that ended naturally
         (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
@@ -5210,6 +5213,9 @@ class ProfileStore:
                     # A hand stop or a force end is no programme length, even
                     # stored completed (PR #558 review).
                     and c.get("termination_reason") not in _NOT_A_PROGRAMME_LENGTH
+                    # Nor a run promoted against this length: counted, it would
+                    # lower the bar for the next promotion (PR #558 review).
+                    and not c.get("status_promoted")
                 ))
                 and (not natural_only or (
                     c.get("status") in ("completed", "interrupted")
@@ -13251,7 +13257,7 @@ class ProfileStore:
 
     def settle_promotion(
         self, cycle: CycleDict, *, may_promote: bool, keep: bool = False,
-        set_length_s: float | None = None,
+        set_length_s: float | None = None, filed_duration_s: Any = None,
     ) -> str | None:
         """A stored run's status after its label changed (register items 725, 727a).
 
@@ -13265,7 +13271,9 @@ class ProfileStore:
         pushed in by the manager), and without them nothing is promoted.
         ``keep``: neither the label nor the run moved. ``set_length_s``: the
         profile's length as it was before the caller seeded it from this run (a
-        length set by hand), used in place of the seeded one. A promotion marks
+        length set by hand), used in place of the seeded one. ``filed_duration_s``:
+        the run's length before a review corrected it, which decides whether only
+        the Completion Minimum filed it interrupted. A promotion marks
         ``status_promoted = "user_label"``; a revert restores ``interrupted`` and
         drops the marker (``cycle_end`` marks the manager's item 725 promotion).
         Only the status and the marker change: the odometer, lifetime energy and
@@ -13305,6 +13313,7 @@ class ProfileStore:
             may_promote=may_promote, keep=keep,
             interrupted_min_s=filed[0],
             completion_min_s=filed[1],
+            filed_duration_s=filed_duration_s,
         )
         if change == match_rules.PROMOTE:
             cycle["status"] = "completed"
@@ -15086,8 +15095,10 @@ class ProfileStore:
         # Before the first await: a sample on a removed reference is the broken link
         # the orphan cleanup deletes a programme for, and a label edit can run that
         # cleanup while a rebuild below awaits (PR #558 review). The passes after the
-        # rebuilds pick again from what then shapes each programme.
-        for p in sorted(tracked):
+        # rebuilds pick again from what then shapes each programme. Every programme,
+        # not only those this file names: a Replace of real history can remove a
+        # sample of one it sent no row for (PR #558 review).
+        for p in sorted(local_profiles):
             prof = local_profiles.get(p)
             sid = prof.get("sample_cycle_id") if isinstance(prof, dict) else None
             if sid and self.find_stored_cycle(sid)[0] is None:
