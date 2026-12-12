@@ -7155,6 +7155,7 @@ class CycleDetector:
         loose_plateau_w: float | None = None,
         *,
         end_gate: EndGate,
+        drawing: bool = False,
     ) -> None:
         """Finalize cycle.
 
@@ -7353,12 +7354,18 @@ class CycleDetector:
         # no tail to take a floor from: its readings are the running load, and a
         # 250 W draw set a 400 W floor that held a 300 W next load off for the 2 h
         # safety exit. The ordinary exit level and burst length apply (PR #558 review).
-        # The same for an External End fired while the appliance still drew.
+        # The same for an External End fired while the appliance still drew, by the
+        # last reading or by the sensor's own state (``drawing``: a report the
+        # sampling throttle dropped, PR #558 review).
         untrusted_finish = (
             end_gate == EndGate.USER_FINISH and termination_reason == TerminationReason.USER
         )
-        active_external = end_gate == EndGate.EXTERNAL and bool(self._power_readings) and (
-            float(self._power_readings[-1][1]) >= float(self._config.stop_threshold_w)
+        active_external = end_gate == EndGate.EXTERNAL and (
+            drawing
+            or (
+                bool(self._power_readings)
+                and float(self._power_readings[-1][1]) >= float(self._config.stop_threshold_w)
+            )
         )
         held_watch = (
             target == STATE_INTERRUPTED and self._end_label_pending and anti_wrinkle_end
@@ -7488,7 +7495,8 @@ class CycleDetector:
         and a reset would hide the Finished the label can still give it (PR #558
         review). ``drawing``: the power sensor reads at or above Stop now (a report
         the sampling throttle dropped), so the press is no finished run whatever
-        the readings say (PR #558 review).
+        the readings say (PR #558 review); on an External End it takes no tail
+        floor and no tail cap from a quiet last reading.
         """
         if self._state == STATE_OFF or (
             self._state == STATE_INTERRUPTED and self._end_label_pending
@@ -7509,7 +7517,7 @@ class CycleDetector:
             return
         start = self._current_cycle_start or now
         if gate == EndGate.EXTERNAL:
-            below_stop = bool(self._power_readings) and (
+            below_stop = not drawing and bool(self._power_readings) and (
                 self._power_readings[-1][1] < self._config.stop_threshold_w
             )
             self._finish_cycle(
@@ -7519,6 +7527,7 @@ class CycleDetector:
                 keep_tail=True,
                 tail_cap=self._keep_tail_cap(start) if below_stop else None,
                 end_gate=gate,
+                drawing=drawing,
             )
         else:
             reason = (

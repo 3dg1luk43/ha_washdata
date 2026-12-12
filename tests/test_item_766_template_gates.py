@@ -250,6 +250,10 @@ def test_the_sweep_leaves_noticed_owned_old_and_template_issues_alone() -> None:
                        {"event": "reopened", "created_at": "2026-12-09T10:00:00Z"}]),
         _issue(706, FREE_FORM_521, author_association="OWNER", user={"login": "o", "type": "User"}),
         _issue(707, FREE_FORM_521, created_at="2026-11-20T08:00:00Z"),
+        # Old but updated lately: `since` lists it, the workflow's own age test
+        # leaves it (PR #558 review).
+        _issue(712, FREE_FORM_521, created_at="2026-11-20T08:00:00Z",
+               updated_at="2026-12-09T08:00:00Z"),
         _issue(708, FREE_FORM_521, labels=["feature request"]),
         _issue(709, FREE_FORM_521, user={"login": "x[bot]", "type": "Bot"}),
         _issue(710, FREE_FORM_521, labels=["accepted"]),

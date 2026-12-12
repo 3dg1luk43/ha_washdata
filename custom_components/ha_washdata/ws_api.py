@@ -5683,6 +5683,7 @@ async def ws_apply_suggestions(
         return
 
     withdrawing: list[bool] = []
+    notified: list[bool] = []
     manager = None
     try:
         updates: dict[str, Any] = {}
@@ -5924,6 +5925,7 @@ async def ws_apply_suggestions(
             # refresh can fire a device trigger (unload_pending) for an entry it
             # no longer runs (PR #529 review).
             if (updates or withdrew) and _get_manager(hass, entry_id) is manager:
+                notified.append(True)
                 manager.notify_update()
 
         # ``success`` False when nothing was written: every selected suggestion
@@ -5934,11 +5936,16 @@ async def ws_apply_suggestions(
             {"success": bool(updates), "applied": list(updates.keys())},
         )
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        # A withdrawal already out of memory is announced even though its save
-        # failed, while this manager still runs the entry (PR #558 review).
-        if withdrawing and manager is not None and _get_manager(hass, entry_id) is manager:
-            manager.notify_update()
         connection.send_error(msg["id"], "unknown_error", str(exc))
+    finally:
+        # A withdrawal already out of memory is announced on every exit while this
+        # manager still runs the entry: a save that raised, or a write the checks
+        # after it refused (PR #558 review).
+        if (
+            withdrawing and not notified and manager is not None
+            and _get_manager(hass, entry_id) is manager
+        ):
+            manager.notify_update()
 
 
 @websocket_api.websocket_command(

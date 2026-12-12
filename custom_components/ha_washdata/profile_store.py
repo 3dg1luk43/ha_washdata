@@ -8842,10 +8842,14 @@ class ProfileStore:
         )
         return evidence, built, refs
 
-    async def async_rebuild_envelope(self, profile_name: str) -> bool:
+    async def async_rebuild_envelope(self, profile_name: str, *, keep_saved: bool = False) -> bool:
         """
         Build/rebuild statistical envelope for a profile asynchronously.
         Offloads heavy DTW/normalization to executor.
+
+        ``keep_saved`` (a Stop change, where the runs are unchanged): a build that
+        makes no curve of its runs keeps the envelope it had (PR #558 review). A
+        build with no runs left, or one a newer build superseded, still has none.
 
         A no-op when nothing it reads changed since this profile's last successful
         build (:meth:`_envelope_inputs`): the build is deterministic, so it would
@@ -8870,7 +8874,7 @@ class ProfileStore:
         replaced store, a removed profile or an unloaded entry ends it as before.
         """
         for _attempt in range(_ENVELOPE_BUILD_ATTEMPTS):
-            built = await self._async_build_envelope_once(profile_name)
+            built = await self._async_build_envelope_once(profile_name, keep_saved=keep_saved)
             if built is not None:
                 return built
             if self.retired:
@@ -8880,7 +8884,9 @@ class ProfileStore:
             )
         return False
 
-    async def _async_build_envelope_once(self, profile_name: str) -> bool | None:
+    async def _async_build_envelope_once(
+        self, profile_name: str, *, keep_saved: bool = False
+    ) -> bool | None:
         """One build of :meth:`async_rebuild_envelope`: its result, or ``None``
         when a setting the build reads changed during it (discarded, may run
         again)."""
@@ -8995,7 +9001,7 @@ class ProfileStore:
                     self._data["profiles"][profile_name]["min_duration"] = float(np.min(raw_arr_fallback))
                     self._data["profiles"][profile_name]["max_duration"] = float(np.max(raw_arr_fallback))
                     self._data["profiles"][profile_name]["avg_duration"] = float(np.mean(raw_arr_fallback))
-            if profile_name in self._data.get("envelopes", {}):
+            if not keep_saved and profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
             return False
 
@@ -9034,7 +9040,7 @@ class ProfileStore:
                 )
 
         if not result:
-            if profile_name in self._data.get("envelopes", {}):
+            if not keep_saved and profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
             return False
 
@@ -9288,17 +9294,6 @@ class ProfileStore:
         `CUT_SHORT_RULE_REVISION`: rebuilt under an older rule, 0.6.1's True)."""
         marker = self._data.get(CUT_SHORT_REBUILD_KEY)
         return not (type(marker) is int and marker >= CUT_SHORT_RULE_REVISION)
-
-    def restore_missing_envelope(self, profile_name: str, envelope: JSONDict) -> bool:
-        """Put ``envelope`` back for a profile that still exists and has none now
-        (a rebuild that made no curve of unchanged runs). True when restored."""
-        if profile_name not in (self._data.get("profiles") or {}):
-            return False
-        envelopes = self._data.setdefault("envelopes", {})
-        if not isinstance(envelopes, dict) or isinstance(envelopes.get(profile_name), dict):
-            return False
-        envelopes[profile_name] = envelope
-        return True
 
     def traced_evidence_profiles(self) -> set[str]:
         """The profiles with a traced evidence cycle: the ones an envelope rebuild can
@@ -13219,7 +13214,14 @@ class ProfileStore:
             if not profile.get("sample_cycle_id"):
                 # A length set by hand is what the promotion below compares the
                 # run with, not the run's own duration seeded here (PR #558 review).
-                set_length = match_rules.profile_duration(profile.get("avg_duration"))
+                # The one kept apart wins; avg_duration is that length only on a
+                # program no run has shaped yet (one from before set_duration), else
+                # a run's learned length replaced the one set by hand (PR #558 review).
+                set_length = match_rules.profile_duration(profile.get("set_duration"))
+                if set_length is None and not self.get_profile_labeled_count(
+                    profile_name, exclude_id=cycle_id, every_list=True
+                ):
+                    set_length = match_rules.profile_duration(profile.get("avg_duration"))
                 if set_length is not None:
                     # Kept apart from the learned length: when the last run it
                     # learned from leaves, the program goes back to it (PR #558
@@ -14254,14 +14256,21 @@ class ProfileStore:
                 return None
             return dur if math.isfinite(dur) and dur > 0 else None
 
-        def _any_real_importable(cs: list[dict[str, Any]]) -> bool:
-            # A real-history record is skipped in Step 3 if it lacks start_time or a usable
-            # duration (the fields _add_cycle_data requires), so the wipe guard requires at
-            # least one record that carries both -- otherwise an all-malformed selection
-            # wipes past_cycles and refills nothing.
-            return any(
-                c.get("start_time") is not None and _real_duration(c) is not None for c in cs
+        def _real_row_ok(c: dict[str, Any]) -> bool:
+            # What Step 3 inserts as real history: a start_time and a usable duration
+            # (the fields _add_cycle_data requires), and a meta it can copy.
+            meta_v = c.get("meta")
+            return (
+                c.get("start_time") is not None
+                and _real_duration(c) is not None
+                and (not meta_v or isinstance(meta_v, dict))
             )
+
+        def _any_real_importable(cs: list[dict[str, Any]]) -> bool:
+            # The wipe guard reads Step 3's own test, so a selection none of whose
+            # records it inserts never wipes past_cycles to refill nothing (a meta
+            # it could not copy passed the guard, PR #558 review).
+            return any(_real_row_ok(c) for c in cs)
 
         # Replace-mode anti-data-loss guard: never wipe a destination unless the file has a
         # SELECTED set that will actually refill it. Guarding on the post-filter sets (not raw
@@ -14392,6 +14401,7 @@ class ProfileStore:
         # already refused to run if the file had nothing to replace it with.
         wipe_past = False
         wiped_references: list[CycleDict] | None = None
+        wiped_past: tuple[list[CycleDict], Any] | None = None
         if mode == "replace":
             wipe_reference = "reference_cycles" in cats or (
                 "real_cycles" in cats and cycle_destination == "reference"
@@ -14402,6 +14412,11 @@ class ProfileStore:
                 wiped_references = list(self._data.get("reference_cycles") or [])
                 self._data["reference_cycles"] = []
             if wipe_past:
+                # Put back if nothing refills it (checked after Step 3).
+                wiped_past = (
+                    list(self._data.get("past_cycles") or []),
+                    self._data.get("settings_changelog"),
+                )
                 self._data["past_cycles"] = []
                 # The local settings history describes none of another appliance's
                 # cycles that replace them (PR #529 review): listed, no Stop read.
@@ -14608,8 +14623,8 @@ class ProfileStore:
                     if orig_id and orig_id in known_ids:
                         continue  # already imported / round-trip -> skip duplicate
                     duration = _real_duration(c)
-                    if c.get("start_time") is None or duration is None:
-                        # Malformed real record (add_cycle needs both) -> skip, don't raise.
+                    if duration is None or not _real_row_ok(c):
+                        # Malformed real record -> skip, don't raise.
                         malformed_skipped += 1
                         continue
                     _ensure_profile(target, duration)
@@ -14642,6 +14657,18 @@ class ProfileStore:
                 len(wiped_references),
             )
             self._data["reference_cycles"] = wiped_references
+        # The same for real history: a record the preflight passed and the insert
+        # still refused keeps the history (PR #558 review).
+        if wiped_past is not None and not self._data.get("past_cycles") and wiped_past[0]:
+            self._logger.warning(
+                "Import inserted no real cycle: keeping the %d already stored",
+                len(wiped_past[0]),
+            )
+            self._data["past_cycles"] = wiped_past[0]
+            if wiped_past[1] is None:
+                self._data.pop("settings_changelog", None)
+            else:
+                self._data["settings_changelog"] = wiped_past[1]
         # The programmes whose references the replace removed: rebuilt below (Step
         # 5), or a skipped interrupted trace left them their deleted references'
         # envelope (PR #558 review).
@@ -14677,7 +14704,9 @@ class ProfileStore:
             room = max(0, HISTORY_IMPORT_MAX_TOTAL_CYCLES - len(backfill_target))
             for c in selected_backfill:
                 try:
-                    start, duration = c.get("start_time"), c.get("duration")
+                    # A usable length, as real history: "bad" kept no dedup key, so
+                    # the same file imported again added the row again (PR #558 review).
+                    start, duration = c.get("start_time"), _real_duration(c)
                     if start is None or duration is None:
                         malformed_skipped += 1  # _add_cycle_data needs both
                         continue
@@ -14694,6 +14723,7 @@ class ProfileStore:
                     if target:
                         _ensure_profile(target, duration)
                     cyc = dict(c)
+                    cyc["duration"] = duration
                     cyc["profile_name"] = target or None
                     meta_c = dict(cyc.get("meta") or {})
                     meta_c.setdefault("source", HISTORY_IMPORT_SOURCE)

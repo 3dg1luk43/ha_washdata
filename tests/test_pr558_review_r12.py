@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
@@ -196,7 +197,7 @@ async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry, trac
     manager = hass.data[DOMAIN][entry.entry_id]
     calls: list[str] = []
 
-    async def rebuild(name: str) -> None:
+    async def rebuild(name: str, **_kw: Any) -> None:
         calls.append(f"rebuild {name}")
 
     async def save(**_kw) -> None:

@@ -17,6 +17,7 @@
 """Frontend card and panel registration for WashData."""
 
 import asyncio
+import inspect
 import logging
 import os
 from pathlib import Path
@@ -727,8 +728,10 @@ async def _do_register_panel(hass: HomeAssistant, src: Path) -> bool:
             },
             "require_admin": False,
         }
-        frontend.async_register_built_in_panel(
-            hass, **_sidebar_kwargs(panel_in_sidebar(hass)), **hass.data[PANEL_KWARGS_KEY]
+        register = frontend.async_register_built_in_panel
+        register(
+            hass, **_sidebar_kwargs(panel_in_sidebar(hass), register),
+            **hass.data[PANEL_KWARGS_KEY],
         )
         hass.data[PANEL_REGISTERED_KEY] = True
         _LOGGER.debug("WashData sidebar panel registered at /%s", PANEL_URL_PATH)
@@ -830,11 +833,27 @@ def remove_legacy_svgs(config_dir: str) -> int:
     return removed
 
 
-def _sidebar_kwargs(shown: bool) -> dict[str, Any]:
-    """#547: the sidebar entry, or none (the panel stays routable without one)."""
+def _sidebar_kwargs(shown: bool, register: Any = None) -> dict[str, Any]:
+    """#547: the sidebar entry, or none (the panel stays routable without one).
+
+    Where ``register`` (HA's ``async_register_built_in_panel``) takes
+    ``show_in_sidebar`` (HA 2026.5+), that too: HA then reapplies an admin's saved
+    title after registration, so a null title alone left the entry in the sidebar
+    (PR #558 review).
+    """
     if shown:
-        return {"sidebar_title": "WashData", "sidebar_icon": "mdi:washing-machine"}
-    return {"sidebar_title": None, "sidebar_icon": None}
+        out: dict[str, Any] = {"sidebar_title": "WashData", "sidebar_icon": "mdi:washing-machine"}
+    else:
+        out = {"sidebar_title": None, "sidebar_icon": None}
+    try:
+        takes_show = register is not None and (
+            "show_in_sidebar" in inspect.signature(register).parameters
+        )
+    except (TypeError, ValueError):
+        takes_show = False
+    if takes_show:
+        out["show_in_sidebar"] = bool(shown)
+    return out
 
 
 def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
@@ -851,9 +870,8 @@ def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
     try:
         from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
 
-        frontend.async_register_built_in_panel(
-            hass, **_sidebar_kwargs(bool(shown)), update=True, **kwargs
-        )
+        register = frontend.async_register_built_in_panel
+        register(hass, **_sidebar_kwargs(bool(shown), register), update=True, **kwargs)
         return True
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.warning("Could not change the WashData sidebar entry: %s", exc)

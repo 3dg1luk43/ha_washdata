@@ -2921,13 +2921,10 @@ class WashDataManager:
         profiles with traced runs, so an imported envelope with no runs is kept."""
         if traced_only:
             for name in sorted(self.profile_store.traced_evidence_profiles()):
-                saved = self.profile_store.get_envelope(name)
-                await self.profile_store.async_rebuild_envelope(name)
                 # Its runs are unchanged: a build that made no curve of them (offsets
-                # that collapse, say) is no reason to lose the one it had (PR #558
-                # review).
-                if saved is not None:
-                    self.profile_store.restore_missing_envelope(name, saved)
+                # that collapse, say) is no reason to lose the one it had. Decided in
+                # the build, so a newer one that removed it wins (PR #558 review).
+                await self.profile_store.async_rebuild_envelope(name, keep_saved=True)
         else:
             await self.profile_store.async_rebuild_all_envelopes()
         await self.profile_store.async_save()
@@ -4824,7 +4821,9 @@ class WashDataManager:
                 self._logger.info("%s exited via external trigger", self.detector.state)
             elif self.detector.state != STATE_OFF:
                 # A natural end in the statistics, `user` to automations (register 640).
-                self.detector.user_stop(gate=EndGate.EXTERNAL)
+                self.detector.user_stop(
+                    gate=EndGate.EXTERNAL, drawing=self._sensor_drawing_now()
+                )
                 self._logger.info("Cycle completed via external trigger")
 
     def _external_end_trigger_available(self) -> bool:
@@ -5876,6 +5875,19 @@ class WashDataManager:
         if not isinstance(report_ts, datetime):
             return None
         return power, report_ts
+
+    def _sensor_drawing_now(self) -> bool:
+        """Whether the power sensor's own state reads at or above Stop now.
+
+        Finish and the External End read it besides the detector's readings: the
+        sampling throttle can drop the report of a draw (PR #558 review). It only
+        takes trust away; a low state adds no quiet.
+        """
+        live = self._live_power_state()
+        try:
+            return live is not None and live[0] >= float(self.detector.config.stop_threshold_w)
+        except (TypeError, ValueError):
+            return False
 
     def power_scale(self, unit: Any = None, *, from_state: bool = True) -> float:
         """Factor from the power sensor's unit to watts (#481): 1000 for a kW sensor.
@@ -12582,12 +12594,7 @@ class WashDataManager:
         # The sensor's own state, not only the readings: the sampling throttle can
         # drop the report of a draw, and a Finish then is no finished run (PR #558
         # review). It only takes the trust away; a low state adds no quiet.
-        live = self._live_power_state()
-        try:
-            drawing = live is not None and live[0] >= float(self.detector.config.stop_threshold_w)
-        except (TypeError, ValueError):
-            drawing = False
-        self.detector.user_stop(drawing=drawing)
+        self.detector.user_stop(drawing=self._sensor_drawing_now())
 
         # We DO NOT clear manager state manually here (e.g. self._current_program)
         # because we want the UI to show the "Clean" state with the just-finished

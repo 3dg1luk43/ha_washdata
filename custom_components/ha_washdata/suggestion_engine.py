@@ -2892,9 +2892,14 @@ class SuggestionEngine:
         cur_pulses, new_pulses = _pulses(base), _pulses(judged)
         out: set[tuple[int, bool]] = set()
         for i, points in enumerate(evidence):
-            cur_needs = dict(end_gate_pause_needs_keyed(
+            # The largest need per resume reading: a trace with repeated offsets has
+            # a zero-length pause after the real one under the same key, and a plain
+            # dict kept its 0 (PR #558 review).
+            cur_needs: dict[float, float] = {}
+            for resume, need in end_gate_pause_needs_keyed(
                 points, cur[0], cur[1], cur[3], strict=True, pulse_max_w=cur_pulses,
-            ))
+            ):
+                cur_needs[resume] = max(need, cur_needs.get(resume, 0.0))
             for resume, need in end_gate_pause_needs_keyed(
                 points, new[0], new[1], new[3], strict=True, pulse_max_w=new_pulses,
             ):

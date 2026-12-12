@@ -1075,12 +1075,22 @@ def _initial_value(key: str, options: dict, device_type: str) -> Any:
     return getattr(build_detector_config(options, options, device_type), key, None)
 
 
+def _mutable_locks(keys: Any) -> list[str]:
+    """The keys a user can mute: a correction key cannot be (``CORRECTION_KEYS``,
+    the store drops it from the effective locks), so Apply all still writes it."""
+    return sorted(k for k in keys if k not in CORRECTION_KEYS)
+
+
 def _lock_probe(mgr: Any, cad: Any, merged: dict, device_type: str, locked: list[str]) -> dict[str, Any]:
     """Mute every key Apply all just changed, re-run on the same evidence (SUGGEST-11).
 
     A muted key may still be stored by a reconcile cascade, but Apply all must never
-    change it.
+    change it. Only the keys a user can mute (:func:`_mutable_locks`): an applied
+    correction counted as a muted key Apply all changed (PR #558 review).
     """
+    locked = _mutable_locks(locked)
+    if not locked:
+        return {"locked": [], "stored_by_cascade": [], "applied": []}
     st = mgr.profile_store
     saved = (dict(st._data.get("suggestions") or {}), list(st._data.get("locked_suggestions") or []))  # noqa: SLF001
     st._data["suggestions"] = {}  # noqa: SLF001
@@ -1252,6 +1262,9 @@ def relabel_hand_ends(
         new["termination_reason"] = TerminationReason.USER_FINISH
         new["end_gate"] = EndGate.USER_FINISH
         if not whole:
+            # Its length is the cut now: a copied override is preferred by the
+            # envelope build, as live trim drops it (PR #558 review).
+            new.pop("manual_duration", None)
             # Only the offsets of rows still in the trace (none: the field goes).
             set_synthetic_offsets(new, c.get(SYNTHETIC_OFFSETS_KEY)
                                   if isinstance(c.get(SYNTHETIC_OFFSETS_KEY), list) else None)

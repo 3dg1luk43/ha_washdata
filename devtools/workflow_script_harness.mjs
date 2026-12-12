@@ -10,7 +10,7 @@
  * Usage: node workflow_script_harness.mjs <spec.json>
  *   spec: { script, eventName, payload, owner, repo, now,
  *           items: [{ number, body, title, labels, state, user, author_association,
- *                     created_at, pull_request, files, comments, events, after_list,
+ *                     created_at, updated_at, pull_request, files, comments, events, after_list,
  *                     before_get, fail }] }
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
@@ -39,6 +39,8 @@ for (const it of spec.items || []) {
     user: it.user || { login: 'contributor', type: 'User' },
     author_association: it.author_association || 'CONTRIBUTOR',
     created_at: it.created_at || spec.now || '2026-12-10T00:00:00Z',
+    // GitHub's `since` filters on the last update, not the creation (PR #558 review).
+    updated_at: it.updated_at || it.created_at || spec.now || '2026-12-10T00:00:00Z',
     pull_request: it.pull_request || null,
     files: it.files || [],
     events: (it.events || []).map(e => ({ ...e })),
@@ -97,6 +99,7 @@ const readByNumber = (n, method) => {
 const issueView = it => ({
   number: it.number, title: it.title, body: it.body, state: it.state,
   user: it.user, author_association: it.author_association, created_at: it.created_at,
+  updated_at: it.updated_at,
   labels: it.labels.map(name => ({ name })),
   ...(it.pull_request ? { pull_request: it.pull_request } : {}),
 });
@@ -109,7 +112,7 @@ const github = {
       listForRepo: async ({ state = 'open', since }) => {
         const listed = [...items.values()]
           .filter(it => state === 'all' || it.state === state)
-          .filter(it => !since || it.created_at >= since);
+          .filter(it => !since || it.updated_at >= since);
         const data = listed.map(issueView);
         applyAfterList(listed);
         return { data };

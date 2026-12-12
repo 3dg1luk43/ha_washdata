@@ -50,4 +50,4 @@ async def test_a_new_stop_threshold_rebuilds_a_washers_envelopes(
     assert manager.detector.config.stop_threshold_w == 4.0
     assert rebuild.called is rebuilt
     if rebuilt:
-        rebuild.assert_called_with("Cotton")
+        rebuild.assert_called_with("Cotton", keep_saved=True)

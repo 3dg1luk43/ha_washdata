@@ -98,29 +98,23 @@ def test_with_no_length_set_the_natural_ends_still_set_it() -> None:
 # --- A Stop change keeps an envelope its rebuild cannot replace ---------------------------
 
 async def test_a_stop_rebuild_that_builds_nothing_keeps_the_saved_envelope(store) -> None:  # noqa: F811
-    from unittest.mock import AsyncMock  # pylint: disable=import-outside-toplevel
+    from unittest.mock import AsyncMock, patch  # pylint: disable=import-outside-toplevel
 
     from custom_components.ha_washdata.manager import WashDataManager
 
     store._data["profiles"]["Cotton"] = {"avg_duration": 3600.0}
+    store._data["past_cycles"] = [_cyc("a", "Cotton", 2000)]
     env = {"avg": [[0.0, 1.0], [10.0, 2.0]], "target_duration": 3600.0}
     store._data["envelopes"] = {"Cotton": env}
-
-    async def _builds_nothing(name: str) -> bool:
-        store._data["envelopes"].pop(name, None)
-        return False
-
-    store.async_rebuild_envelope = _builds_nothing  # type: ignore[method-assign]
-    store.traced_evidence_profiles = lambda: {"Cotton"}  # type: ignore[method-assign]
     store.async_save = AsyncMock()  # type: ignore[method-assign]
     mgr = types.SimpleNamespace(profile_store=store)
-    await WashDataManager._async_rebuild_envelopes_and_save(mgr, traced_only=True)  # type: ignore[arg-type]
-    assert store.get_envelope("Cotton") == env
-    # A full rebuild (the evidence changed) still drops it.
-    store.async_rebuild_all_envelopes = AsyncMock(  # type: ignore[method-assign]
-        side_effect=lambda: store._data["envelopes"].pop("Cotton", None)
-    )
-    await WashDataManager._async_rebuild_envelopes_and_save(mgr)  # type: ignore[arg-type]
+    # Its runs make no curve (offsets that collapse, say).
+    with patch.object(ProfileStore, "_rebuild_envelope_sync", return_value=None):
+        await WashDataManager._async_rebuild_envelopes_and_save(mgr, traced_only=True)  # type: ignore[arg-type]
+        assert store.get_envelope("Cotton") == env
+        # Any other rebuild still drops it.
+        store.__dict__.pop("_envelope_built_from", None)
+        await store.async_rebuild_envelope("Cotton")
     assert store.get_envelope("Cotton") is None
 
 

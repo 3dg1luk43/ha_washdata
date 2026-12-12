@@ -328,6 +328,18 @@ def ml_energy_total(
 _PHASE_ENVELOPE_CACHE: dict[tuple[Any, int, Any], tuple[Any, tuple[dict[str, Any], Any, float]]] = {}
 
 
+def _grid_in_order(time_grid: Any) -> bool:
+    """An envelope time grid ``np.interp`` can read: one axis, finite, never
+    stepping back. A build makes one with ``np.linspace``; an imported or hand-edited
+    envelope can carry any list, and an unsorted one read its bands from the wrong
+    places without an error (PR #558 review)."""
+    return bool(
+        time_grid.ndim == 1
+        and np.all(np.isfinite(time_grid))
+        and (time_grid.size < 2 or np.all(np.diff(time_grid) >= 0))
+    )
+
+
 def _parse_phase_envelope(
     envelope: dict[str, Any], profile_name: str, logger: logging.Logger
 ) -> tuple[dict[str, Any], Any, float] | None:
@@ -365,6 +377,9 @@ def _parse_phase_envelope(
         target_duration = float(envelope.get("target_duration", 0.0) or 0.0)
     except (KeyError, ValueError, TypeError, IndexError, OverflowError) as e:
         logger.warning("Invalid envelope format for %s: %s", profile_name, e)
+        return None
+    if not _grid_in_order(time_grid):
+        logger.debug("Envelope time grid of %s is out of order, not read", profile_name)
         return None
     for _arr in (*envelope_arrays.values(), time_grid):
         _arr.setflags(write=False)
@@ -1079,7 +1094,10 @@ def envelope_energy_fraction(
         try:
             tg = np.asarray(env.get("time_grid") or [], dtype=float)
             avg = _envelope_y(env.get("avg"))
-            if tg.size >= 2 and avg.size == tg.size and np.all(np.isfinite(avg)):
+            if (
+                tg.size >= 2 and avg.size == tg.size and np.all(np.isfinite(avg))
+                and _grid_in_order(tg)
+            ):
                 cum = np.concatenate(
                     ([0.0], np.cumsum(np.diff(tg) * (avg[1:] + avg[:-1]) / 2.0))
                 )
