@@ -583,3 +583,27 @@ async def test_a_cycle_share_behind_a_long_job_answers_busy_at_once(
     await client.send_json_auto_id(body)  # free again: shared
     res = await asyncio.wait_for(client.receive_json(), 2)
     assert calls == ["shared"]
+
+
+@pytest.mark.asyncio
+async def test_the_brand_picker_lowercases_the_cleaned_prefix() -> None:
+    """Round 28: cleaning expands ``℃`` to ``°C`` after the query was
+    lowercased, so ``X℃`` looked for ``x°C`` and missed the stored ``x°c``."""
+    from tests.test_store_client import _client, _Resp, _Session  # noqa: PLC0415
+
+    s = _Session()
+    s.queue_post(_Resp(200, []))  # the raw prefix
+    s.queue_post(_Resp(200, [
+        {"document": {"name": ".../brands/x°c",
+                      "fields": {"brand_lc": {"stringValue": "x°c"}}}},
+    ]))
+    c = _client(s)
+    items = await c.list_brands(q="X℃")
+    assert [i["id"] for i in items] == ["x°c"]
+    lows = [
+        [f["fieldFilter"]["value"]["stringValue"]
+         for f in p[1]["json"]["structuredQuery"]["where"]["compositeFilter"]["filters"]
+         if f.get("fieldFilter", {}).get("op") == "GREATER_THAN_OR_EQUAL"]
+        for p in s.posts
+    ]
+    assert lows == [["x℃"], ["x°c"]]

@@ -991,7 +991,7 @@ class StoreClient:
         prefix = (q or "").strip().lower()
         # A new brand is stored under its cleaned name (``De\u2019Longhi`` as
         # ``de'longhi``), an older one may hold the raw form: match both (PR #558 review).
-        cleaned = clean_english(prefix)
+        cleaned = clean_english(prefix).lower()  # \u2103 cleans to an upper-case \u00b0C
         if prefix and cleaned != prefix:
             merged: dict[str, dict[str, Any]] = {}
             for p in (prefix, cleaned):
