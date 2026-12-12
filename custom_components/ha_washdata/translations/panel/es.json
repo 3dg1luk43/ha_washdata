@@ -1460,6 +1460,18 @@
       "doc": "Reenviar el recordatorio cada \"Retardo del recordatorio\" minutos hasta que se confirme la descarga o pulse \"Dejar de recordar\" (aplicación móvil). Si el dueño del teléfono no está en casa, se muestra \"Recordármelo en casa\" en su lugar: sus teléfonos se silencian y reciben un único recordatorio cuando llega.",
       "label": "Repetir hasta confirmar la descarga"
     },
+    "notify_recording_enabled": {
+      "label": "Notificación de grabación",
+      "doc": "Mientras dura una grabación manual, mantener una notificación en los teléfonos de Servicios de progreso en vivo (aplicación móvil) con el tiempo grabado, lo que está haciendo el aparato y un botón \"Detener grabación\". Android cuenta el tiempo por sí solo; el texto solo se actualiza cuando el aparato empieza o deja de consumir energía."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Avisar después de",
+      "doc": "Cuando una grabación dura este tiempo, y de nuevo tras cada periodo adicional, publicar un recordatorio en la barra lateral de Home Assistant y avisar a los teléfonos: los de la notificación de grabación, o los de Servicios de fin si está desactivada. 0 desactiva el aviso."
+    },
+    "notify_recording_message": {
+      "label": "Mensaje de grabación",
+      "doc": "Texto de la notificación de grabación. Variables: {device}, {activity} (en funcionamiento o en espera), {power} (vatios en el momento de la actualización), {elapsed} (1 h 05 min; iOS no muestra un cronómetro en marcha). Cualquier otra variable hace que se use el texto predeterminado."
+    },
     "off_delay": {
       "doc": "El tiempo mínimo que la potencia debe mantenerse baja antes de dar el ciclo por terminado. Si la potencia vuelve en ese tiempo, el ciclo continúa. Las pausas largas, como el secado de un lavavajillas, las cubre la Brecha mínima de apagado, así que este valor no necesita superarlas.",
       "label": "Retardo de apagado"
@@ -1686,6 +1698,9 @@
     },
     "unload_reminder": {
       "label": "Recordatorio de descarga"
+    },
+    "manual_recording": {
+      "label": "Grabación manual"
     },
     "watchdog": {
       "label": "Vigilancia"

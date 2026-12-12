@@ -1531,6 +1531,18 @@
       "doc": "Ponovno šaljite podsjetnik svakih \"Odgoda podsjetnika\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani podsjećati\" (mobilna aplikacija). Ako vlasnik telefona nije kod kuće, umjesto toga prikazuje se \"Podsjeti me kod kuće\": njegovi telefoni utihnu i dobiju jedan podsjetnik kad stigne kući.",
       "label": "Ponavljaj do istovara"
     },
+    "notify_recording_enabled": {
+      "label": "Obavijest o snimanju",
+      "doc": "Dok traje ručno snimanje, zadržite obavijest na telefonima iz Usluga za praćenje uživo (mobilna aplikacija) sa snimljenim vremenom, onim što uređaj radi i gumbom \"Zaustavi snimanje\". Android sam mjeri vrijeme; tekst se ažurira samo kada uređaj počne ili prestane trošiti struju."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Upozori nakon",
+      "doc": "Kada snimanje traje ovoliko, i ponovno nakon svakog sljedećeg takvog razdoblja, objavite podsjetnik na bočnoj traci Home Assistanta i obavijestite telefone: putem obavijesti o snimanju, a kad je ona isključena, na telefonima iz Usluga za završetak. 0 isključuje upozorenje."
+    },
+    "notify_recording_message": {
+      "label": "Poruka snimanja",
+      "doc": "Tekst obavijesti o snimanju. Varijable: {device}, {activity} (radi ili miruje), {power} (vati u trenutku ažuriranja), {elapsed} (1 h 05 min; iOS ne prikazuje sat koji teče). Za svaku drugu varijablu koristi se zadani tekst."
+    },
     "off_delay": {
       "doc": "Najkraće vrijeme tijekom kojeg snaga mora ostati niska prije nego što ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Duge pauze, poput sušenja perilice posuđa, pokriva Min. razmak isključivanja, pa ovo vrijeme ne mora biti dulje od njih.",
       "label": "Odgoda isključivanja"
@@ -1757,6 +1769,9 @@
     },
     "unload_reminder": {
       "label": "Podsjetnik za istovar"
+    },
+    "manual_recording": {
+      "label": "Ručno snimanje"
     },
     "watchdog": {
       "label": "Nadzor"

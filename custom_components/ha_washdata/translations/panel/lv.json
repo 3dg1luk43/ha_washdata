@@ -1531,6 +1531,18 @@
       "doc": "Atkārtoti sūtīt atgādinājumu ik pēc „Atgādinājuma aizkave“ minūtēm, līdz izkraušana ir apstiprināta vai jūs pieskaraties „Pārtraukt atgādināšanu“ (mobilajā lietotnē). Ja tālruņa īpašnieks nav mājās, tā vietā tiek rādīts „Atgādināt mājās“: viņa tālruņi apklust un saņem vienu atgādinājumu, kad viņš pārnāk mājās.",
       "label": "Atkārtot, līdz izkrauts"
     },
+    "notify_recording_enabled": {
+      "label": "Ierakstīšanas paziņojums",
+      "doc": "Kamēr notiek manuāla ierakstīšana, paturēt paziņojumu „Tiešraides progresa pakalpojumi“ tālruņos (mobilajā lietotnē) ar ierakstīto laiku, informāciju par to, ko dara ierīce, un pogu „Beigt ierakstīšanu“. Android laiku skaita pats; teksts tiek atjaunināts tikai tad, kad ierīce sāk vai pārstāj patērēt jaudu."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Brīdināt pēc",
+      "doc": "Kad ierakstīšana ilgst tik ilgi, un atkal pēc katra nākamā tāda paša perioda, publicēt atgādinājumu Home Assistant sānjoslā un brīdināt tālruņus: ierakstīšanas paziņojuma tālruņus vai, ja tas ir izslēgts, „Beigu pakalpojumi“ tālruņus. 0 izslēdz brīdinājumu."
+    },
+    "notify_recording_message": {
+      "label": "Ierakstīšanas ziņojums",
+      "doc": "Ierakstīšanas paziņojuma teksts. Mainīgie: {device}, {activity} (darbojas vai dīkstāvē), {power} (vati atjaunināšanas brīdī), {elapsed} (1 h 05 min; iOS nerāda skaitošu pulksteni). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
+    },
     "off_delay": {
       "doc": "Īsākais laiks, cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts. Ja jauda atgriežas šajā laikā, cikls turpinās. Garas pauzes, piemēram, trauku mazgājamās mašīnas žāvēšanu, sedz Min. izslēgšanas atstarpe, tāpēc šim iestatījumam nav jābūt garākam par tām.",
       "label": "Izslēgšanas aizkave"
@@ -1757,6 +1769,9 @@
     },
     "unload_reminder": {
       "label": "Izkraušanas atgādinājums"
+    },
+    "manual_recording": {
+      "label": "Manuāla ierakstīšana"
     },
     "watchdog": {
       "label": "Sargsuns"

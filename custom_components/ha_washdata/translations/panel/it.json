@@ -1460,6 +1460,18 @@
       "doc": "Invia di nuovo il promemoria ogni \"Ritardo promemoria\" minuti finché lo scarico non viene confermato o tocchi \"Interrompi promemoria\" (app mobile). Se il proprietario del telefono è fuori casa, viene mostrato invece \"Ricordamelo a casa\": i suoi telefoni tacciono e ricevono un solo promemoria quando arriva.",
       "label": "Ripeti fino alla conferma di scarico"
     },
+    "notify_recording_enabled": {
+      "label": "Notifica di registrazione",
+      "doc": "Durante una registrazione manuale, mantieni una notifica sui telefoni dei Servizi avanzamento in tempo reale (app mobile) con il tempo registrato, cosa sta facendo l'apparecchio e un pulsante \"Interrompi registrazione\". Android conta il tempo da solo; il testo viene aggiornato solo quando l'apparecchio inizia o smette di assorbire corrente."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Avvisa dopo",
+      "doc": "Quando una registrazione dura così a lungo, e di nuovo dopo ogni ulteriore periodo, pubblica un promemoria nella barra laterale di Home Assistant e avvisa i telefoni: quelli della notifica di registrazione, oppure quelli dei Servizi di fine se è disattivata. 0 disattiva l'avviso."
+    },
+    "notify_recording_message": {
+      "label": "Messaggio di registrazione",
+      "doc": "Testo della notifica di registrazione. Variabili: {device}, {activity} (in funzione o in attesa), {power} (watt al momento dell'aggiornamento), {elapsed} (1 h 05 min; iOS non mostra un cronometro in tempo reale). Con qualsiasi altra variabile si usa il testo predefinito."
+    },
     "off_delay": {
       "doc": "Il tempo minimo per cui la potenza deve restare bassa prima che il ciclo sia finito. Se la potenza torna entro questo tempo, il ciclo continua. Le pause lunghe, come l'asciugatura di una lavastoviglie, sono coperte dall'Intervallo minimo di spegnimento, quindi questo valore non deve superarle.",
       "label": "Ritardo spegnimento"
@@ -1686,6 +1698,9 @@
     },
     "unload_reminder": {
       "label": "Promemoria scarico"
+    },
+    "manual_recording": {
+      "label": "Registrazione manuale"
     },
     "watchdog": {
       "label": "Supervisore"

@@ -1523,6 +1523,18 @@
       "doc": "Die Erinnerung alle „Erinnerungsverzögerung“ Minuten erneut senden, bis die Entladung bestätigt ist oder Sie auf „Nicht mehr erinnern“ tippen (mobile App). Ist die Person, der das Telefon gehört, unterwegs, zeigt die Erinnerung dort stattdessen „Zu Hause erinnern“: deren Telefone bleiben still und erhalten bei der Heimkehr eine Erinnerung.",
       "label": "Wiederholen, bis entladen"
     },
+    "notify_recording_enabled": {
+      "label": "Aufnahme-Benachrichtigung",
+      "doc": "Solange eine manuelle Aufnahme läuft, bleibt auf den Telefonen der Live-Fortschrittsdienste (mobile App) eine Benachrichtigung mit der aufgenommenen Zeit, dem aktuellen Zustand des Geräts und einer Schaltfläche „Aufnahme stoppen“. Android zählt die Zeit selbst hoch; der Text wird nur aktualisiert, wenn das Gerät beginnt oder aufhört, Strom zu verbrauchen."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Warnen nach",
+      "doc": "Läuft eine Aufnahme so lange, und erneut nach jedem weiteren solchen Zeitraum, erscheint eine Erinnerung in der Seitenleiste von Home Assistant und die Telefone werden gewarnt: über die Aufnahme-Benachrichtigung oder, wenn diese aus ist, über die Enddienste. 0 deaktiviert die Warnung."
+    },
+    "notify_recording_message": {
+      "label": "Aufnahmenachricht",
+      "doc": "Text der Aufnahme-Benachrichtigung. Variablen: {device}, {activity} (läuft oder im Leerlauf), {power} (Watt bei der Aktualisierung), {elapsed} (1 h 05 min; iOS zeigt keine mitlaufende Uhr). Bei jeder anderen Variable wird der Standardtext verwendet."
+    },
     "off_delay": {
       "doc": "Die kürzeste Zeit, die die Leistung niedrig bleiben muss, bevor der Zyklus beendet ist. Kehrt die Leistung in dieser Zeit zurück, läuft der Zyklus weiter. Lange Pausen wie das Trocknen eines Geschirrspülers deckt die Mindest-Aus-Lücke ab, daher muss diese Zeit sie nicht überdauern.",
       "label": "Abschaltverzögerung"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Entladeerinnerung"
+    },
+    "manual_recording": {
+      "label": "Manuelle Aufnahme"
     },
     "watchdog": {
       "label": "Watchdog"

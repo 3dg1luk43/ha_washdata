@@ -1460,6 +1460,18 @@
       "doc": "Renvoyer le rappel toutes les « Délai du rappel » minutes jusqu'à ce que le déchargement soit confirmé ou que vous appuyiez sur « Arrêter les rappels » (application mobile). Si le propriétaire du téléphone est absent, c'est « Me le rappeler à la maison » qui s'affiche à la place : ses téléphones se taisent et reçoivent un seul rappel à son arrivée.",
       "label": "Répéter jusqu'au déchargement"
     },
+    "notify_recording_enabled": {
+      "label": "Notification d'enregistrement",
+      "doc": "Pendant un enregistrement manuel, garder une notification sur les téléphones des Services de progression en direct (application mobile) avec le temps enregistré, ce que fait l'appareil et un bouton « Arrêter l'enregistrement ». Android compte le temps tout seul ; le texte n'est mis à jour que lorsque l'appareil commence ou cesse de consommer de l'électricité."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Avertir après",
+      "doc": "Quand un enregistrement dure aussi longtemps, puis après chaque nouvelle période, publier un rappel dans la barre latérale de Home Assistant et alerter les téléphones : la notification d'enregistrement, ou les téléphones des Services de fin si elle est désactivée. 0 désactive l'avertissement."
+    },
+    "notify_recording_message": {
+      "label": "Message d'enregistrement",
+      "doc": "Texte de la notification d'enregistrement. Variables : {device}, {activity} (en marche ou inactif), {power} (watts au moment de la mise à jour), {elapsed} (1 h 05 min ; iOS n'affiche pas de chronomètre en direct). Avec toute autre variable, le texte par défaut est utilisé."
+    },
     "off_delay": {
       "doc": "Durée minimale pendant laquelle la puissance doit rester basse avant que le cycle soit terminé. Si la puissance revient dans ce délai, le cycle continue. Les longues pauses, comme le séchage d'un lave-vaisselle, sont couvertes par l'Intervalle d'arrêt minimal : ce délai n'a donc pas besoin de les dépasser.",
       "label": "Délai d'arrêt"
@@ -1686,6 +1698,9 @@
     },
     "unload_reminder": {
       "label": "Rappel de déchargement"
+    },
+    "manual_recording": {
+      "label": "Enregistrement manuel"
     },
     "watchdog": {
       "label": "Chien de garde"

@@ -1442,6 +1442,18 @@
       "doc": "Retrimiteți mementoul la fiecare „Întârziere Reamintire” minute până când descărcarea este confirmată sau atingeți „Oprește mementourile” (aplicația mobilă). Dacă proprietarul telefonului nu este acasă, apare în schimb „Amintește-mi acasă”: telefoanele sale tac și primesc un singur memento când ajunge.",
       "label": "Repetă Până la Confirmarea Descărcării"
     },
+    "notify_recording_enabled": {
+      "label": "Notificare de Înregistrare",
+      "doc": "Cât timp rulează o înregistrare manuală, păstrează o notificare pe telefoanele din Servicii Progres în Timp Real (aplicația mobilă) cu timpul înregistrat, ce face aparatul și un buton „Opriți înregistrarea”. Android numără timpul singur; textul se actualizează doar când aparatul începe sau încetează să consume curent."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Avertizare După",
+      "doc": "Când o înregistrare durează atât, și din nou după fiecare perioadă suplimentară, publică un memento în bara laterală din Home Assistant și alertează telefoanele: pe cele ale notificării de înregistrare sau, dacă aceasta este oprită, pe cele din Servicii de Finalizare. 0 dezactivează avertizarea."
+    },
+    "notify_recording_message": {
+      "label": "Mesaj de Înregistrare",
+      "doc": "Textul notificării de înregistrare. Variabile: {device}, {activity} (în funcțiune sau inactiv), {power} (wați la momentul actualizării), {elapsed} (1 h 05 min; iOS nu afișează un cronometru în timp real). Cu orice altă variabilă se folosește textul implicit."
+    },
     "off_delay": {
       "doc": "Timpul minim în care puterea trebuie să rămână scăzută înainte ca ciclul să se încheie. Dacă puterea revine în acest timp, ciclul continuă. Pauzele lungi, cum ar fi uscarea la o mașină de spălat vase, sunt acoperite de setarea Pauză Minimă de Oprire, deci această setare nu trebuie să le depășească.",
       "label": "Întârziere la Oprire"
@@ -1668,6 +1680,9 @@
     },
     "unload_reminder": {
       "label": "Reamintire Descărcare"
+    },
+    "manual_recording": {
+      "label": "Înregistrare Manuală"
     },
     "watchdog": {
       "label": "Watchdog"

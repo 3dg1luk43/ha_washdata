@@ -1500,6 +1500,18 @@
             "doc": "Újraküldi az emlékeztetőt „Emlékeztető késleltetése” percenként, amíg a kirakodást meg nem erősítik, vagy rá nem koppint az „Emlékeztetés leállítása” gombra (mobilalkalmazás). Ha a telefon tulajdonosa nincs otthon, helyette az „Emlékeztetés otthon” gomb jelenik meg: a telefonjai elnémulnak, és egyetlen emlékeztetőt kapnak, amikor hazaér.",
             "label": "Ismétlés kirakodásig"
         },
+        "notify_recording_enabled": {
+            "label": "Rögzítési értesítés",
+            "doc": "Kézi rögzítés közben értesítést tart az „Élő folyamat szolgáltatások” telefonjain (mobilalkalmazás) a rögzített idővel, azzal, hogy mit csinál a készülék, és egy „Rögzítés leállítása” gombbal. Az Android magától számolja az időt; a szöveg csak akkor frissül, amikor a készülék teljesítményfelvétele elindul vagy megszűnik."
+        },
+        "notify_recording_warn_hours": {
+            "label": "Figyelmeztetési idő",
+            "doc": "Ha a rögzítés ennyi ideig tart, majd minden további ugyanilyen időszak után újra, emlékeztetőt tesz közzé a Home Assistant oldalsávjában, és riasztja a telefonokat: a rögzítési értesítésen keresztül, vagy ha az ki van kapcsolva, a „Befejezési szolgáltatások” telefonjain. 0 kikapcsolja a figyelmeztetést."
+        },
+        "notify_recording_message": {
+            "label": "Rögzítési üzenet",
+            "doc": "A rögzítési értesítés szövege. Változók: {device}, {activity} (fut vagy tétlen), {power} (watt a frissítéskor), {elapsed} (1 h 05 min; iOS-en nincs futó óra). Más változóval az alapértelmezett szöveget küldi."
+        },
         "off_delay": {
             "doc": "A legrövidebb idő, ameddig a teljesítménynek alacsonyan kell maradnia, mielőtt a ciklus befejeződik. Ha a teljesítmény ezen időn belül visszatér, a ciklus folytatódik. A hosszú szüneteket, például a mosogatógép szárítását, a Min. kikapcsolási rés kezeli, ezért ennek a beállításnak nem kell hosszabbnak lennie náluk.",
             "label": "Kikapcsolási késleltetés"
@@ -1734,6 +1746,9 @@
         },
         "unload_reminder": {
             "label": "Kirakodási emlékeztető"
+        },
+        "manual_recording": {
+            "label": "Kézi rögzítés"
         },
         "watchdog": {
             "label": "Felügyelő"

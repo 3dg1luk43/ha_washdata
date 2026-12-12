@@ -1460,6 +1460,18 @@
       "doc": "Reenviar o lembrete a cada \"Atraso do Lembrete\" minutos até a descarga ser confirmada ou tocar em \"Parar de lembrar\" (aplicação móvel). Se o dono do telemóvel estiver fora de casa, aparece antes \"Lembrar-me em casa\": os seus telemóveis ficam em silêncio e recebem um único lembrete quando chegar.",
       "label": "Repetir Até Confirmar a Descarga"
     },
+    "notify_recording_enabled": {
+      "label": "Notificação de Gravação",
+      "doc": "Durante uma gravação manual, manter uma notificação nos telemóveis dos Serviços de Progresso em Tempo Real (aplicação móvel) com o tempo gravado, o que o aparelho está a fazer e um botão \"Parar gravação\". O Android conta o tempo sozinho; o texto só é atualizado quando o aparelho começa ou deixa de consumir energia."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Avisar Após",
+      "doc": "Quando uma gravação dura este tempo, e de novo após cada período adicional, publicar um lembrete na barra lateral do Home Assistant e alertar os telemóveis: os da notificação de gravação, ou os dos Serviços de Fim se esta estiver desligada. 0 desliga o aviso."
+    },
+    "notify_recording_message": {
+      "label": "Mensagem de Gravação",
+      "doc": "Texto da notificação de gravação. Variáveis: {device}, {activity} (a funcionar ou inativo), {power} (watts no momento da atualização), {elapsed} (1 h 05 min; o iOS não mostra um cronómetro em tempo real). Com qualquer outra variável é usado o texto predefinido."
+    },
     "off_delay": {
       "doc": "O tempo mínimo durante o qual a potência tem de ficar baixa antes de o ciclo terminar. Se a potência voltar dentro deste tempo, o ciclo continua. As pausas longas, como a secagem de uma máquina de lavar loiça, são cobertas pelo Intervalo Mínimo de Desligamento, por isso este valor não precisa de as ultrapassar.",
       "label": "Atraso de Desligamento"
@@ -1686,6 +1698,9 @@
     },
     "unload_reminder": {
       "label": "Lembrete de Descarga"
+    },
+    "manual_recording": {
+      "label": "Gravação Manual"
     },
     "watchdog": {
       "label": "Watchdog"

@@ -1590,6 +1590,18 @@
       "doc": "Resend the reminder every \"Reminder Delay\" minutes until the unload is confirmed or you tap \"Stop reminding\" (mobile app). If the phone's owner is away, it shows \"Remind me at home\" instead: their phones go quiet and get one reminder when they arrive.",
       "label": "Repeat Until Unloaded"
     },
+    "notify_recording_enabled": {
+        "label": "Recording Notification",
+        "doc": "While a manual recording runs, keep a notification on the Live Progress phones (mobile app) with the time recorded, what the appliance is doing and a Stop Recording button. Android counts the time up on its own; the text is updated only when the appliance starts or stops drawing power."
+    },
+    "notify_recording_warn_hours": {
+        "label": "Warn After",
+        "doc": "When a recording runs this long, and again after each further period, post a reminder in the Home Assistant sidebar and alert the phones: the recording notification, or the Finish phones when it is off. 0 turns the warning off."
+    },
+    "notify_recording_message": {
+        "label": "Recording Message",
+        "doc": "Text of the recording notification. Variables: {device}, {activity} (running or idle), {power} (watts at the update), {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text."
+    },
     "off_delay": {
       "doc": "The shortest time power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Long pauses such as a dishwasher's drying are covered by Min Off Gap, so this does not need to outlast them.",
       "label": "Off Delay"
@@ -1782,6 +1794,9 @@
     },
     "unload_reminder": {
       "label": "Unload Reminder"
+    },
+    "manual_recording": {
+        "label": "Manual Recording"
     },
     "watchdog": {
       "label": "Watchdog"

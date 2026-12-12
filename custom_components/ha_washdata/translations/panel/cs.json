@@ -1550,6 +1550,18 @@
       "doc": "Opakovat připomínku každých „Zpoždění připomínky“ minut, dokud není vyložení potvrzeno nebo neklepnete na „Přestat připomínat“ (mobilní aplikace). Pokud majitel telefonu není doma, zobrazí se místo toho „Připomenout doma“: jeho telefony ztichnou a dostanou jednu připomínku, až dorazí domů.",
       "label": "Opakovat do vyložení"
     },
+    "notify_recording_enabled": {
+      "label": "Oznámení o nahrávání",
+      "doc": "Během ručního nahrávání ponechat na telefonech ze Služeb živého průběhu (mobilní aplikace) oznámení s nahranou dobou, s tím, co spotřebič dělá, a s tlačítkem „Zastavit nahrávání“. Android počítá čas sám; text se aktualizuje jen tehdy, když spotřebič začne nebo přestane odebírat výkon."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Varovat po",
+      "doc": "Když nahrávání běží takto dlouho, a pak znovu po každém dalším takovém úseku, přidat připomínku do postranního panelu Home Assistant a upozornit telefony: oznámením o nahrávání, a když je vypnuté, na telefonech z Dokončovacích služeb. 0 varování vypne."
+    },
+    "notify_recording_message": {
+      "label": "Zpráva nahrávání",
+      "doc": "Text oznámení o nahrávání. Proměnné: {device}, {activity} (běží nebo v klidu), {power} (watty v okamžiku aktualizace), {elapsed} (1 h 05 min; iOS neukazuje běžící hodiny). U jakékoli jiné proměnné se použije výchozí text."
+    },
     "off_delay": {
       "doc": "Nejkratší doba, po kterou musí výkon zůstat nízký, než je cyklus dokončen. Pokud se výkon během této doby vrátí, cyklus pokračuje. Dlouhé pauzy, například sušení v myčce, pokrývá Min. mezera vypnutí, takže tato doba je nemusí přesahovat.",
       "label": "Zpoždění vypnutí"
@@ -1780,6 +1792,9 @@
     },
     "unload_reminder": {
       "label": "Připomínka vyložení"
+    },
+    "manual_recording": {
+      "label": "Ruční nahrávání"
     },
     "watchdog": {
       "label": "Hlídač"

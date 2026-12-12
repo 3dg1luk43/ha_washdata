@@ -1527,6 +1527,18 @@
       "doc": "Stuur de herinnering elke \"Herinneringsvertraging\" minuten opnieuw tot het uitladen is bevestigd of u op \"Stop met herinneren\" tikt (mobiele app). Is de eigenaar van de telefoon niet thuis, dan verschijnt in plaats daarvan \"Herinner me thuis\": diens telefoons blijven stil en krijgen één herinnering bij thuiskomst.",
       "label": "Herhalen tot uitgeladen"
     },
+    "notify_recording_enabled": {
+      "label": "Opnamemelding",
+      "doc": "Houd tijdens een handmatige opname een melding op de telefoons van Live voortgangsservices (mobiele app) met de opgenomen tijd, wat het apparaat doet en een knop \"Stop opname\". Android telt de tijd zelf op; de tekst wordt alleen bijgewerkt wanneer het apparaat begint of stopt met stroom verbruiken."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Waarschuwen na",
+      "doc": "Loopt een opname zo lang, en opnieuw na elke volgende periode van die lengte, dan verschijnt er een herinnering in de zijbalk van Home Assistant en krijgen de telefoons een waarschuwing: via de opnamemelding, of via de Eindservices als die uit staat. 0 zet de waarschuwing uit."
+    },
+    "notify_recording_message": {
+      "label": "Opnamebericht",
+      "doc": "Tekst van de opnamemelding. Variabelen: {device}, {activity} (draait of inactief), {power} (watt bij de update), {elapsed} (1 h 05 min; iOS toont geen meelopende klok). Bij elke andere variabele wordt de standaardtekst gebruikt."
+    },
     "off_delay": {
       "doc": "De kortste tijd dat het vermogen laag moet blijven voordat de cyclus klaar is. Komt het vermogen binnen deze tijd terug, dan loopt de cyclus door. Lange pauzes, zoals het drogen van een vaatwasser, vallen onder het Min. uitschakelinterval, dus deze tijd hoeft ze niet te overbruggen.",
       "label": "Uitschakelvertraging"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Uitlaadherinnering"
+    },
+    "manual_recording": {
+      "label": "Handmatige opname"
     },
     "watchdog": {
       "label": "Waakhond"

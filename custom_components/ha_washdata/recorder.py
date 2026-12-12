@@ -38,8 +38,15 @@ _LOGGER = logging.getLogger(__name__)
 STORAGE_KEY_RECORDER = f"{STORAGE_KEY}.recorder"
 
 
-# Seconds between buffer saves while recording (audit PLATFORM-18).
-_SAVE_INTERVAL_S = 300.0
+# Buffer saves while recording (audit PLATFORM-18, #563): each save rewrites the
+# whole buffer and the previous run, so the wait grows with what they hold. Five
+# minutes up to 25,000 samples (about 1 MB), five more per further 25,000, at most
+# six hours: a 54 MB recording left running for weeks rewrote itself every five
+# minutes, about 15 GB a day. HA writes a pending save at shutdown, so a clean
+# restart loses nothing; a crash loses at most the wait.
+_SAVE_MIN_DELAY_S = 300.0
+_SAVE_MAX_DELAY_S = 6 * 3600.0
+_SAVE_SAMPLES_PER_STEP = 25_000
 
 
 class RecorderStore(Store[dict[str, Any]]):
@@ -75,8 +82,11 @@ class CycleRecorder:
         self._is_recording = False
         self._start_time: datetime | None = None
         self._buffer: list[tuple[str, float]] = []  # stored as (iso_str, power) for easy json
-        self._last_save: datetime | None = None
         self._last_run: dict[str, Any] | None = None
+        # A delayed save is scheduled and has not been written yet (#563).
+        self._save_pending = False
+        self._last_power: float | None = None
+        self._retired = False
 
     @property
     def is_recording(self) -> bool:
@@ -136,6 +146,7 @@ class CycleRecorder:
                         continue
                     sanitized.append((key, float(ts)))
             self._buffer = sanitized
+            self._last_power = sanitized[-1][1] if sanitized else None
             last_run_raw = data.get("last_run")
             self._last_run = (
                 copy.deepcopy(cast(dict[str, Any], last_run_raw))
@@ -184,16 +195,36 @@ class CycleRecorder:
         self._last_run = None
         await self._async_save()
 
-    async def _async_save(self) -> None:
-        """Save state to storage."""
-        data: dict[str, Any] = {
+    def _data(self) -> dict[str, Any]:
+        """The stored state; a pending delayed save is written by this call."""
+        self._save_pending = False
+        return {
             "is_recording": self._is_recording,
             "start_time": self._start_time.isoformat() if self._start_time else None,
             "buffer": self._buffer,
             "last_run": self._last_run,
         }
-        await self._store.async_save(data)
-        self._last_save = utc_now()
+
+    async def _async_save(self) -> None:
+        """Save state to storage now (replaces a pending delayed save)."""
+        await self._store.async_save(self._data())
+
+    def save_delay_s(self) -> float:
+        """Seconds a save waits while recording, by the samples it rewrites (#563)."""
+        n = len(self._buffer) + len((self._last_run or {}).get("data") or [])
+        steps = max(1, -(-n // _SAVE_SAMPLES_PER_STEP))
+        return min(_SAVE_MAX_DELAY_S, _SAVE_MIN_DELAY_S * steps)
+
+    async def async_flush(self, *, retire: bool = False) -> None:
+        """Write a pending delayed save now (HA stop, entry unload or reload).
+
+        ``retire`` (unload, reload): this instance takes no more readings, so no
+        save of it can be scheduled after the next setup loaded the file and
+        overwrite what that one records (#563)."""
+        if retire:
+            self._retired = True
+        if self._save_pending:
+            await self._async_save()
 
     async def start_recording(self) -> None:
         """Start a new recording."""
@@ -207,22 +238,27 @@ class CycleRecorder:
         self._is_recording = True
         self._start_time = utc_now()
         self._buffer = []
+        self._last_power = None
         await self._async_save()
 
     def process_reading(self, power: float) -> None:
         """Process a power reading (synchronous to avoid blocking loop)."""
-        if not self._is_recording:
+        if not self._is_recording or self._retired:
             return
 
         now = utc_now()
         # Append to buffer
         self._buffer.append((now.isoformat(), float(power)))
+        self._last_power = float(power)
 
-        # Periodic save every 5 min (audit PLATFORM-18): each save rewrites the
-        # whole buffer and the previous recording, ~200 MB to the SD card over a
-        # 4 h recording at 60 s. Stamped when SCHEDULED, not when the write
-        # finishes, so the readings that arrive meanwhile cannot each schedule one.
-        if not self._last_save or (now - self._last_save).total_seconds() > _SAVE_INTERVAL_S:
-            self._last_save = now
-            self.hass.add_job(self._async_save)
+        # One delayed save at a time (#563): each call to async_delay_save pushes
+        # the pending write later, so a steady reporter would never save.
+        if not self._save_pending:
+            self._save_pending = True
+            self._store.async_delay_save(self._data, self.save_delay_s())
+
+    @property
+    def last_power(self) -> float | None:
+        """The last power the recording took, None before its first reading."""
+        return self._last_power if self._is_recording else None
 

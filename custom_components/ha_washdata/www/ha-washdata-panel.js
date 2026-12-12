@@ -436,6 +436,15 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_unload_message', label: 'Reminder Message', type: 'textarea', def: '{device} finished {duration} min ago - laundry is still inside.',
         doc: 'Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
     ] },
+    // #563: a card while a manual recording runs, and a warning when one is forgotten.
+    { sub: 'Manual Recording', fields: [
+      { key: 'notify_recording_enabled', label: 'Recording Notification', type: 'checkbox',
+        doc: 'While a manual recording runs, keep a notification on the Live Progress phones (mobile app) with the time recorded, what the appliance is doing and a Stop Recording button. Android counts the time up on its own; the text is updated only when the appliance starts or stops drawing power.' },
+      { key: 'notify_recording_warn_hours', label: 'Warn After', unit: 'h', type: 'number', min: 0, def: 8,
+        doc: 'When a recording runs this long, and again after each further period, post a reminder in the Home Assistant sidebar and alert the phones: the recording notification, or the Finish phones when it is off. 0 turns the warning off.' },
+      { key: 'notify_recording_message', label: 'Recording Message', type: 'textarea', def: '{device} is recording: {activity}, {power} W.',
+        doc: 'Text of the recording notification. Variables: {device}, {activity} (running or idle), {power} (watts at the update), {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text.' },
+    ] },
     { sub: 'Cycle Timers', fields: [
       { key: 'notify_cycle_timers', label: 'Cycle Timers', type: 'timerlist',
         doc: 'Notifications at set minutes into a cycle (e.g. to add softener). Message supports {device}, {program}, {minutes}. With Auto-pause, the cycle also pauses there and the notification gets a Resume button.' },

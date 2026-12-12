@@ -1527,6 +1527,18 @@
       "doc": "Saadab meeldetuletuse iga „Meeldetuletuse Viivitus“ minuti järel uuesti, kuni mahalaadimine on kinnitatud või puudutate „Lõpeta meeldetuletused“ (mobiilirakendus). Kui telefoni omanik pole kodus, kuvatakse selle asemel „Tuleta kodus meelde“: tema telefonid vaikivad ja saavad ühe meeldetuletuse, kui ta koju jõuab.",
       "label": "Korda, kuni on maha laaditud"
     },
+    "notify_recording_enabled": {
+      "label": "Salvestamise Teavitus",
+      "doc": "Käsitsi salvestamise ajal hoitakse „Reaalajas Edenemise Teenused“ telefonides (mobiilirakendus) teavitust, mis näitab salvestatud aega, seda, mida seade teeb, ja nuppu „Lõpeta salvestamine“. Android loeb aega ise; tekst uueneb ainult siis, kui seade hakkab võimsust tarbima või lõpetab tarbimise."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Hoiata Pärast",
+      "doc": "Kui salvestamine kestab nii kaua, ja uuesti iga järgmise sama pika perioodi järel, postitatakse meeldetuletus Home Assistanti külgribale ja hoiatatakse telefone: salvestamise teavituse kaudu või, kui see on välja lülitatud, „Lõpetamise Teenused“ telefonides. 0 lülitab hoiatuse välja."
+    },
+    "notify_recording_message": {
+      "label": "Salvestamise Sõnum",
+      "doc": "Salvestamise teavituse tekst. Muutujad: {device}, {activity} (töötab või ootel), {power} (vatid uuenduse hetkel), {elapsed} (1 h 05 min; iOS ei näita jooksvat kella). Muu muutuja korral kasutatakse vaiketeksti."
+    },
     "off_delay": {
       "doc": "Lühim aeg, mille jooksul peab võimsus madalal püsima, enne kui tsükkel on lõppenud. Kui võimsus selle aja jooksul taastub, tsükkel jätkub. Pikki pause, näiteks nõudepesumasina kuivatamist, katab Min Väljalülitumise Vahe, seega ei pea see säte neist kauem kestma.",
       "label": "Väljalülitumise Viivitus"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Mahalaadimise Meeldetuletus"
+    },
+    "manual_recording": {
+      "label": "Käsitsi Salvestamine"
     },
     "watchdog": {
       "label": "Valvekoer"

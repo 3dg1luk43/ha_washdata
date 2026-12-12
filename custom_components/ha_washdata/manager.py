@@ -30,7 +30,7 @@ import uuid
 import asyncio
 import functools
 from asyncio import Task
-from collections.abc import Callable, Collection, Coroutine
+from collections.abc import Callable, Collection, Coroutine, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 import numpy as np
@@ -112,6 +112,7 @@ from .const import (
     NOTIFY_EVENT_LIVE,
     NOTIFY_EVENT_CLEAN,
     NOTIFY_EVENT_TIMER,
+    NOTIFY_EVENT_RECORDING,
     EVENT_CYCLE_STARTED,
     EVENT_CYCLE_ENDED,
     EVENT_CYCLE_STALLED,
@@ -191,11 +192,19 @@ from .const import (
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_UNLOAD_MESSAGE,
     CONF_NOTIFY_UNLOAD_REPEAT,
+    CONF_NOTIFY_RECORDING,
+    CONF_NOTIFY_RECORDING_MESSAGE,
+    CONF_NOTIFY_RECORDING_WARN_HOURS,
     CONF_NOTIFY_UNLOAD_ENABLED,
     DEFAULT_NOTIFY_UNLOAD_ENABLED,
     DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES,
     DEFAULT_NOTIFY_UNLOAD_MESSAGE,
     DEFAULT_NOTIFY_UNLOAD_REPEAT,
+    DEFAULT_NOTIFY_RECORDING,
+    DEFAULT_NOTIFY_RECORDING_MESSAGE,
+    DEFAULT_NOTIFY_RECORDING_WARN_HOURS,
+    RECORDING_CARD_CHECK_S,
+    coerce_numeric_option,
     NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS,
     CONF_UNLOAD_CONFIRM_ENTITY,
     UNLOAD_CONFIRM_REPLAY_GRACE_S,
@@ -319,6 +328,11 @@ UI_STRING_FALLBACKS: dict[str, str] = {
     "vs_typical_longer": "{pct}% longer than usual",
     "vs_typical_shorter": "{pct}% shorter than usual",
     "notify_live_waiting_message": "{device}: No profile matched yet.",
+    "recording_stop_action_title": "Stop recording",
+    "recording_activity_running": "running",
+    "recording_activity_idle": "idle",
+    "recording_warning_message": "{device} has been recording for {elapsed}. Stop it if the run is over.",
+    "recording_warning_sidebar": "{device} has been recording for {elapsed}. Open [WashData]({url}) to stop and save it.",
 }
 _CLEAR_NOTIFICATION_MARKER = "clear_notification"
 
@@ -341,8 +355,13 @@ _QUIET_HOURS_EVENT_TYPES = frozenset(
 # gates, so a door opened or a switch turned off meanwhile is honoured. Start and pre-complete belong
 # to the cycle under way, so they are restored only while one still is.
 _NOTIFY_QUEUE_TRANSIENT_EVENTS = frozenset(
-    {NOTIFY_EVENT_LIVE, NOTIFY_EVENT_TIMER, NOTIFY_EVENT_CLEAN}
+    {NOTIFY_EVENT_LIVE, NOTIFY_EVENT_TIMER, NOTIFY_EVENT_CLEAN, NOTIFY_EVENT_RECORDING}
 )
+# Cards updated in place under one tag, for mobile_app targets only: the live
+# progress card and the manual recording card (#563). They carry the live-only keys
+# (chronometer, when, alert_once, ...), skip other platforms and never fall back
+# to a sidebar card.
+_LIVE_CLASS_EVENTS = frozenset({NOTIFY_EVENT_LIVE, NOTIFY_EVENT_RECORDING})
 _NOTIFY_QUEUE_CYCLE_EVENTS = frozenset({NOTIFY_EVENT_START, "pre_complete"})
 # A saved queue older than this is dropped on restore instead of delivered: a
 # "finished" from days ago is noise. Longer than any quiet window.
@@ -886,6 +905,17 @@ class WashDataManager:
                 CONF_NOTIFY_UNLOAD_REPEAT, DEFAULT_NOTIFY_UNLOAD_REPEAT
             )
         )
+        # Manual recording card and long-recording warning (#563).
+        self._notify_recording_enabled = False
+        self._notify_recording_warn_hours = float(DEFAULT_NOTIFY_RECORDING_WARN_HOURS)
+        self._read_recording_options(config_entry.options)
+        self._recording_card_services: list[str] = []
+        self._recording_warned_k = 0
+        self._recording_sent_activity: str | None = None
+        self._recording_resend_due = False
+        self._remove_recording_timer: Callable[[], None] | None = None
+        self._remove_recording_action_listener: Callable[[], None] | None = None
+        self._remove_recording_at_started: Callable[[], None] | None = None
         # Set when the user taps the reminder's "stop reminding" action; timestamp of
         # the last reminder sent, used to pace the repeats; and the mobile action
         # listener remover (mirrors the timer-pause interactive-notification wiring).
@@ -3258,6 +3288,10 @@ class WashDataManager:
         self._remove_notify_queue_restore = async_at_started(
             self.hass, self._schedule_notify_queue_restore
         )
+        # A recording that survived the restart or reload: its card and warning (#563).
+        self._remove_recording_at_started = async_at_started(
+            self.hass, self._restore_recording_notification
+        )
         # Every stored trace's summary, once HA has started (not billed to the
         # startup time, #408): what the first match tick's statistics read.
         self._remove_trace_warm_at_started = async_at_started(
@@ -3572,6 +3606,8 @@ class WashDataManager:
                 CONF_NOTIFY_UNLOAD_REPEAT, DEFAULT_NOTIFY_UNLOAD_REPEAT
             )
         )
+        recording_was = (self._notify_recording_enabled, self._notify_recording_warn_hours)
+        self._read_recording_options(config_entry.options)
         self._unload_confirm_entity = config_entry.options.get(
             CONF_UNLOAD_CONFIRM_ENTITY
         ) or None
@@ -3620,6 +3656,7 @@ class WashDataManager:
                 # boundary, so the live activity must stay "already started".
                 self._reset_live_notification_state(keep_activity_started=True)
                 self._check_live_progress_notification()
+        self._recording_options_changed(*recording_was)
 
         # Trigger entity updates to reflect any changes
         async_dispatcher_send(self.hass, f"ha_washdata_update_{self.entry_id}")
@@ -3863,6 +3900,26 @@ class WashDataManager:
             self._clear_live_progress_notification()
         except Exception:  # noqa: BLE001
             self._logger.debug("Failed to clear live notification on shutdown", exc_info=True)
+
+        # The recording card and its warning go with the entry; a reload brings them
+        # back. A pending recorder save is written now and the old recorder retired,
+        # or its late save would overwrite what the next setup records (#563).
+        if self._remove_recording_at_started is not None:
+            self._remove_recording_at_started()
+            self._remove_recording_at_started = None
+        try:
+            if self._recording_card_services:
+                self._send_tag_clear(
+                    self._recording_tag, services=list(self._recording_card_services)
+                )
+            _pn_dismiss(self.hass, self._recording_pn_id)
+        except Exception:  # noqa: BLE001
+            self._logger.debug("Failed to clear the recording card on shutdown", exc_info=True)
+        self._reset_recording_notification()
+        try:
+            await self.recorder.async_flush(retire=True)
+        except Exception:  # noqa: BLE001
+            self._logger.warning("Saving the recording on shutdown failed", exc_info=True)
 
         # Save active state before shutdown
         if (
@@ -8778,6 +8835,12 @@ class WashDataManager:
             self._logger.debug("Could not save the active cycle at stop", exc_info=True)
         await self._async_save_clean_state_now()
         await self._async_persist_notification_queues()
+        try:
+            # HA's final write would take a pending recorder save too; this one
+            # does not depend on it (#563).
+            await self.recorder.async_flush()
+        except Exception:  # noqa: BLE001
+            self._logger.debug("Could not save the recording at stop", exc_info=True)
 
     @callback
     def _schedule_trace_summary_warm(self, _hass: HomeAssistant) -> None:
@@ -9093,7 +9156,7 @@ class WashDataManager:
             return self._notify_start_services
         if event_type in (NOTIFY_EVENT_FINISH, "pre_complete", NOTIFY_EVENT_CLEAN):
             return self._notify_finish_services
-        if event_type == NOTIFY_EVENT_LIVE:
+        if event_type in _LIVE_CLASS_EVENTS:
             return self._notify_live_services
         if event_type == NOTIFY_EVENT_TIMER:
             # Cycle timers go to all configured services (start union finish, deduped).
@@ -9154,7 +9217,7 @@ class WashDataManager:
         summary = " ".join(str(message).split())
         if len(summary) > 200:
             summary = summary[:197] + "..."
-        is_live = event_type == NOTIFY_EVENT_LIVE
+        is_live = event_type in _LIVE_CLASS_EVENTS
         if deferred_reason:
             self._logger.debug(
                 "Notification deferred (%s) - %s: %s", label, deferred_reason, summary
@@ -9257,7 +9320,8 @@ class WashDataManager:
         if channel:
             variables["channel"] = channel
             extra_vars = {**(extra_vars or {}), "channel": channel}
-        if self._notify_timeout_seconds > 0:
+        # Not on the recording card: it stays while the recording runs (#563).
+        if self._notify_timeout_seconds > 0 and event_type != NOTIFY_EVENT_RECORDING:
             variables["timeout"] = self._notify_timeout_seconds
             extra_vars = {**(extra_vars or {}), "timeout": self._notify_timeout_seconds}
         tap_target = self._notification_tap_target()
@@ -9400,7 +9464,7 @@ class WashDataManager:
         # Live-progress-only payload keys (countdown, progress bar, throttle markers).
         # Live updates are already gated to mobile_app targets by the guard below,
         # so these keys never reach strict-schema platforms.
-        if event_type == NOTIFY_EVENT_LIVE:
+        if event_type in _LIVE_CLASS_EVENTS:
             for key in (
                 "progress",
                 "progress_max",
@@ -9421,7 +9485,7 @@ class WashDataManager:
         sent = False
         waiting = False
         for notify_service in services:
-            if event_type == NOTIFY_EVENT_LIVE and not self._is_mobile_notify_service(
+            if event_type in _LIVE_CLASS_EVENTS and not self._is_mobile_notify_service(
                 notify_service
             ):
                 self._logger.debug(
@@ -9562,7 +9626,7 @@ class WashDataManager:
                 # Every phone it was for belongs to someone waiting to get home
                 # (item 760): handled, not undeliverable, so no sidebar card.
                 return True
-            if event_type == NOTIFY_EVENT_LIVE:
+            if event_type in _LIVE_CLASS_EVENTS:
                 return False
             # An empty list means that notification is not sent (the panel's
             # "Leave empty for none", #472). Only a cycle timer, which has no list
@@ -12855,7 +12919,305 @@ class WashDataManager:
         (PR #558 review)."""
         cycle_before = self.detector.current_cycle_start
         await self.recorder.stop_recording()
+        self._on_recording_stopped()
         return self.detector.current_cycle_start == cycle_before
+
+    # ------------------------------------------------------------------
+    # Manual recording card and long-recording warning (#563)
+    # ------------------------------------------------------------------
+    def _read_recording_options(self, options: Mapping[str, Any]) -> None:
+        """The recording card switch and the warning period (#563)."""
+        self._notify_recording_enabled = bool(
+            options.get(CONF_NOTIFY_RECORDING, DEFAULT_NOTIFY_RECORDING)
+        )
+        hours = coerce_numeric_option(
+            options.get(CONF_NOTIFY_RECORDING_WARN_HOURS, DEFAULT_NOTIFY_RECORDING_WARN_HOURS),
+            float,
+        )
+        self._notify_recording_warn_hours = (
+            float(hours) if hours is not None and hours >= 0
+            else float(DEFAULT_NOTIFY_RECORDING_WARN_HOURS)
+        )
+
+    @property
+    def _recording_tag(self) -> str:
+        return f"ha_washdata_{self.entry_id}_recording"
+
+    @property
+    def _recording_pn_id(self) -> str:
+        return f"ha_washdata_{self.entry_id}_recording_warning"
+
+    @property
+    def _recording_stop_prefix(self) -> str:
+        """Prefix of the card's "Stop recording" action ids, per device."""
+        return f"REC_STOP_WD_{self.entry_id[:8].upper()}_"
+
+    def _recording_stop_action_id(self) -> str | None:
+        """``<prefix><recording start, whole seconds>``; None when not recording.
+        A tap on an earlier recording's card no longer matches."""
+        start = self.recorder.start_time
+        if not self.recorder.is_recording or not isinstance(start, datetime):
+            return None
+        return f"{self._recording_stop_prefix}{int(start.timestamp())}"
+
+    def _recording_activity(self) -> str:
+        """``running`` at or above the Stop threshold, else ``idle``."""
+        power = self.recorder.last_power
+        if power is None:
+            power = self._current_power
+        try:
+            running = float(power) >= float(self.detector.config.stop_threshold_w)
+        except (TypeError, ValueError):
+            running = False
+        return "running" if running else "idle"
+
+    def _recording_warn_period_s(self) -> float | None:
+        hours = self._notify_recording_warn_hours
+        return hours * 3600.0 if hours > 0 else None
+
+    def _recording_due_k(self) -> int:
+        """How many warning periods the running recording has passed."""
+        period = self._recording_warn_period_s()
+        if not period or not self.recorder.is_recording:
+            return 0
+        return int(self.recorder.current_duration // period)
+
+    def _recording_payload(self, *, warning: bool, quiet: bool) -> tuple[str, dict[str, Any]]:
+        """The card's text and extras. ``quiet``: a refresh, or a warning in quiet
+        hours: Android keeps it silent (``alert_once``), iOS gets it passive."""
+        device = self.config_entry.title
+        elapsed = self._format_duration_hm(int(self.recorder.current_duration // 60))
+        if warning:
+            msg = self._safe_format_template(
+                self._timer_ui_strings.get(
+                    "recording_warning_message", UI_STRING_FALLBACKS["recording_warning_message"]
+                ),
+                fallback_template=UI_STRING_FALLBACKS["recording_warning_message"],
+                device=device,
+                elapsed=elapsed,
+            )
+        else:
+            activity = self._recording_activity()
+            power = self.recorder.last_power
+            msg = self._safe_format_template(
+                self.config_entry.options.get(
+                    CONF_NOTIFY_RECORDING_MESSAGE, DEFAULT_NOTIFY_RECORDING_MESSAGE
+                ),
+                fallback_template=DEFAULT_NOTIFY_RECORDING_MESSAGE,
+                device=device,
+                activity=self._timer_ui_strings.get(
+                    f"recording_activity_{activity}",
+                    UI_STRING_FALLBACKS[f"recording_activity_{activity}"],
+                ),
+                power=f"{power:.0f}" if power is not None else "0",
+                elapsed=elapsed,
+            )
+        start = self.recorder.start_time
+        extra: dict[str, Any] = {
+            "tag": self._recording_tag,
+            # Kept on tap; no `timeout` (the dispatch leaves it off this card).
+            "sticky": "true",
+            "priority": "high",
+            "ttl": 0,
+        }
+        if isinstance(start, datetime):
+            # Counts up from the start on Android: the time needs no updates.
+            extra["chronometer"] = True
+            extra["when"] = int(start.timestamp())
+        if quiet or not warning:
+            extra["alert_once"] = True
+        if quiet:
+            extra["silent"] = True
+            extra["push"] = {"interruption-level": "passive"}
+        stop_id = self._recording_stop_action_id()
+        if stop_id:
+            extra["actions"] = [{
+                "action": stop_id,
+                "title": self._timer_ui_strings.get(
+                    "recording_stop_action_title",
+                    UI_STRING_FALLBACKS["recording_stop_action_title"],
+                ),
+            }]
+        return msg, extra
+
+    def _send_recording_card(self, *, warning: bool = False, refresh: bool = False) -> bool:
+        """Send the recording card to the Live Progress phones; with the card off,
+        a warning to the Finish phones. Never held, never to notify_actions."""
+        if not self.recorder.is_recording:
+            return False
+        if self._notify_recording_enabled:
+            services = self._notify_live_services
+        elif warning:
+            services = self._notify_finish_services
+        else:
+            return False
+        services = [s for s in services if self._is_mobile_notify_service(s)]
+        if not services:
+            return False
+        quiet = refresh or (warning and self._in_quiet_hours())
+        msg, extra = self._recording_payload(warning=warning, quiet=quiet)
+        sent = self._dispatch_notification(
+            msg,
+            event_type=NOTIFY_EVENT_RECORDING,
+            extra_vars=extra,
+            allow_deferral=False,
+            allow_presence_deferral=False,
+            only_services=services,
+        )
+        if sent:
+            for service in services:
+                if service not in self._recording_card_services:
+                    self._recording_card_services.append(service)
+            self._recording_sent_activity = self._recording_activity()
+            self._ensure_recording_action_listener()
+        return sent
+
+    def _post_recording_warning(self, *, phone: bool = True) -> None:
+        """The long-recording warning: a sidebar card with a link to the panel and,
+        with ``phone``, the card (or the Finish phones) alerting once."""
+        title = self._safe_format_template(
+            self.config_entry.options.get(CONF_NOTIFY_TITLE, DEFAULT_NOTIFY_TITLE),
+            fallback_template=DEFAULT_NOTIFY_TITLE,
+            device=self.config_entry.title,
+        )
+        text = self._safe_format_template(
+            self._timer_ui_strings.get(
+                "recording_warning_sidebar", UI_STRING_FALLBACKS["recording_warning_sidebar"]
+            ),
+            fallback_template=UI_STRING_FALLBACKS["recording_warning_sidebar"],
+            device=self.config_entry.title,
+            elapsed=self._format_duration_hm(int(self.recorder.current_duration // 60)),
+            url=f"/{PANEL_URL_PATH}?device={self.entry_id}",
+        )
+        _pn_create(self.hass, text, title=title, notification_id=self._recording_pn_id)
+        if phone:
+            self._send_recording_card(warning=True)
+
+    def _arm_recording_timer(self, delay: float | None = None) -> None:
+        """One timer per recording: the next card check or warning, whichever is
+        first. Not driven by readings, so a silent plug still gets its warning."""
+        if self._remove_recording_timer is not None:
+            self._remove_recording_timer()
+            self._remove_recording_timer = None
+        if self._is_shutdown or not self.recorder.is_recording:
+            return
+        if delay is None:
+            delay = RECORDING_CARD_CHECK_S if self._notify_recording_enabled else math.inf
+            period = self._recording_warn_period_s()
+            if period:
+                to_next = (self._recording_warned_k + 1) * period - self.recorder.current_duration
+                delay = min(delay, max(1.0, to_next + 1.0))
+            if not math.isfinite(delay):
+                return
+        self._remove_recording_timer = async_call_later(
+            self.hass, delay, self._recording_tick
+        )
+
+    @callback
+    def _recording_tick(self, _now: Any = None) -> None:
+        self._remove_recording_timer = None
+        if self._is_shutdown or not self.recorder.is_recording:
+            return
+        due = self._recording_due_k()
+        if due > self._recording_warned_k:
+            self._recording_warned_k = due
+            self._recording_resend_due = False
+            self._post_recording_warning()
+        elif self._recording_resend_due or (
+            self._notify_recording_enabled
+            and self._recording_sent_activity is not None
+            and self._recording_activity() != self._recording_sent_activity
+        ):
+            self._recording_resend_due = False
+            self._send_recording_card(refresh=True)
+        self._arm_recording_timer()
+
+    def _on_recording_started(self) -> None:
+        """A recording began: its card, and the timer for its checks and warning."""
+        self._reset_recording_notification()
+        if self._notify_recording_enabled:
+            self._send_recording_card()
+        self._arm_recording_timer()
+
+    def _on_recording_stopped(self) -> None:
+        """The recording ended (any route): the card and the warning go."""
+        if self._recording_card_services:
+            self._send_tag_clear(self._recording_tag, services=list(self._recording_card_services))
+        _pn_dismiss(self.hass, self._recording_pn_id)
+        self._reset_recording_notification()
+
+    def _reset_recording_notification(self) -> None:
+        if self._remove_recording_timer is not None:
+            self._remove_recording_timer()
+            self._remove_recording_timer = None
+        if self._remove_recording_action_listener is not None:
+            self._remove_recording_action_listener()
+            self._remove_recording_action_listener = None
+        self._recording_card_services = []
+        self._recording_warned_k = 0
+        self._recording_sent_activity = None
+        self._recording_resend_due = False
+
+    @callback
+    def _restore_recording_notification(self, _hass: Any = None) -> None:
+        """At setup (HA started): a recording that survived the restart or reload
+        gets its card back and its timer. Periods already passed are not
+        re-announced on the phone; the sidebar card (not kept by HA across a
+        restart) is posted again."""
+        self._remove_recording_at_started = None
+        if self._is_shutdown or not self.recorder.is_recording:
+            return
+        self._recording_warned_k = self._recording_due_k()
+        if self._recording_warned_k > 0:
+            self._post_recording_warning(phone=False)
+        if self._notify_recording_enabled:
+            # After a reload the unload's clear may still be on its way (push order
+            # is not guaranteed, #553): the card comes back after it.
+            self._recording_resend_due = True
+            self._arm_recording_timer(START_CARD_MIN_VISIBLE_S)
+        else:
+            self._arm_recording_timer()
+
+    def _recording_options_changed(self, was_enabled: bool, old_hours: float) -> None:
+        """A settings save while recording: the card follows its switch, and a new
+        warning period counts from now on, without announcing periods passed."""
+        if not self.recorder.is_recording:
+            return
+        if was_enabled and not self._notify_recording_enabled and self._recording_card_services:
+            self._send_tag_clear(self._recording_tag, services=list(self._recording_card_services))
+            self._recording_card_services = []
+            self._recording_sent_activity = None
+        if old_hours != self._notify_recording_warn_hours:
+            self._recording_warned_k = self._recording_due_k()
+            if not self._recording_warned_k:
+                _pn_dismiss(self.hass, self._recording_pn_id)
+        if self._notify_recording_enabled and not was_enabled:
+            self._send_recording_card()
+        self._arm_recording_timer()
+
+    def _ensure_recording_action_listener(self) -> None:
+        """The card's "Stop recording" stops the recording (the run is kept, as
+        with the Stop Recording button) when it names the running recording."""
+        if self._remove_recording_action_listener is not None:
+            return
+        prefix = self._recording_stop_prefix
+
+        @callback
+        def _on_recording_action(event: Any) -> None:
+            action = event.data.get("action")
+            if not isinstance(action, str) or not action.startswith(prefix):
+                return
+            if action != self._recording_stop_action_id():
+                self._logger.debug(
+                    "Ignoring \"Stop recording\" from an earlier recording (%s)", action
+                )
+                return
+            self._logger.info("Recording stopped from the notification")
+            self._spawn_tracked(self.async_stop_recording())
+
+        self._remove_recording_action_listener = self.hass.bus.async_listen(
+            "mobile_app_notification_action", _on_recording_action
+        )
 
     @property
     def active_cycle_token(self) -> str:
@@ -12900,6 +13262,8 @@ class WashDataManager:
         if self.detector.state != "off":
             self._logger.info("Forcing detector reset before recording")
             self._end_dropped_cycle()
+            # Its live card goes with it, or the phone shows two (#563).
+            self._clear_live_progress_notification()
             self.detector.reset()
             # The dropped cycle's snapshot too, or a restart would bring it back.
             try:
@@ -12908,6 +13272,7 @@ class WashDataManager:
                 self._logger.debug("Clearing the dropped cycle's snapshot raised", exc_info=True)
 
         await self.recorder.start_recording()
+        self._on_recording_started()
         self._notify_update()
 
     async def async_stop_recording(self) -> None:
@@ -12916,6 +13281,7 @@ class WashDataManager:
             return
 
         await self.recorder.stop_recording()
+        self._on_recording_stopped()
         self._notify_update()
 
     def clear_manual_program(self) -> None:

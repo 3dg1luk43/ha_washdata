@@ -1515,6 +1515,18 @@
             "doc": "Boşaltma onaylanana veya siz \"Hatırlatmayı durdur\"a dokunana kadar (mobil uygulama) hatırlatıcıyı her \"Hatırlatıcı Gecikmesi\" dakikada bir yeniden gönderin. Telefonun sahibi evde değilse bunun yerine \"Evde hatırlat\" gösterilir: telefonları sessizleşir ve eve vardığında tek bir hatırlatıcı alır.",
             "label": "Boşaltılana Kadar Tekrarla"
         },
+        "notify_recording_enabled": {
+            "label": "Kayıt Bildirimi",
+            "doc": "Manuel kayıt sürerken \"Canlı İlerleme Servisleri\" telefonlarında (mobil uygulama) kaydedilen süreyi, cihazın ne yaptığını ve bir \"Kaydı durdur\" düğmesini gösteren bir bildirim tutun. Android süreyi kendisi sayar; metin yalnızca cihaz güç çekmeye başladığında veya güç çekmeyi bıraktığında güncellenir."
+        },
+        "notify_recording_warn_hours": {
+            "label": "Uyarı Süresi",
+            "doc": "Kayıt bu kadar sürdüğünde ve sonraki her aynı uzunluktaki sürenin ardından yeniden, Home Assistant kenar çubuğunda bir hatırlatma yayınlar ve telefonları uyarır: kayıt bildirimiyle ya da bu kapalıysa \"Bitiş Servisleri\" telefonlarında. 0 uyarıyı kapatır."
+        },
+        "notify_recording_message": {
+            "label": "Kayıt Mesajı",
+            "doc": "Kayıt bildiriminin metni. Değişkenler: {device}, {activity} (çalışıyor veya boşta), {power} (güncelleme anındaki watt), {elapsed} (1 h 05 min; iOS akan bir saat göstermez). Başka bir değişken kullanılırsa varsayılan metin gönderilir."
+        },
         "off_delay": {
             "doc": "Döngünün bitmiş sayılması için gücün düşük kalması gereken en kısa süre. Bu süre içinde geri gelen güç döngüyü sürdürür. Bulaşık makinesinin kurutması gibi uzun duraklamaları Min. Kapalı Aralık karşılar, bu yüzden bu ayarın onlardan uzun olması gerekmez.",
             "label": "Kapatma Gecikmesi"
@@ -1753,6 +1765,9 @@
         },
         "unload_reminder": {
             "label": "Boşaltma Hatırlatıcısı"
+        },
+        "manual_recording": {
+            "label": "Manuel Kayıt"
         },
         "watchdog": {
             "label": "Bekçi"

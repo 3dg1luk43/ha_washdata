@@ -1527,6 +1527,18 @@
       "doc": "Send påmindelsen igen hvert \"Påmindelsesforsinkelse\" minut, indtil aflæsningen er bekræftet, eller du trykker \"Stop påmindelser\" (mobilapp). Hvis telefonens ejer ikke er hjemme, vises \"Påmind mig hjemme\" i stedet: ejerens telefoner bliver stille og får én påmindelse ved hjemkomst.",
       "label": "Gentag indtil aflæsset"
     },
+    "notify_recording_enabled": {
+      "label": "Optagelsesnotifikation",
+      "doc": "Mens en manuel optagelse kører, holdes en notifikation fremme på telefonerne under Live fremdriftstjenester (mobilapp) med den optagede tid, hvad apparatet gør, og en knap \"Stop optagelse\". Android tæller selv tiden op; teksten opdateres kun, når apparatet begynder eller holder op med at bruge strøm."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Advar efter",
+      "doc": "Når en optagelse har kørt så længe, og igen efter hver yderligere periode af samme længde, vises en påmindelse i sidebjælken i Home Assistant, og telefonerne advares: via optagelsesnotifikationen, eller via Sluttjenester, når den er slået fra. 0 slår advarslen fra."
+    },
+    "notify_recording_message": {
+      "label": "Optagelsesbesked",
+      "doc": "Tekst i optagelsesnotifikationen. Variabler: {device}, {activity} (kører eller i tomgang), {power} (watt ved opdateringen), {elapsed} (1 h 05 min; iOS viser intet løbende ur). Med enhver anden variabel bruges standardteksten."
+    },
     "off_delay": {
       "doc": "Den korteste tid, effekten skal forblive lav, før cyklussen er færdig. Kommer effekten tilbage inden for denne tid, fortsætter cyklussen. Lange pauser som en opvaskemaskines tørring dækkes af Minimum slukket mellemrum, så denne tid behøver ikke at vare længere end dem.",
       "label": "Slukkeforsinkelse"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Aflæsningspåmindelse"
+    },
+    "manual_recording": {
+      "label": "Manuel optagelse"
     },
     "watchdog": {
       "label": "Watchdog"

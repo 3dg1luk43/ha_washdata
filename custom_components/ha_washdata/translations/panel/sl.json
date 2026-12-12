@@ -1554,6 +1554,18 @@
       "doc": "Ponovno pošljite opomnik vsakih »Zamuda opomnika« minut, dokler raztovarjanje ni potrjeno ali ne tapnete »Nehaj opominjati« (mobilna aplikacija). Če lastnika telefona ni doma, se namesto tega prikaže »Opomni me doma«: njegovi telefoni utihnejo in dobijo en opomnik, ko pride domov.",
       "label": "Ponavljaj do raztovarjanja"
     },
+    "notify_recording_enabled": {
+      "label": "Obvestilo o snemanju",
+      "doc": "Med ročnim snemanjem naj na telefonih iz Storitev sprotnega napredka (mobilna aplikacija) ostane obvestilo s posnetim časom, s tem, kaj naprava počne, in z gumbom »Ustavi snemanje«. Android sam meri čas; besedilo se posodobi le, ko naprava začne ali preneha porabljati moč."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Opozori po",
+      "doc": "Ko snemanje traja tako dolgo, in znova po vsakem nadaljnjem takem obdobju, objavi opomnik v stranski vrstici Home Assistant in opozori telefone: prek obvestila o snemanju ali, ko je to izklopljeno, na telefonih iz Storitev ob dokončanju. 0 izklopi opozorilo."
+    },
+    "notify_recording_message": {
+      "label": "Sporočilo snemanja",
+      "doc": "Besedilo obvestila o snemanju. Spremenljivke: {device}, {activity} (deluje ali miruje), {power} (vati ob posodobitvi), {elapsed} (1 h 05 min; iOS ne prikazuje tekoče ure). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo."
+    },
     "off_delay": {
       "doc": "Najkrajši čas, ko mora moč ostati nizka, preden je cikel končan. Če se moč v tem času vrne, se cikel nadaljuje. Dolge premore, kot je sušenje pomivalnega stroja, pokriva Min. presledek izklopa, zato tega časa ni treba nastaviti dlje od njih.",
       "label": "Zamuda izklopa"
@@ -1780,6 +1792,9 @@
     },
     "unload_reminder": {
       "label": "Opomnik za raztovarjanje"
+    },
+    "manual_recording": {
+      "label": "Ročno snemanje"
     },
     "watchdog": {
       "label": "Nadzornik"

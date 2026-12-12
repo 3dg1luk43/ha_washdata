@@ -1531,6 +1531,18 @@
       "doc": "Ponovo šaljite podsetnik svakih \"Kašnjenje podsetnika\" minuta dok se istovar ne potvrdi ili ne dodirnete \"Prestani da podsećaš\" (mobilna aplikacija). Ako vlasnik telefona nije kod kuće, umesto toga se prikazuje \"Podseti me kod kuće\": njegovi telefoni utihnu i dobiju jedan podsetnik kada stigne kući.",
       "label": "Ponavljaj do istovara"
     },
+    "notify_recording_enabled": {
+      "label": "Obaveštenje o snimanju",
+      "doc": "Dok traje ručno snimanje, zadržite obaveštenje na telefonima iz Servisa živog napretka (mobilna aplikacija) sa snimljenim vremenom, onim što uređaj radi i dugmetom \"Zaustavi snimanje\". Android sam meri vreme; tekst se ažurira samo kada uređaj počne ili prestane da troši struju."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Upozori posle",
+      "doc": "Kada snimanje traje ovoliko, i ponovo posle svakog sledećeg takvog perioda, objavite podsetnik na bočnoj traci Home Assistanta i obavestite telefone: preko obaveštenja o snimanju, a kada je ono isključeno, na telefonima iz Servisa pri završetku. 0 isključuje upozorenje."
+    },
+    "notify_recording_message": {
+      "label": "Poruka snimanja",
+      "doc": "Tekst obaveštenja o snimanju. Promenljive: {device}, {activity} (radi ili miruje), {power} (vati u trenutku ažuriranja), {elapsed} (1 h 05 min; iOS ne prikazuje sat koji teče). Za svaku drugu promenljivu koristi se podrazumevani tekst."
+    },
     "off_delay": {
       "doc": "Najkraće vreme tokom kojeg snaga mora da ostane niska pre nego što se ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Duge pauze, poput sušenja mašine za pranje sudova, pokriva Min. razmak isklopa, pa ovo vreme ne mora da bude duže od njih.",
       "label": "Kašnjenje isklopa"
@@ -1757,6 +1769,9 @@
     },
     "unload_reminder": {
       "label": "Podsetnik za istovar"
+    },
+    "manual_recording": {
+      "label": "Ručno snimanje"
     },
     "watchdog": {
       "label": "Nadzornik"

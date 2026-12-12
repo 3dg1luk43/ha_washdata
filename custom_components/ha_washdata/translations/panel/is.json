@@ -1527,6 +1527,18 @@
       "doc": "Sendu áminninguna aftur á \"Seinkun áminningar\" mínútna fresti þar til losunin er staðfest eða þú ýtir á \"Hætta að minna\" (farsímaforrit). Ef eigandi símans er ekki heima birtist \"Minna mig á heima\" í staðinn: símar eigandans þagna og fá eina áminningu við heimkomu.",
       "label": "Endurtaka þar til losað"
     },
+    "notify_recording_enabled": {
+      "label": "Upptökutilkynning",
+      "doc": "Á meðan handvirk upptaka er í gangi helst tilkynning á símunum í stillingunni Beinar framfaraþjónustur (farsímaforrit) með upptökutímanum, því sem tækið er að gera og hnappinum \"Stöðva upptöku\". Android telur tímann upp sjálft; textinn er aðeins uppfærður þegar tækið byrjar eða hættir að nota rafmagn."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Vara við eftir",
+      "doc": "Þegar upptaka hefur staðið svona lengi, og aftur eftir hvert viðbótartímabil af sömu lengd, birtist áminning í hliðarstiku Home Assistant og símarnir fá viðvörun: í gegnum upptökutilkynninguna, eða í gegnum stillinguna Lokaþjónustur þegar slökkt er á henni. 0 slekkur á viðvöruninni."
+    },
+    "notify_recording_message": {
+      "label": "Upptökuskilaboð",
+      "doc": "Texti upptökutilkynningarinnar. Breytur: {device}, {activity} (í gangi eða í hvíld), {power} (vött við uppfærsluna), {elapsed} (1 h 05 min; iOS sýnir enga gangandi klukku). Ef önnur breyta er notuð gildir sjálfgefni textinn."
+    },
     "off_delay": {
       "doc": "Stysti tími sem aflið þarf að haldast lágt áður en lotunni er lokið. Ef aflið kemur aftur innan þessa tíma heldur lotan áfram. Löng hlé, eins og þurrkun í uppþvottavél, falla undir Lágm. slökkubil, svo þessi tími þarf ekki að endast lengur en þau.",
       "label": "Slökkvitöf"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Losunaráminning"
+    },
+    "manual_recording": {
+      "label": "Handvirk upptaka"
     },
     "watchdog": {
       "label": "Gæsla"

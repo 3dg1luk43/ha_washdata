@@ -1550,6 +1550,18 @@
       "doc": "Ponawiaj przypomnienie co „Opóźnienie Przypomnienia” minut, aż rozładunek zostanie potwierdzony lub dotkniesz „Przestań przypominać” (aplikacja mobilna). Jeśli właściciela telefonu nie ma w domu, zamiast tego pojawia się „Przypomnij w domu”: jego telefony milkną i dostają jedno przypomnienie, gdy wróci do domu.",
       "label": "Powtarzaj do rozładowania"
     },
+    "notify_recording_enabled": {
+      "label": "Powiadomienie o Nagrywaniu",
+      "doc": "Gdy trwa ręczne nagrywanie, utrzymuj na telefonach z Usług Aktualizacji na Żywo (aplikacja mobilna) powiadomienie z czasem nagrywania, informacją, co robi urządzenie, i przyciskiem „Zatrzymaj nagrywanie”. Android sam odmierza czas; tekst jest aktualizowany tylko wtedy, gdy urządzenie zaczyna lub przestaje pobierać moc."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Ostrzeż Po",
+      "doc": "Gdy nagrywanie trwa tak długo, a potem ponownie po każdym kolejnym takim okresie, dodaj przypomnienie na pasku bocznym Home Assistant i powiadom telefony: przez powiadomienie o nagrywaniu, a gdy jest ono wyłączone, przez telefony z Usług Zakończenia. 0 wyłącza ostrzeżenie."
+    },
+    "notify_recording_message": {
+      "label": "Wiadomość Nagrywania",
+      "doc": "Treść powiadomienia o nagrywaniu. Zmienne: {device}, {activity} (pracuje lub w spoczynku), {power} (waty w chwili aktualizacji), {elapsed} (1 h 05 min; iOS nie pokazuje bieżącego zegara). Przy każdej innej zmiennej używany jest tekst domyślny."
+    },
     "off_delay": {
       "doc": "Najkrótszy czas, przez który moc musi pozostać niska, zanim cykl zostanie zakończony. Powrót mocy w tym czasie kontynuuje cykl. Długie pauzy, np. suszenie w zmywarce, pokrywa Minimalna Przerwa Wyłączenia, więc ten czas nie musi być od nich dłuższy.",
       "label": "Opóźnienie Wyłączenia"
@@ -1780,6 +1792,9 @@
     },
     "unload_reminder": {
       "label": "Przypomnienie o Rozładunku"
+    },
+    "manual_recording": {
+      "label": "Ręczne Nagrywanie"
     },
     "watchdog": {
       "label": "Watchdog"

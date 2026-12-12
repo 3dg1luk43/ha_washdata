@@ -1496,6 +1496,18 @@
             "doc": "Ridërgon kujtesën çdo \"Vonesa e kujtesës\" minuta, derisa shkarkimi të konfirmohet ose të prekni \"Ndalo kujtesat\" (aplikacioni celular). Nëse pronari i telefonit nuk është në shtëpi, në vend të kësaj shfaqet \"Më kujto në shtëpi\": telefonat e tij heshtin dhe marrin një kujtesë kur ai mbërrin në shtëpi.",
             "label": "Përsërit derisa të shkarkohet"
         },
+        "notify_recording_enabled": {
+            "label": "Njoftim regjistrimi",
+            "doc": "Gjatë një regjistrimi manual, mban një njoftim në telefonat e cilësimit Shërbime progres live (aplikacioni celular) me kohën e regjistruar, çfarë po bën pajisja dhe një buton \"Ndalo regjistrimin\". Android e numëron kohën vetë; teksti përditësohet vetëm kur pajisja fillon ose ndalon së konsumuari rrymë."
+        },
+        "notify_recording_warn_hours": {
+            "label": "Paralajmëro pas",
+            "doc": "Kur një regjistrim zgjat kaq, dhe sërish pas çdo periudhe të mëtejshme, poston një kujtesë në shiritin anësor të Home Assistant dhe njofton telefonat: ata të njoftimit të regjistrimit, ose ata të cilësimit Shërbime përfundimi kur ky njoftim është i çaktivizuar. 0 e çaktivizon paralajmërimin."
+        },
+        "notify_recording_message": {
+            "label": "Mesazhi i regjistrimit",
+            "doc": "Teksti i njoftimit të regjistrimit. Variablat: {device}, {activity} (në punë ose në pritje), {power} (vatët në çastin e përditësimit), {elapsed} (1 h 05 min; iOS nuk shfaq kronometër live). Me çdo variabël tjetër përdoret teksti i paracaktuar."
+        },
         "off_delay": {
             "doc": "Koha më e shkurtër që fuqia duhet të qëndrojë e ulët përpara se cikli të përfundojë. Nëse fuqia rikthehet brenda kësaj kohe, cikli vazhdon. Pauzat e gjata, si tharja e një pjatalarëseje, mbulohen nga Hendeku min. i fikjes, ndaj kjo nuk ka nevojë t'i tejkalojë.",
             "label": "Vonesë fikjeje"
@@ -1726,6 +1738,9 @@
         },
         "unload_reminder": {
             "label": "Kujtues shkarkimi"
+        },
+        "manual_recording": {
+            "label": "Regjistrim manual"
         },
         "watchdog": {
             "label": "Rojtar"

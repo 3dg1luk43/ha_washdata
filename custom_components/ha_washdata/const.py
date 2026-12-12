@@ -214,6 +214,7 @@ NOTIFY_EVENT_FINISH = "cycle_finish"
 NOTIFY_EVENT_LIVE = "cycle_live"
 NOTIFY_EVENT_CLEAN = "cycle_clean"  # Laundry still inside after cycle ends
 NOTIFY_EVENT_TIMER = "cycle_timer"  # User-configured mid-cycle countdown timer
+NOTIFY_EVENT_RECORDING = "recording"  # Manual recording card and its warning (#563)
 
 # Notification actions run as one queued Script per device (#517): a burst (the
 # finished alert and the Live Activity clear) must not drop its second run.
@@ -320,6 +321,11 @@ CONF_NOTIFY_UNLOAD_REPEAT = "notify_unload_repeat"
 # carries an "Unloaded" action, and the Mark Unloaded button and service confirm too.
 # Folds the retired "Confirm Unload Manually" (CONF_UNLOAD_TRACK_WITHOUT_DOOR) in.
 CONF_NOTIFY_UNLOAD_ENABLED = "notify_unload_enabled"
+# Manual recording (#563): a phone card while a recording runs (opt-in), and a
+# warning when one runs longer than this many hours (0 = never).
+CONF_NOTIFY_RECORDING = "notify_recording_enabled"
+CONF_NOTIFY_RECORDING_MESSAGE = "notify_recording_message"
+CONF_NOTIFY_RECORDING_WARN_HOURS = "notify_recording_warn_hours"
 DEFAULT_NOTIFY_UNLOAD_ENABLED = False
 
 # Unload confirmation without a door sensor (#451). Not every machine can have a
@@ -411,6 +417,13 @@ DEFAULT_NOTIFY_FINISH_CHANNEL = ""  # Empty = reuse status channel
 DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES = 60  # 1 hour before "still waiting" nag notification
 DEFAULT_NOTIFY_UNLOAD_MESSAGE = "{device} finished {duration} min ago - laundry is still inside."
 DEFAULT_NOTIFY_UNLOAD_REPEAT = False  # opt-in: re-send the unload reminder until dismissed (#374)
+DEFAULT_NOTIFY_RECORDING = False  # opt-in phone card while recording (#563)
+DEFAULT_NOTIFY_RECORDING_MESSAGE = "{device} is recording: {activity}, {power} W."
+# A forgotten recording is warned about after this long, and again each period (#563).
+DEFAULT_NOTIFY_RECORDING_WARN_HOURS = 8
+# How often a running recording's card is checked: re-sent (silently) only when
+# what the appliance is doing changed since the last send (#563).
+RECORDING_CARD_CHECK_S = 900.0
 # Safety bound on repeat mode (#374). The reminder is meant to run "until the door
 # opens", and the in-notification "Stop reminding" button is mobile_app-only - so a
 # user whose only notify target is non-mobile has the door sensor as their sole

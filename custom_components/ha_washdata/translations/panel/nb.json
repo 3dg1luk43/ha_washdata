@@ -1527,6 +1527,18 @@
       "doc": "Send påminnelsen på nytt hvert \"Påminnelsesforsinkelse\" minutt til utlastingen er bekreftet eller du trykker \"Stopp påminnelser\" (mobilapp). Hvis telefonens eier ikke er hjemme, vises \"Påminn meg hjemme\" i stedet: eierens telefoner blir stille og får én påminnelse ved hjemkomst.",
       "label": "Gjenta til utlastet"
     },
+    "notify_recording_enabled": {
+      "label": "Opptaksvarsel",
+      "doc": "Mens et manuelt opptak pågår, holdes et varsel fremme på telefonene under Direktefremdriftstjenester (mobilapp) med tiden som er tatt opp, hva apparatet gjør og en knapp \"Stopp opptak\". Android teller tiden opp selv; teksten oppdateres bare når apparatet begynner eller slutter å trekke strøm."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Advar etter",
+      "doc": "Når et opptak har pågått så lenge, og igjen etter hver ny periode av samme lengde, vises en påminnelse i sidepanelet i Home Assistant, og telefonene varsles: via opptaksvarselet, eller via Sluttjenester når det er slått av. 0 slår advarselen av."
+    },
+    "notify_recording_message": {
+      "label": "Opptaksmelding",
+      "doc": "Tekst i opptaksvarselet. Variabler: {device}, {activity} (går eller på tomgang), {power} (watt ved oppdateringen), {elapsed} (1 h 05 min; iOS viser ingen løpende klokke). Med andre variabler brukes standardteksten."
+    },
     "off_delay": {
       "doc": "Den korteste tiden effekten må holde seg lav før syklusen er ferdig. Kommer effekten tilbake innen denne tiden, fortsetter syklusen. Lange pauser, som tørkingen i en oppvaskmaskin, dekkes av Min. av-intervall, så denne tiden trenger ikke å vare lenger enn dem.",
       "label": "Av-forsinkelse"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Utlastingspåminnelse"
+    },
+    "manual_recording": {
+      "label": "Manuelt opptak"
     },
     "watchdog": {
       "label": "Vokter"

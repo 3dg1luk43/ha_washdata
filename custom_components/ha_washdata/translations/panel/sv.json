@@ -1527,6 +1527,18 @@
       "doc": "Skicka påminnelsen igen var \"Påminnelsefördröjning\" minut tills lossningen är bekräftad eller du trycker på \"Sluta påminna\" (mobilappen). Om telefonens ägare inte är hemma visas \"Påminn mig hemma\" i stället: ägarens telefoner tystnar och får en påminnelse vid hemkomst.",
       "label": "Upprepa tills lossad"
     },
+    "notify_recording_enabled": {
+      "label": "Inspelningsavisering",
+      "doc": "Medan en manuell inspelning pågår ligger en avisering kvar på telefonerna under Direktframstegstjänster (mobilappen) med inspelad tid, vad apparaten gör och en knapp \"Stoppa inspelning\". Android räknar upp tiden själv; texten uppdateras bara när apparaten börjar eller slutar dra ström."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Varna efter",
+      "doc": "När en inspelning har pågått så här länge, och igen efter varje ytterligare lika lång period, visas en påminnelse i sidofältet i Home Assistant och telefonerna varnas: via inspelningsaviseringen, eller via Sluttjänster när den är avstängd. 0 stänger av varningen."
+    },
+    "notify_recording_message": {
+      "label": "Inspelningsmeddelande",
+      "doc": "Text i inspelningsaviseringen. Variabler: {device}, {activity} (kör eller vilar), {power} (watt vid uppdateringen), {elapsed} (1 h 05 min; iOS visar ingen löpande klocka). Med någon annan variabel används standardtexten."
+    },
     "off_delay": {
       "doc": "Den kortaste tid effekten måste vara låg innan cykeln är klar. Kommer effekten tillbaka inom den tiden fortsätter cykeln. Långa pauser, som en diskmaskins torkning, täcks av Min. avlucka, så den här tiden behöver inte vara längre än dem.",
       "label": "Avfördröjning"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Lossningspåminnelse"
+    },
+    "manual_recording": {
+      "label": "Manuell inspelning"
     },
     "watchdog": {
       "label": "Vakthund"

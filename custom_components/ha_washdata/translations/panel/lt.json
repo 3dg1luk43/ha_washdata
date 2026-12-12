@@ -1554,6 +1554,18 @@
       "doc": "Siųsti priminimą iš naujo kas „Priminimo delsimas“ minučių, kol iškrovimas patvirtinamas arba paliečiate „Nustoti priminti“ (mobilioji programėlė). Jei telefono savininko nėra namuose, vietoj to rodoma „Priminti namuose“: jo telefonai nutyla ir gauna vieną priminimą, kai jis grįžta namo.",
       "label": "Kartoti, kol bus iškrauta"
     },
+    "notify_recording_enabled": {
+      "label": "Įrašymo pranešimas",
+      "doc": "Kol vyksta rankinis įrašymas, „Tiesioginės pažangos paslaugų“ telefonuose (mobilioji programėlė) laikyti pranešimą su įrašytu laiku, tuo, ką daro prietaisas, ir mygtuku „Sustabdyti įrašymą“. Android laiką skaičiuoja pats; tekstas atnaujinamas tik tada, kai prietaisas pradeda arba nustoja naudoti galią."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Įspėti po",
+      "doc": "Kai įrašymas trunka tiek laiko, ir vėl po kiekvieno tokio paties laikotarpio, paskelbti priminimą Home Assistant šoninėje juostoje ir įspėti telefonus: per įrašymo pranešimą arba, kai jis išjungtas, „Baigimo paslaugų“ telefonus. 0 išjungia įspėjimą."
+    },
+    "notify_recording_message": {
+      "label": "Įrašymo žinutė",
+      "doc": "Įrašymo pranešimo tekstas. Kintamieji: {device}, {activity} (veikia arba tuščia eiga), {power} (vatai atnaujinimo metu), {elapsed} (1 h 05 min; iOS nerodo bėgančio laikrodžio). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
+    },
     "off_delay": {
       "doc": "Trumpiausias laikas, kurį galia turi išlikti žema, kol ciklas laikomas baigtu. Jei per tą laiką galia grįžta, ciklas tęsiasi. Ilgas pauzes, pavyzdžiui, indaplovės džiovinimą, apima Min. išjungimo tarpas, todėl šis nustatymas neturi būti ilgesnis už jas.",
       "label": "Išjungimo delsimas"
@@ -1780,6 +1792,9 @@
     },
     "unload_reminder": {
       "label": "Iškrovimo priminimas"
+    },
+    "manual_recording": {
+      "label": "Rankinis įrašymas"
     },
     "watchdog": {
       "label": "Stebėjimas"

@@ -1527,6 +1527,18 @@
       "doc": "Lähetä muistutus uudelleen ”Muistutuksen viive” minuutin välein, kunnes purkaminen vahvistetaan tai napautat ”Lopeta muistuttaminen” (mobiilisovellus). Jos puhelimen omistaja ei ole kotona, näytetään sen sijaan ”Muistuta kotona”: hänen puhelimensa hiljenevät ja saavat yhden muistutuksen, kun hän saapuu kotiin.",
       "label": "Toista kunnes purettu"
     },
+    "notify_recording_enabled": {
+      "label": "Tallennusilmoitus",
+      "doc": "Kun manuaalinen tallennus on käynnissä, pidä ”Suoran edistymisen palvelut” -puhelimissa (mobiilisovellus) ilmoitus, jossa näkyy tallennettu aika, mitä laite tekee, ja ”Lopeta tallennus” -painike. Android laskee ajan itse; teksti päivittyy vain, kun laite alkaa ottaa tehoa tai lakkaa ottamasta sitä."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Varoitusaika",
+      "doc": "Kun tallennus on kestänyt näin kauan, ja uudelleen jokaisen seuraavan yhtä pitkän jakson jälkeen, lähetä muistutus Home Assistantin sivupalkkiin ja hälytä puhelimet: tallennusilmoituksen kautta tai, jos se on pois päältä, ”Lopetuspalvelut”-puhelimissa. 0 poistaa varoituksen käytöstä."
+    },
+    "notify_recording_message": {
+      "label": "Tallennusviesti",
+      "doc": "Tallennusilmoituksen teksti. Muuttujat: {device}, {activity} (käynnissä tai odottaa), {power} (watit päivityshetkellä), {elapsed} (1 h 05 min; iOS ei näytä juoksevaa kelloa). Muulla muuttujalla käytetään oletustekstiä."
+    },
     "off_delay": {
       "doc": "Lyhin aika, jonka tehon on pysyttävä matalana, ennen kuin sykli on valmis. Jos teho palaa tänä aikana, sykli jatkuu. Pitkät tauot, kuten astianpesukoneen kuivaus, kattaa asetus Pienin sammutusväli, joten tämän asetuksen ei tarvitse olla niitä pidempi.",
       "label": "Sammutusviive"
@@ -1753,6 +1765,9 @@
     },
     "unload_reminder": {
       "label": "Purkamismuistutus"
+    },
+    "manual_recording": {
+      "label": "Manuaalinen tallennus"
     },
     "watchdog": {
       "label": "Tarkkailija"

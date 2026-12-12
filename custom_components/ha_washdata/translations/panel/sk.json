@@ -1550,6 +1550,18 @@
       "doc": "Opakovať pripomienku každých „Oneskorenie pripomienky“ minút, kým sa vyloženie nepotvrdí alebo neťuknete na „Prestať pripomínať“ (mobilná aplikácia). Ak majiteľ telefónu nie je doma, zobrazí sa namiesto toho „Pripomenúť doma“: jeho telefóny stíchnu a dostanú jednu pripomienku, keď príde domov.",
       "label": "Opakovať do vyloženia"
     },
+    "notify_recording_enabled": {
+      "label": "Upozornenie na nahrávanie",
+      "doc": "Počas manuálneho nahrávania ponechať na telefónoch zo Služieb živého priebehu (mobilná aplikácia) upozornenie s nahratým časom, s tým, čo spotrebič robí, a s tlačidlom „Zastaviť nahrávanie“. Android počíta čas sám; text sa aktualizuje len vtedy, keď spotrebič začne alebo prestane odoberať výkon."
+    },
+    "notify_recording_warn_hours": {
+      "label": "Varovať po",
+      "doc": "Keď nahrávanie beží takto dlho, a potom znova po každom ďalšom takom úseku, pridať pripomienku do bočného panela Home Assistant a upozorniť telefóny: upozornením na nahrávanie, a keď je vypnuté, na telefónoch zo Služieb pri dokončení. 0 varovanie vypne."
+    },
+    "notify_recording_message": {
+      "label": "Správa nahrávania",
+      "doc": "Text upozornenia na nahrávanie. Premenné: {device}, {activity} (beží alebo v pokoji), {power} (watty v čase aktualizácie), {elapsed} (1 h 05 min; iOS nezobrazuje bežiace hodiny). Pri akejkoľvek inej premennej sa použije predvolený text."
+    },
     "off_delay": {
       "doc": "Najkratší čas, počas ktorého musí výkon zostať nízky, než je cyklus dokončený. Ak sa výkon počas tohto času vráti, cyklus pokračuje. Dlhé pauzy, napríklad sušenie v umývačke, pokrýva Min. medzera vypnutia, takže tento čas ich nemusí presahovať.",
       "label": "Oneskorenie vypnutia"
@@ -1780,6 +1792,9 @@
     },
     "unload_reminder": {
       "label": "Pripomienka vyloženia"
+    },
+    "manual_recording": {
+      "label": "Manuálne nahrávanie"
     },
     "watchdog": {
       "label": "Watchdog"
