@@ -1829,8 +1829,14 @@ async def _store_upload_cycle_task(
             manager, _opts, brand, model, appliance = target
             res = await manager.store_bridge.share_cycle(
                 local_cycle_id, program, brand, model, appliance, description=description,
+                should_cancel=lambda: task.cancel_requested,
             )
-        reg.finish(task, state=task_registry.STATE_DONE, result=res)
+        reg.finish(
+            task,
+            state=task_registry.STATE_CANCELLED if res.get("cancelled")
+            else task_registry.STATE_DONE,
+            result=res,
+        )
     except asyncio.CancelledError:
         reg.finish(task, state=task_registry.STATE_CANCELLED, result={"cancelled": True})
         raise
@@ -8040,8 +8046,8 @@ async def ws_terminate_cycle(
     if manager is None:
         _err_not_found(connection, msg["id"], entry_id)
         return
-    await manager.async_terminate_cycle()
-    _send_result(connection, msg["id"], "terminate_cycle", {"ok": True})
+    ok = await manager.async_terminate_cycle()
+    _send_result(connection, msg["id"], "terminate_cycle", {"ok": ok is not False})
 
 
 @websocket_api.websocket_command(

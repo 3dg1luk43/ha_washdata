@@ -758,15 +758,19 @@ def _standby_advisory_fires(store: Any, past: list[dict], stop_w: float) -> bool
 
 def _kept_whole(
     past: list[dict], outcome: dict[int, list[Any]], retained: dict[int, Any],
+    truncated: Any = None,
 ) -> list[str]:
     """The labelled runs an arm ends whole and completed, by source identity: the
-    replayed ones by their outcome, the ones kept as stored by their status."""
+    replayed ones by their outcome, the ones kept as stored by their status.
+    ``truncated``: replayed rows whose record covers under 90% of their activity
+    (PR #558 review): completed, not whole."""
     def labelled(idx: int) -> bool:
         return past[idx].get("profile_name") not in (None, "", "noise")
 
+    cut = set(truncated or ())
     ids = {
         _row_key(past[idx].get("id"), idx) for idx, after in outcome.items()
-        if labelled(idx) and after == [1, "completed"]
+        if labelled(idx) and after == [1, "completed"] and idx not in cut
     }
     ids |= {
         _row_key(past[idx].get("id"), idx) for idx, status in retained.items()
@@ -806,6 +810,9 @@ def assemble(
     auto = float(options.get(CONF_AUTO_LABEL_CONFIDENCE, DEFAULT_AUTO_LABEL_CONFIDENCE))
     m["outcome"] = outcome
     m["lag"] = lag
+    # Replayed rows whose main record covers under 90% of the activity.
+    truncated_rows: list[int] = []
+    m["truncated_rows"] = truncated_rows
     # Per stored cycle kept as stored (not replayed): its status, so the arm
     # comparison sees a retained hand end too (PR #558 review); replay counts
     # above stay replay-only.
@@ -872,6 +879,7 @@ def assemble(
         span = _active_span(_cycle_readings(src), stop)
         if span > 0 and float(primary.get("duration") or 0.0) < 0.9 * span:
             m["truncated"] += 1
+            truncated_rows.append(idx)
         for cd in kept:
             if cd is primary:
                 for f in _LABEL_FIELDS:
@@ -1556,9 +1564,9 @@ class DeviceLoop:
                 fragmented.append(row)
         # The labelled runs this arm ends whole and completed, by source identity:
         # the relabel gate compares them across arms (PR #558 review).
+        replay = self.history[-1]["replay"] if self.history else {}
         kept = _kept_whole(
-            self.past, last,
-            self.history[-1]["replay"].get("retained") or {} if self.history else {},
+            self.past, last, replay.get("retained") or {}, replay.get("truncated_rows"),
         )
         return {
             "device": self.title, "device_type": self.device_type, "cycles": len(self.past),

@@ -36,6 +36,7 @@ import logging
 import math
 import os
 import re
+import stat
 import time
 from typing import Any
 
@@ -309,8 +310,12 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         return None
     try:
         # In bytes: a character count let a file of two-byte characters past the
-        # cap (PR #558 review).
-        with open(os.path.join(folder, path), "rb") as handle:
+        # cap (PR #558 review). Opened non-blocking and read only when it is a
+        # regular file: open() on a named pipe waits for a writer (PR #558 review).
+        fd = os.open(os.path.join(folder, path), os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                return None
             raw = handle.read(INSTALLED_MAX_BYTES + 1)
     except FileNotFoundError:
         return "none"

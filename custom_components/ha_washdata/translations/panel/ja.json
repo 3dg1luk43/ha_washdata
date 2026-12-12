@@ -1991,7 +1991,8 @@
         "cycle_extended": "サイクルの終了位置を移動し、記録された測定値を追加しました",
         "cycle_cancelled": "サイクルを中止しました",
         "cancel_no_cycle": "中止できるアクティブなサイクルがありません",
-        "cancel_cycle_changed": "そのサイクルはすでに終了しています。何も中止されませんでした。"
+        "cancel_cycle_changed": "そのサイクルはすでに終了しています。何も中止されませんでした。",
+        "finish_already_ended": "そのサイクルはすでに終了しています。何も完了にされませんでした。"
     },
     "suggestion": {
         "observed_label": "観測値",

@@ -1951,7 +1951,8 @@
     "cycle_extended": "Fim do ciclo movido; as leituras registadas foram adicionadas",
     "cycle_cancelled": "Ciclo cancelado",
     "cancel_no_cycle": "Nenhum ciclo ativo para cancelar",
-    "cancel_cycle_changed": "Esse ciclo já terminou. Nada foi cancelado."
+    "cancel_cycle_changed": "Esse ciclo já terminou. Nada foi cancelado.",
+    "finish_already_ended": "Esse ciclo já terminou. Nada foi concluído."
   },
   "suggestion": {
     "observed_label": "Observado",

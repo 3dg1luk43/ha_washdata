@@ -1951,7 +1951,8 @@
     "cycle_extended": "Fin du cycle déplacée ; les relevés enregistrés ont été ajoutés",
     "cycle_cancelled": "Cycle annulé",
     "cancel_no_cycle": "Aucun cycle actif à annuler",
-    "cancel_cycle_changed": "Ce cycle est déjà terminé. Rien n'a été annulé."
+    "cancel_cycle_changed": "Ce cycle est déjà terminé. Rien n'a été annulé.",
+    "finish_already_ended": "Ce cycle est déjà terminé. Rien n'a été terminé."
   },
   "suggestion": {
     "observed_label": "Observé",

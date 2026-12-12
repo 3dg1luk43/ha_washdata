@@ -2099,7 +2099,8 @@
     "cycle_extended": "Cycle end moved; the recorded readings were added",
     "cycle_cancelled": "Cycle cancelled",
     "cancel_no_cycle": "No active cycle to cancel",
-    "cancel_cycle_changed": "That cycle has already ended. Nothing was cancelled."
+    "cancel_cycle_changed": "That cycle has already ended. Nothing was cancelled.",
+    "finish_already_ended": "That cycle has already ended. Nothing was finished."
   },
   "trend": {
     "down": "Trending down",

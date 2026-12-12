@@ -926,3 +926,24 @@ def test_rows_sharing_an_id_stay_apart_in_the_arm_comparison():
     view = loop._arm_view({"erased": [{"id": "x", "idx": 1}], "rounds": [{}]})  # noqa: SLF001
     assert view["erased_ids"] == {loop._row_key("x", 1)}  # noqa: SLF001
     assert loop._row_key("x", 1) in kept  # noqa: SLF001
+
+
+def test_a_truncated_replay_is_not_kept_whole():
+    """PR #558 review round 30: a 1200 s run whose one completed record covers 700 s
+    counted as truncated, yet `kept` listed it as ended whole."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    src = {"id": "t1", "profile_name": "Eco", "status": "completed", "duration": 1200.0,
+           "power_data": [[float(t), 500.0] for t in range(0, 1201, 10)] + [[1210.0, 0.0]]}
+    cd = {"id": "r1", "status": "completed", "duration": 700.0,
+          "start_time": "2026-01-01T10:00:00+00:00",
+          "power_data": [[float(t), 500.0] for t in range(0, 701, 10)]}
+    rep = {"captured": [cd], "ends": [700.0], "committed": [], "promoted": [],
+           "base": datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc), "work_end": None,
+           "idle_above_stop": False}
+    store = SimpleNamespace(_add_cycle_data=lambda cd, target, id_pool: target.append(cd))
+    cfg = SimpleNamespace(stop_threshold_w=2.0)
+    _out, _iv, m = loop.assemble([src], {0: rep}, store, cfg, {}, "washing_machine", ())
+    assert m["truncated"] == 1 and m["outcome"][0] == [1, "completed"]
+    assert loop._kept_whole([src], m["outcome"], m["retained"], m.get("truncated_rows")) == []  # noqa: SLF001

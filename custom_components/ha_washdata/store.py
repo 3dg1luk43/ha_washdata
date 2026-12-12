@@ -394,7 +394,10 @@ class StoreBridge:
     async def share_cycle(
         self, local_cycle_id: str, program: str, brand: str, model: str, appliance_type: str,
         sample_interval_sec: float = 0.0, description: str = "",
+        should_cancel: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
+        """Upload one recording. ``should_cancel`` (the share task's flag) ends a wait
+        for the client lock, and nothing is sent after it (PR #558 review)."""
         acct = store_account.get_account(self._hass)
         if not acct.get("refresh_token"):
             return {"error": "not_connected"}
@@ -433,7 +436,10 @@ class StoreBridge:
         }
         # The client is shared install-wide, and last_error() is a single slot, so the
         # write and the read that interprets it have to be one critical section.
-        async with self._client.write_lock:
+        lock = self._client.write_lock
+        if not await _acquire_unless_cancelled(lock, should_cancel):
+            return {"cancelled": True}
+        try:
             new_id = await self._client.upload_reference_cycle(
                 acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
                 meta, downsampled, stats, derive_qc(cyc),
@@ -442,6 +448,8 @@ class StoreBridge:
                 # A name outside the store's English rule (item 751) gets its own message.
                 return self._client.last_refusal() or {
                     "error": "upload_failed", "detail": self._client.last_error()}
+        finally:
+            lock.release()
         await self._mark_shared([(local_cycle_id, new_id, p_id, program.strip())])
         return {"store_cycle_id": new_id}
 

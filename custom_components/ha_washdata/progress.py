@@ -78,6 +78,10 @@ EndExpCache = tuple[str, dict[str, float]] | None
 # How many of a profile's most recent traces its end expectation is taken from.
 _END_EXPECTATION_CYCLES = 20
 
+# Live phase scan: at most this many (candidate x reading) cells per block of rows
+# (PR #558 review); a block of the three bands and its temporaries stays near 5 MB.
+_PHASE_SCAN_BLOCK_CELLS = 65_536
+
 
 @dataclass
 class ProgressResult:
@@ -689,25 +693,33 @@ def estimate_phase_progress(
         tg = np.asarray(time_grid[:n], dtype=float)
         time_penalty = np.minimum(1.0, np.abs(tg - current_duration) / (target_duration * 0.3))
 
-        rows = n
-        A, Mn, Mx = _bands_at(tg)
-        row_mean = A.mean(axis=1)
-        A_c = A - row_mean[:, None]
-        row_ss = np.einsum("ij,ij->i", A_c, A_c)
-        dot = A_c @ cur_c
-        corr = np.zeros(rows, dtype=float)
-        good = (row_ss > 0.0) & cur_std_pos
-        corr[good] = dot[good] / np.sqrt(row_ss[good] * cur_ss)
-        mae = np.mean(np.abs(A - cur[None, :]), axis=1)
-        row_max = A.max(axis=1)
-        max_power = np.maximum(np.maximum(row_max, cur_max), 1.0)
-        mae_norm = 1.0 - np.minimum(mae / max_power, 1.0)
-        bounds_score = np.mean((cur[None, :] >= Mn) & (cur[None, :] <= Mx), axis=1)
-        within[:rows] = np.all(
-            (cur[None, :] >= Mn * 0.8) & (cur[None, :] <= Mx * 1.2), axis=1
-        )
-        sc = 0.4 * np.maximum(corr, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
-        scores[:rows] = sc * (1.0 - 0.4 * time_penalty[:rows])
+        # Candidates are scored in blocks of rows: a dense window (a plug reporting
+        # several times a second) times a long grid otherwise built three
+        # candidates x readings band matrices at once, ~29 MB for 2,000 x 601
+        # (PR #558 review). Each row's score depends on its own row only, so the
+        # result and the first-max tie-break are unchanged.
+        block = max(1, _PHASE_SCAN_BLOCK_CELLS // max(w, 1))
+        for lo in range(0, n, block):
+            hi = min(n, lo + block)
+            rows = hi - lo
+            A, Mn, Mx = _bands_at(tg[lo:hi])
+            row_mean = A.mean(axis=1)
+            A_c = A - row_mean[:, None]
+            row_ss = np.einsum("ij,ij->i", A_c, A_c)
+            dot = A_c @ cur_c
+            corr = np.zeros(rows, dtype=float)
+            good = (row_ss > 0.0) & cur_std_pos
+            corr[good] = dot[good] / np.sqrt(row_ss[good] * cur_ss)
+            mae = np.mean(np.abs(A - cur[None, :]), axis=1)
+            row_max = A.max(axis=1)
+            max_power = np.maximum(np.maximum(row_max, cur_max), 1.0)
+            mae_norm = 1.0 - np.minimum(mae / max_power, 1.0)
+            bounds_score = np.mean((cur[None, :] >= Mn) & (cur[None, :] <= Mx), axis=1)
+            within[lo:hi] = np.all(
+                (cur[None, :] >= Mn * 0.8) & (cur[None, :] <= Mx * 1.2), axis=1
+            )
+            sc = 0.4 * np.maximum(corr, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
+            scores[lo:hi] = sc * (1.0 - 0.4 * time_penalty[lo:hi])
 
         best_i = int(np.argmax(scores))          # first max -> matches scalar `>` tie-break
         b_score = float(scores[best_i])

@@ -108,3 +108,12 @@ def test_cadence_reports_keep_distinct_times() -> None:
     cyc = {"id": "c", "power_data": [[4.45, 100.0], [6.0, 100.0], [9.0, 0.0]]}
     times = [r[0] for r in end_gate_eval._with_cadence(cyc, 0.1, 0.0, "c")["power_data"]]  # noqa: SLF001
     assert all(b > a for a, b in zip(times, times[1:]))
+
+
+def test_a_report_carries_the_power_at_its_own_rounded_time() -> None:
+    """PR #558 review round 30: at 0.16 s the sampler read the source at 0.96 s and
+    wrote it as 1.0 s, the 100 W of before the drop at 1.0 s."""
+    cycle = {"id": "c", "power_data": [[0.0, 100.0], [1.0, 0.0], [2.0, 0.0]]}
+    polled = end_gate_eval._with_cadence(cycle, 0.16, 0.0, "c")  # noqa: SLF001
+    by_t = {t: p for t, p in polled["power_data"]}
+    assert by_t[1.0] == 0.0

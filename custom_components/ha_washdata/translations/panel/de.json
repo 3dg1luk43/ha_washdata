@@ -2088,7 +2088,8 @@
     "cycle_extended": "Zyklusende verschoben; die aufgezeichneten Messwerte wurden hinzugefügt",
     "cycle_cancelled": "Zyklus abgebrochen",
     "cancel_no_cycle": "Kein aktiver Zyklus zum Abbrechen",
-    "cancel_cycle_changed": "Dieser Zyklus ist bereits beendet. Es wurde nichts abgebrochen."
+    "cancel_cycle_changed": "Dieser Zyklus ist bereits beendet. Es wurde nichts abgebrochen.",
+    "finish_already_ended": "Dieser Zyklus ist bereits beendet. Es wurde nichts abgeschlossen."
   },
   "trend": {
     "down": "Abwärtstrend",

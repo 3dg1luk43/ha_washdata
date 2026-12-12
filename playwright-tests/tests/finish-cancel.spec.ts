@@ -74,6 +74,18 @@ test.describe('panel status card', () => {
     await assertWsNotCalled(page, 'ha_washdata/terminate_cycle');
   });
 
+  test('Finish on a run that already ended says nothing was finished (PR #558 review)', async ({ page }) => {
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running' }),
+      'ha_washdata/terminate_cycle': { ok: false },
+    });
+    await page.locator(finish).click();
+    await getModal(page).locator('[data-maction="ok"]').click();
+    await assertWsCalled(page, 'ha_washdata/terminate_cycle');
+    await expect(page.locator('ha-washdata-panel')).toContainText('Nothing was finished');
+    await expect(page.locator('ha-washdata-panel')).not.toContainText('Cycle finished');
+  });
+
   test('Cancel names the cycle it was opened on; a changed cycle is refused (PR #558 review)', async ({ page }) => {
     await bootPanel(page, {
       'ha_washdata/get_devices': device({ detector_state: 'running' }),

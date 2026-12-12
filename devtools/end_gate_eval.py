@@ -641,8 +641,6 @@ def _with_cadence(
     out: list[list[float]] = []
     t, j = pts[0][0], 0
     while t < t_end:
-        while j + 1 < len(pts) and pts[j + 1][0] <= t:
-            j += 1
         rt = round(t, 1)
         if out and rt <= out[-1][0]:
             # Two reports rounded to one time (a start between grid points):
@@ -650,6 +648,10 @@ def _with_cadence(
             rt = round(out[-1][0] + 0.1, 1)
         if rt >= t_end:  # rounded past the last reading: the trace stays ordered
             break
+        # The value at the time the report carries, not at the unrounded clock: at
+        # 0.16 s, 0.96 s became 1.0 s with the power of before a drop there.
+        while j + 1 < len(pts) and pts[j + 1][0] <= rt:
+            j += 1
         out.append([rt, float(pts[j][1])])
         nxt = t + step + (float(rng.uniform(-jitter, jitter)) if jitter else 0.0)
         # Far from zero a step can be under float resolution: the clock would never

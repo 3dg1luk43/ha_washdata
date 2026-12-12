@@ -15267,7 +15267,13 @@ class HaWashdataPanel extends HTMLElement {
         okPrimary: true,
         onOk: async () => {
           try {
-            await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid });
+            const r = await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid });
+            // An ended run still waiting for its label keeps its own end (PR #558 review).
+            if (r && r.ok === false) {
+              this._showToast(this._tText('toast.finish_already_ended', {}, 'That cycle has already ended. Nothing was finished.'), 'error');
+              await this._fetchAll();
+              return;
+            }
             this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
             await this._fetchAll();
           } catch (e) { this._showToast(this._tText('msg.toast_force_stop_failed', {error: e.message || e}, 'Finish failed: ' + (e.message || e)), 'error'); }

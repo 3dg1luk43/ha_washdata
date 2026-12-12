@@ -2088,7 +2088,8 @@
     "cycle_extended": "Einde van de cyclus verplaatst; de vastgelegde metingen zijn toegevoegd",
     "cycle_cancelled": "Cyclus geannuleerd",
     "cancel_no_cycle": "Geen actieve cyclus om te annuleren",
-    "cancel_cycle_changed": "Die cyclus is al beëindigd. Er is niets geannuleerd."
+    "cancel_cycle_changed": "Die cyclus is al beëindigd. Er is niets geannuleerd.",
+    "finish_already_ended": "Die cyclus is al beëindigd. Er is niets voltooid."
   },
   "trend": {
     "down": "Trend naar beneden",

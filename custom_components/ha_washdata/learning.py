@@ -483,6 +483,9 @@ class LearningManager:
         # always the one reporting (PR #529 review).
         self._pending_sensor: str | None = None
         self._model_sensor: str | None = None
+        # End of the newest cycle the cadence model took (PR #558 review): a held
+        # older one is not committed after it.
+        self._last_committed_end: datetime | None = None
         # Set by a cadence commit, consumed by run_due_operational_pass once the
         # cycle is stored, so the pass's pause scan sees the cycle that just ended.
         self._operational_pass_due: bool = False
@@ -798,6 +801,11 @@ class LearningManager:
             return False
         if held[1] != self._power_sensor():
             return False
+        # A newer cycle on this sensor committed while it waited: its intervals
+        # would go in after (and over) that cycle's (PR #558 review).
+        newest = self._last_committed_end
+        if newest is not None and held[1] == self._model_sensor and held[0][-1][1] <= newest:
+            return False
         return self._commit_intervals(held[0], held[1])
 
     def drop_label_held_cadence(self, key: Any) -> None:
@@ -811,6 +819,10 @@ class LearningManager:
         if sensor != self._model_sensor:
             self._sample_interval_model = StatisticalModel(max_samples=200)
             self._model_sensor = sensor
+            self._last_committed_end = None
+        end_at = pending[-1][1]
+        if self._last_committed_end is None or end_at > self._last_committed_end:
+            self._last_committed_end = end_at
         # The model keeps its newest 200 samples: only those of the cycle reach it.
         tail = list(itertools.islice(reversed(pending), self._sample_interval_model.max_samples))
         tail.reverse()
@@ -955,6 +967,7 @@ class LearningManager:
         the restore point's back."""
         self._sample_interval_model = StatisticalModel(max_samples=200)
         self._model_sensor = None
+        self._last_committed_end = None
         self._pending_intervals.clear()
         self._label_held_cadence.clear()
         # The labelled-cycle count the model and detection passes wait to exceed

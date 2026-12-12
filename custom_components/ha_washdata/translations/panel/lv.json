@@ -2022,7 +2022,8 @@
     "cycle_extended": "Cikla beigas pārvietotas; ierakstītie rādījumi pievienoti",
     "cycle_cancelled": "Cikls atcelts",
     "cancel_no_cycle": "Nav aktīva cikla, ko atcelt",
-    "cancel_cycle_changed": "Šis cikls jau ir beidzies. Nekas netika atcelts."
+    "cancel_cycle_changed": "Šis cikls jau ir beidzies. Nekas netika atcelts.",
+    "finish_already_ended": "Šis cikls jau ir beidzies. Nekas netika pabeigts."
   },
   "suggestion": {
     "observed_label": "Novērotais",

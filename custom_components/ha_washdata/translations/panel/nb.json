@@ -2088,7 +2088,8 @@
     "cycle_extended": "Slutten av syklusen er flyttet; de registrerte målingene ble lagt til",
     "cycle_cancelled": "Syklus avbrutt",
     "cancel_no_cycle": "Ingen aktiv syklus å avbryte",
-    "cancel_cycle_changed": "Den syklusen er allerede avsluttet. Ingenting ble avbrutt."
+    "cancel_cycle_changed": "Den syklusen er allerede avsluttet. Ingenting ble avbrutt.",
+    "finish_already_ended": "Den syklusen er allerede avsluttet. Ingenting ble fullført."
   },
   "trend": {
     "down": "Trender nedover",

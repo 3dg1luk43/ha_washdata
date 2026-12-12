@@ -505,6 +505,28 @@ def _resample_sample_traces(traces: list[Any], dt: float) -> list[Segment | None
     return out
 
 
+def _trace_span_s(cycle: dict[str, Any]) -> float | None:
+    """The stored trace's span (last offset minus first), or None without a usable
+    one: the basis the envelope judges ``manual_duration`` by."""
+    pd = cycle.get("power_data")
+    if not isinstance(pd, list) or len(pd) < 2:
+        return None
+    try:
+        span = float(pd[-1][0]) - float(pd[0][0])
+    except (TypeError, ValueError, IndexError, KeyError, OverflowError):
+        return None
+    return span if math.isfinite(span) and span > 0 else None
+
+
+def _no_reference_run(cycle: dict[str, Any]) -> bool:
+    """A past record a reference import must not store as a completed run: an
+    interrupted one (item 754) or a Cancel, whatever status it kept."""
+    return (
+        cycle.get("status") == "interrupted"
+        or cycle.get("termination_reason") == TerminationReason.USER_CANCEL
+    )
+
+
 def _newest_cycle(candidates: list[Any]) -> Any:
     """The most recent candidate cycle, ordered by parsed instant (``None`` if empty).
 
@@ -4301,6 +4323,8 @@ class ProfileStore:
         best = _newest_cycle([
             c for c in cycles
             if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
+            # An imported Cancel can keep ``completed`` (usage_stats._ran, PR #558 review).
+            and c.get("termination_reason") != TerminationReason.USER_CANCEL
         ])
         best_idx = next(
             (i for i in range(len(cycles) - 1, -1, -1) if cycles[i] is best), -1
@@ -5162,8 +5186,10 @@ class ProfileStore:
                     return None
                 if not math.isfinite(stored) or stored <= 0:
                     return None
+                # Judged against the trace span where there is one, as the envelope
+                # judges it; a summary-only row by its stored length (PR #558 review).
                 return (corrected and _sane_manual_duration(
-                    c.get("manual_duration"), stored
+                    c.get("manual_duration"), _trace_span_s(c) or stored
                 )) or stored
 
             def _reason_ok(c: CycleDict) -> bool:
@@ -12994,6 +13020,9 @@ class ProfileStore:
         # Create profile with minimal data (will be updated when cycles are labeled)
         profile_data.setdefault("phases", [])
         self._data.setdefault("profiles", {})[name] = profile_data
+        # The matcher's candidates changed: the correction check's token moves
+        # (PR #558 review), as on delete.
+        self.note_label_change()
         # A reference cycle that already belongs to another programme seeds the
         # duration only: as the sample it would make this profile a copy of that
         # programme's run in the matcher (the state the setup repair clears).
@@ -13145,6 +13174,7 @@ class ProfileStore:
         # Delete profile, and its envelope with it: nothing else removed it, so the
         # orphan stayed in storage and in exports (audit ML-09).
         del self._data["profiles"][name]
+        self.note_label_change()  # the correction check's token (PR #558 review)
         self._profile_left()
         envelopes = self._data.get("envelopes")
         if isinstance(envelopes, dict):
@@ -14461,7 +14491,7 @@ class ProfileStore:
             if "reference_cycles" in cats:
                 to_refs += [c for c in selected_refs if c.get("profile_name")]
             if "real_cycles" in cats and cycle_destination == "reference":
-                to_refs += [c for c in selected_past if c.get("status") != "interrupted"]
+                to_refs += [c for c in selected_past if not _no_reference_run(c)]
             if (
                 "reference_cycles" in cats
                 or ("real_cycles" in cats and cycle_destination == "reference")
@@ -14583,6 +14613,9 @@ class ProfileStore:
             if existed or not name or name not in local_profiles:
                 return
             created_profiles += 1
+            # Its length is the trace's, a run's, whether or not the record's own
+            # duration reads below (PR #558 review).
+            local_profiles[name]["duration_from_run"] = True
             if isinstance(duration, bool):
                 return
             try:
@@ -14744,8 +14777,9 @@ class ProfileStore:
                 if cycle_destination == "reference":
                     # Stored as completed below, so an interrupted run (a false
                     # start, a plug pull, a Cancel) would shape the envelope
-                    # (register item 754).
-                    if c.get("status") == "interrupted":
+                    # (register item 754). So would a Cancel kept completed by an
+                    # older export (PR #558 review).
+                    if _no_reference_run(c):
                         continue
                     raw_sid = c.get("id")
                     dkey = _ref_dedup_key(raw_sid)

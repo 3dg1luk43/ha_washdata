@@ -2119,7 +2119,8 @@
     "cycle_extended": "Konec cyklu posunut; zaznamenané odečty byly přidány",
     "cycle_cancelled": "Cyklus zrušen",
     "cancel_no_cycle": "Žádný aktivní cyklus ke zrušení",
-    "cancel_cycle_changed": "Tento cyklus již skončil. Nic nebylo zrušeno."
+    "cancel_cycle_changed": "Tento cyklus již skončil. Nic nebylo zrušeno.",
+    "finish_already_ended": "Tento cyklus již skončil. Nic nebylo dokončeno."
   },
   "trend": {
     "down": "Klesající trend",

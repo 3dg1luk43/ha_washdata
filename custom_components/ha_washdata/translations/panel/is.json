@@ -2088,7 +2088,8 @@
     "cycle_extended": "Endir lotunnar færður; skráðu mælingunum var bætt við",
     "cycle_cancelled": "Hætt við lotuna",
     "cancel_no_cycle": "Engin virk lota til að hætta við",
-    "cancel_cycle_changed": "Þessari lotu er þegar lokið. Ekki var hætt við neitt."
+    "cancel_cycle_changed": "Þessari lotu er þegar lokið. Ekki var hætt við neitt.",
+    "finish_already_ended": "Þessari lotu er þegar lokið. Engu var lokið."
   },
   "trend": {
     "down": "Stefnir niður",

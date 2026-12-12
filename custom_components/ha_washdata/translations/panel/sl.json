@@ -2119,7 +2119,8 @@
     "cycle_extended": "Konec cikla premaknjen; zabeleženi odčitki so dodani",
     "cycle_cancelled": "Cikel preklican",
     "cancel_no_cycle": "Ni aktivnega cikla za preklic",
-    "cancel_cycle_changed": "Ta cikel se je že končal. Nič ni bilo preklicano."
+    "cancel_cycle_changed": "Ta cikel se je že končal. Nič ni bilo preklicano.",
+    "finish_already_ended": "Ta cikel se je že končal. Nič ni bilo zaključeno."
   },
   "trend": {
     "down": "Padajoči trend",

@@ -2016,7 +2016,8 @@
         "cycle_extended": "Döngü bitişi taşındı; kaydedilen okumalar eklendi",
         "cycle_cancelled": "Döngü iptal edildi",
         "cancel_no_cycle": "İptal edilecek etkin döngü yok",
-        "cancel_cycle_changed": "Bu döngü zaten sona erdi. Hiçbir şey iptal edilmedi."
+        "cancel_cycle_changed": "Bu döngü zaten sona erdi. Hiçbir şey iptal edilmedi.",
+        "finish_already_ended": "Bu döngü zaten sona erdi. Hiçbir şey tamamlanmadı."
     },
     "suggestion": {
         "observed_label": "Gözlemlenen",

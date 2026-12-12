@@ -1989,7 +1989,8 @@
         "cycle_extended": "Fundi i ciklit u zhvendos; leximet e regjistruara u shtuan",
         "cycle_cancelled": "Cikli u anulua",
         "cancel_no_cycle": "Nuk ka cikël aktiv për t'u anuluar",
-        "cancel_cycle_changed": "Ai cikël ka përfunduar tashmë. Nuk u anulua asgjë."
+        "cancel_cycle_changed": "Ai cikël ka përfunduar tashmë. Nuk u anulua asgjë.",
+        "finish_already_ended": "Ai cikël ka përfunduar tashmë. Nuk u përfundua asgjë."
     },
     "suggestion": {
         "observed_label": "I vëzhguar",

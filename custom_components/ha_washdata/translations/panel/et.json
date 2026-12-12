@@ -2016,7 +2016,8 @@
     "cycle_extended": "Tsükli lõpp nihutatud; salvestatud näidud lisati",
     "cycle_cancelled": "Tsükkel tühistatud",
     "cancel_no_cycle": "Tühistamiseks pole aktiivset tsüklit",
-    "cancel_cycle_changed": "See tsükkel on juba lõppenud. Midagi ei tühistatud."
+    "cancel_cycle_changed": "See tsükkel on juba lõppenud. Midagi ei tühistatud.",
+    "finish_already_ended": "See tsükkel on juba lõppenud. Midagi ei lõpetatud."
   },
   "suggestion": {
     "observed_label": "Mõõdetud",

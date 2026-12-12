@@ -1334,13 +1334,18 @@ class StoreClient:
             "currentDocument": {"exists": True},
         }
 
-    def _note_count_bumps(self, counters: list[dict[str, Any]]) -> None:
+    def _note_count_bumps(self, counters: list[dict[str, Any]], committed_at: Any = None) -> None:
         """Record the parent counters a committed create moved (:meth:`_counter_bump`
         writes), for :meth:`_with_count_bumps`. Only a create the store accepted
-        calls this, so a duplicate upload adds nothing."""
-        # To the millisecond: the index stamp carries fractions (PR #558 review).
-        now = time.time()
-        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)) + f".{int(now % 1 * 1000):03d}Z"
+        calls this, so a duplicate upload adds nothing. ``committed_at`` is the
+        store's ``commitTime``: an index built between the commit and the reply
+        already counts the write (PR #558 review); the local clock only without it."""
+        if _instant(committed_at) is not None:
+            at = str(committed_at)
+        else:
+            # To the millisecond: the index stamp carries fractions (PR #558 review).
+            now = time.time()
+            at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)) + f".{int(now % 1 * 1000):03d}Z"
         for write in counters:
             try:
                 rel = str(write["update"]["name"]).split("/documents/", 1)[1]
@@ -1410,7 +1415,11 @@ class StoreClient:
                 # device's cycleCount), so any create with them drops the cached
                 # catalogue rows, the index-delta ones included (PR #558 review),
                 # and the indexed rows show them until the next build.
-                self._note_count_bumps(counters)
+                try:
+                    committed_at = json.loads(body).get("commitTime")
+                except (TypeError, ValueError, AttributeError):
+                    committed_at = None
+                self._note_count_bumps(counters, committed_at)
                 self._invalidate_catalog_cache()
                 return (True, True)
             if "ALREADY_EXISTS" in body:
@@ -1719,6 +1728,7 @@ class StoreClient:
                         "created": 0, "duplicates": 0, "errors": [self._last_error or "upload failed"],
                         "results": [None] * len(items or [])}
         cancelled = False
+        first_refusal: dict[str, Any] | None = None
         for it in items or []:
             if should_cancel is not None and should_cancel():
                 cancelled = True
@@ -1750,11 +1760,17 @@ class StoreClient:
                     duplicates += 1
             else:
                 errors.append(self._last_error or f"failed to upload {it.get('program')!r}")
+                if first_refusal is None and self._refusal:
+                    first_refusal = dict(self._refusal)
         out = {"ok": not errors and not cancelled, "cycle_ids": cycle_ids,
                "created": created, "duplicates": duplicates, "errors": errors,
                "results": results + [None] * (len(items or []) - len(results))}
         if cancelled:
             out["cancelled"] = True
+        elif not cycle_ids and first_refusal:
+            # Nothing went up: keep the first failure's code (store_unreachable, ...)
+            # so the panel words it instead of showing the English error (PR #558).
+            out.update(first_refusal)
         return out
 
     # ── community catalog: confirm + rate a device (authed) ──────────────────────

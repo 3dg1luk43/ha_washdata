@@ -1951,7 +1951,8 @@
     "cycle_extended": "Fine del ciclo spostata; le letture registrate sono state aggiunte",
     "cycle_cancelled": "Ciclo annullato",
     "cancel_no_cycle": "Nessun ciclo attivo da annullare",
-    "cancel_cycle_changed": "Quel ciclo è già terminato. Non è stato annullato nulla."
+    "cancel_cycle_changed": "Quel ciclo è già terminato. Non è stato annullato nulla.",
+    "finish_already_ended": "Quel ciclo è già terminato. Non è stato terminato nulla."
   },
   "suggestion": {
     "observed_label": "Osservato",

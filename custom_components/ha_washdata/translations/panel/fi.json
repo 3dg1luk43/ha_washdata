@@ -2088,7 +2088,8 @@
     "cycle_extended": "Syklin loppua siirretty; tallennetut lukemat lisättiin",
     "cycle_cancelled": "Sykli peruutettu",
     "cancel_no_cycle": "Ei aktiivista sykliä peruutettavaksi",
-    "cancel_cycle_changed": "Tämä sykli on jo päättynyt. Mitään ei peruutettu."
+    "cancel_cycle_changed": "Tämä sykli on jo päättynyt. Mitään ei peruutettu.",
+    "finish_already_ended": "Tämä sykli on jo päättynyt. Mitään ei merkitty valmiiksi."
   },
   "trend": {
     "down": "Trendikäs alaspäin",

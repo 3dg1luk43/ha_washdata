@@ -3023,6 +3023,11 @@ class CycleDetector:
         return self._state
 
     @property
+    def end_label_pending(self) -> bool:
+        """Whether an ended run waits for its cycle-end label (item 725)."""
+        return self._end_label_pending
+
+    @property
     def sub_state(self) -> str | None:
         """Return current sub-state."""
         return self._sub_state

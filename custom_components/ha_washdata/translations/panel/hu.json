@@ -1997,7 +1997,8 @@
         "cycle_extended": "A ciklus vége áthelyezve; a rögzített mérések hozzáadva",
         "cycle_cancelled": "Ciklus megszakítva",
         "cancel_no_cycle": "Nincs megszakítható aktív ciklus",
-        "cancel_cycle_changed": "Ez a ciklus már véget ért. Semmi sem lett megszakítva."
+        "cancel_cycle_changed": "Ez a ciklus már véget ért. Semmi sem lett megszakítva.",
+        "finish_already_ended": "Ez a ciklus már véget ért. Semmi sem lett befejezve."
     },
     "suggestion": {
         "observed_label": "Megfigyelt",
