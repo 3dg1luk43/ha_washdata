@@ -298,6 +298,8 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
         # happened in, the expected length of the programme switched to and the
         # programme time at the switch
         # (``[t_s, state, target or None, target_expected_s or None, programme_s]``).
+        # The first piece of a split replay only: the loop stops at its finish, and
+        # the summary says so (PR #558 review).
         changes: list[list[Any]] = []
         det_state = None
         for ev in sim.get("events") or []:
@@ -530,6 +532,8 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         "\nend chg / sw / ok = displayed changes while the detector was ENDING, of them"
         " switches, of them to the label;\nspent sw / ok = switches to a programme whose"
         " expected length was already reached, of them to the label (item 531)."
+        "\nAll counted on the first piece of a split replay, up to its finish, as the"
+        " notification metric reads it."
     )
 
 

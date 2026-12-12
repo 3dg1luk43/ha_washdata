@@ -2012,9 +2012,11 @@ def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
     rows left out of the lag."""
     dups = _duplicate_keys()
     aliases = _appliance_aliases()
-    kept = [r for r in rows if not any(d in r["export"] for d in dups)]
-    if any("truth_uncertain" not in r for r in kept):
-        _mark_truth_uncertain(kept, aliases)
+    # Judged again on the kept rows, on copies: a dropped duplicate's later end
+    # flagged a kept run the summary then left out of the lag; the pooled rows
+    # (and the JSON) keep their own verdict (PR #558 review).
+    kept = [dict(r) for r in rows if not any(d in r["export"] for d in dups)]
+    _mark_truth_uncertain(kept, aliases)
     merged = len({r["export"] for r in kept}) - len(
         {_appliance(r["export"], aliases) for r in kept}
     )

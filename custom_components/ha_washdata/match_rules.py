@@ -1248,9 +1248,10 @@ def programme_length_s(
     programme whose runs all end under the Completion Minimum is item 725's own
     case, and withholding a length there let the minimum ratchet over it
     (``tests/test_suggestion_loop_fixed_point.py``). Never a stop or a force end.
-    Then ``avg_duration`` only while no stored cycle in any list carries the label,
-    so it is still the length entered with the program: an imported reference or
-    backfilled run shapes it too (PR #558 review). Else None, so nothing is
+    Then ``avg_duration`` only while no stored cycle in any list carries the label
+    and no run has shaped it (:func:`entered_length`), so it is still the length
+    entered with the program: an imported reference or backfilled run shapes it
+    too (PR #558 review). Else None, so nothing is
     promoted. ``exclude_id``: a stored cycle left out of the
     median, the Playground's replayed one (the manager asks before the cycle is
     stored, register item 727). ``profiles`` may be a callable returning them, called
@@ -1285,9 +1286,28 @@ def programme_length_s(
         )
         if not isinstance(others, int) or isinstance(others, bool) or others:
             return None
-        return profile_duration(prof.get("avg_duration"))
+        return entered_length(prof)
     except Exception:  # noqa: BLE001 - a length lookup must never break the cycle end
         return None
+
+
+def entered_length(prof: Any) -> float | None:
+    """The length entered with a program, else None. Never raises.
+
+    ``set_duration``, else an ``avg_duration`` no run has shaped: a program from
+    before ``set_duration``. A run's build leaves ``min_duration`` /
+    ``max_duration`` behind, and its learned average stays when the run is
+    unlabelled, so that average is not one the user entered (PR #558 review: a
+    600 s run labelled and unlabelled promoted a 400 s natural end).
+    """
+    if not isinstance(prof, dict):
+        return None
+    stated = profile_duration(prof.get("set_duration"))
+    if stated is not None:
+        return stated
+    if "min_duration" in prof or "max_duration" in prof:
+        return None
+    return profile_duration(prof.get("avg_duration"))
 
 
 def display_sure_pct(margin: float | None) -> int:

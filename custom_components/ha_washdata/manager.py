@@ -822,6 +822,9 @@ class WashDataManager:
         self._remove_clean_door_recheck: Callable[[], None] | None = None
         # The restored-Clean door check waiting for the sensor's first usable state.
         self._clean_door_recheck_pending = False
+        # The service call the last Finish press came in: a Cancel of the same call
+        # yields to it (one device-targeted button.press presses both).
+        self._finish_press_context_id: str | None = None
         # Set by _dispatch_notification when a call is queued for later (quiet
         # hours / presence) rather than sent; read by dedup-flag callers.
         self._last_dispatch_deferred: bool = False
@@ -4408,9 +4411,12 @@ class WashDataManager:
             else 0
         )
         self._unload_nag_dismissed = record.get("nag_dismissed") is True
-        # Recorded as sent when it was held; the held copy did not survive.
+        # Recorded as sent when it was held; the held copy did not survive. Not a
+        # repeat the user stopped (PR #558 review).
         self._held_reminder_resend = (
-            record.get("held") is True and self._notified_clean_laundry
+            record.get("held") is True
+            and self._notified_clean_laundry
+            and not self._unload_nag_dismissed
         )
         waits = record.get("nag_home_waits")
         self._unload_home_waits = {}
@@ -8216,7 +8222,7 @@ class WashDataManager:
                 or program
             )
             feedback_duration = review_expected_duration(
-                feedback_profile, program, matched_profile_duration, profiles
+                feedback_profile, program, matched_profile_duration, profiles, match_result
             )
             try:
                 self.learning_manager.process_cycle_end(
@@ -10560,6 +10566,11 @@ class WashDataManager:
                     "Unload reminder dismissed via notification action"
                 )
                 self._unload_nag_dismissed = True
+                # A repeat held for quiet hours or presence goes with it, before
+                # the save: saved as held, a restart kept Clean a day for a
+                # reminder that never goes out (PR #558 review).
+                self._drop_held_clean_reminders()
+                self._held_reminder_resend = False
                 self._persist_clean_state()
                 self._clear_clean_notification()
                 self._notify_update()
@@ -12569,6 +12580,14 @@ class WashDataManager:
         self._spawn_tracked(self.profile_store.async_save_active_cycle(snapshot))
         self._notify_update()
         return True
+
+    def note_finish_press(self, context_id: str | None) -> None:
+        """Remember the service call a Finish press came in (PR #558 review)."""
+        self._finish_press_context_id = context_id
+
+    def finish_pressed_in(self, context_id: str | None) -> bool:
+        """Whether Finish was pressed by the service call ``context_id``."""
+        return context_id is not None and context_id == self._finish_press_context_id
 
     async def async_terminate_cycle(self) -> None:
         """Finish the current cycle via user request (register item 753): it ended

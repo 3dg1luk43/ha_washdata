@@ -13221,7 +13221,7 @@ class ProfileStore:
                 if set_length is None and not self.get_profile_labeled_count(
                     profile_name, exclude_id=cycle_id, every_list=True
                 ):
-                    set_length = match_rules.profile_duration(profile.get("avg_duration"))
+                    set_length = match_rules.entered_length(profile)
                 if set_length is not None:
                     # Kept apart from the learned length: when the last run it
                     # learned from leaves, the program goes back to it (PR #558
@@ -14256,12 +14256,25 @@ class ProfileStore:
                 return None
             return dur if math.isfinite(dur) and dur > 0 else None
 
+        def _start_ok(value: Any) -> bool:
+            # A start _add_cycle_data can read: a datetime, an ISO string or a
+            # timestamp ({} passed a None check and raised there, PR #558 review).
+            if _parse_start_dt(value) is not None:
+                return True
+            if isinstance(value, str):
+                try:
+                    return math.isfinite(float(value))
+                except (TypeError, ValueError, OverflowError):
+                    return False
+            return False
+
         def _real_row_ok(c: dict[str, Any]) -> bool:
-            # What Step 3 inserts as real history: a start_time and a usable duration
-            # (the fields _add_cycle_data requires), and a meta it can copy.
+            # What Step 3 inserts as real history: a readable start_time and a
+            # usable duration (the fields _add_cycle_data requires), and a meta it
+            # can copy.
             meta_v = c.get("meta")
             return (
-                c.get("start_time") is not None
+                _start_ok(c.get("start_time"))
                 and _real_duration(c) is not None
                 and (not meta_v or isinstance(meta_v, dict))
             )
@@ -14426,11 +14439,6 @@ class ProfileStore:
                     str(meta.get("entry_id") or "") != str(self.entry_id)
                 ):
                     self._data["settings_changelog"] = _mark_changelog_imported(local_log)
-                if on_replace is not None:
-                    try:
-                        on_replace()
-                    except Exception:  # noqa: BLE001 - the import itself must complete
-                        self._logger.debug("Import follow-up failed", exc_info=True)
 
         # O(N) id pools threaded through the bulk cycle adds so SHA-id uniqueness stays
         # O(1) amortized instead of rebuilding the id set from the growing destination on
@@ -14659,16 +14667,26 @@ class ProfileStore:
             self._data["reference_cycles"] = wiped_references
         # The same for real history: a record the preflight passed and the insert
         # still refused keeps the history (PR #558 review).
-        if wiped_past is not None and not self._data.get("past_cycles") and wiped_past[0]:
-            self._logger.warning(
-                "Import inserted no real cycle: keeping the %d already stored",
-                len(wiped_past[0]),
-            )
+        if wiped_past is not None and not self._data.get("past_cycles"):
+            if wiped_past[0]:
+                self._logger.warning(
+                    "Import inserted no real cycle: keeping the %d already stored",
+                    len(wiped_past[0]),
+                )
             self._data["past_cycles"] = wiped_past[0]
             if wiped_past[1] is None:
                 self._data.pop("settings_changelog", None)
             else:
                 self._data["settings_changelog"] = wiped_past[1]
+        # Replaced only once a row went in: then the cadence measured on the old
+        # history goes, and the result says so (its settings history marked). A
+        # Replace that inserted nothing kept both (PR #558 review).
+        replaced_past = wiped_past is not None and real_imported > 0
+        if replaced_past and on_replace is not None:
+            try:
+                on_replace()
+            except Exception:  # noqa: BLE001 - the import itself must complete
+                self._logger.debug("Import follow-up failed", exc_info=True)
         # The programmes whose references the replace removed: rebuilt below (Step
         # 5), or a skipped interrupted trace left them their deleted references'
         # envelope (PR #558 review).
@@ -14913,7 +14931,7 @@ class ProfileStore:
             "restore_point_saved": restore_point_saved,
             # The real history was replaced: its cycles ran under the imported
             # settings, not this device's (the settings-history Stop rows).
-            "replaced_past_cycles": wipe_past,
+            "replaced_past_cycles": replaced_past,
         }
 
     async def delete_cycle(self, cycle_id: str) -> bool:

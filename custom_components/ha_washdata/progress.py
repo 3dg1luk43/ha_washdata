@@ -329,14 +329,15 @@ _PHASE_ENVELOPE_CACHE: dict[tuple[Any, int, Any], tuple[Any, tuple[dict[str, Any
 
 
 def _grid_in_order(time_grid: Any) -> bool:
-    """An envelope time grid ``np.interp`` can read: one axis, finite, never
-    stepping back. A build makes one with ``np.linspace``; an imported or hand-edited
-    envelope can carry any list, and an unsorted one read its bands from the wrong
-    places without an error (PR #558 review)."""
+    """An envelope time grid ``np.interp`` can read: one axis, finite, strictly
+    increasing. A build makes one with ``np.linspace``; an imported or hand-edited
+    envelope can carry any list: an unsorted one read its bands from the wrong
+    places, and a repeated knot read a jump as the appliance's shape, without an
+    error (PR #558 review)."""
     return bool(
         time_grid.ndim == 1
         and np.all(np.isfinite(time_grid))
-        and (time_grid.size < 2 or np.all(np.diff(time_grid) >= 0))
+        and (time_grid.size < 2 or np.all(np.diff(time_grid) > 0))
     )
 
 

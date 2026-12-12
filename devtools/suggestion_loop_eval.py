@@ -1261,6 +1261,9 @@ def relabel_hand_ends(
         ), 3)
         new["termination_reason"] = TerminationReason.USER_FINISH
         new["end_gate"] = EndGate.USER_FINISH
+        # The Stop it was trusted under, as the detector records it: a copied older
+        # one is what the idle-evidence reader prefers (PR #558 review).
+        new["finish_stop_threshold_w"] = float(stop_w)
         if not whole:
             # Its length is the cut now: a copied override is preferred by the
             # envelope build, as live trim drops it (PR #558 review).

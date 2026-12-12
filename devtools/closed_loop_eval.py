@@ -401,7 +401,7 @@ async def _shipped_step(lm: Any, st: Any, data: dict, c2: dict, idx: int, res: A
             program = (res.best_profile if res.best_profile
                        and float(res.confidence or 0.0) >= 0.15 else "detecting...")
         detected = detected or program
-        expected = review_expected_duration(detected, program, live_expected, profiles)
+        expected = review_expected_duration(detected, program, live_expected, profiles, res)
     lm.process_cycle_end(c2, detected_profile=detected, confidence=conf,
                          predicted_duration=expected, match_result=res,
                          label_allowed=bool(verdict))
@@ -611,7 +611,22 @@ def main(argv: list[str] | None = None) -> int:
     if a.json:
         a.json.write_text(json.dumps(doc), encoding="utf-8")
     summarize(doc)
+    if not measured_any(doc):
+        # Every arm stopped at a failed live replay: reported and kept in the JSON,
+        # but no measurement (PR #558 review).
+        print("no requested arm completed", file=sys.stderr)
+        return 1
     return 0
+
+
+def measured_any(doc: dict) -> bool:
+    """Whether some device's arm completed (no ``live_error`` row): the runs the
+    summary's rates count."""
+    return any(
+        rows and not any(r.get("live_error") for r in rows)
+        for d in doc.get("devices") or []
+        for rows in (d.get("arms") or {}).values()
+    )
 
 
 if __name__ == "__main__":

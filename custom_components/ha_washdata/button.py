@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -233,6 +234,8 @@ class WashDataTerminateButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Handle the button press."""
+        # Before any await, so a Cancel pressed by the same call sees it.
+        self._manager.note_finish_press(self._context.id if self._context else None)
         await self._manager.async_terminate_cycle()
 
 
@@ -261,7 +264,17 @@ class WashDataCancelCycleButton(ButtonEntity):
         raise NotImplementedError()
 
     async def async_press(self) -> None:
-        """Handle the button press."""
+        """Handle the button press.
+
+        A ``button.press`` aimed at the device presses Finish and Cancel together,
+        in an order that varies between restarts. One turn of the loop lets a
+        Finish of the same call note itself first, and the finished run wins
+        (PR #558 review).
+        """
+        context_id = self._context.id if self._context else None
+        await asyncio.sleep(0)
+        if self._manager.finish_pressed_in(context_id):
+            return
         await self._manager.async_cancel_cycle()
 
 

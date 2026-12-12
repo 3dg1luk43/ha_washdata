@@ -1570,6 +1570,12 @@ def _cut_stopped_traces(cycles: list[dict[str, Any]], floor_w: float) -> list[li
             or cycle.get("termination_reason") in (
                 TerminationReason.USER, TerminationReason.FORCE_STOPPED,
             )
+            # So is a trusted Finish under it: out of the clean set, its working
+            # trace is read here (PR #558 review). Completed, the clean set has it.
+            or (
+                cycle.get("termination_reason") == TerminationReason.USER_FINISH
+                and cycle.get("status") == "interrupted"
+            )
         ):
             continue
         # In time order: an imported trace can list rows out of order, and the cut

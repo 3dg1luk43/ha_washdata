@@ -176,7 +176,7 @@ jobs:
                     owner, repo, issue_number: issue.number,
                     body: [
                       MARKER,
-                      `Hi @${issue.user.login}, this issue was opened **without using one of our issue templates**, so it has been closed automatically.`,
+                      `Hi @${issue.user.login}, this issue was opened **without using one of our issue templates**, so it is being closed automatically.`,
                       '',
                       'Free-form issues cannot be triaged: the templates collect the details we need (version, device, logs, reproduction steps) before anything can be investigated. **Issues that skip the template entirely are not dealt with.**',
                       '',

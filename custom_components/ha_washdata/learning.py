@@ -228,7 +228,7 @@ def _ended_on_its_own(cycle: dict[str, Any]) -> bool:
 
 
 def review_expected_duration(
-    profile: Any, program: Any, live_expected: Any, profiles: Any
+    profile: Any, program: Any, live_expected: Any, profiles: Any, final_match: Any = None
 ) -> float | None:
     """The expected length handed to the cycle-end review pass. Never raises.
 
@@ -239,16 +239,24 @@ def review_expected_duration(
     A cycle the live matcher never committed (or reverted) shows the complete-cycle
     winner with no live expected duration; the profile's own average stands in, as
     for a label on another programme. Without it ``_maybe_request_feedback`` read
-    the cycle as unmatched and never asked about it (register item 581).
+    the cycle as unmatched and never asked about it (register item 581). Without
+    that average (an imported envelope with none), the complete-cycle match's
+    expected length when it names the same programme (``final_match``, PR #558
+    review).
     """
     if profile == program and live_expected:
         return profile_duration(live_expected)
     try:
         # Validated: an imported definition can carry a string or a non-finite
         # length, and the review pass divides by it (PR #558 review).
-        return profile_duration((profiles.get(profile) or {}).get("avg_duration"))
+        avg = profile_duration((profiles.get(profile) or {}).get("avg_duration"))
     except AttributeError:
-        return None
+        avg = None
+    if avg is not None:
+        return avg
+    if final_match is not None and getattr(final_match, "best_profile", None) == profile:
+        return profile_duration(getattr(final_match, "expected_duration", None))
+    return None
 
 
 def review_choices(pending: Any, profiles: Any) -> list[str]:

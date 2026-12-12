@@ -5879,6 +5879,9 @@ async def ws_apply_suggestions(
                     # Only what this write applies (register item 720): "Apply fix"
                     # writes a correction alone and must leave the rest pending; the
                     # reload's refresh reconciles any cascade left without a source.
+                    # The entries leave memory before the clear's save: announced on
+                    # every exit from here, a refused write too (PR #558 review).
+                    withdrawing.append(True)
                     await manager.profile_store.clear_suggestions(keys=list(updates))
                     if not _still_current():
                         connection.send_error(
@@ -5938,9 +5941,9 @@ async def ws_apply_suggestions(
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
     finally:
-        # A withdrawal already out of memory is announced on every exit while this
-        # manager still runs the entry: a save that raised, or a write the checks
-        # after it refused (PR #558 review).
+        # A withdrawal or a clear already out of memory is announced on every exit
+        # while this manager still runs the entry: a save that raised, or a write
+        # the checks after it refused (PR #558 review).
         if (
             withdrawing and not notified and manager is not None
             and _get_manager(hass, entry_id) is manager
