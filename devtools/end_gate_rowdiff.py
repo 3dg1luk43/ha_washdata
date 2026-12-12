@@ -15,6 +15,8 @@ This lists every row whose outcome changed between two arms of the same replay
 * ``both early, moved``: early in both arms, the first finish moved.
 * ``sooner``: the first finish came earlier and is not early; ``later``: later.
 * ``reason changed``: same first finish, a different termination reason.
+* ``programme end moved``: same finishes, the programme end or span they are
+  judged against moved, no verdict flipped.
 * ``pieces changed``: same first finish, a later piece or the close moved.
 
 Per device type it also prints the programme-truth summary of both arms (n,
@@ -52,7 +54,7 @@ EG = _harness()
 VERDICTS = (
     "new early", "new cut", "detection lost", "early fixed", "cut fixed", "both early, moved",
     "sooner", "later", "reason changed", "gate changed", "aw restarts changed",
-    "pieces changed",
+    "programme end moved", "pieces changed",
 )
 
 
@@ -96,7 +98,21 @@ def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
     # _reasons names the first finish's closer, which no stored field compares.
     return (
         any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)
-        or _gate_changed(b, a) or _restarts_changed(b, a)
+        or _gate_changed(b, a) or _restarts_changed(b, a) or _truth(b) != _truth(a)
+    )
+
+
+def _truth(r: dict[str, Any]) -> tuple[float | None, float | None]:
+    """The programme end and span the early and cut verdicts are judged against:
+    a moved programme end can flip a verdict with every finish unchanged (PR #558
+    review)."""
+    span = r.get("prog_span_s")
+    if span is None:
+        span = r.get("active_span_s")
+    pend = _pend(r)
+    return (
+        None if pend is None else float(pend),
+        None if span is None else float(span),
     )
 
 
@@ -145,6 +161,8 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
         b.get(k) == a.get(k) for k in ("detected_count", "finishes_s")
     ):
         return "aw restarts changed"
+    if _truth(b) != _truth(a):
+        return "programme end moved"
     return "pieces changed"
 
 

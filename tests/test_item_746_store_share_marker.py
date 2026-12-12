@@ -262,7 +262,9 @@ async def _share_refusal(hass, client, command: str) -> str | None:
     return (task.result or {}).get("error")
 
 
-@pytest.mark.parametrize("command", ["store_upload_cycle", "store_upload_device"])
+# One cycle no longer queues behind the lock (PR #558 review round 27: it
+# answers "device_busy"), so only a bundle can wait through a change.
+@pytest.mark.parametrize("command", ["store_upload_device"])
 async def test_a_share_that_waited_through_a_reload_shares_nothing(
     hass, setup_washdata_entry, hass_ws_client, monkeypatch, command
 ):
@@ -311,7 +313,9 @@ async def test_a_share_that_waited_through_a_reload_shares_nothing(
     assert reason == "entry_reloaded"
 
 
-@pytest.mark.parametrize("command", ["store_upload_cycle", "store_upload_device"])
+# One cycle no longer queues behind the lock (PR #558 review round 27: it
+# answers "device_busy"), so only a bundle can wait through a change.
+@pytest.mark.parametrize("command", ["store_upload_device"])
 async def test_a_share_whose_appliance_changed_while_it_waited_shares_nothing(
     hass, setup_washdata_entry, hass_ws_client, monkeypatch, command
 ):

@@ -1572,7 +1572,11 @@ def _cut_stopped_traces(
     clean_ids = {id(c) for c in clean} if clean is not None else None
     out: list[list[tuple[float, float]]] = []
     for cycle in cycles:
-        if not isinstance(cycle, dict) or not (
+        if not isinstance(cycle, dict) or (
+            # A Cancel never feeds learning, whatever status an import kept beside
+            # it (PR #558 review).
+            cycle.get("termination_reason") == TerminationReason.USER_CANCEL
+        ) or not (
             cycle.get("status") == "force_stopped"
             # A watchdog end under Completion Minimum is stored interrupted.
             or cycle.get("termination_reason") in (

@@ -4174,7 +4174,11 @@ class HaWashdataPanel extends HTMLElement {
   _unsavedSettingsCount() {
     if (this._tab !== 'settings' || !this.shadowRoot) return 0;
     this._snapshotFormToPending(this.shadowRoot);
-    return Object.keys(this._changedOptions(this._pendingSettings || {})).length;
+    // A staged off-screen cascade value is unsaved too: with the edits that caused
+    // it put back it was all that was left, and Save wrote it (PR #558 review).
+    return Object.keys(this._changedOptions({
+      ...(this._cascadePending || {}), ...(this._pendingSettings || {}),
+    })).length;
   }
 
   // Run `go` now, or once the user confirms discarding unsaved Settings edits.
@@ -9545,7 +9549,8 @@ class HaWashdataPanel extends HTMLElement {
               resolve(rr && rr.result);
             } catch (_) { resolve(null); }
           } else {
-            resolve(null);  // error / lost
+            // A failed replay is reported below; a lost task stays silent.
+            resolve(t.state === 'error' ? {_failed: true} : null);
           }
         };
         // Race guard: task may have finished before the callback was registered.
@@ -9556,7 +9561,12 @@ class HaWashdataPanel extends HTMLElement {
       if (this._pgDetailTaskId === tid) this._pgDetailTaskId = null;
       if (!this._isActiveEntry(entryId)) return;  // device switched mid-flight - drop stale result
       if (seq != null && seq !== this._pgLoadSeq) return;  // cancelled or superseded
-      this._pgDetail = (result && !result.error) ? result : null;
+      if (result && result._failed) {
+        // The replay stopped on an error: its partial result is not shown (PR #558 review).
+        this._showToast(this._tText('msg.pg_detail_failed', {},
+          'The replay of this cycle failed. Try again.'), 'error');
+      }
+      this._pgDetail = (result && !result.error && !result._failed) ? result : null;
       this._pgDetailSig = this._pgDetail ? sig : null;
       this._pgNeedsRestart = false;
     } catch (e) {
@@ -16537,6 +16547,7 @@ class HaWashdataPanel extends HTMLElement {
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
               else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
               else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
+              else if (r.error === 'device_busy') this._showToast(this._t('toast.store_share_busy', {}, 'Another job is still running on this device. Share again when it has finished.'), 'error');
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }

@@ -458,6 +458,31 @@ test('Discard drops a staged cascade edit and puts back the saved baseline', asy
   expect(got.other).toBeUndefined();
 });
 
+test('A staged cascade edit alone counts as unsaved work', async ({ page }) => {
+  // PR #558 review round 27: with Stop and Start back at their saved values only
+  // the off-screen cascade value was left; leaving Settings asked nothing and a
+  // later Save from another section wrote it.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  await showSuggested(page);
+  await expect(page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first()).toBeVisible();
+  const got = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._preCascadeOpts = JSON.parse(JSON.stringify(el._opts));
+    el._opts = { ...el._opts, zz_other: 30 };
+    el._cascadePending = { zz_other: 30 };
+    const count = el._unsavedSettingsCount();
+    let went = false;
+    el._guardUnsaved(() => { went = true; });
+    const asked = !!el._modal && el._modal.type === 'confirm';
+    const kept = { ...el._cascadePending };
+    return { count, went, asked, kept };
+  });
+  expect(got.count).toBe(1);
+  expect(got.went).toBe(false);
+  expect(got.asked).toBe(true);
+  expect(got.kept).toEqual({ zz_other: 30 });
+});
+
 test('Apply fix moves the saved baseline even when the settings fetch fails', async ({ page }) => {
   // PR #558 review round 25: Apply fix saved Stop 2.75 but the get_options after
   // it failed, so the baseline kept the old Stop; typing that old value and

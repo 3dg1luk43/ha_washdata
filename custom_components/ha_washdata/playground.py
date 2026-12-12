@@ -462,17 +462,24 @@ def _matching_config(store: Any, in_progress: bool = False) -> dict[str, Any]:
     }
 
 
-def _duration_alert(ratio: float) -> dict[str, str] | None:
+def _alert(code: str, severity: str, detail: str, **params: Any) -> dict[str, Any]:
+    """A replay alert: the panel shows ``msg.pg_alert_<code>_detail`` with
+    ``params``, the English ``detail`` its fallback (no UI strings in Python)."""
+    return {"code": code, "severity": severity, "detail": detail,
+            "detail_key": f"msg.pg_alert_{code}_detail", "detail_params": params}
+
+
+def _duration_alert(ratio: float) -> dict[str, Any] | None:
     """The replay's length alert for ``ratio`` (its length over the programme's):
     an overrun from ``CYCLE_OVERRUN_ANOMALY_RATIO``, an underrun strictly below
     ``CYCLE_UNDERRUN_ANOMALY_RATIO``, the live underrun badge's boundary: a run at
     exactly that share is the one item 725 promotes (PR #558 review)."""
     if ratio >= CYCLE_OVERRUN_ANOMALY_RATIO:
-        return {"code": "overrun", "severity": "warn",
-                "detail": f"Ran {ratio:.0%} of the profile's typical duration."}
+        return _alert("overrun", "warn", f"Ran {ratio:.0%} of the profile's typical duration.",
+                      pct=round(ratio * 100))
     if ratio < CYCLE_UNDERRUN_ANOMALY_RATIO:
-        return {"code": "underrun", "severity": "warn",
-                "detail": f"Finished at {ratio:.0%} of typical duration."}
+        return _alert("underrun", "warn", f"Finished at {ratio:.0%} of typical duration.",
+                      pct=round(ratio * 100))
     return None
 
 
@@ -501,13 +508,15 @@ def _timeout_alert(outcome: dict[str, Any], off_delay: Any) -> dict[str, Any] | 
     except (TypeError, ValueError, OverflowError):
         off_min = 1
     if outcome.get("matched_profile") is None:
-        return {"code": "timeout_end", "severity": "warn",
-                "detail": (f"Ended only by the low-power timeout: no profile matched, "
-                           f"so smart end-prediction could not run and it waited out "
-                           f"the {off_min} min off-delay after power dropped.")}
-    return {"code": "timeout_end", "severity": "info",
-            "detail": (f"Ended by the low-power timeout, not smart prediction: it "
-                       f"waited out the {off_min} min off-delay after power dropped.")}
+        alert = _alert("timeout_end", "warn",
+                       f"Ended only by the low-power timeout: no profile matched, "
+                       f"so smart end-prediction could not run and it waited out "
+                       f"the {off_min} min off-delay after power dropped.", minutes=off_min)
+        alert["detail_key"] = "msg.pg_alert_timeout_end_unmatched_detail"
+        return alert
+    return _alert("timeout_end", "info",
+                  f"Ended by the low-power timeout, not smart prediction: it "
+                  f"waited out the {off_min} min off-delay after power dropped.", minutes=off_min)
 
 class _InlineExecutor:
     """``hass`` for :class:`_SimStore`: an executor job runs inline, in this thread.
@@ -2063,31 +2072,31 @@ class _DetailSim:
         if not outcome["detected"] and dropped:
             # It did end, as a run the manager discards (a ghost or a dishwasher
             # pump-out, item 568): not a replay that never reached an end.
-            alerts.append({"code": "discarded", "severity": "warn",
-                           "detail": "Every end in the replay was discarded: "
-                                     + ", ".join(sorted(set(dropped))) + "."})
+            why = ", ".join(sorted(set(dropped)))
+            alerts.append(_alert("discarded", "warn",
+                                 f"Every end in the replay was discarded: {why}.", reasons=why))
         elif not outcome["detected"]:
-            alerts.append({"code": "did_not_finish", "severity": "error",
-                           "detail": "Cycle never reached a terminal state in the replay."})
+            alerts.append(_alert("did_not_finish", "error",
+                                 "Cycle never reached a terminal state in the replay."))
         if outcome["detected"] and (outcome["detected_count"] or 0) > 1:
-            alerts.append({"code": "false_end", "severity": "error",
-                           "detail": f"Split into {outcome['detected_count']} cycles."})
+            pieces = int(outcome["detected_count"])
+            alerts.append(_alert("false_end", "error", f"Split into {pieces} cycles.",
+                                 count=pieces))
         if outcome["matched_profile"] is None:
-            alerts.append({"code": "unmatched", "severity": "warn",
-                           "detail": "No profile matched this cycle."})
+            alerts.append(_alert("unmatched", "warn", "No profile matched this cycle."))
         if last_match["ambiguous"]:
-            alerts.append({"code": "ambiguous", "severity": "warn",
-                           "detail": "Match was ambiguous (two programs scored close)."})
+            alerts.append(_alert("ambiguous", "warn",
+                                 "Match was ambiguous (two programs scored close)."))
         # How the cycle ended: predictive (smart / terminal-drop) vs the static
         # low-power fallback. Under auto-detect an unmatched cycle cannot use smart
         # end-prediction, so it only stops once power stays low for the off-delay -
         # or, if it never goes quiet, not at all. Surface which happened.
         term = str(outcome.get("termination_reason") or "")
         if outcome["detected"] and term == str(TerminationReason.FORCE_STOPPED):
-            alerts.append({"code": "would_run_indefinitely", "severity": "error",
-                           "detail": ("The cycle never ended on its own - only the safety "
-                                      "force-stop finalized it in simulation. In real use it "
-                                      "would keep counting as running until power stays low.")})
+            alerts.append(_alert("would_run_indefinitely", "error",
+                                 "The cycle never ended on its own - only the safety "
+                                 "force-stop finalized it in simulation. In real use it "
+                                 "would keep counting as running until power stays low."))
         elif outcome["detected"] and term == str(TerminationReason.TIMEOUT):
             alert = _timeout_alert(outcome, getattr(self.config, "off_delay", 0))
             if alert is not None:

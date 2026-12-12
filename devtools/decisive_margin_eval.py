@@ -301,6 +301,9 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
         # The first piece of a split replay only: the loop stops at its finish, and
         # the summary says so (PR #558 review).
         changes: list[list[Any]] = []
+        # A programme shown while ENDING where detecting was shown: a displayed
+        # change too, kept apart from a switch between programmes (PR #558 review).
+        ending_commits = 0
         det_state = None
         for ev in sim.get("events") or []:
             etype, detail = ev.get("type"), str(ev.get("detail") or "")
@@ -308,6 +311,8 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 det_state = detail.split("->", 1)[-1]
             elif etype == "match_commit":
                 shown.append(detail.rsplit(" (conf=", 1)[0])
+                if det_state == "ending":
+                    ending_commits += 1
                 if commit_t is None:
                     commit_t = float(ev.get("t") or 0.0)
             elif etype == "match_changed":
@@ -373,7 +378,8 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             "label_reason": outcome.get("label_reason"),
             "label": label,
             "changes": changes,
-            "ending_changes": sum(1 for ch in changes if ch[1] == "ending"),
+            "ending_commits": ending_commits,
+            "ending_changes": sum(1 for ch in changes if ch[1] == "ending") + ending_commits,
             # A switch to a programme already at or past its expected length: its
             # countdown reads 0 at once (item 531a).
             "spent_switches": sum(
@@ -516,7 +522,7 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         spent = [(ch, r) for r in s for ch in r.get("changes") or []
                  if ch[2] and ch[3] and ch[3] <= (ch[4] if len(ch) > 4 else ch[0])]
         print(
-            f"{scope or 'ALL':<18}{len(ending):>8}"
+            f"{scope or 'ALL':<18}{len(ending) + sum(r.get('ending_commits', 0) for r in s):>8}"
             f"{sum(1 for ch, _r in ending if ch[2] is not None):>7}"
             f"{sum(1 for ch, r in ending if ch[2] is not None and ch[2] == r.get('label')):>7}"
             f"{len(spent):>9}{sum(1 for ch, r in spent if ch[2] == r.get('label')):>9}"
@@ -529,8 +535,9 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         " verdict, else the programme displayed at the end,\nelse the complete-cycle"
         " winner);"
         " commit@ / min = median first-commit time as a fraction of the replay / in minutes."
-        "\nend chg / sw / ok = displayed changes while the detector was ENDING, of them"
-        " switches, of them to the label;\nspent sw / ok = switches to a programme whose"
+        "\nend chg / sw / ok = displayed changes while the detector was ENDING (a"
+        " programme shown where detecting was included), of them\nswitches, of them to"
+        " the label;\nspent sw / ok = switches to a programme whose"
         " expected length was already reached, of them to the label (item 531)."
         "\nAll counted on the first piece of a split replay, up to its finish, as the"
         " notification metric reads it."

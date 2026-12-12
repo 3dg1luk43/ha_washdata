@@ -469,3 +469,17 @@ test('the load-suggested button appears once the counts arrive', async ({ page }
   // the background fetch settles - it is gated on a non-zero count, not on the fetch.
   await expect(page.locator('button[data-action="pg-load-suggested"]')).toBeVisible({ timeout: 8_000 });
 });
+
+test('workbench: a replay that fails says so (PR #558 review)', async ({ page }) => {
+  await clickTab(page, 'playground');
+  const firstCycleOpt = page.locator('#wd-pg-cyc-sel option[value]:not([value=""])').first();
+  await expect(firstCycleOpt).toBeAttached({ timeout: 8_000 });
+  await page.evaluate(() => {
+    (window as any).__ws_handlers['ha_washdata/run_playground_cycle_detail'] = () => {
+      throw new Error('replay_failed');
+    };
+  });
+  await page.locator('button[data-action="pg-run"]').click();
+  await assertWsCalled(page, 'ha_washdata/start_playground_cycle_detail');
+  await expect(page.locator('.wd-toast')).toContainText('The replay of this cycle failed', { timeout: 8_000 });
+});

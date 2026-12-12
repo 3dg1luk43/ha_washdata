@@ -3070,7 +3070,14 @@ def _usable_reference_pairs(points: Any) -> list[list[float]] | None:
     if len(pairs) < 2:
         return None
     pairs.sort(key=lambda q: q[0])  # defensive: normalize any out-of-order offsets
-    if float(pairs[-1][0] - pairs[0][0]) <= 0:
+    span = float(pairs[-1][0] - pairs[0][0])
+    if span <= 0:
+        return None
+    try:
+        # The insert stamps end_time = now + span: a span no date can hold (1e14 s)
+        # passed the replace guard and raised there (PR #558 review).
+        _ = dt_util.utcnow() + timedelta(seconds=span)
+    except (OverflowError, ValueError):
         return None
     return pairs
 
@@ -3605,6 +3612,8 @@ class ProfileStore:
         # keyed on the history's shape (count, last id) that read ``status``
         # include it (register item 727a).
         self._status_generation: int = 0
+        # Moves on every label set or cleared on an observed run (PR #558 review).
+        self._label_generation: int = 0
         # Cache for group cohesion scores to avoid re-running DTW on the event loop
         # every 5 minutes.  Keyed by sorted-members tuple; invalidated when profile_groups
         # content changes (tracked by a simple generation counter).
@@ -3957,7 +3966,7 @@ class ProfileStore:
             # #558 review). Only this call's rows and sources: another writer under
             # another lock can have added its own during the await, and the whole
             # snapshot put back took them out (PR #558 review).
-            self._rollback_settings_rows(inserted, before, sources_before, sources, _age)
+            self._rollback_settings_rows(inserted, before, sources_before, sources, _age, log)
             raise
 
     def _rollback_settings_rows(
@@ -3967,15 +3976,20 @@ class ProfileStore:
         sources_before: dict[str, Any] | None,
         sources: dict[str, Any],
         age: Callable[[Any], datetime],
+        written: list[Any],
     ) -> None:
         """Undo one :meth:`async_record_settings_changes` whose save failed: its own
-        rows out of the current log, the rows its cap dropped back in, and each
-        source it set back to the previous one while that is still its entry."""
+        rows out of the current log, the rows its cap dropped back in while
+        ``written`` (the log it wrote) is still the store's, and each source it set
+        back to the previous one while that is still its entry."""
         mine = {id(r) for r in inserted}
         cur = self._data.get("settings_changelog")
         kept = [r for r in cur if id(r) not in mine] if isinstance(cur, list) else []
-        seen = {id(r) for r in kept}
-        kept += [r for r in before if id(r) not in seen]
+        if cur is written:
+            # A wipe or an import that replaced the log meanwhile keeps its own: the
+            # old rows put back reappeared in a history just cleared (PR #558 review).
+            seen = {id(r) for r in kept}
+            kept += [r for r in before if id(r) not in seen]
         kept.sort(key=age, reverse=True)
         self._data["settings_changelog"] = kept
         cur_src = self._data.get("settings_sources")
@@ -4294,6 +4308,13 @@ class ProfileStore:
         that promotes a run in place changes neither the count nor the last id.
         """
         return int(getattr(self, "_status_generation", 0))
+
+    @property
+    def label_generation(self) -> int:
+        """Moves on every label set or cleared on an observed run: a label cleared
+        and set again leaves the history's shape and statuses as they were, yet a
+        check that read it meanwhile saw no matchable programme (PR #558 review)."""
+        return int(getattr(self, "_label_generation", 0))
 
     # ── Legacy per-device community-store account ─────────────────────────────
     def get_store_account(self) -> dict[str, Any]:
@@ -5124,8 +5145,11 @@ class ProfileStore:
             def _length(c: CycleDict) -> float | None:
                 # Each row on its own: one unreadable duration ("bad") raised and
                 # took the programme's median with it (PR #558 review).
+                raw = c.get("duration")
+                if isinstance(raw, bool):
+                    return None  # true read as 1.0 s (PR #558 review)
                 try:
-                    stored = float(c["duration"])
+                    stored = float(raw)  # type: ignore[arg-type]
                 except (TypeError, ValueError, OverflowError):
                     return None
                 if not math.isfinite(stored) or stored <= 0:
@@ -5134,11 +5158,19 @@ class ProfileStore:
                     c.get("manual_duration"), stored
                 )) or stored
 
+            def _reason_ok(c: CycleDict) -> bool:
+                # A malformed end reason ([]) raised in the set tests below and took
+                # the programme's median with it: that row alone is left out (PR
+                # #558 review). A legacy row with none keeps counting.
+                reason = c.get("termination_reason")
+                return reason is None or isinstance(reason, str)
+
             durations = [
                 _length(c)
                 for c in self.get_past_cycles()
                 if c.get("profile_name") == profile_name and c.get("duration")
                 and (exclude_id is None or c.get("id") != exclude_id)
+                and (not corrected or _reason_ok(c))
                 and (not completed_only or (
                     c.get("status") == "completed"
                     # A hand stop or a force end is no programme length, even
@@ -13267,6 +13299,7 @@ class ProfileStore:
         # Update cycle
         cycle["profile_name"] = profile_name if profile_name else None
         cycle["label_source"] = "manual" if profile_name else None
+        self._label_generation = self.label_generation + 1
 
         # Update profile metadata if this is the first cycle
         set_length: float | None = None
@@ -14312,7 +14345,10 @@ class ProfileStore:
 
         def _real_duration(c: dict[str, Any]) -> float | None:
             # A real-history record's length, finite and positive, else None: "abc"
-            # stored as one broke every median of its programme (PR #558 review).
+            # stored as one broke every median of its programme (PR #558 review),
+            # and true read as 1.0 s (PR #558 review).
+            if isinstance(c.get("duration"), bool):
+                return None
             try:
                 dur = float(c.get("duration"))  # type: ignore[arg-type]
             except (TypeError, ValueError, OverflowError):
@@ -14485,6 +14521,24 @@ class ProfileStore:
                 }
                 created_profiles += 1
 
+        def _adopt_inserted_profile(name: str, duration: Any, existed: bool) -> None:
+            # A reference's programme counts only once the reference went in (the
+            # insert creates it): made first, a rejected reference (an empty trace)
+            # left a programme with no sample or envelope (PR #558 review). Seeded
+            # from the record's length when it reads, else the trace span stays.
+            nonlocal created_profiles
+            if existed or not name or name not in local_profiles:
+                return
+            created_profiles += 1
+            if isinstance(duration, bool):
+                return
+            try:
+                seed = float(duration)
+            except (TypeError, ValueError, OverflowError):
+                return
+            if math.isfinite(seed) and seed > 0:
+                local_profiles[name]["avg_duration"] = seed
+
         # Replace-mode wipes (hoisted so the id pools + dedup set below reflect the
         # post-wipe lists). Each ticked cycle category clears the list it actually writes to
         # (per the docstring's "each ticked category is wiped and replaced"), so real_cycles
@@ -14583,7 +14637,7 @@ class ProfileStore:
                     dkey = _ref_dedup_key(raw_sid)
                     if dkey and dkey in existing_ref_sources:
                         continue  # already imported -> keep re-import idempotent
-                    _ensure_profile(target, c.get("duration") or 0)
+                    existed = target in local_profiles
                     cid = self._add_reference_cycle_nosave(
                         target,
                         c.get("power_data") or [],
@@ -14609,6 +14663,7 @@ class ProfileStore:
                         id_pool=ref_id_pool,
                     )
                     if cid:
+                        _adopt_inserted_profile(target, c.get("duration"), existed)
                         if dkey:
                             existing_ref_sources.add(dkey)
                         touched.add(target)
@@ -14642,7 +14697,7 @@ class ProfileStore:
                     dkey = _ref_dedup_key(raw_sid)
                     if dkey and dkey in existing_ref_sources:
                         continue  # already imported as a reference cycle
-                    _ensure_profile(target or "(imported)", c.get("duration") or 0)
+                    existed = (target or "(imported)") in local_profiles
                     cid = self._add_reference_cycle_nosave(
                         target or "(imported)", c.get("power_data") or [],
                         {
@@ -14701,6 +14756,9 @@ class ProfileStore:
                         id_pool=ref_id_pool,
                     )
                     if cid:
+                        _adopt_inserted_profile(
+                            target or "(imported)", c.get("duration"), existed
+                        )
                         if dkey:
                             existing_ref_sources.add(dkey)
                         touched.add(target or "(imported)")
@@ -14936,6 +14994,16 @@ class ProfileStore:
             if obj is None or local_profiles.get(n) is obj:
                 return n if n in local_profiles else None
             return next((k for k, v in local_profiles.items() if v is obj), None)
+
+        # Before the first await: a sample on a removed reference is the broken link
+        # the orphan cleanup deletes a programme for, and a label edit can run that
+        # cleanup while a rebuild below awaits (PR #558 review). The passes after the
+        # rebuilds pick again from what then shapes each programme.
+        for p in sorted(tracked):
+            prof = local_profiles.get(p)
+            sid = prof.get("sample_cycle_id") if isinstance(prof, dict) else None
+            if sid and self.find_stored_cycle(sid)[0] is None:
+                prof["sample_cycle_id"] = self._own_sample_cycle_id(p)
 
         for p in sorted(touched):
             name = _now_named(p)

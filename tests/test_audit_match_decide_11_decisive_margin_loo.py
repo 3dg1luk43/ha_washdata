@@ -112,13 +112,15 @@ def test_switching_rows_read_the_displayed_programme(tmp_path: Path, capsys) -> 
     for r in rows:
         assert set(r) >= {"committed", "first_right", "final_right", "switches",
                           "reverts", "wrong_to_right", "right_to_wrong", "scorable",
-                          "notify_right", "commit_s", "changes", "ending_changes",
+                          "notify_right", "commit_s", "changes", "ending_changes", "ending_commits",
                           "spent_switches"}
         assert r["first_right"] <= r["committed"]
         assert (r["commit_s"] is not None) == r["committed"]
         # Register item 531: one entry per displayed change after the commit.
         assert len(r["changes"]) == r["switches"] + r["reverts"]
-        assert r["ending_changes"] == sum(1 for ch in r["changes"] if ch[1] == "ending")
+        assert r["ending_changes"] == sum(
+            1 for ch in r["changes"] if ch[1] == "ending"
+        ) + r["ending_commits"]
     assert sum(r["scorable"] for r in rows) == 6
     dme._print_switching(rows, True)  # noqa: SLF001
     out = capsys.readouterr().out

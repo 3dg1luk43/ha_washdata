@@ -989,6 +989,22 @@ class StoreClient:
         dropdown" case, and truncating it would make brands past the cap unfindable.
         """
         prefix = (q or "").strip().lower()
+        # A new brand is stored under its cleaned name (``De\u2019Longhi`` as
+        # ``de'longhi``), an older one may hold the raw form: match both (PR #558 review).
+        cleaned = clean_english(prefix)
+        if prefix and cleaned != prefix:
+            merged: dict[str, dict[str, Any]] = {}
+            for p in (prefix, cleaned):
+                for r in await self._brands_for_prefix(p, include_pending, page_size):
+                    merged.setdefault(str(r.get("id")), r)
+            out = sorted(merged.values(), key=lambda r: str(r.get("brand_lc", "")))
+            return out[:page_size]
+        return await self._brands_for_prefix(prefix, include_pending, page_size)
+
+    async def _brands_for_prefix(
+        self, prefix: str, include_pending: bool, page_size: int,
+    ) -> list[dict[str, Any]]:
+        """``list_brands`` for one lowered, stripped prefix."""
         index = await self._catalog_index()
         if index is not None:
             rows = {r["id"]: r for r in index["brands"]}

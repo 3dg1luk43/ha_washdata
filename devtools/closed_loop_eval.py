@@ -113,6 +113,10 @@ MIN_CYCLES = 10         # labelled traced observed cycles a device needs
 MIN_PROGRAMMES = 2
 MIN_POINTS = 8           # readings a replayed cycle needs (eval.MIN_TRACE_POINTS)
 HALF = 0.5               # the mid-cycle checkpoint
+# _live_end's answer for a replay that kept more than one piece: live learns each
+# piece with its own match, this loop has one learning step per cycle, so the arm
+# stops there like a failed replay (PR #558 review).
+LIVE_SPLIT = "split"
 
 
 # ------------------------------------------------------------------- pure parts
@@ -263,7 +267,7 @@ def summarize(doc: dict, out: Callable[[str], Any] = print) -> None:
             t = tally(rows)
             line.append(f"{arm} {t['ok']}/{t['n']} @50 {t['ok50']} lab {t['lab']} wrong {t['wrong']}"
                         + (f" q {t['q']}" if "q" in t else "")
-                        + (" incomplete (live replay failed)" if t.get("live_error") else ""))
+                        + (" incomplete (live replay failed or split)" if t.get("live_error") else ""))
             if t.get("live_error"):
                 # Its learning stopped at the failure: kept in the JSON, left out of
                 # the rates (PR #558 review).
@@ -427,14 +431,14 @@ def _no_match() -> Any:
 
 def _live_end(
     st: Any, mgr: Any, cycle: dict
-) -> tuple[str | None, float | None] | bool | None:
+) -> tuple[str | None, float | None] | bool | str | None:
     """What the live matcher showed when ``cycle`` ended: the Playground replay (the
     real detector, matcher and ``match_rules``) against the store built so far.
     ``(programme, its expected duration)``, ``(None, None)`` if none was committed,
     None if the replay failed (counted apart, not as no commit: PR #558 review).
     False if the replay kept no end: live stored no cycle, so nothing is learned
     from it (PR #558 review); the last match it names belongs to a discarded
-    piece."""
+    piece. ``LIVE_SPLIT`` if it kept more than one piece."""
     from custom_components.ha_washdata import playground  # noqa: PLC0415
 
     opts = {**mgr.config_entry.data, **mgr.config_entry.options}
@@ -447,6 +451,12 @@ def _live_end(
         return None  # stopped on an error part way: a failure, not a live result
     if not outcome.get("detected"):
         return False
+    try:
+        pieces = int(outcome.get("detected_count") or 1)
+    except (TypeError, ValueError):
+        pieces = 1
+    if pieces > 1:
+        return LIVE_SPLIT
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
 
@@ -493,15 +503,17 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
         extra: dict[str, bool] = {}
         if lm is not None:
             live = _live_end(st, mgr, c) if live_commit else None
-            if live_commit and live is None:
+            if live_commit and (live is None or live == LIVE_SPLIT):
                 # A failed replay: stop the arm here, marked, so no later row rests
                 # on a learning step no live run took (PR #558 review). Compare
-                # refuses to pair arms of different lengths.
+                # refuses to pair arms of different lengths. A split one too: live
+                # learned its pieces, not the whole trace (PR #558 review).
                 rows.append({"ok": res.best_profile == truth, "ok50": bool(
                     res50 and res50.best_profile == truth), "lab": None, "truth": truth,
                     "reason": reason, "best": res.best_profile, "lc": round(conf, 4),
                     "mg": round(float(res.ambiguity_margin or 0.0), 4),
-                    "q": False, "ans": False, "live_error": True})
+                    "q": False, "ans": False, "live_error": True,
+                    **({"split": True} if live == LIVE_SPLIT else {})})
                 break
             if live is False:
                 # No kept end: live stored nothing here, so no learning step runs

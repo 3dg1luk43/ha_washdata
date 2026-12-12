@@ -30,7 +30,7 @@ import uuid
 import asyncio
 import functools
 from asyncio import Task
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Collection, Coroutine
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 import numpy as np
@@ -861,6 +861,9 @@ class WashDataManager:
         # A reminder held for quiet hours or presence when HA restarted: the held
         # copy is not saved, so it is sent again through the current gates.
         self._held_reminder_resend: bool = False
+        # The phones an arrival reminded while that resend was owed: it is not sent
+        # to them again (PR #558 review).
+        self._held_resend_reached: set[str] = set()
         self._remove_unload_action_listener: Any | None = None
         # Register item 760: people who tapped "Remind me at home", with when, and
         # the listener on their presence.
@@ -3555,6 +3558,7 @@ class WashDataManager:
             # is owed again if the switch comes back on for the same load.
             if self._clean_reminder_held() and self._notified_clean_laundry:
                 self._held_reminder_resend = True
+                self._held_resend_reached.clear()
             self._drop_held_clean_reminders()
 
         # Re-subscribe to external cycle end trigger
@@ -4438,6 +4442,7 @@ class WashDataManager:
             and self._notified_clean_laundry
             and not self._unload_nag_dismissed
         )
+        self._held_resend_reached.clear()
         waits = record.get("nag_home_waits")
         self._unload_home_waits = {}
         if isinstance(waits, dict):
@@ -4800,6 +4805,7 @@ class WashDataManager:
                 for n in self._pending_notifications
             ):
                 self._held_reminder_resend = True
+                self._held_resend_reached.clear()
             self._pending_notifications = []
 
     @callback
@@ -5668,6 +5674,18 @@ class WashDataManager:
             # The resend is the held reminder itself, not the next repeat, even on a
             # tick where one fell due too (PR #558 review): it never takes a slot.
             bump = 1 if (first_due or repeat_due) and not resend_due else 0
+            # Phones an arrival already reminded do not get the held one again;
+            # with nobody else to reach it is delivered (PR #558 review).
+            reached = (
+                set(self._held_resend_reached)
+                if resend_due and not (first_due or repeat_due) else set()
+            )
+            if reached and not self._notify_actions and set(
+                self._get_services_for_event(NOTIFY_EVENT_CLEAN)
+            ) <= reached:
+                self._held_reminder_resend = resend_due = False
+                self._held_resend_reached.clear()
+                self._persist_clean_state()
             if first_due or repeat_due or resend_due:
                 if self._notify_finish_services or self._notify_actions:
                     msg, extra_vars = self._unload_reminder_payload(time_since_complete)
@@ -5675,9 +5693,11 @@ class WashDataManager:
                         msg,
                         event_type=NOTIFY_EVENT_CLEAN,
                         extra_vars=extra_vars,
+                        skip_services=reached,
                     )
                     if sent or self._last_dispatch_deferred:
                         self._held_reminder_resend = False
+                        self._held_resend_reached.clear()
                     if sent:
                         self._notified_clean_laundry = True
                         self._last_unload_nag_time = now
@@ -9102,11 +9122,13 @@ class WashDataManager:
         allow_deferral: bool = True,
         allow_presence_deferral: bool = True,
         only_services: list[str] | None = None,
+        skip_services: Collection[str] = (),
     ) -> bool:
         """Route notification via actions or notify service with optional gating.
 
         ``only_services`` sends to those notify services alone, without the
         notification actions (item 760: a reminder for one person's phones).
+        ``skip_services`` leaves those notify services out (actions still run).
 
         ``allow_deferral`` gates the quiet-hours (do-not-disturb) hold; a
         quiet-window flush passes ``allow_deferral=False`` so the released item is
@@ -9254,6 +9276,8 @@ class WashDataManager:
             if only_services is None
             else list(only_services)
         )
+        if skip_services:
+            services = [s for s in services if s not in skip_services]
         if actions_sent and not services:
             self._log_notification(event_type, message, targets="actions")
             if not allow_deferral:
@@ -10530,6 +10554,11 @@ class WashDataManager:
         if self._active_home_waits(now):
             # Someone asked to be reminded at home (item 760).
             return True
+        if self._restored_door_holds(now) and not self._unload_nag_dismissed:
+            # The restored door check holds a due reminder back: keep the load it
+            # is about until the door answers (PR #558 review), at most
+            # _ARRIVAL_DOOR_WAIT_S. An open door still clears it unreminded.
+            return True
         start = self._clean_state_start
         if (
             isinstance(start, datetime)
@@ -10891,7 +10920,7 @@ class WashDataManager:
         self._logger.info("Unload reminder: someone waiting for it got home")
         self._logger.debug("Unload reminder: %s got home", person)
         # Delivery stamps the repeat clock and keeps the action listener.
-        self._dispatch_notification(
+        sent = self._dispatch_notification(
             msg,
             event_type=NOTIFY_EVENT_CLEAN,
             extra_vars=extra_vars,
@@ -10899,6 +10928,8 @@ class WashDataManager:
             allow_presence_deferral=False,
             only_services=phones,
         )
+        if sent and self._held_reminder_resend:
+            self._held_resend_reached.update(phones)
 
     def _restored_door_holds(self, now: datetime) -> bool:
         """Whether the restored Clean state's door check still holds what it
@@ -11037,6 +11068,7 @@ class WashDataManager:
         self._last_unload_nag_time = None
         self._unload_nag_count = 0
         self._held_reminder_resend = False
+        self._held_resend_reached.clear()
 
     def _check_pre_completion_notification(self) -> None:
         """Check and send pre-completion notification."""

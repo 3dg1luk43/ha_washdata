@@ -118,6 +118,11 @@ def main(argv: list[str]) -> int:
         print(f"{cid!r}: an empty cycle id (every id starts with one)", file=sys.stderr)
         return 2
     cis = [i for i, c in enumerate(cycles) if any(str(c.get("id")).startswith(w) for w in wanted)]
+    # A mistyped selector beside a valid one printed only the valid trace and
+    # exited 0 (PR #558 review): name every selector that matched nothing.
+    unmatched = [w for w in wanted if not any(str(c.get("id")).startswith(w) for c in cycles)]
+    for w in unmatched:
+        print(f"{w!r}: no cycle in {path.name} starts with it", file=sys.stderr)
     captured_by: dict[int, dict[str, Any]] = {}
     real_sim = eg._simulate  # noqa: SLF001
     current: list[int] = []
@@ -141,7 +146,7 @@ def main(argv: list[str]) -> int:
         rc = 0
         _print_row(eg, path, device_type, cycles, ci, rows[0][1], captured_by[ci], window, n_events)
         print("\n" + "=" * 100 + "\n")
-    return rc
+    return 2 if unmatched else rc
 
 
 #: What the detector held when the anti-crease finalise fired, per replay.

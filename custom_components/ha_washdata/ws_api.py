@@ -1811,7 +1811,13 @@ async def ws_store_upload_cycle(hass, connection, msg):
         return
     # Locked like store_import_cycle: a share now records where the cycle went and
     # saves the store (item 746), which must not interleave with an import or reprocess.
-    async with _entry_write_lock(hass, msg["entry_id"]):
+    lock = _entry_write_lock(hass, msg["entry_id"])
+    if lock.locked():
+        # Process History or an import holds the store, maybe for minutes: say so
+        # now rather than hold the request open behind it (PR #558 review).
+        _send_result(connection, msg["id"], "store_upload_cycle", {"error": "device_busy"})
+        return
+    async with lock:
         target = _store_share_locked(hass, connection, msg, "store_upload_cycle", target)
         if target is None:
             return

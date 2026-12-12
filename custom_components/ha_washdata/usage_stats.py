@@ -37,6 +37,14 @@ USAGE_MIN_SPAN_DAYS = 7.0
 DAYS_PER_MONTH = 30.44
 
 
+def _plus_days(when: datetime, days: int) -> datetime | None:
+    """``when`` plus ``days``, or None past the last date a datetime holds."""
+    try:
+        return when + timedelta(days=days)
+    except OverflowError:
+        return None
+
+
 def _start(cycle: Any) -> datetime | None:
     try:
         raw = cycle.get("start_time")
@@ -82,12 +90,15 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
             for first in (min(starts),) if starts
             if first > now - timedelta(days=365)
         ] + [
-            s + timedelta(days=w)
+            out
             for c in (cycles or [])
             if isinstance(c, dict) and cycle_end_is_finish(c.get("status"))
             for s in (_start(c),) if s is not None
             for w in (30, 90, 365)
-            if s + timedelta(days=w) >= now  # still counted at that instant (lo <= s)
+            # Each on its own: one no date can hold (a start in 9999) raised and
+            # took every other deadline with it (PR #558 review).
+            for out in (_plus_days(s, w),)
+            if out is not None and out >= now  # still counted at that instant (lo <= s)
         ] + [
             # A run stamped ahead of the clock is counted from its start (s <= now).
             s
