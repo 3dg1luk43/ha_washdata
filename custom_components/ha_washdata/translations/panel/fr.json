@@ -1950,7 +1950,8 @@
     "review_answered": "Enregistré : {program}",
     "cycle_extended": "Fin du cycle déplacée ; les relevés enregistrés ont été ajoutés",
     "cycle_cancelled": "Cycle annulé",
-    "cancel_no_cycle": "Aucun cycle actif à annuler"
+    "cancel_no_cycle": "Aucun cycle actif à annuler",
+    "cancel_cycle_changed": "Ce cycle est déjà terminé. Rien n'a été annulé."
   },
   "suggestion": {
     "observed_label": "Observé",

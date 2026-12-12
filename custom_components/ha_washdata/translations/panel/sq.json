@@ -1988,7 +1988,8 @@
         "review_answered": "U ruajt: {program}",
         "cycle_extended": "Fundi i ciklit u zhvendos; leximet e regjistruara u shtuan",
         "cycle_cancelled": "Cikli u anulua",
-        "cancel_no_cycle": "Nuk ka cikël aktiv për t'u anuluar"
+        "cancel_no_cycle": "Nuk ka cikël aktiv për t'u anuluar",
+        "cancel_cycle_changed": "Ai cikël ka përfunduar tashmë. Nuk u anulua asgjë."
     },
     "suggestion": {
         "observed_label": "I vëzhguar",

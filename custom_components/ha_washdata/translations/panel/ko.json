@@ -1990,7 +1990,8 @@
         "review_answered": "저장됨: {program}",
         "cycle_extended": "사이클 끝 지점을 이동하고 기록된 측정값을 추가했습니다",
         "cycle_cancelled": "사이클 취소됨",
-        "cancel_no_cycle": "취소할 실행 중인 사이클이 없습니다"
+        "cancel_no_cycle": "취소할 실행 중인 사이클이 없습니다",
+        "cancel_cycle_changed": "해당 사이클은 이미 종료되었습니다. 취소된 것이 없습니다."
     },
     "suggestion": {
         "observed_label": "관측값",

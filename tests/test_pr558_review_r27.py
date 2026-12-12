@@ -580,8 +580,10 @@ async def test_a_cycle_share_behind_a_long_job_answers_busy_at_once(
     assert res["success"] is True
     assert res["result"] == {"error": "device_busy"}
     assert calls == []
-    await client.send_json_auto_id(body)  # free again: shared
+    await client.send_json_auto_id(body)  # free again: shared (a registry task, round 29)
     res = await asyncio.wait_for(client.receive_json(), 2)
+    assert res["result"].get("task_id")
+    await hass.async_block_till_done()
     assert calls == ["shared"]
 
 

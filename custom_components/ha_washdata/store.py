@@ -186,6 +186,27 @@ def _cycle_upload_stats(cyc: dict[str, Any], pts: list[list[float]]) -> dict[str
     return stats
 
 
+_LOCK_CANCEL_POLL_S = 0.5
+
+
+async def _acquire_unless_cancelled(
+    lock: asyncio.Lock, should_cancel: Callable[[], bool] | None
+) -> bool:
+    """Take ``lock``, giving up when ``should_cancel`` turns true while waiting or
+    right after taking it (then released). True when held."""
+    while True:
+        if should_cancel is not None and should_cancel():
+            return False
+        try:
+            await asyncio.wait_for(lock.acquire(), _LOCK_CANCEL_POLL_S)
+        except TimeoutError:
+            continue
+        if should_cancel is not None and should_cancel():
+            lock.release()
+            return False
+        return True
+
+
 class StoreBridge:
     """Orchestrates store browse/import/share/catalog against a ProfileStore.
 
@@ -616,8 +637,13 @@ class StoreBridge:
         if should_cancel is not None and should_cancel():
             return dict(cancelled)
         taken: list[str | None] = committed if committed is not None else []
+        lock = self._client.write_lock  # see share_cycle
+        # Another appliance's upload may hold the client for a while: a cancel ends
+        # the wait, and nothing is asked of the store after one (PR #558 review).
+        if not await _acquire_unless_cancelled(lock, should_cancel):
+            return dict(cancelled)
         try:
-            async with self._client.write_lock:  # see share_cycle
+            try:
                 res = await self._client.upload_device_bundle(
                     acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta,
                     bundle_items, should_cancel=should_cancel, committed=taken,
@@ -627,6 +653,8 @@ class StoreBridge:
                 # Only a pre-flight gate short-circuits with an {"error": ...} marker above.
                 if not res.get("ok") and not res.get("cycle_ids"):
                     res = {**res, "detail": self._client.last_error()}
+            finally:
+                lock.release()
         except asyncio.CancelledError:
             # An entry unload cancels the task mid-bundle (PR #558 review): what the
             # store already took keeps its marker, or a renamed program shares it again.

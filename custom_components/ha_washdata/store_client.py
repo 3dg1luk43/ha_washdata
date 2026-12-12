@@ -1679,15 +1679,20 @@ class StoreClient:
         d_id = device_id(appliance, brand, model)
         # The appliance's own brand id, as a single share reads it (PR #558 review).
         resolved = await self._appliance_brand_id(device_meta.get("brand"), brand_id(brand), d_id)
+
+        def _cancelled_early() -> dict[str, Any]:
+            return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
+
+        # A cancel during the brand lookup wins over its failure, as in the
+        # preflight below (PR #558 review).
+        if should_cancel is not None and should_cancel():
+            return _cancelled_early()
         if resolved is None:
             return {"ok": False, **(self._refusal or {}), "cycle_ids": [], "created": 0,
                     "duplicates": 0, "errors": [self._last_error or "upload failed"],
                     "results": [None] * len(items or [])}
         b_id = resolved[0]
-
-        def _cancelled_early() -> dict[str, Any]:
-            return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
-                    "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
 
         for it in items or []:
             # Each check reads the store under the write lock: a cancel stops the

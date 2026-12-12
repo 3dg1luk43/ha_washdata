@@ -2118,7 +2118,8 @@
     "review_answered": "Zapisano: {program}",
     "cycle_extended": "Przesunięto koniec cyklu; dodano zapisane odczyty",
     "cycle_cancelled": "Cykl anulowany",
-    "cancel_no_cycle": "Brak aktywnego cyklu do anulowania"
+    "cancel_no_cycle": "Brak aktywnego cyklu do anulowania",
+    "cancel_cycle_changed": "Ten cykl już się zakończył. Nic nie zostało anulowane."
   },
   "trend": {
     "down": "Trend w dół",

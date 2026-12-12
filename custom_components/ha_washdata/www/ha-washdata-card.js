@@ -1130,6 +1130,8 @@ class WashDataCard extends HTMLElement {
       const maint = this.shadowRoot.getElementById("maint");
       if (maint) { maint.hidden = true; maint.innerHTML = ""; }
       this._maintSig = null;
+      // Nor its chips: an Elapsed chip stayed under the new heading (PR #558 review).
+      if (meta) meta.innerHTML = "";
       return;
     }
     titleEl.textContent = this._titleText();
@@ -1202,7 +1204,10 @@ class WashDataCard extends HTMLElement {
       const el = st(roles.elapsed);
       if (flags.showElapsed && ok(el)) out.push(this._t("card.elapsed", { time: this._fmtState(el) }, "Elapsed " + this._fmtState(el)));
       const tr = st(roles.time);
-      const finish = flags.showFinish ? this._finishTime(tr, st(roles.state)) : null;
+      // The built-in sensor floors its minutes; an override's reading is its own
+      // (PR #558 review).
+      const floored = !(this._cfg && this._cfg.time_entity);
+      const finish = flags.showFinish ? this._finishTime(tr, st(roles.state), floored) : null;
       if (finish) {
         const at = this._fmtClock(finish);
         out.push(this._t("card.finish_at", { time: at }, "Done at " + at));
@@ -1252,7 +1257,7 @@ class WashDataCard extends HTMLElement {
   // time does not creep through each minute. Null when remaining is unknown and
   // in a user pause, where the remaining time stands still; after a resume the
   // countdown runs from the resume when that is later than its last change.
-  _finishTime(tr, stateObj) {
+  _finishTime(tr, stateObj, floored = true) {
     if (!tr) return null;
     // A shown stall leaves the time out, so the countdown stands still (PR #558).
     const still = stateObj && (String(stateObj.state).toLowerCase() === "user_paused"
@@ -1278,7 +1283,7 @@ class WashDataCard extends HTMLElement {
       isFinite(this._resumeAt) ? this._resumeAt : -Infinity);
     const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();
-    const t = from + (unit === "min" ? v + 0.5 : v) * per;
+    const t = from + (unit === "min" && floored ? v + 0.5 : v) * per;
     return t > Date.now() ? new Date(t) : null;  // an overrun shows no past time
   }
 

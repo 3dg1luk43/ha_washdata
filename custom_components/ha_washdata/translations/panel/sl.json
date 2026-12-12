@@ -2118,7 +2118,8 @@
     "review_answered": "Shranjeno: {program}",
     "cycle_extended": "Konec cikla premaknjen; zabeleženi odčitki so dodani",
     "cycle_cancelled": "Cikel preklican",
-    "cancel_no_cycle": "Ni aktivnega cikla za preklic"
+    "cancel_no_cycle": "Ni aktivnega cikla za preklic",
+    "cancel_cycle_changed": "Ta cikel se je že končal. Nič ni bilo preklicano."
   },
   "trend": {
     "down": "Padajoči trend",

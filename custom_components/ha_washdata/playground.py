@@ -1266,6 +1266,7 @@ class _DetailSim:
             energy_wh=ghost_rules.cycle_end_energy_wh(cycle_data.get("power_data", [])),
             cycle_start=dt_util.parse_datetime(start) if start else None,
             prev_cycle_end=prev_end,
+            cancelled=cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL,
         )
 
     def _ghost_due(self, elapsed: float, silence: float, power: float) -> bool:
@@ -1833,9 +1834,10 @@ class _DetailSim:
             return
         det = self.detector
         n = 0
-        while (
-            self._wd_next is not None and self._wd_next < until and n < _MAX_KEEPALIVES_PER_GAP
-        ):
+        while self._wd_next is not None and self._wd_next < until:
+            if n >= _MAX_KEEPALIVES_PER_GAP:
+                self._flat_tick_past_budget(until)
+                return
             tick = self._wd_next
             self._wd_next = tick + timedelta(seconds=step)
             n += 1
@@ -1852,6 +1854,26 @@ class _DetailSim:
                 self.cursor["t"] = (tick - self.base).total_seconds()
                 det.process_reading(last[1], tick, synthetic=True, observed=True)
                 self._sample(tick)
+
+    def _flat_tick_past_budget(self, until: datetime) -> None:
+        """Past the tick budget no keepalive is fed, but the flat-power stop still
+        comes due in a silence (it needs no reading): its first tick on the
+        watchdog's phase before ``until`` runs that tick's checks (PR #558 review).
+        The phase then moves on from there."""
+        step = self.watchdog_s
+        nxt = self._wd_next
+        det = self.detector
+        if nxt is None or self._last_real is None or det.state not in _WATCHDOG_TICK_STATES:
+            return
+        due = det.flat_power_due_at()
+        if due is None or due >= until:
+            return
+        if due > nxt:
+            nxt += timedelta(seconds=step * math.ceil((due - nxt).total_seconds() / step))
+        if nxt >= until:
+            return
+        self._wd_next = nxt + timedelta(seconds=step)
+        self._tick_checks(nxt)
 
     def _tick_checks(self, tick: datetime) -> bool:
         """What one live watchdog tick asks before its keepalive, in its order: the
@@ -2355,7 +2377,13 @@ def run_playground_history(
         rows = [r for r in rows if r["cycle_id"] in both]
         base_rows = [r for r in base_rows if r["cycle_id"] in both]
     kept = {r["cycle_id"] for r in rows}
-    omitted = [c.get("id") for c in selected if c.get("id") and c.get("id") not in kept]
+    # The ids asked for, so one deleted before its chunk ran is reported too (PR
+    # #558 review); else the cycles the selection picked.
+    wanted = (
+        list(dict.fromkeys(cycle_ids))[:concurrency] if cycle_ids
+        else [c.get("id") for c in selected]
+    )
+    omitted = [cid for cid in wanted if cid and cid not in kept]
     return finalize_history(rows, base_rows, bool(override), omitted)
 
 

@@ -2087,7 +2087,8 @@
     "review_answered": "Gespeichert: {program}",
     "cycle_extended": "Zyklusende verschoben; die aufgezeichneten Messwerte wurden hinzugefügt",
     "cycle_cancelled": "Zyklus abgebrochen",
-    "cancel_no_cycle": "Kein aktiver Zyklus zum Abbrechen"
+    "cancel_no_cycle": "Kein aktiver Zyklus zum Abbrechen",
+    "cancel_cycle_changed": "Dieser Zyklus ist bereits beendet. Es wurde nichts abgebrochen."
   },
   "trend": {
     "down": "Abwärtstrend",

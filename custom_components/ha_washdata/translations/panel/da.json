@@ -2087,7 +2087,8 @@
     "review_answered": "Gemt: {program}",
     "cycle_extended": "Cyklussens slutning flyttet; de registrerede målinger blev tilføjet",
     "cycle_cancelled": "Cyklus annulleret",
-    "cancel_no_cycle": "Ingen aktiv cyklus at annullere"
+    "cancel_no_cycle": "Ingen aktiv cyklus at annullere",
+    "cancel_cycle_changed": "Den cyklus er allerede afsluttet. Intet blev annulleret."
   },
   "trend": {
     "down": "Trend nedad",

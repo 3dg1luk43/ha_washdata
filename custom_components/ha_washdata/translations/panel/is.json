@@ -2087,7 +2087,8 @@
     "review_answered": "Vistað: {program}",
     "cycle_extended": "Endir lotunnar færður; skráðu mælingunum var bætt við",
     "cycle_cancelled": "Hætt við lotuna",
-    "cancel_no_cycle": "Engin virk lota til að hætta við"
+    "cancel_no_cycle": "Engin virk lota til að hætta við",
+    "cancel_cycle_changed": "Þessari lotu er þegar lokið. Ekki var hætt við neitt."
   },
   "trend": {
     "down": "Stefnir niður",

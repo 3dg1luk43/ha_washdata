@@ -64,6 +64,12 @@ class OkResponse(TypedDict):
     ok: bool
 
 
+class CancelCycleResponse(OkResponse, total=False):
+    """``error`` is ``cycle_changed`` when ``cycle_token`` named another cycle."""
+
+    error: str
+
+
 # ─── Devices ────────────────────────────────────────────────────────────────────
 
 class MatchUncertainty(TypedDict):
@@ -574,9 +580,11 @@ class _GetPowerHistoryBase(TypedDict):
 
 
 class GetPowerHistoryResponse(_GetPowerHistoryBase, total=False):
-    """Base keys are always present; ``cycle_start_iso`` only while a cycle runs."""
+    """Base keys are always present; ``cycle_start_iso`` and ``cycle_token`` only
+    while a cycle runs."""
 
     cycle_start_iso: str
+    cycle_token: str
 
 
 # ─── Logs ──────────────────────────────────────────────────────────────────────
@@ -756,7 +764,11 @@ class StoreImportResponse(TypedDict, total=False):
 
 
 class StoreUploadResponse(TypedDict, total=False):
-    """Result of sharing (uploading) a local cycle."""
+    """Sharing (uploading) a local cycle: ``task_id`` once it starts (a registry
+    task, PR #558 review), else why not; the ``store_upload_cycle`` task's result."""
+    task_id: str
+    # Cancelled from its task pill before anything was sent, or by an entry unload.
+    cancelled: bool
     store_cycle_id: str
     # Already in the store under another name (item 746): that copy and its program.
     already_shared: bool
@@ -1030,7 +1042,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "pause_cycle": OkResponse,
     "resume_cycle": OkResponse,
     "terminate_cycle": OkResponse,
-    "cancel_cycle": OkResponse,
+    "cancel_cycle": CancelCycleResponse,
     "mark_unloaded": OkResponse,
     "get_playground_settings": GetPlaygroundSettingsResponse,
     "save_playground_preset": PlaygroundPresetsResponse,
@@ -1074,6 +1086,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
 WS_TASK_RESULT_TYPES: dict[str, type] = {
     "store_download": StoreDownloadDeviceResponse,
     "store_upload": StoreUploadDeviceResponse,
+    "store_upload_cycle": StoreUploadResponse,
 }
 
 #: Commands whose response splats an upstream summary dict and therefore has an
@@ -1321,7 +1334,7 @@ WS_COMMANDS: dict[str, dict] = {
     "pause_cycle": {"params": [_entry()]},
     "resume_cycle": {"params": [_entry()]},
     "terminate_cycle": {"params": [_entry()]},
-    "cancel_cycle": {"params": [_entry()]},
+    "cancel_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
     "mark_unloaded": {"params": [_entry()]},
     "get_playground_settings": {"params": [
         _entry(),

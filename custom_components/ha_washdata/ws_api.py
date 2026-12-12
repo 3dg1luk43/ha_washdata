@@ -1769,31 +1769,6 @@ def _store_share_recheck(
     return target, None
 
 
-_SHARE_RECHECK_MESSAGES = {
-    "entry_reloaded": (
-        "The appliance was reloaded while the share waited. Nothing was shared; try again."
-    ),
-    "share_target_changed": (
-        "The appliance's brand, model or type changed while the share waited. "
-        "Nothing was shared; check the destination and try again."
-    ),
-}
-
-
-def _store_share_locked(
-    hass: HomeAssistant, connection: Any, msg: dict[str, Any], command: str,
-    confirmed: tuple[Any, dict[str, Any], str, str, str],
-) -> tuple[Any, dict[str, Any], str, str, str] | None:
-    """:func:`_store_share_recheck` for a share answered in the request: the
-    target, else None (replied)."""
-    target, reason = _store_share_recheck(hass, msg["entry_id"], confirmed)
-    if reason == "no_appliance_declared":
-        _send_result(connection, msg["id"], command, {"error": reason})
-    elif reason is not None:
-        connection.send_error(msg["id"], reason, _SHARE_RECHECK_MESSAGES[reason])
-    return target
-
-
 @websocket_api.websocket_command({
     vol.Required("type"): "ha_washdata/store_upload_cycle", vol.Required("entry_id"): str,
     vol.Required("local_cycle_id"): str, vol.Required("program"): str,
@@ -1805,7 +1780,7 @@ async def ws_store_upload_cycle(hass, connection, msg):
     if target is None:
         _send_result(connection, msg["id"], "store_upload_cycle", {"disabled": True})
         return
-    manager, _opts, brand, model, _appliance = target
+    _manager, _opts, brand, model, _appliance = target
     if not brand or not model:
         _send_result(connection, msg["id"], "store_upload_cycle", {"error": "no_appliance_declared"})
         return
@@ -1817,16 +1792,50 @@ async def ws_store_upload_cycle(hass, connection, msg):
         # now rather than hold the request open behind it (PR #558 review).
         _send_result(connection, msg["id"], "store_upload_cycle", {"error": "device_busy"})
         return
-    async with lock:
-        target = _store_share_locked(hass, connection, msg, "store_upload_cycle", target)
-        if target is None:
-            return
-        _manager, _opts, brand, model, appliance = target
-        res = await manager.store_bridge.share_cycle(
-            msg["local_cycle_id"], msg["program"], brand, model, appliance,
-            description=msg.get("description") or "",
-        )
-    _send_result(connection, msg["id"], "store_upload_cycle", res)
+    # A registry task, as the bundle (PR #558 review): the lookups and the upload
+    # can take seconds, and ran inside this request holding the write lock. Its
+    # result is the old reply.
+    reg = task_registry.get_registry(hass)
+    task = reg.create(
+        msg["entry_id"], "store_upload_cycle", "Sharing to the store",
+        label_key="task.store_upload.running",
+    )
+    raw = hass.async_create_task(_store_upload_cycle_task(
+        hass, task, msg["entry_id"], target, msg["local_cycle_id"], msg["program"],
+        msg.get("description") or "",
+    ))
+    if raw is not None:
+        reg.link_asyncio_task(task.id, raw)
+    _send_result(connection, msg["id"], "store_upload_cycle", {"task_id": task.id})
+
+
+async def _store_upload_cycle_task(
+    hass: HomeAssistant, task: Any, entry_id: str,
+    confirmed: tuple[Any, dict[str, Any], str, str, str], local_cycle_id: str,
+    program: str, description: str,
+) -> None:
+    """The one-cycle share of :func:`ws_store_upload_cycle`, under the write lock
+    (see :func:`_store_upload_task`), the destination checked again inside it."""
+    reg = task_registry.get_registry(hass)
+    try:
+        async with _entry_write_lock(hass, entry_id):
+            if task.cancel_requested:
+                reg.finish(task, state=task_registry.STATE_CANCELLED, result={"cancelled": True})
+                return
+            target, reason = _store_share_recheck(hass, entry_id, confirmed)
+            if target is None:
+                reg.finish(task, state=task_registry.STATE_DONE, result={"error": reason})
+                return
+            manager, _opts, brand, model, appliance = target
+            res = await manager.store_bridge.share_cycle(
+                local_cycle_id, program, brand, model, appliance, description=description,
+            )
+        reg.finish(task, state=task_registry.STATE_DONE, result=res)
+    except asyncio.CancelledError:
+        reg.finish(task, state=task_registry.STATE_CANCELLED, result={"cancelled": True})
+        raise
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        reg.finish(task, state=task_registry.STATE_ERROR, error=str(exc))
 
 
 @websocket_api.websocket_command({
@@ -7260,6 +7269,11 @@ async def ws_get_power_history(
             out["live"] = _downsample(live)
             out["cycle_elapsed_s"] = live[-1][0] if live else 0.0
             out["cycle_start_iso"] = start_dt.isoformat()
+            # Which cycle the panel shows: a Cancel confirmed later names it, so it
+            # never ends the next one (PR #558 review).
+            token = manager.active_cycle_token
+            if token:
+                out["cycle_token"] = token
             out["restart_gaps"] = list(getattr(manager, "_restart_gaps", []))
             if with_raw:
                 ent = getattr(manager, "power_sensor_entity_id", None)
@@ -8031,7 +8045,11 @@ async def ws_terminate_cycle(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "ha_washdata/cancel_cycle", vol.Required("entry_id"): str}
+    {
+        vol.Required("type"): "ha_washdata/cancel_cycle",
+        vol.Required("entry_id"): str,
+        vol.Optional("cycle_token"): vol.Any(str, None),
+    }
 )
 @websocket_api.async_response
 async def ws_cancel_cycle(
@@ -8039,11 +8057,21 @@ async def ws_cancel_cycle(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Cancel the active cycle: stopped early, stored interrupted (item 753)."""
+    """Cancel the active cycle: stopped early, stored interrupted (item 753).
+
+    ``cycle_token``: the cycle the confirmation was opened on (the power history's
+    ``cycle_token``, None when it showed none). Another cycle now is refused with
+    ``cycle_changed`` before anything changes (PR #558 review)."""
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
         _err_not_found(connection, msg["id"], entry_id)
+        return
+    if "cycle_token" in msg and (msg["cycle_token"] or None) != (
+        manager.active_cycle_token or None
+    ):
+        _send_result(connection, msg["id"], "cancel_cycle",
+                     {"ok": False, "error": "cycle_changed"})
         return
     ok = await manager.async_cancel_cycle()
     _send_result(connection, msg["id"], "cancel_cycle", {"ok": bool(ok)})

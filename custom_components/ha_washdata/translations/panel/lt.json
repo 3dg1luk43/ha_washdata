@@ -2046,7 +2046,8 @@
     "review_answered": "Išsaugota: {program}",
     "cycle_extended": "Ciklo pabaiga perkelta; įrašyti rodmenys pridėti",
     "cycle_cancelled": "Ciklas atšauktas",
-    "cancel_no_cycle": "Nėra aktyvaus ciklo, kurį būtų galima atšaukti"
+    "cancel_no_cycle": "Nėra aktyvaus ciklo, kurį būtų galima atšaukti",
+    "cancel_cycle_changed": "Šis ciklas jau baigėsi. Nieko nebuvo atšaukta."
   },
   "suggestion": {
     "observed_label": "Pastebėta",

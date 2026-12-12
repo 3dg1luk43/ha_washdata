@@ -1996,7 +1996,8 @@
     "review_answered": "Запазено: {program}",
     "cycle_extended": "Краят на цикъла е преместен; записаните показания са добавени",
     "cycle_cancelled": "Цикълът е отменен",
-    "cancel_no_cycle": "Няма активен цикъл за отмяна"
+    "cancel_no_cycle": "Няма активен цикъл за отмяна",
+    "cancel_cycle_changed": "Този цикъл вече е приключил. Нищо не е отменено."
   },
   "suggestion": {
     "observed_label": "Наблюдавано",

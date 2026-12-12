@@ -1800,9 +1800,11 @@ def start_above_running(
             return None
         lows: list[float] = []
         idles: list[float] = []
+        # A Cancel is no run, even one an import kept completed (PR #558 review).
         ran = [
             c for c in list(cycles or [])
             if isinstance(c, dict) and c.get("status") in ("completed", "force_stopped")
+            and c.get("termination_reason") != TerminationReason.USER_CANCEL
         ][-STEADY_LOAD_RECENT_CYCLES:]
         for cycle in ran:
             synthetic = synthetic_offset_keys(cycle) or set()

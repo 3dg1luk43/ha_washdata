@@ -193,14 +193,19 @@ def cycle_end_discard_with_gap(
     energy_wh: float,
     cycle_start: datetime | None,
     prev_cycle_end: datetime | None,
+    cancelled: bool = False,
 ) -> tuple[str, float | None] | None:
     """``(DISCARD_*, gap_s)`` when the manager never stores this ended cycle, else
     None. The two cycle-end rules in the manager's order: the ghost first (no
     gap), then the dishwasher pump-out (its gap to the previous end, which the
     manager logs). The one implementation the manager and the Playground share.
+    ``cancelled``: the user's Cancel ended it, which is no automatic pump-out end;
+    it is kept as interrupted (PR #558 review).
     """
     if is_ghost_cycle(duration_s, energy_wh):
         return DISCARD_GHOST, None
+    if cancelled:
+        return None
     gap = pump_out_gap_s(
         device_type=device_type,
         duration_s=duration_s,
@@ -220,6 +225,7 @@ def cycle_end_discard(
     energy_wh: float,
     cycle_start: datetime | None,
     prev_cycle_end: datetime | None,
+    cancelled: bool = False,
 ) -> str | None:
     """Why the manager never stores this ended cycle (``DISCARD_*``), or None:
     :func:`cycle_end_discard_with_gap` without the gap."""
@@ -229,5 +235,6 @@ def cycle_end_discard(
         energy_wh=energy_wh,
         cycle_start=cycle_start,
         prev_cycle_end=prev_cycle_end,
+        cancelled=cancelled,
     )
     return None if found is None else found[0]

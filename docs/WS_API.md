@@ -88,7 +88,7 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `pause_cycle` | entry_id | `OkResponse` |
 | `resume_cycle` | entry_id | `OkResponse` |
 | `terminate_cycle` | entry_id | `OkResponse` |
-| `cancel_cycle` | entry_id | `OkResponse` |
+| `cancel_cycle` | entry_id, cycle_token? | `CancelCycleResponse` |
 | `mark_unloaded` | entry_id | `OkResponse` |
 | `get_playground_settings` | entry_id, include_suggestions? | `GetPlaygroundSettingsResponse` |
 | `save_playground_preset` | entry_id, name, values | `PlaygroundPresetsResponse` |
@@ -1322,6 +1322,7 @@ _None._
 | `raw` | yes | list[list[number]] |
 | `restart_gaps` | yes | list[any] |
 | `cycle_start_iso` | no | str |
+| `cycle_token` | no | str |
 
 ## `ha_washdata/get_logs`
 
@@ -1477,12 +1478,14 @@ _None._
 | Param | Required | Type |
 | --- | --- | --- |
 | `entry_id` | yes | str |
+| `cycle_token` | no | str\|null |
 
-**Response** (`OkResponse`)
+**Response** (`CancelCycleResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
 | `ok` | yes | bool |
+| `error` | no | str |
 
 ## `ha_washdata/mark_unloaded`
 
@@ -2042,6 +2045,8 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 
 | Field | Always present | Type |
 | --- | --- | --- |
+| `task_id` | no | str |
+| `cancelled` | no | bool |
 | `store_cycle_id` | no | str |
 | `already_shared` | no | bool |
 | `program` | no | str |
@@ -2150,6 +2155,21 @@ A command answering `StartTaskResponse` runs as a background task; its outcome a
 | `results` | no | list |
 | `errors` | no | list |
 | `cancelled` | no | bool |
+| `error` | no | str |
+| `detail` | no | str \| null |
+| `value` | no | str |
+| `max` | no | number |
+| `disabled` | no | bool |
+
+## `store_upload_cycle` (`StoreUploadResponse`)
+
+| Field | Always present | Type |
+| --- | --- | --- |
+| `task_id` | no | str |
+| `cancelled` | no | bool |
+| `store_cycle_id` | no | str |
+| `already_shared` | no | bool |
+| `program` | no | str |
 | `error` | no | str |
 | `detail` | no | str \| null |
 | `value` | no | str |

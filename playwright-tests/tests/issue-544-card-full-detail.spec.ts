@@ -474,3 +474,18 @@ test('a pace of one cycle a week is singular', async ({ page }) => {
   await mount(page, { ...DETAIL, show_usage: true }, d);
   await expect(card(page).locator('#meta')).toContainText('About 1 cycle a week');
 });
+
+test('an override reading in fractional minutes gets no half-minute (PR #558 review)', async ({ page }) => {
+  const data: any = device('running', [], ALL);
+  data.states['sensor.other_remaining'] = { state: '0.5', attributes: { unit_of_measurement: 'min' }, last_changed: NOW.toISOString() };
+  await mount(page, { ...DETAIL, show_finish_time: true, time_entity: 'sensor.other_remaining' }, { ...data, timeFormat: '24' });
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:00');
+});
+
+test('a missing entity clears the previous appliance\'s chips (PR #558 review)', async ({ page }) => {
+  await mount(page, { ...DETAIL, show_elapsed: true }, device('running', [], ALL));
+  await expect(card(page).locator('#meta')).toContainText('Elapsed');
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.gone', layout: 'detail', show_elapsed: true }));
+  await expect(card(page).locator('#title')).toContainText('Entity not found');
+  await expect(card(page).locator('#meta')).not.toContainText('Elapsed');
+});

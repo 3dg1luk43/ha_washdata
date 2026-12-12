@@ -504,3 +504,46 @@ test('Apply fix moves the saved baseline even when the settings fetch fails', as
   });
   expect(saved).toEqual({ stop: 2.75, start: 3.44 });
 });
+
+test('a cascade value staged while Apply refreshes the settings survives it', async ({ page }) => {
+  // PR #558 review round 29: Apply wrote anti_wrinkle_max_power; a conflict fix made
+  // while get_options was pending staged a newer value for it off screen, and the
+  // refresh dropped it because Apply had written the key.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': {
+      success: true, applied: ['stop_threshold_w', 'start_threshold_w', 'anti_wrinkle_max_power'],
+    },
+  });
+  await showSuggested(page);
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, stop_threshold_w: 2.75, start_threshold_w: 3.44, anti_wrinkle_max_power: 30 },
+    defaults: OPTION_DEFAULTS,
+  });
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    // Before Apply: a value for a key Apply then writes, which the refresh drops.
+    const stage = (k: string, v: number) => {
+      if (typeof el._stageCascade === 'function') { el._stageCascade(k, v); return; }
+      el._opts = { ...el._opts, [k]: v };
+      (el._cascadePending ??= {})[k] = v;
+    };
+    stage('stop_threshold_w', 5);
+    const orig = el._ws.bind(el);
+    let staged = false;
+    el._ws = async (msg: any) => {
+      if (msg && msg.type === 'ha_washdata/get_options' && !staged) {
+        staged = true;
+        stage('anti_wrinkle_max_power', 100);  // a conflict fix while the fetch runs
+      }
+      return orig(msg);
+    };
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast')).toContainText('Suggestions applied', { timeout: 5_000 });
+  await expect.poll(async () => page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return { pending: el._cascadePending, aw: el._opts.anti_wrinkle_max_power, stop: el._opts.stop_threshold_w };
+  }), { timeout: 5_000 }).toEqual({ pending: { anti_wrinkle_max_power: 100 }, aw: 100, stop: 2.75 });
+});

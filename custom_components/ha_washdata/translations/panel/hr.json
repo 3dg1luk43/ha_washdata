@@ -2093,7 +2093,8 @@
     "review_answered": "Spremljeno: {program}",
     "cycle_extended": "Kraj ciklusa je pomaknut; zabilježena očitanja su dodana",
     "cycle_cancelled": "Ciklus otkazan",
-    "cancel_no_cycle": "Nema aktivnog ciklusa za otkazivanje"
+    "cancel_no_cycle": "Nema aktivnog ciklusa za otkazivanje",
+    "cancel_cycle_changed": "Taj je ciklus već završio. Ništa nije otkazano."
   },
   "trend": {
     "down": "Trend pada",

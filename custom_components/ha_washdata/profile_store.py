@@ -3935,24 +3935,7 @@ class ProfileStore:
         # for a Stop another setting moved is hidden there and took the slot of a
         # real change (PR #529 review); among those newest ones it is kept, and
         # past them it competes for the Stop slots.
-        if len(log) > self.SETTINGS_CHANGELOG_MAX:
-            from .suggestion_engine import (  # noqa: PLC0415
-                is_effective_stop_row,
-                stop_threshold_changes,
-            )
-
-            cut, listed = len(log), 0
-            for idx, row in enumerate(log):
-                if not is_effective_stop_row(row):
-                    listed += 1
-                    if listed == self.SETTINGS_CHANGELOG_MAX:
-                        cut = idx + 1
-                        break
-            older_stops = [
-                row for row in log[cut:]
-                if isinstance(row, dict) and stop_threshold_changes([row])
-            ][: self.SETTINGS_CHANGELOG_KEEP_STOP]
-            log[cut:] = older_stops
+        self._cap_settings_log(log)
         self._data["settings_changelog"] = log
         try:
             await self.async_save()
@@ -3968,6 +3951,28 @@ class ProfileStore:
             # snapshot put back took them out (PR #558 review).
             self._rollback_settings_rows(inserted, before, sources_before, sources, _age, log)
             raise
+
+    def _cap_settings_log(self, log: list[Any]) -> None:
+        """Cut a newest-first settings log to its cap, in place (see the caller)."""
+        if len(log) <= self.SETTINGS_CHANGELOG_MAX:
+            return
+        from .suggestion_engine import (  # noqa: PLC0415
+            is_effective_stop_row,
+            stop_threshold_changes,
+        )
+
+        cut, listed = len(log), 0
+        for idx, row in enumerate(log):
+            if not is_effective_stop_row(row):
+                listed += 1
+                if listed == self.SETTINGS_CHANGELOG_MAX:
+                    cut = idx + 1
+                    break
+        older_stops = [
+            row for row in log[cut:]
+            if isinstance(row, dict) and stop_threshold_changes([row])
+        ][: self.SETTINGS_CHANGELOG_KEEP_STOP]
+        log[cut:] = older_stops
 
     def _rollback_settings_rows(
         self,
@@ -3991,6 +3996,9 @@ class ProfileStore:
             seen = {id(r) for r in kept}
             kept += [r for r in before if id(r) not in seen]
         kept.sort(key=age, reverse=True)
+        # Another writer's row kept beside the ones put back stays within the cap
+        # (PR #558 review); a lone failed write gets its own log back.
+        self._cap_settings_log(kept)
         self._data["settings_changelog"] = kept
         cur_src = self._data.get("settings_sources")
         if not isinstance(cur_src, dict):
@@ -8962,11 +8970,16 @@ class ProfileStore:
         cycle stayed in it, PR #529 review). A newer build of the profile, a
         replaced store, a removed profile or an unloaded entry ends it as before.
         """
+        # Bound to the store it started on: one replaced during a wait (Undo Import,
+        # an import, a wipe) is not this call's to change (PR #558 review).
+        started_on = getattr(self, "_data_generation", 0)
         for _attempt in range(_ENVELOPE_BUILD_ATTEMPTS):
-            built = await self._async_build_envelope_once(profile_name, keep_saved=keep_saved)
+            built = await self._async_build_envelope_once(
+                profile_name, keep_saved=keep_saved, data_generation=started_on
+            )
             if built is not None:
                 return built
-            if self.retired:
+            if self.retired or getattr(self, "_data_generation", 0) != started_on:
                 break
             self._logger.debug(
                 "Building the envelope of %s again under the changed settings", profile_name
@@ -8974,15 +8987,23 @@ class ProfileStore:
         return False
 
     async def _async_build_envelope_once(
-        self, profile_name: str, *, keep_saved: bool = False
+        self, profile_name: str, *, keep_saved: bool = False,
+        data_generation: int | None = None,
     ) -> bool | None:
         """One build of :meth:`async_rebuild_envelope`: its result, or ``None``
         when a setting the build reads changed during it (discarded, may run
-        again)."""
+        again). ``data_generation``: the store the call started on; a build on a
+        store replaced since changes nothing and returns False."""
+        if data_generation is None:
+            data_generation = getattr(self, "_data_generation", 0)
         await self.async_warm_trace_summaries((profile_name,))
+        if getattr(self, "_data_generation", 0) != data_generation:
+            return False
         if self._cut_backfill_tails_nosave(profile_name)[0]:
             # The cut traces are new lists: summarise them off the loop too.
             await self.async_warm_trace_summaries((profile_name,))
+            if getattr(self, "_data_generation", 0) != data_generation:
+                return False
         before = self._envelope_inputs(profile_name)
         memo: dict[str, tuple[tuple[Any, ...], tuple[Any, ...], list[Any]]] = (
             self.__dict__.setdefault("_envelope_built_from", {})
@@ -9002,7 +9023,6 @@ class ProfileStore:
         )
         generation = generations.get(profile_name, 0) + 1
         generations[profile_name] = generation
-        data_generation = getattr(self, "_data_generation", 0)
         # The executor job reads the device type and energy mode while it runs: a
         # type changed and changed back meanwhile (no new data generation) built
         # a dishwasher profile without the #531 rule, and the inputs compared
@@ -9079,11 +9099,18 @@ class ProfileStore:
             # the entry is a dishwasher again (PR #529 review).
             self._data.pop(CUT_SHORT_REBUILD_KEY, None)
 
+        # A Stop-only rebuild that keeps the saved envelope keeps its duration
+        # statistics too: a 300 s average published beside a 7200 s template
+        # (PR #558 review).
+        keeps_saved = keep_saved and profile_name in self._data.get("envelopes", {})
         if not result_pkg:
             # Envelope shape couldn't be built (no power data / too few points).
             # Still update profile min/max/avg from raw cycle durations so that
             # a duration correction via feedback is immediately reflected in stats.
-            if labeled_cycles and profile_name in self._data.get("profiles", {}):
+            if (
+                labeled_cycles and profile_name in self._data.get("profiles", {})
+                and not keeps_saved
+            ):
                 raw_durs = raw_cycle_durations(labeled_cycles)
                 if raw_durs:
                     raw_arr_fallback = np.array(raw_durs, dtype=float)
@@ -9101,7 +9128,10 @@ class ProfileStore:
         prog_ends = getattr(result_pkg, "prog_ends", None)
 
         # Update profile stats in storage (Fast metadata update)
-        if durations and profile_name in self._data.get("profiles", {}):
+        if (
+            durations and profile_name in self._data.get("profiles", {})
+            and not (keeps_saved and not result)
+        ):
             stats_durations = filter_duration_outliers(durations)
             raw_arr = np.array(durations, dtype=float)
             # min/max reflect the actual observed range (including outliers)
@@ -14442,7 +14472,10 @@ class ProfileStore:
                     else "Import payload has no usable cycles — aborting to prevent data loss"
                 )
             if "real_cycles" in cats:
-                if cycle_destination == "real_history" and not _any_real_importable(selected_past):
+                # In the executor: the probe normalises a whole trace (PR #558 review).
+                if cycle_destination == "real_history" and not await self.hass.async_add_executor_job(
+                    _any_real_importable, selected_past
+                ):
                     raise ValueError(
                         "Import payload contains no real cycles — aborting to prevent data loss"
                     )

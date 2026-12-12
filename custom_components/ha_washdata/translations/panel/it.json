@@ -1950,7 +1950,8 @@
     "review_answered": "Salvato: {program}",
     "cycle_extended": "Fine del ciclo spostata; le letture registrate sono state aggiunte",
     "cycle_cancelled": "Ciclo annullato",
-    "cancel_no_cycle": "Nessun ciclo attivo da annullare"
+    "cancel_no_cycle": "Nessun ciclo attivo da annullare",
+    "cancel_cycle_changed": "Quel ciclo è già terminato. Non è stato annullato nulla."
   },
   "suggestion": {
     "observed_label": "Osservato",

@@ -2087,7 +2087,8 @@
     "review_answered": "Sparat: {program}",
     "cycle_extended": "Cykelns slut flyttat; de registrerade mätvärdena lades till",
     "cycle_cancelled": "Cykel avbruten",
-    "cancel_no_cycle": "Ingen aktiv cykel att avbryta"
+    "cancel_no_cycle": "Ingen aktiv cykel att avbryta",
+    "cancel_cycle_changed": "Den cykeln har redan avslutats. Inget avbröts."
   },
   "trend": {
     "down": "Nedåtgående trend",

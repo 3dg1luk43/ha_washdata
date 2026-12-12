@@ -1990,7 +1990,8 @@
         "review_answered": "已保存：{program}",
         "cycle_extended": "周期结束点已移动；已加入记录的读数",
         "cycle_cancelled": "周期已中止",
-        "cancel_no_cycle": "没有可中止的运行周期"
+        "cancel_no_cycle": "没有可中止的运行周期",
+        "cancel_cycle_changed": "该周期已经结束。没有中止任何内容。"
     },
     "suggestion": {
         "observed_label": "观测值",

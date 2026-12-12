@@ -1996,7 +1996,8 @@
         "review_answered": "Зачувано: {program}",
         "cycle_extended": "Крајот на циклусот е поместен; снимените отчитувања се додадени",
         "cycle_cancelled": "Циклусот е откажан",
-        "cancel_no_cycle": "Нема активен циклус за откажување"
+        "cancel_no_cycle": "Нема активен циклус за откажување",
+        "cancel_cycle_changed": "Тој циклус веќе заврши. Ништо не е откажано."
     },
     "suggestion": {
         "observed_label": "Набљудувано",

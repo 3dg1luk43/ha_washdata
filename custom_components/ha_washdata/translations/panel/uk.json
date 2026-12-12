@@ -2046,7 +2046,8 @@
     "review_answered": "Збережено: {program}",
     "cycle_extended": "Кінець циклу зсунуто; записані показання додано",
     "cycle_cancelled": "Цикл скасовано",
-    "cancel_no_cycle": "Немає активного циклу для скасування"
+    "cancel_no_cycle": "Немає активного циклу для скасування",
+    "cancel_cycle_changed": "Цей цикл уже завершився. Нічого не було скасовано."
   },
   "suggestion": {
     "observed_label": "Спостережуване",

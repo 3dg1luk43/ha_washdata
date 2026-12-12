@@ -15276,6 +15276,9 @@ class HaWashdataPanel extends HTMLElement {
       this._render();
 
     } else if (a === 'cancel-cycle') {
+      // The cycle on screen now: a confirmation that comes after it ended must not
+      // cancel the next one (PR #558 review).
+      const cycleToken = (this._powerData && this._powerData.cycle_token) || null;
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
@@ -15287,7 +15290,8 @@ class HaWashdataPanel extends HTMLElement {
         dismissLabel: this._tText('btn.keep_cycle', {}, 'Keep Cycle'),
         onOk: async () => {
           try {
-            const r = await this._ws({ type: `${_DOMAIN}/cancel_cycle`, entry_id: eid });
+            const r = await this._ws({ type: `${_DOMAIN}/cancel_cycle`, entry_id: eid, cycle_token: cycleToken });
+            if (r && r.ok === false && r.error === 'cycle_changed') { this._showToast(this._tText('toast.cancel_cycle_changed', {}, 'That cycle has already ended. Nothing was cancelled.'), 'error'); await this._fetchAll(); return; }
             if (r && r.ok === false) { this._showToast(this._tText('toast.cancel_no_cycle', {}, 'No active cycle to cancel'), 'error'); return; }
             this._showToast(this._tText('toast.cycle_cancelled', {}, 'Cycle cancelled'));
             await this._fetchAll();
@@ -15322,6 +15326,7 @@ class HaWashdataPanel extends HTMLElement {
         // The edits as sent: one typed while Apply runs is newer than the applied value.
         const sentPending = JSON.parse(JSON.stringify(this._pendingSettings || {}));
         const sentRev = { ...(this._optEditRev || {}) };
+        const sentCascadeRev = { ...(this._cascadeRev || {}) };
         const res = await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys, values });
         // Every toast below repaints the form on screen, which may be another
         // device's by now: keep its edits as pending first (PR #558 review).
@@ -15374,10 +15379,13 @@ class HaWashdataPanel extends HTMLElement {
         // A cascade edit Apply did not write stays staged over the new saved values,
         // or the next Save would lose it (PR #558 review).
         // A key the user edited since is theirs: its cascade value goes (PR #558 review).
+        // One Apply wrote goes too, unless a cascade staged it again since (PR #558 review).
         const applied = new Set((res && res.applied) || []);
+        const cascadeRev = this._cascadeRev || {};
         const keptCascade = Object.fromEntries(
           Object.entries(this._cascadePending || {})
-            .filter(([k]) => !applied.has(k) && !(k in (this._pendingSettings || {})))
+            .filter(([k]) => (!applied.has(k) || (cascadeRev[k] || 0) !== (sentCascadeRev[k] || 0))
+              && !(k in (this._pendingSettings || {})))
         );
         const saved = r.options || {};
         this._opts = {...saved, ...keptCascade};
@@ -16543,7 +16551,11 @@ class HaWashdataPanel extends HTMLElement {
         if (!program) { this._showToast(this._t('toast.store_pick_profile_share', {}, 'Pick a profile to share into'), 'error'); return; }
         await this._busyRun('store-share', async () => {
           try {
-            const r = await this._ws({ type: `${_DOMAIN}/store_upload_cycle`, entry_id: eid, local_cycle_id: m.cycleId, program, description });
+            const started = await this._ws({ type: `${_DOMAIN}/store_upload_cycle`, entry_id: eid, local_cycle_id: m.cycleId, program, description });
+            // A registry task now (PR #558 review); its result is the old reply.
+            const snap = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}) : null;
+            if (snap && snap.state === 'cancelled') return;
+            const r = snap ? (snap.result || { error: 'upload_failed' }) : started;
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
@@ -17235,9 +17247,7 @@ class HaWashdataPanel extends HTMLElement {
           // But snapshot the untouched last-saved baseline FIRST (once), so Revert
           // restores the real pre-save values rather than these off-screen cascade
           // adjustments — _saveSettings prefers _preCascadeOpts for its undo snapshot.
-          if (this._preCascadeOpts == null) this._preCascadeOpts = JSON.parse(JSON.stringify(this._opts || {}));
-          this._opts = {...this._opts, [key]: fixErr.fixVal};
-          (this._cascadePending ??= {})[key] = fixErr.fixVal;
+          this._stageCascade(key, fixErr.fixVal);
         }
         autoChanged.add(key);
         anyFixed = true;
@@ -17253,6 +17263,16 @@ class HaWashdataPanel extends HTMLElement {
       const n = autoChanged.size, s = n > 1 ? 's' : '';
       this._showToast(this._tText('conflict.cascade_toast', {n}, `Other settings adjusted for consistency: ${n}`), 'success');
     }
+  }
+
+  // An off-screen cascade value: into _opts so validation sees it, and staged for the
+  // next Save. Counted per key, so an Apply in flight can tell a value staged while it
+  // ran (PR #558 review).
+  _stageCascade(key, val) {
+    if (this._preCascadeOpts == null) this._preCascadeOpts = JSON.parse(JSON.stringify(this._opts || {}));
+    this._opts = {...this._opts, [key]: val};
+    (this._cascadePending ??= {})[key] = val;
+    (this._cascadeRev ??= {})[key] = ((this._cascadeRev || {})[key] || 0) + 1;
   }
 
   // A kept cascade value the user's own edit replaces goes, and the saved baseline

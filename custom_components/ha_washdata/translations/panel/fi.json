@@ -2087,7 +2087,8 @@
     "review_answered": "Tallennettu: {program}",
     "cycle_extended": "Syklin loppua siirretty; tallennetut lukemat lisättiin",
     "cycle_cancelled": "Sykli peruutettu",
-    "cancel_no_cycle": "Ei aktiivista sykliä peruutettavaksi"
+    "cancel_no_cycle": "Ei aktiivista sykliä peruutettavaksi",
+    "cancel_cycle_changed": "Tämä sykli on jo päättynyt. Mitään ei peruutettu."
   },
   "trend": {
     "down": "Trendikäs alaspäin",

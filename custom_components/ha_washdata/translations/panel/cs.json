@@ -2118,7 +2118,8 @@
     "review_answered": "Uloženo: {program}",
     "cycle_extended": "Konec cyklu posunut; zaznamenané odečty byly přidány",
     "cycle_cancelled": "Cyklus zrušen",
-    "cancel_no_cycle": "Žádný aktivní cyklus ke zrušení"
+    "cancel_no_cycle": "Žádný aktivní cyklus ke zrušení",
+    "cancel_cycle_changed": "Tento cyklus již skončil. Nic nebylo zrušeno."
   },
   "trend": {
     "down": "Klesající trend",

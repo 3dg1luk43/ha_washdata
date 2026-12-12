@@ -7442,9 +7442,11 @@ class CycleDetector:
         )
         # The options can change while the label waits; and a start above the
         # watch's ceiling is a new load, not a tumble: its probe is kept, returning
-        # to Finished (PR #558 review).
+        # to Finished (PR #558 review). So is a probe the user paused: the pause and
+        # its Resume belong to it (PR #558 review).
         if watch is not None and (
             not self._anti_wrinkle_applies()
+            or (probing and self._user_paused)
             or (
                 probing
                 and max((float(p) for _t, p in self._power_readings), default=0.0)
@@ -7650,7 +7652,7 @@ class CycleDetector:
         end = min(now, cap) if cap is not None else last_active
         return (end - start).total_seconds() >= float(floor)
 
-    def user_cancel(self) -> bool:
+    def user_cancel(self, drawing: bool = False) -> bool:
         """Cancel pressed: "I stopped it early" (register item 753).
 
         Acts only on a live cycle (STARTING, RUNNING, PAUSED, ENDING), so a press
@@ -7658,12 +7660,18 @@ class CycleDetector:
         returns whether it ended one. A probe that never committed is dropped like
         a false start (back to the terminal state it left, item 515). Otherwise stored ``interrupted`` / ``user_cancel`` at its
         last activity: no finish notification, no Clean state, not learned from.
-        The restart lockout is Finish's, since the drum may still turn.
+        The restart lockout is Finish's, since the drum may still turn, unless the
+        appliance is observed idle at the press (its last reading below Stop and the
+        sensor, ``drawing``, not reading at or above it): a change-only plug's next
+        report is then the next load (PR #558 review).
         """
         if self._state not in (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
             self._logger.info("Cancel pressed with no cycle running (%s): nothing to cancel", self._state)
             return False
         now = utc_now()
+        idle = bool(self._power_readings) and (
+            self._power_readings[-1][1] < self._config.stop_threshold_w
+        )
         if self._state == STATE_STARTING and self._probe_terminal_from is not None:
             # Item 515: a probe out of Finished / Interrupted / Force-Stopped goes
             # back there, as when it falls back by itself.
@@ -7683,7 +7691,8 @@ class CycleDetector:
                 keep_tail=False,
                 end_gate=EndGate.USER_CANCEL,
             )
-        self._arm_stop_lockout(now)
+        if drawing or not idle:
+            self._arm_stop_lockout(now)
         return True
 
     def _arm_stop_lockout(self, now: datetime) -> None:

@@ -198,10 +198,12 @@ def recent_cadence(summaries: Any) -> tuple[float, float] | None:
 
 
 # A Finish, a hand end or a force stop: the intervals run to whoever gave up, not
-# how the appliance reports while it works (#458, item 753).
+# how the appliance reports while it works (#458, item 753). A Cancel never commits
+# its intervals live, and an import can keep one completed (PR #558 review).
 _CADENCE_EXCLUDED_REASONS = (
     TerminationReason.USER,
     TerminationReason.USER_FINISH,
+    TerminationReason.USER_CANCEL,
     TerminationReason.FORCE_STOPPED,
 )
 

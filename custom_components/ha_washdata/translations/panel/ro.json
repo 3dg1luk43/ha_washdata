@@ -1932,7 +1932,8 @@
     "review_answered": "Salvat: {program}",
     "cycle_extended": "Sfârșitul ciclului a fost mutat; citirile înregistrate au fost adăugate",
     "cycle_cancelled": "Ciclu anulat",
-    "cancel_no_cycle": "Niciun ciclu activ de anulat"
+    "cancel_no_cycle": "Niciun ciclu activ de anulat",
+    "cancel_cycle_changed": "Acel ciclu s-a încheiat deja. Nu a fost anulat nimic."
   },
   "suggestion": {
     "observed_label": "Observat",

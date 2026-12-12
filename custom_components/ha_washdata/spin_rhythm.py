@@ -496,7 +496,9 @@ def programme_end_quiet(
         if not spins or end - float(spins[-1][1]) > float(spin_gap_s):
             return None
         skip = end + ANTI_CREASE_PROGRAMME_END_PULSE_SKIP_S
-        seg = t > skip
+        after = int(np.searchsorted(t, skip, side="right"))
+        # The last reading at or before the cutoff holds into it when a later one follows.
+        seg = np.arange(t.size) >= (after - 1 if 0 < after < t.size else after)
         if math.isfinite(float(pulse_spin_frac)) and seg.any():
             level = tw_median(t, p, float(spins[-1][0]), float(spins[-1][1]))
             if level is not None and float(np.max(p[seg])) > float(pulse_spin_frac) * level:

@@ -65,6 +65,11 @@ export interface BlueprintsListResponse {
   error?: string;
 }
 
+export interface CancelCycleResponse {
+  ok: boolean;
+  error?: string;
+}
+
 export interface CancelTaskResponse {
   cancelled: boolean;
 }
@@ -279,6 +284,7 @@ export interface GetPowerHistoryResponse {
   raw: number[][];
   restart_gaps: unknown[];
   cycle_start_iso?: string;
+  cycle_token?: string;
 }
 
 export interface GetProfileCyclesResponse {
@@ -588,6 +594,8 @@ export interface StoreUploadDeviceResponse {
 }
 
 export interface StoreUploadResponse {
+  task_id?: string;
+  cancelled?: boolean;
   store_cycle_id?: string;
   already_shared?: boolean;
   program?: string;
@@ -1054,6 +1062,7 @@ export interface TerminateCycleRequest {
 
 export interface CancelCycleRequest {
   entry_id: string;
+  cycle_token?: string | null;
 }
 
 export interface MarkUnloadedRequest {
@@ -1453,7 +1462,7 @@ export interface WashDataWsResponses {
   "ha_washdata/pause_cycle": OkResponse;
   "ha_washdata/resume_cycle": OkResponse;
   "ha_washdata/terminate_cycle": OkResponse;
-  "ha_washdata/cancel_cycle": OkResponse;
+  "ha_washdata/cancel_cycle": CancelCycleResponse;
   "ha_washdata/mark_unloaded": OkResponse;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsResponse;
   "ha_washdata/save_playground_preset": PlaygroundPresetsResponse;
@@ -1494,4 +1503,5 @@ export interface WashDataWsResponses {
 export interface WashDataTaskResults {
   "store_download": StoreDownloadDeviceResponse;
   "store_upload": StoreUploadDeviceResponse;
+  "store_upload_cycle": StoreUploadResponse;
 }

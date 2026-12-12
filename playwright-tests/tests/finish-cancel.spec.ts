@@ -74,6 +74,23 @@ test.describe('panel status card', () => {
     await assertWsNotCalled(page, 'ha_washdata/terminate_cycle');
   });
 
+  test('Cancel names the cycle it was opened on; a changed cycle is refused (PR #558 review)', async ({ page }) => {
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running' }),
+      'ha_washdata/get_power_history': { cycle_active: true, cycle_elapsed_s: 60, live: [[0, 300], [60, 320]], raw: [], restart_gaps: [], cycle_token: 'cycle-a' },
+      'ha_washdata/cancel_cycle': { ok: false, error: 'cycle_changed' },
+    });
+    await page.waitForFunction(() => {
+      const el: any = document.querySelector('ha-washdata-panel');
+      return !!(el && el._powerData && el._powerData.cycle_token === 'cycle-a');
+    });
+    await page.locator(cancel).click();
+    await getModal(page).locator('[data-maction="ok"]').click();
+    const calls = await assertWsCalled(page, 'ha_washdata/cancel_cycle');
+    expect(calls[0]).toMatchObject({ cycle_token: 'cycle-a' });
+    await expect(page.locator('ha-washdata-panel')).toContainText('That cycle has already ended');
+  });
+
   test('dismissing the Cancel confirm sends nothing', async ({ page }) => {
     await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
     await page.locator(cancel).click();

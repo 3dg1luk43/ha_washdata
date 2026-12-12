@@ -499,6 +499,15 @@ def _sanitize_ranking(raw_list: list[dict[str, Any]], limit: int = 5) -> list[di
     return out
 
 
+def _cycle_end_time(cycle_data: dict[str, Any]) -> datetime | None:
+    """A stored cycle's end as an aware UTC datetime, else None."""
+    raw = cycle_data.get("end_time")
+    parsed = dt_util.parse_datetime(raw) if isinstance(raw, str) else raw
+    if not isinstance(parsed, datetime) or parsed.tzinfo is None:
+        return None
+    return dt_util.as_utc(parsed)
+
+
 def _held_skip(skip_services: Collection[str]) -> dict[str, list[str]]:
     """A held notification's ``skip_services`` field, absent when it skips none: it
     must skip the same notify services when released (PR #558 review)."""
@@ -6821,6 +6830,7 @@ class WashDataManager:
                 dt_util.parse_datetime(cycle_start_str) if cycle_start_str else None
             ),
             prev_cycle_end=prev_cycle_end,
+            cancelled=cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL,
         )
 
     def _on_cycle_end(self, cycle_data: dict[str, Any]) -> None:
@@ -7764,6 +7774,7 @@ class WashDataManager:
                 await self._async_close_cycle_end(
                     cycle_token, failed, cycle_status=cycle_data.get("status"),
                     clear_snapshot=bool(ended.get("clear_snapshot")),
+                    ended_at=_cycle_end_time(cycle_data),
                 )
 
     async def _async_cycle_end_steps(
@@ -8397,7 +8408,10 @@ class WashDataManager:
             self._fire_milestone_trigger(
                 prev_lifetime_count, cur_lifetime_count, program=trigger_program
             )
-            self._maybe_notify_milestone(prev_lifetime_count, cur_lifetime_count)
+            # A Cancel finished nothing: the count moves, but no finish-type message
+            # goes out for it (PR #558 review).
+            if cycle_data.get("termination_reason") != TerminationReason.USER_CANCEL:
+                self._maybe_notify_milestone(prev_lifetime_count, cur_lifetime_count)
 
     async def _async_close_cycle_end(
         self,
@@ -8405,6 +8419,7 @@ class WashDataManager:
         tail_failed: bool = False,
         cycle_status: str | None = None,
         clear_snapshot: bool = False,
+        ended_at: datetime | None = None,
     ) -> None:
         """The end of the cycle-end tail, run whatever failed before it (MANAGER-12).
 
@@ -8491,10 +8506,20 @@ class WashDataManager:
         self._ranking_snapshot_cycle_id = ""
         self._reset_live_notification_state()
 
-        # Reset pause tracking for the next cycle
-        self._is_user_paused = False
-        self._user_pause_start = None
-        self._total_user_paused_seconds = 0.0
+        # Reset pause tracking for the next cycle, unless a start probe opened after
+        # this end was paused: that pause, and the Resume that turns its switch back
+        # on, are the probe's (PR #558 review).
+        pause_start = self._user_pause_start
+        if not (
+            self._is_user_paused
+            and self.detector.state == STATE_STARTING
+            and isinstance(pause_start, datetime)
+            and ended_at is not None
+            and pause_start >= ended_at
+        ):
+            self._is_user_paused = False
+            self._user_pause_start = None
+            self._total_user_paused_seconds = 0.0
 
         # Enter Clean state if door sensor is configured and door is currently closed
         self._is_clean_state = False
@@ -9652,6 +9677,7 @@ class WashDataManager:
         if not self._pending_notifications:
             return
 
+        self._end_home_wait_before_flush(new_state.entity_id)
         self._flush_pending_notifications(
             new_state.entity_id,
             new_state.name
@@ -10949,6 +10975,24 @@ class WashDataManager:
         )
         if sent and self._held_reminder_resend:
             self._held_resend_reached.update(phones)
+
+    def _end_home_wait_before_flush(self, person: str) -> None:
+        """An arriving person's "Remind me at home" wait ends before the presence
+        flush routes a held reminder, so their phones get it there, once (PR #558
+        review: the flush skipped them, then the arrival stood down for quiet hours).
+        A wait the restored door check still holds is left to the arrival."""
+        if (
+            person not in self._active_home_waits()
+            or (self._clean_door_recheck_pending and self._is_clean_state)
+            or not any(
+                n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications
+            )
+        ):
+            return
+        self._unload_home_waits.pop(person, None)
+        self._arrivals_awaiting_door.pop(person, None)
+        self._track_unload_home_arrivals()
+        self._persist_clean_state()
 
     def _restored_door_holds(self, now: datetime) -> bool:
         """Whether the restored Clean state's door check still holds what it
@@ -12762,6 +12806,12 @@ class WashDataManager:
         await self.recorder.stop_recording()
         return self.detector.current_cycle_start == cycle_before
 
+    @property
+    def active_cycle_token(self) -> str:
+        """The open cycle's id ("" when none): minted at its start, cleared at its
+        end, so a confirmation opened on one cycle can tell it from the next."""
+        return self._ranking_snapshot_cycle_id or ""
+
     async def async_cancel_cycle(self) -> bool:
         """Cancel the current cycle via user request (register item 753).
 
@@ -12777,7 +12827,7 @@ class WashDataManager:
                 self._notify_update()
                 return True
             stopped_recording = True
-        ended = self.detector.user_cancel()
+        ended = self.detector.user_cancel(drawing=self._sensor_drawing_now())
         self._notify_update()
         return bool(ended or stopped_recording)
 

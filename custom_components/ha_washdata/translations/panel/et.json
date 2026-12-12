@@ -2015,7 +2015,8 @@
     "review_answered": "Salvestatud: {program}",
     "cycle_extended": "Tsükli lõpp nihutatud; salvestatud näidud lisati",
     "cycle_cancelled": "Tsükkel tühistatud",
-    "cancel_no_cycle": "Tühistamiseks pole aktiivset tsüklit"
+    "cancel_no_cycle": "Tühistamiseks pole aktiivset tsüklit",
+    "cancel_cycle_changed": "See tsükkel on juba lõppenud. Midagi ei tühistatud."
   },
   "suggestion": {
     "observed_label": "Mõõdetud",
