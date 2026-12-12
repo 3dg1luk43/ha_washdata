@@ -392,3 +392,17 @@ async def test_a_starting_cycle_has_its_own_cancel_token_kept_into_running(
     assert second and second != first
     _to(STATE_STARTING, STATE_RUNNING)
     assert manager.active_cycle_token == second
+
+
+async def test_finish_that_stops_a_recording_reports_it_did_something(
+    hass, setup_washdata_entry,
+) -> None:
+    """The no-change answer must not swallow a Finish that stopped a recording
+    (the detector is off while one runs)."""
+    from custom_components.ha_washdata.const import DOMAIN
+
+    entry = await setup_washdata_entry(power_sensor="sensor.washer_power")
+    manager = hass.data[DOMAIN][entry.entry_id]
+    await manager.async_start_recording()
+    assert await manager.async_terminate_cycle() is True
+    assert not manager.recorder.is_recording

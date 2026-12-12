@@ -12812,17 +12812,19 @@ class WashDataManager:
         # detector is fed nothing, so user_stop() alone was a no-op and a forgotten
         # recording kept the device "running" through restarts (#376, #383). Stop it
         # as the Stop Recording button does: the run is kept for processing.
+        stopped_recording = False
         if self.recorder.is_recording:
             self._logger.info("Force terminate: stopping the active manual recording")
             if not await self._stop_recording_for_press():
                 self._notify_update()
                 return True
+            stopped_recording = True
         det_state = self.detector.state
         if det_state == STATE_OFF or (
             det_state == STATE_INTERRUPTED and self.detector.end_label_pending
         ):
             self._notify_update()
-            return False
+            return stopped_recording
 
         # Trigger natural cycle end via detector
         # This will call _on_cycle_end callback, which handles:
