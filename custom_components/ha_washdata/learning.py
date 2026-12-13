@@ -1071,15 +1071,23 @@ class LearningManager:
         fault stops cycles from starting at all, so it never produces a cycle end.
         """
         self._dispatch_scan_and_apply(
-            self.suggestion_engine.for_job().generate_standby_floor_suggestions,
+            self._strict_job().generate_standby_floor_suggestions,
             "Standby floor",
             owner=OWNER_STANDBY_FLOOR,
         )
         self._dispatch_scan_and_apply(
-            self.suggestion_engine.for_job().generate_start_threshold_suggestions,
+            self._strict_job().generate_start_threshold_suggestions,
             "Start threshold",
             owner=OWNER_START_THRESHOLD,
         )
+
+    def _strict_job(self) -> Any:
+        """A job whose correction check raises when it cannot run, so the pass
+        fails (logged) and keeps what is stored instead of reading the failure
+        as "no correction" and withdrawing it (PR #558 review)."""
+        job = self.suggestion_engine.for_job()
+        job._raise_check_errors = True  # noqa: SLF001
+        return job
 
     def _update_operational_suggestions(self) -> None:
         """Generate suggestions for operational parameters (intervals, timeouts).
@@ -1098,7 +1106,8 @@ class LearningManager:
         p95, median = cad
 
         # Bind the config snapshot here, on the loop, not inside the executor job.
-        engine = self.suggestion_engine.for_job()
+        # Strict: a pump's Off Delay check that cannot run keeps the stored one.
+        engine = self._strict_job()
         self._dispatch_scan_and_apply(
             lambda: engine.generate_operational_suggestions(p95, median),
             "Operational",
@@ -1334,11 +1343,10 @@ class LearningManager:
             cad = self.cadence()
             if cad is not None:
                 p95, median = cad
-                job = self.suggestion_engine.for_job()
-                if raise_errors:
-                    # A pump's Off Delay goes through the same correction check
-                    # (PR #558 review).
-                    job._raise_check_errors = True  # noqa: SLF001
+                # A pump's Off Delay goes through the same correction check, strict
+                # on a refresh too: a check that cannot run fails the pass and
+                # keeps the stored Off Delay (PR #558 review).
+                job = self._strict_job()
                 await self._run_pass(
                     job.generate_operational_suggestions, OWNER_OPERATIONAL, gen, p95, median,
                 )
@@ -1348,15 +1356,16 @@ class LearningManager:
                 self._withdraw_operational()
 
         async def _owned(owner: str, method: str) -> None:
-            job = self.suggestion_engine.for_job()
-            if owner in (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD):
-                # A correction check that cannot run raises instead of reading as
-                # "no correction" and withdrawing the stored one: the manual
-                # analysis then fails as Apply does, and a refresh logs the pass
-                # below and keeps what is stored, as 0.6.2 did; a device that cannot
-                # start a cycle never reaches the cycle end that would check it
-                # again (PR #558 review).
-                job._raise_check_errors = True  # noqa: SLF001
+            # A correction check that cannot run raises instead of reading as
+            # "no correction" and withdrawing the stored one: the manual analysis
+            # then fails as Apply does, and a refresh logs the pass below and keeps
+            # what is stored, as 0.6.2 did; a device that cannot start a cycle
+            # never reaches the cycle end that would check it again (PR #558 review).
+            job = (
+                self._strict_job()
+                if owner in (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD)
+                else self.suggestion_engine.for_job()
+            )
             await self._run_pass(getattr(job, method), owner, gen)
 
         async def _detection() -> None:

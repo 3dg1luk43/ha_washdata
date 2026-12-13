@@ -44,7 +44,8 @@ STORAGE_KEY_RECORDER = f"{STORAGE_KEY}.recorder"
 # minutes up to 25,000 samples (about 1 MB), five more per further 25,000, at most
 # six hours: a 54 MB recording left running for weeks rewrote itself every five
 # minutes, about 15 GB a day. HA writes a pending save at shutdown, so a clean
-# restart loses nothing; a crash loses at most the wait.
+# restart loses nothing; a crash loses at most the wait. A write that failed is
+# retried after the shortest wait, not the full one (PR #558 review).
 _SAVE_MIN_DELAY_S = 300.0
 _SAVE_MAX_DELAY_S = 6 * 3600.0
 _SAVE_SAMPLES_PER_STEP = 25_000
@@ -52,6 +53,18 @@ _SAVE_SAMPLES_PER_STEP = 25_000
 
 class RecorderStore(Store[dict[str, Any]]):
     """Store for recorder data with migration support."""
+
+    #: Whether the last write failed. HA logs a failed write and tells its caller
+    #: nothing, so the recorder could not shorten the next wait (PR #558 review).
+    last_write_failed = False
+
+    async def _async_write_data(self, *args: Any, **kwargs: Any) -> None:
+        try:
+            await super()._async_write_data(*args, **kwargs)
+        except Exception:
+            self.last_write_failed = True
+            raise
+        self.last_write_failed = False
 
     async def _async_migrate_func(
         self,
@@ -275,7 +288,12 @@ class CycleRecorder:
         if not self._save_pending:
             # Flagged once the save is scheduled, so a failure leaves the next
             # reading to try again (PR #558 review).
-            self._store.async_delay_save(self._data, self.save_delay_s())
+            delay = (
+                _SAVE_MIN_DELAY_S
+                if getattr(self._store, "last_write_failed", False) is True
+                else self.save_delay_s()
+            )
+            self._store.async_delay_save(self._data, delay)
             self._save_pending = True
 
     @property

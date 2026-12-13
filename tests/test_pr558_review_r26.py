@@ -43,7 +43,7 @@ async def test_a_store_replaced_mid_sweep_ends_the_stop_threshold_rebuild() -> N
 
     built: list[str] = []
     ps = types.SimpleNamespace(_data_generation=3, async_save=AsyncMock())
-    ps.traced_evidence_profiles = lambda: {"A", "B"}
+    ps.async_traced_evidence_profiles = AsyncMock(return_value={"A", "B"})
 
     async def rebuild(name: str, *, keep_saved: bool = False) -> bool:
         built.append(name)

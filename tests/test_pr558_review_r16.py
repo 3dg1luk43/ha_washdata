@@ -204,7 +204,9 @@ async def test_a_manual_analysis_runs_the_off_delay_check_strictly(
         assert seen == [True]
         seen.clear()
         await lm.async_refresh_suggestions()
-        assert seen == [False]
+        # Strict on a refresh too (PR #558 review round 34): a check that cannot
+        # run fails the pass and keeps the stored Off Delay.
+        assert seen == [True]
 
 
 # --- Community store --------------------------------------------------------------------

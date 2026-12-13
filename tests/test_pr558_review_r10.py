@@ -93,7 +93,7 @@ async def test_becoming_a_washer_with_a_new_stop_rebuilds_the_tails(
     await hass.async_block_till_done()
     mgr = hass.data[DOMAIN][entry.entry_id]
     with patch.object(
-        mgr.profile_store, "traced_evidence_profiles", return_value={"Cotton"}
+        mgr.profile_store, "async_traced_evidence_profiles", new=AsyncMock(return_value={"Cotton"})
     ), patch.object(mgr.profile_store, "async_rebuild_envelope", new=AsyncMock()) as rebuild:
         hass.config_entries.async_update_entry(entry, options={
             **entry.options, CONF_DEVICE_TYPE: "washing_machine", CONF_STOP_THRESHOLD_W: 3.0,

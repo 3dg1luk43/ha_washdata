@@ -3549,6 +3549,17 @@ def _summarise_trace(raw: Any, start: Any, levels: Any) -> _TraceSummary:
     return summary
 
 
+def _first_traced(candidates: list[tuple[str, CycleDict]]) -> set[str]:
+    """The programmes among ``candidates`` with a trace of at least three points
+    (the envelope build skips shorter ones); each programme's later cycles are not
+    decoded once one is found. Pure, executor-safe."""
+    found: set[str] = set()
+    for name, c in candidates:
+        if name not in found and len(decompress_power_data(c)) >= 3:
+            found.add(name)
+    return found
+
+
 def _summarise_traces(
     todo: list[tuple[Any, Any]], levels: tuple[float, ...]
 ) -> list[_TraceSummary]:
@@ -5166,7 +5177,7 @@ class ProfileStore:
         at its corrected ``manual_duration`` when plausible, as the envelope
         learns it. ``natural_only``: runs that ended naturally
         (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
-        stop or a force end; the same correction. ``min_count``: fewer durations
+        stop, a force end or a promoted run; the same correction. ``min_count``: fewer durations
         give None. Never raises.
 
         Both of those name the programme length a run is promoted against, a
@@ -5220,6 +5231,8 @@ class ProfileStore:
                 and (not natural_only or (
                     c.get("status") in ("completed", "interrupted")
                     and c.get("termination_reason") in COMPLETION_BY_PROGRAMME_REASONS
+                    # Nor here a run promoted against this length (PR #558 review).
+                    and not c.get("status_promoted")
                 ))
             ]
             # A stored "0" or a NaN is no length (PR #558 review).
@@ -9449,25 +9462,36 @@ class ProfileStore:
     def traced_evidence_profiles(self) -> set[str]:
         """The profiles with a traced evidence cycle: the ones an envelope rebuild can
         build from. One known only by its saved envelope (an import without its
-        cycles) is not among them; rebuilding it would delete that envelope."""
+        cycles) is not among them; rebuilding it would delete that envelope.
+        Decodes traces where it runs: on the event loop use
+        :meth:`async_traced_evidence_profiles`."""
+        return _first_traced(self._traced_candidates())
+
+    async def async_traced_evidence_profiles(self) -> set[str]:
+        """:meth:`traced_evidence_profiles` with the trace decoding in the executor:
+        a Stop change decoded the first usable trace of every programme on the loop
+        (PR #558 review). The candidates are listed here, on the loop."""
+        return await self.hass.async_add_executor_job(
+            _first_traced, self._traced_candidates()
+        )
+
+    def _traced_candidates(self) -> list[tuple[str, CycleDict]]:
+        """``(programme, cycle)`` for each evidence cycle a rebuild learns from
+        (``shapes_profile``: one with only interrupted traces would rebuild to
+        nothing), in order, without decoding any trace. A trace stored with under
+        three points is left out undecoded (PR #558 review)."""
         profiles = set(self._data.get("profiles") or {})
-        found: set[str] = set()
+        out: list[tuple[str, CycleDict]] = []
         for c in self.iter_evidence_cycles():
             if not isinstance(c, dict) or not c.get("profile_name"):
                 continue
             name = str(c.get("profile_name"))
             raw = c.get("power_data")
-            # A programme already found is not decoded again, and a trace under
-            # three points is skipped undecoded: this runs on the event loop (PR
-            # #558 review).
-            if name in found or name not in profiles or not isinstance(raw, list) or len(raw) < 3:
+            if name not in profiles or not isinstance(raw, list) or len(raw) < 3:
                 continue
-            # Only a cycle the rebuild learns from (``shapes_profile``): one with only
-            # interrupted traces would rebuild to nothing (PR #558 review). The
-            # envelope build skips a trace under three points (PR #558 review).
-            if shapes_profile(c, c.get("profile_name")) and len(decompress_power_data(c)) >= 3:
-                found.add(name)
-        return found
+            if shapes_profile(c, c.get("profile_name")):
+                out.append((name, c))
+        return out
 
     async def async_rebuild_for_cut_short_rule(self, device_type: str | None = None) -> int:
         """Rebuild, once, every profile that has traced evidence cycles (#531).
@@ -13057,22 +13081,26 @@ class ProfileStore:
     def learned_duration_profiles(self) -> set[str]:
         """Profiles whose ``avg_duration`` the envelope rebuild computes (#158).
 
-        The rebuild's own test: an evidence cycle labelled with the profile that
-        completed (or was force-stopped) and ran for over a minute. For these the
-        stored duration is derived from the cycles; a hand edit cannot stick.
+        The rebuild's own test (:func:`shapes_profile`): an evidence cycle
+        labelled with the profile that completed (or was force-stopped), ran for
+        over a minute and was no Cancel (PR #558 review). For these the stored
+        duration is derived from the cycles; a hand edit cannot stick.
         """
         out: set[str] = set()
         for cycle in self.iter_evidence_cycles():
             if not isinstance(cycle, dict):
                 continue
             name = cycle.get("profile_name")
-            if not name or cycle.get("status") not in ("completed", "force_stopped"):
+            if not name:
                 continue
             try:
-                if float(cycle.get("duration") or 0.0) > 60:
-                    out.add(str(name))
+                shaped = shapes_profile(
+                    {**cycle, "duration": float(cycle.get("duration") or 0.0)}, name
+                )
             except (TypeError, ValueError, OverflowError):
                 continue
+            if shaped:
+                out.add(str(name))
         return out
 
     async def update_profile(
@@ -15732,6 +15760,11 @@ class ProfileStore:
             points.append((float(offset_seconds), float(val)))
         # The parent's keepalive / invented rows (item 568); None when it does not say.
         parent_synthetic = synthetic_offset_keys(cycle)
+        # A parent whose intervals never entered the live cadence model keeps its
+        # pieces out of it too, as a merge does (PR #558 review).
+        from .learning import counts_for_cadence  # pylint: disable=import-outside-toplevel
+
+        parent_cadence = counts_for_cadence(cycle)
 
         # Create new cycles
         for seg_start, seg_end, seg_profile in materialized_segs:
@@ -15783,6 +15816,8 @@ class ProfileStore:
             }
             if parent_synthetic is not None:
                 new_cycle[SYNTHETIC_OFFSETS_KEY] = piece_synthetic
+            if not parent_cadence:
+                new_cycle["no_cadence"] = True
             await self.async_add_cycle(new_cycle)
             new_ids.append(new_cycle["id"])
             piece_bounds.append((new_cycle, seg_start, seg_end))

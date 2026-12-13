@@ -460,6 +460,8 @@ class StoreBridge:
             new_id = await self._client.upload_reference_cycle(
                 acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
                 meta, downsampled, stats, derive_qc(cyc),
+                # The client's own lookups can wait too: asked again before it writes.
+                may_publish=lambda: _consent_holds(self._hass, acct),
             )
             if not new_id:
                 # A name outside the store's English rule (item 751) gets its own message.
@@ -676,6 +678,7 @@ class StoreBridge:
                     acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta,
                     bundle_items, should_cancel=should_cancel, committed=taken,
                     committed_duplicates=committed_duplicates,
+                    may_publish=lambda: _consent_holds(self._hass, acct),
                 )
                 # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
                 # tell a partial upload (some cycle_ids present) from a total failure.

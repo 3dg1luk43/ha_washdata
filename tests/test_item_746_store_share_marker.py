@@ -49,12 +49,12 @@ class _Client(FakeClient):
         self.existing = None  # when set, only these ids exist
         self.exists_calls = []
 
-    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc):
+    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None):
         self.uploads += 1
         self.uploaded = {"meta": meta}
         return _real_id(meta, points)
 
-    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None):
+    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None, may_publish=None):
         self.uploaded_bundle = {"items": items}
         ids = [_real_id({**device_meta, "program": it["program"]}, it["points"]) for it in items]
         return {"ok": True, "cycle_ids": ids, "created": len(ids), "duplicates": 0, "errors": [], "results": ids}
@@ -467,7 +467,7 @@ async def test_an_unload_mid_bundle_keeps_the_markers_of_what_went_up(bridge):  
 
     br, ps, (c1, c2) = await _setup(bridge)
 
-    async def _first_then_unload(rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None):
+    async def _first_then_unload(rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None, may_publish=None):
         first = _real_id({**device_meta, "program": items[0]["program"]}, items[0]["points"])
         if committed is not None:
             committed.append(first)

@@ -2336,14 +2336,16 @@ def _select_cycles(
     store: Any, cycle_ids: list[str] | None, count: int | None = None
 ) -> list[dict[str, Any]]:
     """The stored cycles a History / Optimize run replays, at most
-    ``MAX_BATCH_CYCLES``: ``cycle_ids`` in order (unknown ids dropped); else the
+    ``MAX_BATCH_CYCLES``: ``cycle_ids`` in order, each once (unknown ids dropped); else the
     ``count`` most recent, newest first - the panel's "Last N", which its loaded
     page of 25 cycles could not supply as ids (audit PLAYGROUND-18); else the most
     recent ``DEFAULT_RECENT_CYCLES`` in stored order."""
     past = [c for c in (store.get_past_cycles() or []) if isinstance(c, dict)]
     if cycle_ids:
         by_id = {c.get("id"): c for c in past}
-        selected = [by_id[c] for c in cycle_ids if c in by_id]
+        # Each id once, in the order asked: repeats filled the batch with one cycle
+        # and pushed the rest out, reported then as omitted (PR #558 review).
+        selected = [by_id[c] for c in dict.fromkeys(cycle_ids) if c in by_id]
     elif count:
         n = max(1, min(MAX_BATCH_CYCLES, int(count)))
         selected = list(reversed(past[-n:]))

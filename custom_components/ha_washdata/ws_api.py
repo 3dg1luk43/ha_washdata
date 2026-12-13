@@ -1072,6 +1072,7 @@ _PANEL_STORE_VERSION = 1
 _PANEL_STORE_FILE = "ha_washdata_panel"
 _PANEL_DATA_KEY = "ha_washdata_panel_cfg"
 _SIDEBAR_APPLY_PENDING_KEY = f"{DOMAIN}_sidebar_apply_pending"
+_SIDEBAR_SAVE_LOCK_KEY = f"{DOMAIN}_sidebar_save_lock"
 _UNSET = object()
 
 _LEVEL_RANK = {"none": 0, "read": 1, "edit": 2, "full": 3}
@@ -1285,6 +1286,15 @@ async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
     stays stored, so submitting it again retries); True otherwise, including no
     panel yet, which applies it at its registration (PR #558 review).
     """
+    # One save at a time, through its read-back and registration: an older save
+    # resuming after a newer one applied its stale choice to the sidebar (PR
+    # #558 review).
+    lock = hass.data.setdefault(_SIDEBAR_SAVE_LOCK_KEY, asyncio.Lock())
+    async with lock:
+        return await _async_set_panel_in_sidebar_locked(hass, shown)
+
+
+async def _async_set_panel_in_sidebar_locked(hass: HomeAssistant, shown: bool) -> bool:
     await async_load_panel_config(hass)
     panel = _panel_data(hass).setdefault("panel", {})
     before = panel.get("show_in_sidebar", _UNSET)

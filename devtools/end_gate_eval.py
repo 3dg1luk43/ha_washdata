@@ -965,7 +965,10 @@ def _simulate_all_events(
         cycle, cfg, None, store, opts or {}, None, False, prebuilt,
     )
     if not sim.ready:
-        return sim.empty_payload()
+        # Too few readings for the Playground to replay (``_DetailSim.ready``): a
+        # failed replay, never a cycle that ran and was not detected (PR #558
+        # review).
+        return {**sim.empty_payload(), "error": "too_few_readings"}
     sim.step(0, sim.n_readings)
     det = sim.detector
     real_force_end, real_tail_step = det.force_end, sim.tail_step

@@ -248,15 +248,23 @@ def anticrease_tail_evidence(
             ref = env.get("tail_ref") if isinstance(env, dict) else None
             if not isinstance(ref, dict):
                 continue
+            # Each half on its own: an unreadable or impossible pulse count (three
+            # pulsed tails of two, from an import) adds no pulses, and an
+            # unreadable heater-relative figure no habit, without costing the
+            # reference its other half or the others theirs (PR #558 review).
             try:
                 ref_tails5 = int(ref.get("tails5") or 0)
                 ref_pulsed = int(ref.get("pulsed") or 0)
+            except (TypeError, ValueError, OverflowError):
+                ref_tails5 = ref_pulsed = 0
+            if 0 <= ref_pulsed <= ref_tails5:
+                tails5 += ref_tails5
+                pulsed += ref_pulsed
+            try:
                 ref_rated = int(ref.get("n") or 0) >= ETA_TAIL_MIN_MEMBERS
                 ref_habit = _hr_tail_habit(ref) if ref_rated else False
             except (TypeError, ValueError, OverflowError):
-                continue  # one unreadable reference (an import) keeps the others' evidence
-            tails5 += ref_tails5
-            pulsed += ref_pulsed
+                continue
             if ref_rated:
                 rated += 1
                 habit += ref_habit
@@ -269,7 +277,12 @@ def anticrease_tail_evidence(
                 env = store.get_envelope(program)
             except Exception:  # noqa: BLE001 - an unknown program arms nothing
                 env = None
-            armed = _hr_tail_habit(env.get("tail_ref") if isinstance(env, dict) else None)
+            try:
+                armed = _hr_tail_habit(env.get("tail_ref") if isinstance(env, dict) else None)
+            except (TypeError, ValueError, OverflowError):
+                # Unreadable: armed, so bad data cannot open the shape clock, and
+                # the pulse evidence above still stands (PR #558 review).
+                armed = True
         return (bool(has_pulses), armed)
     except Exception:  # noqa: BLE001 - a guard input must never break matching
         return None

@@ -1458,8 +1458,13 @@ class StoreClient:
         self, refresh_token: str, uid: str, uploader_name: str | None, meta: dict[str, Any],
         points: list[list[float]], stats: dict[str, Any], qc: int, return_status: bool = False,
         _known: dict[str, bool] | None = None,
+        may_publish: Callable[[], bool] | None = None,
     ) -> str | None | dict[str, Any]:
         """Ensure brand/device/profile docs exist, then create the reference cycle.
+
+        ``may_publish``: the caller's consent check, asked once the lookups are done
+        and right before the first write; False sends nothing and refuses with
+        ``not_connected`` (an opt-out during a lookup, PR #558 review).
 
         The cycle's document id is a deterministic content hash of its trace (scoped
         to the profile), so re-uploading an identical trace collides on the same id
@@ -1547,6 +1552,10 @@ class StoreClient:
         if legacy_brand:
             # Both exist (the appliance was read): nothing to create.
             skip |= {f"brands/{b_id}", f"devices/{d_id}"}
+        if may_publish is not None and not may_publish():
+            self._last_error = "online features were turned off or the account changed"
+            self._refusal = {"error": "not_connected"}
+            return _out(None, False)
 
         # 1-3: brand/device/profile (create-if-missing; rules deny updating existing).
         ok = True
@@ -1651,6 +1660,7 @@ class StoreClient:
         should_cancel: Callable[[], bool] | None = None,
         committed: list[str | None] | None = None,
         committed_duplicates: set[int] | None = None,
+        may_publish: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         """Upload a whole-device bundle: one item per selected reference cycle.
 
@@ -1669,7 +1679,10 @@ class StoreClient:
         knows what the store took; ``committed_duplicates`` likewise collects the
         positions in ``committed`` of the items the store already had (by position,
         not id: two items can land on one store cycle, one new and one a duplicate),
-        so such a caller can still tell new shares from duplicates (PR #558 review). Never raises.
+        so such a caller can still tell new shares from duplicates (PR #558 review).
+        ``may_publish``: the caller's consent check, asked before each item and by
+        each item's own upload; once False the rest is not sent, what went up stays,
+        and with nothing up the result reads ``not_connected`` (PR #558 review). Never raises.
         """
         cycle_ids: list[str] = []
         results: list[str | None] = committed if committed is not None else []
@@ -1737,6 +1750,14 @@ class StoreClient:
             if should_cancel is not None and should_cancel():
                 cancelled = True
                 break
+            if may_publish is not None and not may_publish():
+                # Consent gone mid-bundle (PR #558 review): what went up stays, the
+                # rest is not sent, each counted as failed.
+                self._last_error = "online features were turned off or the account changed"
+                errors.extend([self._last_error] * (len(items or []) - len(results)))
+                if first_refusal is None:
+                    first_refusal = {"error": "not_connected"}
+                break
             meta = {
                 "applianceType": device_meta.get("applianceType"),
                 "brand": device_meta.get("brand"),
@@ -1752,7 +1773,7 @@ class StoreClient:
             res = await self.upload_reference_cycle(
                 refresh_token, uid, uploader_name, meta,
                 it.get("points") or [], it.get("stats") or {}, int(it.get("qc") or 3),
-                return_status=True, _known=known,
+                return_status=True, _known=known, may_publish=may_publish,
             )
             cid = res.get("id") if isinstance(res, dict) else res
             results.append(cid or None)

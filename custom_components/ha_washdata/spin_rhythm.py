@@ -321,7 +321,8 @@ def short_pulses(
     after: float = -math.inf, until: float = math.inf,
 ) -> int:
     """Drum pulses in a step-hold trace (#541): bursts above ``quiet_w`` that ended
-    (a later reading at or below it) and lasted at most ``max_s``. A burst runs from
+    (a later reading at or below it) and lasted more than zero and at most ``max_s``
+    seconds. A burst runs from
     its first reading above ``quiet_w`` to the first at or below it, however sparse
     the reports between (step-hold: the power stayed up; PR #558 review), and one
     that rises again within ``SHAPE_TAIL_BRIDGE_S`` of that reading goes on. Only a
@@ -341,7 +342,9 @@ def short_pulses(
             elif start is not None:
                 bursts.append([start, x])
                 start = None
-        return sum(1 for a, b in bursts if a > after and b <= until and b - a <= max_s)
+        # A high and a low reading at one offset spent no time above: no pulse
+        # (PR #558 review).
+        return sum(1 for a, b in bursts if a > after and b <= until and 0 < b - a <= max_s)
     except Exception:  # pylint: disable=broad-exception-caught
         return 0
 

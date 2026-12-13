@@ -24,8 +24,8 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CALL_SERVICE
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.const import EVENT_STATE_CHANGED
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -41,9 +41,9 @@ from .manager import WashDataManager
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Seconds after a ``script.reload`` call before the legacy-Finish check runs again:
-#: the call is announced before the reload, and nothing announces its end.
-_SCRIPT_RELOAD_CHECK_S = 5.0
+#: Seconds without another script added or removed before the legacy-Finish check
+#: runs again: a reload replaces every changed script, one after another.
+_SCRIPT_CHANGE_SETTLE_S = 1.0
 
 
 async def async_setup_entry(
@@ -73,8 +73,10 @@ async def async_setup_entry(
 
     # Again after every automation or script reload, so an edit that moved the last
     # press to Cancel clears the entry without a restart (PR #558 review).
-    # Automations announce a finished reload; scripts do not, so their reload
-    # call is checked shortly after it.
+    # Automations announce a finished reload; scripts do not, but a reload
+    # replaces each script whose config changed (and removes a deleted one), so
+    # the check follows those entity changes, settled for a moment: a slow reload
+    # is read once it is done, not at a fixed time after its call.
     @callback
     def _on_automations_reloaded(_event: Event) -> None:
         if hass.is_running:
@@ -85,25 +87,28 @@ async def async_setup_entry(
     script_check: list[Any] = []
 
     @callback
-    def _script_reload_call(event_data: Any) -> bool:
-        return event_data.get("domain") == "script" and event_data.get("service") == "reload"
+    def _script_added_or_removed(event_data: Any) -> bool:
+        return str(event_data.get("entity_id") or "").startswith("script.") and (
+            event_data.get("old_state") is None or event_data.get("new_state") is None
+        )
 
     @callback
-    def _check_after_script_reload(_now: Any) -> None:
+    def _check_after_script_change(_now: Any) -> None:
         script_check.clear()
-        if hass.is_running:
+        # Running, not starting: the start check reads them all once loaded.
+        if hass.state is CoreState.running:
             async_sync_force_stop_issue(hass, entry)
 
     @callback
-    def _on_script_reload(_event: Event) -> None:
+    def _on_script_change(_event: Event) -> None:
         for cancel in script_check:
             cancel()
         script_check[:] = [
-            async_call_later(hass, _SCRIPT_RELOAD_CHECK_S, _check_after_script_reload)
+            async_call_later(hass, _SCRIPT_CHANGE_SETTLE_S, _check_after_script_change)
         ]
 
     entry.async_on_unload(hass.bus.async_listen(
-        EVENT_CALL_SERVICE, _on_script_reload, event_filter=_script_reload_call
+        EVENT_STATE_CHANGED, _on_script_change, event_filter=_script_added_or_removed
     ))
 
     @callback
@@ -263,6 +268,12 @@ def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]
             )
             srcs = (config, target, data, legacy)
             if any(_names_one(src.get(k), ids) for src in srcs for k, ids in scope.items()):
+                return True
+            # ``entity_id: all`` presses every button, this one included (PR #558
+            # review); only in an action, never a trigger or condition.
+            if act == "button.press" and any(
+                _names_one(src.get("entity_id"), {"all"}) for src in srcs
+            ):
                 return True
             if any(
                 _template_names(src.get(k), needles)

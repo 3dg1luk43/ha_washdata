@@ -121,6 +121,10 @@ LIVE_SPLIT = "split"
 # than PIECE_TOLERANCE_S (the Playground's "end timing changed" step): live stored
 # that piece, not the exported trace, so the arm stops there too (PR #558 review).
 LIVE_SHORT = "short"
+# And for one kept piece of the stored length but another completion status (a
+# higher Completion Minimum leaves it interrupted): live stored that status, not the
+# export's, so the arm stops there too (PR #558 review).
+LIVE_STATUS = "status"
 PIECE_TOLERANCE_S = 60.0
 
 
@@ -444,7 +448,8 @@ def _live_end(
     False if the replay kept no end: live stored no cycle, so nothing is learned
     from it (PR #558 review); the last match it names belongs to a discarded
     piece. ``LIVE_SPLIT`` if it kept more than one piece, ``LIVE_SHORT`` if it kept
-    one of another length than the stored cycle's."""
+    one of another length than the stored cycle's, ``LIVE_STATUS`` if it kept one of
+    another completion status."""
     from custom_components.ha_washdata import playground  # noqa: PLC0415
 
     opts = {**mgr.config_entry.data, **mgr.config_entry.options}
@@ -474,6 +479,9 @@ def _live_end(
         stored_s = _trace_span_s(cycle)
     if kept_s > 0 and stored_s > 0 and abs(kept_s - stored_s) > PIECE_TOLERANCE_S:
         return LIVE_SHORT
+    kept_status = outcome.get("status")
+    if kept_status and kept_status != (cycle.get("status") or "completed"):
+        return LIVE_STATUS
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
 
@@ -535,7 +543,7 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
         extra: dict[str, bool] = {}
         if lm is not None:
             live = _live_end(st, mgr, c) if live_commit else None
-            if live_commit and (live is None or live in (LIVE_SPLIT, LIVE_SHORT)):
+            if live_commit and (live is None or live in (LIVE_SPLIT, LIVE_SHORT, LIVE_STATUS)):
                 # A failed replay: stop the arm here, marked, so no later row rests
                 # on a learning step no live run took (PR #558 review). Compare
                 # refuses to pair arms of different lengths. A split one too: live
@@ -547,7 +555,8 @@ async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],
                     "mg": round(float(res.ambiguity_margin or 0.0), 4),
                     "q": False, "ans": False, "live_error": True,
                     **({"split": True} if live == LIVE_SPLIT else {}),
-                    **({"short_piece": True} if live == LIVE_SHORT else {})})
+                    **({"short_piece": True} if live == LIVE_SHORT else {}),
+                    **({"status_differs": True} if live == LIVE_STATUS else {})})
                 break
             if live is False:
                 # No kept end: live stored nothing here, so no learning step runs

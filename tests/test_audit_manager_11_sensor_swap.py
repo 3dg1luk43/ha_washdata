@@ -52,6 +52,7 @@ def manager(hass: HomeAssistant) -> WashDataManager:
     # Async on the real store: the reload's envelope rebuild awaits them.
     mgr.profile_store.async_rebuild_all_envelopes = AsyncMock(return_value=0)
     mgr.profile_store.async_save = AsyncMock()
+    mgr.profile_store.async_traced_evidence_profiles = AsyncMock(return_value=set())
     mgr._maybe_arm_door_end_dwell_if_open = MagicMock()
     mgr._notify_update = MagicMock()
     mgr._subscribe_power_sensor()

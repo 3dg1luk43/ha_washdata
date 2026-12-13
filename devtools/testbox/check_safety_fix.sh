@@ -82,12 +82,19 @@ seed "$ENTRY_P" plain "{
   'start_threshold_w': {'value': 1.5, 'cascade': True, 'reason': 'seed'},
   'min_power': {'value': 1.4, 'owner': 'detection', 'reason': 'seed'},
 }"
-sleep 5
-
 keys() {  # keys <entry> -> the visible suggestion keys, sorted
   $HACTL ws ha_washdata/get_suggestions entry_id="$1" \
     | "$PY" -c 'import json,sys; r=json.load(sys.stdin); print(" ".join(sorted(s["key"] for s in r["suggestions"])))'
 }
+
+# The import's refresh runs detached on the executor: wait for the #458
+# correction, up to 60 s, rather than read once after a fixed sleep (PR #558
+# review). The assertions below still read and judge it.
+for _ in $(seq 1 60); do
+  case " $(keys "$ENTRY_T" 2>/dev/null) " in *" stop_threshold_w "*) break ;; esac
+  sleep 1
+done
+sleep 2
 
 echo
 echo "== the import purged the retired entries (pump)"

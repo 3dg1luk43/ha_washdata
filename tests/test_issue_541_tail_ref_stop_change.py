@@ -40,7 +40,7 @@ async def test_a_new_stop_threshold_rebuilds_a_washers_envelopes(
     # Every profile with a traced run is rebuilt (PR #558 round 15: one per name,
     # so an imported envelope with no runs is kept).
     rebuild = AsyncMock(return_value=True)
-    manager.profile_store.traced_evidence_profiles = lambda: {"Cotton"}
+    manager.profile_store.async_traced_evidence_profiles = AsyncMock(return_value={"Cotton"})
     manager.profile_store.async_rebuild_envelope = rebuild
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_STOP_THRESHOLD_W: 4.0}

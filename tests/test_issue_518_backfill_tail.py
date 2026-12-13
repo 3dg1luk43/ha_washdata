@@ -431,7 +431,7 @@ class _UploadRecorder:
         self.write_lock = asyncio.Lock()
         self.sent: list[Any] = []
 
-    async def upload_reference_cycle(self, *args: Any) -> str:
+    async def upload_reference_cycle(self, *args: Any, **_kw: Any) -> str:
         self.sent.append(args)
         return "store-cycle"
 

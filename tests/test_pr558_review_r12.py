@@ -203,7 +203,7 @@ async def test_the_stop_change_rebuild_is_saved(hass, setup_washdata_entry, trac
     async def save(**_kw) -> None:
         calls.append("save")
 
-    manager.profile_store.traced_evidence_profiles = lambda: set(traced)
+    manager.profile_store.async_traced_evidence_profiles = AsyncMock(return_value=set(traced))
     manager.profile_store.async_rebuild_envelope = rebuild
     manager.profile_store.async_save = save
     hass.config_entries.async_update_entry(

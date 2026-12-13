@@ -1252,6 +1252,10 @@ def relabel_hand_ends(
     manager's cycle end; the stored label stands in for the cycle-end verdict).
     ``evidence_sources``: the store's evidence selection, which the programme
     length reads (PR #558 review); None is every source.
+    A stored cycle keeps no user-pause spans and no sensor outages (only
+    ``restart_gaps``), so ``quiet`` cannot refuse a Finish pressed during a
+    Pause or count an outage out as the live Finish does: it can relabel such a
+    cycle, an approximation the ``all`` arm bounds (PR #558 review).
     Returns the new list and how many were relabelled.
     """
     from custom_components.ha_washdata import match_rules  # noqa: PLC0415

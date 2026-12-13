@@ -3013,7 +3013,8 @@ class WashDataManager:
         if traced_only:
             store = self.profile_store
             generation = getattr(store, "_data_generation", 0)
-            for name in sorted(store.traced_evidence_profiles()):
+            # Listed on the loop, decoded in the executor (PR #558 review).
+            for name in sorted(await store.async_traced_evidence_profiles()):
                 # A store replaced meanwhile (an import) is not this sweep's: its
                 # programmes were listed from the old one, and one imported with an
                 # envelope and no runs lost it here (PR #558 review).
@@ -12926,12 +12927,11 @@ class WashDataManager:
         # The sensor's own state, not only the readings: the sampling throttle can
         # drop the report of a draw, and a Finish then is no finished run (PR #558
         # review). It only takes the trust away; a low state adds no quiet.
-        had_cycle = self.detector.current_cycle_start is not None
-        self.detector.user_stop(drawing=self._sensor_drawing_now())
-        if det_state == STATE_DELAY_WAIT and not had_cycle:
-            # A delayed-start wait has no cycle: the press resets the wait and
-            # finishes nothing, so it does not answer "Cycle finished" (PR #558
-            # review).
+        if not self.detector.user_stop(drawing=self._sensor_drawing_now()):
+            # Nothing ended: a delayed-start wait or an anti-crease watch has no
+            # cycle and only resets, and a probe out of an end still waiting for
+            # its label goes back to that end. The press does not answer "Cycle
+            # finished" (PR #558 review); a recording it stopped still does.
             self._notify_update()
             return stopped_recording
 

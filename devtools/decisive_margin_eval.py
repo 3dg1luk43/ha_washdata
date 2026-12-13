@@ -253,7 +253,9 @@ def _first_kept_piece(
 ) -> tuple[list[str | None], float | None, list[list[Any]], int]:
     """``(shown, commit_t, changes, ending_commits)`` of the replay's first kept
     piece: every programme displayed, the first commit's time, every displayed
-    change and the commits made while ENDING."""
+    change and the commits made while ENDING. ``shown`` is None when the replay
+    ends inside a discarded piece: there is no kept piece to score (PR #558
+    review)."""
     shown: list[str | None] = []
     commit_t = None
     # Register item 531: every displayed change with the detector state it
@@ -306,6 +308,8 @@ def _first_kept_piece(
             changes.append([t_s, det_state, None, None, t_s])
         elif etype == "finished":
             break
+    if discarded_piece:
+        return None, None, [], 0
     return shown, commit_t, changes, ending_commits
 
 
@@ -318,6 +322,8 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
     doc, base, store, cfg, opts = dev
     eg = _eg()
     playground = eg.playground
+    from custom_components.ha_washdata import notification_rules as notif_rules  # noqa: PLC0415
+
     device_type = (doc.get("device_fingerprint") or {}).get("device_type")
     try:
         prebuilt = playground._build_match_snapshots(store)  # noqa: SLF001
@@ -356,6 +362,11 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
         shown, commit_t, changes, ending_commits = _first_kept_piece(
             sim.get("events") or [], fold
         )
+        if shown is None:
+            # Every piece the replay produced was discarded: nothing kept to
+            # score, counted apart from a failed replay (PR #558 review).
+            rows.append({"device_type": device_type, "no_kept": True})
+            continue
         right = [s == label for s in shown]
         # What the finish notification names (manager._async_cycle_end_steps): the
         # cycle-end label verdict when it passes, else the programme displayed at
@@ -374,6 +385,12 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
                 final = None
             if final is not None and final.best_profile and float(final.confidence or 0.0) >= 0.15:
                 notified = final.best_profile
+        if int(outcome.get("detected_count") or 0) > 1:
+            notify_excluded: str | None = "split"
+        elif not notif_rules.cycle_end_is_finish(outcome.get("status")):
+            notify_excluded = "not_finished"
+        else:
+            notify_excluded = None
         rows.append({
             "device_type": device_type,
             "scorable": _scorable(base, cyc),
@@ -397,9 +414,13 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             "commit_s": commit_t,
             # A split replay's verdict is its longest piece's, not the first's this
             # row scores: left out of the notify rate, counted (PR #558 review).
+            # A kept piece that ended interrupted sends no finish notification
+            # (notification_rules.cycle_end_is_finish): left out too, counted
+            # apart (PR #558 review).
             "notify_right": (
-                None if int(outcome.get("detected_count") or 0) > 1 else notified == label
+                None if notify_excluded else notified == label
             ),
+            "notify_excluded": notify_excluded,
             "label_reason": outcome.get("label_reason"),
             "label": label,
             "changes": changes,
@@ -502,12 +523,16 @@ def _print_bypass(total: Counter, loo: bool) -> None:
 
 def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
     skipped = Counter(str(r.get("device_type")) for r in rows if r.get("skipped"))
-    rows = [r for r in rows if not r.get("skipped")]
+    no_kept = Counter(str(r.get("device_type")) for r in rows if r.get("no_kept"))
+    rows = [r for r in rows if not r.get("skipped") and not r.get("no_kept")]
     print(f"live switching replay ({'LOO' if loo else 'IN-SAMPLE (flattering)'}),"
           " labelled cycles")
     if skipped:
         per = ", ".join(f"{k} {v}" for k, v in sorted(skipped.items()))
         print(f"replays skipped: {sum(skipped.values())} ({per})")
+    if no_kept:
+        per = ", ".join(f"{k} {v}" for k, v in sorted(no_kept.items()))
+        print(f"replays with no kept piece (every piece discarded): {sum(no_kept.values())} ({per})")
     hdr = (f"{'scope':<18}{'n':>5}{'commit':>8}{'1st right':>11}{'end right':>11}"
            f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
            f"{'min':>6}")
@@ -568,9 +593,15 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         "\nAll counted on the first piece of a split replay, up to its finish; notify"
         " leaves split replays out (its verdict is the longest piece's)."
     )
-    excluded = sum(1 for r in rows if "notify_right" in r and r["notify_right"] is None)
-    if excluded:
-        print(f"notify: {excluded} split replay(s) left out")
+    excluded = Counter(
+        r.get("notify_excluded") or "split" for r in rows
+        if "notify_right" in r and r["notify_right"] is None
+    )
+    if excluded["split"]:
+        print(f"notify: {excluded['split']} split replay(s) left out")
+    if excluded["not_finished"]:
+        print(f"notify: {excluded['not_finished']} replay(s) that did not finish left out"
+              " (no finish notification)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -594,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.switching:
         rows = [r for part in _map(_switching_rows, jobs, args.jobs) for r in part]
-        if not any(not r.get("skipped") for r in rows):
+        if not any(not r.get("skipped") and not r.get("no_kept") for r in rows):
             if rows:
                 # Every replay failed: said as such, and its rows kept, not taken
                 # for a corpus with nothing to replay (PR #558 review).

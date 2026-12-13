@@ -3211,7 +3211,15 @@ class CycleDetector:
         # follows, so real activity starts a new run.
         if self._quiet_pulse_run[0] != pulse.last_active:
             self._quiet_pulse_run = (pulse.last_active, 0.0)
-        self._quiet_pulse_run = (pulse.last_active, self._quiet_pulse_run[1] + span_s)
+        # Less any outage inside the pulse: Finish takes that off as unobserved
+        # already, and counted in both it left 177 of 181 s (PR #558 review).
+        unseen_s = sum(
+            max(0.0, (min(hi, timestamp) - max(lo, pulse.start)).total_seconds())
+            for lo, hi in self._unobserved_spans
+        )
+        self._quiet_pulse_run = (
+            pulse.last_active, self._quiet_pulse_run[1] + max(0.0, span_s - unseen_s)
+        )
         self._logger.debug(
             "Short %.0fW pulse (%.0fs) left the quiet timers alone (#474): "
             "quiet %.0fs",
@@ -5626,6 +5634,16 @@ class CycleDetector:
         last_real = self._last_real_reading_time
         if last_real is None or (timestamp - last_real).total_seconds() <= STANDBY_BAND_WINDOW_S:
             return False  # the window keeps a reading 600 s old: strictly more
+        # A finished user pause is not standby time: the level a change-only plug
+        # reported at the pause was carried over it, and the first tick after the
+        # Resume closed the cycle before the plug spoke again. As the flat-power
+        # stop, the window starts at the resume (PR #558 review).
+        if self._user_pause_spans and self._current_cycle_start is not None:
+            resumed = self._current_cycle_start + timedelta(
+                seconds=max(at + n for at, n in self._user_pause_spans)
+            )
+            if (timestamp - resumed).total_seconds() <= STANDBY_BAND_WINDOW_S:
+                return False
         power = float(self._power_readings[-1][1])
         if power < float(self._config.stop_threshold_w):
             return False  # below stop the keepalives reach the readings path
@@ -7511,7 +7529,7 @@ class CycleDetector:
             )
             self._ignore_power_until_idle = False
 
-    def user_stop(self, *, gate: EndGate = EndGate.USER_FINISH, drawing: bool = False) -> None:
+    def user_stop(self, *, gate: EndGate = EndGate.USER_FINISH, drawing: bool = False) -> bool:
         """Finish pressed (register item 753), or the External End Trigger.
 
         Finish means "it finished, WashData missed it": the stored end is the
@@ -7530,11 +7548,16 @@ class CycleDetector:
         the sampling throttle dropped), so the press is no finished run whatever
         the readings say (PR #558 review); on an External End it takes no tail
         floor and no tail cap from a quiet last reading.
+
+        Returns whether it ended a cycle: a probe handed back to an end still
+        waiting for its label, or a state with no cycle (an anti-crease watch, a
+        delayed-start wait) only resets, and the press must not read "Cycle
+        finished" (PR #558 review).
         """
         if self._state == STATE_OFF or (
             self._state == STATE_INTERRUPTED and self._end_label_pending
         ):
-            return
+            return False
         now = utc_now()
         back = self._probe_terminal_from
         if (
@@ -7547,7 +7570,8 @@ class CycleDetector:
             last_w = self._power_readings[-1][1] if self._power_readings else 0.0
             self._return_probe_to_terminal(now, last_w)
             self._arm_stop_lockout(now)
-            return
+            return False
+        ended = self._current_cycle_start is not None
         start = self._current_cycle_start or now
         if gate == EndGate.EXTERNAL:
             below_stop = not drawing and bool(self._power_readings) and (
@@ -7582,6 +7606,7 @@ class CycleDetector:
                 end_gate=gate,
             )
         self._arm_stop_lockout(now)
+        return ended
 
     def _note_stop_threshold(self, timestamp: datetime) -> None:
         """Remember the Stop Threshold this reading is judged under, and when it
