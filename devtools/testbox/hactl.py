@@ -46,10 +46,10 @@ import subprocess
 import sys
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiohttp
 
@@ -592,7 +592,7 @@ def _parse_since(raw: str | None) -> datetime | None:
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
-def _log_stamp(line: str) -> datetime | None:
+def _log_stamp(line: str, zone: tzinfo | None = None) -> datetime | None:
     """A log line's own time, aware, or None for a line without one. The log
     prefix and an ISO ``--since`` cannot be compared as text: "2026-12-07 14:00"
     sorts before "2026-12-07T13:00", so every line of the day was dropped."""
@@ -601,7 +601,7 @@ def _log_stamp(line: str) -> datetime | None:
         # its later instant; an error check may then keep extra lines, never
         # drop one (PR #558 review).
         return datetime.strptime(line[:23], "%Y-%m-%d %H:%M:%S.%f").replace(
-            tzinfo=ZoneInfo(BOX_TZ), fold=1
+            tzinfo=zone or ZoneInfo(BOX_TZ), fold=1
         )
     except ValueError:
         return None
@@ -620,9 +620,18 @@ async def cmd_errors(args: argparse.Namespace) -> int:
     interesting = []
     since = _parse_since(args.since)
     keep = since is None
+    zone: tzinfo | None = None
+    if since is not None:
+        try:
+            zone = ZoneInfo(BOX_TZ)
+        except ZoneInfoNotFoundError:
+            # The log's stamps are local to the box (PR #558 review).
+            print(f"errors --since needs time-zone data for {BOX_TZ}: install the "
+                  "system tzdata package or `pip install tzdata`", file=sys.stderr)
+            return 2
     for line in LOG_FILE.read_text(errors="replace").splitlines():
         if since is not None:
-            stamp = _log_stamp(line)
+            stamp = _log_stamp(line, zone)
             if stamp is not None:
                 keep = stamp >= since
             # A line without a stamp (a traceback's) goes with the line before it.

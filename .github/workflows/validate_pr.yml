@@ -19,6 +19,12 @@ on:
         description: "PR number to check now (blank: every open PR)"
         required: false
         default: ""
+      # A rerun of a failed daily close (PR #558 review): every PR, both checks first.
+      close:
+        description: "Also close PRs past their grace period (only with PR blank)"
+        type: boolean
+        required: false
+        default: false
 
 # Default to read-only; the jobs below opt into the write scopes they need.
 permissions:
@@ -27,7 +33,7 @@ permissions:
 # One sweep at a time; a newer one supersedes a slow one. The daily close has its own
 # group: a sweep that superseded it could not close (PR #558 review).
 concurrency:
-  group: validate-pr-${{ github.event.schedule == '0 11 * * *' && 'daily' || 'sweep' }}
+  group: validate-pr-${{ (github.event.schedule == '0 11 * * *' || github.event.inputs.close == 'true') && 'daily' || 'sweep' }}
   cancel-in-progress: true
 
 jobs:
@@ -52,6 +58,10 @@ jobs:
           script: |
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            // A notice is the workflow's own comment carrying the marker: a contributor
+            // quoting the marker is neither read, rewritten nor deleted (PR #558 review).
+            const isNotice = (c, marker) => !!c.body && c.body.includes(marker) &&
+              (c.user || {}).login === 'github-actions[bot]';
             // The open PRs (or the one asked for by hand), checked one by one so one
             // failing PR does not stop the rest.
             const wanted = String(((context.payload || {}).inputs || {}).pr || '').trim();
@@ -77,7 +87,7 @@ jobs:
             // oldest copy, so the two converge on one (PR #558 review).
             async function dedupeNotice(issueNumber, marker) {
               const all = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
-              const copies = all.filter(c => c.body && c.body.includes(marker)).sort((a, b) => a.id - b.id);
+              const copies = all.filter(c => isNotice(c, marker)).sort((a, b) => a.id - b.id);
               for (const extra of copies.slice(1)) {
                 await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id }).catch(e => {
                   if (e.status !== 404) throw e;
@@ -86,7 +96,7 @@ jobs:
             }
             // Every copy, for the same reason.
             async function deleteNotices(comments, marker) {
-              for (const c of comments.filter(x => x.body && x.body.includes(marker))) {
+              for (const c of comments.filter(x => isNotice(x, marker))) {
                 await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id }).catch(e => {
                   if (e.status !== 404) throw e;
                 });
@@ -131,7 +141,7 @@ jobs:
 
             // Find existing bot comment (paginate so the marker is not missed on busy PRs)
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: prNumber, per_page: 100 });
-            const existing = comments.find(c => c.body && c.body.includes(BOT_MARKER));
+            const existing = comments.find(c => isNotice(c, BOT_MARKER));
 
             if (isComplete) {
               // Remove warning label if present. Only "not there" is fine: a label
@@ -162,6 +172,7 @@ jobs:
               /Docs and CHANGELOG updated if the change is user-visible/i,
               /Breaking change\? Describe it and the migration path/i,
               /What problem does this solve, and how\?/i,
+              /How did you verify this\? Include HA version/i,
               /must already have the `accepted` label/i,
             ];
             const templatePresent = TEMPLATE_MARKS.some(re => re.test(prBody));
@@ -210,6 +221,10 @@ jobs:
               if (existing.body !== body) {
                 await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
               }
+              // Two copies a failed cleanup left are reduced to one (PR #558 review).
+              if (comments.filter(c => isNotice(c, BOT_MARKER)).length > 1) {
+                await dedupeNotice(prNumber, BOT_MARKER);
+              }
               // A label lost after the notice (a failed addLabels, a cancelled run)
               // is added again: close-stale selects by it (PR #558 review).
               if (!(current.labels || []).some(l => (typeof l === 'string' ? l : l.name) === LABEL)) {
@@ -245,6 +260,9 @@ jobs:
           script: |
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            // As check-completeness: only the workflow's own comment is a notice.
+            const isNotice = (c, marker) => !!c.body && c.body.includes(marker) &&
+              (c.user || {}).login === 'github-actions[bot]';
             const wanted = String(((context.payload || {}).inputs || {}).pr || '').trim();
             const prs = wanted
               ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
@@ -268,7 +286,7 @@ jobs:
             // oldest copy, so the two converge on one (PR #558 review).
             async function dedupeNotice(issueNumber, marker) {
               const all = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
-              const copies = all.filter(c => c.body && c.body.includes(marker)).sort((a, b) => a.id - b.id);
+              const copies = all.filter(c => isNotice(c, marker)).sort((a, b) => a.id - b.id);
               for (const extra of copies.slice(1)) {
                 await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id }).catch(e => {
                   if (e.status !== 404) throw e;
@@ -277,7 +295,7 @@ jobs:
             }
             // Every copy, for the same reason.
             async function deleteNotices(comments, marker) {
-              for (const c of comments.filter(x => x.body && x.body.includes(marker))) {
+              for (const c of comments.filter(x => isNotice(x, marker))) {
                 await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id }).catch(e => {
                   if (e.status !== 404) throw e;
                 });
@@ -444,12 +462,16 @@ jobs:
 
             // Existing bot notice on the PR (paginate so it is not missed on busy PRs).
             const prComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: prNumber, per_page: 100 });
-            const existingNotice = prComments.find(c => c.body && c.body.includes(BOT_MARKER));
+            const existingNotice = prComments.find(c => isNotice(c, BOT_MARKER));
             const upsertNotice = async (body) => {
               if (existingNotice) {
                 // Rewritten only when it changed: the sweep repeats every half hour.
                 if (existingNotice.body !== body) {
                   await github.rest.issues.updateComment({ owner, repo, comment_id: existingNotice.id, body });
+                }
+                // Two copies a failed cleanup left are reduced to one (PR #558 review).
+                if (prComments.filter(c => isNotice(c, BOT_MARKER)).length > 1) {
+                  await dedupeNotice(prNumber, BOT_MARKER);
                 }
               } else {
                 await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
@@ -489,7 +511,7 @@ jobs:
                 const PING_MARKER = `<!-- washdata-pending-approval-ping:pr-${prNumber} -->`;
                 try {
                   const issueComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issue.number, per_page: 100 });
-                  if (issueComments.some(c => c.body && c.body.includes(PING_MARKER))) continue; // pinged already
+                  if (issueComments.some(c => isNotice(c, PING_MARKER))) continue; // pinged already
                   await github.rest.issues.createComment({
                     owner,
                     repo,
@@ -542,7 +564,9 @@ jobs:
     needs: [check-completeness, check-issue-link]
     if: >-
       ${{ !cancelled()
-      && github.event_name == 'schedule' && github.event.schedule == '0 11 * * *'
+      && ((github.event_name == 'schedule' && github.event.schedule == '0 11 * * *')
+        || (github.event_name == 'workflow_dispatch' && github.event.inputs.close == 'true'
+            && github.event.inputs.pr == ''))
       && needs.check-completeness.outputs.done == 'true'
       && needs.check-issue-link.outputs.done == 'true' }}
     runs-on: ubuntu-latest
@@ -687,6 +711,21 @@ jobs:
             // clears, and the marker on the notice comment it posts and deletes.
             const ACCEPTED_ISSUE_LABELS = ['needs accepted issue', 'awaiting maintainer'];
             const ISSUE_LINK_BOT_MARKER = '<!-- pr-validator-issue-link-bot -->';
+            // Its localisation exemption too: a PR narrowed to translation files after
+            // the check read its files needs no issue (PR #558 review). True, false,
+            // or undefined when the file list could not be read (retried next run).
+            const isLocalizationFile = (f) => f.startsWith('custom_components/ha_washdata/translations/') ||
+              f === 'custom_components/ha_washdata/strings.json';
+            async function localizationOnly(number) {
+              try {
+                const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: number, per_page: 100 });
+                const names = files.flatMap(f => [f.filename, f.previous_filename].filter(Boolean));
+                return names.length > 0 && names.every(isLocalizationFile);
+              } catch (e) {
+                console.warn(`Could not list the files of PR #${number}: ${e.message}`);
+                return undefined;
+              }
+            }
 
             const closed = new Set();
             for (const rule of RULES) {
@@ -730,6 +769,11 @@ jobs:
                 }
 
                 if (rule.requiresAcceptedIssue) {
+                  const exempt = await localizationOnly(pr.number);
+                  if (exempt !== false) {
+                    console.log(`Skipped PR #${pr.number} - ${exempt ? 'translation-only now' : 'file list unreadable, retrying next run'}.`);
+                    continue;
+                  }
                   const accepted = await acceptedIssueLinked(currentPr.body);
                   if (accepted === undefined) {
                     console.log(`Skipped PR #${pr.number} - issue lookup failed, retrying next run.`);
@@ -754,7 +798,8 @@ jobs:
                       const prComments = await github.paginate(github.rest.issues.listComments, {
                         owner, repo, issue_number: pr.number, per_page: 100,
                       });
-                      const notice = prComments.find(c => c.body && c.body.includes(ISSUE_LINK_BOT_MARKER));
+                      const notice = prComments.find(c => c.body && c.body.includes(ISSUE_LINK_BOT_MARKER) &&
+                        (c.user || {}).login === 'github-actions[bot]');
                       if (notice) {
                         await github.rest.issues.deleteComment({ owner, repo, comment_id: notice.id });
                       }

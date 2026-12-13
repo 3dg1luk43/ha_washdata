@@ -116,7 +116,8 @@ startup, so after editing the integration:
 ## Driving it by hand
 
 `hactl.py` needs the repo venv (`aiohttp`); `$REPO/.venv/bin/python3 hactl.py`,
-or just `./hactl.py` if the venv is active.
+or just `./hactl.py` if the venv is active. `errors --since` also needs time-zone
+data (the system `tzdata` package, or `pip install tzdata`).
 
 ```bash
 ./hactl.py states sensor.test_dishwasher      # every WashData entity + value

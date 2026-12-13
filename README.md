@@ -108,7 +108,7 @@ wash + dry combination.
 
 A blip is never saved, however it ends (Finish and Cancel too): a run under 60 s that used under
 0.05 Wh. On a dishwasher a run under 5 min and 1 Wh that starts within 10 min of the previous end
-(its pump-out) is not saved either, unless you cancelled it: a Cancel keeps it as interrupted.
+(its pump-out) is not saved either, unless you ended it yourself: Finish and Cancel keep it.
 
 State meanings: `idle` means the display is on between cycles; `paused` covers quiet spells and a
 cycle halted on standby power (sub-state Stalled); `user_paused` is your own pause; `ending` is the

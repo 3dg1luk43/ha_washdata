@@ -867,11 +867,19 @@ def assemble(
     # above stay replay-only.
     retained: dict[int, Any] = {}
     m["retained"] = retained
+    # Rows whose replay was attempted and could not run (too few readings once
+    # throttled): kept as stored, but no evidence of how this arm ends them (PR
+    # #558 review).
+    unmeasured: list[int] = []
+    m["unmeasured"] = unmeasured
     for idx, src in enumerate(sources):
         rep = replays.get(idx)
         if rep is None:
             out.append(src)
-            retained[idx] = src.get("status") if isinstance(src, dict) else None
+            if idx in replays:
+                unmeasured.append(idx)
+            else:
+                retained[idx] = src.get("status") if isinstance(src, dict) else None
             # A kept (not replayed) cycle still ended: the next pump-out is measured
             # from it, as live measures it from that end. Its stored end, or start +
             # duration, stands in for the detection time (live's clock reads a little
@@ -1303,7 +1311,12 @@ def _without_learned(profiles: dict | None, cycle: dict, label: str) -> dict:
     #558 review). A length set by hand stays."""
     profiles = profiles or {}
     prof = profiles.get(label)
-    if not isinstance(prof, dict) or not shapes_profile(cycle, label):
+    if not isinstance(prof, dict):
+        return profiles
+    # A legacy programme made from this run points its sample at it with no
+    # ``duration_from_run``: its average is the run's own length (PR #558 review).
+    own_sample = cycle.get("id") is not None and prof.get("sample_cycle_id") == cycle.get("id")
+    if not shapes_profile(cycle, label) and not own_sample:
         return profiles
     return {**profiles, label: {**prof, "avg_duration": None}}
 
@@ -1723,6 +1736,8 @@ class DeviceLoop:
         return {
             "device": self.title, "device_type": self.device_type, "cycles": len(self.past),
             "kept": kept,
+            "unmeasured": [_row_key(self.past[i].get("id"), i)
+                           for i in replay.get("unmeasured") or []],
             "replayable": sum(1 for c in self.past if _replayable(c)),
             "rounds": self.history, "keys": keys,
             "fixed_point": not final_updates and not (self.history and self.history[-1].get("refused")),
@@ -2177,8 +2192,10 @@ def _arm_view(r: dict) -> dict[str, Any]:
         for key in row.get("applied") or {}:
             offered.add(key)
             if key in CORRECTION_KEYS:
-                no_owners |= not isinstance(owners, dict)
+                # Each applied correction names its owner: two reports with none
+                # cannot be told apart (PR #558 review).
                 owner = owners.get(key) if isinstance(owners, dict) else None
+                no_owners |= not owner
                 corrections.add(f"{key} ({owner or '?'})")
     rounds = r.get("rounds") or [{}]
     return {
@@ -2188,6 +2205,7 @@ def _arm_view(r: dict) -> dict[str, Any]:
         # An id-less legacy cycle by its source position (PR #558 review).
         "erased_ids": {_row_key(d.get("id"), d.get("idx")) for d in r.get("erased") or []},
         "kept": set(r.get("kept") or []),
+        "unmeasured": set(r.get("unmeasured") or []),
         "standby_advisory": bool(rounds[-1].get("standby_advisory")),
         "relabelled": int(r.get("relabelled") or 0),
     }
@@ -2237,9 +2255,13 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
         more = sorted(str(i) for i in a["erased_ids"] - b["erased_ids"])
         if more:
             bad.append(f"{r['device']}: erased {more}, which the baseline kept")
-        lost = sorted(b["kept"] - a["kept"] - a["erased_ids"])
+        lost = sorted(b["kept"] - a["kept"] - a["erased_ids"] - a["unmeasured"])
         if lost:
             bad.append(f"{r['device']}: {lost} not kept whole, which the baseline kept")
+        unmeasured = sorted((b["kept"] - a["kept"]) & a["unmeasured"])
+        if unmeasured:
+            bad.append(f"{r['device']}: {unmeasured} could not be replayed in the arm "
+                       "(unmeasured), which the baseline kept")
     return bad
 
 

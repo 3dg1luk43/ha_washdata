@@ -423,3 +423,18 @@ test('detail: a missing primary entity disables the controls (PR #558 review)', 
   await page.evaluate((c: any) => (window as any).__card.setConfig(c), cfg);
   await expect.poll(off).toEqual([false, false]);
 });
+
+test('detail: the program select comes back with its entity (PR #558 review)', async ({ page }) => {
+  // The missing-entity branch disabled the select, and the recovery path refreshed
+  // its options but never enabled it again.
+  const cfg = { entity: 'sensor.wm_state', layout: 'detail', buttons: ['program'] };
+  await mount(page, cfg, RUN);
+  const off = async () => page.evaluate(() =>
+    (window as any).__card.shadowRoot.getElementById('prog-select').hasAttribute('disabled'));
+  expect(await off()).toBe(false);
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.gone', layout: 'detail', buttons: ['program'] }));
+  await expect(page.locator('ha-washdata-card').locator('#title')).toContainText('Entity not found');
+  expect(await off()).toBe(true);
+  await page.evaluate((c: any) => (window as any).__card.setConfig(c), cfg);
+  await expect.poll(off).toBe(false);
+});

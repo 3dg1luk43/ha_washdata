@@ -1077,7 +1077,9 @@ _PANEL_STORE_FILE = "ha_washdata_panel"
 _PANEL_DATA_KEY = "ha_washdata_panel_cfg"
 _SIDEBAR_APPLY_PENDING_KEY = f"{DOMAIN}_sidebar_apply_pending"
 _SIDEBAR_SAVE_LOCK_KEY = f"{DOMAIN}_sidebar_save_lock"
-_UNSET = object()
+# The sidebar choice being saved: written with every panel config save meanwhile,
+# and published to the panel config only once it reads back (PR #558 review).
+_SIDEBAR_STAGED_KEY = f"{DOMAIN}_sidebar_staged"
 
 _LEVEL_RANK = {"none": 0, "read": 1, "edit": 2, "full": 3}
 _PANEL_TABS = ("status", "history", "profiles", "settings", "automations", "tools", "panel", "ml_lab", "playground")
@@ -1309,9 +1311,9 @@ async def async_set_panel_in_sidebar(
 
 async def _async_set_panel_in_sidebar_locked(hass: HomeAssistant, shown: bool) -> bool:
     await async_load_panel_config(hass)
-    panel = _panel_data(hass).setdefault("panel", {})
-    before = panel.get("show_in_sidebar", _UNSET)
-    panel["show_in_sidebar"] = bool(shown)
+    # Staged, not published: a panel registering during the save reads the
+    # previous choice, and a failed save leaves nothing to restore (PR #558 review).
+    hass.data[_SIDEBAR_STAGED_KEY] = bool(shown)
     try:
         await _save_panel_data(hass)
         # HA's Store logs a failed write (a full disk) and returns normally, so
@@ -1325,20 +1327,14 @@ async def _async_set_panel_in_sidebar_locked(hass: HomeAssistant, shown: bool) -
             raise HomeAssistantError("the sidebar choice did not reach the disk")
     except Exception:  # noqa: BLE001
         # Not saved: the previous choice stays, so a later save of another panel
-        # setting cannot persist this one (PR #558 review). In the panel config
-        # published now: a panel save during the await replaced it with a copy that
-        # holds this choice, and the one changed above is no longer read (PR #558
-        # review). Left alone when that copy holds another value.
-        current = _panel_data(hass).get("panel")
-        for target in {id(panel): panel, id(current): current}.values():
-            if not isinstance(target, dict) or target.get("show_in_sidebar") is not bool(shown):
-                continue
-            if before is _UNSET:
-                target.pop("show_in_sidebar", None)
-            else:
-                target["show_in_sidebar"] = before
+        # setting cannot persist this one (PR #558 review).
         _LOGGER.warning("Could not save the WashData sidebar choice", exc_info=True)
         return False
+    finally:
+        hass.data.pop(_SIDEBAR_STAGED_KEY, None)
+    # Published in the panel config as it is now: a panel save during the await
+    # may have replaced it (PR #558 review).
+    _panel_data(hass).setdefault("panel", {})["show_in_sidebar"] = bool(shown)
     from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel
 
     applied = async_update_panel_sidebar(hass, bool(shown)) is not False
@@ -1356,7 +1352,12 @@ def sidebar_apply_pending(hass: HomeAssistant) -> bool:
 async def _save_panel_data(hass: HomeAssistant) -> None:
     holder = hass.data.get(_PANEL_DATA_KEY)
     if holder:
-        await holder["store"].async_save(holder["data"])
+        data = holder["data"]
+        staged = hass.data.get(_SIDEBAR_STAGED_KEY)
+        if isinstance(staged, bool):
+            # A sidebar choice being saved is not lost to this save (PR #558 review).
+            data = {**data, "panel": {**(data.get("panel") or {}), "show_in_sidebar": staged}}
+        await holder["store"].async_save(data)
 
 
 def _effective_level(hass: HomeAssistant, user: Any, entry_id: str | None) -> str:

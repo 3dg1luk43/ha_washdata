@@ -429,6 +429,10 @@ class StoreBridge:
         downsampled = await self._hass.async_add_executor_job(
             _downsample, [[p[0], p[1]] for p in pts]
         )
+        # A cancel asked for meanwhile starts no lookup, which can wait on the
+        # store (PR #558 review).
+        if should_cancel is not None and should_cancel():
+            return {"cancelled": True}
         p_id = profile_id(device_id(store_type, brand, model), program)
         prior = await self._already_shared(
             local_cycle_id, p_id, store_cycle_id(p_id, downsampled),
@@ -465,21 +469,31 @@ class StoreBridge:
                 return False
             return _consent_holds(self._hass, acct)
 
+        intended: list[str] = []
         try:
-            if not _consent_holds(self._hass, acct):
-                return {"error": "not_connected"}
-            new_id = await self._client.upload_reference_cycle(
-                acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
-                meta, downsampled, stats, derive_qc(cyc), may_publish=_may_publish,
-            )
-            if not new_id and cancelled:
-                return {"cancelled": True}
-            if not new_id:
-                # A name outside the store's English rule (item 751) gets its own message.
-                return self._client.last_refusal() or {
-                    "error": "upload_failed", "detail": self._client.last_error()}
-        finally:
-            lock.release()
+            try:
+                if not _consent_holds(self._hass, acct):
+                    return {"error": "not_connected"}
+                new_id = await self._client.upload_reference_cycle(
+                    acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
+                    meta, downsampled, stats, derive_qc(cyc), may_publish=_may_publish,
+                    _intended=intended,
+                )
+                if not new_id and cancelled:
+                    return {"cancelled": True}
+                if not new_id:
+                    # A name outside the store's English rule (item 751) gets its own message.
+                    return self._client.last_refusal() or {
+                        "error": "upload_failed", "detail": self._client.last_error()}
+            finally:
+                lock.release()
+        except asyncio.CancelledError:
+            # A reload while the store's reply was awaited: the cycle may be in. Its
+            # marker stays (not reported as shared), so a renamed program does not
+            # share it again; a lookup clears it if the copy is absent (PR #558 review).
+            if intended:
+                await self._mark_shared([(local_cycle_id, intended[-1], p_id, program.strip())])
+            raise
         await self._mark_shared([(local_cycle_id, new_id, p_id, program.strip())])
         return {"store_cycle_id": new_id}
 
@@ -623,6 +637,8 @@ class StoreBridge:
             downsampled = await self._hass.async_add_executor_job(
                 _downsample, [[p[0], p[1]] for p in pts]
             )
+            if should_cancel is not None and should_cancel():
+                return dict(cancelled)
             p_id = profile_id(d_id, program)
             prior = await self._already_shared(
                 cid, p_id, store_cycle_id(p_id, downsampled),

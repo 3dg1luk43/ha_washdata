@@ -11075,6 +11075,10 @@ class HaWashdataPanel extends HTMLElement {
       // other post-await writers use.
       if (!this._isActiveEntry(eid)) return true;
       this._opts = { ...this._opts, ...patch };
+      // With a cascade still staged, Save diffs against _preCascadeOpts: it takes
+      // what this wrote, so typing the earlier value back is still sent; the
+      // cascade stays staged (PR #558 review).
+      if (this._preCascadeOpts) this._preCascadeOpts = { ...this._preCascadeOpts, ...patch };
       // The value is saved now, so a stale pending copy must not shadow it on the
       // next render of the Settings form.
       for (const k of Object.keys(patch)) {

@@ -223,3 +223,20 @@ def test_the_held_tail_resumes_from_the_last_tail_reading(monkeypatch):
     (first_tick, last_real, _until), = calls
     assert first_tick == t0 + timedelta(seconds=75)   # on its phase, after the 30 s reading
     assert last_real == (t0 + timedelta(seconds=30), 0.0)
+
+
+def test_a_short_watchdog_interval_still_reaches_the_natural_close():
+    """PR #558 review r37: with a 2 s watchdog the continuation's one call ran out
+    of its 960-tick budget about 960 s past the tail, the keepalives stopped, and a
+    15,000 s Min Off Gap cycle was force-ended at the 16,200 s cap instead of
+    closing; the 30 s default covers the gap in one call."""
+    ends = {}
+    for wd in (2, 30):
+        opts = {**OPTIONS, "min_off_gap": 15000, "watchdog_interval": wd}
+        pts = [[float(t), 500.0] for t in range(0, 900, 30)] + [[900.0, 0.0]]
+        cfg = build_detector_config(opts, {}, "washing_machine")
+        cycle = {"id": f"c559w{wd}", "start_time": T0.isoformat(), "power_data": pts}
+        harness = eg._simulate(cycle, cfg, None, opts, None)  # noqa: SLF001
+        assert harness["outcome"]["termination_reason"] != "force_stopped", wd
+        ends[wd] = eg._end_offset(harness["events"])  # noqa: SLF001
+    assert ends[2] is not None and 870 + 15000 <= ends[2] <= ends[30]  # quiet from 870 s

@@ -21,3 +21,23 @@ def test_a_line_in_the_repeated_hour_is_not_dropped() -> None:
 def test_an_ordinary_line_is_unchanged() -> None:
     stamp = hactl._log_stamp("2026-12-07 14:00:00.000 ERROR x")  # noqa: SLF001
     assert stamp is not None and stamp.utcoffset().total_seconds() == 3600
+
+
+async def test_missing_zone_data_is_a_clear_error(tmp_path, monkeypatch, capsys) -> None:
+    """r37: a host without zone data (no system tzdata, no Python ``tzdata``) raised
+    ZoneInfoNotFoundError at the first stamped line; the check then said only that
+    the log could not be read."""
+    import argparse
+    from zoneinfo import ZoneInfoNotFoundError
+
+    log = tmp_path / "home-assistant.log"
+    log.write_text("2026-12-07 14:00:00.000 ERROR x\n")
+    monkeypatch.setattr(hactl, "LOG_FILE", log)
+
+    def _no_zone(_key):  # noqa: ANN001
+        raise ZoneInfoNotFoundError("No time zone found with key Europe/Prague")
+
+    monkeypatch.setattr(hactl, "ZoneInfo", _no_zone)
+    args = argparse.Namespace(since="2026-12-07T13:00:00Z", strict=False)
+    assert await hactl.cmd_errors(args) == 2
+    assert "tzdata" in capsys.readouterr().err

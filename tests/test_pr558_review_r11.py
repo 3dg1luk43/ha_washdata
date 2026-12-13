@@ -409,21 +409,21 @@ async def test_the_brand_is_read_under_its_cleaned_id() -> None:
     from tests.test_store_client import _client, _Resp, _Session
 
     s = _Session()
+    s.queue_get(_Resp(404, {}))  # no brand under the raw id (r37: read first)
     s.queue_get(_Resp(200, {"name": ".../brands/de'longhi", "fields": {}}))
     c = _client(s)
     assert await c.get_brand("De’Longhi") is not None
-    assert s.gets[0][0].endswith("/brands/de%27longhi")
+    assert s.gets[1][0].endswith("/brands/de%27longhi")
 
 
 async def test_an_older_raw_brand_id_is_still_found() -> None:
     from tests.test_store_client import _client, _Resp, _Session
 
     s = _Session()
-    s.queue_get(_Resp(404, {}))
     s.queue_get(_Resp(200, {"name": ".../brands/de’longhi", "fields": {}}))
     c = _client(s)
     assert await c.get_brand("De’Longhi") is not None
-    assert len(s.gets) == 2
+    assert len(s.gets) == 1
 
 
 async def test_one_cycle_under_two_programs_is_refused_before_upload(hass) -> None:

@@ -610,7 +610,10 @@ def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
     def res(applied: dict, erased: int) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
                 "erased": [{}] * erased,
-                "rounds": [{"applied": applied, "owners": {}, "standby_advisory": False}]}
+                "rounds": [{"applied": applied, "standby_advisory": False,
+                            # Each applied correction names its owner (PR #558 review r37).
+                            "owners": {k: loop.OWNER_STANDBY_FLOOR for k in applied
+                                       if k in loop.CORRECTION_KEYS}}]}
 
     assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
     bad = loop.compare_relabel([res({}, 0)], [res({"stop_threshold_w": [1, 2]}, 1)])

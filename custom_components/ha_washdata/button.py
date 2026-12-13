@@ -137,6 +137,21 @@ async def async_setup_entry(
         ))
 
     @callback
+    def _press_area_changed(event_data: Any) -> bool:
+        # Finish's area moved to another floor (PR #558 review): a floor press
+        # reads the area's floor, so the same settled check runs.
+        if event_data.get("action") != "update":
+            return False
+        registry = er.async_get(hass)
+        finish = registry.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_force_end")
+        reg = registry.async_get(finish) if finish else None
+        return reg is not None and event_data.get("area_id") in _press_scope(hass, reg)["area_id"]
+
+    entry.async_on_unload(hass.bus.async_listen(
+        ar.EVENT_AREA_REGISTRY_UPDATED, _on_script_change, event_filter=_press_area_changed
+    ))
+
+    @callback
     def _cancel_script_check() -> None:
         for cancel in script_check:
             cancel()
@@ -311,10 +326,23 @@ def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]
             # A template as the whole target, read as one naming it (PR #558 review).
             if _template_names(config.get("target"), needles):
                 return True
-        return any(_presses_by_scope(v, scope, needles) for v in config.values())
+        # Only action steps press: a trigger's or an event's data, a condition or
+        # variables shaped like a press are not one (PR #558 review).
+        return any(
+            _presses_by_scope(v, scope, needles)
+            for k, v in config.items() if k not in _NOT_ACTION_KEYS
+        )
     if isinstance(config, list):
         return any(_presses_by_scope(v, scope, needles) for v in config)
     return False
+
+
+# Keys of an automation or script config whose values are never action steps.
+_NOT_ACTION_KEYS = frozenset({
+    "trigger", "triggers", "condition", "conditions", "if", "while", "until",
+    "event_data", "event_data_template", "variables", "data", "data_template",
+    "target", "fields",
+})
 
 
 def _scoped_or_template_users(

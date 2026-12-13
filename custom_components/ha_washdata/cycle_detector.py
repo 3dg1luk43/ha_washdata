@@ -7689,6 +7689,12 @@ class CycleDetector:
         ts = dt_util.as_utc(timestamp)
         if self._dropped_active_at is None or ts > self._dropped_active_at:
             self._dropped_active_at = ts
+            # Finish's quiet restarts after it, so an accepted pulse of this quiet
+            # run before it is in no window Finish reads, as on a lowered Stop
+            # (PR #558 review). One still open now is over-counted, the safe way.
+            run_from, _pulse_s = self._quiet_pulse_run
+            if run_from is not None and ts > run_from:
+                self._quiet_pulse_run = (run_from, 0.0)
 
     def _finish_trusted(self, now: datetime) -> bool:
         """Whether a Finish at ``now`` describes a finished run (register item 753).
@@ -8003,6 +8009,11 @@ class CycleDetector:
             "last_real_reading": self._last_real_reading_for_snapshot(),
             "stop_lowered_at": (
                 self._stop_lowered_at.isoformat() if self._stop_lowered_at else None
+            ),
+            # The latest above-Stop report the throttle dropped: Finish's quiet
+            # starts after it across a restart too (PR #558 review).
+            "dropped_active_at": (
+                self._dropped_active_at.isoformat() if self._dropped_active_at else None
             ),
             "snapshot_at": saved_at.isoformat(),
             "unobserved_spans": [
@@ -8617,6 +8628,7 @@ class CycleDetector:
                 seen_w = None
             self._stop_w_seen = seen_w if seen_w is not None and math.isfinite(seen_w) else None
             self._stop_lowered_at = self._restored_time(snapshot.get("stop_lowered_at"))
+            self._dropped_active_at = self._restored_time(snapshot.get("dropped_active_at"))
 
         except Exception:  # pylint: disable=broad-exception-caught
             self.restore_error = traceback.format_exc()

@@ -48,6 +48,22 @@ jobs:
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const MARKER = '<!-- templateless-issue-autoclose -->';
+            // A notice is this workflow's own comment carrying the marker: a
+            // contributor quoting it is neither counted nor deleted (PR #558 review).
+            const isNotice = c => !!c.body && c.body.includes(MARKER) &&
+              (c.user || {}).login === 'github-actions[bot]';
+            // Every copy but the oldest goes: two runs, or a cleanup that failed,
+            // can leave more than one (PR #558 review).
+            async function dedupeNotices(number) {
+              const all = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const copies = all.filter(isNotice).sort((a, b) => a.id - b.id);
+              for (const extra of copies.slice(1)) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id })
+                  .catch(e => { if (e.status !== 404) throw e; });
+              }
+            }
             const EXEMPT = ['OWNER', 'MEMBER', 'COLLABORATOR'];
             const SWEEP_DAYS = 7;
 
@@ -71,6 +87,17 @@ jobs:
               'No Evidence Needed', 'Export / Diagnostics / Log File',
               'No Device Data Needed', 'Device Data',
             ];
+            // One heading is enough when it is one only our forms carry, exactly as
+            // the form renders it (`### Label`, its case): a partly filled template
+            // pasted over the API keeps that much (PR #558 review). A generic one
+            // ("Expected Behavior") or a hand-written variant still needs a second.
+            const FORM_HEADINGS = [
+              'Describe the Bug', 'WashData Integration Version', 'Logs / Error Evidence',
+              'Before You Submit', 'Contributing a Fix', 'No Evidence Needed',
+              'Export / Diagnostics / Log File', 'Related Device Type',
+              'Contributing an Implementation', 'No Device Data Needed', 'Device Data',
+              'Page / Section', 'What is Wrong or Missing?',
+            ];
             const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const labelNames = issue => (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
             const usedTemplate = issue => {
@@ -79,7 +106,10 @@ jobs:
               const headings = KNOWN_HEADINGS.filter(
                 h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
               ).length;
-              return { hasTemplateLabel, headings, used: hasTemplateLabel || headings >= 2 };
+              const formHeading = FORM_HEADINGS.some(
+                h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm').test(body)
+              );
+              return { hasTemplateLabel, headings, used: hasTemplateLabel || headings >= 2 || formHeading };
             };
 
             let candidates;
@@ -123,7 +153,7 @@ jobs:
                 const comments = await github.paginate(github.rest.issues.listComments, {
                   owner, repo, issue_number: issue.number, per_page: 100,
                 });
-                let notices = comments.filter(c => c.body && c.body.includes(MARKER));
+                let notices = comments.filter(isNotice);
                 let alreadyNoticed = notices.length > 0;
                 if (context.eventName === 'schedule') {
                   // The listing is minutes old by now: a maintainer may have labelled
@@ -150,7 +180,7 @@ jobs:
                   }
                   // A notice the opened-event run posted while the sweep ran counts:
                   // no second one (PR #558 review).
-                  notices = freshComments.filter(c => c.body && c.body.includes(MARKER));
+                  notices = freshComments.filter(isNotice);
                   alreadyNoticed = notices.length > 0;
                   const events = await github.paginate(github.rest.issues.listEvents, {
                     owner, repo, issue_number: issue.number, per_page: 100,
@@ -206,15 +236,10 @@ jobs:
                   });
                   // The opened-event run and a sweep can both read no notice and both
                   // post one: the older stays (PR #558 review).
-                  const all = await github.paginate(github.rest.issues.listComments, {
-                    owner, repo, issue_number: issue.number, per_page: 100,
-                  });
-                  const copies = all.filter(c => c.body && c.body.includes(MARKER))
-                    .sort((a, b) => a.id - b.id);
-                  for (const extra of copies.slice(1)) {
-                    await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id })
-                      .catch(e => { if (e.status !== 404) throw e; });
-                  }
+                  await dedupeNotices(issue.number);
+                } else if (notices.length > 1) {
+                  // Copies an earlier cleanup failed to remove (PR #558 review).
+                  await dedupeNotices(issue.number);
                 }
 
                 if (context.eventName === 'schedule') {
@@ -227,6 +252,17 @@ jobs:
                   if (last.some(c => EXEMPT.includes(c.author_association) &&
                       (c.user || {}).type !== 'Bot')) {
                     console.log(`#${issue.number}: a maintainer commented - leaving it.`);
+                    continue;
+                  }
+                  // A maintainer's reopen after the events were read above (the
+                  // author closed it, a maintainer opened it again) keeps it, as it
+                  // does when read first (PR #558 review).
+                  const lastEvents = await github.paginate(github.rest.issues.listEvents, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  const author = (issue.user || {}).login;
+                  if (lastEvents.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
+                    console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
                     continue;
                   }
                 }
@@ -381,15 +417,28 @@ jobs:
             const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const headingRe = h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im');
 
+            // As close-templateless-issues: one heading only that template's form
+            // carries, exactly as it renders it, is that template (PR #558 review).
+            const FORM_ONLY = {
+              'bug': ['Describe the Bug', 'WashData Integration Version', 'Logs / Error Evidence',
+                      'Contributing a Fix', 'No Evidence Needed', 'Export / Diagnostics / Log File'],
+              'feature request': ['Related Device Type', 'Contributing an Implementation',
+                                  'No Device Data Needed', 'Device Data'],
+              'documentation': ['Page / Section', 'What is Wrong or Missing?'],
+            };
+            const formRe = h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm');
+
             const scored = Object.entries(DISTINCTIVE)
               .map(([label, hs]) => [label, hs.filter(h => headingRe(h).test(body)).length])
               .sort((a, b) => b[1] - a[1]);
             const [best, bestHits] = scored[0];
             const runnerUpHits = scored[1] ? scored[1][1] : 0;
+            const formHit = (FORM_ONLY[best] || []).some(h => formRe(h).test(body));
 
-            // Need at least two distinctive headings, and a clear winner, before
-            // labelling. A single stray heading must never mislabel a report.
-            if (bestHits < 2 || bestHits === runnerUpHits) {
+            // Need at least two distinctive headings (or one form-only one), and a
+            // clear winner, before labelling. A single stray heading must never
+            // mislabel a report.
+            if ((bestHits < 2 && !formHit) || bestHits === runnerUpHits) {
               console.log(`#${issue.number}: no clear template (${JSON.stringify(scored)}) - leaving unlabelled.`);
               return;
             }

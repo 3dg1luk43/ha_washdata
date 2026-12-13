@@ -49,7 +49,7 @@ class _Client(FakeClient):
         self.existing = None  # when set, only these ids exist
         self.exists_calls = []
 
-    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None):
+    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None, _intended=None):
         self.uploads += 1
         self.uploaded = {"meta": meta}
         return _real_id(meta, points)

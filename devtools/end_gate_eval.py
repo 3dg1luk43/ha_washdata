@@ -1029,7 +1029,17 @@ def _simulate_all_events(
             if nxt is not None and wd > 0 and nxt <= last_tail[0]:
                 k = math.floor((last_tail[0] - nxt).total_seconds() / wd) + 1
                 sim._wd_next = nxt + timedelta(seconds=wd * k)  # noqa: SLF001
-        sim._watchdog_ticks(cap)  # noqa: SLF001
+        # Every tick to the deadline, as the live watchdog keeps ticking: one call
+        # stops at its keepalive budget, which a 1-3 s interval spends long before
+        # a long Min Off Gap closes (PR #558 review). Each call resumes from
+        # ``_wd_next``; a call that does not advance it ends the loop.
+        while sim.watchdog_s > 0 and det.state in _RUN_STATES:
+            before = sim._wd_next  # noqa: SLF001
+            if before is None or before >= cap:
+                break
+            sim._watchdog_ticks(cap)  # noqa: SLF001
+            if sim._wd_next == before:  # noqa: SLF001
+                break
         if det.state in _RUN_STATES:
             # Open at the deadline: force-ended there, no step past it (PR #558 review).
             sim.cursor["t"] = (cap - sim.base).total_seconds()

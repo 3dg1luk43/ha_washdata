@@ -102,7 +102,7 @@ class FakeClient:
     async def rate_device(self, rt, uid, did, rating):
         self.rated = {"rt": rt, "uid": uid, "did": did, "rating": rating}
         return True
-    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None):
+    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None, _intended=None):
         self.uploaded = {"uid": uid, "name": name, "meta": meta, "points": points, "stats": stats, "qc": qc}
         return "newcycle"
     async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None, may_publish=None):

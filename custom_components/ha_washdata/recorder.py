@@ -21,6 +21,7 @@ import copy
 import logging
 import uuid
 from datetime import datetime
+from collections.abc import Callable
 from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
@@ -57,12 +58,20 @@ class RecorderStore(Store[dict[str, Any]]):
     #: Whether the last write failed. HA logs a failed write and tells its caller
     #: nothing, so the recorder could not shorten the next wait (PR #558 review).
     last_write_failed = False
+    #: Called after a failed write; the recorder schedules its retry there, as a
+    #: change-only plug may send no further reading to do it (PR #558 review).
+    on_write_failed: Callable[[], None] | None = None
 
     async def _async_write_data(self, *args: Any, **kwargs: Any) -> None:
         try:
             await super()._async_write_data(*args, **kwargs)
         except Exception:
             self.last_write_failed = True
+            if self.on_write_failed is not None:
+                try:
+                    self.on_write_failed()
+                except Exception:  # noqa: BLE001 - never mask the write's own error
+                    _LOGGER.debug("Recorder retry scheduling failed", exc_info=True)
             raise
         self.last_write_failed = False
 
@@ -91,6 +100,7 @@ class CycleRecorder:
         self.hass = hass
         self.entry_id = entry_id
         self._store = RecorderStore(hass, STORAGE_VERSION, f"{STORAGE_KEY_RECORDER}.{entry_id}")
+        self._store.on_write_failed = self._retry_failed_write
 
         # State
         self._is_recording = False
@@ -282,6 +292,17 @@ class CycleRecorder:
         self._buffer = []
         self._last_power = None
         await self._async_save()
+
+    def _retry_failed_write(self) -> None:
+        """Schedule the short retry of a failed write while recording (PR #558 review).
+
+        A save at stop, clear or retirement replaces it; a retired instance takes
+        no more readings, so it schedules none."""
+        if not self._is_recording or self._retired:
+            return
+        self._store.async_delay_save(self._data, _SAVE_MIN_DELAY_S)
+        self._save_pending = True
+        self._pending_delay_s = _SAVE_MIN_DELAY_S
 
     def process_reading(self, power: float) -> None:
         """Process a power reading (synchronous to avoid blocking loop)."""

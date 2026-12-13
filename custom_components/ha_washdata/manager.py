@@ -8425,6 +8425,7 @@ class WashDataManager:
                 self._logger.exception("Cycle-end learning pass failed")
 
         # Send notification if enabled
+        finish_held = False
         if announce_finish and (self._notify_finish_services or self._notify_actions):
             msg_template = self.config_entry.options.get(CONF_NOTIFY_FINISH_MESSAGE, DEFAULT_NOTIFY_FINISH_MESSAGE)
             duration_min = int(cycle_data['duration'] / 60)
@@ -8506,6 +8507,7 @@ class WashDataManager:
                 event_type=NOTIFY_EVENT_FINISH,
                 extra_vars=finish_vars,
             )
+            finish_held = self._last_dispatch_deferred
 
         # #446: end the iOS Live Activity now that the finished alert has gone out.
         # Only when one was actually started, so a device that never ran an activity
@@ -8513,13 +8515,19 @@ class WashDataManager:
         if live_activity_running:
             self._end_live_activity()
         if handover_owed and announce_finish and start_card_sent is not None:
+            # A finished card held (quiet hours, nobody home) replaces nothing yet:
+            # its phones are cleared too, unless it goes out first (PR #558 review).
             finish_phones = {_notify_key(s) for s in self._notify_finish_services}
             rest = [
                 s for s in self._notify_live_services
-                if _notify_key(s) not in replaced_before | finish_phones
+                if _notify_key(s) not in replaced_before
+                and (finish_held or _notify_key(s) not in finish_phones)
             ]
             if rest:
-                self._schedule_start_card_end_clear(rest, start_card_sent)
+                self._schedule_start_card_end_clear(
+                    rest, start_card_sent,
+                    while_held=finish_phones if finish_held else frozenset(),
+                )
 
         # C2: milestone (cycle-count achievement) notification. Fires at most once per
         # cycle, only when the cycle actually persisted (so the lifetime count is real)
@@ -10443,11 +10451,16 @@ class WashDataManager:
 
         self._remove_lifecycle_handover_timer = async_call_later(self.hass, delay, _fire)
 
-    def _schedule_start_card_end_clear(self, services: list[str], sent: datetime) -> None:
+    def _schedule_start_card_end_clear(
+        self, services: list[str], sent: datetime,
+        while_held: frozenset[str] | set[str] = frozenset(),
+    ) -> None:
         """Clear the start card on ``services`` once it has been shown
         ``START_CARD_MIN_VISIBLE_S`` (#553's wait: a clear landing first leaves the
         card), for a cycle that ended inside that minute with a finished card sent
-        only to other phones (PR #558 review). A newer start card cancels it."""
+        only to other phones (PR #558 review). A newer start card cancels it.
+        ``while_held``: phones whose finished card was held; they are cleared only
+        while it still waits, never after it replaced the start card."""
         self._cancel_start_card_end_clear()
         delay = max(
             0.0, START_CARD_MIN_VISIBLE_S - (utc_now() - sent).total_seconds()
@@ -10456,9 +10469,20 @@ class WashDataManager:
         @callback
         def _fire(_now: datetime) -> None:
             self._remove_start_card_end_clear = None
-            self._send_tag_clear(self._lifecycle_tag, services=services)
+            targets = services
+            if while_held and not self._finish_still_held():
+                targets = [s for s in services if _notify_key(s) not in while_held]
+            if targets:
+                self._send_tag_clear(self._lifecycle_tag, services=targets)
 
         self._remove_start_card_end_clear = async_call_later(self.hass, delay, _fire)
+
+    def _finish_still_held(self) -> bool:
+        """Whether a finished card waits in the quiet-hours or presence hold."""
+        return any(
+            entry.get("event_type") == NOTIFY_EVENT_FINISH
+            for entry in (*self._quiet_pending_notifications, *self._pending_notifications)
+        )
 
     def _cancel_start_card_end_clear(self) -> None:
         remove = getattr(self, "_remove_start_card_end_clear", None)
@@ -13031,9 +13055,18 @@ class WashDataManager:
         that window can start a new probe: that cycle is not the one pressed on
         (PR #558 review)."""
         cycle_before = self.detector.current_cycle_start
-        await self.recorder.stop_recording()
-        self._on_recording_stopped()
+        await self._stop_recording_and_card()
         return self.detector.current_cycle_start == cycle_before
+
+    async def _stop_recording_and_card(self) -> None:
+        """Stop the recording, then clear its card and warning, unless a recording
+        started while the stop awaited its save: the card is that one's now (PR
+        #558 review)."""
+        token = self.recorder.recording_token
+        await self.recorder.stop_recording()
+        if self.recorder.is_recording and self.recorder.recording_token != token:
+            return
+        self._on_recording_stopped()
 
     # ------------------------------------------------------------------
     # Manual recording card and long-recording warning (#563)
@@ -13441,8 +13474,7 @@ class WashDataManager:
         if not self.recorder.is_recording:
             return
 
-        await self.recorder.stop_recording()
-        self._on_recording_stopped()
+        await self._stop_recording_and_card()
         self._notify_update()
 
     def clear_manual_program(self) -> None:

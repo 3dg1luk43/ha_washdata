@@ -1377,6 +1377,9 @@ class WashDataCard extends HTMLElement {
     });
     const sel = this.shadowRoot.getElementById("prog-select");
     if (sel && vm.select) {
+      // The missing-entity branch disabled it; back with a state, it works again
+      // (PR #558 review).
+      sel.removeAttribute("disabled");
       const selObj = this._hass.states[vm.select];
       const opts = (selObj && selObj.attributes && selObj.attributes.options) || [];
       const cur = selObj && selObj.state;

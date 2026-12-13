@@ -673,3 +673,27 @@ test('a per-setting Revert keeps a staged cascade over the new saved values (PR 
   });
   expect(st).toEqual({ base: 240, now: 240, other: 11, pending: { zz_other: 11 } });
 });
+
+test('a popup saving the appliance identity moves the staged cascade baseline', async ({ page }) => {
+  // PR #558 review round 37: with a cascade kept after Apply, the store popup's
+  // brand/model save updated _opts but not _preCascadeOpts, so typing the old
+  // brand back was read as no change and never saved. The cascade stays staged.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  await showSuggested(page);
+  await expect(page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first()).toBeVisible();
+  const got = await page.evaluate(async () => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._opts = { ...el._opts, store_brand: 'Bosch', store_model: 'WAT1' };
+    el._preCascadeOpts = JSON.parse(JSON.stringify(el._opts));
+    el._opts = { ...el._opts, zz_other: 11 };
+    el._cascadePending = { zz_other: 11 };
+    const ok = await el._saveStoreOptions({ store_brand: 'Miele', store_model: 'W1' }, { silent: true });
+    return { ok, pre: el._preCascadeOpts, pending: el._cascadePending, opts: el._opts };
+  });
+  expect(got.ok).toBe(true);
+  expect(got.pre.store_brand).toBe('Miele');
+  expect(got.pre.store_model).toBe('W1');
+  expect(got.pre.zz_other).toBeUndefined();
+  expect(got.pending).toEqual({ zz_other: 11 });
+  expect(got.opts.zz_other).toBe(11);
+});

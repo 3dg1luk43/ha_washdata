@@ -52,6 +52,7 @@ from .const import (
     DEVICE_TYPE_WASHING_MACHINE,
     CADENCE_RECENT_CYCLES,
     CORRECTION_KEYS,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     CONF_STOP_THRESHOLD_W,
     TERMINAL_BLIP_MIN_W,
     TERMINAL_BLIP_RATIO,
@@ -3188,6 +3189,27 @@ def _pins_golden_template(cycles: list[Any]) -> bool:
         eff and isinstance(c.get("ml_review"), dict) and bool(c["ml_review"].get("golden"))
         for c, eff in zip(cycles, _effective_golden_flags(cycles))
     )
+
+
+def _remap_review_request(req: Any, remap: Mapping[str, str]) -> None:
+    """Rename the programmes a pending review request names, in place.
+
+    The detected programme and the ranking, whose entries name the one-tap review
+    answers (learning.review_choices: the panel's buttons and the notification's
+    actions), a group entry by its best member. Names absent from ``remap`` stay.
+    """
+    if not isinstance(req, dict):
+        return
+    detected = req.get("detected_profile")
+    if isinstance(detected, str) and detected in remap:
+        req["detected_profile"] = remap[detected]
+    for cand in req.get("ranking") or []:
+        if not isinstance(cand, dict):
+            continue
+        for key in ("name", "group_best_member"):
+            val = cand.get(key)
+            if isinstance(val, str) and val in remap:
+                cand[key] = remap[val]
 
 
 def _mark_changelog_imported(rows: list[Any]) -> list[Any]:
@@ -9525,8 +9547,9 @@ class ProfileStore:
                     or self.device_type != bound_type
                 )
 
-            def _names() -> set[str]:
-                return self.traced_evidence_profiles()
+            async def _names() -> set[str]:
+                # Traces decoded in the executor, not on the loop (PR #558 review).
+                return await self.async_traced_evidence_profiles()
 
             failed: list[str] = []
             done: set[str] = set()
@@ -9536,7 +9559,10 @@ class ProfileStore:
             for _round in range(3):
                 if _stale():
                     break
-                pending = sorted(_names() - done - set(failed))
+                names = await _names()
+                if _stale():
+                    break
+                pending = sorted(names - done - set(failed))
                 if not pending:
                     break
                 for name in pending:
@@ -9568,7 +9594,8 @@ class ProfileStore:
                     except Exception as exc:  # noqa: BLE001 - keep the rest, retry later
                         failed.append(name)
                         self._logger.warning("Rebuild of %s under the #531 rule failed: %s", name, exc)
-            if failed or _stale() or _names() - done:
+            remaining = set() if failed or _stale() else await _names() - done
+            if failed or _stale() or remaining:
                 return count  # still pending: the next start runs it again
             self._data[CUT_SHORT_REBUILD_KEY] = CUT_SHORT_RULE_REVISION
             await self.async_save()
@@ -13176,17 +13203,7 @@ class ProfileStore:
             # 2. Update pending feedback
             pending = self.get_pending_feedback()
             for req in pending.values():
-                if req.get("detected_profile") == old_name:
-                    req["detected_profile"] = new_name
-                # The ranking names the one-tap review answers
-                # (learning.review_choices: the panel's buttons and the
-                # notification's actions), a group entry by its best member.
-                for cand in req.get("ranking") or []:
-                    if not isinstance(cand, dict):
-                        continue
-                    for key in ("name", "group_best_member"):
-                        if cand.get(key) == old_name:
-                            cand[key] = new_name
+                _remap_review_request(req, {old_name: new_name})
 
             # 3. Update feedback history
             history = self.get_feedback_history()
@@ -13926,7 +13943,12 @@ class ProfileStore:
             export_store = dict(self._data)
             export_store.pop("store_account", None)
             out_entry_data = data
-            out_entry_options = opts
+            # The unload reminder's switch is absent when off: written out, so a
+            # restore into a device with it on turns it off (PR #558 review).
+            out_entry_options = {
+                **opts,
+                CONF_NOTIFY_UNLOAD_ENABLED: opts.get(CONF_NOTIFY_UNLOAD_ENABLED) is True,
+            }
         else:
             # Selective export: start from an empty blob and copy only chosen categories
             # (store_account can never leak because it is not a category). Raw entry_data
@@ -15097,6 +15119,13 @@ class ProfileStore:
                     # counts as another device's.
                     src_val = _mark_changelog_imported(src_val)
                 if key == "pending_feedback" and isinstance(src_val, dict):
+                    # A programme imported as a copy is the request's programme
+                    # under its new name (PR #558 review).
+                    renamed = {o: n for o, n in name_remap.items() if o != n}
+                    if renamed:
+                        src_val = copy.deepcopy(src_val)
+                        for req in src_val.values():
+                            _remap_review_request(req, renamed)
                     cur_pending = self._data.get(key)
                     backup_pending.update(
                         str(k) for k in src_val
@@ -15240,6 +15269,12 @@ class ProfileStore:
                 if old_id != new_id and old_id in before and old_id in backup_pending
             }
             after = {k: v for k, v in before.items() if k not in moves}
+            source_of = {new_id: old_id for old_id, new_id in real_id_map.items()}
+            if wiped_past is not None:
+                # A request under an id a replacement row now carries for another
+                # run is not that run's, and must not block the request moving onto
+                # it (an unticked 300.0 s twin of a ticked 300 s run, PR #558 review).
+                after = {k: v for k, v in after.items() if source_of.get(k, k) == k}
             moved_in: set[str] = set()
             for old_id, new_id in moves.items():
                 entry = before[old_id]
@@ -15254,7 +15289,6 @@ class ProfileStore:
                 # A request left under an id a replacement row now carries for
                 # another run (two file runs normalised onto one id, 300 and 300.0
                 # s) is not about that run: dropped (PR #558 review).
-                source_of = {new_id: old_id for old_id, new_id in real_id_map.items()}
                 for key in [k for k in after if k not in moved_in]:
                     if source_of.get(key, key) != key:
                         del after[key]

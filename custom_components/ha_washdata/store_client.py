@@ -1113,12 +1113,13 @@ class StoreClient:
     async def get_brand(self, brand: str) -> dict[str, Any] | None:
         """The brand document for a brand name (doc id is the lowercased name).
 
-        Read under the cleaned name an upload writes (``De’Longhi`` is stored as
-        ``de'longhi``; PR #558 review), then under the raw one, where a brand created
-        before the names were cleaned still lives."""
+        Read under the raw name first, where a brand created before the names were
+        cleaned still lives and its appliances' uploads still go (PR #558 review),
+        then under the cleaned name an upload writes (``De’Longhi`` is stored as
+        ``de'longhi``; PR #558 review)."""
         cleaned = brand_id(clean_english(brand).strip(" \t\r\n"))
         raw = brand_id(brand)
-        for b_id in dict.fromkeys(x for x in (cleaned, raw) if x):
+        for b_id in dict.fromkeys(x for x in (raw, cleaned) if x):
             doc = await self._get_doc(f"brands/{_seg(b_id)}", cache_key=f"brand:{b_id}")
             if doc is not None:
                 return doc

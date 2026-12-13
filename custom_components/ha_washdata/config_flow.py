@@ -378,12 +378,24 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 return self.async_create_entry(title="", data=new_options)
 
         await async_load_panel_config(self.hass)
-        self._sidebar_at_open = panel_in_sidebar(self.hass)
+        # A sidebar edit kept back by another field's error stays on the form, and
+        # its baseline stays the one it was edited against, so the resubmit still
+        # writes it (PR #558 review). Otherwise the default is the saved choice:
+        # an untouched box never undoes another form's change, and a resubmit
+        # retries a choice that failed to apply.
+        shown = (user_input or {}).get("show_in_sidebar")
+        edited = (
+            isinstance(shown, bool) and "base" not in errors
+            and self._sidebar_at_open is not None and shown != self._sidebar_at_open
+        )
+        if not edited:
+            self._sidebar_at_open = panel_in_sidebar(self.hass)
         # An error keeps what was typed: HA rebuilds the form from these defaults
-        # (PR #558 review). The sidebar default stays the saved choice, so a
-        # resubmit still retries a choice that failed to apply.
+        # (PR #558 review).
         schema = _structural_schema(entry, user_input).extend({
-            vol.Required("show_in_sidebar", default=self._sidebar_at_open): bool,
+            vol.Required(
+                "show_in_sidebar", default=shown if edited else self._sidebar_at_open
+            ): bool,
         })
 
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

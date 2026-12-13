@@ -174,4 +174,6 @@ def test_whole_export_unchanged_when_no_selection(store):
     assert "store_account" not in data          # credential still popped
     assert "active_cycle" in data               # whole dump keeps transient keys
     assert set(data["profiles"].keys()) == {"Cotton 40", "Eco 50"}
-    assert payload["entry_options"] == _OPTS     # full options, not filtered
+    # Full options, not filtered; the unload reminder switch is written out when
+    # off (absent means off, PR #558 review).
+    assert payload["entry_options"] == {**_OPTS, "notify_unload_enabled": False}
