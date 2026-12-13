@@ -82,7 +82,9 @@ def test_the_sign_test_is_exact():
 
 def test_an_early_end_is_a_first_finish_before_the_programme_end_or_no_close():
     early = end_gate_eval._prog_early  # noqa: SLF001
-    assert early({"detected": False})
+    # No close is counted apart (``_prog_unclosed``, PR #558 review).
+    assert not early({"detected": False})
+    assert end_gate_eval._prog_unclosed({"detected": False})  # noqa: SLF001
     assert early({"detected": True, "end_offset_s": 5000.0, "first_end_s": 3000.0,
                   "prog_end_s": 3100.0})
     assert not early({"detected": True, "end_offset_s": 5000.0, "first_end_s": 3050.0,

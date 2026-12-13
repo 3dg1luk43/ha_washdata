@@ -103,6 +103,11 @@ case " $GOT " in
   *" stop_threshold_w "*|*" start_threshold_w "*|*" min_power "*) fail "pump still shows: $GOT" ;;
   *) pass "no retired entry is shown (${GOT:-none})" ;;
 esac
+# The visible list filters retired entries on its own: the store itself must have
+# dropped them too (PR #558 review).
+STORED=$($HACTL ws ha_washdata/export_config entry_id="$ENTRY_P" \
+  | "$PY" -c 'import json,sys; s=(json.load(sys.stdin).get("data") or {}).get("suggestions") or {}; print(" ".join(k for k in ("stop_threshold_w", "start_threshold_w", "min_power") if k in s))')
+[ -z "$STORED" ] && pass "no retired entry is stored" || fail "pump still stores: $STORED"
 
 echo
 echo "== the #458 pass fired on the Threshold Device, flagged as a correction"

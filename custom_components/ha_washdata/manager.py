@@ -958,6 +958,10 @@ class WashDataManager:
         # the handover clears only the others (PR #558 review).
         self._lifecycle_replaced_phones: set[str] = set()
         self._lifecycle_handover_pending = False
+        # The start card's clear on the phones a finish left it on (PR #558 review).
+        self._remove_start_card_end_clear: Callable[[], None] | None = None
+        # What the last Finish did (async_terminate_cycle), for its WS reply.
+        self.last_finish_outcome: str | None = None
         # The timer that runs a waiting handover on a plug that reports nothing
         # more (the watchdog never runs the live-progress check).
         self._remove_lifecycle_handover_timer: Any | None = None
@@ -3874,6 +3878,7 @@ class WashDataManager:
         # Cancel any pending quiet-hours release timer so it doesn't fire after unload.
         self._cancel_quiet_hours_timer()
         self._cancel_lifecycle_handover_timer()
+        self._cancel_start_card_end_clear()
         self._quiet_pending_notifications = []
         # Cancel the power-off one-shot reset timer so it can't fire post-unload.
         self._cancel_power_off_timer()
@@ -5778,11 +5783,10 @@ class WashDataManager:
             # tick where one fell due too (PR #558 review): it never takes a slot.
             bump = 1 if (first_due or repeat_due) and not resend_due else 0
             # Phones an arrival already reminded do not get the held one again;
-            # with nobody else to reach it is delivered (PR #558 review).
-            reached = (
-                set(self._held_resend_reached)
-                if resend_due and not (first_due or repeat_due) else set()
-            )
+            # with nobody else to reach it is delivered (PR #558 review). Also on
+            # a tick where a repeat fell due: this send is the resend, and the
+            # repeat's clock restarts from it (PR #558 review).
+            reached = set(self._held_resend_reached) if resend_due else set()
             if reached and not self._notify_actions and set(
                 self._get_services_for_event(NOTIFY_EVENT_CLEAN)
             ) <= reached:
@@ -6920,7 +6924,7 @@ class WashDataManager:
                 dt_util.parse_datetime(cycle_start_str) if cycle_start_str else None
             ),
             prev_cycle_end=prev_cycle_end,
-            cancelled=cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL,
+            cancelled=ghost_rules.is_user_end(cycle_data.get("termination_reason")),
         )
 
     def _on_cycle_end(self, cycle_data: dict[str, Any]) -> None:
@@ -8036,6 +8040,9 @@ class WashDataManager:
             # A later label judges it by the minima it was filed by (PR #558 review).
             cycle_data["status_minima"] = [_floor, _minimum]
         own_tumbles = getattr(self, "_end_tumble_token", None) == cycle_token
+        # A promoted end's tumble replay, armed once cycle_finished is out.
+        tumbles_due = False
+        promoted_tumbles: list[tuple[float, datetime]] | None = None
         if label_gate_ok:
             _label = cycle_data.get("profile_name")
             if match_rules.completed_by_programme(
@@ -8070,16 +8077,17 @@ class WashDataManager:
                 # this cycle's, not a newer one's.
                 if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
                     # A finished end arms the still-tumbling tracker (#478) at
-                    # the end; a promoted one only now, with what it missed
-                    # meanwhile (PR #558 review).
-                    self._arm_tumble_tracker(
-                        cycle_data,
-                        replay=self._end_tumble_buffer if own_tumbles else [],
-                    )
+                    # the end; a promoted one once its cycle_finished is out,
+                    # with what it missed until then, so an automation never
+                    # sees its tumble first, or under the programme shown
+                    # before the label (PR #558 review). The buffer keeps
+                    # collecting meanwhile.
+                    tumbles_due = True
+                    promoted_tumbles = self._end_tumble_buffer if own_tumbles else []
                     self.detector.count_end_as_finished(utc_now())
                     self._notify_update()
         # A newer end held meanwhile owns the buffer now (PR #558 review).
-        if own_tumbles:
+        if own_tumbles and not tumbles_due:
             self._end_tumble_buffer = None
         if not _promoted:
             self.learning_manager.drop_label_held_cadence(cycle_token)
@@ -8325,14 +8333,21 @@ class WashDataManager:
         end_vars = self._cycle_end_trigger_vars(cycle_data, label_applied=label_gate_ok)
         if notif_rules.cycle_end_is_finish(cycle_data.get("status")):
             self._fire_device_trigger(TRIGGER_CYCLE_FINISHED, trigger_program, **end_vars)
+        if tumbles_due:
+            if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+                self._arm_tumble_tracker(cycle_data, replay=promoted_tumbles)
+            elif promoted_tumbles is not None and self._end_tumble_buffer is promoted_tumbles:
+                self._end_tumble_buffer = None  # a newer cycle began: not its own
         if ended is None or ended["pending"]:
             if ended is not None:
                 ended["pending"] = False
             self._fire_device_trigger(TRIGGER_CYCLE_ENDED, trigger_program, **end_vars)
-            # A tumble held now belongs to a cycle that started during the awaits
-            # above: that cycle's own end releases it, not this one's.
-            if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
-                self._release_held_tumble(cycle_data.get("status"))
+        # A tumble held now belongs to a cycle that started during the awaits
+        # above: that cycle's own end releases it, not this one's. Released
+        # whether or not this end still owed cycle_ended: one held during its
+        # label wait is decided here (PR #558 review).
+        if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+            self._release_held_tumble(cycle_data.get("status"))
 
         # Purge pending live entries and reset counters. No service-level clear
         # here: the activity is ended below, AFTER the finished notification has
@@ -8356,6 +8371,12 @@ class WashDataManager:
             cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token
         )
         live_activity_running = _same_cycle and self._live_activity_started
+        # A handover still waiting for the start card's minute: the reset below
+        # drops it, so the phones the finished card does not reach would keep
+        # "started" (PR #558 review).
+        handover_owed = _same_cycle and self._lifecycle_handover_pending
+        replaced_before = set(self._lifecycle_replaced_phones)
+        start_card_sent = self._start_card_sent_at
         if _same_cycle:
             self._clear_live_progress_notification(clear_services=False)
 
@@ -8489,6 +8510,14 @@ class WashDataManager:
         # gets no stray service call.
         if live_activity_running:
             self._end_live_activity()
+        if handover_owed and announce_finish and start_card_sent is not None:
+            finish_phones = {_notify_key(s) for s in self._notify_finish_services}
+            rest = [
+                s for s in self._notify_live_services
+                if _notify_key(s) not in replaced_before | finish_phones
+            ]
+            if rest:
+                self._schedule_start_card_end_clear(rest, start_card_sent)
 
         # C2: milestone (cycle-count achievement) notification. Fires at most once per
         # cycle, only when the cycle actually persisted (so the lifetime count is real)
@@ -10364,6 +10393,7 @@ class WashDataManager:
         if event_type == NOTIFY_EVENT_START:
             self._start_card_sent_at = utc_now()
             self._lifecycle_replaced_phones = set()
+            self._cancel_start_card_end_clear()  # it would clear this new card
             return
         live = {_notify_key(s) for s in self._notify_live_services}
         hit = live if services is None else {_notify_key(s) for s in services} & live
@@ -10410,6 +10440,29 @@ class WashDataManager:
                 self._maybe_finish_lifecycle_handover()
 
         self._remove_lifecycle_handover_timer = async_call_later(self.hass, delay, _fire)
+
+    def _schedule_start_card_end_clear(self, services: list[str], sent: datetime) -> None:
+        """Clear the start card on ``services`` once it has been shown
+        ``START_CARD_MIN_VISIBLE_S`` (#553's wait: a clear landing first leaves the
+        card), for a cycle that ended inside that minute with a finished card sent
+        only to other phones (PR #558 review). A newer start card cancels it."""
+        self._cancel_start_card_end_clear()
+        delay = max(
+            0.0, START_CARD_MIN_VISIBLE_S - (utc_now() - sent).total_seconds()
+        ) + 1.0
+
+        @callback
+        def _fire(_now: datetime) -> None:
+            self._remove_start_card_end_clear = None
+            self._send_tag_clear(self._lifecycle_tag, services=services)
+
+        self._remove_start_card_end_clear = async_call_later(self.hass, delay, _fire)
+
+    def _cancel_start_card_end_clear(self) -> None:
+        remove = getattr(self, "_remove_start_card_end_clear", None)
+        if remove is not None:
+            remove()
+        self._remove_start_card_end_clear = None
 
     def _cancel_lifecycle_handover_timer(self) -> None:
         remove = getattr(self, "_remove_lifecycle_handover_timer", None)
@@ -12054,12 +12107,14 @@ class WashDataManager:
             return
         if variables is None:
             return
-        if getattr(self, "_cycle_ended_pending", False):
+        if getattr(self, "_cycle_ended_pending", False) or buffer is not None:
             # A cycle started since the finish. Without anti-wrinkle a tumble is
             # detected as a false start, so the tumble is held until that cycle
             # ends: sent if it ends interrupted, dropped if it finishes (which
             # re-arms the tracker for its own finish), see _release_held_tumble.
             # Of several, the last is held, crossing from the last one sent.
+            # Also while a held end waits for its label: promoted, it replays
+            # the same readings to its own tracker (PR #558 review).
             held = getattr(self, "_tumble_held", None)
             if held is not None:
                 variables["_prev_minutes"] = held.get("_prev_minutes")
@@ -12440,6 +12495,13 @@ class WashDataManager:
             cache = (key, usage_attributes(cycles, now), usage_next_change(cycles, now))
             self._usage_attr_cache = cache
         return dict(cache[1])
+
+    def refresh_usage_attributes(self) -> None:
+        """Drop the cached usage attributes, for the cycle-count sensor's hourly
+        tick: a short history's rate ages with the clock, and a cache filled just
+        after one tick was due just after the next, so a silent plug kept it for two
+        hours (PR #558 review). Power-event refreshes keep reusing the cache."""
+        self._usage_attr_cache = None
 
     @property
     def lifetime_cycle_count(self) -> int:
@@ -12894,6 +12956,10 @@ class WashDataManager:
         that already ended, or one still waiting for its label, which the detector
         keeps (PR #558 review); the panel then says so instead of "Cycle finished"."""
         self._logger.warning("Finishing cycle by user request")
+        # What this press did, for the panel's reply (PR #558 review): "finished"
+        # (a quiet appliance, a finished run), "stopped" (a hand end: it still
+        # drew power), "recording" (only a manual recording stopped), or None.
+        self.last_finish_outcome = None
 
         # A manual recording pins the shown state at running (check_state) while the
         # detector is fed nothing, so user_stop() alone was a no-op and a forgotten
@@ -12903,9 +12969,11 @@ class WashDataManager:
         if self.recorder.is_recording:
             self._logger.info("Force terminate: stopping the active manual recording")
             if not await self._stop_recording_for_press():
+                self.last_finish_outcome = "recording"
                 self._notify_update()
                 return True
             stopped_recording = True
+            self.last_finish_outcome = "recording"
         det_state = self.detector.state
         if det_state == STATE_OFF or (
             det_state == STATE_INTERRUPTED and self.detector.end_label_pending
@@ -12934,6 +13002,12 @@ class WashDataManager:
             # finished" (PR #558 review); a recording it stopped still does.
             self._notify_update()
             return stopped_recording
+
+        self.last_finish_outcome = (
+            "finished"
+            if self.detector.last_user_stop_reason == TerminationReason.USER_FINISH
+            else "stopped"
+        )
 
         # We DO NOT clear manager state manually here (e.g. self._current_program)
         # because we want the UI to show the "Clean" state with the just-finished
@@ -13217,6 +13291,19 @@ class WashDataManager:
         self._recording_warned_k = self._recording_due_k()
         if self._recording_warned_k > 0:
             self._post_recording_warning(phone=False)
+            if not self._notify_recording_enabled:
+                # With the card off, a warning from before the restart may still be
+                # on the Finish phones: a stop clears it there, and its Stop action
+                # still works (PR #558 review). A clear of a tag a phone never got
+                # does nothing.
+                for service in self._notify_finish_services:
+                    if (
+                        self._is_mobile_notify_service(service)
+                        and service not in self._recording_card_services
+                    ):
+                        self._recording_card_services.append(service)
+                if self._recording_card_services:
+                    self._ensure_recording_action_listener()
         if self._notify_recording_enabled:
             # After a reload the unload's clear may still be on its way (push order
             # is not guaranteed, #553): the card comes back after it.

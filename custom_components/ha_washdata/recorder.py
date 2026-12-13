@@ -99,6 +99,7 @@ class CycleRecorder:
         self._last_run: dict[str, Any] | None = None
         # A delayed save is scheduled and has not been written yet (#563).
         self._save_pending = False
+        self._pending_delay_s = 0.0
         self._last_power: float | None = None
         self._retired = False
         # This recording's id ("" when none): a Cancel confirmation names it, so
@@ -285,16 +286,16 @@ class CycleRecorder:
 
         # One delayed save at a time (#563): each call to async_delay_save pushes
         # the pending write later, so a steady reporter would never save.
-        if not self._save_pending:
+        failed = getattr(self._store, "last_write_failed", False) is True
+        if not self._save_pending or (failed and self._pending_delay_s > _SAVE_MIN_DELAY_S):
             # Flagged once the save is scheduled, so a failure leaves the next
-            # reading to try again (PR #558 review).
-            delay = (
-                _SAVE_MIN_DELAY_S
-                if getattr(self._store, "last_write_failed", False) is True
-                else self.save_delay_s()
-            )
+            # reading to try again (PR #558 review). A long save scheduled while a
+            # write was still failing moves to the short retry once the failure is
+            # known (PR #558 review).
+            delay = _SAVE_MIN_DELAY_S if failed else self.save_delay_s()
             self._store.async_delay_save(self._data, delay)
             self._save_pending = True
+            self._pending_delay_s = delay
 
     @property
     def last_power(self) -> float | None:

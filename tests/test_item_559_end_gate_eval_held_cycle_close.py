@@ -165,18 +165,20 @@ def test_a_hold_that_never_releases_is_force_ended_at_the_watchdog_limit(monkeyp
     assert harness["outcome"]["termination_reason"] == "force_stopped"
     last = max(t for t, _p in _trace(False))
     cap = playground._TAIL_VERIFIED_PAUSE_CAP_S  # noqa: SLF001
-    assert last + cap <= eg._end_offset(harness["events"]) <= last + cap + 2 * eg.HELD_TAIL_STEP_S  # noqa: SLF001
+    assert eg._end_offset(harness["events"]) == last + cap  # noqa: SLF001 - at the deadline
 
 
 def test_the_held_tail_resumes_from_the_last_tail_reading(monkeypatch):
     """PR #558 review round 8: the Playground's tail moves its cursor 60 s past the
     last reading before its own (held-back) flush, and the extra tail resumed from
-    there: 90 s between two readings, two gate evaluations skipped."""
-    import types  # pylint: disable=import-outside-toplevel
+    there. Since round 26 the continuation is the watchdog over a silent plug: its
+    first tick is the first on its phase after the last tail reading, and the
+    keepalives repeat that reading's 0 W."""
+    import types  # pylint: disable=import-outside-toplevel  # noqa: F401
     from datetime import timedelta  # pylint: disable=import-outside-toplevel
 
     t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
-    seen: list[datetime] = []
+    calls: list = []
 
     class _Det:
         state = "running"
@@ -190,28 +192,34 @@ def test_the_held_tail_resumes_from_the_last_tail_reading(monkeypatch):
         n_readings = 1
         readings = [(t0, 100.0)]
         _aborted = False
+        watchdog_s = 60.0
 
         def __init__(self, *_a):
             self.detector = _Det()
             self.cursor = {"t": 0.0}
+            self._wd_next = t0 + timedelta(seconds=15)   # a stale phase, before the tail
+            self._last_real = (t0, 100.0)
 
         def step(self, *_a):
             return None
 
         def tail_step(self, ts):
-            seen.append(ts)
-            if len(seen) >= 3:
-                self.detector.state = "off"
+            return None
 
         def run_tail(self):
             self.tail_step(t0 + timedelta(seconds=30))
             self.cursor["t"] = 30.0 + 60.0   # the flush moment, past the tail
             self.detector.force_end(t0 + timedelta(seconds=90))
 
+        def _watchdog_ticks(self, until):
+            calls.append((self._wd_next, self._last_real, until))
+            self.detector.state = "off"
+
         def finalize(self):
             return {"ok": True}
 
     monkeypatch.setattr(playground, "_DetailSim", _Sim)
     assert eg._simulate({}, None, None, {}, None) == {"ok": True}  # noqa: SLF001
-    gaps = [(b - a).total_seconds() for a, b in zip(seen, seen[1:])]
-    assert gaps == [eg.HELD_TAIL_STEP_S, eg.HELD_TAIL_STEP_S]
+    (first_tick, last_real, _until), = calls
+    assert first_tick == t0 + timedelta(seconds=75)   # on its phase, after the 30 s reading
+    assert last_real == (t0 + timedelta(seconds=30), 0.0)

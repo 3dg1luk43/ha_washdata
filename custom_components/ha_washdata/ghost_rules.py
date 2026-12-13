@@ -47,6 +47,7 @@ from .const import (
     STATE_PAUSED,
     STATE_RUNNING,
     STATE_STARTING,
+    TerminationReason,
 )
 from .match_rules import DETECTING
 from .signal_processing import integrate_cycle_wh
@@ -186,6 +187,18 @@ def pump_out_gap_s(
     return None
 
 
+#: Ends the user made (Finish, a trusted Finish, Cancel): never an automatic
+#: pump-out end, so the pump-out discard leaves them stored (PR #558 review).
+USER_END_REASONS = frozenset({
+    TerminationReason.USER, TerminationReason.USER_FINISH, TerminationReason.USER_CANCEL,
+})
+
+
+def is_user_end(reason: Any) -> bool:
+    """Whether ``reason`` is an end the user made (:data:`USER_END_REASONS`)."""
+    return reason in USER_END_REASONS
+
+
 def cycle_end_discard_with_gap(
     *,
     device_type: Any,
@@ -199,9 +212,10 @@ def cycle_end_discard_with_gap(
     None. The two cycle-end rules in the manager's order: the ghost first (no
     gap), then the dishwasher pump-out (its gap to the previous end, which the
     manager logs). The one implementation the manager and the Playground share.
-    ``cancelled``: the user's Cancel ended it, which is no automatic pump-out end;
-    it is kept as interrupted (PR #558 review). A ghost (under 60 s and 0.05 Wh)
-    is dropped even then: there is no run to keep, only a blip.
+    ``cancelled``: the user ended it (Cancel or Finish, :func:`is_user_end`),
+    which is no automatic pump-out end; it is kept with the status the end gave
+    it (PR #558 review). A ghost (under 60 s and 0.05 Wh) is dropped even then:
+    there is no run to keep, only a blip.
     """
     if is_ghost_cycle(duration_s, energy_wh):
         return DISCARD_GHOST, None

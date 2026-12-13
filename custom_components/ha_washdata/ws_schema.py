@@ -65,9 +65,18 @@ class OkResponse(TypedDict):
 
 
 class CancelCycleResponse(OkResponse, total=False):
-    """``error`` is ``cycle_changed`` when ``cycle_token`` named another cycle."""
+    """``error`` is ``cycle_changed`` when ``cycle_token`` named another cycle
+    (Cancel and Finish)."""
 
     error: str
+
+
+class TerminateCycleResponse(CancelCycleResponse, total=False):
+    """``outcome`` on a press that acted: ``finished`` (the appliance was quiet, a
+    finished run), ``stopped`` (a hand end: it still drew power, its length is not
+    learned) or ``recording`` (only a manual recording was stopped)."""
+
+    outcome: str
 
 
 # ─── Devices ────────────────────────────────────────────────────────────────────
@@ -1044,7 +1053,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "set_ml_review": SuccessResponse,
     "pause_cycle": OkResponse,
     "resume_cycle": OkResponse,
-    "terminate_cycle": OkResponse,
+    "terminate_cycle": TerminateCycleResponse,
     "cancel_cycle": CancelCycleResponse,
     "mark_unloaded": OkResponse,
     "get_playground_settings": GetPlaygroundSettingsResponse,
@@ -1336,7 +1345,7 @@ WS_COMMANDS: dict[str, dict] = {
     ]},
     "pause_cycle": {"params": [_entry()]},
     "resume_cycle": {"params": [_entry()]},
-    "terminate_cycle": {"params": [_entry()]},
+    "terminate_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
     "cancel_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
     "mark_unloaded": {"params": [_entry()]},
     "get_playground_settings": {"params": [

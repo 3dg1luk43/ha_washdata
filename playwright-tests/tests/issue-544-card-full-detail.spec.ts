@@ -240,6 +240,17 @@ test('no finish time while paused by the user, and a resume restarts it', async 
   await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
 });
 
+test('a card opened after a resume into ending counts from the resume', async ({ page }) => {
+  // PR #558 review: only a card that saw the pause knew when it ended, so one
+  // opened afterwards counted 45 min from 11:30 (12:15) instead of from 12:00.
+  const d = device('ending', [], ALL) as any;
+  d.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 30 * 60000).toISOString();
+  d.states['sensor.dw_state'] = { state: 'ending', attributes: { resumed_at: NOW.toISOString() },
+    last_changed: new Date(NOW.getTime() - 10 * 60000).toISOString() };
+  await mount(page, { ...DETAIL, show_finish_time: true }, d);
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
+});
+
 test('a resume on one appliance does not move another appliance\'s finish time', async ({ page }) => {
   // PR #558 review round 18: the resume stamp outlived setConfig, so appliance B
   // counted down from appliance A's resume.

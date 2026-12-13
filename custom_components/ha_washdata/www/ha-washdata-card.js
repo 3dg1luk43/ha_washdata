@@ -1284,8 +1284,11 @@ class WashDataCard extends HTMLElement {
     // #558 review).
     if (isFinite(ran)) this._ranAt = ran;
     else if (!["paused", "ending", "anti_wrinkle"].includes(sNow)) this._ranAt = undefined;
+    // The backend's own resume time: a card opened after the pause never saw it
+    // (PR #558 review).
+    const said = Date.parse((stateObj && stateObj.attributes && stateObj.attributes.resumed_at) || "");
     const resumed = Math.max(isFinite(this._ranAt) ? this._ranAt : -Infinity,
-      isFinite(this._resumeAt) ? this._resumeAt : -Infinity);
+      isFinite(this._resumeAt) ? this._resumeAt : -Infinity, isFinite(said) ? said : -Infinity);
     const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();
     const t = from + (unit === "min" && floored ? v + 0.5 : v) * per;

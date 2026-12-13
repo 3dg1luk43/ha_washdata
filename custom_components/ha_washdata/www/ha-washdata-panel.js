@@ -551,6 +551,21 @@ const _SETTING_NOTES = [
       },
     }),
   },
+  {
+    // The mirror case: the detector waits max(off_delay, min_off_gap), so an Off
+    // Delay above Min Off Gap governs, and cycles closer than it are joined. A
+    // legitimate setting (a pump's and a Threshold Device's defaults, the pump's
+    // Off Delay suggestion), so a note, not a conflict (PR #558 review).
+    keys: ['off_delay', 'min_off_gap'],
+    check: v => v.off_delay != null && v.min_off_gap != null && v.off_delay > v.min_off_gap,
+    fieldNotes: v => ({
+      off_delay: {
+        msgKey: 'conflict.off_delay.off_delay',
+        msgVars: { off_delay: v.off_delay, gap: v.min_off_gap },
+        msgFb: `Off Delay (${v.off_delay} s) exceeds Min Off Gap (${v.min_off_gap} s); consecutive cycles may merge`,
+      },
+    }),
+  },
 ];
 
 // Device classes and units that prove a sensor is not a price per kWh (#439).
@@ -643,15 +658,9 @@ const _SETTING_CONFLICTS = [
       stop_threshold_w:      { msgKey: 'conflict.power_off.stop',      msgVars: {pot: v.power_off_threshold_w}, msgFb: `Must be above Power Off Threshold (${v.power_off_threshold_w} W)`, fixVal: +(v.power_off_threshold_w * 1.67).toFixed(1) },
     }),
   },
-  {
-    // off_delay <= min_off_gap (effective_off_delay = max(off_delay, min_off_gap))
-    keys: ['off_delay', 'min_off_gap'],
-    check: v => v.off_delay != null && v.min_off_gap != null && v.off_delay > v.min_off_gap,
-    fieldErrors: v => ({
-      off_delay:  { msgKey: 'conflict.off_delay.off_delay', msgVars: {gap: v.min_off_gap},  msgFb: `Off Delay (${v.off_delay} s) overrides Min Off Gap (${v.min_off_gap} s); cycles within the gap may merge`, fixVal: v.min_off_gap },
-      min_off_gap: { msgKey: 'conflict.off_delay.gap',     msgVars: {delay: v.off_delay},  msgFb: `Min Off Gap should be at least Off Delay (${v.off_delay} s)`, fixVal: v.off_delay },
-    }),
-  },
+  // (Off Delay above Min Off Gap is a note, _SETTING_NOTES: the detector waits the
+  // longer of the two, and a pump's or Threshold Device's defaults are 180 s over
+  // 60 s, PR #558 review.)
   {
     // watchdog_interval >= 2 * sampling_interval (avoid false-zero injections). The
     // sampling interval is the device type's cadence, not a setting since 0.5.9: it
@@ -3259,12 +3268,17 @@ class HaWashdataPanel extends HTMLElement {
   // one-shot jobs whose WS command now starts a task instead of holding the
   // request open (audit PLATFORM-05 / STORE-10); the header pill shows progress.
   async _awaitTask(taskId) {
+    // A failed result read (a reconnect) is retried for ~30 s before the bare
+    // event is returned, so a finished job is not reported failed for a lost read.
+    let failedReads = 0;
     for (let i = 0; i < 7200 && taskId; i++) {
       const known = (this._tasks || {})[taskId];
       let snap = known && known.state !== 'running' ? known : null;
       // A subscription event carries no result: fetch the stored one (PR #558 review).
       if (snap && snap.result === undefined && snap.state !== 'error') {
-        try { snap = (await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId })) || snap; } catch (_) { /* keep the event */ }
+        try { snap = (await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId })) || snap; } catch (_) {
+          if (++failedReads < 30) { await new Promise(res => setTimeout(res, 1000)); continue; }
+        }
       }
       if (!snap) snap = await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId });
       if (snap && snap.state && snap.state !== 'running') {
@@ -5980,7 +5994,7 @@ class HaWashdataPanel extends HTMLElement {
       return `<div class="wd-cycle-ctrl" style="margin-top:0">
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
-        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
+        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
         ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
         ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
       </div>`;
@@ -9011,8 +9025,10 @@ class HaWashdataPanel extends HTMLElement {
       return { ok: false, short: this._tText('lbl.pg_label_none', {}, 'Not labelled'),
         tip: this._tText('msg.pg_label_skip', {reason: why}, `Not labelled and not asked: ${why}`) };
     }
-    return { ok: false, short: this._tText('lbl.pg_label_review', {}, 'Asks for review'),
-      tip: this._tText('msg.pg_label_no', {reason: why}, `Would ask for review: ${why}`) };
+    // Even then live asks only while the program's review budget lasts
+    // (learning.py), which a replay cannot know: promise no review.
+    return { ok: false, short: this._tText('lbl.pg_label_review', {}, 'May ask for review'),
+      tip: this._tText('msg.pg_label_no', {reason: why}, `Not labelled: ${why}. Asks for review unless enough reviews of this program are already waiting or answered`) };
   }
 
   _pgAlertLabel(code) {
@@ -15268,6 +15284,8 @@ class HaWashdataPanel extends HTMLElement {
         .catch(e => this._showToast(this._tText('msg.toast_resume_failed', {error: e.message || e}, 'Resume failed: ' + (e.message || e)), 'error'));
 
     } else if (a === 'terminate-cycle') {
+      // The cycle this button was rendered for, as Cancel sends it (PR #558 review).
+      const cycleToken = (btn && btn.dataset.cycleToken) || (this._powerData && this._powerData.cycle_token) || null;
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
@@ -15276,14 +15294,18 @@ class HaWashdataPanel extends HTMLElement {
         okPrimary: true,
         onOk: async () => {
           try {
-            const r = await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid });
+            const r = await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid, cycle_token: cycleToken });
             // An ended run still waiting for its label keeps its own end (PR #558 review).
             if (r && r.ok === false) {
               this._showToast(this._tText('toast.finish_already_ended', {}, 'That cycle has already ended. Nothing was finished.'), 'error');
               await this._fetchAll();
               return;
             }
-            this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
+            // Only a finished run reads "Cycle finished": a press while the
+            // appliance still drew power is a hand end (PR #558 review).
+            if (r && r.outcome === 'stopped') this._showToast(this._tText('toast.cycle_finish_hand_end', {}, 'Cycle ended by hand. It was still drawing power, so its length is not learned.'), 'info');
+            else if (r && r.outcome === 'recording') this._showToast(this._tText('toast.recording_stopped', {}, 'Recording stopped'));
+            else this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
             await this._fetchAll();
           } catch (e) { this._showToast(this._tText('msg.toast_force_stop_failed', {error: e.message || e}, 'Finish failed: ' + (e.message || e)), 'error'); }
         },

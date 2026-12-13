@@ -345,13 +345,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 # to apply: submitting it again retries it (PR #558 review).
                 # The retry writes the saved choice, not this form's: another form
                 # may have saved one since this one opened (PR #558 review).
+                # The saved choice is read under the save lock (PR #558 review).
                 shown = user_input.get("show_in_sidebar")
-                write: bool | None = None
+                applied = True
                 if isinstance(shown, bool) and shown != self._sidebar_at_open:
-                    write = shown
+                    applied = await async_set_panel_in_sidebar(self.hass, shown)
                 elif isinstance(shown, bool) and sidebar_apply_pending(self.hass):
-                    write = panel_in_sidebar(self.hass)
-                if write is not None and not await async_set_panel_in_sidebar(self.hass, write):
+                    applied = await async_set_panel_in_sidebar(self.hass, shown, retry=True)
+                if not applied:
                     errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()

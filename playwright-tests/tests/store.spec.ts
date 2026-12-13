@@ -490,6 +490,36 @@ test('a share that finished during the wait reads its result, not the bare event
   await expect(page.locator('.wd-toast-error')).toHaveCount(0);
 });
 
+test('a share whose result read fails once is still reported as shared (PR #558 review)', async ({ page }) => {
+  // The upload succeeded; only the follow-up get_task_result read failed (a
+  // reconnect). Returning the bare event showed "Share failed: upload_failed".
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
+  });
+  await page.evaluate(() => {
+    const w = window as any;
+    const emit = w.__emit_task;
+    w.__emit_task = (t: any) => {
+      const { result, ...bare } = t;
+      if (t.state === 'done') {
+        w.__ws_errors['ha_washdata/get_task_result'] = { code: 'disconnected', message: 'Connection lost' };
+        setTimeout(() => { delete w.__ws_errors['ha_washdata/get_task_result']; }, 1500);
+      }
+      emit(bare);
+    };
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await expect(page.locator('.wd-sd-group')).toHaveCount(2, { timeout: 8_000 });
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  await expect(page.locator('.wd-toast-success')).toContainText('Shared 3', { timeout: 8_000 });
+  await expect(page.locator('.wd-toast-error')).toHaveCount(0);
+});
+
 test('a share cancelled from its task pill shows no failure (PR #558 review)', async ({ page }) => {
   await page.goto('/');
   await bootPanel(page, {

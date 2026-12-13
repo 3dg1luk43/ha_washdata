@@ -352,4 +352,7 @@ def test_template_notice_does_not_claim_a_close_that_has_not_happened() -> None:
     text = (Path(__file__).resolve().parents[1]
             / ".github/workflows/issue_validator.yml").read_text(encoding="utf-8")
     assert "has been closed automatically" not in text
-    assert "is being closed automatically" in text
+    # Not even "is being closed": the notice precedes a close that may fail
+    # and be retried, so it states the rule only (PR #558 review).
+    assert "is being closed automatically" not in text
+    assert "Issues opened that way are closed automatically." in text

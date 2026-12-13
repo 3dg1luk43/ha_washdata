@@ -374,12 +374,18 @@ class WasherStateSensor(WasherBaseSensor):
         # The "ending" shown while the run that ended waits for its final label
         # (item 725): Finish and Cancel act on nothing there, so the card disables
         # them (PR #558 review).
+        # Read as the state shows it: a hidden start probe on that ending keeps it
+        # (PR #558 review).
         detector = getattr(self._manager, "detector", None)
-        if (
-            getattr(detector, "state", None) == STATE_INTERRUPTED
-            and getattr(detector, "end_label_pending", False) is True
-        ):
+        shows = getattr(detector, "shows_pending_end", None)
+        if callable(shows) and shows() is True:
             attrs["end_label_pending"] = True
+        # When the latest user pause ended: a card opened after it counts the
+        # remaining time from there, as one that saw the pause does (PR #558 review).
+        resumed = getattr(detector, "last_user_resume", None)
+        resumed_at = resumed() if callable(resumed) else None
+        if isinstance(resumed_at, datetime):
+            attrs["resumed_at"] = resumed_at.isoformat()
         return attrs
 
 
@@ -1172,6 +1178,9 @@ class WasherCycleCountSensor(WasherBaseSensor):
 
     @callback
     def _window_refresh(self, _now: Any) -> None:
+        # Recompute, not reuse: the cache's hourly deadline can fall a moment
+        # after this tick (PR #558 review).
+        self._manager.refresh_usage_attributes()
         self.async_write_ha_state()
 
 

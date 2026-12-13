@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import collections
+import contextlib
 import copy
 import functools
 import json
@@ -28,7 +29,7 @@ import os
 import re
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -491,7 +492,8 @@ async def _withdraw_judged(
 
 
 def _end_gate_evidence(manager: Any, updates: dict[str, Any]) -> tuple[Any, ...] | None:
-    """The cycle evidence a write with an end-gate setting is judged on, else None.
+    """The cycle evidence a write with an end-gate or correction setting is judged
+    on, else None.
 
     Read right after ``_drop_unsafe_end_gate_updates`` accepted the write (no await
     between), so it is the evidence the correction check judged; a cycle stored
@@ -499,7 +501,9 @@ def _end_gate_evidence(manager: Any, updates: dict[str, Any]) -> tuple[Any, ...]
     """
     from .suggestion_engine import END_GATE_KEYS  # pylint: disable=import-outside-toplevel
 
-    if not any(key in END_GATE_KEYS for key in updates):
+    # Every key a correction writes too: a Start-only fix is checked on the same
+    # history (PR #558 review).
+    if not any(key in END_GATE_KEYS or key in CORRECTION_KEYS for key in updates):
         return None
     return end_gate_evidence_token(manager.profile_store)
 
@@ -1279,18 +1283,27 @@ def panel_in_sidebar(hass: HomeAssistant) -> bool:
     return _panel_data(hass).get("panel", {}).get("show_in_sidebar", True) is not False
 
 
-async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
+async def async_set_panel_in_sidebar(
+    hass: HomeAssistant, shown: bool, *, retry: bool = False
+) -> bool:
     """#547: store the sidebar choice and apply it to the registered panel now.
 
     False when the panel is registered and re-registering it failed (the choice
     stays stored, so submitting it again retries); True otherwise, including no
     panel yet, which applies it at its registration (PR #558 review).
+    ``retry``: write the saved choice again if it still failed to apply, read
+    under the lock, ``shown`` ignored: a newer save that applied meanwhile is not
+    reversed by a choice read before the wait (PR #558 review).
     """
     # One save at a time, through its read-back and registration: an older save
     # resuming after a newer one applied its stale choice to the sidebar (PR
     # #558 review).
     lock = hass.data.setdefault(_SIDEBAR_SAVE_LOCK_KEY, asyncio.Lock())
     async with lock:
+        if retry:
+            if not sidebar_apply_pending(hass):
+                return True
+            shown = panel_in_sidebar(hass)
         return await _async_set_panel_in_sidebar_locked(hass, shown)
 
 
@@ -1855,8 +1868,8 @@ async def _store_upload_cycle_task(
     (see :func:`_store_upload_task`), the destination checked again inside it."""
     reg = task_registry.get_registry(hass)
     try:
-        async with _entry_write_lock(hass, entry_id):
-            if task.cancel_requested:
+        async with _write_lock_unless_cancelled(hass, entry_id, task) as held:
+            if not held or task.cancel_requested:
                 reg.finish(task, state=task_registry.STATE_CANCELLED, result={"cancelled": True})
                 return
             target, reason = _store_share_recheck(hass, entry_id, confirmed)
@@ -1918,6 +1931,24 @@ async def ws_store_upload_device(hass, connection, msg):
     _send_result(connection, msg["id"], "store_upload_device", {"task_id": task.id})
 
 
+@contextlib.asynccontextmanager
+async def _write_lock_unless_cancelled(
+    hass: HomeAssistant, entry_id: str, task: Any
+) -> AsyncIterator[bool]:
+    """The entry's write lock for a share task, given up when the task is cancelled
+    while it waits: a queued share settles as cancelled at once rather than when
+    the lock opens (PR #558 review). Yields whether the lock is held."""
+    from .store import _acquire_unless_cancelled  # pylint: disable=import-outside-toplevel
+
+    lock = _entry_write_lock(hass, entry_id)
+    held = await _acquire_unless_cancelled(lock, lambda: bool(task.cancel_requested))
+    try:
+        yield held
+    finally:
+        if held:
+            lock.release()
+
+
 async def _store_upload_task(
     hass: HomeAssistant, task: Any, entry_id: str,
     confirmed: tuple[Any, dict[str, Any], str, str, str], items: list[dict[str, Any]],
@@ -1934,10 +1965,10 @@ async def _store_upload_task(
     # result still tells new shares from duplicates, per item (PR #558 review).
     seen_before: set[int] = set()
     try:
-        async with _entry_write_lock(hass, entry_id):
+        async with _write_lock_unless_cancelled(hass, entry_id, task) as held:
             # Cancelled from its task pill while it waited for the lock (PR #558
             # review): nothing was sent yet.
-            if task.cancel_requested:
+            if not held or task.cancel_requested:
                 reg.finish(task, state=task_registry.STATE_CANCELLED)
                 return
             target, reason = _store_share_recheck(hass, entry_id, confirmed)
@@ -8079,7 +8110,11 @@ async def ws_resume_cycle(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "ha_washdata/terminate_cycle", vol.Required("entry_id"): str}
+    {
+        vol.Required("type"): "ha_washdata/terminate_cycle",
+        vol.Required("entry_id"): str,
+        vol.Optional("cycle_token"): vol.Any(str, None),
+    }
 )
 @websocket_api.async_response
 async def ws_terminate_cycle(
@@ -8087,14 +8122,30 @@ async def ws_terminate_cycle(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Finish the active cycle: it ended and WashData missed it (item 753)."""
+    """Finish the active cycle: it ended and WashData missed it (item 753).
+
+    ``cycle_token`` as for Cancel: a confirmation opened on a cycle that has since
+    ended is refused with ``cycle_changed``; without one, the current cycle (PR
+    #558 review)."""
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
         _err_not_found(connection, msg["id"], entry_id)
         return
+    if "cycle_token" in msg and (msg["cycle_token"] or None) != (
+        manager.active_cycle_token or None
+    ):
+        _send_result(connection, msg["id"], "terminate_cycle",
+                     {"ok": False, "error": "cycle_changed"})
+        return
     ok = await manager.async_terminate_cycle()
-    _send_result(connection, msg["id"], "terminate_cycle", {"ok": ok is not False})
+    reply: dict[str, Any] = {"ok": ok is not False}
+    # Only a finished run reads "Cycle finished": a hand end (it still drew
+    # power) or a stopped recording says so (PR #558 review).
+    outcome = getattr(manager, "last_finish_outcome", None)
+    if ok is not False and outcome:
+        reply["outcome"] = outcome
+    _send_result(connection, msg["id"], "terminate_cycle", reply)
 
 
 @websocket_api.websocket_command(

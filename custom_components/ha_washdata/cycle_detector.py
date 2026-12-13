@@ -1278,6 +1278,15 @@ class CycleDetector:
         self._idle_off_seen: bool = False
         self._idle_off_since: datetime | None = None
 
+    def shows_pending_end(self) -> bool:
+        """Whether :meth:`exposed_state` shows the held end that waits for its
+        cycle-end label (item 725), a hidden start probe on it included: Finish
+        and Cancel act on nothing there (PR #558 review)."""
+        state = self._state
+        if self._probe_hidden and state == STATE_STARTING:
+            state = self._probe_hidden_state
+        return state == STATE_INTERRUPTED and self._end_label_pending
+
     @property
     def exposed_state(self) -> str:
         """The state entities show. Detection never reads this.
@@ -2869,6 +2878,18 @@ class CycleDetector:
                     ])
         self._user_paused = paused
 
+    def last_user_resume(self) -> datetime | None:
+        """When the open cycle's latest user pause ended (item 514's banked spans,
+        kept across a restart); None while paused, with no cycle open or no pause.
+        A card opened after the resume counts down from it (PR #558 review)."""
+        start = self._current_cycle_start
+        if start is None or self._user_paused or not self._user_pause_spans:
+            return None
+        if self._state not in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+            return None
+        end = max(at + length for at, length in self._user_pause_spans)
+        return start + timedelta(seconds=end)
+
     def mark_sensor_unavailable(self, timestamp: datetime) -> None:
         """Start a sensor outage: the power sensor has no usable value (item 266).
 
@@ -3002,6 +3023,9 @@ class CycleDetector:
         self._probe_hidden = False
         self._probe_wait_since = None
         self._probe_terminal_from = None
+        # The reason the last Finish stored (``user_finish`` or ``user``); None
+        # when it ended nothing or came from the External End Trigger.
+        self.last_user_stop_reason: str | None = None
         if carried is not None:
             self._standby_reprobe, self._preroll_buffer = carried
         self._flat_lockout = flat_lockout
@@ -7554,6 +7578,7 @@ class CycleDetector:
         delayed-start wait) only resets, and the press must not read "Cycle
         finished" (PR #558 review).
         """
+        self.last_user_stop_reason = None
         if self._state == STATE_OFF or (
             self._state == STATE_INTERRUPTED and self._end_label_pending
         ):
@@ -7605,6 +7630,9 @@ class CycleDetector:
                 tail_cap=cap,
                 end_gate=gate,
             )
+            if ended:
+                # What the press stored, for the Finish reply (PR #558 review).
+                self.last_user_stop_reason = reason
         self._arm_stop_lockout(now)
         return ended
 

@@ -13322,6 +13322,10 @@ class ProfileStore:
         """
         if not isinstance(cycle, dict):
             return None
+        if filed_duration_s is None:
+            # A review corrected the length earlier: the run was filed with this
+            # one (PR #558 review).
+            filed_duration_s = cycle.get("filed_duration")
         if cycle.get("status_promoted") and cycle.get("status") != "completed":
             cycle.pop("status_promoted", None)  # stale: the status moved on its own
         label = cycle.get("profile_name")
@@ -15053,6 +15057,9 @@ class ProfileStore:
                     )
 
         # ── Step 4: leaf categories (additive merge / replace) ──────────────────
+        # The review requests taken from the file: only these follow its runs to
+        # their stored ids below (PR #558 review).
+        backup_pending: set[str] = set()
         for cat_id in cats:
             if cat_id in _STRUCTURAL_CATEGORIES:
                 continue
@@ -15082,6 +15089,13 @@ class ProfileStore:
                     # under (PR #529 review); an export without an entry id
                     # counts as another device's.
                     src_val = _mark_changelog_imported(src_val)
+                if key == "pending_feedback" and isinstance(src_val, dict):
+                    cur_pending = self._data.get(key)
+                    backup_pending.update(
+                        str(k) for k in src_val
+                        if mode == "replace" or not isinstance(cur_pending, dict)
+                        or k not in cur_pending
+                    )
                 if mode == "replace":
                     self._data[key] = src_val
                     continue
@@ -15208,12 +15222,15 @@ class ProfileStore:
         # Read from the requests as they were: a run can take the id another run
         # gives up, and moving in place carried the first run's request on to the
         # second (PR #558 review).
+        # Only a request taken from the file moves: a local one under the same id
+        # was about a local run the replace removed, which is not the file's run
+        # (pruned below) (PR #558 review).
         pending = self._data.get("pending_feedback")
         if isinstance(pending, dict) and real_id_map:
             before = dict(pending)
             moves = {
                 old_id: new_id for old_id, new_id in real_id_map.items()
-                if old_id != new_id and old_id in before
+                if old_id != new_id and old_id in before and old_id in backup_pending
             }
             after = {k: v for k, v in before.items() if k not in moves}
             for old_id, new_id in moves.items():
@@ -15515,6 +15532,7 @@ class ProfileStore:
         # The user reshaped the run: its status stays, and no later label takes
         # back a promotion of it (register item 727a).
         cycle.pop("status_promoted", None)
+        cycle.pop("filed_duration", None)  # a new length: the run is filed anew
 
         extended = extension is not None and new_end_s > old_end_s
         if extended:
@@ -16066,6 +16084,7 @@ class ProfileStore:
         c1.pop("manual_duration", None)
         # A new run: the status stays, and no later label takes it back (item 727a).
         c1.pop("status_promoted", None)
+        c1.pop("filed_duration", None)
         # A consumed part whose intervals never entered the live cadence model keeps
         # the merged trace out of it too: its readings are in it (PR #558 review).
         # The live rule itself, so a Finish or an interrupted part counts as well.

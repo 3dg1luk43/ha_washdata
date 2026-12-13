@@ -14,8 +14,9 @@
  *                     before_get, fail }] }
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
- *   after_comments: [{body, user?}] posted right after the item's comments are
- *         first listed: another run writing while this one runs.
+ *   after_comments: [{body, user?, author_association?}] posted right after the
+ *         item's comments are listed for the ``after_comments_at``-th time (default
+ *         the first): another run, or a maintainer, writing while this one runs.
  *   fail: { method: status } makes that call on the item throw (a 503, say), before
  *         any side effect. Methods: get, pullsGet, listComments, listEvents, listFiles,
  *         addLabels, removeLabel, createComment, updateComment, deleteComment, update,
@@ -56,6 +57,8 @@ for (const it of spec.items || []) {
     after_list: it.after_list || null,
     before_get: it.before_get || null,
     after_comments: it.after_comments || null,
+    after_comments_at: it.after_comments_at || 1,
+    listings: 0,
     fail: it.fail || {},
   });
 }
@@ -125,6 +128,10 @@ const github = {
         for (const l of labels) if (!it.labels.includes(l)) it.labels.push(l);
         writes.push({ op: 'addLabels', number: it.number, labels });
       },
+      addAssignees: async ({ issue_number, assignees }) => {
+        const it = failIf(need(issue_number), 'addAssignees');
+        writes.push({ op: 'addAssignees', number: it.number, assignees });
+      },
       removeLabel: async ({ issue_number, name }) => {
         const it = failIf(need(issue_number), 'removeLabel');
         if (!it.labels.includes(name)) {
@@ -138,11 +145,13 @@ const github = {
       listComments: async ({ issue_number }) => {
         const it = failIf(need(issue_number), 'listComments');
         const data = [...it.comments];
-        if (it.after_comments) {
+        it.listings += 1;
+        if (it.after_comments && it.listings >= it.after_comments_at) {
           for (const c of it.after_comments) {
             it.comments.push({
               id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
-              author_association: 'NONE', created_at: spec.now || '2026-12-10T00:00:00Z',
+              author_association: c.author_association || 'NONE',
+              created_at: spec.now || '2026-12-10T00:00:00Z',
             });
           }
           it.after_comments = null;
@@ -199,7 +208,9 @@ const github = {
         writes.push({ op: 'closePr', number: it.number, state });
       },
       listFiles: async ({ pull_number }) => ({
-        data: failIf(need(pull_number), 'listFiles').files.map(filename => ({ filename })),
+        data: failIf(need(pull_number), 'listFiles').files.map(
+          // A name, or a record carrying a rename's previous_filename (PR #558 review).
+          f => (typeof f === 'string' ? { filename: f } : { ...f })),
       }),
     },
     repos: {

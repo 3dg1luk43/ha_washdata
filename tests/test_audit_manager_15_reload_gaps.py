@@ -53,6 +53,8 @@ def manager(hass: HomeAssistant) -> WashDataManager:
     mgr.profile_store.get_duration_ratio_limits = MagicMock(return_value=(0.1, 1.8))
     # Async on the real store: the reload's envelope rebuild awaits them.
     mgr.profile_store.async_rebuild_all_envelopes = AsyncMock(return_value=0)
+    # A Stop change rebuilds only the traced programmes, listed in the executor.
+    mgr.profile_store.async_traced_evidence_profiles = AsyncMock(return_value=[])
     mgr.profile_store.async_save = AsyncMock()
     mgr._maybe_arm_door_end_dwell_if_open = MagicMock()
     mgr._notify_update = MagicMock()

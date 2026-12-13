@@ -1271,7 +1271,7 @@ class _DetailSim:
             energy_wh=ghost_rules.cycle_end_energy_wh(cycle_data.get("power_data", [])),
             cycle_start=dt_util.parse_datetime(start) if start else None,
             prev_cycle_end=prev_end,
-            cancelled=cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL,
+            cancelled=ghost_rules.is_user_end(cycle_data.get("termination_reason")),
         )
 
     def _ghost_due(self, elapsed: float, silence: float, power: float) -> bool:
@@ -2339,13 +2339,16 @@ def _select_cycles(
     ``MAX_BATCH_CYCLES``: ``cycle_ids`` in order, each once (unknown ids dropped); else the
     ``count`` most recent, newest first - the panel's "Last N", which its loaded
     page of 25 cycles could not supply as ids (audit PLAYGROUND-18); else the most
-    recent ``DEFAULT_RECENT_CYCLES`` in stored order."""
+    recent ``DEFAULT_RECENT_CYCLES`` in stored order. Asked by id, the batch is the
+    first ``MAX_BATCH_CYCLES`` ids, found or not, so the replayed and the omitted
+    ids together stay within one batch (PR #558 review)."""
     past = [c for c in (store.get_past_cycles() or []) if isinstance(c, dict)]
     if cycle_ids:
         by_id = {c.get("id"): c for c in past}
         # Each id once, in the order asked: repeats filled the batch with one cycle
         # and pushed the rest out, reported then as omitted (PR #558 review).
-        selected = [by_id[c] for c in dict.fromkeys(cycle_ids) if c in by_id]
+        wanted = list(dict.fromkeys(cycle_ids))[:MAX_BATCH_CYCLES]
+        selected = [by_id[c] for c in wanted if c in by_id]
     elif count:
         n = max(1, min(MAX_BATCH_CYCLES, int(count)))
         selected = list(reversed(past[-n:]))

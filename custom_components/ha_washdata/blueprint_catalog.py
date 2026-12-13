@@ -275,16 +275,21 @@ async def async_get_library(hass: HomeAssistant, refresh: bool = False) -> dict[
 
 
 def _as_saved(data: Any) -> Any:
-    """``data`` as Home Assistant keeps a blueprint: through its blueprint schema,
-    which ``blueprint/save`` applies before writing the file (it rewrites the
+    """``data`` as Home Assistant keeps a blueprint: through its ``Blueprint``, as
+    ``blueprint/save`` builds it before writing the file (the schema rewrites the
     inputs' selectors, so the file differs from the text it was given) and HA
-    applies again on every load. Idempotent, so both sides compare equal.
-    Imported here: an HA that moves it loses only the verdict, not the integration."""
+    again on every load. Idempotent, so both sides compare equal. The whole
+    ``Blueprint``, not the schema alone: it also refuses an ``!input`` with no
+    definition and another domain (PR #558 review). Imported here: an HA that
+    moves it loses only the verdict, not the integration."""
     from homeassistant.components.blueprint import (  # pylint: disable=import-outside-toplevel
         BLUEPRINT_SCHEMA,
     )
+    from homeassistant.components.blueprint.models import (  # pylint: disable=import-outside-toplevel
+        Blueprint,
+    )
 
-    return BLUEPRINT_SCHEMA(data)
+    return Blueprint(data, expected_domain="automation", schema=BLUEPRINT_SCHEMA).data
 
 
 def installed_state(folder: str, item: dict[str, Any]) -> str | None:
@@ -333,8 +338,10 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         return "different"
     try:
         return "same" if _same(have, want) else "different"
-    except RecursionError:
-        return None  # a self-referencing YAML value: this item is not judged
+    except Exception:  # pylint: disable=broad-exception-caught
+        # A self-referencing YAML value (RecursionError) or any other failure:
+        # this item is not judged, the others keep theirs (PR #558 review).
+        return None
 
 
 #: Mappings HA renders in order, each entry after the ones before it.

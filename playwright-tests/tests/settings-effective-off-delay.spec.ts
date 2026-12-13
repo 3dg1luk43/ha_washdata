@@ -55,7 +55,7 @@ test('an unset min_off_gap above off_delay is disclosed as the real wait', async
   await expect(page.locator('[data-cerr="off_delay"]:visible')).toHaveCount(0);
 });
 
-test('no note when off_delay already governs the wait', async ({ page }) => {
+test('no effective-wait note when off_delay already governs the wait', async ({ page }) => {
   await bootPanel(page, {
     'ha_washdata/get_options': {
       options: optionsWithoutGap({ off_delay: 600 }),
@@ -91,4 +91,23 @@ test('the note clears live once off_delay is raised past the gap', async ({ page
   // The effective-wait note clears; the default note (900 differs from 180) stays.
   await expect(note).not.toContainText('actually waits', { timeout: 3_000 });
   await expect(note).toContainText('Default: 180');
+});
+
+test('an Off Delay above Min Off Gap is a note, not a conflict', async ({ page }) => {
+  // A pump's, a Threshold Device's and a generic device's defaults (180 s over
+  // 60 s) were flagged as a conflict, and so was the pump's Off Delay suggestion
+  // (PR #558 review): the detector waits the longer of the two.
+  await bootPanel(page, {
+    'ha_washdata/get_options': {
+      options: { ...optionsWithoutGap({ off_delay: 180 }), min_off_gap: 60 },
+      defaults: { ...DEFAULTS, min_off_gap: 60 },
+    },
+  });
+  await clickTab(page, 'settings');
+  const note = page.locator('[data-cnote="off_delay"]');
+  await expect(note).toContainText('Off Delay (180 s) exceeds Min Off Gap (60 s)', { timeout: 8_000 });
+  await expect(page.locator('.wd-field[data-field="off_delay"].wd-has-conflict')).toHaveCount(0);
+  await expect(page.locator('.wd-field[data-field="min_off_gap"].wd-has-conflict')).toHaveCount(0);
+  await expect(page.locator('[data-cerr="off_delay"]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-cerr="min_off_gap"]:visible')).toHaveCount(0);
 });

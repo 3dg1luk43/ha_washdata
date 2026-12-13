@@ -162,7 +162,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from custom_components.ha_washdata import analysis as analysis_mod  # noqa: E402
-from custom_components.ha_washdata import ghost_rules, playground, ws_api  # noqa: E402
+from custom_components.ha_washdata import ghost_rules, match_rules, playground, ws_api  # noqa: E402
 from custom_components.ha_washdata.const import (  # noqa: E402
     CONF_AUTO_LABEL_CONFIDENCE,
     CORRECTION_KEYS,
@@ -543,6 +543,11 @@ class _ManagerTap:
         det = sim.detector
         self.pending: list[float] = []
         self.committed: list[list[float]] = []  # one group per cycle end, as live
+        # Per end, index-aligned with ``ends``: the intervals it held and whether
+        # its reason lets them commit, so a caller that settles the status again
+        # (the programme the stored row carries) can commit them as live would.
+        self.held: list[list[float]] = []
+        self.cadence_eligible: list[bool] = []
         self.ends: list[float] = []
         self._last: Any = None
         self._t_recorded_end = sim.readings[-1][0]
@@ -577,15 +582,19 @@ class _ManagerTap:
                 sim.cycle_ends[-1].get("promoted")
             )
             # learning.close_cycle_cadence's rule.
-            if (completed or promoted) and data.get("termination_reason") not in (
+            eligible = data.get("termination_reason") not in (
                 TerminationReason.USER, TerminationReason.USER_FINISH, TerminationReason.FORCE_STOPPED,
-            ):
-                # Live keeps the newest `_CYCLE_MAX_INTERVALS` (a bounded deque).
-                from custom_components.ha_washdata.learning import (  # noqa: PLC0415
-                    _CYCLE_MAX_INTERVALS,
-                )
+            )
+            # Live keeps the newest `_CYCLE_MAX_INTERVALS` (a bounded deque).
+            from custom_components.ha_washdata.learning import (  # noqa: PLC0415
+                _CYCLE_MAX_INTERVALS,
+            )
 
-                self.committed.append(self.pending[-_CYCLE_MAX_INTERVALS:])
+            held = self.pending[-_CYCLE_MAX_INTERVALS:]
+            self.held.append(list(held))
+            self.cadence_eligible.append(bool(eligible))
+            if (completed or promoted) and eligible:
+                self.committed.append(held)
             self.pending.clear()
 
         det.process_reading = process_reading
@@ -709,9 +718,44 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
         "captured": copy.deepcopy(sim.captured), "ends": list(tap.ends),
         # Item 725, kept only in the Playground's end records (index-aligned).
         "promoted": [promote and bool(e.get("promoted")) for e in sim.cycle_ends],
+        # The same decision under the programme the stored row will carry, the
+        # source's, per end the Playground decided (PR #558 review).
+        "promote_as_source": _promote_as_source(sim, src) if promote else {},
+        "held": list(tap.held), "cadence_eligible": list(tap.cadence_eligible),
         "discarded": list(sim.discarded), "committed": list(tap.committed), "base": sim.base, "idle_above_stop": idle_above,
         "work_end": (work[-1] - src_base).total_seconds() if work else None,
     }
+
+
+def _promote_as_source(sim: Any, src: dict) -> dict[int, bool]:
+    """Item 725's end decision per decided end, under the source's programme.
+
+    The Playground promotes under the label it decided; the loop stores the
+    primary record under the source's, so a run the replay promoted under a short
+    programme read completed under a long one it underruns (PR #558 review). Same
+    store, programme length and minima as ``_DetailSim._promote_end``; an end the
+    replay labelled with the source's programme keeps the replay's own decision.
+    """
+    label = src.get("profile_name") if isinstance(src, dict) else None
+    out: dict[int, bool] = {}
+    for i, end in enumerate(sim.cycle_ends):
+        if "label" not in end or i >= len(sim.captured):
+            continue
+        decided = (end.get("label") or (None,))[0]
+        if decided == label:
+            out[i] = bool(end.get("promoted"))
+            continue
+        out[i] = bool(label) and match_rules.completed_by_programme(
+            {**sim.captured[i], "profile_name": label},
+            match_rules.programme_length_s(
+                sim.store, str(label),
+                lambda lbl=str(label): sim._profiles_without_replayed(lbl),  # noqa: SLF001
+                exclude_id=sim.cycle.get("id"),
+            ),
+            interrupted_min_s=sim.config.interrupted_min_seconds,
+            completion_min_s=sim.config.completion_min_seconds,
+        )
+    return out
 
 
 def _parse_utc(value: Any) -> datetime | None:
@@ -832,9 +876,15 @@ def assemble(
             continue
         m["replayed"] += 1
         m["idle_above_stop"] += bool(rep.get("idle_above_stop"))
-        intervals.extend(list(group) for group in rep["committed"])
+        # Settled against the stored rows' programmes below when the replay says
+        # what each end held; an older replay's committed groups stand as they are.
+        settle = "held" in rep and "promote_as_source" in rep
+        if not settle:
+            intervals.extend(list(group) for group in rep["committed"])
         kept: list[dict] = []
         end_at: dict[int, float] = {}
+        end_index: dict[int, int] = {}
+        promoted_ends = list(rep.get("promoted") or [])
         for i, cd in enumerate(rep["captured"]):
             duration = float(cd.get("duration") or 0.0)
             # What manager._on_cycle_end stores and tests the discards on (#498).
@@ -856,6 +906,7 @@ def assemble(
                 m["ghosts"] += 1
                 continue
             cd = copy.deepcopy(cd)
+            end_index[id(cd)] = i
             if i < len(rep.get("promoted") or []) and rep["promoted"][i]:
                 # As live stores a run promoted at its end (item 725, PR #558 review).
                 cd["status"] = "completed"
@@ -864,19 +915,42 @@ def assemble(
             if i < len(ends):
                 end_at[id(cd)] = float(ends[i])
             kept.append(cd)
+        primary = max(
+            kept, key=lambda d: (d.get("status") == "completed", float(d.get("duration") or 0.0))
+        ) if kept else None
+        if settle:
+            # Item 725 under the programme each stored row carries: the source's on
+            # the primary, none on the others (PR #558 review).
+            as_source = rep["promote_as_source"]
+            for cd in kept:
+                i = end_index[id(cd)]
+                if i not in as_source:
+                    continue
+                promoted_ends[i] = bool(as_source[i]) if cd is primary else False
+                if cd.get("status_promoted") == "cycle_end" and not promoted_ends[i]:
+                    cd["status"] = "interrupted"
+                    cd.pop("status_promoted", None)
+                elif promoted_ends[i] and cd.get("status") != "completed":
+                    cd["status"] = "completed"
+                    cd["status_promoted"] = "cycle_end"
+            held, eligible = rep["held"], rep["cadence_eligible"]
+            for j, group in enumerate(held):
+                piece = rep["captured"][j] if j < len(rep["captured"]) else {}
+                done = piece.get("status") == "completed" or (
+                    j < len(promoted_ends) and promoted_ends[j]
+                )
+                if done and j < len(eligible) and eligible[j]:
+                    intervals.append(list(group))
         if not kept:
             m["lost"] += 1
             outcome[idx] = [0, None]
             continue
         if len(kept) > 1:
             m["splits"] += 1
-        primary = max(
-            kept, key=lambda d: (d.get("status") == "completed", float(d.get("duration") or 0.0))
-        )
         outcome[idx] = [len(kept), primary.get("status")]
         if rep.get("work_end") is not None and id(primary) in end_at:
             lag[idx] = end_at[id(primary)] - float(rep["work_end"])
-        act = [t for t, p in _cycle_readings(src) if p > cover_stop]
+        act = sorted(t for t, p in _cycle_readings(src) if p > cover_stop)
         # Placed in time, as the unmatched check does: a record opened late can
         # reach the length on the quiet tail alone (PR #558 review).
         if len(act) >= 2 and act[-1] > act[0] and not _covers_activity(
@@ -1684,7 +1758,9 @@ def _drive(loops: list[DeviceLoop], jobs: int) -> None:
 def _unmatched_span(points: list[tuple[float, float]], stop: float) -> tuple[float, float] | None:
     """(first active offset, active span) of the readings above ``stop``; None with
     fewer than ``MIN_ACTIVE_READINGS`` of them or no time between the first and last."""
-    act = [t for t, p in points if p > stop]
+    # By time, not row order: an imported trace can list its offsets out of
+    # order (PR #558 review).
+    act = sorted(t for t, p in points if p > stop)
     if len(act) < MIN_ACTIVE_READINGS or act[-1] - act[0] <= 0:
         return None
     return act[0], act[-1] - act[0]

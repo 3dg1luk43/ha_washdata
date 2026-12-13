@@ -454,15 +454,26 @@ class StoreBridge:
         lock = self._client.write_lock
         if not await _acquire_unless_cancelled(lock, should_cancel):
             return {"cancelled": True}
+        cancelled = False
+
+        def _may_publish() -> bool:
+            # The client's own lookups can wait too: asked again before it writes,
+            # for consent and for a cancel asked for meanwhile (PR #558 review).
+            nonlocal cancelled
+            if should_cancel is not None and should_cancel():
+                cancelled = True
+                return False
+            return _consent_holds(self._hass, acct)
+
         try:
             if not _consent_holds(self._hass, acct):
                 return {"error": "not_connected"}
             new_id = await self._client.upload_reference_cycle(
                 acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
-                meta, downsampled, stats, derive_qc(cyc),
-                # The client's own lookups can wait too: asked again before it writes.
-                may_publish=lambda: _consent_holds(self._hass, acct),
+                meta, downsampled, stats, derive_qc(cyc), may_publish=_may_publish,
             )
+            if not new_id and cancelled:
+                return {"cancelled": True}
             if not new_id:
                 # A name outside the store's English rule (item 751) gets its own message.
                 return self._client.last_refusal() or {

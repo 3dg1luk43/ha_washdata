@@ -1198,9 +1198,51 @@ def _fmt_p(p: float) -> str:
     return f"{p:.4f}" if p >= 1e-4 else f"{p:.1e}"
 
 
+#: Strict precision guards a result saved before item 557 still carries, and the
+#: alias-corrected guard that replaced each.
+LEGACY_TOLERANCE_KEYS = {"learn_precision@1.0": "alias_learn_precision@1.0",
+                         "label_precision@1.0": "alias_label_precision@1.0"}
+
+
+def _alias_arms(base: dict, new: dict) -> tuple[list[dict], list[dict]] | None:
+    """Both arms' folds scored by one alias rule, or None when that is not possible.
+
+    A saved result from before the alias fields has no ``aok``, so reading it
+    strictly beside an alias-corrected new arm reports a gain nobody made. One
+    alias map (the new arm's, else the base's) rescores both; with neither, the
+    alias metrics stand only if both arms read alike (every fold carries ``aok``,
+    or none does and both read strictly).
+    """
+    twins = new["meta"].get("alias_twins")
+    if twins is None:
+        twins = base["meta"].get("alias_twins")
+    if twins is None:
+        has = {"aok" in r for doc in (base, new) for r in doc["folds"]}
+        return (base["folds"], new["folds"]) if len(has) <= 1 else None
+    classes = {path: {lab: frozenset(g) for g in groups for lab in g} for path, groups in twins.items()}
+
+    def rescore(rows: list[dict]) -> list[dict]:
+        out_rows = []
+        for r in rows:
+            cls = classes.get(r["path"], {}).get(r["label"])
+            out_rows.append({**r, "tw": cls is not None,
+                             "aok": bool(r["ok"] or (cls is not None and r["top1"] in cls))})
+        return out_rows
+
+    return rescore(base["folds"]), rescore(new["folds"])
+
+
 def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
     """Paired comparison; returns 0 ok, 1 guarded regression, 2 nothing to pair."""
-    tol = tol if tol is not None else (base.get("tolerances") or DEFAULT_TOLERANCES)
+    if tol is None:
+        tol = {LEGACY_TOLERANCE_KEYS.get(k, k): v
+               for k, v in (base.get("tolerances") or DEFAULT_TOLERANCES).items()}
+    arms = _alias_arms(base, new)
+    alias_ok = arms is not None
+    if alias_ok:
+        base, new = {**base, "folds": arms[0]}, {**new, "folds": arms[1]}
+    else:
+        out("WARNING: no alias map and folds without aok; alias metrics unavailable (regenerate BASE)")
     for k in ("corpus_manifest", "mode", "harness_version"):
         if base["meta"].get(k) != new["meta"].get(k):
             out(f"WARNING: {k} differs ({base['meta'].get(k)} vs {new['meta'].get(k)}); unpaired folds dropped")
@@ -1219,6 +1261,9 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
         ks = [k for k in common if k[2] == cut]
         B, N = [bf[k] for k in ks], [nf[k] for k in ks]
         mb, mn = cut_metrics(B), cut_metrics(N)
+        if not alias_ok:
+            for m in (mb, mn):
+                m.update({k: None for k in m if k.startswith("alias_")})
         cl = [k[0] for k in ks]
         ones = [1] * len(ks)
         for name, fn in (("top1", lambda r: r["ok"]), ("group_top1", lambda r: r["gok"]),
@@ -1227,6 +1272,10 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
                          ("no_candidate", lambda r: r["top1"] is None),
                          ("label_coverage", lambda r: r["lok"]),
                          ("learn_coverage", lambda r: r["lokl"])):
+            if name.startswith("alias_") and not alias_ok:
+                paired[f"{name}@{cut}"] = None
+                out(f"{cut:<5}{name:<22}{'-':>8}{'-':>8}{'-':>8}  unavailable")
+                continue
             vb, vn = [int(fn(r)) for r in B], [int(fn(r)) for r in N]
             better = sum(1 for x, y in zip(vb, vn) if y > x)
             worse = sum(1 for x, y in zip(vb, vn) if y < x)
@@ -1240,6 +1289,10 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
         for name, flag, right in (("label_precision", "lok", "ok"), ("learn_precision", "lokl", "ok"),
                                   ("alias_label_precision", "lok", "aok"),
                                   ("alias_learn_precision", "lokl", "aok")):
+            if name.startswith("alias_") and not alias_ok:
+                paired[f"{name}@{cut}"] = None
+                out(f"{cut:<5}{name:<22}{'-':>8}{'-':>8}{'-':>8}  unavailable")
+                continue
             hb = [int(bool(r.get(right, r["ok"]) and r[flag])) for r in B]
             hn = [int(bool(r.get(right, r["ok"]) and r[flag])) for r in N]
             ci = cluster_bootstrap(cl, hb, [int(r[flag]) for r in B], hn, [int(r[flag]) for r in N])
@@ -1261,6 +1314,10 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
     out("guarded (max drop, pp):")
     for metric, limit in tol.items():
         d = paired.get(metric)
+        if d is None and metric.startswith("alias_") and not alias_ok:
+            failed = True
+            out(f"  {metric:<27} FAIL: BASE has no alias evidence; regenerate it with this eval.py")
+            continue
         if d is None:
             out(f"  {metric:<27} not measured")
             continue

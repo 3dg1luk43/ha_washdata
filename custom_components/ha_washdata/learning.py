@@ -1843,6 +1843,13 @@ class LearningManager:
         # a short run the Completion Minimum alone filed as interrupted, as a hand
         # label does; a promoted run it no longer supports is interrupted again.
         # Before the rebuilds below, so the envelope learns from it.
+        if (
+            not dismiss and answered is not None and before is not None
+            and answered.get("duration") != before[1] and "filed_duration" not in answered
+        ):
+            # The length the run was filed with, kept for a later label: why it was
+            # filed interrupted is that length's question (PR #558 review).
+            answered["filed_duration"] = before[1]
         if not dismiss and answered is not None and before is not None:
             self.profile_store.settle_promotion(
                 answered,

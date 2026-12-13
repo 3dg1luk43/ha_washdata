@@ -87,7 +87,7 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `set_ml_review` | entry_id, cycle_id, quality?, golden?, tags?, notes? | `SuccessResponse` |
 | `pause_cycle` | entry_id | `OkResponse` |
 | `resume_cycle` | entry_id | `OkResponse` |
-| `terminate_cycle` | entry_id | `OkResponse` |
+| `terminate_cycle` | entry_id, cycle_token? | `TerminateCycleResponse` |
 | `cancel_cycle` | entry_id, cycle_token? | `CancelCycleResponse` |
 | `mark_unloaded` | entry_id | `OkResponse` |
 | `get_playground_settings` | entry_id, include_suggestions? | `GetPlaygroundSettingsResponse` |
@@ -1464,12 +1464,15 @@ _None._
 | Param | Required | Type |
 | --- | --- | --- |
 | `entry_id` | yes | str |
+| `cycle_token` | no | str\|null |
 
-**Response** (`OkResponse`)
+**Response** (`TerminateCycleResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
 | `ok` | yes | bool |
+| `error` | no | str |
+| `outcome` | no | str |
 
 ## `ha_washdata/cancel_cycle`
 

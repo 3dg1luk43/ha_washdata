@@ -48,8 +48,9 @@ try:  # the Store writer's own serialiser, minus the indent
 except ImportError:  # pragma: no cover - outside Home Assistant: decode only
     _ENCODE = None
 
-try:
-    from orjson import loads as _json_loads
+try:  # Home Assistant's own loader, so the codec follows the backend Core ships
+    # (discussion #562: HA 2026.12.2 routes orjson to a patched fork)
+    from homeassistant.util.json import json_loads as _json_loads
 except ImportError:  # pragma: no cover - stdlib parses the same text exactly
     _json_loads = json.loads
 

@@ -25,10 +25,8 @@ cycle end at a time.
   them), the operational pass runs on the cadence model (``suggestion_loop_eval.cadence``: one ``learning.cycle_cadence``
   summary per cycle, the median over the last ``CADENCE_RECENT_CYCLES``);
 * when the labelled cycles that ended on their own grew, the model and then the
-  detection pass run (``LearningManager.process_cycle_end``'s evidence rule), before
-  the batch, so what they leave pending is part of the set the batch is judged with;
-* each time 5 more labelled cycles have ended on their own, the batch pass runs
-  (``_maybe_run_batch_simulation``'s own rule) on ``LearningManager._batch_cycles``;
+  detection pass run (``LearningManager.process_cycle_end``'s evidence rule); the
+  batch pass is retired (register item 720);
 * each proposal goes through ``LearningManager._apply_suggestions_and_notify`` (noise
   gates, cooldown, reconcile) and the stored set is judged as a whole, as
   ``LearningManager._run_pass`` does, on a manager built from the device's options as
@@ -37,11 +35,12 @@ cycle end at a time.
   (``suggestion_loop_eval.apply_all``: every visible key, the handler's own end-gate
   check, nothing on an inverted Stop / Start pair), every key, not only the counted
   ones, so the next cycle runs on the settings Apply all left; the post-apply
-  cooldown (``MIN_SUGGESTION_COOLDOWN_CYCLES`` on the odometer) runs from there. An
-  Apply all that writes nothing leaves the stored set as it is, as the handler does;
+  cooldown (``MIN_SUGGESTION_COOLDOWN_CYCLES`` on the odometer) runs from there. Apply
+  all clears only the keys it wrote, as the handler does: a hidden correction or a
+  withheld value stays stored for the next cycle;
 * the profiles are the history prefix's (``prefix_profile``): a programme exists
-  from its first stored run (``ProfileStore.create_profile``) and each later run
-  rebuilds it (``async_rebuild_envelope``), so the shortest programme that caps
+  from its first stored run (the record ``ProfileStore.create_profile`` writes, the
+  run's label and status left as exported) and each later run rebuilds it (``async_rebuild_envelope``), so the shortest programme that caps
   Profile Match Interval is one already run. Reference cycles count from the start
   only when imported before the walk; backfill cycles not at all;
 * the settings changelog is the export's rows recorded by the newest end so far
@@ -54,8 +53,7 @@ Start Threshold; the other keys applied are summed under ``applies_other``.
 **Legacy arm** (0.6.0, before item 637), the rest of the code as shipped: the cadence
 from the newest 200 committed intervals (0.6.0's ``StatisticalModel(max_samples=200)``),
 the noise gate's ``MIN_SUGGESTION_REL_DELTA`` relative bar on every key without the
-seconds rule (``learning.CADENCE_HOLD_REL`` and ``learning._SECONDS_SUFFIXES`` patched),
-and no batch stop hold band (``suggestion_engine.STOP_HOLD_BAND`` patched to infinity).
+seconds rule (``learning.CADENCE_HOLD_REL`` and ``learning._SECONDS_SUFFIXES`` patched).
 The cadence-key formulas and ``_suggestion_min_abs_delta`` are unchanged since 0.6.0.
 
 **Held fixed**: the stored traces (not re-detected under the applied values; that is
@@ -76,7 +74,6 @@ import argparse  # noqa: E402
 import contextlib  # noqa: E402
 import importlib.util  # noqa: E402
 import json  # noqa: E402
-import math  # noqa: E402
 import sys  # noqa: E402
 from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 from datetime import datetime, timedelta, timezone  # noqa: E402
@@ -113,27 +110,23 @@ ev = sle.ev
 
 KEYS = (*learning.CADENCE_KEYS, CONF_STOP_THRESHOLD_W, CONF_START_THRESHOLD_W)
 ARMS = ("shipped", "legacy")
-#: ``LearningManager._maybe_run_batch_simulation``: first run and re-run step.
-BATCH_MIN = 5
-BATCH_RERUN_DELTA = 5
 #: 0.6.0's cadence model: the newest 200 committed intervals.
 LEGACY_WINDOW = 200
 
 
 @contextlib.contextmanager
 def legacy_patch(on: bool) -> Iterator[None]:
-    """The 0.6.0 noise gate and batch stop rule on the shipped code (see module doc)."""
+    """The 0.6.0 noise gate on the shipped code (see module doc)."""
     if not on:
         yield
         return
-    saved = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND)  # noqa: SLF001
+    saved = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES)  # noqa: SLF001
     learning.CADENCE_HOLD_REL = MIN_SUGGESTION_REL_DELTA
     learning._SECONDS_SUFFIXES = ()  # noqa: SLF001 - str.endswith(()) is False
-    suggestion_engine.STOP_HOLD_BAND = math.inf
     try:
         yield
     finally:
-        learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND = saved  # noqa: SLF001
+        learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES = saved  # noqa: SLF001
 
 
 def legacy_cadence(per_cycle: list[list[float]]) -> tuple[float, float] | None:
@@ -162,13 +155,6 @@ def _new_evidence(cycle: dict[str, Any]) -> bool:
     return (
         isinstance(cycle, dict) and bool(cycle.get("profile_name"))
         and cycle.get("profile_name") != "noise" and learning._ended_on_its_own(cycle)  # noqa: SLF001
-    )
-
-
-def _labelled_own(cycle: dict[str, Any]) -> bool:
-    return (
-        bool(cycle.get("profile_name")) and cycle.get("profile_name") != "noise"
-        and bool(cycle.get("power_data")) and learning._ended_on_its_own(cycle)  # noqa: SLF001
     )
 
 
@@ -209,21 +195,23 @@ def changelog_until(changelog: Any, cutoff: datetime | None) -> list[dict[str, A
 def prefix_profile(store: Any, name: str, cycle: dict[str, Any]) -> None:
     """``cycle`` (now stored) reaches programme ``name`` the way the store puts it there.
 
-    The first run of a programme creates it (``ProfileStore.create_profile``); every
-    later one rebuilds it (``async_rebuild_envelope``), which re-derives its duration
-    stats, sample and envelope from the evidence stored so far. Only that programme's
+    The first run of a programme seeds the record ``ProfileStore.create_profile``
+    writes (its length copied from the run, the run as its sample); every run then
+    rebuilds it (``async_rebuild_envelope``), which re-derives its duration stats,
+    sample and envelope from the evidence stored so far. Only that programme's
     evidence changed, so the other profiles are what a full rebuild would give.
+    ``create_profile`` itself is not called: it marks the run's label as the user's
+    and may promote an interrupted natural finish, a status the export never had,
+    which later passes would count as completed evidence (PR #558 review).
     """
-    if name in (store.get_profiles() or {}):
-        ev.run_coro(store.async_rebuild_envelope(name))
-        return
-    cid = cycle.get("id")
-    if cid and isinstance(cycle.get("duration"), (int, float)) \
-            and store.find_stored_cycle(cid)[0] is cycle:
-        ev.run_coro(store.create_profile(name, cid))
-        return
-    # No id to create it from (or a duplicate one): create_profile's own record.
-    store.get_profiles()[name] = {"avg_duration": cycle.get("duration")}
+    profiles = store.get_profiles()
+    if name not in (profiles or {}):
+        cid = cycle.get("id")
+        record: dict[str, Any] = {"avg_duration": cycle.get("duration")}
+        if cid and isinstance(cycle.get("duration"), (int, float)) \
+                and store.find_stored_cycle(cid)[0] is cycle:
+            record.update(duration_from_run=True, sample_cycle_id=cid)
+        profiles[name] = record
     ev.run_coro(store.async_rebuild_envelope(name))
 
 
@@ -257,12 +245,12 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
     applies: dict[str, list[list[float]]] = {k: [] for k in KEYS}
     applied_other: dict[str, int] = {}
     per_cycle: list[list[float]] = []
-    ends = labelled = last_batch = last_apply = last_evidence = refused = 0
+    ends = last_apply = last_evidence = refused = 0
     # The newest end so far: the changelog rows recorded by then are the store's.
     cutoff: datetime | None = None
     changelog = base.get("settings_changelog")
-    # What the store still holds after an Apply all that wrote nothing (it clears
-    # the store only when it writes, ``ws_apply_suggestions``).
+    # What the store still holds after Apply all: it clears only the keys it wrote
+    # (``ws_apply_suggestions``), so a hidden correction stays (PR #558 review).
     pending: dict[str, Any] = {}
     cadence_of = legacy_cadence if arm == "legacy" else sle.cadence
     with legacy_patch(arm == "legacy"):
@@ -280,9 +268,6 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
                 # missing from the export, so its pass still runs.
                 if intervals or not suggestion_engine._cycle_readings(cycle):  # noqa: SLF001
                     cad = cadence_of(per_cycle)
-            if _labelled_own(cycle):
-                labelled += 1
-            run_batch = labelled >= BATCH_MIN and labelled - last_batch >= BATCH_RERUN_DELTA
             # LearningManager.process_cycle_end: the model and detection passes run
             # when the labelled cycles that ended on their own grew (new evidence).
             evidence = sum(1 for c in past[: i + 1] if _new_evidence(c))
@@ -321,13 +306,9 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
                 ends += 1
                 gate(eng.for_job().generate_operational_suggestions(*cad), OWNER_OPERATIONAL)
             if run_model:
-                # Before the batch, as production spawns them: a value they leave
-                # pending is part of the set the batch's proposals are judged with.
                 last_evidence = evidence
                 gate(eng.for_job().generate_model_suggestions(), OWNER_MODEL)
                 gate(eng.for_job().generate_detection_suggestions(), OWNER_DETECTION)
-            if run_batch:  # the batch pass is retired (register item 720)
-                last_batch = labelled
             # Apply all, as the handler writes it (every visible key, its own
             # end-gate check and threshold-pair refusal): what is judged is what is
             # carried forward. Only the counted keys are reported.
@@ -342,10 +323,8 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
                 options[key] = value
             if updates:
                 last_apply = i + 1  # the odometer: one stored cycle per run here
-                pending = {}
-            else:
-                pending = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                           if isinstance(v, dict)}
+            pending = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
+                       if isinstance(v, dict) and k not in updates}
     return {
         "device": ev.public_key(dev.path), "device_type": options.get("device_type")
         or entry_data.get("device_type"), "arm": arm, "cycles": len(past), "cycle_ends": ends,

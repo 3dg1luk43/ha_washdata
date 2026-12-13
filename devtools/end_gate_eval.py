@@ -626,6 +626,19 @@ def _with_cadence(
     when the trace would pass ``_CADENCE_MAX_ROWS`` rows at that cadence.
     """
     pts = sorted(_cycle_readings(cycle), key=lambda p: p[0])
+    # The plug's reports only: a stored watchdog row is no report, and polling it
+    # would hold its 0 W as one until the next (PR #558 review). After the last
+    # report the replay's own watchdog emulation fills the silence.
+    from custom_components.ha_washdata import time_utils  # noqa: PLC0415
+
+    start = cycle.get("start_time")
+    synthetic = time_utils.normalize_synthetic_offsets(
+        cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
+        start if isinstance(start, str) else None,
+    ) or []
+    if synthetic:
+        keys = {time_utils.offset_key(t) for t in synthetic}
+        pts = [p for p in pts if time_utils.offset_key(p[0]) not in keys]
     if len(pts) < 2:
         return cycle
     if not all(math.isfinite(p[0]) for p in pts):
@@ -753,8 +766,9 @@ def _with_standby_tail(
     tail = [[round(t, 1), level] for t in times]
     out = dict(cycle)
     out["power_data"] = head + tail + [[t1, 0.0], [t1 + 600.0, 0.0]]
-    if injected:
-        # Items 742 / 744: the keepalives are the watchdog's rows, not the plug's,
+    if cadence == "keepalive":
+        # Also with nothing injected: the head's provenance is still known (PR #558
+        # review). Items 742 / 744: the keepalives are the watchdog's rows, not the plug's,
         # so they are listed as synthetic and fed as live feeds them (they never
         # move the sensor's last report). The source's own synthetic rows in the
         # kept head stay listed; no corpus trace carries any, so there every other
@@ -905,8 +919,6 @@ def _end_offset(events: list[dict[str, Any]]) -> float | None:
 #: The detector states a cycle runs in (``ghost_rules.WATCHDOG_STATES`` minus
 #: STARTING, plus a user pause). Leaving them for any other state closes the run.
 _RUN_STATES = frozenset({"running", "paused", "user_paused", "ending"})
-#: Quiet-tail cadence of the held-cycle continuation (the Playground tail's own).
-HELD_TAIL_STEP_S = 30.0
 
 
 def _simulate(
@@ -922,10 +934,13 @@ def _simulate(
     keepalives feed the detector until the hold releases, well inside the
     watchdog's own silence limit (the expected end + 30 min). So a cycle held past
     the tail read as force-stopped at the tail's end, or as never closed (register
-    item 559). Here a cycle still open after that tail gets more of it, 0 W every
-    ``HELD_TAIL_STEP_S``, until it closes or ``_TAIL_VERIFIED_PAUSE_CAP_S`` (the
-    watchdog's longest silence) after its last reading, where it is force-ended as
-    the Playground's tail does. A cycle the tail closes replays exactly as before.
+    item 559). Here a cycle still open after that tail meets a silent plug, as live:
+    the watchdog's own ticks on their phase and its keepalives of the tail's last
+    0 W report (PR #558 review: 0 W reports every 30 s were a plug that never went
+    silent), until it closes or ``_TAIL_VERIFIED_PAUSE_CAP_S`` (the watchdog's
+    longest silence) after its last reading, where it is force-ended, at that
+    deadline. Neither stage runs past it. A cycle the tail closes replays exactly
+    as before.
     """
     # Every event of this replay: the Playground keeps 300 per cycle, and a replay
     # that filled them lost its close and read as never closed (PR #558 review).
@@ -975,9 +990,17 @@ def _simulate_all_events(
     flush: list[datetime] = []
     last_tail: list[datetime] = []
     in_step = False
+    # The watchdog's longest silence after the last reading: live force-ends there,
+    # so neither the Playground's tail nor the continuation runs past it (PR #558
+    # review: a verified pause stretched the stock tail beyond it).
+    cap = sim.readings[-1][0] + timedelta(
+        seconds=playground._TAIL_VERIFIED_PAUSE_CAP_S  # noqa: SLF001
+    )
 
     def tail_step(ts: datetime) -> None:
         nonlocal in_step
+        if ts > cap:
+            return
         last_tail[:] = [ts]
         in_step = True
         try:
@@ -997,22 +1020,24 @@ def _simulate_all_events(
     finally:
         del sim.tail_step, det.force_end
     if det.state in _RUN_STATES and not sim._aborted:  # noqa: SLF001
-        step = timedelta(seconds=HELD_TAIL_STEP_S)
-        # From the last tail reading, not the cursor: the tail moves that past it
-        # for its own flush, held back above (PR #558 review).
-        ts = last_tail[0] if last_tail else sim.base + timedelta(seconds=sim.cursor["t"])
-        cap = sim.readings[-1][0] + timedelta(
-            seconds=playground._TAIL_VERIFIED_PAUSE_CAP_S  # noqa: SLF001
-        )
-        while det.state in _RUN_STATES and ts < cap:
-            ts += step
-            sim.tail_step(ts)
+        # The plug then falls silent, as live: the watchdog's own ticks on their
+        # phase (flat power, standby band, ghost) and its keepalives of the last
+        # report, synthetic readings, not more 0 W reports (PR #558 review).
+        if last_tail:
+            sim._last_real = (last_tail[0], 0.0)  # noqa: SLF001 - the tail's last report
+            nxt, wd = sim._wd_next, sim.watchdog_s  # noqa: SLF001
+            if nxt is not None and wd > 0 and nxt <= last_tail[0]:
+                k = math.floor((last_tail[0] - nxt).total_seconds() / wd) + 1
+                sim._wd_next = nxt + timedelta(seconds=wd * k)  # noqa: SLF001
+        sim._watchdog_ticks(cap)  # noqa: SLF001
         if det.state in _RUN_STATES:
-            ts += step
-            sim.cursor["t"] = (ts - sim.base).total_seconds()
-            det.force_end(ts, gate=EndGate.REPLAY_FLUSH)
+            # Open at the deadline: force-ended there, no step past it (PR #558 review).
+            sim.cursor["t"] = (cap - sim.base).total_seconds()
+            det.force_end(cap, gate=EndGate.REPLAY_FLUSH)
     elif flush:
-        det.force_end(flush[0], gate=EndGate.REPLAY_FLUSH)
+        end = min(flush[0], cap)
+        sim.cursor["t"] = (end - sim.base).total_seconds()
+        det.force_end(end, gate=EndGate.REPLAY_FLUSH)
     return sim.finalize()
 
 
@@ -1279,6 +1304,7 @@ def _export_setup(
         prebuilt = None
     return {
         "doc": doc, "device_type": device_type, "ac_device": ac_device,
+        "replay_type": as_type or device_type,
         "force_aw": force_aw, "base": base, "cfg": cfg, "store": store,
         "opts": opts, "stop": stop, "level": level, "prebuilt": prebuilt,
         "overrides": overrides, "standby_level": standby_level,
@@ -1496,6 +1522,9 @@ def _replay_export(
         rows.append((ci, {
             "export": _export_key(path),
             "device_type": device_type,
+            # The type replayed (``--as-type``): anti-crease eligibility reads it;
+            # ``device_type`` stays the export's, for programme truth and grouping.
+            "replay_type": ctx.get("replay_type") or device_type,
             "id": str(cyc.get("id"))[:12],
             "label": cyc.get("profile_name"),
             "active_span_s": round(span, 1),
@@ -1660,7 +1689,7 @@ def _summarise_ac(
     """
     sel = [
         r for r in rows
-        if r.get("anti_wrinkle") and r["device_type"] in AC_DEVICE_TYPES
+        if r.get("anti_wrinkle") and _ac_row(r)
         and (device_type is None or r["device_type"] == device_type)
     ]
     if not sel:
@@ -1702,6 +1731,12 @@ def _summarise_ac(
     }
 
 
+def _ac_row(r: dict[str, Any]) -> bool:
+    """A row replayed as an anti-crease type (``--as-type dryer`` on a dishwasher
+    export counts; rows from before ``replay_type`` read their own type)."""
+    return (r.get("replay_type") or r.get("device_type")) in AC_DEVICE_TYPES
+
+
 _AC_KEYS = (
     "n", "finalized", "held", "event", "cap", "unarmed", "early", "cut",
     "med_lag_min", "p90_lag_min", "max_lag_min", "held_med_lag_min", "held_max_lag_min",
@@ -1709,7 +1744,7 @@ _AC_KEYS = (
 
 
 def _print_ac_summary(rows: list[dict[str, Any]]) -> None:
-    scopes = [None, *sorted({r["device_type"] for r in rows if r["device_type"] in AC_DEVICE_TYPES})]
+    scopes = [None, *sorted({r["device_type"] for r in rows if _ac_row(r)})]
     lines = [(scope or "ALL", _summarise_ac(rows, scope)) for scope in scopes]
     lines = [(name, s) for name, s in lines if s["n"]]
     if not lines:
@@ -1988,16 +2023,22 @@ def _duplicate_keys() -> tuple[str, ...]:
 
 
 def _prog_early(r: dict[str, Any]) -> bool:
-    """A false "done": the first finish more than 1 min before the programme end, or
-    never closed. Unlike ``prog_split`` this ignores start-side partial captures."""
-    if not r.get("detected") or r.get("end_offset_s") is None:
-        return True
+    """A false "done": the first recorded finish more than 1 min before the
+    programme end. A replay that never said done is not one (``_prog_unclosed``,
+    PR #558 review). Unlike ``prog_split`` this ignores start-side partial captures."""
     pend = r.get("prog_end_s")
-    if pend is None:
-        return False
     first = r.get("first_end_s")
-    first = float(first if first is not None else r["end_offset_s"])
-    return first < float(pend) - 60.0
+    if first is None:
+        first = r.get("end_offset_s") if r.get("detected") else None
+    if pend is None or first is None:
+        return False
+    return float(first) < float(pend) - 60.0
+
+
+def _prog_unclosed(r: dict[str, Any]) -> bool:
+    """No close: the replay kept no cycle, or its last piece was left open (also
+    after an earlier piece finished, early or not)."""
+    return not r.get("detected") or r.get("end_offset_s") is None
 
 
 def _sign_test_p(a: int, b: int) -> float:
@@ -2031,8 +2072,8 @@ def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
     print(f"\nper appliance ({len(rows) - len(kept)} rows of duplicate exports dropped; "
           f"{merged} exports merged into their appliance; {unc_all} rows with uncertain "
           f"dishwasher truth left out of the lag)")
-    hdr = (f"{'scope':<18}{'appl':>5}{'n':>5}{'med lag':>9}{'p90':>8}{'early':>7}{'cut':>5}"
-           f"{'unc':>5}")
+    hdr = (f"{'scope':<18}{'appl':>5}{'n':>5}{'med lag':>9}{'p90':>8}{'early':>7}{'open':>6}"
+           f"{'cut':>5}{'unc':>5}")
     print(hdr)
     print("-" * len(hdr))
     for dev in sorted({r["device_type"] for r in kept}):
@@ -2049,13 +2090,15 @@ def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
         dev_rows = [r for prs in by_app.values() for r in prs]
         cut = _summarise(dev_rows).get("prog_split_n", 0)
         early = sum(1 for r in dev_rows if _prog_early(r))
+        unclosed = sum(1 for r in dev_rows if _prog_unclosed(r))
         unc = sum(1 for r in dev_rows if r.get("truth_uncertain"))
         med = float(np.median(meds)) if meds else float("nan")
         p90 = float(np.median(p90s)) if p90s else float("nan")
         print(f"{dev:<18}{len(by_app):>5}{len(dev_rows):>5}{med:>9.2f}{p90:>8.2f}"
-              f"{early:>7}{cut:>5}{unc:>5}")
+              f"{early:>7}{unclosed:>6}{cut:>5}{unc:>5}")
     print("lag = median over appliances of each one's median / p90 programme-truth lag,"
-          " uncertain-truth rows left out.")
+          " uncertain-truth rows left out; early = first finish > 1 min before the"
+          " programme end; open = no close.")
 
 
 def _rows_by_key(
@@ -2115,6 +2158,10 @@ def _compare(before_path: str, after_path: str) -> None:
         only_a = sum(1 for k in keys if _prog_early(a_by_id[k]) and not _prog_early(b_by_id[k]))
         print(f"    {'paired early ends':<20} before only {only_b}, after only {only_a}"
               f" (sign test p={_sign_test_p(only_b, only_a):.2f})")
+        open_b = sum(1 for k in keys if _prog_unclosed(b_by_id[k]) and not _prog_unclosed(a_by_id[k]))
+        open_a = sum(1 for k in keys if _prog_unclosed(a_by_id[k]) and not _prog_unclosed(b_by_id[k]))
+        print(f"    {'paired missing close':<20} before only {open_b}, after only {open_a}"
+              f" (sign test p={_sign_test_p(open_b, open_a):.2f})")
         cut_b = sum(1 for k in keys if _summarise([b_by_id[k]]).get("prog_split_n")
                     and not _summarise([a_by_id[k]]).get("prog_split_n"))
         cut_a = sum(1 for k in keys if _summarise([a_by_id[k]]).get("prog_split_n")
@@ -2125,7 +2172,7 @@ def _compare(before_path: str, after_path: str) -> None:
 
     ac_scopes = [None, *sorted({
         b_by_id[k]["device_type"] for k in common
-        if b_by_id[k]["device_type"] in AC_DEVICE_TYPES
+        if _ac_row(b_by_id[k])
     })]
     for scope in ac_scopes:
         bs = _summarise_ac([b_by_id[k] for k in common], scope)

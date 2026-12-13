@@ -132,11 +132,15 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
     """One verdict for a changed row pair, None when nothing changed."""
     if not _changed(b, a):
         return None
-    # An undetected run counts no cut and reads as "early" in ``_prog_early``: name
-    # it before the early branch can claim it (PR #558 review). Older rows carry no
-    # ``detected``.
+    # An undetected run counts no cut: name it before the other branches (PR #558
+    # review). Older rows carry no ``detected``.
     if b.get("detected", True) and not a.get("detected", True):
         return "detection lost"
+    # A replay that never closed is no early finish (PR #558 review): its own verdict.
+    if EG._prog_unclosed(a) and not EG._prog_unclosed(b):  # noqa: SLF001
+        return "close lost"
+    if EG._prog_unclosed(b) and not EG._prog_unclosed(a):  # noqa: SLF001
+        return "close regained"
     be, ae = EG._prog_early(b), EG._prog_early(a)  # noqa: SLF001
     bc, ac = _cut(b), _cut(a)
     if ae and not be:
@@ -194,8 +198,12 @@ def _reason_cell(d: dict[str, int]) -> str:
     return ", ".join(f"{k} {v}" for k, v in d.items())
 
 
-def _same(x: dict[str, Any] | None, y: dict[str, Any]) -> bool:
-    return x is not None and not _changed(x, y)
+def _same(x: dict[str, Any] | None, y: dict[str, Any], need_gate: bool = False) -> bool:
+    """``x`` gives ``y``'s outcome back. ``need_gate``: the pair under study changed
+    its end gate, so an ablation row without one cannot tell the two apart."""
+    if x is None or (need_gate and "end_gate" not in x):
+        return False
+    return not _changed(x, y)
 
 
 def compare(
@@ -244,8 +252,8 @@ def compare(
             "aw_restarts": [b.get("aw_restarts"), a.get("aw_restarts")],
             # Which single-item ablation gives the before row back ("reverts") and
             # which leaves the after row ("keeps"); empty without --ablation.
-            "reverted_by": [n for n, by in abl_by.items() if _same(by.get(k), b)],
-            "kept_by": [n for n, by in abl_by.items() if _same(by.get(k), a)],
+            "reverted_by": [n for n, by in abl_by.items() if _same(by.get(k), b, _gate_changed(b, a))],
+            "kept_by": [n for n, by in abl_by.items() if _same(by.get(k), a, _gate_changed(b, a))],
         })
     return {
         "paired": len(common),

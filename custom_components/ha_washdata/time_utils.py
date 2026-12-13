@@ -135,7 +135,7 @@ def power_data_to_offsets(
                     base_ts = ts_abs  # use first reading as anchor
                 offset = round(ts_abs - base_ts, 1)
                 result.append([max(0.0, offset), p])
-            except (TypeError, ValueError, IndexError, OverflowError):
+            except (TypeError, ValueError, KeyError, IndexError, OverflowError):
                 continue
         return result
 
@@ -145,7 +145,7 @@ def power_data_to_offsets(
         for item in power_data:
             try:
                 result.append([float(item[0]), float(item[1])])
-            except (TypeError, ValueError, IndexError, OverflowError):
+            except (TypeError, ValueError, KeyError, IndexError, OverflowError):
                 continue
         return result
 
@@ -169,7 +169,7 @@ def power_data_to_offsets(
                 if start_ts is None:
                     start_ts = ts.timestamp()
                 result.append([round(ts.timestamp() - start_ts, 1), p])
-            except (TypeError, ValueError, AttributeError, IndexError, OverflowError):
+            except (TypeError, ValueError, AttributeError, KeyError, IndexError, OverflowError):
                 continue
         return result
 
@@ -219,7 +219,7 @@ def power_data_to_offsets(
                         offset, p, len(result),
                     )
                 result.append([max(0.0, offset), p])
-            except (TypeError, ValueError, AttributeError, IndexError, OverflowError):
+            except (TypeError, ValueError, AttributeError, KeyError, IndexError, OverflowError):
                 continue
         return result
 

@@ -631,6 +631,12 @@ export interface TaskSnapshot {
   result?: unknown;
 }
 
+export interface TerminateCycleResponse {
+  ok: boolean;
+  error?: string;
+  outcome?: string;
+}
+
 export interface UndoImportResponse {
   success: boolean;
   summary: Record<string, unknown>;
@@ -1058,6 +1064,7 @@ export interface ResumeCycleRequest {
 
 export interface TerminateCycleRequest {
   entry_id: string;
+  cycle_token?: string | null;
 }
 
 export interface CancelCycleRequest {
@@ -1461,7 +1468,7 @@ export interface WashDataWsResponses {
   "ha_washdata/set_ml_review": SuccessResponse;
   "ha_washdata/pause_cycle": OkResponse;
   "ha_washdata/resume_cycle": OkResponse;
-  "ha_washdata/terminate_cycle": OkResponse;
+  "ha_washdata/terminate_cycle": TerminateCycleResponse;
   "ha_washdata/cancel_cycle": CancelCycleResponse;
   "ha_washdata/mark_unloaded": OkResponse;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsResponse;

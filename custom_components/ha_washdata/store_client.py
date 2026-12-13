@@ -161,6 +161,9 @@ _CLEAN_ENGLISH = (
     (re.compile("\u2026"), "..."),
     (re.compile("\u2103"), "\u00b0C"),
 )
+# What ``_CLEAN_ENGLISH`` writes (bar the plain space, which no keyboard swaps): a
+# cleaned brand id holding one of these may belong to an appliance stored raw.
+_CLEANED_CHARS = re.compile("['\"\\-\u00b0]|\\.\\.\\.")
 _NAME_CHARS = re.compile("[ -~\u00b0]*")
 _TEXT_CHARS = re.compile("[ -~\u00b0\t\r\n]*")
 _ASCII_ALNUM = re.compile("[A-Za-z0-9]")
@@ -1313,12 +1316,23 @@ class StoreClient:
     async def _commit_create(
         self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
         counters: list[dict[str, Any]] | None = None,
+        may_publish: Callable[[], bool] | None = None,
     ) -> bool:
         """Create-if-missing. Returns True on create OR if it already exists; False on
         real failure. Thin wrapper over :meth:`_commit_create_ex` (drops the created flag).
         """
-        ok, _created = await self._commit_create_ex(id_token, path, fields, server_ts_field, counters)
+        ok, _created = await self._commit_create_ex(
+            id_token, path, fields, server_ts_field, counters, may_publish=may_publish,
+        )
         return ok
+
+    def _consent_withdrawn(self, may_publish: Callable[[], bool] | None) -> bool:
+        """True, with the refusal set, when the caller's consent check now says no."""
+        if may_publish is None or may_publish():
+            return False
+        self._last_error = "online features were turned off or the account changed"
+        self._refusal = {"error": "not_connected"}
+        return True
 
     def _counter_bump(self, parent: str, field: str, link: str, child_id: str) -> dict[str, Any]:
         """A parent's denormalized ``field`` +1, naming the child that justifies it.
@@ -1385,6 +1399,7 @@ class StoreClient:
     async def _commit_create_ex(
         self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
         counters: list[dict[str, Any]] | None = None,
+        may_publish: Callable[[], bool] | None = None,
     ) -> tuple[bool, bool]:
         """Create a document if it does not already exist, stamping ``server_ts_field``
         with the server request time (so the store rules' ``createdAt == request.time``
@@ -1397,7 +1412,12 @@ class StoreClient:
         sent none, and the store showed programs with recordings as empty (item 745).
         Counters are best-effort like the website's: if that commit is refused for any
         reason other than "already exists", the child is created alone.
+        ``may_publish``: the caller's consent check, asked before each request (the
+        child-only retry too), so an opt-out while an earlier write was pending sends
+        nothing more (PR #558 review); a refusal is ``(False, False)``.
         """
+        if self._consent_withdrawn(may_publish):
+            return (False, False)
         write: dict[str, Any] = {
             "update": {
                 "name": f"projects/{self._pid}/databases/(default)/documents/{path}",
@@ -1425,6 +1445,8 @@ class StoreClient:
             if "ALREADY_EXISTS" in body:
                 return (True, False)
             _LOGGER.debug("Store create %s with counters refused, retrying without: %s", path, body[:200])
+            if self._consent_withdrawn(may_publish):
+                return (False, False)
         try:
             async with self._sess().post(
                 f"{self._base}:commit",
@@ -1459,6 +1481,8 @@ class StoreClient:
         points: list[list[float]], stats: dict[str, Any], qc: int, return_status: bool = False,
         _known: dict[str, bool] | None = None,
         may_publish: Callable[[], bool] | None = None,
+        _brand: tuple[str, bool] | None = None,
+        _intended: list[str] | None = None,
     ) -> str | None | dict[str, Any]:
         """Ensure brand/device/profile docs exist, then create the reference cycle.
 
@@ -1472,6 +1496,10 @@ class StoreClient:
         cycle id (on create OR already-exists), or None on real failure. With
         ``return_status=True`` returns ``{"id": str|None, "created": bool}`` where
         ``created=False`` means the trace was already in the store. All writes authed.
+        ``_brand``: the appliance's ``(brand id, legacy)`` a bundle already resolved,
+        so its items do not read the same appliance again (PR #558 review).
+        ``_intended``: receives the cycle id just before its create is sent, so a
+        caller cancelled while awaiting the reply still knows what the store may hold.
         """
         def _out(cid: str | None, created: bool) -> str | None | dict[str, Any]:
             return {"id": cid, "created": created} if return_status else cid
@@ -1527,7 +1555,7 @@ class StoreClient:
         # An appliance shared before the names were cleaned keeps its raw brand id
         # (``de’longhi``): its recordings and counts stay there, not under a second
         # brand (PR #558 review). Read only when the cleaning changed the id.
-        resolved = await self._appliance_brand_id(meta["brand"], b_id, d_id)
+        resolved = _brand or await self._appliance_brand_id(meta["brand"], b_id, d_id)
         if resolved is None:
             return _out(None, False)
         b_id, legacy_brand = resolved
@@ -1552,17 +1580,16 @@ class StoreClient:
         if legacy_brand:
             # Both exist (the appliance was read): nothing to create.
             skip |= {f"brands/{b_id}", f"devices/{d_id}"}
-        if may_publish is not None and not may_publish():
-            self._last_error = "online features were turned off or the account changed"
-            self._refusal = {"error": "not_connected"}
+        if self._consent_withdrawn(may_publish):
             return _out(None, False)
 
         # 1-3: brand/device/profile (create-if-missing; rules deny updating existing).
+        # Each create asks for consent again before it is sent (PR #558 review).
         ok = True
         if f"brands/{b_id}" not in skip:
             ok = await self._commit_create(token, f"brands/{b_id}", {
                 "brand": brand, "brand_lc": b_id, "status": "pending", "createdByUid": uid,
-            })
+            }, may_publish=may_publish)
         device_fields: dict[str, Any] = {
             "applianceType": appliance, "brand": brand, "brand_lc": b_id,
             "model": model, "model_lc": model.lower(), "status": "pending",
@@ -1584,6 +1611,7 @@ class StoreClient:
         ok = ok and (f"devices/{d_id}" in skip or await self._commit_create(
             token, f"devices/{d_id}", device_fields,
             counters=[self._counter_bump(f"brands/{b_id}", "deviceCount", "lastDeviceId", d_id)],
+            may_publish=may_publish,
         ))
         profile_fields: dict[str, Any] = {
             "deviceId": d_id, "applianceType": appliance, "program": program,
@@ -1601,6 +1629,7 @@ class StoreClient:
         ok = ok and (f"profiles/{p_id}" in skip or await self._commit_create(
             token, f"profiles/{p_id}", profile_fields,
             counters=[self._counter_bump(f"devices/{d_id}", "profileCount", "lastProfileId", p_id)],
+            may_publish=may_publish,
         ))
         if not ok:
             return _out(None, False)
@@ -1623,6 +1652,8 @@ class StoreClient:
         # The program, device and brand cycle counts move in the same commit (the store
         # rules accept a +1 only alongside the new child it names). A separate increment
         # from here was refused by those rules and once left the counters stuck at 0.
+        if _intended is not None:
+            _intended.append(cyc_id)
         cyc_ok, created = await self._commit_create_ex(
             token, f"cycles/{cyc_id}", cycle_fields,
             counters=[
@@ -1630,6 +1661,7 @@ class StoreClient:
                 self._counter_bump(f"devices/{d_id}", "cycleCount", "lastCycleId", cyc_id),
                 self._counter_bump(f"brands/{b_id}", "cycleCount", "lastCycleId", cyc_id),
             ],
+            may_publish=may_publish,
         )
         if not cyc_ok:
             return _out(None, False)
@@ -1642,7 +1674,10 @@ class StoreClient:
         keeps its raw brand id (``de’longhi``), so its recordings and counts stay
         there, not under a second brand (PR #558 review). Read only when the cleaning
         changed the id; None, with the refusal set, when the store was unreachable."""
-        if brand_id(str(raw_brand or "").strip(" \t\r\n")) == b_id:
+        # Only an id with a character the cleaning produces can have a raw twin: a
+        # brand typed straight (``De'Longhi``) still names an appliance shared curly
+        # (``de’longhi``), so the typed spelling alone does not decide (PR #558 review).
+        if brand_id(str(raw_brand or "").strip(" \t\r\n")) == b_id and not _CLEANED_CHARS.search(b_id):
             return b_id, False
         existing, reached = await self._fetch_doc(f"devices/{_seg(d_id)}")
         if not reached:
@@ -1770,11 +1805,21 @@ class StoreClient:
                 # Stage 3: optional device-level settings (attach to the device doc).
                 "settings": device_meta.get("settings"),
             }
-            res = await self.upload_reference_cycle(
-                refresh_token, uid, uploader_name, meta,
-                it.get("points") or [], it.get("stats") or {}, int(it.get("qc") or 3),
-                return_status=True, _known=known, may_publish=may_publish,
-            )
+            intended: list[str] = []
+            try:
+                res = await self.upload_reference_cycle(
+                    refresh_token, uid, uploader_name, meta,
+                    it.get("points") or [], it.get("stats") or {}, int(it.get("qc") or 3),
+                    return_status=True, _known=known, may_publish=may_publish, _brand=resolved,
+                    _intended=intended,
+                )
+            except asyncio.CancelledError:
+                # An unload while the store's reply was awaited: the cycle may be in.
+                # Its id goes in ``committed`` for the caller's share marker, which a
+                # missing store copy no longer blocks (PR #558 review).
+                if intended:
+                    results.append(intended[-1])
+                raise
             cid = res.get("id") if isinstance(res, dict) else res
             results.append(cid or None)
             if cid:

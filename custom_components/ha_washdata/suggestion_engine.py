@@ -479,6 +479,18 @@ def _flat_standby_split(
     max_gap_s: float, device_type: str | None, pulse_max_w: float | None = None,
 ) -> bool:
     """Would the detector's flat-standby bypass close a pause the energy gate holds?
+    (:func:`_flat_standby_closures`, stopping at the first.)"""
+    return bool(_flat_standby_closures(
+        points, stop, off_delay, gap, max_gap_s, device_type, pulse_max_w, first=True,
+    ))
+
+
+def _flat_standby_closures(
+    points: list[tuple[float, float]], stop: float, off_delay: float, gap: float,
+    max_gap_s: float, device_type: str | None, pulse_max_w: float | None = None,
+    *, first: bool = False,
+) -> list[tuple[float, float]]:
+    """``(start, resume)`` of each pause the detector's flat-standby bypass closes.
 
     ``CycleDetector._flat_standby_tail`` (DETECT-08): once the quiet has lasted the
     full wait, max(off_delay, min_off_gap), a sampled window of the last
@@ -500,8 +512,9 @@ def _flat_standby_split(
         ENDING_FLAT_STANDBY_SPREAD_FRAC,
     )
 
+    closed: list[tuple[float, float]] = []
     if not all(math.isfinite(v) for v in (stop, off_delay, gap)):
-        return False
+        return closed
     # As the energy scan: a non-finite reading compares false both ways and would
     # pin the run scan on it (review of PR #529: Analyse now hung on a NaN).
     points = sorted(
@@ -528,7 +541,7 @@ def _flat_standby_split(
     watts = [p for _t, p in points]
     n = len(points)
     if n < 3:
-        return False
+        return closed
     outage_at = _CausalOutageCeiling(all_times)
     i = next((k for k, p in enumerate(watts) if p >= stop), n)
     while i < n:
@@ -572,9 +585,12 @@ def _flat_standby_split(
             stamps = [all_times[boundary], *times[lo:k + 1]]
             if any(b - a > outage for a, b in zip(stamps, stamps[1:])):
                 continue
-            return True
+            closed.append((times[i], times[j]))
+            if first:
+                return closed
+            break
         i = j
-    return False
+    return closed
 
 
 def end_gate_would_split(
@@ -1750,9 +1766,6 @@ def resting_level_w(
 # every device that gets a threshold proposal, and at 70-85% on the #527 dryer, so
 # anything between is a clean cut.
 STEADY_LOAD_ANCHOR_RATIO = 0.25
-#: The batch stop hold band: a stop in [this x the anchor's stop, lowest running
-#: power) is left as it is (register item 637).
-STOP_HOLD_BAND = 0.5
 # Correcting a start threshold at or above a steady load's running level: start at
 # this fraction of the lowest level it runs at (a run half as strong still starts,
 # and the appliance's standby is far below), stop at STANDBY-style 0.8 x start.
@@ -2976,6 +2989,56 @@ class SuggestionEngine:
                     break
         return frozenset(out)
 
+    def _new_unmatched_split_moments(
+        self, evidence: list[list[tuple[float, float]]],
+        base: dict[str, Any], judged: dict[str, Any],
+    ) -> frozenset[tuple[int, bool]]:
+        """``(index, False)`` for each trace with a pause the judged values close
+        unmatched and the settings in force keep whole (PR #558 review).
+
+        The pair check (:meth:`_end_gate_splits`) reads one ``(index, False)`` per
+        trace, so a trace the settings in force already split at one pause hid a
+        second pause the judged values newly close. Unmatched, a pause closes when
+        its need reaches ``max(off_delay, min_off_gap)`` or the flat-standby bypass
+        ends it; pauses are matched by the quiet they span, as
+        :meth:`_new_matched_split_moments` does. Raises on a failed scan (strict).
+        """
+        def _closures(values: dict[str, Any], points: list[tuple[float, float]]):
+            stop = _num(values.get(CONF_STOP_THRESHOLD_W))
+            off_delay = _num(values.get(CONF_OFF_DELAY))
+            energy = _num(values.get(CONF_END_ENERGY_THRESHOLD))
+            if stop is None or off_delay is None or energy is None:
+                return None
+            gap = _num(values.get(CONF_MIN_OFF_GAP)) or 0.0
+            wait = max(off_delay, gap)
+            pulses: float | None = None
+            if self.device_type in QUIET_PULSE_DEVICE_TYPES:
+                pulses = _num(values.get(CONF_ANTI_WRINKLE_MAX_POWER))
+                if pulses is None:
+                    pulses = _num(self._entry_options().get(CONF_ANTI_WRINKLE_MAX_POWER))
+                if pulses is None:
+                    pulses = DEFAULT_ANTI_WRINKLE_MAX_POWER
+            spans = [
+                (start, resume) for start, resume, need in end_gate_pause_spans(
+                    points, stop, off_delay, energy, strict=True, pulse_max_w=pulses,
+                ) if need > 0 and need >= wait
+            ]
+            return spans + _flat_standby_closures(
+                points, stop, off_delay, gap, 3600.0, self.device_type, pulses,
+            )
+
+        out: set[tuple[int, bool]] = set()
+        for i, points in enumerate(evidence):
+            new = _closures(judged, points)
+            cur = _closures(base, points)
+            if new is None or cur is None:
+                return frozenset()
+            for start, resume in new:
+                if not any(r0 == resume or (s0 < resume and start < r0) for s0, r0 in cur):
+                    out.add((i, False))
+                    break
+        return frozenset(out)
+
     def _can_match(self) -> bool:
         """Whether a live run of this device can be matched: a profile backed by
         evidence exists (``ProfileStore.has_real_profiles``). True when unknown,
@@ -3028,6 +3091,7 @@ class SuggestionEngine:
             new = self._end_gate_splits(
                 evidence, judged, strict=True, can_match=can_match
             ) - self._end_gate_splits(evidence, base, strict=True, can_match=can_match)
+            new |= self._new_unmatched_split_moments(evidence, base, judged)
             if can_match:
                 new |= self._new_matched_split_moments(evidence, base, judged)
             return CorrectionVerdict(not new, "ok" if not new else "splits", len(new))

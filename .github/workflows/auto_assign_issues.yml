@@ -37,12 +37,17 @@ jobs:
                 'Problem or Motivation', 'Proposed Solution', 'Related Device Type',
                 'Alternatives Considered', 'Contributing an Implementation',
                 'Page / Section', 'What is Wrong or Missing?', 'Suggested Change',
+                'No Evidence Needed', 'Export / Diagnostics / Log File',
+                'No Device Data Needed', 'Device Data',
               ];
               const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
               const hasTemplateLabel = labels.some(l => TEMPLATE_LABELS.includes(l));
-              const hasTemplateHeading = KNOWN_HEADINGS.some(
+              // Two headings, as the close gate needs (register item 766): one
+              // generic heading is how many free-form reports are written, and the
+              // gate closes those (PR #558 review).
+              const hasTemplateHeading = KNOWN_HEADINGS.filter(
                 h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
-              );
+              ).length >= 2;
               if (!hasTemplateLabel && !hasTemplateHeading) {
                 console.log(`#${issue.number}: templateless issue - skipping assignment (will be auto-closed).`);
                 return;

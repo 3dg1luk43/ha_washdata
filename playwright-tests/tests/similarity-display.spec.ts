@@ -53,7 +53,10 @@ test('playground analysis: a close call says why it would ask for review', async
   await page.locator('button[data-action="pg-run"]').click();
   const side = page.locator('.wd-pg-sim-side');
   // A high raw score with a close runner-up: until 0.6.3 this read "Strong match".
-  await expect(side).toContainText('Would ask for review: Too close to the runner-up', { timeout: 8_000 });
+  // Live asks only while the program's review budget lasts, so this promises none.
+  await expect(side).toContainText('Not labelled: Too close to the runner-up. Asks for review unless', { timeout: 8_000 });
+  await expect(side).toContainText('May ask for review');
+  await expect(side).not.toContainText('Would ask for review');
   await expect(side).not.toContainText('Strong match');
 });
 

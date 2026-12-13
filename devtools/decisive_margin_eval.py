@@ -58,7 +58,7 @@ replays each cycle through the live state machine (``playground
 and summarises per device type: the first committed programme right, the
 programme displayed at cycle end right, the programme the finish notification
 names right (the cycle-end label verdict, else the displayed one, else the
-complete-cycle winner), displayed switches and reverts per cycle, switches that
+complete-cycle winner), displayed switches, reverts and re-commits per cycle, switches that
 went wrong -> right versus right -> wrong, and the median time to the first
 commit. With ``--loo`` each replay runs against a store without the cycle.
 
@@ -399,6 +399,10 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             "final_right": bool(shown and right[-1]),
             "switches": sum(1 for a, b in zip(shown, shown[1:]) if a and b),
             "reverts": sum(1 for s in shown[1:] if s is None),
+            # A programme displayed again after a revert to detecting: a displayed
+            # change too, kept apart from a switch and from the first commit,
+            # whose time stays ``commit_s`` (PR #558 review).
+            "recommits": sum(1 for a, b in zip(shown, shown[1:]) if a is None and b),
             "wrong_to_right": sum(
                 1 for (a, ra), (b, rb) in zip(zip(shown, right), zip(shown[1:], right[1:]))
                 if a and b and not ra and rb
@@ -534,7 +538,7 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
         per = ", ".join(f"{k} {v}" for k, v in sorted(no_kept.items()))
         print(f"replays with no kept piece (every piece discarded): {sum(no_kept.values())} ({per})")
     hdr = (f"{'scope':<18}{'n':>5}{'commit':>8}{'1st right':>11}{'end right':>11}"
-           f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
+           f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'rec/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
            f"{'min':>6}")
     for only_scorable in (False, True):
         sel = [r for r in rows if r["scorable"] or not only_scorable]
@@ -559,6 +563,7 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
                 + (f"{100.0 * sum(notify) / len(notify):>7.1f}%" if notify else f"{'-':>8}")
                 + f"{sum(r['switches'] for r in s) / n:>8.2f}"
                 f"{sum(r['reverts'] for r in s) / n:>9.2f}"
+                f"{sum(r.get('recommits', 0) for r in s) / n:>9.2f}"
                 f"{sum(r['wrong_to_right'] for r in s):>6}"
                 f"{sum(r['right_to_wrong'] for r in s):>6}"
                 f"{'-' if med is None else f'{100.0 * med:.0f}%':>9}"
@@ -581,7 +586,8 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
     print(
         "\ncommit = a programme was ever displayed; 1st/end right = the first / last"
         " displayed programme is the label;\nsw = displayed programme changed,"
-        " rev = reverted to detecting; w->r / r->w = switches that fixed / broke it;"
+        " rev = reverted to detecting; rec = a programme displayed again after a revert;"
+        "\nw->r / r->w = switches that fixed / broke it;"
         "\nnotify = the finish notification names the label (the cycle-end label"
         " verdict, else the programme displayed at the end,\nelse the complete-cycle"
         " winner);"

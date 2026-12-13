@@ -345,7 +345,7 @@ def _ps_argv(args: str) -> list[str]:
     """``ps`` args split on whitespace, a box script's path rejoined when it has a
     space (``bash /tmp/wash data/devtools/testbox/smoke.sh``): the shortest run of
     words ending in the script's name that is a file on disk becomes one word."""
-    words = args.split()
+    words = _rejoin_option_values(args.split())
     j = _script_operand_index(words)
     for k in range(1, len(words)):
         if not _BOX_SCRIPT_RE.fullmatch(os.path.basename(words[k])):
@@ -355,6 +355,11 @@ def _ps_argv(args: str) -> list[str]:
             # the search goes on to the operand (PR #558 review).
             continue
         if j is not None:
+            if j < k and (os.path.isfile(words[j]) or words[j].endswith(".sh")):
+                # The operand is a whole script already (``bash /tmp/driver.sh
+                # ./check_x.sh``): the box script is its argument, not part of its
+                # path (PR #558 review).
+                break
             # The shell's script operand starts at ``j``: a path with a space is every
             # word from it to the script's name, never a shorter suffix that happens to
             # exist here and leaves part of the operand behind (PR #558 review). A
@@ -369,6 +374,25 @@ def _ps_argv(args: str) -> list[str]:
                 return [*words[:i], " ".join(words[i:k + 1]), *words[k + 1:]]
         break
     return words
+
+
+def _rejoin_option_values(words: list[str]) -> list[str]:
+    """A shell's ``--rcfile`` / ``--init-file`` value with a space, rejoined: the
+    shortest run of words after the option that is a path on disk. ``ps`` prints
+    it unquoted, and its second half read as the script operand (PR #558 review)."""
+    if not words or os.path.basename(words[0]).lstrip("-") not in _SHELLS:
+        return words
+    out = list(words)
+    i = 1
+    while i < len(out) - 1:
+        if out[i] in _SHELL_VALUE_OPTS and not os.path.exists(out[i + 1]):
+            for m in range(i + 2, len(out)):
+                joined = " ".join(out[i + 1:m + 1])
+                if os.path.exists(joined):
+                    out[i + 1:m + 1] = [joined]
+                    break
+        i += 1
+    return out
 
 
 def _script_operand_index(words: list[str]) -> int | None:

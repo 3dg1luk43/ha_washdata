@@ -23,12 +23,11 @@ _spec.loader.exec_module(churn)
 
 
 def test_the_legacy_patch_restores_the_shipped_rules() -> None:
-    shipped = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND)  # noqa: SLF001
+    shipped = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES)  # noqa: SLF001
     with churn.legacy_patch(True):
         assert learning._SECONDS_SUFFIXES == ()  # noqa: SLF001
-        assert suggestion_engine.STOP_HOLD_BAND == float("inf")
         assert learning.CADENCE_HOLD_REL < shipped[0]
-    assert (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND) == shipped  # noqa: SLF001
+    assert (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES) == shipped  # noqa: SLF001
 
 
 def test_the_legacy_cadence_reads_the_newest_200_intervals() -> None:
@@ -77,7 +76,7 @@ def _export() -> dict:
 def test_both_arms_walk_a_synthetic_device(tmp_path: Path) -> None:
     (tmp_path / "synth").mkdir()
     (tmp_path / "synth" / "export.json").write_text(json.dumps(_export()))
-    shipped = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND)  # noqa: SLF001
+    shipped = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES)  # noqa: SLF001
     rows = churn.run(tmp_path, churn.ARMS, None, jobs=1)
     assert sorted(r["arm"] for r in rows) == ["legacy", "shipped"]
     for row in rows:
@@ -86,7 +85,7 @@ def test_both_arms_walk_a_synthetic_device(tmp_path: Path) -> None:
         for key, history in row["history"].items():
             assert len(history) == row["applies"][key]
     # A walk leaves the shipped rules in place.
-    assert (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND) == shipped  # noqa: SLF001
+    assert (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES) == shipped  # noqa: SLF001
 
 
 def test_a_store_package_cannot_drop_a_history_as_its_clone(tmp_path: Path) -> None:

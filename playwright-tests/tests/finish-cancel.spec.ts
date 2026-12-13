@@ -45,6 +45,30 @@ test.describe('panel status card', () => {
     await assertWsNotCalled(page, 'ha_washdata/cancel_cycle');
   });
 
+  for (const [outcome, text] of [
+    ['finished', 'Cycle finished'],
+    ['stopped', 'Cycle ended by hand'],
+    ['recording', 'Recording stopped'],
+  ] as const) {
+    test(`Finish says what it did: ${outcome} (PR #558 review)`, async ({ page }) => {
+      // A press while the appliance still drew power is a hand end, not a
+      // finished run; it read "Cycle finished" all the same.
+      await bootPanel(page, {
+        'ha_washdata/get_devices': device({ detector_state: 'running' }),
+        'ha_washdata/terminate_cycle': { ok: true, outcome },
+      });
+      await page.locator(finish).click();
+      await getModal(page).locator('[data-maction="ok"]').click();
+      const toast = await page.waitForFunction(() => {
+        const el = document.querySelector('ha-washdata-panel') as any;
+        return el && el._toast ? el._toast.msg || el._toast.text || JSON.stringify(el._toast) : null;
+      }, null, { timeout: 5_000 });
+      const msg = String(await toast.jsonValue());
+      expect(msg).toContain(text);
+      if (outcome !== 'finished') expect(msg).not.toContain('Cycle finished');
+    });
+  }
+
   test('Cancel on a start still being confirmed does not promise a saved record', async ({ page }) => {
     // PR #558 review round 12: a Starting probe is dropped, not saved as interrupted.
     await bootPanel(page, {
