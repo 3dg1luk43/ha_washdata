@@ -176,6 +176,8 @@ from custom_components.ha_washdata.const import (  # noqa: E402
     DEFAULT_LEARNING_CONFIDENCE,
     MIN_SUGGESTION_COOLDOWN_CYCLES,
     PROFILE_EVIDENCE_SOURCES,
+    QUIET_PULSE_DEVICE_TYPES,
+    QUIET_PULSE_MAX_S,
     STATE_ENDING,
     STATE_FINISHED,
     STATE_OFF,
@@ -811,9 +813,12 @@ def _kept_whole(
         _row_key(past[idx].get("id"), idx) for idx, after in outcome.items()
         if labelled(idx) and after == [1, "completed"] and idx not in cut
     }
+    # A retained Cancel is no whole run whatever its status (PR #558 review); a
+    # retained trusted Finish stored completed still is.
     ids |= {
         _row_key(past[idx].get("id"), idx) for idx, status in retained.items()
         if labelled(idx) and status == "completed"
+        and past[idx].get("termination_reason") != TerminationReason.USER_CANCEL
     }
     return sorted(ids)
 
@@ -915,13 +920,24 @@ def assemble(
             if i < len(ends):
                 end_at[id(cd)] = float(ends[i])
             kept.append(cd)
+        as_source = rep["promote_as_source"] if settle else {}
+
+        def done_as_source(d: dict) -> bool:
+            # The status the piece gets under the source's programme, which the
+            # stored row carries (PR #558 review): a promotion stands only if
+            # that programme confirms it.
+            i = end_index[id(d)]
+            if i not in as_source:
+                return d.get("status") == "completed"
+            natural = d.get("status") == "completed" and d.get("status_promoted") != "cycle_end"
+            return natural or bool(as_source[i])
+
         primary = max(
-            kept, key=lambda d: (d.get("status") == "completed", float(d.get("duration") or 0.0))
+            kept, key=lambda d: (done_as_source(d), float(d.get("duration") or 0.0))
         ) if kept else None
         if settle:
             # Item 725 under the programme each stored row carries: the source's on
             # the primary, none on the others (PR #558 review).
-            as_source = rep["promote_as_source"]
             for cd in kept:
                 i = end_index[id(cd)]
                 if i not in as_source:
@@ -934,10 +950,13 @@ def assemble(
                     cd["status"] = "completed"
                     cd["status_promoted"] = "cycle_end"
             held, eligible = rep["held"], rep["cadence_eligible"]
+            # A promotion counts only for an end the assembly stored: live drops
+            # the held cadence of a discarded end (PR #558 review).
+            stored_ends = set(end_index.values())
             for j, group in enumerate(held):
                 piece = rep["captured"][j] if j < len(rep["captured"]) else {}
                 done = piece.get("status") == "completed" or (
-                    j < len(promoted_ends) and promoted_ends[j]
+                    j in stored_ends and j < len(promoted_ends) and promoted_ends[j]
                 )
                 if done and j < len(eligible) and eligible[j]:
                     intervals.append(list(group))
@@ -950,7 +969,8 @@ def assemble(
         outcome[idx] = [len(kept), primary.get("status")]
         if rep.get("work_end") is not None and id(primary) in end_at:
             lag[idx] = end_at[id(primary)] - float(rep["work_end"])
-        act = sorted(t for t, p in _cycle_readings(src) if p > cover_stop)
+        # At or above Stop, as the work end counts it (PR #558 review).
+        act = sorted(t for t, p in _cycle_readings(src) if p >= cover_stop)
         # Placed in time, as the unmatched check does: a record opened late can
         # reach the length on the quiet tail alone (PR #558 review).
         if len(act) >= 2 and act[-1] > act[0] and not _covers_activity(
@@ -1053,9 +1073,12 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
 
 
 def apply_all(
-    mgr: Any, merged: dict, device_type: str
+    mgr: Any, merged: dict, device_type: str, owners: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], tuple[float, float] | None]:
     """``ws_apply_suggestions`` for every visible key: ``(updates, refused)``.
+
+    ``owners``, when given, receives the owner of each written key's entry, so a
+    report can tell two corrections on one key apart (PR #558 review).
 
     ``refused`` is the (start, stop) pair when the handler refuses the apply (item
     515), with ``updates`` then empty: the user is stuck, which is not a fixed point.
@@ -1089,6 +1112,11 @@ def apply_all(
         print(f"apply_all refused (item 515): start {pair[0]:g} W, stop {pair[1]:g} W, "
               f"updates {sorted(updates)}", file=sys.stderr)
         return {}, (float(pair[0]), float(pair[1]))
+    if owners is not None:
+        owners.update({
+            key: visible[key].get("owner") for key in updates
+            if isinstance(visible.get(key), dict)
+        })
     return updates, None
 
 
@@ -1302,12 +1330,44 @@ def _restart_overlap_s(
     return lost
 
 
+def _work_and_pulses(
+    pts: list[tuple[float, float]], stop_w: float, pulse_max_w: float | None,
+) -> tuple[int | None, list[tuple[float, float]]]:
+    """``(last, pulses)`` on time-ordered readings: the index of the last reading
+    the live detector counts as activity (at or above ``stop_w``) and the spans of
+    the pulses after it that it does not (PR #558 review). A pulse is the #474
+    excursion: opened after a quiet reading, peaking at or below ``pulse_max_w``
+    and back below stop within ``QUIET_PULSE_MAX_S`` (``_opens_quiet_pulse`` /
+    ``_close_quiet_pulse``). ``pulse_max_w`` None: every excursion is activity.
+    """
+    last: int | None = None
+    pulses: list[tuple[float, float]] = []
+    i, n = 0, len(pts)
+    while i < n:
+        if pts[i][1] < stop_w:
+            i += 1
+            continue
+        j, peak = i, 0.0
+        while j < n and pts[j][1] >= stop_w:
+            peak = max(peak, pts[j][1])
+            j += 1
+        if (
+            pulse_max_w is not None and i > 0 and j < n and peak <= pulse_max_w
+            and pts[j][0] - pts[i][0] <= QUIET_PULSE_MAX_S
+        ):
+            pulses.append((pts[i][0], pts[j][0]))
+        else:
+            last, pulses = j - 1, []
+        i = j
+    return last, pulses
+
+
 def relabel_hand_ends(
     cycles: list[dict], stop_w: float, off_delay_s: float, mode: str,
     device_type: str | None = None, *, interrupted_min_s: float | None = None,
     completion_min_s: float | None = None, profiles: dict | None = None,
     promote: bool = True, imported: list[dict] | None = None,
-    evidence_sources: Any = None,
+    evidence_sources: Any = None, pulse_max_w: float | None = None,
 ) -> tuple[list[dict], int]:
     """Legacy hand ends (``user``) as a trusted Finish stores them (item 753).
 
@@ -1325,7 +1385,10 @@ def relabel_hand_ends(
     stored label is a programme it ran to the length of (item 725, as the
     manager's cycle end; the stored label stands in for the cycle-end verdict).
     ``evidence_sources``: the store's evidence selection, which the programme
-    length reads (PR #558 review); None is every source.
+    length reads (PR #558 review); None is every source. ``pulse_max_w``: the
+    Anti-Crease Max Power; on ``QUIET_PULSE_DEVICE_TYPES`` a short pulse after
+    quiet is no activity and its span no quiet, as the live detector counts them
+    (#474, :func:`_work_and_pulses`).
     A stored cycle keeps no user-pause spans and no sensor outages (only
     ``restart_gaps``), so ``quiet`` cannot refuse a Finish pressed during a
     Pause or count an outage out as the live Finish does: it can relabel such a
@@ -1347,7 +1410,9 @@ def relabel_hand_ends(
         # In time order: an imported trace can store its rows out of order and
         # the quiet is found by position (PR #558 review).
         pts = sorted(_real_readings(c), key=lambda row: row[0])
-        last = max((i for i, (_t, p) in enumerate(pts) if p >= stop_w), default=None)
+        last, pulses = _work_and_pulses(
+            pts, stop_w, pulse_max_w if device_type in QUIET_PULSE_DEVICE_TYPES else None
+        )
         if last is None or last < 1:
             out.append(c)
             continue
@@ -1362,7 +1427,8 @@ def relabel_hand_ends(
         start, end = _parse_utc(c.get("start_time")), _stored_end(c)
         if start is not None and end is not None:
             end_off = max(end_off, (end - start).total_seconds())
-        quiet = end_off - quiet_from
+        # A pulse's own span is not quiet either (#474).
+        quiet = end_off - quiet_from - sum(b - a for a, b in pulses)
         if mode == "quiet":
             # Nor the time HA was down, as the live Finish leaves it out (PR #558
             # review); a gap the start cannot place leaves the cycle as stored.
@@ -1457,6 +1523,7 @@ class DeviceLoop:
                 imported=list(self.base.get("reference_cycles") or [])
                 + list(self.base.get("backfill_cycles") or []),
                 evidence_sources=mgr0.profile_store.evidence_sources,
+                pulse_max_w=float(cfg0.anti_wrinkle_max_power),
             )
         self.past = list(self.base.get("past_cycles") or [])[-_cycle_cap(path):]
         self.options0 = dict(self.options)  # the export's, for the unmatched arm
@@ -1567,13 +1634,15 @@ class DeviceLoop:
             < MIN_SUGGESTION_COOLDOWN_CYCLES
         )
         run_passes(mgr, cad)
-        updates, refused = apply_all(mgr, merged, self.device_type)
+        owners: dict[str, Any] = {}
+        updates, refused = apply_all(mgr, merged, self.device_type, owners)
         if self.lock_probe and rnd == 0 and updates:
             self.lock_result = _lock_probe(mgr, cad, merged, self.device_type, list(updates))
         cpu += time.process_time() - t0
         self.cpu += cpu
         self.history.append({
             "round": rnd, "applied": {k: [options.get(k), v] for k, v in updates.items()},
+            "owners": owners,
             "refused": list(refused) if refused else None,
             "cooldown_active_after_expiry": cooldown_active, "cadence": cad,
             "replay": m, "cpu_s": round(cpu, 1), "memo_hit": memo_hit, "memo_miss": memo_miss,
@@ -2100,15 +2169,21 @@ def print_report(results: list[dict], rounds: int) -> None:
 def _arm_view(r: dict) -> dict[str, Any]:
     """What the relabel arm is judged on, per device (item 753)."""
     offered: set[str] = set()
+    # By owner and key: #458 and #527 move the same keys opposite ways (PR #558 review).
     corrections: set[str] = set()
+    no_owners = False
     for row in r.get("rounds") or []:
+        owners = row.get("owners")
         for key in row.get("applied") or {}:
             offered.add(key)
             if key in CORRECTION_KEYS:
-                corrections.add(key)
+                no_owners |= not isinstance(owners, dict)
+                owner = owners.get(key) if isinstance(owners, dict) else None
+                corrections.add(f"{key} ({owner or '?'})")
     rounds = r.get("rounds") or [{}]
     return {
         "device_type": r.get("device_type"), "offered": offered, "corrections": corrections,
+        "no_owners": no_owners,
         "erased": len(r.get("erased") or []),
         # An id-less legacy cycle by its source position (PR #558 review).
         "erased_ids": {_row_key(d.get("id"), d.get("idx")) for d in r.get("erased") or []},
@@ -2143,6 +2218,13 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
                    if "kept" not in doc]
         if missing:
             bad.append(f"{r['device']}: no 'kept' in the {' and '.join(missing)} result; re-run it")
+            continue
+        # A result from before the owners were recorded cannot tell two corrections
+        # on one key apart (PR #558 review).
+        unowned = [name for name, view in (("baseline", b), ("arm", a)) if view["no_owners"]]
+        if unowned:
+            bad.append(f"{r['device']}: no correction owners in the {' and '.join(unowned)} "
+                       "result; re-run it")
             continue
         plus, minus = sorted(a["offered"] - b["offered"]), sorted(b["offered"] - a["offered"])
         corr = sorted(a["corrections"] - b["corrections"])

@@ -609,7 +609,8 @@ def test_relabel_hand_ends_cuts_a_quiet_hand_end_at_its_last_activity() -> None:
 def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
     def res(applied: dict, erased: int) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
-                "erased": [{}] * erased, "rounds": [{"applied": applied, "standby_advisory": False}]}
+                "erased": [{}] * erased,
+                "rounds": [{"applied": applied, "owners": {}, "standby_advisory": False}]}
 
     assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
     bad = loop.compare_relabel([res({}, 0)], [res({"stop_threshold_w": [1, 2]}, 1)])

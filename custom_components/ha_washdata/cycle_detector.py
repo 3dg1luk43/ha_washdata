@@ -917,6 +917,11 @@ class CycleDetector:
         """
         self._logger = DeviceLoggerAdapter(_LOGGER, device_name)
         self._config = config
+        # The status the last end filed, read by Finish once the reset that
+        # follows it has run (PR #558 review).
+        self._last_filed_status: str | None = None
+        # The latest above-Stop report the throttle dropped (reset per cycle).
+        self._dropped_active_at: datetime | None = None
         self._on_state_change = on_state_change
         self._on_cycle_end = on_cycle_end
         self._profile_matcher = profile_matcher
@@ -3026,6 +3031,12 @@ class CycleDetector:
         # The reason the last Finish stored (``user_finish`` or ``user``); None
         # when it ended nothing or came from the External End Trigger.
         self.last_user_stop_reason: str | None = None
+        # The status that Finish filed the run with (the minima can file it
+        # interrupted); the cycle end may still promote it (PR #558 review).
+        self.last_user_stop_status: str | None = None
+        # The latest report at or above Stop the manager's sampling throttle kept
+        # from this cycle: activity for Finish's quiet (PR #558 review).
+        self._dropped_active_at: datetime | None = None
         if carried is not None:
             self._standby_reprobe, self._preroll_buffer = carried
         self._flat_lockout = flat_lockout
@@ -6154,6 +6165,14 @@ class CycleDetector:
                 if _ac_boundary_ts is not None
                 else window_ts
             )
+            # A recorded outage (the sensor unavailable, HA down) inside the window
+            # is not rest: nothing was seen there, however short it was against the
+            # gap bar (PR #558 review). Defers the finalise to one observed window.
+            or self._sensor_outage_since is not None
+            or any(
+                hi > (_ac_boundary_ts or oldest_in_window) and lo < timestamp
+                for lo, hi in self._unobserved_spans
+            )
         ):
             return False
         if max(window) > max_power:
@@ -7248,6 +7267,7 @@ class CycleDetector:
                       trace and the stored duration stay consistent.
         """
 
+        self._last_filed_status = None
         # Capture data before reset
         readings = self._power_readings
         if keep_tail:
@@ -7275,6 +7295,7 @@ class CycleDetector:
             status = "interrupted"
         elif duration < self._config.completion_min_seconds:
             status = "interrupted"
+        self._last_filed_status = status
 
         # Trim leading/trailing zero readings for cleaner data
         # If we keep tail, we explicitly do NOT trim end zeros
@@ -7579,6 +7600,7 @@ class CycleDetector:
         finished" (PR #558 review).
         """
         self.last_user_stop_reason = None
+        self.last_user_stop_status = None
         if self._state == STATE_OFF or (
             self._state == STATE_INTERRUPTED and self._end_label_pending
         ):
@@ -7633,6 +7655,7 @@ class CycleDetector:
             if ended:
                 # What the press stored, for the Finish reply (PR #558 review).
                 self.last_user_stop_reason = reason
+                self.last_user_stop_status = self._last_filed_status
         self._arm_stop_lockout(now)
         return ended
 
@@ -7650,6 +7673,22 @@ class CycleDetector:
             # over-counted, the safe direction.
             self._quiet_pulse_run = (self._quiet_pulse_run[0], 0.0)
         self._stop_w_seen = stop
+
+    def note_dropped_report(self, power: float, timestamp: datetime) -> None:
+        """A report the manager's sampling throttle kept from :meth:`process_reading`
+        (PR #558 review). One at or above Stop during a cycle is activity: Finish's
+        quiet restarts after it, as it would had the reading arrived. Nothing else
+        reads it (the end gates keep their throttled view)."""
+        if self._state not in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+            return
+        try:
+            if float(power) < float(self._config.stop_threshold_w):
+                return
+        except (TypeError, ValueError):
+            return
+        ts = dt_util.as_utc(timestamp)
+        if self._dropped_active_at is None or ts > self._dropped_active_at:
+            self._dropped_active_at = ts
 
     def _finish_trusted(self, now: datetime) -> bool:
         """Whether a Finish at ``now`` describes a finished run (register item 753).
@@ -7692,6 +7731,11 @@ class CycleDetector:
         # from the first reading under the lowered Stop (PR #558 review).
         if self._stop_lowered_at is not None and self._stop_lowered_at > quiet_from:
             quiet_from = self._stop_lowered_at
+        # A report at or above Stop the throttle dropped: the quiet starts at the
+        # first reading after it, none yet at the press (PR #558 review).
+        dropped = self._dropped_active_at
+        if dropped is not None and dropped >= quiet_from:
+            quiet_from = next((ts for ts, _p in readings if ts > dropped), now)
         # A short pulse the end gates accepted (#474) is not quiet for them, so not
         # for Finish either; the quiet on both sides of it counts (PR #558 review).
         # Every pulse of this quiet run, including those aged out of the span list.

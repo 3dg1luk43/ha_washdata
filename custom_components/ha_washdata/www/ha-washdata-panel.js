@@ -15168,7 +15168,19 @@ class HaWashdataPanel extends HTMLElement {
       const eid = dev.entry_id;
       this._ws({ type: `${_DOMAIN}/set_options`, entry_id: eid, options: { [key]: val } })
         .then(() => this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid }))
-        .then(r => { this._opts = r.options || {}; this._optDefaults = r.defaults || {}; return this._fetchSettingsChangelog(eid); })
+        .then(r => {
+          // An off-screen cascade staged before stays staged, unsaved, over the new
+          // saved values, which are its baseline now; the reverted key's goes (PR
+          // #558 review).
+          const saved = r.options || {};
+          const keptCascade = Object.fromEntries(
+            Object.entries(this._cascadePending || {}).filter(([k]) => k !== key));
+          this._opts = {...saved, ...keptCascade};
+          this._optDefaults = r.defaults || {};
+          this._cascadePending = keptCascade;
+          this._preCascadeOpts = Object.keys(keptCascade).length ? JSON.parse(JSON.stringify(saved)) : null;
+          return this._fetchSettingsChangelog(eid);
+        })
         .then(() => {
           this._showToast(this._tText('msg.toast_reverted', { key: this._t('setting.' + key + '.label', {}, key) }, '{key} reverted'), 'success');
           this._render();
@@ -15301,9 +15313,11 @@ class HaWashdataPanel extends HTMLElement {
               await this._fetchAll();
               return;
             }
-            // Only a finished run reads "Cycle finished": a press while the
-            // appliance still drew power is a hand end (PR #558 review).
-            if (r && r.outcome === 'stopped') this._showToast(this._tText('toast.cycle_finish_hand_end', {}, 'Cycle ended by hand. It was still drawing power, so its length is not learned.'), 'info');
+            // Only a finished run reads "Cycle finished": a press WashData could
+            // not confirm as the program's end is a hand end, and a quiet run under
+            // Min Cycle Duration is filed interrupted unless promoted (PR #558 review).
+            if (r && r.outcome === 'stopped') this._showToast(this._tText('toast.cycle_finish_hand_end', {}, 'Cycle ended by hand. WashData could not confirm the program had ended, so its length is not learned.'), 'info');
+            else if (r && r.outcome === 'ended') this._showToast(this._tText('toast.cycle_finish_ended', {}, "Cycle ended. It ran shorter than Min Cycle Duration, so it is saved as interrupted unless it reached 55% of a learned program's usual length."), 'info');
             else if (r && r.outcome === 'recording') this._showToast(this._tText('toast.recording_stopped', {}, 'Recording stopped'));
             else this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
             await this._fetchAll();

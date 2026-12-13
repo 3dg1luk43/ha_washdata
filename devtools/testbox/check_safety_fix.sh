@@ -105,9 +105,19 @@ case " $GOT " in
 esac
 # The visible list filters retired entries on its own: the store itself must have
 # dropped them too (PR #558 review).
-STORED=$($HACTL ws ha_washdata/export_config entry_id="$ENTRY_P" \
-  | "$PY" -c 'import json,sys; s=(json.load(sys.stdin).get("data") or {}).get("suggestions") or {}; print(" ".join(k for k in ("stop_threshold_w", "start_threshold_w", "min_power") if k in s))')
-[ -z "$STORED" ] && pass "no retired entry is stored" || fail "pump still stores: $STORED"
+# The reply carries the export as a JSON string in `json_data`, as seed() reads it;
+# a missing store or suggestions map fails rather than reading as empty (PR #558
+# review: `.get("data")` on the reply was always empty, so this could not fail).
+STORED=$($HACTL ws ha_washdata/export_config entry_id="$ENTRY_P" | "$PY" -c '
+import json, sys
+s = json.loads(json.load(sys.stdin)["json_data"])["data"]["suggestions"]
+assert isinstance(s, dict), type(s)
+print("stored:", " ".join(sorted(s)) or "-", "| retired:", " ".join(k for k in ("stop_threshold_w", "start_threshold_w", "min_power") if k in s) or "-")
+' 2>&1 || echo "unreadable export")
+case "$STORED" in
+  "stored:"*"| retired: -") pass "no retired entry is stored ($STORED)" ;;
+  *) fail "pump store: $STORED" ;;
+esac
 
 echo
 echo "== the #458 pass fired on the Threshold Device, flagged as a correction"

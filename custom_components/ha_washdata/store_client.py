@@ -1696,6 +1696,7 @@ class StoreClient:
         committed: list[str | None] | None = None,
         committed_duplicates: set[int] | None = None,
         may_publish: Callable[[], bool] | None = None,
+        committed_unconfirmed: set[int] | None = None,
     ) -> dict[str, Any]:
         """Upload a whole-device bundle: one item per selected reference cycle.
 
@@ -1714,7 +1715,9 @@ class StoreClient:
         knows what the store took; ``committed_duplicates`` likewise collects the
         positions in ``committed`` of the items the store already had (by position,
         not id: two items can land on one store cycle, one new and one a duplicate),
-        so such a caller can still tell new shares from duplicates (PR #558 review).
+        so such a caller can still tell new shares from duplicates (PR #558 review);
+        ``committed_unconfirmed`` the position of an item cut off while the store's
+        reply was awaited, whose id may never have been taken (PR #558 review).
         ``may_publish``: the caller's consent check, asked before each item and by
         each item's own upload; once False the rest is not sent, what went up stays,
         and with nothing up the result reads ``not_connected`` (PR #558 review). Never raises.
@@ -1781,6 +1784,16 @@ class StoreClient:
                         "results": [None] * len(items or [])}
         cancelled = False
         first_refusal: dict[str, Any] | None = None
+        cancel_seen = {"on": False}
+
+        def _item_may_publish() -> bool:
+            # Asked before each of the item's own requests: a cancel stops them as
+            # a consent loss would, and reads as the cancel (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                cancel_seen["on"] = True
+                return False
+            return may_publish is None or may_publish()
+
         for it in items or []:
             if should_cancel is not None and should_cancel():
                 cancelled = True
@@ -1810,8 +1823,8 @@ class StoreClient:
                 res = await self.upload_reference_cycle(
                     refresh_token, uid, uploader_name, meta,
                     it.get("points") or [], it.get("stats") or {}, int(it.get("qc") or 3),
-                    return_status=True, _known=known, may_publish=may_publish, _brand=resolved,
-                    _intended=intended,
+                    return_status=True, _known=known, may_publish=_item_may_publish,
+                    _brand=resolved, _intended=intended,
                 )
             except asyncio.CancelledError:
                 # An unload while the store's reply was awaited: the cycle may be in.
@@ -1819,6 +1832,8 @@ class StoreClient:
                 # missing store copy no longer blocks (PR #558 review).
                 if intended:
                     results.append(intended[-1])
+                    if committed_unconfirmed is not None:
+                        committed_unconfirmed.add(len(results) - 1)
                 raise
             cid = res.get("id") if isinstance(res, dict) else res
             results.append(cid or None)
@@ -1830,10 +1845,14 @@ class StoreClient:
                     duplicates += 1
                     if committed_duplicates is not None:
                         committed_duplicates.add(len(results) - 1)
-            else:
+            elif not cancel_seen["on"]:
                 errors.append(self._last_error or f"failed to upload {it.get('program')!r}")
                 if first_refusal is None and self._refusal:
                     first_refusal = dict(self._refusal)
+            if cancel_seen["on"]:
+                # What finished before the cancel stays counted (PR #558 review).
+                cancelled = True
+                break
         out = {"ok": not errors and not cancelled, "cycle_ids": cycle_ids,
                "created": created, "duplicates": duplicates, "errors": errors,
                "results": results + [None] * (len(items or []) - len(results))}

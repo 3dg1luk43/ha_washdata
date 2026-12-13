@@ -112,6 +112,31 @@ async def async_setup_entry(
     ))
 
     @callback
+    def _press_scope_changed(event_data: Any) -> bool:
+        # A registry edit moving Finish (or its device) into or out of an area or
+        # label a press targets fires no reload (PR #558 review): the same settled
+        # check runs.
+        if event_data.get("action") != "update":
+            return False
+        if not {"area_id", "labels"} & set(event_data.get("changes") or {}):
+            return False
+        registry = er.async_get(hass)
+        finish = registry.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_force_end")
+        if not finish:
+            return False
+        if "entity_id" in event_data:
+            return event_data.get("entity_id") == finish
+        reg = registry.async_get(finish)
+        return reg is not None and reg.device_id is not None and (
+            event_data.get("device_id") == reg.device_id
+        )
+
+    for event_type in (dr.EVENT_DEVICE_REGISTRY_UPDATED, er.EVENT_ENTITY_REGISTRY_UPDATED):
+        entry.async_on_unload(hass.bus.async_listen(
+            event_type, _on_script_change, event_filter=_press_scope_changed
+        ))
+
+    @callback
     def _cancel_script_check() -> None:
         for cancel in script_check:
             cancel()
@@ -217,6 +242,9 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
                 _targets(src.get("entity_id"), ids) for src in (config, target, data, legacy)
             ):
                 return True
+            # A template as the whole target, as a templated entity_id (PR #558 review).
+            if isinstance(config.get("target"), str) and _targets(config["target"], ids):
+                return True
             if device_id and _targets(target.get("device_id"), {device_id}):
                 return True
         return any(_presses(v, ids, device_id) for v in config.values())
@@ -279,6 +307,9 @@ def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]
                 _template_names(src.get(k), needles)
                 for src in srcs for k in ("entity_id", "device_id")
             ):
+                return True
+            # A template as the whole target, read as one naming it (PR #558 review).
+            if _template_names(config.get("target"), needles):
                 return True
         return any(_presses_by_scope(v, scope, needles) for v in config.values())
     if isinstance(config, list):

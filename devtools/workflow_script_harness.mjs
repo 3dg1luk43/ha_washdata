@@ -14,6 +14,7 @@
  *                     before_get, fail }] }
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
+ *   after_notice: applied right after the script's first comment on the item.
  *   after_comments: [{body, user?, author_association?}] posted right after the
  *         item's comments are listed for the ``after_comments_at``-th time (default
  *         the first): another run, or a maintainer, writing while this one runs.
@@ -58,6 +59,9 @@ for (const it of spec.items || []) {
     before_get: it.before_get || null,
     after_comments: it.after_comments || null,
     after_comments_at: it.after_comments_at || 1,
+    // Applied right after the script comments on the item: a maintainer labelling
+    // the issue while the notice is posted.
+    after_notice: it.after_notice || null,
     listings: 0,
     fail: it.fail || {},
   });
@@ -163,6 +167,10 @@ const github = {
         const it = failIf(need(issue_number), 'createComment');
         it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });
         writes.push({ op: 'createComment', number: it.number, body });
+        if (it.after_notice) {
+          Object.assign(it, it.after_notice);
+          it.after_notice = null;
+        }
       },
       updateComment: async ({ comment_id, body }) => {
         for (const it of items.values()) {

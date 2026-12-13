@@ -230,12 +230,21 @@ jobs:
                     continue;
                   }
                 }
-                if (issue.state === 'open') {
-                  await github.rest.issues.update({
-                    owner, repo, issue_number: issue.number,
-                    state: 'closed', state_reason: 'not_planned',
-                  });
+                // A maintainer may have labelled it, or the author restored the
+                // template, while the notice was posted: the same checks once
+                // more right before the close (PR #558 review).
+                const final = (await github.rest.issues.get({
+                  owner, repo, issue_number: issue.number,
+                })).data;
+                if (final.state !== 'open' || usedTemplate(final).used ||
+                    (context.eventName === 'schedule' && labelNames(final).length > 0)) {
+                  console.log(`#${issue.number}: changed before the close - leaving it.`);
+                  continue;
                 }
+                await github.rest.issues.update({
+                  owner, repo, issue_number: issue.number,
+                  state: 'closed', state_reason: 'not_planned',
+                });
                 console.log(`#${issue.number}: closed - no issue template used.`);
               } catch (e) {
                 failures.push(`#${issue.number}: ${e.message}`);

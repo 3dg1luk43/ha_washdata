@@ -73,7 +73,9 @@ class CancelCycleResponse(OkResponse, total=False):
 
 class TerminateCycleResponse(CancelCycleResponse, total=False):
     """``outcome`` on a press that acted: ``finished`` (the appliance was quiet, a
-    finished run), ``stopped`` (a hand end: it still drew power, its length is not
+    finished run), ``ended`` (quiet, but shorter than the Completion Minimum: filed
+    interrupted unless its programme's length promotes it), ``stopped`` (a hand
+    end: WashData could not confirm the programme had ended, its length is not
     learned) or ``recording`` (only a manual recording was stopped)."""
 
     outcome: str
@@ -868,6 +870,9 @@ class StoreUploadDeviceResponse(TypedDict, total=False):
     errors: list
     # Cancelled from its task pill or by an entry unload: cycle_ids is what went up.
     cancelled: bool
+    # Cancelled by an unload while the store's reply to a cycle was awaited: that
+    # cycle's id, which the store may not have taken (not in cycle_ids).
+    unconfirmed: list
     error: str
     detail: str | None
     # With error "not_english" (item 751): the name or text the store refused, and its cap.

@@ -5441,6 +5441,8 @@ class WashDataManager:
             and self._last_reading_time
             and (now - self._last_reading_time).total_seconds() < self._sampling_interval
         ):
+            # Finish still sees the activity it dropped (PR #558 review).
+            self.detector.note_dropped_report(power, now)
             return
 
         # Track observed power readings for learning - only while a cycle is
@@ -13003,11 +13005,14 @@ class WashDataManager:
             self._notify_update()
             return stopped_recording
 
-        self.last_finish_outcome = (
-            "finished"
-            if self.detector.last_user_stop_reason == TerminationReason.USER_FINISH
-            else "stopped"
-        )
+        if self.detector.last_user_stop_reason != TerminationReason.USER_FINISH:
+            self.last_finish_outcome = "stopped"
+        elif self.detector.last_user_stop_status == "completed":
+            self.last_finish_outcome = "finished"
+        else:
+            # Filed interrupted by the minima: the cycle end may still promote it
+            # (item 725), so the reply claims no finished run (PR #558 review).
+            self.last_finish_outcome = "ended"
 
         # We DO NOT clear manager state manually here (e.g. self._current_program)
         # because we want the UI to show the "Clean" state with the just-finished

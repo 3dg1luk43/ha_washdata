@@ -52,7 +52,8 @@ def _harness() -> Any:
 EG = _harness()
 
 VERDICTS = (
-    "new early", "new cut", "detection lost", "early fixed", "cut fixed", "both early, moved",
+    "new early", "new cut", "detection lost", "close lost", "close regained",
+    "early fixed", "cut fixed", "both early, moved",
     "sooner", "later", "reason changed", "gate changed", "aw restarts changed",
     "programme end moved", "pieces changed",
 )

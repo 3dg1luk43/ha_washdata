@@ -156,7 +156,15 @@ class CycleRecorder:
                     "Recorder state had is_recording=True with invalid start_time; restoring as not recording"
                 )
                 self._is_recording = False
-            self._token = uuid.uuid4().hex if self._is_recording else ""
+            # The recording's own id, kept across a restart: a Stop action on a
+            # warning sent before it still names this recording (PR #558 review).
+            stored = data.get("token")
+            if not self._is_recording:
+                self._token = ""
+            elif isinstance(stored, str) and stored.isalnum() and 8 <= len(stored) <= 64:
+                self._token = stored
+            else:
+                self._token = uuid.uuid4().hex
             buffer_raw = data.get("buffer", [])
             sanitized: list[tuple[str, float]] = []
             if isinstance(buffer_raw, list):
@@ -225,6 +233,7 @@ class CycleRecorder:
         self._save_pending = False
         return {
             "is_recording": self._is_recording,
+            "token": self.recording_token,
             "start_time": self._start_time.isoformat() if self._start_time else None,
             "buffer": self._buffer,
             "last_run": self._last_run,

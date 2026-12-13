@@ -1132,6 +1132,13 @@ class WashDataCard extends HTMLElement {
       this._maintSig = null;
       // Nor its chips: an Elapsed chip stayed under the new heading (PR #558 review).
       if (meta) meta.innerHTML = "";
+      // Nor its controls: a press would reach the new device's buttons (PR #558
+      // review). The next update with a state enables them again.
+      this.shadowRoot.querySelectorAll("#acts .wd-act").forEach((btn) => {
+        if (btn.dataset.btn !== "open_panel") btn.setAttribute("disabled", "");
+      });
+      const sel = this.shadowRoot.getElementById("prog-select");
+      if (sel) sel.setAttribute("disabled", "");
       return;
     }
     titleEl.textContent = this._titleText();
@@ -1346,7 +1353,8 @@ class WashDataCard extends HTMLElement {
     // 725): Finish and Cancel act on nothing there (PR #558 review).
     const labelPending = !!(vm.stateObj && vm.stateObj.attributes && vm.stateObj.attributes.end_label_pending);
     const enabled = {
-      pause: PAUSABLE_STATES.includes(sk),
+      // Nor Pause: the ended run's Pause entity is unavailable (PR #558 review).
+      pause: PAUSABLE_STATES.includes(sk) && !labelPending,
       resume: sk === "user_paused",
       terminate: vm.isActive && !labelPending,
       // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
@@ -1359,6 +1367,9 @@ class WashDataCard extends HTMLElement {
     };
     acts.querySelectorAll(".wd-act").forEach((btn) => {
       const b = btn.dataset.btn;
+      // Titles follow the catalogue once it loads or the language changes (PR
+      // #558 review): the shell is not rebuilt for that.
+      btn.title = this._t("card.btn." + b, null, this._defaultBtnLabel(b));
       const target = b === "open_panel" ? true : b === "program" ? true : vm.buttons[b];
       const ok = enabled[b] !== false && (b === "open_panel" || target);
       if (ok) btn.removeAttribute("disabled");

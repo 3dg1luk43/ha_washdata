@@ -644,3 +644,32 @@ test('a Save held back by a conflict moves the cascade baseline to what it wrote
   const [call] = await assertWsCalled(page, 'ha_washdata/set_options');
   expect(call.options).toEqual({ off_delay: st.orig + 60 });
 });
+
+test('a per-setting Revert keeps a staged cascade over the new saved values (PR #558 review)', async ({ page }) => {
+  // The Revert refresh replaced _opts and left _preCascadeOpts at the old saved
+  // values: the staged cascade value dropped out of view and a later Save compared
+  // with a baseline the store no longer held.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] },
+    'ha_washdata/get_settings_changelog': {
+      changelog: [{ key: 'off_delay', old: 240, new: 180, timestamp: '2026-11-28T10:00:00+00:00' }],
+      sources: {},
+    },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => (document.querySelector('ha-washdata-panel') as any)._stageCascade('zz_other', 11));
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, off_delay: 240 }, defaults: OPTION_DEFAULTS,
+  });
+  await page.locator('[data-action="toggle-settings-history"]').click();
+  await page.locator('[data-action="settings-revert-key"]').first().click();
+  await expect(page.locator('.wd-toast')).toContainText('reverted', { timeout: 5_000 });
+  const st = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return {
+      base: el._preCascadeOpts && el._preCascadeOpts.off_delay,
+      now: el._opts.off_delay, other: el._opts.zz_other, pending: el._cascadePending,
+    };
+  });
+  expect(st).toEqual({ base: 240, now: 240, other: 11, pending: { zz_other: 11 } });
+});

@@ -2151,6 +2151,7 @@ A command answering `StartTaskResponse` runs as a background task; its outcome a
 | `results` | no | list |
 | `errors` | no | list |
 | `cancelled` | no | bool |
+| `unconfirmed` | no | list |
 | `error` | no | str |
 | `detail` | no | str \| null |
 | `value` | no | str |

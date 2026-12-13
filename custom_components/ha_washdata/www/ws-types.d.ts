@@ -587,6 +587,7 @@ export interface StoreUploadDeviceResponse {
   results?: unknown[];
   errors?: unknown[];
   cancelled?: boolean;
+  unconfirmed?: unknown[];
   error?: string;
   detail?: string | null;
   value?: string;

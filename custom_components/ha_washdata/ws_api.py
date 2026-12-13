@@ -1964,6 +1964,9 @@ async def _store_upload_task(
     # Positions in ``committed`` of the items the store already had: a cancelled
     # result still tells new shares from duplicates, per item (PR #558 review).
     seen_before: set[int] = set()
+    # Positions of an item cut off while the store's reply was awaited: marked
+    # shared for dedupe, never counted as uploaded (PR #558 review).
+    unconfirmed: set[int] = set()
     try:
         async with _write_lock_unless_cancelled(hass, entry_id, task) as held:
             # Cancelled from its task pill while it waited for the lock (PR #558
@@ -1984,7 +1987,7 @@ async def _store_upload_task(
                 brand, model, appliance, items,
                 include_phases=include_phases, settings=settings,
                 should_cancel=lambda: task.cancel_requested, committed=committed,
-                committed_duplicates=seen_before,
+                committed_duplicates=seen_before, committed_unconfirmed=unconfirmed,
             )
         reg.finish(
             task,
@@ -1995,11 +1998,14 @@ async def _store_upload_task(
     except asyncio.CancelledError:
         # An entry unload cancelled it mid-bundle (PR #558 review): the task already
         # reads cancelled; what the store took stays on its result (marked by the bridge).
-        taken = [c for c in committed if c]
-        dups = sum(1 for i, c in enumerate(committed) if c and i in seen_before)
+        taken = [c for i, c in enumerate(committed) if c and i not in unconfirmed]
+        dups = sum(
+            1 for i, c in enumerate(committed) if c and i in seen_before and i not in unconfirmed
+        )
         reg.finish(task, state=task_registry.STATE_CANCELLED, result={
             "cancelled": True, "ok": False, "cycle_ids": taken,
             "created": len(taken) - dups, "duplicates": dups, "errors": [],
+            "unconfirmed": [c for i, c in enumerate(committed) if c and i in unconfirmed],
         })
         raise
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -8606,6 +8612,11 @@ async def _pg_sweep_task(
             playground._select_cycles, store, cycle_ids or None, count  # noqa: SLF001
         )
         ids = [c.get("id") for c in selected if c.get("id")]
+        if cycle_ids and not ids:
+            # None of the ids asked for is left: an empty list would read as "no
+            # selection", the recent history, below (PR #558 review).
+            reg.finish(task, state=task_registry.STATE_ERROR, error="no cycles")
+            return
         n = max(1, len(ids))
         # Build match snapshots once — identical for every sweep value/cell.
         prebuilt = await hass.async_add_executor_job(playground._build_match_snapshots, store)

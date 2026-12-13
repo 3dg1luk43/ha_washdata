@@ -355,6 +355,11 @@ def _ps_argv(args: str) -> list[str]:
             # the search goes on to the operand (PR #558 review).
             continue
         if j is not None:
+            joined = " ".join(words[j:k + 1])
+            if j < k and os.path.isfile(joined):
+                # An existing joined path wins over the ".sh" guess below: a
+                # directory may end in .sh ("/tmp/wash.sh checkout/...", PR #558 review).
+                return [*words[:j], joined, *words[k + 1:]]
             if j < k and (os.path.isfile(words[j]) or words[j].endswith(".sh")):
                 # The operand is a whole script already (``bash /tmp/driver.sh
                 # ./check_x.sh``): the box script is its argument, not part of its
@@ -365,8 +370,7 @@ def _ps_argv(args: str) -> list[str]:
             # exist here and leaves part of the operand behind (PR #558 review). A
             # relative path launched from another directory is not on disk here, so a
             # path fragment ("tree/devtools/testbox/smoke.sh") joins back too.
-            joined = " ".join(words[j:k + 1])
-            if j < k and (os.path.isfile(joined) or "/" in words[k]):
+            if j < k and "/" in words[k]:
                 return [*words[:j], joined, *words[k + 1:]]
             break
         for i in range(k - 1, 0, -1):

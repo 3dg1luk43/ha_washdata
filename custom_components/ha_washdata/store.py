@@ -434,11 +434,11 @@ class StoreBridge:
             local_cycle_id, p_id, store_cycle_id(p_id, downsampled),
             legacy_profile_id(store_type, brand, model, program), downsampled, program.strip(),
         )
+        # A cancel asked for during the lookup stands whatever it found: a copy
+        # or an error (PR #558 review).
+        if should_cancel is not None and should_cancel():
+            return {"cancelled": True}
         if prior and prior.get("error"):
-            # A lookup that failed after a cancel was asked for reports the cancel, as
-            # the bundle does (PR #558 review).
-            if should_cancel is not None and should_cancel():
-                return {"cancelled": True}
             return {"error": prior["error"]}
         if prior:
             return {"store_cycle_id": prior["cycle_id"], "already_shared": True,
@@ -566,6 +566,7 @@ class StoreBridge:
         should_cancel: Callable[[], bool] | None = None,
         committed: list[str | None] | None = None,
         committed_duplicates: set[int] | None = None,
+        committed_unconfirmed: set[int] | None = None,
     ) -> dict[str, Any]:
         """Share a device bundle. ``items`` = ``[{local_cycle_id, program}]`` (the
         panel's tree selection). Resolves each local cycle's trace + stats and uploads
@@ -690,6 +691,8 @@ class StoreBridge:
                     bundle_items, should_cancel=should_cancel, committed=taken,
                     committed_duplicates=committed_duplicates,
                     may_publish=lambda: _consent_holds(self._hass, acct),
+                    **({} if committed_unconfirmed is None
+                       else {"committed_unconfirmed": committed_unconfirmed}),
                 )
                 # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
                 # tell a partial upload (some cycle_ids present) from a total failure.

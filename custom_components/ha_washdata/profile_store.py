@@ -6788,6 +6788,10 @@ class ProfileStore:
                 pname = c.get("profile_name")
                 if not pname or not c.get("power_data"):
                     continue
+                # A Cancel is never the template, as the builder skips it (PR #558
+                # review).
+                if c.get("termination_reason") == TerminationReason.USER_CANCEL:
+                    continue
                 if (
                     pname not in labeled_by_profile
                     and c.get("status") in ("completed", "force_stopped")
@@ -6824,7 +6828,10 @@ class ProfileStore:
                 # Source 2: a single sample cycle.
                 sample_id = profile.get("sample_cycle_id")
                 sample = by_id.get(sample_id) if sample_id else None
-                if sample is None or not sample.get("power_data"):
+                if (
+                    sample is None or not sample.get("power_data")
+                    or sample.get("termination_reason") == TerminationReason.USER_CANCEL
+                ):
                     sample = labeled_by_profile.get(name)
                 sample_power_data = (sample or {}).get("power_data") or []
                 sample_present = bool(sample is not None and sample_power_data)
@@ -15233,6 +15240,7 @@ class ProfileStore:
                 if old_id != new_id and old_id in before and old_id in backup_pending
             }
             after = {k: v for k, v in before.items() if k not in moves}
+            moved_in: set[str] = set()
             for old_id, new_id in moves.items():
                 entry = before[old_id]
                 if new_id in after:
@@ -15241,6 +15249,15 @@ class ProfileStore:
                 if isinstance(entry, dict) and "cycle_id" in entry:
                     entry = {**entry, "cycle_id": new_id}
                 after[new_id] = entry
+                moved_in.add(new_id)
+            if wiped_past is not None:
+                # A request left under an id a replacement row now carries for
+                # another run (two file runs normalised onto one id, 300 and 300.0
+                # s) is not about that run: dropped (PR #558 review).
+                source_of = {new_id: old_id for old_id, new_id in real_id_map.items()}
+                for key in [k for k in after if k not in moved_in]:
+                    if source_of.get(key, key) != key:
+                        del after[key]
             pending.clear()
             pending.update(after)
         # A real-history replace can take cycles whose review requests stay

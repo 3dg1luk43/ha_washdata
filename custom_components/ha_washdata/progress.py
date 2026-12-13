@@ -202,6 +202,19 @@ def anticrease_programme_tail(
         return None
 
 
+def _whole_count(value: Any) -> int | None:
+    """A stored tally as a count: a whole, non-negative number (missing is 0),
+    else None. A bool (``int(True)`` is 1) or a fraction from an import is no
+    count (PR #558 review)."""
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not (math.isfinite(value) and value.is_integer()):
+        return None
+    return int(value) if value >= 0 else None
+
+
 def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
     """:func:`programme_tail_s`'s habit test on one ``tail_ref``'s figures."""
     n = int(ref.get("n") or 0)
@@ -252,12 +265,9 @@ def anticrease_tail_evidence(
             # pulsed tails of two, from an import) adds no pulses, and an
             # unreadable heater-relative figure no habit, without costing the
             # reference its other half or the others theirs (PR #558 review).
-            try:
-                ref_tails5 = int(ref.get("tails5") or 0)
-                ref_pulsed = int(ref.get("pulsed") or 0)
-            except (TypeError, ValueError, OverflowError):
-                ref_tails5 = ref_pulsed = 0
-            if 0 <= ref_pulsed <= ref_tails5:
+            ref_tails5 = _whole_count(ref.get("tails5"))
+            ref_pulsed = _whole_count(ref.get("pulsed"))
+            if ref_tails5 is not None and ref_pulsed is not None and ref_pulsed <= ref_tails5:
                 tails5 += ref_tails5
                 pulsed += ref_pulsed
             try:
