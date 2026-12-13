@@ -692,8 +692,9 @@ class StartTaskResponse(TypedDict):
 
 
 class StoreDeviceTaskResponse(TypedDict, total=False):
-    """A store device share or download: ``task_id`` once it starts, else the
-    reason it did not (``disabled`` offline, ``error`` e.g. no_appliance_declared)."""
+    """A store share (one cycle or a device) or a device download: ``task_id`` once
+    it starts, else the reason it did not (``disabled`` offline, ``error`` e.g.
+    no_appliance_declared or device_busy). What it did is the task's result."""
 
     task_id: str
     disabled: bool
@@ -767,9 +768,8 @@ class StoreImportResponse(TypedDict, total=False):
 
 
 class StoreUploadResponse(TypedDict, total=False):
-    """Sharing (uploading) a local cycle: ``task_id`` once it starts (a registry
-    task, PR #558 review), else why not; the ``store_upload_cycle`` task's result."""
-    task_id: str
+    """The ``store_upload_cycle`` task's result: sharing (uploading) a local cycle.
+    The command's own reply is a :class:`StoreDeviceTaskResponse` (PR #558 review)."""
     # Cancelled from its task pill before anything was sent, or by an entry unload.
     cancelled: bool
     store_cycle_id: str
@@ -1070,7 +1070,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "store_confirm_device": StoreConfirmResponse,
     "store_rate_device": StoreOnlineResponse,
     "store_import_cycle": StoreImportResponse,
-    "store_upload_cycle": StoreUploadResponse,
+    "store_upload_cycle": StoreDeviceTaskResponse,
     "store_list_brands": StoreItemsResponse,
     "store_set_online": StoreOnlineResponse,
     "store_set_prefs": StorePrefsResponse,

@@ -468,10 +468,29 @@ def _live_end(
         stored_s = float(cycle.get("duration") or 0.0)
     except (TypeError, ValueError, OverflowError):
         kept_s = stored_s = 0.0
+    if stored_s <= 0:
+        # No stored length: the trace's own span stands in, so a short piece is
+        # still caught and the arm does not learn the whole export (PR #558 review).
+        stored_s = _trace_span_s(cycle)
     if kept_s > 0 and stored_s > 0 and abs(kept_s - stored_s) > PIECE_TOLERANCE_S:
         return LIVE_SHORT
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
+
+
+def _trace_span_s(cycle: dict) -> float:
+    """Seconds between the first and last reading of ``cycle``'s trace; 0.0 when
+    it has fewer than two readable ones."""
+    try:
+        pts = E.query_points(cycle)
+    except Exception:  # noqa: BLE001
+        return 0.0
+    if len(pts) < 2:
+        return 0.0
+    try:
+        return max(0.0, float(pts[-1][0]) - float(pts[0][0]))
+    except (TypeError, ValueError, IndexError):
+        return 0.0
 
 
 async def run_arm(dev: E.Device, arm: str, seq: list[dict], seeds: list[dict],

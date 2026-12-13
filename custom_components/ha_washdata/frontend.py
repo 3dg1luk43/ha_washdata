@@ -897,12 +897,16 @@ def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
     when the re-registration failed (PR #558 review). Never raises.
     """
     kwargs = hass.data.get(PANEL_KWARGS_KEY)
-    if not hass.data.get(PANEL_REGISTERED_KEY) or not isinstance(kwargs, dict):
-        return None
+    registered = bool(hass.data.get(PANEL_REGISTERED_KEY)) and isinstance(kwargs, dict)
     try:
         from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
 
+        # Also with no panel registered (the sole entry disabled): the next
+        # registration applies the saved choice, which HA's own setting would
+        # override again (PR #558 review).
         _clear_ha_sidebar_override(hass, frontend)
+        if not registered:
+            return None
         register = frontend.async_register_built_in_panel
         register(hass, **_sidebar_kwargs(bool(shown), register), update=True, **kwargs)
         return True

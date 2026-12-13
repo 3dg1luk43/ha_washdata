@@ -11873,11 +11873,13 @@ class ProfileStore:
             pname = c.get("profile_name")
             if not pname or not c.get("power_data"):
                 continue
-            traced_by_profile.setdefault(pname, []).append(c)
             # A Cancel is a partial run: never a template, as it shapes no
-            # envelope (PR #558 review); it keeps its label in history.
+            # envelope (PR #558 review); it keeps its label in history. Nor does
+            # a golden one pin its profile to a template it never is (PR #558
+            # review): the envelope then matches.
             if c.get("termination_reason") == TerminationReason.USER_CANCEL:
                 continue
+            traced_by_profile.setdefault(pname, []).append(c)
             if (
                 pname not in labeled_by_profile
                 and c.get("status") in ("completed", "force_stopped")
@@ -14517,7 +14519,7 @@ class ProfileStore:
                 raise ValueError(
                     "Import payload has no usable reference cycles — aborting to prevent data loss"
                     if "reference_cycles" in cats
-                    else "Import payload has no usable cycles — aborting to prevent data loss"
+                    else "Import payload has no usable cycles: aborting to prevent data loss"
                 )
             if "real_cycles" in cats:
                 # In the executor: the probe normalises a whole trace (PR #558 review).
@@ -15175,15 +15177,27 @@ class ProfileStore:
         self._seed_lifetime_cost()
         # A row stored under a new id (a legacy duration hashes differently once
         # normalised) keeps its pending review (PR #558 review).
+        # Read from the requests as they were: a run can take the id another run
+        # gives up, and moving in place carried the first run's request on to the
+        # second (PR #558 review).
         pending = self._data.get("pending_feedback")
-        if isinstance(pending, dict):
-            for old_id, new_id in real_id_map.items():
-                if old_id == new_id or old_id not in pending or new_id in pending:
+        if isinstance(pending, dict) and real_id_map:
+            before = dict(pending)
+            moves = {
+                old_id: new_id for old_id, new_id in real_id_map.items()
+                if old_id != new_id and old_id in before
+            }
+            after = {k: v for k, v in before.items() if k not in moves}
+            for old_id, new_id in moves.items():
+                entry = before[old_id]
+                if new_id in after:
+                    after.setdefault(old_id, entry)  # taken: left where it was
                     continue
-                entry = pending.pop(old_id)
                 if isinstance(entry, dict) and "cycle_id" in entry:
                     entry = {**entry, "cycle_id": new_id}
-                pending[new_id] = entry
+                after[new_id] = entry
+            pending.clear()
+            pending.update(after)
         # A real-history replace can take cycles whose review requests stay
         # queued: drop them, as a split, merge or load does (#362), so they neither
         # show nor spend their programme's review budget.

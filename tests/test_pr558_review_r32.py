@@ -436,7 +436,7 @@ async def test_an_unload_mid_bundle_keeps_what_was_already_in_the_store(
 
     async def _share(*_a, committed=None, committed_duplicates=None, **_k):
         committed.extend(["s1", "s2"])
-        committed_duplicates.add("s1")
+        committed_duplicates.add(0)
         halfway.set()
         await asyncio.Event().wait()
 
@@ -474,7 +474,7 @@ async def test_a_bundle_records_which_items_the_store_already_had() -> None:
         [{"program": "Cotton", "points": [[0, 1.0]]}, {"program": "Eco", "points": [[0, 1.0]]}],
         committed=committed, committed_duplicates=dups,
     )
-    assert committed == ["c1", "c2"] and dups == {"c1"}
+    assert committed == ["c1", "c2"] and dups == {0}
 
 
 def test_a_stop_correction_finds_the_pause_its_lower_stop_ends_earlier() -> None:

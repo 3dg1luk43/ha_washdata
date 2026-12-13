@@ -316,9 +316,11 @@ def test_every_handler_param_matches_ws_commands():
 def test_store_share_responses_declare_every_key():
     """PR #558 review: the already-shared reply and the bundle counters were sent
     and read by the panel, but missing from the declared responses."""
-    assert ws_api._validate_ws_contract(
-        "store_upload_cycle", {"store_cycle_id": "c", "already_shared": True, "program": "Eco"}
-    ) == []
+    # The single share runs as a registry task too: the already-shared reply is its
+    # declared result, the command's own reply the task id.
+    single = ws_schema.WS_TASK_RESULT_TYPES["store_upload_cycle"]
+    assert {"store_cycle_id", "already_shared", "program"} <= set(single.__optional_keys__)
+    assert ws_api._validate_ws_contract("store_upload_cycle", {"task_id": "t"}) == []
     # The bundle upload runs as a registry task (PR #558 review): the reply is the
     # task id and the bundle counters are the task's declared result.
     assert ws_api._validate_ws_contract("store_upload_device", {"task_id": "t"}) == []

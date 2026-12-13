@@ -1365,6 +1365,8 @@ _ADMIN_TASK_KINDS = frozenset({
     "reprocess", "history_import", "history_import_apply",
     "store_upload_cycle", "store_upload",
 })
+# Their results are the administrator's only (PR #558 review).
+_STORE_UPLOAD_TASK_KINDS = frozenset({"store_upload_cycle", "store_upload"})
 
 
 def _rbac_ok(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> bool:
@@ -1400,6 +1402,16 @@ def _rbac_ok(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
             # subscribe_tasks with no device context: require a device so
             # the result set can be authorized (the panel passes entry_id per device).
             connection.send_error(msg["id"], "forbidden", "You need to specify a device")
+            return False
+    if cmd == "get_task_result" and msg.get("task_id"):
+        from . import task_registry  # pylint: disable=import-outside-toplevel
+
+        # A Store upload's result can hold what the store refused (a programme's
+        # description): it went to the requesting administrator only before the
+        # upload became a task, and still does (PR #558 review).
+        task = task_registry.get_registry(hass).get(msg["task_id"])
+        if getattr(task, "kind", None) in _STORE_UPLOAD_TASK_KINDS:
+            connection.send_error(msg["id"], "forbidden", "Administrator access required")
             return False
     if cmd == "cancel_task" and msg.get("task_id"):
         from . import task_registry  # pylint: disable=import-outside-toplevel
@@ -1908,9 +1920,9 @@ async def _store_upload_task(
 
     reg = task_registry.get_registry(hass)
     committed: list[str | None] = []
-    # The committed ids the store already had: a cancelled result still tells new
-    # shares from duplicates (PR #558 review).
-    seen_before: set[str] = set()
+    # Positions in ``committed`` of the items the store already had: a cancelled
+    # result still tells new shares from duplicates, per item (PR #558 review).
+    seen_before: set[int] = set()
     try:
         async with _entry_write_lock(hass, entry_id):
             # Cancelled from its task pill while it waited for the lock (PR #558
@@ -1943,7 +1955,7 @@ async def _store_upload_task(
         # An entry unload cancelled it mid-bundle (PR #558 review): the task already
         # reads cancelled; what the store took stays on its result (marked by the bridge).
         taken = [c for c in committed if c]
-        dups = sum(1 for c in taken if c in seen_before)
+        dups = sum(1 for i, c in enumerate(committed) if c and i in seen_before)
         reg.finish(task, state=task_registry.STATE_CANCELLED, result={
             "cancelled": True, "ok": False, "cycle_ids": taken,
             "created": len(taken) - dups, "duplicates": dups, "errors": [],
@@ -8480,7 +8492,13 @@ async def _pg_history_task(
         reg.update(task, total=len(ids))
         rows: list[dict[str, Any]] = []
         base_rows: list[dict[str, Any]] = []
-        omitted: list[str] = []
+        # An id asked for and gone before the run began is reported too, as the
+        # one-shot replay does, within the same batch limit (PR #558 review).
+        found = set(ids)
+        omitted: list[str] = [
+            cid for cid in list(dict.fromkeys(cycle_ids or []))[:playground.MAX_BATCH_CYCLES]
+            if cid and cid not in found
+        ]
         for i in range(0, len(ids), _PG_HISTORY_CHUNK):
             if task.cancel_requested:
                 break

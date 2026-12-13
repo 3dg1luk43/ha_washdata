@@ -104,7 +104,7 @@ async def test_starting_a_recording_sends_the_card(
     assert data["sticky"] == "true" and data["alert_once"] is True
     assert "timeout" not in data  # the card stays while the recording runs
     assert data["actions"] == [{
-        "action": f"REC_STOP_WD_{manager.entry_id[:8].upper()}_{int(start.timestamp())}",
+        "action": f"REC_STOP_WD_{manager.entry_id[:8].upper()}_{manager.recorder.recording_token}",
         "title": "Stop recording",
     }]
     assert cards[0].data["message"] == "REC idle 0"

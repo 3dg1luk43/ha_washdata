@@ -115,6 +115,23 @@ test.describe('panel status card', () => {
     expect(calls[0]).toMatchObject({ cycle_token: 'cycle-row' });
   });
 
+  test('Cancel names the cycle its button was rendered for, not a newer poll (PR #558 review)', async ({ page }) => {
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running', cycle_token: 'cycle-a' }),
+      'ha_washdata/cancel_cycle': { ok: false, error: 'cycle_changed' },
+    });
+    await expect(page.locator(cancel)).toHaveAttribute('data-cycle-token', 'cycle-a');
+    // A poll that already names the next cycle, not yet rendered.
+    await page.evaluate(() => {
+      const el: any = document.querySelector('ha-washdata-panel');
+      el._devices[el._selIdx] = { ...el._devices[el._selIdx], cycle_token: 'cycle-b' };
+    });
+    await page.locator(cancel).click();
+    await getModal(page).locator('[data-maction="ok"]').click();
+    const calls = await assertWsCalled(page, 'ha_washdata/cancel_cycle');
+    expect(calls[0]).toMatchObject({ cycle_token: 'cycle-a' });
+  });
+
   test('dismissing the Cancel confirm sends nothing', async ({ page }) => {
     await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
     await page.locator(cancel).click();

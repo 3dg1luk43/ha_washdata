@@ -1349,10 +1349,13 @@ class LearningManager:
 
         async def _owned(owner: str, method: str) -> None:
             job = self.suggestion_engine.for_job()
-            if raise_errors and owner in (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD):
-                # The manual analysis judges a correction as Apply does: a check
-                # that cannot run fails the analysis instead of reading as "no
-                # correction" and withdrawing the stored one (PR #558 review).
+            if owner in (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD):
+                # A correction check that cannot run raises instead of reading as
+                # "no correction" and withdrawing the stored one: the manual
+                # analysis then fails as Apply does, and a refresh logs the pass
+                # below and keeps what is stored, as 0.6.2 did; a device that cannot
+                # start a cycle never reaches the cycle end that would check it
+                # again (PR #558 review).
                 job._raise_check_errors = True  # noqa: SLF001
             await self._run_pass(getattr(job, method), owner, gen)
 

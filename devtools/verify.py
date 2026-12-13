@@ -354,14 +354,19 @@ def _ps_argv(args: str) -> list[str]:
             # An option's value (``--rcfile /tmp/check_env.sh``), not the script:
             # the search goes on to the operand (PR #558 review).
             continue
+        if j is not None:
+            # The shell's script operand starts at ``j``: a path with a space is every
+            # word from it to the script's name, never a shorter suffix that happens to
+            # exist here and leaves part of the operand behind (PR #558 review). A
+            # relative path launched from another directory is not on disk here, so a
+            # path fragment ("tree/devtools/testbox/smoke.sh") joins back too.
+            joined = " ".join(words[j:k + 1])
+            if j < k and (os.path.isfile(joined) or "/" in words[k]):
+                return [*words[:j], joined, *words[k + 1:]]
+            break
         for i in range(k - 1, 0, -1):
             if os.path.isfile(" ".join(words[i:k + 1])):
                 return [*words[:i], " ".join(words[i:k + 1]), *words[k + 1:]]
-        # A relative path launched from another directory is not on disk here: a
-        # path fragment ("tree/devtools/testbox/smoke.sh") joins back to the shell's
-        # script operand (PR #558 review).
-        if "/" in words[k] and j is not None and j < k:
-            return [*words[:j], " ".join(words[j:k + 1]), *words[k + 1:]]
         break
     return words
 

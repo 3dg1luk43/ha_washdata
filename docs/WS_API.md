@@ -119,7 +119,7 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `store_set_online` | entry_id, enabled | `StoreOnlineResponse` |
 | `store_set_prefs` | entry_id, prefs | `StorePrefsResponse` |
 | `store_import_cycle` | entry_id, cycle_id, target_profile?, new_profile_name? | `StoreImportResponse` |
-| `store_upload_cycle` | entry_id, local_cycle_id, program, description? | `StoreUploadResponse` |
+| `store_upload_cycle` | entry_id, local_cycle_id, program, description? | `StoreDeviceTaskResponse` |
 | `store_upload_device` | entry_id, items, include_phases?, include_settings? | `StoreDeviceTaskResponse` |
 | `store_download_device` | entry_id, device_id, include_settings? | `StoreDeviceTaskResponse` |
 | `get_shareable_cycles` | entry_id | `GetShareableCyclesResponse` |
@@ -2041,20 +2041,13 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `program` | yes | str |
 | `description` | no | str\|null |
 
-**Response** (`StoreUploadResponse`)
+**Response** (`StoreDeviceTaskResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
 | `task_id` | no | str |
-| `cancelled` | no | bool |
-| `store_cycle_id` | no | str |
-| `already_shared` | no | bool |
-| `program` | no | str |
-| `error` | no | str |
-| `detail` | no | str \| null |
-| `value` | no | str |
-| `max` | no | number |
 | `disabled` | no | bool |
+| `error` | no | str |
 
 ## `ha_washdata/store_upload_device`
 
@@ -2165,7 +2158,6 @@ A command answering `StartTaskResponse` runs as a background task; its outcome a
 
 | Field | Always present | Type |
 | --- | --- | --- |
-| `task_id` | no | str |
 | `cancelled` | no | bool |
 | `store_cycle_id` | no | str |
 | `already_shared` | no | bool |

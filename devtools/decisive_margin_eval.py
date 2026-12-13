@@ -248,6 +248,67 @@ def _scan_export(job: tuple[str, bool, bool]) -> Counter:
     return tally
 
 
+def _first_kept_piece(
+    events: list[dict[str, Any]], fold: Any
+) -> tuple[list[str | None], float | None, list[list[Any]], int]:
+    """``(shown, commit_t, changes, ending_commits)`` of the replay's first kept
+    piece: every programme displayed, the first commit's time, every displayed
+    change and the commits made while ENDING."""
+    shown: list[str | None] = []
+    commit_t = None
+    # Register item 531: every displayed change with the detector state it
+    # happened in, the expected length of the programme switched to and the
+    # programme time at the switch
+    # (``[t_s, state, target or None, target_expected_s or None, programme_s]``).
+    # The first piece of a split replay only: the loop stops at its finish, and
+    # the summary says so (PR #558 review).
+    changes: list[list[Any]] = []
+    # A programme shown while ENDING where detecting was shown: a displayed
+    # change too, kept apart from a switch between programmes (PR #558 review).
+    ending_commits = 0
+    det_state = None
+    discarded_piece = False
+    for ev in events:
+        etype, detail = ev.get("type"), str(ev.get("detail") or "")
+        if etype == "state":
+            if ev.get("discarded"):
+                discarded_piece = True
+            elif discarded_piece:
+                # A piece the Playground discarded ends with no Finished, and only
+                # its state events carry the flag: what it showed is not the first
+                # kept piece's, so it starts over here (PR #558 review).
+                shown, changes, ending_commits, commit_t = [], [], 0, None
+                discarded_piece = False
+            det_state = detail.split("->", 1)[-1]
+        elif etype == "match_commit":
+            shown.append(detail.rsplit(" (conf=", 1)[0])
+            if det_state == "ending":
+                ending_commits += 1
+            if commit_t is None:
+                commit_t = float(ev.get("t") or 0.0)
+        elif etype == "match_changed":
+            # The event's own field (PR #558 review): a source name holding
+            # " -> " split the detail at the wrong arrow. An older Playground's
+            # event falls back to the detail's last arrow.
+            target = ev.get("target") or detail.rsplit(" -> ", 1)[-1].rsplit(" (conf=", 1)[0]
+            shown.append(target)
+            t_s = float(ev.get("t") or 0.0)
+            # The length the matcher adopted and the programme time at the
+            # switch, as the replay saw them (PR #558 review); an older
+            # Playground's event falls back to the profile and the offset.
+            expected = ev.get("expected_s") or _profile_expected(fold, target)
+            programme = ev.get("programme_s")
+            changes.append([t_s, det_state, target, expected,
+                            t_s if programme is None else float(programme)])
+        elif etype == "match_reverted":
+            shown.append(None)
+            t_s = float(ev.get("t") or 0.0)
+            changes.append([t_s, det_state, None, None, t_s])
+        elif etype == "finished":
+            break
+    return shown, commit_t, changes, ending_commits
+
+
 def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
     """One row per replayed cycle: what the live state machine displayed, and when."""
     path, loo, all_formats = job
@@ -292,49 +353,9 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             # review), counted so the sample size stays visible.
             rows.append({"device_type": device_type, "skipped": True})
             continue
-        shown: list[str | None] = []
-        commit_t = None
-        # Register item 531: every displayed change with the detector state it
-        # happened in, the expected length of the programme switched to and the
-        # programme time at the switch
-        # (``[t_s, state, target or None, target_expected_s or None, programme_s]``).
-        # The first piece of a split replay only: the loop stops at its finish, and
-        # the summary says so (PR #558 review).
-        changes: list[list[Any]] = []
-        # A programme shown while ENDING where detecting was shown: a displayed
-        # change too, kept apart from a switch between programmes (PR #558 review).
-        ending_commits = 0
-        det_state = None
-        for ev in sim.get("events") or []:
-            etype, detail = ev.get("type"), str(ev.get("detail") or "")
-            if etype == "state":
-                det_state = detail.split("->", 1)[-1]
-            elif etype == "match_commit":
-                shown.append(detail.rsplit(" (conf=", 1)[0])
-                if det_state == "ending":
-                    ending_commits += 1
-                if commit_t is None:
-                    commit_t = float(ev.get("t") or 0.0)
-            elif etype == "match_changed":
-                # The event's own field (PR #558 review): a source name holding
-                # " -> " split the detail at the wrong arrow. An older Playground's
-                # event falls back to the detail's last arrow.
-                target = ev.get("target") or detail.rsplit(" -> ", 1)[-1].rsplit(" (conf=", 1)[0]
-                shown.append(target)
-                t_s = float(ev.get("t") or 0.0)
-                # The length the matcher adopted and the programme time at the
-                # switch, as the replay saw them (PR #558 review); an older
-                # Playground's event falls back to the profile and the offset.
-                expected = ev.get("expected_s") or _profile_expected(fold, target)
-                programme = ev.get("programme_s")
-                changes.append([t_s, det_state, target, expected,
-                                t_s if programme is None else float(programme)])
-            elif etype == "match_reverted":
-                shown.append(None)
-                t_s = float(ev.get("t") or 0.0)
-                changes.append([t_s, det_state, None, None, t_s])
-            elif etype == "finished":
-                break
+        shown, commit_t, changes, ending_commits = _first_kept_piece(
+            sim.get("events") or [], fold
+        )
         right = [s == label for s in shown]
         # What the finish notification names (manager._async_cycle_end_steps): the
         # cycle-end label verdict when it passes, else the programme displayed at
@@ -574,7 +595,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.switching:
         rows = [r for part in _map(_switching_rows, jobs, args.jobs) for r in part]
         if not any(not r.get("skipped") for r in rows):
-            print("no replayable labelled cycles in cycle_data/", file=sys.stderr)
+            if rows:
+                # Every replay failed: said as such, and its rows kept, not taken
+                # for a corpus with nothing to replay (PR #558 review).
+                per = Counter(str(r.get("device_type")) for r in rows)
+                print(f"every replay skipped: {len(rows)} ("
+                      + ", ".join(f"{k} {v}" for k, v in sorted(per.items())) + ")",
+                      file=sys.stderr)
+                if args.json:
+                    Path(args.json).write_text(json.dumps(rows, indent=1), encoding="utf-8")
+            else:
+                print("no replayable labelled cycles in cycle_data/", file=sys.stderr)
             return 2
         _print_switching(rows, args.loo)
         out: Any = rows

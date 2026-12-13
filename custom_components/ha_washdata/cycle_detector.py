@@ -3414,6 +3414,27 @@ class CycleDetector:
         # ones took with them. Cheap and bounded; inert while the option is off.
         self._record_preroll(power, timestamp)
 
+        anti_wrinkle_active = (
+            self._config.anti_wrinkle_enabled
+            and self._config.device_type in (
+                DEVICE_TYPE_WASHING_MACHINE,
+                DEVICE_TYPE_DRYER,
+                DEVICE_TYPE_WASHER_DRYER,
+            )
+        )
+        if not anti_wrinkle_active:
+            # Anti-Wrinkle turned off (an options reload assigns the field in
+            # place) ends what only it may hold: a watch it was in, which only the
+            # option's own exit could leave (a next load went unseen until the 2 h
+            # safety exit), and the programme-end tail hold, which also outlives
+            # the watch in OFF and kept a next load under the anti-wrinkle ceiling
+            # from starting. Resolved before the thresholds below, so this reading
+            # is measured against Start like any other in OFF; the stop lockout
+            # above has already run (PR #558 review).
+            self._anticrease_tail_hold_until = None
+            if self._state == STATE_ANTI_WRINKLE:
+                self._transition_to(STATE_OFF, timestamp)
+
         # 2. Accumulators Update
         # Hysteresis Logic
         if self._state in (STATE_OFF, STATE_DELAY_WAIT, STATE_STARTING, STATE_UNKNOWN):
@@ -3646,15 +3667,6 @@ class CycleDetector:
             self._finish_flat_power(timestamp)
             return
 
-        anti_wrinkle_active = (
-            self._config.anti_wrinkle_enabled
-            and self._config.device_type in (
-                DEVICE_TYPE_WASHING_MACHINE,
-                DEVICE_TYPE_DRYER,
-                DEVICE_TYPE_WASHER_DRYER,
-            )
-        )
-
         # 3. State Machine
 
         if self._state in (
@@ -3665,15 +3677,6 @@ class CycleDetector:
             STATE_ANTI_WRINKLE,
         ):
             started_from_anti_wrinkle = False
-            if self._state == STATE_ANTI_WRINKLE and not anti_wrinkle_active:
-                # Anti-Wrinkle turned off while its watch lasts (an options reload
-                # assigns the field in place): only the option's own exit could
-                # leave it, so a next load went unseen until the 2 h safety exit.
-                # The watch and its tail hold end here and this reading takes the
-                # ordinary start path; a stop lockout already ran above (PR #558
-                # review).
-                self._anticrease_tail_hold_until = None
-                self._transition_to(STATE_OFF, timestamp)
             tail_floor = (
                 self._anticrease_tail_floor_w
                 if self._state == STATE_ANTI_WRINKLE

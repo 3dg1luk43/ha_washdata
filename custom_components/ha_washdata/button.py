@@ -24,7 +24,8 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -32,12 +33,17 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.start import async_at_started
 
 from .const import DOMAIN, FORCE_STOP_ISSUE, STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING, SIGNAL_WASHER_UPDATE
 from .manager import WashDataManager
 
 _LOGGER = logging.getLogger(__name__)
+
+#: Seconds after a ``script.reload`` call before the legacy-Finish check runs again:
+#: the call is announced before the reload, and nothing announces its end.
+_SCRIPT_RELOAD_CHECK_S = 5.0
 
 
 async def async_setup_entry(
@@ -64,6 +70,49 @@ async def async_setup_entry(
 
     # Once started, so the automations and scripts are loaded (item 757).
     entry.async_on_unload(async_at_started(hass, _check_force_stop_users))
+
+    # Again after every automation or script reload, so an edit that moved the last
+    # press to Cancel clears the entry without a restart (PR #558 review).
+    # Automations announce a finished reload; scripts do not, so their reload
+    # call is checked shortly after it.
+    @callback
+    def _on_automations_reloaded(_event: Event) -> None:
+        if hass.is_running:
+            async_sync_force_stop_issue(hass, entry)
+
+    entry.async_on_unload(hass.bus.async_listen("automation_reloaded", _on_automations_reloaded))
+
+    script_check: list[Any] = []
+
+    @callback
+    def _script_reload_call(event_data: Any) -> bool:
+        return event_data.get("domain") == "script" and event_data.get("service") == "reload"
+
+    @callback
+    def _check_after_script_reload(_now: Any) -> None:
+        script_check.clear()
+        if hass.is_running:
+            async_sync_force_stop_issue(hass, entry)
+
+    @callback
+    def _on_script_reload(_event: Event) -> None:
+        for cancel in script_check:
+            cancel()
+        script_check[:] = [
+            async_call_later(hass, _SCRIPT_RELOAD_CHECK_S, _check_after_script_reload)
+        ]
+
+    entry.async_on_unload(hass.bus.async_listen(
+        EVENT_CALL_SERVICE, _on_script_reload, event_filter=_script_reload_call
+    ))
+
+    @callback
+    def _cancel_script_check() -> None:
+        for cancel in script_check:
+            cancel()
+        script_check.clear()
+
+    entry.async_on_unload(_cancel_script_check)
 
 
 @callback

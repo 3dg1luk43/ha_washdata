@@ -616,3 +616,31 @@ test('a cascade staged while Apply ran shows its value when the settings refresh
   });
   expect(st).toEqual({ shown: 5, pending: { stop_threshold_w: 5 }, base: 2.75 });
 });
+
+test('a Save held back by a conflict moves the cascade baseline to what it wrote', async ({ page }) => {
+  // PR #558 review round 33: with a cascade still staged, the partial Save wrote
+  // Off Delay but the next Save diffed against the old baseline, so an edit back
+  // to the earlier value was dropped from the payload.
+  await boot(page, {});
+  const st = await page.evaluate(async () => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const orig = el._opts.off_delay;
+    el._preCascadeOpts = JSON.parse(JSON.stringify(el._opts));
+    el._cascadePending = { start_threshold_w: 7 };
+    el._opts = { ...el._opts, start_threshold_w: 7 };
+    el._pendingSettings = { off_delay: orig + 60 };
+    el._liveValidateSettings = () => ({ start_threshold_w: 'conflict' });
+    await el._saveSettings();
+    return {
+      back: el._changedOptions({ off_delay: orig }),
+      pending: el._cascadePending,
+      base: el._preCascadeOpts && el._preCascadeOpts.off_delay,
+      orig,
+    };
+  });
+  expect(st.back).toEqual({ off_delay: st.orig });
+  expect(st.pending).toEqual({ start_threshold_w: 7 });
+  expect(st.base).toBe(st.orig + 60);
+  const [call] = await assertWsCalled(page, 'ha_washdata/set_options');
+  expect(call.options).toEqual({ off_delay: st.orig + 60 });
+});

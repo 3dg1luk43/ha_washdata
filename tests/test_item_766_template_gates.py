@@ -729,3 +729,16 @@ def test_a_completed_pr_loses_every_copy_of_its_notice() -> None:
         comments=[{"body": f"{marker} one"}, {"body": f"{marker} two"}],
     )])
     assert out["items"]["684"]["comments"] == []
+
+
+@pytest.mark.parametrize("event", ["issues", "schedule"])
+def test_an_issue_noticed_by_two_runs_at_once_keeps_one_notice(event: str) -> None:
+    """The opened-event run and a sweep both read no notice and both posted one;
+    the issue is closed, so no later sweep removed the second (PR #558 review)."""
+    issue = _issue(713, FREE_FORM_521)
+    issue["after_comments"] = [{"body": f"{MARKER} the other run's notice"}]
+    kw = {"event": "issues", "payload": _opened(issue)} if event == "issues" else {}
+    out = _run(*GATE, [issue], **kw)
+    notices = [c for c in out["items"]["713"]["comments"] if MARKER in c]
+    assert notices == [f"{MARKER} the other run's notice"]
+    assert out["items"]["713"]["state"] == "closed"

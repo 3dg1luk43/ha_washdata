@@ -235,10 +235,13 @@ class CycleRecorder:
         overwrite what that one records (#563). A retiring recording always
         writes: HA may have taken the data (the flag cleared) and still be writing
         it, and the save queues behind that write, so the file holds the last
-        buffer before the next setup reads it (PR #558 review)."""
+        buffer before the next setup reads it (PR #558 review). An active
+        recording also always writes at HA stop: HA takes the data before its
+        delayed write, so a write that failed cleared the flag and left up to six
+        hours of readings unsaved (PR #558 review)."""
         if retire:
             self._retired = True
-        if self._save_pending or (retire and self._is_recording):
+        if self._save_pending or self._is_recording:
             await self._async_save()
 
     async def start_recording(self) -> None:

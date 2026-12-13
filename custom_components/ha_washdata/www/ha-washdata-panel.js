@@ -5981,7 +5981,7 @@ class HaWashdataPanel extends HTMLElement {
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
         ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
-        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
+        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
         ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
       </div>`;
     })();
@@ -15293,9 +15293,10 @@ class HaWashdataPanel extends HTMLElement {
     } else if (a === 'cancel-cycle') {
       // The cycle on screen now: a confirmation that comes after it ended must not
       // cancel the next one (PR #558 review).
-      // The device row's copy first: it comes with the row that offers Cancel, and
-      // the chart's is missing when its read failed (PR #558 review).
-      const cycleToken = dev.cycle_token || (this._powerData && this._powerData.cycle_token) || null;
+      // The token rendered with this button, not the newest poll's: a row that
+      // already names the next cycle must not let this button cancel it. The
+      // chart's copy only when the row had none (its read failed) (PR #558 review).
+      const cycleToken = (btn && btn.dataset.cycleToken) || (this._powerData && this._powerData.cycle_token) || null;
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
@@ -17460,6 +17461,17 @@ class HaWashdataPanel extends HTMLElement {
           try {
             await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: safe });
             this._opts = { ...this._opts, ...safe };
+            // With a cascade still staged, the next Save diffs against
+            // _preCascadeOpts: it takes what this one wrote, so a later edit back to
+            // an earlier value is still sent, and a cascade this one wrote is done
+            // (PR #558 review).
+            if (this._preCascadeOpts) {
+              this._preCascadeOpts = { ...this._preCascadeOpts, ...safe };
+              for (const k of Object.keys(safe)) {
+                if (this._cascadePending && k in this._cascadePending) delete this._cascadePending[k];
+              }
+              if (!Object.keys(this._cascadePending || {}).length) this._preCascadeOpts = null;
+            }
             this._showToast(this._t('toast.saved_except_conflicts', {}, 'Saved. Fix the highlighted conflicts to save the rest.'), 'info');
           } catch (e) { this._showToast(this._tText('msg.toast_save_failed', {error: e.message || e}, 'Save failed: ' + (e.message || e)), 'error'); }
         });

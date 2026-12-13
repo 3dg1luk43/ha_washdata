@@ -65,8 +65,6 @@ async def test_a_pending_save_is_written_at_unload(hass) -> None:
     rec = _recorder(hass)
     await rec.start_recording()
     rec._store.async_save.reset_mock()  # noqa: SLF001
-    await rec.async_flush()
-    rec._store.async_save.assert_not_called()  # noqa: SLF001
     rec.process_reading(500.0)
     await rec.async_flush()
     rec._store.async_save.assert_awaited_once()  # noqa: SLF001

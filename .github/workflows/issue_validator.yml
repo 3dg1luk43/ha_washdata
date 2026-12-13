@@ -204,6 +204,17 @@ jobs:
                       `> Just have a question or want to float an idea? Use [Discussions](https://github.com/${owner}/${repo}/discussions) instead. Translation fixes go to [GitLocalize](https://gitlocalize.com/repo/10819).`,
                     ].join('\n'),
                   });
+                  // The opened-event run and a sweep can both read no notice and both
+                  // post one: the older stays (PR #558 review).
+                  const all = await github.paginate(github.rest.issues.listComments, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  const copies = all.filter(c => c.body && c.body.includes(MARKER))
+                    .sort((a, b) => a.id - b.id);
+                  for (const extra of copies.slice(1)) {
+                    await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id })
+                      .catch(e => { if (e.status !== 404) throw e; });
+                  }
                 }
 
                 if (issue.state === 'open') {

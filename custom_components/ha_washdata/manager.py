@@ -12926,7 +12926,14 @@ class WashDataManager:
         # The sensor's own state, not only the readings: the sampling throttle can
         # drop the report of a draw, and a Finish then is no finished run (PR #558
         # review). It only takes the trust away; a low state adds no quiet.
+        had_cycle = self.detector.current_cycle_start is not None
         self.detector.user_stop(drawing=self._sensor_drawing_now())
+        if det_state == STATE_DELAY_WAIT and not had_cycle:
+            # A delayed-start wait has no cycle: the press resets the wait and
+            # finishes nothing, so it does not answer "Cycle finished" (PR #558
+            # review).
+            self._notify_update()
+            return stopped_recording
 
         # We DO NOT clear manager state manually here (e.g. self._current_program)
         # because we want the UI to show the "Clean" state with the just-finished
@@ -12982,17 +12989,19 @@ class WashDataManager:
         return f"REC_STOP_WD_{self.entry_id[:8].upper()}_"
 
     def _recording_stop_action_id(self) -> str | None:
-        """``<prefix><recording start, whole seconds>``; None when not recording.
-        A tap on an earlier recording's card no longer matches."""
-        start = self.recorder.start_time
-        if not self.recorder.is_recording or not isinstance(start, datetime):
+        """``<prefix><recording token>``; None when not recording. A tap on an
+        earlier recording's card no longer matches, also one that started in the
+        same second (the start time named it until PR #558 review)."""
+        token = self.recorder.recording_token
+        if not self.recorder.is_recording or not isinstance(token, str) or not token:
             return None
-        return f"{self._recording_stop_prefix}{int(start.timestamp())}"
+        return f"{self._recording_stop_prefix}{token}"
 
     def _recording_power(self) -> float | None:
-        """The recording's last reading; before its first, the plug's current power."""
+        """The recording's last reading; before its first, the plug's current power
+        (its live state: the event cache misses a throttled report, PR #558 review)."""
         power = self.recorder.last_power
-        return self._current_power if power is None else power
+        return self.current_power if power is None else power
 
     def _recording_activity(self) -> str:
         """``running`` at or above the Stop threshold, else ``idle``."""

@@ -47,10 +47,12 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("cid")
     ap.add_argument("--window", type=float, default=900.0)
     ap.add_argument("--events", type=int, default=60)
-    ap.add_argument("--anti-wrinkle", default="export")
+    # The evaluator's own choices: a typo selected another replay (PR #558 review).
+    ap.add_argument("--anti-wrinkle", choices=("export", "force"), default="export")
     ap.add_argument("--cadence")
     ap.add_argument("--standby-tail")
-    ap.add_argument("--standby-cadence", default="keepalive")  # the harness's default
+    ap.add_argument("--standby-cadence", choices=("dense", "keepalive", "silent"),
+                    default="keepalive")  # the harness's default
     ap.add_argument("--standby-min", type=float, default=120.0)
     for flag in ("--tumble-tail", "--shipped-watchdog", "--standby-lift", "--standby-floor"):
         ap.add_argument(flag, action="store_true")

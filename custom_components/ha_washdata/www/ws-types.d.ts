@@ -595,7 +595,6 @@ export interface StoreUploadDeviceResponse {
 }
 
 export interface StoreUploadResponse {
-  task_id?: string;
   cancelled?: boolean;
   store_cycle_id?: string;
   already_shared?: boolean;
@@ -1488,7 +1487,7 @@ export interface WashDataWsResponses {
   "ha_washdata/store_confirm_device": StoreConfirmResponse;
   "ha_washdata/store_rate_device": StoreOnlineResponse;
   "ha_washdata/store_import_cycle": StoreImportResponse;
-  "ha_washdata/store_upload_cycle": StoreUploadResponse;
+  "ha_washdata/store_upload_cycle": StoreDeviceTaskResponse;
   "ha_washdata/store_list_brands": StoreItemsResponse;
   "ha_washdata/store_set_online": StoreOnlineResponse;
   "ha_washdata/store_set_prefs": StorePrefsResponse;

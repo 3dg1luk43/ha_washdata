@@ -207,6 +207,17 @@ async def _acquire_unless_cancelled(
         return True
 
 
+def _consent_holds(hass: HomeAssistant, acct: dict[str, Any]) -> bool:
+    """Online features still on and the account an upload started under still
+    connected, checked under the client lock right before the write (PR #558
+    review): an opt-out or a disconnect during the prior-copy lookup or the lock
+    wait left the upload to go out on the copied account."""
+    if not store_account.online_enabled(hass):
+        return False
+    live = store_account.get_account(hass)
+    return bool(live.get("refresh_token")) and live.get("uid", "") == acct.get("uid", "")
+
+
 class StoreBridge:
     """Orchestrates store browse/import/share/catalog against a ProfileStore.
 
@@ -424,6 +435,10 @@ class StoreBridge:
             legacy_profile_id(store_type, brand, model, program), downsampled, program.strip(),
         )
         if prior and prior.get("error"):
+            # A lookup that failed after a cancel was asked for reports the cancel, as
+            # the bundle does (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                return {"cancelled": True}
             return {"error": prior["error"]}
         if prior:
             return {"store_cycle_id": prior["cycle_id"], "already_shared": True,
@@ -440,6 +455,8 @@ class StoreBridge:
         if not await _acquire_unless_cancelled(lock, should_cancel):
             return {"cancelled": True}
         try:
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
             new_id = await self._client.upload_reference_cycle(
                 acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
                 meta, downsampled, stats, derive_qc(cyc),
@@ -535,7 +552,7 @@ class StoreBridge:
         include_phases: list[str] | None = None, settings: dict[str, Any] | None = None,
         should_cancel: Callable[[], bool] | None = None,
         committed: list[str | None] | None = None,
-        committed_duplicates: set[str] | None = None,
+        committed_duplicates: set[int] | None = None,
     ) -> dict[str, Any]:
         """Share a device bundle. ``items`` = ``[{local_cycle_id, program}]`` (the
         panel's tree selection). Resolves each local cycle's trace + stats and uploads
@@ -652,6 +669,8 @@ class StoreBridge:
         if not await _acquire_unless_cancelled(lock, should_cancel):
             return dict(cancelled)
         try:
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
             try:
                 res = await self._client.upload_device_bundle(
                     acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta,

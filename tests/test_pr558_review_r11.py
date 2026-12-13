@@ -247,7 +247,8 @@ async def test_a_manual_analysis_runs_the_corrections_strictly(
 ) -> None:
     """A correction scan that raised read as "no correction" and withdrew the
     stored entry while the manual analysis reported success; Apply's own strict
-    mode is now the analysis's too. The background refresh stays lenient."""
+    mode is now the analysis's too. The background refresh runs them strictly as
+    well (round 33): it logs a failed pass and keeps the stored correction."""
     entry = await setup_washdata_entry()
     lm = hass.data[DOMAIN][entry.entry_id].learning_manager
     seen: list[bool] = []
@@ -262,7 +263,7 @@ async def test_a_manual_analysis_runs_the_corrections_strictly(
         assert seen == [True, True]
         seen.clear()
         await lm.async_refresh_suggestions()
-        assert seen == [False, False]
+        assert seen == [True, True]
 
 
 # --- Unload reminder ---------------------------------------------------------------
