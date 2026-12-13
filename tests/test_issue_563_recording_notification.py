@@ -308,3 +308,29 @@ async def test_turning_the_card_off_while_recording_clears_it(
     before = len(_cards(calls))
     await _power(hass, freezer, 450.0, 1800)
     assert len(_cards(calls)) == before
+
+
+async def test_a_phone_added_mid_recording_gets_the_card(
+    hass: HomeAssistant, setup_washdata_entry, freezer
+) -> None:
+    """PR #558 review round 32: with the card on and no Live Progress phone, a phone
+    added during the recording got no card (the switch had not changed) and none
+    later; a phone taken out has its card cleared, one kept is not alerted again."""
+    other = async_mock_service(hass, "notify", "mobile_app_tablet")
+    entry, manager, calls = await _setup(
+        hass, setup_washdata_entry, **{CONF_NOTIFY_LIVE_SERVICES: []}
+    )
+    await manager.async_start_recording()
+    await hass.async_block_till_done()
+    assert not _cards(calls)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_NOTIFY_LIVE_SERVICES: [PHONE]}
+    )
+    await hass.async_block_till_done()
+    assert len(_cards(calls)) == 1
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_NOTIFY_LIVE_SERVICES: ["notify.mobile_app_tablet"]}
+    )
+    await hass.async_block_till_done()
+    assert len(_cards(calls)) == 1 and len(_clears(calls)) == 1
+    assert len(_cards(other)) == 1

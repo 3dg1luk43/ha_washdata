@@ -1339,12 +1339,15 @@ class WashDataCard extends HTMLElement {
     const acts = this.shadowRoot.getElementById("acts");
     if (!acts) return;
     const sk = vm.sk;
+    // The ending shown while the run that ended waits for its final label (item
+    // 725): Finish and Cancel act on nothing there (PR #558 review).
+    const labelPending = !!(vm.stateObj && vm.stateObj.attributes && vm.stateObj.attributes.end_label_pending);
     const enabled = {
       pause: PAUSABLE_STATES.includes(sk),
       resume: sk === "user_paused",
-      terminate: vm.isActive,
+      terminate: vm.isActive && !labelPending,
       // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
-      cancel: vm.isActive && sk !== "anti_wrinkle",
+      cancel: vm.isActive && sk !== "anti_wrinkle" && !labelPending,
       // Available only while a finished load waits to be taken out (item 752).
       unload: this._entityAvailable(vm.buttons.unload),
       record_start: !vm.isActive,

@@ -107,6 +107,7 @@ export interface DeviceInfo {
   is_user_paused: boolean;
   unload_pending: boolean;
   end_label_pending: boolean;
+  cycle_token: string | null;
   manual_program: boolean;
   armed_program: string | null;
   options: Record<string, unknown>;

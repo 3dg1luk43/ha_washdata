@@ -119,7 +119,9 @@ async def _record_structural_changes(
     )
 
 
-def _structural_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
+def _structural_schema(
+    entry: config_entries.ConfigEntry, submitted: dict[str, Any] | None = None
+) -> vol.Schema:
     """Shared structural form (name, device type, power sensor, min power) for the
     reconfigure and options flows.
 
@@ -128,14 +130,15 @@ def _structural_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
     creation-time value and, after the 3.6 device-type remap (which updates only
     options), a value no longer in DEVICE_TYPES.
     """
-    current_device_type = _resolve_options_first(
+    shown = submitted or {}
+    current_device_type = shown.get(CONF_DEVICE_TYPE) or _resolve_options_first(
         entry, CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE
     )
     return vol.Schema(
         {
             vol.Required(
                 CONF_NAME,
-                default=entry.title,
+                default=shown.get(CONF_NAME, entry.title),
             ): str,
             vol.Required(
                 CONF_DEVICE_TYPE,
@@ -149,13 +152,16 @@ def _structural_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
             ),
             vol.Required(
                 CONF_POWER_SENSOR,
-                default=_resolve_options_first(entry, CONF_POWER_SENSOR, ""),
+                default=shown.get(CONF_POWER_SENSOR)
+                or _resolve_options_first(entry, CONF_POWER_SENSOR, ""),
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor"),
             ),
             vol.Optional(
                 CONF_MIN_POWER,
-                default=_resolve_options_first(entry, CONF_MIN_POWER, DEFAULT_MIN_POWER),
+                default=shown.get(CONF_MIN_POWER)
+                if shown.get(CONF_MIN_POWER) is not None
+                else _resolve_options_first(entry, CONF_MIN_POWER, DEFAULT_MIN_POWER),
             ): vol.Coerce(float),
         }
     )
@@ -350,17 +356,20 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 # pylint: disable-next=import-outside-toplevel
-                from .ws_api import _entry_options_lock
+                from .ws_api import _entry_options_lock, _options_before
 
                 async with _entry_options_lock(self.hass, entry.entry_id):
-                    # Under the lock a panel save takes, so none lands between this
-                    # history row and the flow's own write (PR #558 review): HA
-                    # writes ``data`` when the step returns, with nothing awaited.
-                    await _record_structural_changes(
-                        self.hass, entry, _merge_structural_options(entry, user_input)
+                    # Written first, then recorded against the snapshot taken just
+                    # before, as the reconfigure flow does: the history row is
+                    # stamped when the options are in force (PR #558 review).
+                    # Under the lock a panel save takes.
+                    before = _options_before(entry)
+                    self.hass.config_entries.async_update_entry(
+                        entry, options=_merge_structural_options(entry, user_input)
                     )
-                    # Merged after that await: a write landing during it is kept.
-                    new_options = _merge_structural_options(entry, user_input)
+                    await _record_structural_changes(self.hass, entry, entry.options, before)
+                    # Read after that await: a write landing during it is kept.
+                    new_options = dict(entry.options)
                 if new_name and new_name != entry.title:
                     # HA convention: the entry title carries the display name; do NOT
                     # write it into entry.data (matches the reconfigure flow).
@@ -369,7 +378,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
         await async_load_panel_config(self.hass)
         self._sidebar_at_open = panel_in_sidebar(self.hass)
-        schema = _structural_schema(entry).extend({
+        # An error keeps what was typed: HA rebuilds the form from these defaults
+        # (PR #558 review). The sidebar default stays the saved choice, so a
+        # resubmit still retries a choice that failed to apply.
+        schema = _structural_schema(entry, user_input).extend({
             vol.Required("show_in_sidebar", default=self._sidebar_at_open): bool,
         })
 

@@ -3665,6 +3665,15 @@ class CycleDetector:
             STATE_ANTI_WRINKLE,
         ):
             started_from_anti_wrinkle = False
+            if self._state == STATE_ANTI_WRINKLE and not anti_wrinkle_active:
+                # Anti-Wrinkle turned off while its watch lasts (an options reload
+                # assigns the field in place): only the option's own exit could
+                # leave it, so a next load went unseen until the 2 h safety exit.
+                # The watch and its tail hold end here and this reading takes the
+                # ordinary start path; a stop lockout already ran above (PR #558
+                # review).
+                self._anticrease_tail_hold_until = None
+                self._transition_to(STATE_OFF, timestamp)
             tail_floor = (
                 self._anticrease_tail_floor_w
                 if self._state == STATE_ANTI_WRINKLE
@@ -8223,26 +8232,27 @@ class CycleDetector:
         pulse length cannot."""
         if not isinstance(raw, (list, tuple)) or len(raw) < 2:
             return (None, 0.0)
+        at = CycleDetector._restored_time(raw[0])
         try:
-            at = dt_util.parse_datetime(raw[0]) if isinstance(raw[0], str) else None
             secs = float(raw[1]) if at else 0.0
         except (TypeError, ValueError, OverflowError):
             return (None, 0.0)
         if at is None or not math.isfinite(secs) or (secs < 0 and not signed):
             return (None, 0.0)
-        return (dt_util.as_utc(at), secs)
+        return (at, secs)
 
     @staticmethod
     def _restored_time(raw: Any) -> datetime | None:
         """A snapshot's ISO time as UTC; an older or malformed one is None, so it
-        never costs the cycle the rest of the snapshot (PR #558 review)."""
+        never costs the cycle the rest of the snapshot (PR #558 review). The UTC
+        conversion is guarded too: year 1 at +01:00 parses, then underflows."""
         if not isinstance(raw, str):
             return None
         try:
             at = dt_util.parse_datetime(raw)
+            return dt_util.as_utc(at) if at is not None else None
         except (TypeError, ValueError, OverflowError):
             return None
-        return dt_util.as_utc(at) if at is not None else None
 
     def _add_unobserved_span(self, start: datetime, end: datetime) -> None:
         """Record a span nothing was observed in (a recovered sensor outage), at

@@ -193,9 +193,30 @@ def end_gate_pause_needs_keyed(
     pulse_max_w: float | None = None,
 ) -> list[tuple[float, float]]:
     """:func:`end_gate_pause_needs` as ``(resume, need)``: ``resume`` the time of the
-    reading at or above the stop that ended the pause, the key that finds the same
-    pause under other settings (PR #558 review)."""
-    needs: list[tuple[float, float]] = []
+    reading at or above the stop that ended the pause (PR #558 review)."""
+    return [
+        (resume, need) for _start, resume, need in end_gate_pause_spans(
+            points, stop_w, off_delay_s, end_energy_wh, max_gap_s,
+            strict=strict, pulse_max_w=pulse_max_w,
+        )
+    ]
+
+
+def end_gate_pause_spans(
+    points: list[tuple[float, float]],
+    stop_w: float,
+    off_delay_s: float,
+    end_energy_wh: float,
+    max_gap_s: float = 3600.0,
+    *,
+    strict: bool = False,
+    pulse_max_w: float | None = None,
+) -> list[tuple[float, float, float]]:
+    """:func:`end_gate_pause_needs` as ``(start, resume, need)``: ``start`` the time
+    of the pause's first quiet reading, ``resume`` that of the reading at or above
+    the stop that ended it. The span finds the same quiet under another Stop, which
+    moves the reading that ends it (PR #558 review)."""
+    needs: list[tuple[float, float, float]] = []
     try:
         window = float(off_delay_s)
         limit = float(end_energy_wh)
@@ -228,6 +249,7 @@ def end_gate_pause_needs_keyed(
                 j += 1
             if j >= n:
                 break  # the trailing quiet: the end itself, not a pause
+            first_quiet = points[i][0]
             # Where the detector's quiet timer starts: it credits the interval since
             # the last reading at or above the stop, capped at its gate cadence
             # (review of PR #529), so the pause is that much longer than its
@@ -268,7 +290,7 @@ def end_gate_pause_needs_keyed(
                 seg = hole
                 t0 = points[hole][0] - carried
                 seg_spans = [sp for sp in spans if sp[0] >= points[hole][0]]
-            needs.append((points[j][0], need))
+            needs.append((first_quiet, points[j][0], need))
             i = j
     except Exception:  # noqa: BLE001 - a guard must never break a suggestion pass
         if strict:
@@ -2900,6 +2922,11 @@ class SuggestionEngine:
         though a lower Off Delay moves where the gate can close. Pauses are matched
         by the reading that ended them; one the settings in force do not have
         holds nothing. Raises on a failed scan (strict), as the pair check.
+
+        Pauses are found by the quiet they span: a lower Stop ends one at an earlier
+        reading (5 W at 250 s, not 100 W at 260 s), and the settings in force, looked
+        up at that reading alone, had no pause there and read a new split. On the
+        corpus that withheld every Stop lowering on 3 of 28 devices (PR #558 review).
         """
         def _read(values: dict[str, Any]) -> tuple[float, float, float, float, float] | None:
             stop = _num(values.get(CONF_STOP_THRESHOLD_W))
@@ -2929,19 +2956,22 @@ class SuggestionEngine:
             # The largest need per resume reading: a trace with repeated offsets has
             # a zero-length pause after the real one under the same key, and a plain
             # dict kept its 0 (PR #558 review).
-            cur_needs: dict[float, float] = {}
-            for resume, need in end_gate_pause_needs_keyed(
+            cur_spans = end_gate_pause_spans(
                 points, cur[0], cur[1], cur[3], strict=True, pulse_max_w=cur_pulses,
-            ):
-                cur_needs[resume] = max(need, cur_needs.get(resume, 0.0))
-            for resume, need in end_gate_pause_needs_keyed(
+            )
+            for start, resume, need in end_gate_pause_spans(
                 points, new[0], new[1], new[3], strict=True, pulse_max_w=new_pulses,
             ):
                 if need <= 0 or need < new[1]:
                     continue  # the judged values never close this pause matched
                 widest = need if need < new[2] else math.inf
                 cur_wait = min(max(widest, cur[1]), cur[2])
-                if cur_wait > cur_needs.get(resume, 0.0):
+                held = max(
+                    (n for s0, r0, n in cur_spans
+                     if r0 == resume or (s0 < resume and start < r0)),
+                    default=0.0,
+                )
+                if cur_wait > held:
                     out.add((i, True))
                     break
         return frozenset(out)

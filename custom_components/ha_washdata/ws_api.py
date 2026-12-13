@@ -36,6 +36,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -1290,6 +1291,15 @@ async def async_set_panel_in_sidebar(hass: HomeAssistant, shown: bool) -> bool:
     panel["show_in_sidebar"] = bool(shown)
     try:
         await _save_panel_data(hass)
+        # HA's Store logs a failed write (a full disk) and returns normally, so
+        # the stored copy is read back before the choice counts as saved (PR
+        # #558 review).
+        stored = await Store(hass, _PANEL_STORE_VERSION, _PANEL_STORE_FILE).async_load()
+        stored_panel = stored.get("panel") if isinstance(stored, dict) else None
+        if not isinstance(stored_panel, dict) or (
+            stored_panel.get("show_in_sidebar", True) is not False
+        ) is not bool(shown):
+            raise HomeAssistantError("the sidebar choice did not reach the disk")
     except Exception:  # noqa: BLE001
         # Not saved: the previous choice stays, so a later save of another panel
         # setting cannot persist this one (PR #558 review). In the panel config
@@ -1898,6 +1908,9 @@ async def _store_upload_task(
 
     reg = task_registry.get_registry(hass)
     committed: list[str | None] = []
+    # The committed ids the store already had: a cancelled result still tells new
+    # shares from duplicates (PR #558 review).
+    seen_before: set[str] = set()
     try:
         async with _entry_write_lock(hass, entry_id):
             # Cancelled from its task pill while it waited for the lock (PR #558
@@ -1918,6 +1931,7 @@ async def _store_upload_task(
                 brand, model, appliance, items,
                 include_phases=include_phases, settings=settings,
                 should_cancel=lambda: task.cancel_requested, committed=committed,
+                committed_duplicates=seen_before,
             )
         reg.finish(
             task,
@@ -1928,9 +1942,11 @@ async def _store_upload_task(
     except asyncio.CancelledError:
         # An entry unload cancelled it mid-bundle (PR #558 review): the task already
         # reads cancelled; what the store took stays on its result (marked by the bridge).
+        taken = [c for c in committed if c]
+        dups = sum(1 for c in taken if c in seen_before)
         reg.finish(task, state=task_registry.STATE_CANCELLED, result={
-            "cancelled": True, "ok": False, "cycle_ids": [c for c in committed if c],
-            "errors": [],
+            "cancelled": True, "ok": False, "cycle_ids": taken,
+            "created": len(taken) - dups, "duplicates": dups, "errors": [],
         })
         raise
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -2227,6 +2243,7 @@ def ws_get_devices(
             "unload_pending": False,
             # Set below while the run that ended waits for its final label (item 725).
             "end_label_pending": False,
+            "cycle_token": None,
             "manual_program": False,
             "armed_program": None,
             # Defaulted here rather than only in the manager branch below: both are
@@ -2269,6 +2286,9 @@ def ws_get_devices(
                     info["end_label_pending"] = (
                         info["detector_state"] == STATE_ENDING and detector.state != STATE_ENDING
                     )
+                # What a Cancel confirmation names, with the row that offers Cancel:
+                # the chart's copy is missing when its read failed (PR #558 review).
+                info["cycle_token"] = getattr(manager, "active_cycle_token", "") or None
 
                 program: str | None = getattr(manager, "_current_program", None)
                 if program in (None, "off", "unknown", "detecting...", "restored..."):

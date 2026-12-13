@@ -200,7 +200,8 @@ def cycle_end_discard_with_gap(
     gap), then the dishwasher pump-out (its gap to the previous end, which the
     manager logs). The one implementation the manager and the Playground share.
     ``cancelled``: the user's Cancel ended it, which is no automatic pump-out end;
-    it is kept as interrupted (PR #558 review).
+    it is kept as interrupted (PR #558 review). A ghost (under 60 s and 0.05 Wh)
+    is dropped even then: there is no run to keep, only a blip.
     """
     if is_ghost_cycle(duration_s, energy_wh):
         return DISCARD_GHOST, None

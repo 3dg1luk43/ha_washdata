@@ -665,3 +665,67 @@ def test_a_notice_whose_label_was_lost_gets_the_label() -> None:
         604, TEMPLATE, labels=[], comments=[{"body": notice}],
     )])
     assert again["items"]["604"]["labels"] == ["needs description"]
+
+
+# --- PR #558 review round 32 (maintainer decision 2026-12-13) ----------------------
+
+_LABELLED_DESC = {"event": "labeled", "label": {"name": "needs description"},
+                  "created_at": "2026-12-01T00:00:00Z"}
+_LABELLED_ISSUE = {"event": "labeled", "label": {"name": "needs accepted issue"},
+                   "created_at": "2026-12-01T00:00:00Z"}
+
+
+def test_the_closer_leaves_a_bot_pr_with_an_inherited_label_alone() -> None:
+    """Both checks skip a bot PR without clearing a label an older workflow left,
+    so the closer closed it on that label."""
+    out = _run("validate_pr.yml", "close-stale", [
+        _pr(680, "", user={"login": "renovate[bot]", "type": "Bot"},
+            labels=["needs description"], events=[_LABELLED_DESC]),
+    ], payload={"schedule": "0 11 * * *"})
+    assert out["items"]["680"]["state"] == "open"
+
+
+def test_the_closer_rechecks_the_template_before_closing() -> None:
+    """The template was completed after the daily check: the label was still on,
+    and the closer closed the completed PR."""
+    out = _run("validate_pr.yml", "close-stale", [
+        _pr(681, FREE_FORM_559, labels=["needs description"], events=[_LABELLED_DESC],
+            before_get={"body": _filled()}),
+    ], payload={"schedule": "0 11 * * *"})
+    assert out["items"]["681"]["state"] == "open"
+
+
+def test_the_closer_leaves_a_pr_that_now_links_an_unaccepted_issue() -> None:
+    """An existing issue linked after the daily check waits for the maintainer, as
+    the check decides; the closer read it as no issue and closed the PR."""
+    out = _run("validate_pr.yml", "close-stale", [
+        {"number": 7, "body": "", "labels": []},
+        _pr(682, _filled(), labels=["needs accepted issue"], events=[_LABELLED_ISSUE]),
+    ], payload={"schedule": "0 11 * * *"})
+    assert out["items"]["682"]["state"] == "open"
+
+
+@pytest.mark.parametrize("job,marker,pr", [
+    ("check-completeness", "<!-- pr-validator-completeness-bot -->",
+     lambda n: _pr(n, _filled().replace("- [x] Bug fix", "- [ ] Bug fix"))),
+    ("check-issue-link", "<!-- pr-validator-issue-link-bot -->",
+     lambda n: _pr(n, _filled().replace("Closes #7", "Closes nothing"),
+                   files=["custom_components/ha_washdata/manager.py"])),
+])
+def test_two_runs_at_once_leave_one_notice(job, marker, pr) -> None:
+    """A manual sweep during the daily run: both read no notice and both posted
+    one. The later post finds the other and keeps only the older."""
+    item = pr(683)
+    item["after_comments"] = [{"body": f"{marker} the other run's notice"}]
+    out = _run("validate_pr.yml", job, [item])
+    notices = [c for c in out["items"]["683"]["comments"] if marker in c]
+    assert notices == [f"{marker} the other run's notice"]
+
+
+def test_a_completed_pr_loses_every_copy_of_its_notice() -> None:
+    marker = "<!-- pr-validator-completeness-bot -->"
+    out = _run("validate_pr.yml", "check-completeness", [_pr(
+        684, _filled(), labels=["needs description"],
+        comments=[{"body": f"{marker} one"}, {"body": f"{marker} two"}],
+    )])
+    assert out["items"]["684"]["comments"] == []

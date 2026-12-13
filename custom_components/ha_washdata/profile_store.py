@@ -11874,6 +11874,10 @@ class ProfileStore:
             if not pname or not c.get("power_data"):
                 continue
             traced_by_profile.setdefault(pname, []).append(c)
+            # A Cancel is a partial run: never a template, as it shapes no
+            # envelope (PR #558 review); it keeps its label in history.
+            if c.get("termination_reason") == TerminationReason.USER_CANCEL:
+                continue
             if (
                 pname not in labeled_by_profile
                 and c.get("status") in ("completed", "force_stopped")
@@ -11897,6 +11901,11 @@ class ProfileStore:
             # Try sample_cycle_id first, fall back to any labeled cycle
             sample_id = profile.get("sample_cycle_id")
             sample_cycle = cycles_by_id.get(sample_id) if sample_id else None
+            if (
+                sample_cycle is not None
+                and sample_cycle.get("termination_reason") == TerminationReason.USER_CANCEL
+            ):
+                sample_cycle = None  # a Cancel is never the template (PR #558 review)
             # Fallback: find ANY completed cycle labeled with this profile
             if not sample_cycle:
                 sample_cycle = labeled_by_profile.get(name)
@@ -14556,6 +14565,9 @@ class ProfileStore:
         created_profiles = 0
         conflicts_resolved = 0
         real_imported = 0
+        # The id each real row was stored under, by the file's id: its pending
+        # review follows it (PR #558 review).
+        real_id_map: dict[str, str] = {}
         ref_imported = 0
         malformed_skipped = 0  # records dropped mid-import (surfaced in the summary)
 
@@ -14883,6 +14895,7 @@ class ProfileStore:
                     )
                     if orig_id:
                         known_ids.add(orig_id)
+                        real_id_map[orig_id] = str(cyc["id"])
                     if target:
                         touched.add(target)
                     real_imported += 1
@@ -14929,6 +14942,14 @@ class ProfileStore:
             kept_ids = {c.get("id") for c in self._data.get("reference_cycles") or []}
             ref_orphans = {
                 str(c["profile_name"]) for c in wiped_references
+                if isinstance(c, dict) and c.get("profile_name") and c.get("id") not in kept_ids
+            }
+        # Likewise the programmes whose real runs a Replace removed: a skipped row
+        # (legacy duration 0) left one its deleted runs' envelope (PR #558 review).
+        if replaced_past and wiped_past is not None:
+            kept_ids = {c.get("id") for c in self._data.get("past_cycles") or []}
+            ref_orphans |= {
+                str(c["profile_name"]) for c in wiped_past[0]
                 if isinstance(c, dict) and c.get("profile_name") and c.get("id") not in kept_ids
             }
 
@@ -15152,6 +15173,17 @@ class ProfileStore:
         # history. Only ever increases, and idempotent.
         self._heal_lifetime_cycle_count()
         self._seed_lifetime_cost()
+        # A row stored under a new id (a legacy duration hashes differently once
+        # normalised) keeps its pending review (PR #558 review).
+        pending = self._data.get("pending_feedback")
+        if isinstance(pending, dict):
+            for old_id, new_id in real_id_map.items():
+                if old_id == new_id or old_id not in pending or new_id in pending:
+                    continue
+                entry = pending.pop(old_id)
+                if isinstance(entry, dict) and "cycle_id" in entry:
+                    entry = {**entry, "cycle_id": new_id}
+                pending[new_id] = entry
         # A real-history replace can take cycles whose review requests stay
         # queued: drop them, as a split, merge or load does (#362), so they neither
         # show nor spend their programme's review budget.

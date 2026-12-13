@@ -154,6 +154,26 @@ test('detail: action buttons are state-gated (pause enabled, resume disabled whi
   expect(gated.terminateDisabled).toBe(false);
 });
 
+test('detail: Finish and Cancel are disabled while the ended run waits for its label', async ({ page }) => {
+  // Shown as ending while the held end waits (item 725); the detector ignores both
+  // presses there, so the card offered two buttons that did nothing (PR #558 review).
+  const data = withState('ending');
+  (data as any).states['sensor.wm_state'].attributes.end_label_pending = true;
+  (data as any).states['button.wm_cancel'] = { state: '2026-01-01T00:00:00+00:00', attributes: {} };
+  (data as any).entities['button.wm_cancel'] = { device_id: 'd1', platform: 'ha_washdata', translation_key: 'cancel_cycle' };
+  const gated = async () => page.evaluate(() => {
+    const sr = (window as any).__card.shadowRoot;
+    const q = (b: string) => sr.querySelector(`.wd-act[data-btn="${b}"]`);
+    return { terminate: q('terminate').hasAttribute('disabled'), cancel: q('cancel').hasAttribute('disabled') };
+  });
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['terminate', 'cancel'] }, data);
+  expect(await gated()).toEqual({ terminate: true, cancel: true });
+  // A cycle still in its own ENDING keeps both.
+  delete (data as any).states['sensor.wm_state'].attributes.end_label_pending;
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['terminate', 'cancel'] }, data);
+  expect(await gated()).toEqual({ terminate: false, cancel: false });
+});
+
 test('detail: pressing Pause calls button.press on the discovered pause entity', async ({ page }) => {
   await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['pause'] }, RUN);
   await page.evaluate(() => (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="pause"]').click());

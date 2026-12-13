@@ -135,6 +135,9 @@ class DeviceInfo(TypedDict):
     # The run that ended waits for its final label (item 725): shown as ending,
     # with nothing for Finish or Cancel to act on.
     end_label_pending: bool
+    # The open cycle's (and a running recording's) id, which a Cancel confirmation
+    # sends back; None when neither runs.
+    cycle_token: str | None
     manual_program: bool
     armed_program: str | None
     options: dict[str, Any]

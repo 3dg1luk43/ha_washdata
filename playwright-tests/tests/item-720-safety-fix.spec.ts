@@ -580,3 +580,39 @@ test('Apply fix moves the cascade baseline when the settings refresh fails', asy
   expect(st.base).toEqual({ stop: 2.75, start: 3.44, wd: options.watchdog_interval });
   expect(st.pending).toEqual({ watchdog_interval: 11 });
 });
+
+test('a cascade staged while Apply ran shows its value when the settings refresh fails', async ({ page }) => {
+  // PR #558 review round 32: Apply wrote Stop 2.75 into the shown values while a
+  // cascade staged during Apply kept 5 for Save; with the refresh failed, the form
+  // showed 2.75 and the next Save wrote 5.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: SUGS, locked_suggestions: [] },
+    'ha_washdata/apply_suggestions': { success: true, applied: ['stop_threshold_w', 'start_threshold_w'] },
+  });
+  await showSuggested(page);
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const orig = el._ws.bind(el);
+    el._ws = async (msg: any) => {
+      if (msg && msg.type === 'ha_washdata/apply_suggestions') {
+        if (typeof el._stageCascade === 'function') el._stageCascade('stop_threshold_w', 5);
+        else throw new Error('no _stageCascade');
+      }
+      if (msg && msg.type === 'ha_washdata/get_options') throw new Error('offline');
+      return orig(msg);
+    };
+  });
+  await page.locator('.wd-field[data-field="stop_threshold_w"] [data-action="sug-apply-fix"]').first().click();
+  await page.locator('[data-maction="ok"]').click();
+  await expect(page.locator('.wd-toast').first()).toBeVisible({ timeout: 5_000 });
+  await page.waitForTimeout(300);
+  const st = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return {
+      shown: el._opts.stop_threshold_w,
+      pending: el._cascadePending,
+      base: el._preCascadeOpts && el._preCascadeOpts.stop_threshold_w,
+    };
+  });
+  expect(st).toEqual({ shown: 5, pending: { stop_threshold_w: 5 }, base: 2.75 });
+});

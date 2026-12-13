@@ -15293,7 +15293,9 @@ class HaWashdataPanel extends HTMLElement {
     } else if (a === 'cancel-cycle') {
       // The cycle on screen now: a confirmation that comes after it ended must not
       // cancel the next one (PR #558 review).
-      const cycleToken = (this._powerData && this._powerData.cycle_token) || null;
+      // The device row's copy first: it comes with the row that offers Cancel, and
+      // the chart's is missing when its read failed (PR #558 review).
+      const cycleToken = dev.cycle_token || (this._powerData && this._powerData.cycle_token) || null;
       this._modal = {
         type: 'confirm',
         title: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
@@ -15397,6 +15399,10 @@ class HaWashdataPanel extends HTMLElement {
             }
             if (!Object.keys(this._cascadePending || {}).length) this._preCascadeOpts = null;
           }
+          // A cascade kept over a key Apply wrote (staged again while Apply ran) is
+          // what Save sends: shown, not the written value, also when the settings
+          // fetch below fails (PR #558 review).
+          this._opts = {...this._opts, ...(this._cascadePending || {})};
         }
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });

@@ -25,6 +25,8 @@ from typing import Any
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -102,6 +104,8 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
             users += _device_action_users(
                 hass, "script", scripts_with_device(hass, reg.device_id), reg
             )
+    if finish and reg is not None:
+        users += _scoped_or_template_users(hass, reg, finish, set(users))
     if not finish or not users:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return []
@@ -165,6 +169,84 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
     if isinstance(config, list):
         return any(_presses(v, ids, device_id) for v in config)
     return False
+
+
+def _press_scope(hass: HomeAssistant, reg: er.RegistryEntry) -> dict[str, set[str]]:
+    """The area, floor and labels a ``button.press`` target can reach the button
+    by: HA expands them to every button there when the action runs."""
+    device = dr.async_get(hass).async_get(reg.device_id) if reg.device_id else None
+    area_id = reg.area_id or (device.area_id if device is not None else None)
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
+    labels = set(reg.labels) | (set(device.labels) if device is not None else set())
+    return {
+        "area_id": {area_id} if area_id else set(),
+        "floor_id": {area.floor_id} if area is not None and area.floor_id else set(),
+        "label_id": labels,
+    }
+
+
+def _names_one(value: Any, ids: set[str]) -> bool:
+    values = value if isinstance(value, list) else [value]
+    return any(isinstance(v, str) and v in ids for v in values)
+
+
+def _template_names(value: Any, needles: set[str]) -> bool:
+    """A template naming one of ``needles`` in its text (it is never rendered)."""
+    values = value if isinstance(value, list) else [value]
+    return any(
+        isinstance(v, str) and ("{{" in v or "{%" in v) and any(n in v for n in needles)
+        for v in values
+    )
+
+
+def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]) -> bool:
+    """Whether a raw config presses the button without naming it statically: a
+    ``button.press`` on its area, floor or label, or a template naming the button
+    or its device (PR #558 review)."""
+    if isinstance(config, dict):
+        act = config.get("action") or config.get("service") or config.get("service_template")
+        if act == "button.press" or (isinstance(act, str) and ("{{" in act or "{%" in act)):
+            target = config.get("target") if isinstance(config.get("target"), dict) else {}
+            data = config.get("data") if isinstance(config.get("data"), dict) else {}
+            legacy = (
+                config.get("data_template")
+                if isinstance(config.get("data_template"), dict) else {}
+            )
+            srcs = (config, target, data, legacy)
+            if any(_names_one(src.get(k), ids) for src in srcs for k, ids in scope.items()):
+                return True
+            if any(
+                _template_names(src.get(k), needles)
+                for src in srcs for k in ("entity_id", "device_id")
+            ):
+                return True
+        return any(_presses_by_scope(v, scope, needles) for v in config.values())
+    if isinstance(config, list):
+        return any(_presses_by_scope(v, scope, needles) for v in config)
+    return False
+
+
+def _scoped_or_template_users(
+    hass: HomeAssistant, reg: er.RegistryEntry, finish: str, seen: set[str]
+) -> list[str]:
+    """The automations and scripts that press the button through its area, floor or
+    label, or a template naming it: HA's reference lookups list neither, so every
+    loaded one is read (once started, a few dozen configs) (PR #558 review)."""
+    scope = _press_scope(hass, reg)
+    needles = {finish, reg.id, *((reg.device_id,) if reg.device_id else ())}
+    out: list[str] = []
+    for domain in ("automation", "script"):
+        component = (
+            hass.data.get(DATA_INSTANCES, {}).get(domain)
+            if domain in hass.config.components else None
+        )
+        for entity in list(getattr(component, "entities", None) or []):
+            entity_id = getattr(entity, "entity_id", None)
+            if not entity_id or entity_id in seen or entity_id in out:
+                continue
+            if _presses_by_scope(getattr(entity, "raw_config", None), scope, needles):
+                out.append(entity_id)
+    return out
 
 
 def _action_users(

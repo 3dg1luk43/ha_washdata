@@ -14,6 +14,8 @@
  *                     before_get, fail }] }
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
+ *   after_comments: [{body, user?}] posted right after the item's comments are
+ *         first listed: another run writing while this one runs.
  *   fail: { method: status } makes that call on the item throw (a 503, say), before
  *         any side effect. Methods: get, pullsGet, listComments, listEvents, listFiles,
  *         addLabels, removeLabel, createComment, updateComment, deleteComment, update,
@@ -53,6 +55,7 @@ for (const it of spec.items || []) {
     // script runs (a maintainer adds a label after the sweep lists the issue).
     after_list: it.after_list || null,
     before_get: it.before_get || null,
+    after_comments: it.after_comments || null,
     fail: it.fail || {},
   });
 }
@@ -132,7 +135,20 @@ const github = {
         it.labels = it.labels.filter(l => l !== name);
         writes.push({ op: 'removeLabel', number: it.number, name });
       },
-      listComments: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listComments').comments] }),
+      listComments: async ({ issue_number }) => {
+        const it = failIf(need(issue_number), 'listComments');
+        const data = [...it.comments];
+        if (it.after_comments) {
+          for (const c of it.after_comments) {
+            it.comments.push({
+              id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
+              author_association: 'NONE', created_at: spec.now || '2026-12-10T00:00:00Z',
+            });
+          }
+          it.after_comments = null;
+        }
+        return { data };
+      },
       listEvents: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listEvents').events] }),
       createComment: async ({ issue_number, body }) => {
         const it = failIf(need(issue_number), 'createComment');

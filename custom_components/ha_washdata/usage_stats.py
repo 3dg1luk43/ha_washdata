@@ -48,7 +48,7 @@ def _ran(cycle: Any) -> bool:
     )
 
 
-def _plus_days(when: datetime, days: int) -> datetime | None:
+def _plus_days(when: datetime, days: float) -> datetime | None:
     """``when`` plus ``days``, or None past the last date a datetime holds."""
     try:
         return when + timedelta(days=days)
@@ -93,9 +93,12 @@ def usage_next_change(cycles: Any, now: datetime) -> datetime | None:
         now = now.astimezone(timezone.utc)
         starts = [s for s in (_start(c) for c in (cycles or []) if isinstance(c, dict)) if s]
         due = [
-            first + timedelta(days=USAGE_MIN_SPAN_DAYS)
+            # Guarded as the windows are: a first run in 9999 has no span deadline,
+            # and must not take the future start with it (PR #558 review).
+            span
             for first in (min(starts),) if starts
-            if first + timedelta(days=USAGE_MIN_SPAN_DAYS) > now
+            for span in (_plus_days(first, USAGE_MIN_SPAN_DAYS),)
+            if span is not None and span > now
         ] + [
             now + timedelta(hours=1)
             for first in (min(starts),) if starts

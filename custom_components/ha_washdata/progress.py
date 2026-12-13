@@ -336,7 +336,7 @@ def ml_energy_total(
         return None
 
 
-_PHASE_ENVELOPE_CACHE: dict[tuple[Any, int, Any], tuple[Any, tuple[dict[str, Any], Any, float]]] = {}
+_PHASE_ENVELOPE_CACHE: dict[tuple[Any, int, Any], tuple[Any, tuple[dict[str, Any], Any, float] | None]] = {}
 
 
 def _grid_in_order(time_grid: Any) -> bool:
@@ -359,6 +359,17 @@ def _parse_phase_envelope(
     envelope: dict[str, Any], profile_name: str, logger: logging.Logger
 ) -> tuple[dict[str, Any], Any, float] | None:
     """``(arrays, time_grid, target_duration)`` of a stored envelope, read-only."""
+    # Lengths first: an imported envelope can carry bands of 200,000 points, and
+    # converting them only to reject them cost that work on every estimate (PR
+    # #558 review). The bands need this too: one with no time grid gets a grid
+    # rebuilt at their length, outside the grid's own limit. Such an envelope
+    # leaves the estimate to the linear fallback.
+    if any(
+        isinstance(raw, (list, tuple)) and len(raw) > MAX_ALIGN_GRID_POINTS
+        for raw in (envelope.get(k) for k in ("min", "max", "avg", "std", "time_grid"))
+    ):
+        logger.debug("Envelope of %s is longer than a build makes, not read", profile_name)
+        return None
     try:
         env_min = envelope.get("min", [])
         env_max = envelope.get("max", [])
@@ -395,12 +406,6 @@ def _parse_phase_envelope(
         return None
     if not _grid_in_order(time_grid):
         logger.debug("Envelope time grid of %s is out of order, not read", profile_name)
-        return None
-    # The bands too: an envelope with no time grid gets one rebuilt at their
-    # length, outside the grid's own limit (PR #558 review). Such an envelope
-    # leaves the estimate to the linear fallback.
-    if any(arr.size > MAX_ALIGN_GRID_POINTS for arr in envelope_arrays.values()):
-        logger.debug("Envelope bands of %s are longer than a build makes, not read", profile_name)
         return None
     for _arr in (*envelope_arrays.values(), time_grid):
         _arr.setflags(write=False)
@@ -514,12 +519,14 @@ def estimate_phase_progress(
         _parsed = _hit[1]
     else:
         _parsed = _parse_phase_envelope(envelope, profile_name, logger)
-        if _parsed is None:
-            return None
         if len(_PHASE_ENVELOPE_CACHE) > 32:
             _PHASE_ENVELOPE_CACHE.clear()
         # The envelope itself is held, so its id cannot be recycled while cached.
+        # A rejection is cached too: it is the same envelope next time (PR #558
+        # review).
         _PHASE_ENVELOPE_CACHE[_key] = (envelope, _parsed)
+    if _parsed is None:
+        return None
     envelope_arrays, time_grid, target_duration = _parsed
 
     if len(time_grid) == 0 or target_duration <= 0:

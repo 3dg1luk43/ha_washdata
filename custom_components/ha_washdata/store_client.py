@@ -1650,6 +1650,7 @@ class StoreClient:
         device_meta: dict[str, Any], items: list[dict[str, Any]],
         should_cancel: Callable[[], bool] | None = None,
         committed: list[str | None] | None = None,
+        committed_duplicates: set[str] | None = None,
     ) -> dict[str, Any]:
         """Upload a whole-device bundle: one item per selected reference cycle.
 
@@ -1665,7 +1666,9 @@ class StoreClient:
         sent and the result carries ``cancelled`` with what was already committed
         (PR #558 review). ``committed``, when given, is filled with ``results`` as
         each item finishes, so a caller cancelled mid-bundle (an entry unload) still
-        knows what the store took. Never raises.
+        knows what the store took; ``committed_duplicates`` likewise collects the ids
+        the store already had, so such a caller can still tell new shares from
+        duplicates (PR #558 review). Never raises.
         """
         cycle_ids: list[str] = []
         results: list[str | None] = committed if committed is not None else []
@@ -1758,6 +1761,8 @@ class StoreClient:
                     created += 1
                 else:
                     duplicates += 1
+                    if committed_duplicates is not None:
+                        committed_duplicates.add(cid)
             else:
                 errors.append(self._last_error or f"failed to upload {it.get('program')!r}")
                 if first_refusal is None and self._refusal:

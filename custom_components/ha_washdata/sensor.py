@@ -371,6 +371,15 @@ class WasherStateSensor(WasherBaseSensor):
         maintenance_due = self._manager.maintenance_due
         if maintenance_due:
             attrs["maintenance_due"] = maintenance_due
+        # The "ending" shown while the run that ended waits for its final label
+        # (item 725): Finish and Cancel act on nothing there, so the card disables
+        # them (PR #558 review).
+        detector = getattr(self._manager, "detector", None)
+        if (
+            getattr(detector, "state", None) == STATE_INTERRUPTED
+            and getattr(detector, "end_label_pending", False) is True
+        ):
+            attrs["end_label_pending"] = True
         return attrs
 
 

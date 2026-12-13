@@ -858,6 +858,36 @@ def _sidebar_kwargs(shown: bool, register: Any = None) -> dict[str, Any]:
     return out
 
 
+def _clear_ha_sidebar_override(hass: HomeAssistant, frontend: Any) -> None:
+    """Drop Home Assistant's own saved sidebar setting for the WashData panel.
+
+    HA 2026.5+ keeps an admin's per-panel settings and applies them over the
+    registration, so a panel hidden there stayed hidden whatever WashData's choice
+    said, while WashData reported it shown (PR #558 review). A WashData change is
+    the newer choice: only ``show_in_sidebar`` is dropped, as HA's own panel editor
+    drops a cleared field, and saved the same way; a title, icon or admin flag set
+    there stays. Older HA has no such settings: nothing to do.
+    """
+    config_key = getattr(frontend, "DATA_PANELS_CONFIG", None)
+    panels_config = hass.data.get(config_key) if config_key is not None else None
+    if not isinstance(panels_config, dict):
+        return
+    current = panels_config.get(PANEL_URL_PATH)
+    if not isinstance(current, dict) or "show_in_sidebar" not in current:
+        return
+    kept = {k: v for k, v in current.items() if k != "show_in_sidebar"}
+    if kept:
+        panels_config[PANEL_URL_PATH] = kept
+    else:
+        panels_config.pop(PANEL_URL_PATH, None)
+    store_key = getattr(frontend, "DATA_PANELS_STORE", None)
+    store = hass.data.get(store_key) if store_key is not None else None
+    if store is not None:
+        store.async_delay_save(
+            lambda: hass.data[config_key], getattr(frontend, "PANELS_SAVE_DELAY", 10)
+        )
+
+
 def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
     """#547: show or hide the registered panel in the sidebar, without a restart.
 
@@ -872,6 +902,7 @@ def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
     try:
         from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
 
+        _clear_ha_sidebar_override(hass, frontend)
         register = frontend.async_register_built_in_panel
         register(hass, **_sidebar_kwargs(bool(shown), register), update=True, **kwargs)
         return True

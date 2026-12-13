@@ -783,14 +783,19 @@ def _row_key(cid: Any, idx: Any) -> str:
 def assemble(
     sources: list[dict], replays: dict[int, dict[str, Any] | None], store: Any, cfg: Any,
     options: dict, device_type: str, legacy: tuple[str, ...],
+    recorded_stop: float | None = None,
 ) -> tuple[list[dict], list[float], dict[str, Any]]:
     """Store what the replays emitted, in history order, as the manager would.
 
     Returns the new ``past_cycles``, the committed cadence intervals per detected cycle end, in order,
     and counts. ``replays`` maps a source index to :func:`replay_one`'s result; a
-    source without one is kept as stored.
+    source without one is kept as stored. ``recorded_stop``: the Stop the sources
+    were recorded at, which the whole-cycle coverage is measured against (the
+    arm's own Stop by default): a raised Stop shrank the activity window to the
+    loud part (PR #558 review).
     """
     stop = float(cfg.stop_threshold_w)
+    cover_stop = stop if recorded_stop is None else float(recorded_stop)
     out: list[dict] = []
     intervals: list[float] = []
     pool: set[Any] = set()
@@ -871,7 +876,7 @@ def assemble(
         outcome[idx] = [len(kept), primary.get("status")]
         if rep.get("work_end") is not None and id(primary) in end_at:
             lag[idx] = end_at[id(primary)] - float(rep["work_end"])
-        act = [t for t, p in _cycle_readings(src) if p > stop]
+        act = [t for t, p in _cycle_readings(src) if p > cover_stop]
         # Placed in time, as the unmatched check does: a record opened late can
         # reach the length on the quiet tail alone (PR #558 review).
         if len(act) >= 2 and act[-1] > act[0] and not _covers_activity(
@@ -1461,7 +1466,8 @@ class DeviceLoop:
         merged = {**self.entry_data, **options}
         st = mgr.profile_store
         new_past, intervals, m = assemble(
-            self.past, replays, st, cfg, merged, self.device_type, self.legacy
+            self.past, replays, st, cfg, merged, self.device_type, self.legacy,
+            recorded_stop=self.recorded_stop,
         )
         st._data["past_cycles"] = new_past  # noqa: SLF001
         cad = cadence(intervals)

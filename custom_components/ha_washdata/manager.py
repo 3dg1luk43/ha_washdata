@@ -311,16 +311,12 @@ _LOGGER = logging.getLogger(__name__)
 # The start message's typical run (#540): this many recent completed runs.
 _TYPICAL_RUN_CYCLES = 20
 
-# Sentinel "message" understood by the Home Assistant companion app as "dismiss the
-# card carrying this tag" rather than as text to display. It is only meaningful
-# alongside a `tag`, and only on mobile_app targets - see _send_notification_service,
-# which must never deliver it as a visible message.
-# The options.error.* strings the manager formats itself, as strings.json has them:
-# used only when no translation catalogue loads (a test keeps them equal).
 # The long-recording warning period's bounds, in hours (#563).
 _RECORDING_WARN_MIN_H = 0.01
 _RECORDING_WARN_MAX_H = 24.0 * 365
 
+# The options.error.* strings the manager formats itself, as strings.json has them:
+# used only when no translation catalogue loads (a test keeps them equal).
 UI_STRING_FALLBACKS: dict[str, str] = {
     "timer_default_message": "{device}: {minutes} min timer",
     "timer_pause_action_title": "Resume Cycle",
@@ -338,6 +334,11 @@ UI_STRING_FALLBACKS: dict[str, str] = {
     "recording_warning_message": "{device} has been recording for {elapsed}. Stop it if the run is over.",
     "recording_warning_sidebar": "{device} has been recording for {elapsed}. Open [WashData]({url}) to stop and save it.",
 }
+
+# Sentinel "message" understood by the Home Assistant companion app as "dismiss the
+# card carrying this tag" rather than as text to display. It is only meaningful
+# alongside a `tag`, and only on mobile_app targets - see _send_notification_service,
+# which must never deliver it as a visible message.
 _CLEAR_NOTIFICATION_MARKER = "clear_notification"
 
 # A notification accent colour (#454) typed without its leading "#". Matches the
@@ -13071,9 +13072,12 @@ class WashDataManager:
             }]
         return msg, extra
 
-    def _send_recording_card(self, *, warning: bool = False, refresh: bool = False) -> bool:
+    def _send_recording_card(
+        self, *, warning: bool = False, refresh: bool = False, only: list[str] | None = None
+    ) -> bool:
         """Send the recording card to the Live Progress phones; with the card off,
-        a warning to the Finish phones. Never held, never to notify_actions."""
+        a warning to the Finish phones. Never held, never to notify_actions.
+        ``only``: just these phones (one added during the recording)."""
         if not self.recorder.is_recording:
             return False
         if self._notify_recording_enabled:
@@ -13082,7 +13086,10 @@ class WashDataManager:
             services = self._notify_finish_services
         else:
             return False
-        services = [s for s in services if self._is_mobile_notify_service(s)]
+        services = [
+            s for s in services
+            if self._is_mobile_notify_service(s) and (only is None or s in only)
+        ]
         if not services:
             return False
         quiet = refresh or (warning and self._in_quiet_hours())
@@ -13224,6 +13231,19 @@ class WashDataManager:
                 _pn_dismiss(self.hass, self._recording_pn_id)
         if self._notify_recording_enabled and not was_enabled:
             self._send_recording_card()
+        elif self._notify_recording_enabled:
+            # The phones may have changed (PR #558 review): one taken out has its
+            # card cleared, one added gets it, one kept is not alerted again.
+            live = [s for s in self._notify_live_services if self._is_mobile_notify_service(s)]
+            gone = [s for s in self._recording_card_services if s not in live]
+            if gone:
+                self._send_tag_clear(self._recording_tag, services=gone)
+                self._recording_card_services = [
+                    s for s in self._recording_card_services if s in live
+                ]
+            added = [s for s in live if s not in self._recording_card_services]
+            if added:
+                self._send_recording_card(only=added)
         self._arm_recording_timer()
 
     def _ensure_recording_action_listener(self) -> None:
@@ -13254,10 +13274,16 @@ class WashDataManager:
     def active_cycle_token(self) -> str:
         """The open cycle's id ("" when none): minted at its start, cleared at its
         end, so a confirmation opened on one cycle can tell it from the next. A
-        start probe's own token while it runs (PR #558 review)."""
+        start probe's own token while it runs (PR #558 review). A running manual
+        recording adds its own id: Cancel stops it too, and a recording from Off
+        has no cycle id (PR #558 review)."""
         if self.detector.state == STATE_STARTING and self._probe_cycle_token:
-            return self._probe_cycle_token
-        return self._ranking_snapshot_cycle_id or ""
+            cycle = self._probe_cycle_token
+        else:
+            cycle = self._ranking_snapshot_cycle_id or ""
+        rec = getattr(self.recorder, "recording_token", "")
+        rec = rec if isinstance(rec, str) else ""
+        return "|".join(part for part in (cycle, rec and f"rec:{rec}") if part)
 
     async def async_cancel_cycle(self) -> bool:
         """Cancel the current cycle via user request (register item 753).

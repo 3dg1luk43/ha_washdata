@@ -24,15 +24,27 @@ ENTRY=$($HACTL setup-device --name "Test Washer" --type washing_machine | tail -
 DEVICE=$($HACTL device-id --entry "$ENTRY" | tail -1)
 echo "entry_id: $ENTRY  device_id: $DEVICE"
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%S)
+TMP=$(mktemp -d)  # private: a fixed /tmp name can be a planted symlink
 
 cleanup() {  # on any exit: no recording left running, options and sensor restored
   local rc=$?
   $HACTL call ha_washdata.record_stop device_id="$DEVICE" > /dev/null 2>&1 || true
   $HACTL set-options "$ENTRY" notify_recording_enabled=false notify_recording_warn_hours=8 > /dev/null 2>&1 || true
   $HACTL set "$SENSOR" 0 > /dev/null 2>&1 || true
+  rm -rf "$TMP"
   exit "$rc"
 }
 trap cleanup EXIT
+
+# Poll a readiness check until it passes or the deadline (s) runs out; the
+# assertions run after it either way, so a miss fails with its reason.
+poll() {
+  local deadline=$((SECONDS + $1)); shift
+  until "$@"; do
+    [ "$SECONDS" -ge "$deadline" ] && return 0
+    sleep 3
+  done
+}
 
 echo
 echo "== the card on, the warning after 0.01 h (36 s)"
@@ -51,19 +63,35 @@ sleep 2
 $HACTL call ha_washdata.record_start device_id="$DEVICE" > /dev/null
 for w in 310 305 300; do $HACTL set "$SENSOR" "$w" > /dev/null; sleep 2; done
 
-echo "waiting 45 s for the warning"
-sleep 45
+snap_warning() {
+  $HACTL notifications --json --since "$SINCE" > "$TMP/capture.json" 2>/dev/null \
+    && $HACTL ws persistent_notification/get > "$TMP/pn.json" 2>/dev/null
+}
+warning_seen() {
+  snap_warning || return 1
+  $PY - "$ENTRY" "$TMP" <<'EOF'
+import json, sys
+entry, tmp = sys.argv[1], sys.argv[2]
+recs = json.load(open(f"{tmp}/capture.json"))
+pns = json.load(open(f"{tmp}/pn.json"))
+card = any("has been recording for" in r["message"] for r in recs
+           if (r.get("data") or {}).get("tag") == f"ha_washdata_{entry}_recording")
+side = any(p.get("notification_id") == f"ha_washdata_{entry}_recording_warning" for p in pns)
+sys.exit(0 if card and side else 1)
+EOF
+}
+echo "waiting for the warning (up to 120 s)"
+poll 120 warning_seen
+snap_warning
 
 echo
 echo "== the card and the warning"
-$HACTL notifications --json --since "$SINCE" > /tmp/check_recording_capture.json
-$HACTL ws persistent_notification/get > /tmp/check_recording_pn.json
 # PASS lines go to stderr; stdout carries the Stop action id.
-STOP_ID=$($PY - "$ENTRY" <<'EOF'
+STOP_ID=$($PY - "$ENTRY" "$TMP" <<'EOF'
 import json, sys
-entry = sys.argv[1]
+entry, tmp = sys.argv[1], sys.argv[2]
 tag = f"ha_washdata_{entry}_recording"
-recs = json.load(open("/tmp/check_recording_capture.json"))
+recs = json.load(open(f"{tmp}/capture.json"))
 cards = [r for r in recs if (r.get("data") or {}).get("tag") == tag and r["message"] != "clear_notification"]
 fail = []
 if not cards:
@@ -85,7 +113,7 @@ if not actions or not str(actions[0].get("action", "")).startswith("REC_STOP_WD_
 warn = [r for r in cards if "has been recording for" in r["message"]]
 if not warn:
     fail.append("no warning on the card")
-pns = json.load(open("/tmp/check_recording_pn.json"))
+pns = json.load(open(f"{tmp}/pn.json"))
 if not any(p.get("notification_id") == f"ha_washdata_{entry}_recording_warning" for p in pns):
     fail.append("no sidebar warning")
 if fail:
@@ -102,32 +130,52 @@ echo
 echo "== tap Stop"
 SINCE2=$(date -u +%Y-%m-%dT%H:%M:%S)
 $HACTL ws fire_event event_type=mobile_app_notification_action event_data="{\"action\": \"$STOP_ID\"}" > /dev/null
-sleep 5
-$HACTL ws ha_washdata/get_recording_state entry_id="$ENTRY" > /tmp/check_recording_state.json
-$HACTL notifications --json --since "$SINCE2" > /tmp/check_recording_capture2.json
-$HACTL ws persistent_notification/get > /tmp/check_recording_pn2.json
-$PY - "$ENTRY" <<'EOF'
+snap_stop() {
+  $HACTL ws ha_washdata/get_recording_state entry_id="$ENTRY" > "$TMP/state.json" 2>/dev/null \
+    && $HACTL notifications --json --since "$SINCE2" > "$TMP/capture2.json" 2>/dev/null \
+    && $HACTL ws persistent_notification/get > "$TMP/pn2.json" 2>/dev/null
+}
+check_stop() {
+  $PY - "$ENTRY" "$TMP" "$1" <<'EOF'
 import json, sys
-entry = sys.argv[1]
+entry, tmp, final = sys.argv[1], sys.argv[2], sys.argv[3] == "final"
 fail = []
-state = json.load(open("/tmp/check_recording_state.json"))
+state = json.load(open(f"{tmp}/state.json"))
 if state.get("state") != "stopped" or not state.get("sample_count"):
     fail.append(f"not stopped with its samples kept: {state!r}")
-recs = json.load(open("/tmp/check_recording_capture2.json"))
+recs = json.load(open(f"{tmp}/capture2.json"))
 tag = f"ha_washdata_{entry}_recording"
 if not any(r["message"] == "clear_notification" and (r.get("data") or {}).get("tag") == tag for r in recs):
     fail.append("the card was not cleared")
-pns = json.load(open("/tmp/check_recording_pn2.json"))
+pns = json.load(open(f"{tmp}/pn2.json"))
 if any(p.get("notification_id") == f"ha_washdata_{entry}_recording_warning" for p in pns):
     fail.append("the sidebar warning stayed")
 if fail:
-    sys.exit("FAIL: " + "; ".join(fail))
-print("  PASS  Stop stopped the recording, cleared the card and the sidebar warning")
+    sys.exit(("FAIL: " + "; ".join(fail)) if final else 1)
+if final:
+    print("  PASS  Stop stopped the recording, cleared the card and the sidebar warning")
 EOF
+}
+stop_done() { snap_stop && check_stop probe; }
+# The save is awaited before the clears (manager): poll, never a fixed sleep.
+poll 60 stop_done
+snap_stop
+check_stop final
 
 echo
 echo "== nothing rejected or raised"
-ERR=$($HACTL errors --since "$SINCE" 2>/dev/null | grep -i -E "ha_washdata|Traceback|MultipleInvalid" || true)
+# A log that cannot be read fails the check: it proves nothing.
+if ! LOG=$($HACTL errors --since "$SINCE" 2>&1); then
+  echo "$LOG"
+  echo "FAIL: the HA log could not be checked"
+  exit 1
+fi
+if grep -q "^no log at" <<< "$LOG"; then
+  echo "$LOG"
+  echo "FAIL: no HA log to check"
+  exit 1
+fi
+ERR=$(grep -i -E "ha_washdata|Traceback|MultipleInvalid" <<< "$LOG" || true)
 if [ -n "$ERR" ]; then
   echo "$ERR"
   echo "FAIL: errors logged during the check"

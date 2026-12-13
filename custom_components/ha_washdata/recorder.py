@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import uuid
 from datetime import datetime
 from typing import Any, cast
 
@@ -87,11 +88,19 @@ class CycleRecorder:
         self._save_pending = False
         self._last_power: float | None = None
         self._retired = False
+        # This recording's id ("" when none): a Cancel confirmation names it, so
+        # one opened on an earlier recording never stops the next (PR #558 review).
+        self._token = ""
 
     @property
     def is_recording(self) -> bool:
         """Return True if recording is active."""
         return self._is_recording
+
+    @property
+    def recording_token(self) -> str:
+        """The running recording's id, "" when none is running."""
+        return self._token if self._is_recording else ""
 
     @property
     def start_time(self) -> datetime | None:
@@ -133,6 +142,7 @@ class CycleRecorder:
                     "Recorder state had is_recording=True with invalid start_time; restoring as not recording"
                 )
                 self._is_recording = False
+            self._token = uuid.uuid4().hex if self._is_recording else ""
             buffer_raw = data.get("buffer", [])
             sanitized: list[tuple[str, float]] = []
             if isinstance(buffer_raw, list):
@@ -167,6 +177,7 @@ class CycleRecorder:
 
         self._logger.info("Stopping cycle recording. Total samples: %d", len(self._buffer))
         self._is_recording = False
+        self._token = ""
 
         # Create output packet
         result: dict[str, Any] = {
@@ -211,7 +222,8 @@ class CycleRecorder:
 
     def save_delay_s(self) -> float:
         """Seconds a save waits while recording, by the samples it rewrites (#563)."""
-        n = len(self._buffer) + len((self._last_run or {}).get("data") or [])
+        last = self._last_run.get("data") if isinstance(self._last_run, dict) else None
+        n = len(self._buffer) + (len(last) if isinstance(last, (list, tuple)) else 0)
         steps = max(1, -(-n // _SAVE_SAMPLES_PER_STEP))
         return min(_SAVE_MAX_DELAY_S, _SAVE_MIN_DELAY_S * steps)
 
@@ -220,10 +232,13 @@ class CycleRecorder:
 
         ``retire`` (unload, reload): this instance takes no more readings, so no
         save of it can be scheduled after the next setup loaded the file and
-        overwrite what that one records (#563)."""
+        overwrite what that one records (#563). A retiring recording always
+        writes: HA may have taken the data (the flag cleared) and still be writing
+        it, and the save queues behind that write, so the file holds the last
+        buffer before the next setup reads it (PR #558 review)."""
         if retire:
             self._retired = True
-        if self._save_pending:
+        if self._save_pending or (retire and self._is_recording):
             await self._async_save()
 
     async def start_recording(self) -> None:
@@ -236,6 +251,7 @@ class CycleRecorder:
         # Previous recordings are kept until explicitly cleared or overwritten
 
         self._is_recording = True
+        self._token = uuid.uuid4().hex
         self._start_time = utc_now()
         self._buffer = []
         self._last_power = None
@@ -254,8 +270,10 @@ class CycleRecorder:
         # One delayed save at a time (#563): each call to async_delay_save pushes
         # the pending write later, so a steady reporter would never save.
         if not self._save_pending:
-            self._save_pending = True
+            # Flagged once the save is scheduled, so a failure leaves the next
+            # reading to try again (PR #558 review).
             self._store.async_delay_save(self._data, self.save_delay_s())
+            self._save_pending = True
 
     @property
     def last_power(self) -> float | None:
