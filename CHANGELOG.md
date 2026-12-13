@@ -24,6 +24,7 @@ Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 - A manual recording left running is no longer rewritten in full every 5 minutes; WashData warns after 8 h, and an optional notification shows a running recording with a Stop button.
 - The match score and the thresholds set in it are called similarity (0-1); values unchanged.
 - Settings history says whether a change came from suggestions, an import or the Community Store.
+- WashData is available in Hebrew. Thanks to @meirlo.
 
 ### Breaking changes
 
@@ -76,6 +77,7 @@ Releases 0.5.4 and earlier are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 - **Remind me at home on the repeating unload reminder**: away from home, the only way to stop the repeats was Stop reminding, which ends them for good. With Repeat Until Unloaded on, a phone whose owner is away (the person that phone tracks in the mobile app) now shows Remind me at home instead. Tapped, that person's phones are cleared and stay quiet, and they get one reminder when they arrive; everyone else's reminders carry on, and someone already home never sees the button. The wait lasts at most a day, survives a restart, counts an arrival while Home Assistant was down, and ends with the unload. The Reminder Delay setting now says it is also the time between repeats.
 - **Settings history says where a change came from**: a change written by Apply all, an import, Undo import or a Community Store download is marked as such; a change you saved yourself is not. Changes from before 0.6.3 have no source. Exports also carry which source set each setting's current value, kept even after its history row is dropped (the history keeps the newest 50).
 - **Community Store names are in English**: the store held programs and models in a dozen scripts and with emoji, which other users could not read or search. A new brand, appliance or program now needs a name in English: letters A-Z, digits, ordinary punctuation and °, at most 40 characters for a brand and 60 for a model or program; the same goes for a new program's description and phase names. Anything else (accented letters, other scripts, emoji, ™) is refused with a message naming what to change, before anything is uploaded; curly quotes, long dashes and the ellipsis are converted. Recordings can still be shared into an entry the store already has, whatever its name; WashData before 0.6.3 cannot share into one whose name is not in English. The store website and the store itself check the same.
+- **Hebrew** ([#545](https://github.com/3dg1luk43/ha_washdata/pull/545)): the panel, the Home Assistant labels and the voice status replies are in Hebrew, with its dual plural forms, and the panel lays out right to left. Thanks to @meirlo.
 
 ### Developer
 
