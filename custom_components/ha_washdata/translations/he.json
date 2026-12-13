@@ -42,25 +42,37 @@
     "step": {
       "init": {
         "title": "הגדרות WashData",
-        "description": "שינוי שם המכשיר או ההגדרות הבסיסיות שלו. כל שאר ההגדרות נמצאות ב[לוח WashData](/ha-washdata) בסרגל הצד.",
+        "description": "שינוי שם המכשיר או ההגדרות הבסיסיות שלו. כל שאר ההגדרות נמצאות ב[לוח WashData](/ha-washdata).",
         "data": {
           "name": "שם המכשיר",
           "device_type": "סוג המכשיר",
           "power_sensor": "חיישן הספק",
-          "min_power": "סף הספק מינימלי (W)"
+          "min_power": "סף הספק מינימלי (W)",
+          "show_in_sidebar": "הצגת WashData בסרגל הצד"
+        },
+        "data_description": {
+          "show_in_sidebar": "חל על כל מכשירי WashData ועל כל המשתמשים. כשהאפשרות כבויה, אפשר לפתוח את WashData מדף של מכשיר WashData (ביקור) או בכתובת /ha-washdata, ולהפעיל אותה כאן מחדש."
         }
       }
     },
     "error": {
+      "unknown": "שגיאה בלתי צפויה",
       "invalid_power": "סף ההספק חייב להיות גדול מ-0",
       "timer_default_message": "{device}: טיימר של {minutes} דקות",
       "timer_pause_action_title": "המשך מחזור",
       "timer_pause_body_suffix": "המחזור מושהה. יש לפתוח את לוח WashData כדי להמשיך.",
       "unload_dismiss_action_title": "הפסק תזכורות",
+      "unload_done_action_title": "רוקן",
+      "unload_home_action_title": "תזכיר לי בבית",
       "review_action_title": "זו הייתה {program}",
       "vs_typical_longer": "ארוך מהרגיל ב-{pct}%",
       "vs_typical_shorter": "קצר מהרגיל ב-{pct}%",
       "notify_live_waiting_message": "{device}: עדיין לא נמצאה התאמה לפרופיל.",
+      "recording_stop_action_title": "הפסק הקלטה",
+      "recording_activity_running": "פועל",
+      "recording_activity_idle": "בהמתנה",
+      "recording_warning_message": "ההקלטה של {device} פועלת כבר {elapsed}. אם ההפעלה הסתיימה, יש לעצור אותה.",
+      "recording_warning_sidebar": "ההקלטה של {device} פועלת כבר {elapsed}. יש לפתוח את [WashData]({url}) כדי לעצור ולשמור אותה.",
       "power_sensor_energy": "זהו מונה אנרגיה (kWh), לא חיישן הספק. יש לבחור את חיישן ההספק של השקע (W או kW). אם לשקע אין חיישן כזה, עוזר מסוג Derivative יכול להפיק אותו מהמונה."
     }
   },
@@ -212,8 +224,8 @@
           "description": "מכשיר WashData."
         },
         "confidence_threshold": {
-          "name": "סף ביטחון",
-          "description": "רמת הביטחון המינימלית בהתאמה (0.50-0.95) להחלת תיוגים. יש להשאיר ריק כדי להשתמש בהגדרת רמת הביטחון לתיוג אוטומטי של המכשיר."
+          "name": "סף דמיון",
+          "description": "רמת הדמיון המינימלית (0.50-0.95) להחלת תיוגים. יש להשאיר ריק כדי להשתמש בהגדרת רמת הדמיון לתיוג אוטומטי של המכשיר."
         }
       }
     },
@@ -566,6 +578,9 @@
           "due_task_ids": {
             "name": "מזהי משימות שהגיע מועדן"
           },
+          "tasks": {
+            "name": "כל המשימות"
+          },
           "due_tasks": {
             "name": "משימות שהגיע מועדן",
             "state": {
@@ -673,6 +688,9 @@
       "last_cycle_cost": {
         "name": "עלות המחזור האחרון"
       },
+      "total_cost": {
+        "name": "עלות כוללת"
+      },
       "last_cycle_start": {
         "name": "תחילת המחזור האחרון"
       }
@@ -687,7 +705,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "סיים מחזור בכפייה"
+        "name": "סיים מחזור"
+      },
+      "cancel_cycle": {
+        "name": "בטל מחזור"
       },
       "pause_cycle": {
         "name": "השהה מחזור"
@@ -704,6 +725,12 @@
       "mark_unloaded": {
         "name": "סמן כרוקן"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: \"סיים מחזור בכפייה\" הוא עכשיו \"סיים מחזור\"",
+      "description": "החל מ־WashData 0.6.3, הכפתור {finish} פירושו \"המכשיר סיים\": המחזור נשמר כמחזור שהסתיים, נשלחת התראת הסיום ו־WashData לומד ממנו. הפעלה קצרה מ\"משך מחזור מזערי\" עדיין נשמרת כמחזור שנקטע, אלא אם נמשכה לפחות 55% מהמשך הרגיל של תוכנית שנלמדה. הכפתור נלחץ על ידי: {users}.\n\nאם אחד מהם לוחץ עליו כדי לעצור תוכנית מוקדם, יש לשנות אותו כך שילחץ במקום זאת על הכפתור \"בטל מחזור\" של {device}, ששומר את המחזור כמחזור שנקטע ואינו שולח התראת סיום. אם הכוונה היא אכן לסיום, אפשר להתעלם מהודעה זו. ההודעה תיעלם בהפעלה הבאה, כשכבר אף דבר לא לוחץ על הכפתור."
     }
   },
   "exceptions": {
