@@ -769,7 +769,8 @@
     "chg_src_store": "Kogukonna poest",
     "chg_src_undo_import": "taastatud toiminguga Võta import tagasi",
     "chg_src_import": "impordist",
-    "sug_safety_fix": "Vajalik parandus"
+    "sug_safety_fix": "Vajalik parandus",
+    "program_options": "Programmi lisafunktsioonid"
   },
   "log": {
     "all_levels": "Kõik tasemed",
@@ -1213,7 +1214,8 @@
     "extend_overlaps": "Lõppu ei saa nihutada järgmise tsükli algusest kaugemale.",
     "extend_too_far": "Lõppu saab nihutada salvestatud tsüklist kõige rohkem 4 h kaugemale.",
     "extend_not_live": "Pikendada saab ainult tsüklit, mille on salvestanud see seade.",
-    "toast_cancel_failed": "Tühistamine ebaõnnestus: {error}"
+    "toast_cancel_failed": "Tühistamine ebaõnnestus: {error}",
+    "review_program_options_tip": "Lisafunktsioonid, millega see tsükkel käivitati, näiteks lisaloputus. Ainult teie enda jaoks: ei kasutata sobitamisel ega õppimisel."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Nõudepesumasin: sekundid allpool Peatumise Läve alates viimasest tegevusest, mida on vaja lõpliku tühjenduse ootamise lõpetamiseks pärast eeldatavat kestust",
@@ -1702,6 +1704,10 @@
     "notify_unload_message": {
       "label": "Meeldetuletuse Sõnum",
       "doc": "Meeldetuletuse tekst. Muutujad: {device}, {duration} (minutid lõpust), {duration_hm} (1 h 05 min), {delay} (Meeldetuletuse Viivitus). Muu muutuja korral kasutatakse vaiketeksti."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "„Reaalajas Edenemise Teenused“ telefonid ei saa eraldi algus- ja lõputeavitusi. Esimene reaalajas uuendus annab märku ning lõpus annab reaalajas teavitus uuesti märku, näitab lõpetamise sõnumit ja jääb alles. Teised teenused saavad oma teavitused endiselt. Kuni seadmel pole ühtegi programmi, saadetakse alguse teavitus siiski.",
+      "label": "Reaalajas Edenemine Asendab Algus- ja Lõputeavitused"
     }
   },
   "setting_group": {
@@ -2393,5 +2399,8 @@
     "pump_stuck": {
       "name": "Pump on ummistunud"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Lisaloputus"
   }
 }

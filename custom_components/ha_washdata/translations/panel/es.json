@@ -688,7 +688,8 @@
     "chg_src_store": "desde la tienda de la comunidad",
     "chg_src_undo_import": "restaurado con «Deshacer importación»",
     "chg_src_import": "desde una importación",
-    "sug_safety_fix": "Corrección necesaria"
+    "sug_safety_fix": "Corrección necesaria",
+    "program_options": "Opciones del programa"
   },
   "log": {
     "all_levels": "Todos los niveles",
@@ -1146,7 +1147,8 @@
     "extend_overlaps": "El final no puede ir más allá del inicio del ciclo siguiente.",
     "extend_too_far": "El final puede ir como máximo 4 h más allá del ciclo registrado.",
     "extend_not_live": "Solo se puede ampliar un ciclo registrado por este dispositivo.",
-    "toast_cancel_failed": "Error al cancelar: {error}"
+    "toast_cancel_failed": "Error al cancelar: {error}",
+    "review_program_options_tip": "Opciones con las que se inició este ciclo, como un aclarado extra. Solo para su referencia: no se usan en la coincidencia ni en el aprendizaje."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lavavajillas: segundos por debajo del Umbral de parada desde la última actividad necesarios para terminar la espera del vaciado final tras la duración esperada",
@@ -1635,6 +1637,10 @@
     "notify_unload_message": {
       "label": "Mensaje del recordatorio",
       "doc": "Cuerpo del recordatorio. Variables: {device}, {duration} (minutos desde el final), {duration_hm} (1 h 05 min), {delay} (el Retardo del recordatorio). Cualquier otra variable hace que se use el texto predeterminado."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "Los teléfonos de Servicios de progreso en vivo no reciben notificaciones de inicio y fin aparte. La primera actualización en vivo avisa y, al final, la notificación en vivo vuelve a avisar con el mensaje de fin y permanece. Los demás servicios conservan las suyas. Mientras el aparato no tenga un programa, la notificación de inicio se sigue enviando.",
+      "label": "Progreso en vivo en lugar de las notificaciones de inicio y fin"
     }
   },
   "setting_group": {
@@ -2416,5 +2422,8 @@
     "pump_stuck": {
       "name": "Bomba atascada"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Aclarado extra"
   }
 }

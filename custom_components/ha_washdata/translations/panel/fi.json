@@ -769,7 +769,8 @@
     "chg_src_store": "Yhteisökaupasta",
     "chg_src_undo_import": "palautettu toiminnolla Kumoa tuonti",
     "chg_src_import": "tuonnista",
-    "sug_safety_fix": "Välttämätön korjaus"
+    "sug_safety_fix": "Välttämätön korjaus",
+    "program_options": "Ohjelman lisätoiminnot"
   },
   "log": {
     "all_levels": "Kaikki tasot",
@@ -1213,7 +1214,8 @@
     "extend_overlaps": "Loppua ei voi siirtää seuraavan syklin alun yli.",
     "extend_too_far": "Loppua voi siirtää enintään 4 t tallennetun syklin yli.",
     "extend_not_live": "Vain tämän laitteen tallentaman syklin voi pidentää.",
-    "toast_cancel_failed": "Peruuttaminen epäonnistui: {error}"
+    "toast_cancel_failed": "Peruuttaminen epäonnistui: {error}",
+    "review_program_options_tip": "Lisätoiminnot, joilla tämä sykli käynnistettiin, esimerkiksi lisähuuhtelu. Vain omaan käyttöösi: ei käytetä täsmäytyksessä eikä oppimisessa."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Astianpesukone: sekunnit Pysäytyskynnyksen alapuolella viimeisestä toiminnasta, joita tarvitaan lopullisen vedenpoiston odotuksen päättämiseen odotetun keston jälkeen",
@@ -1702,6 +1704,10 @@
     "notify_unload_message": {
       "label": "Muistutusviesti",
       "doc": "Muistutuksen teksti. Muuttujat: {device}, {duration} (minuuttia päättymisestä), {duration_hm} (1 h 05 min), {delay} (Muistutuksen viive). Muulla muuttujalla käytetään oletustekstiä."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "”Suoran edistymisen palvelut” -puhelimet eivät saa erillisiä aloitus- ja valmistumisilmoituksia. Ensimmäinen live-päivitys hälyttää, ja lopuksi reaaliaikailmoitus hälyttää uudelleen, näyttää lopetusviestin ja jää näkyviin. Muut palvelut saavat ilmoituksensa edelleen. Niin kauan kuin laitteella ei ole yhtään ohjelmaa, aloitusilmoitus lähetetään silti.",
+      "label": "Suora edistyminen korvaa aloitus- ja valmistumisilmoitukset"
     }
   },
   "setting_group": {
@@ -2393,5 +2399,8 @@
     "pump_stuck": {
       "name": "Pumppu jumissa"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Lisähuuhtelu"
   }
 }

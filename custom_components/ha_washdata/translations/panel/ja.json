@@ -761,7 +761,8 @@
         "chg_src_store": "コミュニティストアから",
         "chg_src_undo_import": "「インポートを元に戻す」で復元",
         "chg_src_import": "インポートから",
-        "sug_safety_fix": "必須の修正"
+        "sug_safety_fix": "必須の修正",
+        "program_options": "プログラムのオプション"
     },
     "log": {
         "all_levels": "すべてのレベル",
@@ -1190,7 +1191,8 @@
         "extend_overlaps": "終了位置を次のサイクルの開始より後に移動することはできません。",
         "extend_too_far": "終了位置は記録されたサイクルから最大 4 時間後まで移動できます。",
         "extend_not_live": "延長できるのは、このデバイスが記録したサイクルだけです。",
-        "toast_cancel_failed": "中止に失敗しました: {error}"
+        "toast_cancel_failed": "中止に失敗しました: {error}",
+        "review_program_options_tip": "この運転の開始時に選んだオプション（すすぎ追加など）。自分の参照用で、マッチングや学習には使用されません。"
     },
     "pg_desc": {
         "completion_min_seconds": "実サイクルとみなす最短の稼働時間",
@@ -1679,6 +1681,10 @@
         "notify_unload_message": {
             "label": "リマインダーメッセージ",
             "doc": "リマインダーの本文。変数: {device}、{duration}（終了からの分数）、{duration_hm}（1 h 05 min）、{delay}（リマインダー遅延の値）。それ以外の変数を使うと既定の本文になります。"
+        },
+        "notify_live_replaces_cards": {
+            "doc": "「ライブ進捗サービス」のスマートフォンには、開始通知と完了通知が別に届かなくなります。最初のライブ更新で通知され、終了時にはライブ通知が終了メッセージに変わって再び通知され、そのまま残ります。ほかのサービスには従来どおり届きます。この家電にまだプログラムが1つもない間は、開始通知も送信されます。",
+            "label": "ライブ進捗で開始/完了通知を置き換え"
         }
     },
     "setting_group": {
@@ -2368,5 +2374,8 @@
         "pump_stuck": {
             "name": "ポンプが詰まっている"
         }
+    },
+    "program_option": {
+        "extra_rinse": "すすぎ追加"
     }
 }

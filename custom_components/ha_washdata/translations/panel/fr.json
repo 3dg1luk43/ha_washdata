@@ -688,7 +688,8 @@
     "chg_src_store": "depuis la boutique communautaire",
     "chg_src_undo_import": "restauré par « Annuler l'importation »",
     "chg_src_import": "depuis une importation",
-    "sug_safety_fix": "Correction nécessaire"
+    "sug_safety_fix": "Correction nécessaire",
+    "program_options": "Options du programme"
   },
   "log": {
     "all_levels": "Tous niveaux",
@@ -1146,7 +1147,8 @@
     "extend_overlaps": "La fin ne peut pas dépasser le début du cycle suivant.",
     "extend_too_far": "La fin peut dépasser le cycle enregistré de 4 h au maximum.",
     "extend_not_live": "Seul un cycle enregistré par cet appareil peut être prolongé.",
-    "toast_cancel_failed": "Échec de l'annulation : {error}"
+    "toast_cancel_failed": "Échec de l'annulation : {error}",
+    "review_program_options_tip": "Options choisies au lancement de ce cycle, par exemple un rinçage supplémentaire. Pour votre propre référence : non utilisées par la correspondance ni par l'apprentissage."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lave-vaisselle : secondes sous le Seuil d'arrêt depuis la dernière activité nécessaires pour mettre fin à l'attente de la vidange finale après la durée attendue",
@@ -1635,6 +1637,10 @@
     "notify_unload_message": {
       "label": "Message de rappel",
       "doc": "Corps du rappel. Variables : {device}, {duration} (minutes depuis la fin), {duration_hm} (1 h 05 min), {delay} (le Délai du rappel). Avec toute autre variable, le texte par défaut est utilisé."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "Les téléphones des Services de progression en direct ne reçoivent plus de notifications de début et de fin séparées. La première mise à jour en direct alerte, puis à la fin la notification en direct alerte de nouveau avec le message de fin et reste affichée. Les autres services gardent les leurs. Tant que l'appareil n'a pas de programme, la notification de début est quand même envoyée.",
+      "label": "Progression en direct au lieu des notifications de début et de fin"
     }
   },
   "setting_group": {
@@ -2416,5 +2422,8 @@
     "pump_stuck": {
       "name": "Pompe bloquée"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Rinçage supplémentaire"
   }
 }

@@ -688,7 +688,8 @@
     "chg_src_store": "da loja da comunidade",
     "chg_src_undo_import": "restaurado por \"Desfazer importação\"",
     "chg_src_import": "de uma importação",
-    "sug_safety_fix": "Correção necessária"
+    "sug_safety_fix": "Correção necessária",
+    "program_options": "Opções do programa"
   },
   "log": {
     "all_levels": "Todos os níveis",
@@ -1146,7 +1147,8 @@
     "extend_overlaps": "O fim não pode passar do início do próximo ciclo.",
     "extend_too_far": "O fim pode avançar no máximo 4 h além do ciclo registrado.",
     "extend_not_live": "Só é possível estender um ciclo registrado por este dispositivo.",
-    "toast_cancel_failed": "Falha ao cancelar: {error}"
+    "toast_cancel_failed": "Falha ao cancelar: {error}",
+    "review_program_options_tip": "Opções com que este ciclo foi iniciado, como um enxágue extra. Apenas para sua referência: não são usadas pela correspondência nem pelo aprendizado."
   },
   "phase_desc": {
     "anti_crease": "Giros curtos ocasionais após a conclusão para reduzir amassados.",
@@ -1616,6 +1618,10 @@
     "notify_unload_message": {
       "label": "Mensagem do Lembrete",
       "doc": "Corpo do lembrete. Variáveis: {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min), {delay} (o Atraso do Lembrete). Com qualquer outra variável, é usado o texto padrão."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "Os celulares dos Serviços de Progresso ao Vivo não recebem notificações de início e fim separadas. A primeira atualização ao vivo alerta e, no fim, a notificação ao vivo alerta de novo com a mensagem de fim e permanece. Os outros serviços mantêm as suas. Enquanto o aparelho não tiver um programa, a notificação de início continua sendo enviada.",
+      "label": "Progresso ao Vivo Substitui Notificações de Início e Fim"
     }
   },
   "setting_group": {
@@ -2416,5 +2422,8 @@
     "pump_stuck": {
       "name": "Bomba travada"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Enxágue extra"
   }
 }

@@ -378,7 +378,7 @@ const _SETTINGS_SECTIONS = [
         doc: 'notify.* services for live progress updates while a cycle runs. Leave empty to turn them off.' },
       // #555: one notification per cycle on a Live Progress phone instead of three.
       { key: 'notify_live_replaces_cards', label: 'Live Progress Replaces Start/Finish Cards', type: 'checkbox', basic: true,
-        doc: 'Phones in Live Progress Services get no separate start and finished notifications: the first live update alerts, and when the cycle finishes the live notification alerts again with the finished message and stays. Other services keep theirs. Until the appliance has a program there are no live updates, so the start notification still goes out.' },
+        doc: 'Phones in Live Progress Services get no separate start and finished notifications. The first live update alerts, and at the end the live notification alerts again with the finished message and stays. Other services keep theirs. Until the appliance has a program, the start notification still goes out.' },
       // Item 544: a set list alone turns the presence check on (the checkbox went in 0.6.3).
       { key: 'notify_people', label: 'Notify Only When One of These People Is Home', type: 'entitylist', domain: 'person', placeholder: 'add a person…',
         doc: 'Notifications wait until at least one of these people is home. Leave empty to always notify.' },

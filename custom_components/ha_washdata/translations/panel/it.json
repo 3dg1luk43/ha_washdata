@@ -688,7 +688,8 @@
     "chg_src_store": "dallo store della community",
     "chg_src_undo_import": "ripristinato da \"Annulla importazione\"",
     "chg_src_import": "da un'importazione",
-    "sug_safety_fix": "Correzione necessaria"
+    "sug_safety_fix": "Correzione necessaria",
+    "program_options": "Opzioni del programma"
   },
   "log": {
     "all_levels": "Tutti i livelli",
@@ -1146,7 +1147,8 @@
     "extend_overlaps": "La fine non può andare oltre l'inizio del ciclo successivo.",
     "extend_too_far": "La fine può andare al massimo 4 h oltre il ciclo registrato.",
     "extend_not_live": "Solo un ciclo registrato da questo dispositivo può essere esteso.",
-    "toast_cancel_failed": "Annullamento fallito: {error}"
+    "toast_cancel_failed": "Annullamento fallito: {error}",
+    "review_program_options_tip": "Opzioni con cui è stato avviato questo ciclo, ad esempio un risciacquo extra. Solo per riferimento personale: non usate dalla corrispondenza né dall'apprendimento."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lavastoviglie: secondi sotto la Soglia di arresto dall'ultima attività necessari per chiudere l'attesa dello scarico finale dopo la durata prevista",
@@ -1635,6 +1637,10 @@
     "notify_unload_message": {
       "label": "Messaggio promemoria",
       "doc": "Testo del promemoria. Variabili: {device}, {duration} (minuti dalla fine), {duration_hm} (1 h 05 min), {delay} (il Ritardo promemoria). Con qualsiasi altra variabile si usa il testo predefinito."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "I telefoni dei Servizi avanzamento in tempo reale non ricevono notifiche di avvio e fine separate. Il primo aggiornamento in tempo reale avvisa e, alla fine, la notifica in tempo reale avvisa di nuovo con il messaggio di fine e resta visibile. Gli altri servizi mantengono le proprie. Finché l'apparecchio non ha un programma, la notifica di avvio viene comunque inviata.",
+      "label": "Avanzamento in tempo reale al posto delle notifiche di avvio e fine"
     }
   },
   "setting_group": {
@@ -2416,5 +2422,8 @@
     "pump_stuck": {
       "name": "Pompa bloccata"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Risciacquo extra"
   }
 }

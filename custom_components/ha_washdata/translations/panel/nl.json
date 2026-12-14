@@ -769,7 +769,8 @@
     "chg_src_store": "uit de communitystore",
     "chg_src_undo_import": "hersteld door \"Import ongedaan maken\"",
     "chg_src_import": "uit een import",
-    "sug_safety_fix": "Correctie"
+    "sug_safety_fix": "Correctie",
+    "program_options": "Programma-opties"
   },
   "log": {
     "all_levels": "Alle niveaus",
@@ -1213,7 +1214,8 @@
     "extend_overlaps": "Het einde kan niet voorbij het begin van de volgende cyclus worden verplaatst.",
     "extend_too_far": "Het einde kan maximaal 4 uur voorbij de vastgelegde cyclus worden verplaatst.",
     "extend_not_live": "Alleen een cyclus die dit apparaat heeft vastgelegd, kan worden verlengd.",
-    "toast_cancel_failed": "Annuleren mislukt: {error}"
+    "toast_cancel_failed": "Annuleren mislukt: {error}",
+    "review_program_options_tip": "Opties waarmee deze cyclus is gestart, zoals extra spoelen. Alleen voor uw eigen overzicht: herkenning en leren gebruiken ze niet."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Vaatwasser: seconden onder de Stopdrempel sinds de laatste activiteit die nodig zijn om na de verwachte duur het wachten op het laatste wegpompen te beëindigen",
@@ -1702,6 +1704,10 @@
     "notify_unload_message": {
       "label": "Herinneringsbericht",
       "doc": "Tekst van de herinnering. Variabelen: {device}, {duration} (minuten sinds het einde), {duration_hm} (1 h 05 min), {delay} (de Herinneringsvertraging). Bij elke andere variabele wordt de standaardtekst gebruikt."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "Telefoons van Live voortgangsservices krijgen geen aparte start- en eindmeldingen. De eerste live-update geeft een signaal, en aan het einde geeft de live-melding opnieuw een signaal met het eindbericht en blijft staan. Andere services krijgen ze nog steeds. Zolang het apparaat nog geen programma heeft, wordt de startmelding nog steeds verstuurd.",
+      "label": "Live voortgang vervangt start-/eindmeldingen"
     }
   },
   "setting_group": {
@@ -2393,5 +2399,8 @@
     "pump_stuck": {
       "name": "Pomp vastgelopen"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Extra spoelen"
   }
 }

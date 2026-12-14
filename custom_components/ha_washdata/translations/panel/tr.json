@@ -769,7 +769,8 @@
         "chg_src_store": "Topluluk Mağazası'ndan",
         "chg_src_undo_import": "İçe aktarmayı geri al işlemiyle geri yüklendi",
         "chg_src_import": "bir içe aktarma işleminden",
-        "sug_safety_fix": "Gerekli düzeltme"
+        "sug_safety_fix": "Gerekli düzeltme",
+        "program_options": "Program seçenekleri"
     },
     "log": {
         "all_levels": "Tüm seviyeler",
@@ -1213,7 +1214,8 @@
         "extend_overlaps": "Bitiş, sonraki döngünün başlangıcını geçemez.",
         "extend_too_far": "Bitiş, kaydedilen döngünün en fazla 4 sa ötesine taşınabilir.",
         "extend_not_live": "Yalnızca bu cihazın kaydettiği bir döngü uzatılabilir.",
-        "toast_cancel_failed": "İptal başarısız: {error}"
+        "toast_cancel_failed": "İptal başarısız: {error}",
+        "review_program_options_tip": "Bu döngünün başlatıldığı seçenekler, örneğin ekstra durulama. Yalnızca kendi bilginiz için: eşleştirme veya öğrenmede kullanılmaz."
     },
     "pg_desc": {
         "completion_min_seconds": "Gerçek döngü sayılan en kısa çalışma",
@@ -1702,6 +1704,10 @@
         "notify_unload_message": {
             "label": "Hatırlatıcı Mesajı",
             "doc": "Hatırlatıcının metni. Değişkenler: {device}, {duration} (bitişten bu yana dakika), {duration_hm} (1 h 05 min), {delay} (Hatırlatıcı Gecikmesi). Başka bir değişken kullanılırsa varsayılan metin gönderilir."
+        },
+        "notify_live_replaces_cards": {
+            "doc": "\"Canlı İlerleme Servisleri\" telefonları ayrı başlangıç ve bitiş bildirimleri almaz. İlk canlı güncelleme uyarı verir; sonunda canlı bildirim bitiş mesajıyla yeniden uyarı verir ve ekranda kalır. Diğer servisler kendi bildirimlerini almaya devam eder. Cihazın henüz hiç programı yokken başlangıç bildirimi yine gönderilir.",
+            "label": "Canlı İlerleme Başlangıç/Bitiş Bildirimlerinin Yerini Alır"
         }
     },
     "setting_group": {
@@ -2393,5 +2399,8 @@
         "pump_stuck": {
             "name": "Pompa takıldı"
         }
+    },
+    "program_option": {
+        "extra_rinse": "Ekstra durulama"
     }
 }

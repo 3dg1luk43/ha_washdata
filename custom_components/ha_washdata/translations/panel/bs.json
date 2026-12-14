@@ -777,7 +777,8 @@
         "chg_src_store": "iz Zajedničke trgovine",
         "chg_src_undo_import": "vraćeno putem „Poništi uvoz”",
         "chg_src_import": "iz uvoza",
-        "sug_safety_fix": "Neophodna ispravka"
+        "sug_safety_fix": "Neophodna ispravka",
+        "program_options": "Opcije programa"
     },
     "log": {
         "all_levels": "Svi nivoi",
@@ -1236,7 +1237,8 @@
         "extend_overlaps": "Kraj se ne može pomjeriti iza početka sljedećeg ciklusa.",
         "extend_too_far": "Kraj se može pomjeriti najviše 4 h iza zabilježenog ciklusa.",
         "extend_not_live": "Može se produžiti samo ciklus koji je zabilježio ovaj uređaj.",
-        "toast_cancel_failed": "Otkazivanje nije uspjelo: {error}"
+        "toast_cancel_failed": "Otkazivanje nije uspjelo: {error}",
+        "review_program_options_tip": "Opcije s kojima je ovaj ciklus pokrenut, npr. dodatno ispiranje. Samo za vlastitu referencu: ne koriste se za podudaranje ni učenje."
     },
     "phase_desc": {
         "anti_crease": "Povremeno kratko okretanje bubnja nakon završetka za smanjenje bora.",
@@ -1706,6 +1708,10 @@
         "notify_unload_message": {
             "label": "Poruka podsjetnika",
             "doc": "Tekst podsjetnika. Varijable: {device}, {duration} (minute od završetka), {duration_hm} (1 h 05 min), {delay} (\"Kašnjenje podsjetnika\"). Za svaku drugu varijablu koristi se zadani tekst."
+        },
+        "notify_live_replaces_cards": {
+            "label": "Napredak uživo zamjenjuje obavještenja o početku i završetku",
+            "doc": "Telefoni iz Usluga napretka uživo ne dobijaju posebna obavještenja o početku i završetku. Upozorava već prvo ažuriranje uživo, a na kraju se obavještenje uživo pretvara u poruku o završetku, ponovo upozorava i ostaje na ekranu. Ostale usluge i dalje dobijaju svoja. Dok uređaj nema nijedan program, obavještenje o početku se i dalje šalje."
         }
     },
     "setting_group": {
@@ -2418,5 +2424,8 @@
         "pump_stuck": {
             "name": "Pumpa zaglavljena"
         }
+    },
+    "program_option": {
+        "extra_rinse": "Dodatno ispiranje"
     }
 }

@@ -777,7 +777,8 @@
     "chg_src_store": "no Kopienas veikala",
     "chg_src_undo_import": "atjaunots ar „Atsaukt importēšanu“",
     "chg_src_import": "no importēšanas",
-    "sug_safety_fix": "Nepieciešams labojums"
+    "sug_safety_fix": "Nepieciešams labojums",
+    "program_options": "Programmas opcijas"
   },
   "log": {
     "all_levels": "Visi līmeņi",
@@ -1236,7 +1237,8 @@
     "extend_overlaps": "Beigas nevar pārvietot aiz nākamā cikla sākuma.",
     "extend_too_far": "Beigas var pārvietot ne vairāk kā 4 h aiz ierakstītā cikla.",
     "extend_not_live": "Pagarināt var tikai ciklu, ko ierakstījusi šī ierīce.",
-    "toast_cancel_failed": "Atcelšana neizdevās: {error}"
+    "toast_cancel_failed": "Atcelšana neizdevās: {error}",
+    "review_program_options_tip": "Opcijas, ar kurām šis cikls tika palaists, piemēram, papildu skalošana. Tikai jūsu uzziņai: netiek izmantotas saskaņošanā vai mācīšanās procesā."
   },
   "phase_desc": {
     "anti_crease": "Laiku pa laikam pēc pabeigšanas trumulis īsi griežas, lai samazinātu grumbiņas.",
@@ -1706,6 +1708,10 @@
     "notify_unload_message": {
       "label": "Atgādinājuma ziņojums",
       "doc": "Atgādinājuma teksts. Mainīgie: {device}, {duration} (minūtes kopš beigām), {duration_hm} (1 h 05 min), {delay} (Atgādinājuma aizkave). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "„Tiešraides progresa pakalpojumi“ tālruņi nesaņem atsevišķus sākuma un beigu paziņojumus. Pirmais tiešraides atjauninājums brīdina, un beigās tiešraides paziņojums brīdina vēlreiz, parāda beigu ziņojumu un paliek redzams. Citi pakalpojumi savus paziņojumus saņem kā līdz šim. Kamēr ierīcei nav nevienas programmas, sākuma paziņojums joprojām tiek nosūtīts.",
+      "label": "Tiešraides progress aizstāj sākuma un beigu paziņojumus"
     }
   },
   "setting_group": {
@@ -2418,5 +2424,8 @@
     "pump_stuck": {
       "name": "Sūknis iestrēdzis"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Papildu skalošana"
   }
 }

@@ -688,7 +688,8 @@
     "chg_src_store": "din magazinul comunității",
     "chg_src_undo_import": "restaurat prin \"Anulați importul\"",
     "chg_src_import": "dintr-un import",
-    "sug_safety_fix": "Corecție necesară"
+    "sug_safety_fix": "Corecție necesară",
+    "program_options": "Opțiuni program"
   },
   "log": {
     "all_levels": "Toate nivelurile",
@@ -1147,7 +1148,8 @@
     "extend_overlaps": "Sfârșitul nu poate fi mutat după începutul ciclului următor.",
     "extend_too_far": "Sfârșitul poate fi mutat cu cel mult 4 h după ciclul înregistrat.",
     "extend_not_live": "Doar un ciclu înregistrat de acest dispozitiv poate fi prelungit.",
-    "toast_cancel_failed": "Anulare eșuată: {error}"
+    "toast_cancel_failed": "Anulare eșuată: {error}",
+    "review_program_options_tip": "Opțiunile cu care a fost pornit acest ciclu, de exemplu o clătire suplimentară. Doar pentru referința dvs.: nu sunt folosite de potrivire sau învățare."
   },
   "phase_desc": {
     "anti_crease": "Rotiri scurte ocazionale ale tamburului după finalizare pentru a reduce șifonarea.",
@@ -1617,6 +1619,10 @@
     "notify_unload_message": {
       "label": "Mesaj Reamintire",
       "doc": "Corpul mementoului. Variabile: {device}, {duration} (minute de la final), {duration_hm} (1 h 05 min), {delay} (valoarea Întârziere Reamintire). Cu orice altă variabilă se folosește textul implicit."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "Telefoanele din Servicii Progres în Timp Real nu mai primesc notificări separate de pornire și finalizare. Prima actualizare în timp real alertează, iar la final notificarea în timp real alertează din nou cu mesajul de finalizare și rămâne afișată. Celelalte servicii le păstrează pe ale lor. Cât timp aparatul nu are încă un program, notificarea de pornire se trimite în continuare.",
+      "label": "Progresul în Timp Real Înlocuiește Notificările de Pornire și Finalizare"
     }
   },
   "setting_group": {
@@ -2418,5 +2424,8 @@
     "pump_stuck": {
       "name": "Pompă blocată"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Clătire suplimentară"
   }
 }

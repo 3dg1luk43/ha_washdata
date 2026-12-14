@@ -769,7 +769,8 @@
     "chg_src_store": "fra fællesskabsbutikken",
     "chg_src_undo_import": "gendannet med \"Fortryd import\"",
     "chg_src_import": "fra en import",
-    "sug_safety_fix": "Rettelse"
+    "sug_safety_fix": "Rettelse",
+    "program_options": "Programtilvalg"
   },
   "log": {
     "all_levels": "Alle niveauer",
@@ -1213,7 +1214,8 @@
     "extend_overlaps": "Slutningen kan ikke flyttes forbi starten af næste cyklus.",
     "extend_too_far": "Slutningen kan højst flyttes 4 t forbi den registrerede cyklus.",
     "extend_not_live": "Kun en cyklus, som denne enhed har registreret, kan forlænges.",
-    "toast_cancel_failed": "Kunne ikke annullere cyklussen: {error}"
+    "toast_cancel_failed": "Kunne ikke annullere cyklussen: {error}",
+    "review_program_options_tip": "Tilvalg, som denne kørsel blev startet med, f.eks. ekstra skyl. Kun til din egen reference: bruges ikke til matchning eller læring."
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Opvaskemaskine: sekunder under Stoptærskel siden seneste aktivitet, der skal til for at afslutte ventetiden på den sidste udpumpning efter den forventede varighed",
@@ -1702,6 +1704,10 @@
     "notify_unload_message": {
       "label": "Påmindelsesbesked",
       "doc": "Teksten i påmindelsen. Variabler: {device}, {duration} (minutter siden afslutningen), {duration_hm} (1 h 05 min), {delay} (Påmindelsesforsinkelse). Med enhver anden variabel bruges standardteksten."
+    },
+    "notify_live_replaces_cards": {
+      "doc": "Telefoner under Live fremdriftstjenester får ingen separate start- og slutnotifikationer. Den første live-opdatering giver besked, og til sidst giver live-notifikationen besked igen med slutbeskeden og bliver liggende. Andre tjenester får dem stadig. Indtil apparatet har et program, sendes startnotifikationen stadig.",
+      "label": "Live fremdrift erstatter start-/slutnotifikationer"
     }
   },
   "setting_group": {
@@ -2393,5 +2399,8 @@
     "pump_stuck": {
       "name": "Pumpe sidder fast"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Ekstra skyl"
   }
 }

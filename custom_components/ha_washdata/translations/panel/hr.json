@@ -777,7 +777,8 @@
     "chg_src_store": "iz Zajedničke trgovine",
     "chg_src_undo_import": "vraćeno putem „Poništi uvoz”",
     "chg_src_import": "iz uvoza",
-    "sug_safety_fix": "Nužan ispravak"
+    "sug_safety_fix": "Nužan ispravak",
+    "program_options": "Opcije programa"
   },
   "log": {
     "all_levels": "Sve razine",
@@ -1236,7 +1237,8 @@
     "extend_overlaps": "Kraj se ne može pomaknuti iza početka sljedećeg ciklusa.",
     "extend_too_far": "Kraj se može pomaknuti najviše 4 h iza zabilježenog ciklusa.",
     "extend_not_live": "Produljiti se može samo ciklus koji je zabilježio ovaj uređaj.",
-    "toast_cancel_failed": "Otkazivanje nije uspjelo: {error}"
+    "toast_cancel_failed": "Otkazivanje nije uspjelo: {error}",
+    "review_program_options_tip": "Opcije s kojima je ovaj ciklus pokrenut, npr. dodatno ispiranje. Samo za vlastitu referencu: ne koriste se za podudaranje ni učenje."
   },
   "phase_desc": {
     "anti_crease": "Povremeno kratko okretanje bubnja nakon završetka kako bi se smanjile bore.",
@@ -1706,6 +1708,10 @@
     "notify_unload_message": {
       "label": "Poruka podsjetnika",
       "doc": "Tekst podsjetnika. Varijable: {device}, {duration} (minute od završetka), {duration_hm} (1 h 05 min), {delay} (\"Odgoda podsjetnika\"). Za svaku drugu varijablu koristi se zadani tekst."
+    },
+    "notify_live_replaces_cards": {
+      "label": "Praćenje uživo zamjenjuje obavijesti o početku i završetku",
+      "doc": "Telefoni iz Usluga za praćenje uživo ne dobivaju zasebne obavijesti o početku i završetku. Upozorava već prvo ažuriranje uživo, a na kraju se obavijest uživo pretvara u poruku o završetku, ponovno upozorava i ostaje na zaslonu. Ostale usluge i dalje dobivaju svoje. Dok uređaj nema nijedan program, obavijest o početku i dalje se šalje."
     }
   },
   "setting_group": {
@@ -2418,5 +2424,8 @@
     "pump_stuck": {
       "name": "Pumpa zaglavljena"
     }
+  },
+  "program_option": {
+    "extra_rinse": "Dodatno ispiranje"
   }
 }
