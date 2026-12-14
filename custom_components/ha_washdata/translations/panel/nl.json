@@ -1347,6 +1347,10 @@
       "doc": "Een puls boven dit vermogen telt als een echte nieuwe cyclus, niet als trommelbeweging. Stel het net boven het vermogen van uw trommelpulsen in.",
       "label": "Max. anti-kreuk vermogen"
     },
+    "artifact_min_duration": {
+      "doc": "Kortste pauze, dip of piek die als afwijking in een cyclus wordt gemarkeerd. 0 behoudt de ingebouwde 25 tot 45 s; verhoog de waarde (bijvoorbeeld naar 120 s) als normale korte pauzes worden gemarkeerd.",
+      "label": "Minimale afwijkingsduur"
+    },
     "auto_label_confidence": {
       "doc": "Gelijkenis aan het einde van de cyclus vanaf waar het programma zonder vragen wordt gelabeld. Verhoog voor meer zekerheid; verlaag om meer cycli automatisch te labelen. Houd het boven \"Gelijkenis voor leren\".",
       "label": "Gelijkenis voor automatisch labelen"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Afwijkingsmarkeringen"
+    },
     "auto_labeling": {
       "label": "Automatisch labelen"
     },

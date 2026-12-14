@@ -1339,6 +1339,10 @@
             "doc": "Bu gücün üzerindeki bir darbe, tambur dönüşü değil, gerçek bir yeni döngü sayılır. Tambur darbesi gücünüzün hemen üzerine ayarlayın.",
             "label": "Maks. Kırışıklık Önleme Gücü"
         },
+        "artifact_min_duration": {
+            "doc": "Bir döngüde anomali olarak işaretlenecek en kısa duraklama, düşüş veya sıçrama. 0, yerleşik 25 ile 45 sn arasındaki değeri korur; normal kısa duraklamalar işaretleniyorsa değeri artırın (örneğin 120 sn).",
+            "label": "Minimum Anomali Süresi"
+        },
         "auto_label_confidence": {
             "doc": "Döngü sonunda benzerlik bu değerde veya üzerindeyse program sormadan etiketlenir. Daha fazla kesinlik için yükseltin; daha çok döngüyü otomatik etiketlemek için düşürün. Öğrenme Benzerliği'nin üzerinde tutun.",
             "label": "Otomatik Etiket Benzerliği"
@@ -1709,6 +1713,9 @@
         }
     },
     "setting_group": {
+        "anomaly_marks": {
+            "label": "Anomali İşaretleri"
+        },
         "auto_labeling": {
             "label": "Otomatik Etiketleme"
         },

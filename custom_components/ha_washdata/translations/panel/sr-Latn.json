@@ -1351,6 +1351,10 @@
       "doc": "Impuls iznad ove snage računa se kao pravi novi ciklus, a ne kao okretanje bubnja. Postavite malo iznad snage impulsa okretanja bubnja.",
       "label": "Maks. snaga zaštite od gužvanja"
     },
+    "artifact_min_duration": {
+      "doc": "Trajanje od kog se pauza, pad ili skok snage u ciklusu označava kao anomalija. 0 zadržava ugrađenu vrednost od 25 do 45 s; povećajte je (na primer na 120 s) ako se označavaju uobičajene kratke pauze.",
+      "label": "Minimalno trajanje anomalije"
+    },
     "auto_label_confidence": {
       "doc": "Sličnost na kraju ciklusa od koje se program označava bez pitanja. Povećajte za veću sigurnost; smanjite da se automatski označi više ciklusa. Držite iznad Sličnosti za učenje.",
       "label": "Sličnost za automatsko označavanje"
@@ -1713,6 +1717,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Oznake anomalija"
+    },
     "auto_labeling": {
       "label": "Automatsko označavanje"
     },

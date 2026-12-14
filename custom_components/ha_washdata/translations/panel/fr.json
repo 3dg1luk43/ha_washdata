@@ -1280,6 +1280,10 @@
       "doc": "Une impulsion au-dessus de cette puissance compte comme un vrai nouveau cycle, pas comme une rotation. Réglez-la juste au-dessus de la puissance de vos impulsions.",
       "label": "Puissance maximale anti-froissement"
     },
+    "artifact_min_duration": {
+      "doc": "Durée minimale pour qu'une pause, un creux ou un pic soit marqué comme anomalie sur un cycle. 0 conserve la valeur intégrée de 25 à 45 s ; augmentez-la (par exemple à 120 s) si des pauses courtes normales sont marquées.",
+      "label": "Durée minimale d'anomalie"
+    },
     "auto_label_confidence": {
       "doc": "Ressemblance en fin de cycle à partir de laquelle le programme est étiqueté sans demander. Augmentez-la pour plus de certitude ; baissez-la pour étiqueter plus de cycles automatiquement. Gardez-la au-dessus de « Ressemblance pour l'apprentissage ».",
       "label": "Ressemblance pour l'étiquetage automatique"
@@ -1642,6 +1646,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Marques d'anomalie"
+    },
     "auto_labeling": {
       "label": "Étiquetage automatique"
     },

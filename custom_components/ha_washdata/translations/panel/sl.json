@@ -1374,6 +1374,10 @@
       "doc": "Pulz nad to močjo šteje za pravi nov cikel, ne za vrtenje bobna. Nastavite tik nad moč pulzov vrtenja.",
       "label": "Maks. moč zaščite pred gubami"
     },
+    "artifact_min_duration": {
+      "doc": "Trajanje, od katerega se premor, padec ali skok moči v ciklu označi kot nepravilnost. 0 ohrani vgrajeno vrednost od 25 do 45 s; povečajte jo (na primer na 120 s), če se označujejo običajni kratki premori.",
+      "label": "Minimalno trajanje nepravilnosti"
+    },
     "auto_label_confidence": {
       "doc": "Podobnost ob koncu cikla, pri kateri ali nad katero se program označi brez vprašanja. Zvišajte za večjo gotovost; znižajte, da se samodejno označi več ciklov. Držite nad Podobnostjo za učenje.",
       "label": "Podobnost za samodejno označevanje"
@@ -1736,6 +1740,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Oznake nepravilnosti"
+    },
     "auto_labeling": {
       "label": "Samodejno označevanje"
     },

@@ -1347,6 +1347,10 @@
       "doc": "Púls yfir þessu afli telst raunveruleg ný lota, ekki tromlusnúningur. Stilltu það rétt yfir afl tromlupúlsanna þinna.",
       "label": "Hám. hrukkuleys-afl"
     },
+    "artifact_min_duration": {
+      "doc": "Stysta lengd hlés, dýfu eða topps sem merkt er sem frávik í lotu. 0 heldur innbyggða gildinu 25 til 45 s; hækkaðu það (til dæmis í 120 s) ef venjuleg stutt hlé eru merkt.",
+      "label": "Lágmarkslengd fráviks"
+    },
     "auto_label_confidence": {
       "doc": "Svipmót í lok lotu sem kerfið er merkt við eða yfir án þess að spyrja. Hækkaðu það fyrir meiri vissu; lækkaðu það til að merkja fleiri lotur sjálfkrafa. Hafðu það yfir stillingunni „Svipmót fyrir nám“.",
       "label": "Svipmót fyrir sjálfvirka merkingu"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Fráviksmerkingar"
+    },
     "auto_labeling": {
       "label": "Sjálfvirk merking"
     },

@@ -1374,6 +1374,10 @@
       "doc": "Impulsas, viršijantis šią galią, laikomas tikru nauju ciklu, o ne būgno sukimu. Nustatykite šiek tiek virš būgno impulsų galios.",
       "label": "Maks. apsaugos nuo raukšlių galia"
     },
+    "artifact_min_duration": {
+      "doc": "Trukmė, nuo kurios pauzė, kritimas ar smaigalys cikle pažymimas kaip anomalija. 0 palieka integruotą reikšmę nuo 25 iki 45 s; padidinkite ją (pavyzdžiui, iki 120 s), jei pažymimos įprastos trumpos pauzės.",
+      "label": "Minimali anomalijos trukmė"
+    },
     "auto_label_confidence": {
       "doc": "Panašumas ciklo pabaigoje, nuo kurio programa pažymima neklausiant. Padidinkite, jei norite daugiau tikrumo; sumažinkite, kad daugiau ciklų būtų pažymima automatiškai. Laikykite jį virš Mokymosi panašumo.",
       "label": "Automatinio žymėjimo panašumas"
@@ -1736,6 +1740,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomalijų žymės"
+    },
     "auto_labeling": {
       "label": "Automatinis žymėjimas"
     },

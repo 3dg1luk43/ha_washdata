@@ -291,6 +291,11 @@ const _SETTINGS_SECTIONS = [
       { key: 'learning_confidence', label: 'Learning Similarity', internal: true, type: 'number', step: 0.01, min: 0, max: 1, def: 0.6,
         doc: 'Lowest similarity for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Similarity.' },
     ] },
+    // #565: anomaly marks compare a cycle with its program's curve.
+    { sub: 'Anomaly Marks', fields: [
+      { key: 'artifact_min_duration', label: 'Minimum Anomaly Length', unit: 's', type: 'number', min: 0, max: 1800, def: 0,
+        doc: 'Shortest pause, dip or spike marked as an anomaly on a cycle. 0 keeps the built-in 25 to 45 s; raise it (for example to 120 s) if normal short pauses get marked.' },
+    ] },
   ] },
   { id: 'timing', label: 'Timing & Watchdog', intro: 'Background cadence, the offline watchdog and housekeeping.', groups: [
     { sub: 'Watchdog', fields: [

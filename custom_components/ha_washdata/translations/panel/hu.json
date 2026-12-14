@@ -1324,6 +1324,10 @@
             "doc": "Az ennél nagyobb teljesítményű pulzus valódi új ciklusnak számít, nem dobforgásnak. Állítsa közvetlenül a dobpulzusok teljesítménye fölé.",
             "label": "Max. ránctalanítási teljesítmény"
         },
+        "artifact_min_duration": {
+            "doc": "A legrövidebb szünet, visszaesés vagy tüske, amelyet a rendszer rendellenességként jelöl meg egy ciklusban. 0 esetén a beépített, 25 és 45 mp közötti érték marad; növelje (például 120 mp-re), ha a normál rövid szüneteket is megjelöli.",
+            "label": "Rendellenesség minimális időtartama"
+        },
         "auto_label_confidence": {
             "doc": "Az a ciklusvégi hasonlóság, amelytől a program kérdés nélkül címkét kap. Emelje a nagyobb biztonságért; csökkentse, hogy több ciklus kapjon automatikusan címkét. Tartsa a Tanulási hasonlóság felett.",
             "label": "Automatikus jelölési hasonlóság"
@@ -1690,6 +1694,9 @@
         }
     },
     "setting_group": {
+        "anomaly_marks": {
+            "label": "Rendellenesség-jelölések"
+        },
         "auto_labeling": {
             "label": "Automatikus jelölés"
         },

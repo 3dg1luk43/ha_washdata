@@ -1347,6 +1347,10 @@
       "doc": "Tämän tehon ylittävä pulssi lasketaan todelliseksi uudeksi sykliksi, ei rummun pyöritykseksi. Aseta se hieman rumpupulssien tehon yläpuolelle.",
       "label": "Ryppyjeneston enimmäisteho"
     },
+    "artifact_min_duration": {
+      "doc": "Lyhin tauko, notko tai piikki, joka merkitään syklissä poikkeamaksi. 0 säilyttää sisäänrakennetun arvon, joka on 25 ja 45 s välillä; nosta se (esimerkiksi arvoon 120 s), jos tavalliset lyhyet tauot merkitään.",
+      "label": "Poikkeaman vähimmäiskesto"
+    },
     "auto_label_confidence": {
       "doc": "Jos samankaltaisuus syklin lopussa on tämä tai enemmän, ohjelma merkitään kysymättä. Nosta sitä suuremman varmuuden saamiseksi; laske sitä, jos haluat merkitä useampia syklejä automaattisesti. Pidä se suurempana kuin Oppimisen samankaltaisuus.",
       "label": "Automaattimerkinnän samankaltaisuus"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Poikkeamamerkinnät"
+    },
     "auto_labeling": {
       "label": "Automaattiset merkinnät"
     },

@@ -1280,6 +1280,10 @@
       "doc": "Un impulso sopra questa potenza conta come un nuovo ciclo vero, non come rotazione. Impostalo appena sopra la potenza dei tuoi impulsi di rotazione.",
       "label": "Potenza massima antirughe"
     },
+    "artifact_min_duration": {
+      "doc": "Durata minima perché una pausa, un calo o un picco venga segnato come anomalia in un ciclo. 0 mantiene il valore integrato da 25 a 45 s; aumentalo (per esempio a 120 s) se vengono segnate normali pause brevi.",
+      "label": "Durata minima anomalia"
+    },
     "auto_label_confidence": {
       "doc": "Somiglianza a fine ciclo oltre la quale il programma viene etichettato senza chiedere. Alzala per avere più certezza; abbassala per etichettare più cicli in automatico. Tienila sopra la Somiglianza per l'apprendimento.",
       "label": "Somiglianza per l'etichettatura automatica"
@@ -1642,6 +1646,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Segni di anomalia"
+    },
     "auto_labeling": {
       "label": "Etichettatura automatica"
     },

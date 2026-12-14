@@ -1374,6 +1374,10 @@
       "doc": "Pulz nad tímto výkonem se počítá jako skutečný nový cyklus, ne jako otáčení bubnu. Nastavte těsně nad výkon pulzů bubnu.",
       "label": "Max. výkon ochrany před zmačkáním"
     },
+    "artifact_min_duration": {
+      "doc": "Délka, od které se pauza, pokles nebo špička v cyklu označí jako anomálie. 0 ponechá vestavěnou hodnotu 25 až 45 s; pokud se označují běžné krátké pauzy, zvyšte ji (například na 120 s).",
+      "label": "Minimální délka anomálie"
+    },
     "auto_label_confidence": {
       "doc": "Podobnost na konci cyklu, od které se program označí bez dotazu. Zvyšte pro větší jistotu; snižte, aby se automaticky označovalo více cyklů. Držte nad Podobností pro učení.",
       "label": "Podobnost pro auto-označení"
@@ -1736,6 +1740,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Značky anomálií"
+    },
     "auto_labeling": {
       "label": "Automatické označování"
     },

@@ -1347,6 +1347,10 @@
       "doc": "Sellest suurema võimsusega impulss loetakse tõeliseks uueks tsükliks, mitte trumli pöörlemiseks. Seadke see veidi üle oma trummelimpulsi võimsuse.",
       "label": "Maks Kortsudevastane Võimsus"
     },
+    "artifact_min_duration": {
+      "doc": "Lühim paus, langus või hüpe, mis tsüklis anomaaliana märgitakse. 0 jätab alles sisseehitatud 25 kuni 45 s; suurendage väärtust (näiteks 120 s-ni), kui tavalised lühikesed pausid märgitakse.",
+      "label": "Anomaalia Minimaalne Kestus"
+    },
     "auto_label_confidence": {
       "doc": "Sarnasus tsükli lõpus, millest alates programm märgistatakse küsimata. Suurendage seda suurema kindluse jaoks; vähendage, et rohkem tsükleid automaatselt märgistada. Hoidke see suurem kui Õppimise Sarnasus.",
       "label": "Automaatse Sildi Sarnasus"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomaaliate Tähised"
+    },
     "auto_labeling": {
       "label": "Automaatne Sildistamine"
     },

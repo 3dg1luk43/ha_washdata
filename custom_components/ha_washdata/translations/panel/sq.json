@@ -1316,6 +1316,10 @@
             "doc": "Një puls mbi këtë fuqi llogaritet si cikël i ri i vërtetë, jo si rrotullim. Vendoseni pak mbi fuqinë e pulseve të rrotullimit.",
             "label": "Fuqia maks. kundër rrudhave"
         },
+        "artifact_min_duration": {
+            "doc": "Kohëzgjatja nga e cila një pauzë, rënie ose majë në cikël shënohet si anomali. 0 mban vlerën e integruar nga 25 deri në 45 s; rriteni (për shembull në 120 s) nëse shënohen pauza të shkurtra normale.",
+            "label": "Kohëzgjatja minimale e anomalisë"
+        },
         "auto_label_confidence": {
             "doc": "Ngjashmëria në fund të ciklit, në ose mbi të cilën programi etiketohet pa pyetur. Rriteni për më shumë siguri; uleni për të etiketuar automatikisht më shumë cikle. Mbajeni më të lartë se Ngjashmëria e të mësuarit.",
             "label": "Ngjashmëria e etiketimit automatik"
@@ -1682,6 +1686,9 @@
         }
     },
     "setting_group": {
+        "anomaly_marks": {
+            "label": "Shenjat e anomalive"
+        },
         "auto_labeling": {
             "label": "Etiketim automatik"
         },

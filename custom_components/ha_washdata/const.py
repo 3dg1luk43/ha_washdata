@@ -729,6 +729,13 @@ DEFAULT_DELAY_START_DETECT_ENABLED = False
 DEFAULT_DELAY_CONFIRM_SECONDS = 60.0  # s - sustained standby before DELAY_WAIT engages
 DEFAULT_DELAY_TIMEOUT_HOURS = 8.0  # h - give up waiting after this long
 
+# #565: the shortest pause, dip or spike marked as a cycle anomaly, in seconds.
+# 0 keeps the built-in minimums (25 s pause, 45 s dip, 30 s spike); a larger value
+# raises all three to it, never lowers them. Two readings of a plug read every 30 s
+# already span 25 s, so a normal short pause was marked. Display only.
+CONF_ARTIFACT_MIN_DURATION = "artifact_min_duration"
+DEFAULT_ARTIFACT_MIN_DURATION = 0
+
 # Pump Monitor settings (pump device type only)
 CONF_PUMP_STUCK_DURATION = "pump_stuck_duration"  # Seconds before a running pump is flagged as stuck
 DEFAULT_PUMP_STUCK_DURATION = 1800  # 30 min - typical sump pump runs <60 s; 30 min implies motor is jammed

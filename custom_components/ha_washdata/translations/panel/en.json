@@ -1354,6 +1354,10 @@
       "doc": "A pulse above this power counts as a real new cycle, not a tumble. Set it just above your tumble-pulse power.",
       "label": "Max Anti-Wrinkle Power"
     },
+    "artifact_min_duration": {
+      "doc": "Shortest pause, dip or spike marked as an anomaly on a cycle. 0 keeps the built-in 25 to 45 s; raise it (for example to 120 s) if normal short pauses get marked.",
+      "label": "Minimum Anomaly Length"
+    },
     "auto_label_confidence": {
       "doc": "Similarity at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Similarity.",
       "label": "Auto-Label Similarity"
@@ -1720,6 +1724,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomaly Marks"
+    },
     "auto_labeling": {
       "label": "Auto-Labeling"
     },

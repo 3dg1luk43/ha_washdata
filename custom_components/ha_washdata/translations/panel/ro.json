@@ -1262,6 +1262,10 @@
       "doc": "Un impuls peste această putere contează ca un ciclu nou real, nu ca rotire. Setați-l chiar peste puterea impulsurilor dvs. de rotire.",
       "label": "Putere Maximă Anti-Șifonare"
     },
+    "artifact_min_duration": {
+      "doc": "Durata minimă de la care o pauză, o scădere sau un vârf este marcat ca anomalie într-un ciclu. 0 păstrează valoarea integrată de 25 până la 45 s; măriți valoarea (de exemplu la 120 s) dacă sunt marcate pauze scurte normale.",
+      "label": "Durata Minimă a Anomaliei"
+    },
     "auto_label_confidence": {
       "doc": "Asemănarea la finalul ciclului de la care programul este etichetat fără întrebare. Creșteți-o pentru mai multă certitudine; scădeți-o pentru a eticheta automat mai multe cicluri. Păstrați-o peste „Asemănare pentru învățare”.",
       "label": "Asemănare pentru etichetare automată"
@@ -1624,6 +1628,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Marcaje de Anomalie"
+    },
     "auto_labeling": {
       "label": "Etichetare Automată"
     },

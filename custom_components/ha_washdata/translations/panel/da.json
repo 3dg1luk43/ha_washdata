@@ -1347,6 +1347,10 @@
       "doc": "En puls over denne effekt tæller som en rigtig ny cyklus, ikke som tromlebevægelse. Sæt den lige over effekten af dine tromlepulser.",
       "label": "Maks. anti-rynkeeffekt"
     },
+    "artifact_min_duration": {
+      "doc": "Korteste pause, dyk eller spids, der markeres som anomali i en cyklus. 0 beholder de indbyggede 25 til 45 s; hæv værdien (for eksempel til 120 s), hvis normale korte pauser bliver markeret.",
+      "label": "Minimum anomalilængde"
+    },
     "auto_label_confidence": {
       "doc": "Lighed ved cyklusslut, ved eller over hvilken programmet mærkes uden at spørge. Hæv den for mere sikkerhed; sænk den for at mærke flere cyklusser automatisk. Hold den over \"Lighed for læring\".",
       "label": "Lighed for auto-mærkning"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomalimarkeringer"
+    },
     "auto_labeling": {
       "label": "Automatisk mærkning"
     },

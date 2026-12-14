@@ -1374,6 +1374,10 @@
       "doc": "Impuls powyżej tej mocy liczy się jako prawdziwy nowy cykl, a nie obracanie bębna. Ustaw tuż powyżej mocy impulsów obracania.",
       "label": "Maks. Moc Antygniotowa"
     },
+    "artifact_min_duration": {
+      "doc": "Minimalny czas, od którego pauza, spadek lub skok mocy w cyklu jest oznaczany jako anomalia. 0 zachowuje wbudowaną wartość od 25 do 45 s; zwiększ ją (na przykład do 120 s), jeśli oznaczane są zwykłe krótkie pauzy.",
+      "label": "Minimalna Długość Anomalii"
+    },
     "auto_label_confidence": {
       "doc": "Podobieństwo na koniec cyklu, od którego program jest oznaczany bez pytania. Podnieś dla większej pewności; obniż, aby automatycznie oznaczać więcej cykli. Utrzymuj powyżej Podobieństwa Uczenia.",
       "label": "Podobieństwo Automatycznego Etykietowania"
@@ -1736,6 +1740,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Oznaczenia Anomalii"
+    },
     "auto_labeling": {
       "label": "Automatyczne Etykietowanie"
     },

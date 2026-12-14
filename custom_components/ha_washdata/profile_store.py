@@ -3669,6 +3669,9 @@ class ProfileStore:
         # Pushed in by the manager from entry options, the way energy_mode is; the store
         # has no access to them itself. Defaults to all three, i.e. pre-setting behaviour.
         self._evidence_sources: tuple[str, ...] = tuple(PROFILE_EVIDENCE_SOURCES)
+        # #565: the shortest anomaly mark in seconds, pushed in by the manager from
+        # the entry options. 0 = the built-in minimums of detect_cycle_artifacts.
+        self._artifact_min_duration_s: float = 0.0
         self._save_debug_traces = save_debug_traces
         # One summary per stored trace (keyed by its power_data object) and the stop
         # levels each carries its pauses at, pinned by the manager: what the profile
@@ -4598,6 +4601,36 @@ class ProfileStore:
     @device_type.setter
     def device_type(self, value: str | None) -> None:
         self._set_match_setting("_device_type", value)
+
+    @property
+    def artifact_min_duration_s(self) -> float:
+        """The shortest pause, dip or spike marked as an anomaly (#565); 0 = built-in."""
+        return self._artifact_min_duration_s
+
+    @artifact_min_duration_s.setter
+    def artifact_min_duration_s(self, value: Any) -> None:
+        """A finite, non-negative number of seconds; anything else reads as 0."""
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError, OverflowError):
+            seconds = 0.0
+        if isinstance(value, bool) or not math.isfinite(seconds) or seconds < 0:
+            seconds = 0.0
+        self._artifact_min_duration_s = seconds
+
+    async def async_refresh_all_cycle_artifacts(self) -> int:
+        """Recompute every stored cycle's anomaly marks and save if any changed.
+
+        After a change of ``artifact_min_duration_s`` (#565): the marks are cached on
+        the cycles and otherwise refreshed only nightly or for the profile a cycle
+        end touched.
+        """
+        changed = self._apply_cycle_artifact_updates(
+            await self.hass.async_add_executor_job(self._collect_cycle_artifact_updates, None)
+        )
+        if changed:
+            await self.async_save()
+        return changed
 
     @property
     def evidence_sources(self) -> tuple[str, ...]:
@@ -11866,7 +11899,14 @@ class ProfileStore:
                 else:
                     states.append("ok")
 
-            min_dur = {"pause": 25.0, "dip": 45.0, "spike": 30.0}
+            # #565: a user minimum raises the built-in ones, never lowers them.
+            floor = self.artifact_min_duration_s
+            if not isinstance(floor, (int, float)) or isinstance(floor, bool):
+                floor = 0.0
+            min_dur = {
+                kind: max(builtin, float(floor))
+                for kind, builtin in (("pause", 25.0), ("dip", 45.0), ("spike", 30.0))
+            }
             sev_scale = {"pause": 300.0, "dip": 600.0, "spike": 300.0}
             events: list[dict[str, Any]] = []
             n = len(states)

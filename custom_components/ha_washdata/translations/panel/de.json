@@ -1343,6 +1343,10 @@
       "doc": "Ein Impuls über dieser Leistung gilt als echter neuer Zyklus, nicht als Trommelbewegung. Knapp über der Leistung Ihrer Trommelimpulse einstellen.",
       "label": "Max. Knitterschutzleistung"
     },
+    "artifact_min_duration": {
+      "doc": "Kürzeste Dauer, ab der eine Pause, ein Einbruch oder eine Spitze in einem Zyklus als Anomalie markiert wird. 0 behält die eingebauten 25 bis 45 s; erhöhen Sie den Wert (zum Beispiel auf 120 s), wenn normale kurze Pausen markiert werden.",
+      "label": "Mindestdauer für Anomalien"
+    },
     "auto_label_confidence": {
       "doc": "Ähnlichkeit am Zyklusende, ab der das Programm ohne Rückfrage beschriftet wird. Erhöhen für mehr Sicherheit; senken, um mehr Zyklen automatisch zu beschriften. Über „Ähnlichkeit fürs Lernen“ halten.",
       "label": "Ähnlichkeit für automatische Beschriftung"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomalie-Markierungen"
+    },
     "auto_labeling": {
       "label": "Automatische Beschriftung"
     },

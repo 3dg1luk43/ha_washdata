@@ -1347,6 +1347,10 @@
       "doc": "En puls över den här effekten räknas som en riktig ny cykel, inte som tumling. Ställ in den strax över effekten på dina tumlingspulser.",
       "label": "Maks. skrynkelskyddseffekt"
     },
+    "artifact_min_duration": {
+      "doc": "Kortaste paus, dipp eller topp som markeras som anomali i en cykel. 0 behåller de inbyggda 25 till 45 s; höj värdet (till exempel till 120 s) om vanliga korta pauser markeras.",
+      "label": "Minsta anomalilängd"
+    },
     "auto_label_confidence": {
       "doc": "Likhet vid cykelslut vid eller över vilken programmet märks utan att fråga. Höj den för mer säkerhet; sänk den för att märka fler cykler automatiskt. Håll den över \"Likhet för inlärning\".",
       "label": "Likhet för automärkning"
@@ -1709,6 +1713,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomalimarkeringar"
+    },
     "auto_labeling": {
       "label": "Automatisk märkning"
     },

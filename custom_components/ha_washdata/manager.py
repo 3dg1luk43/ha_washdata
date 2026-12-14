@@ -73,6 +73,7 @@ from .const import (
     CADENCE_RESET_FROM_STATES,
     DOMAIN,
     CONF_POWER_SENSOR,
+    CONF_ARTIFACT_MIN_DURATION,
     CONF_PROFILE_EVIDENCE_SOURCES,
     CONF_MIN_POWER,
     CONF_OFF_DELAY,
@@ -148,6 +149,7 @@ from .const import (
     DEFAULT_NOTIFY_BEFORE_END_MINUTES,
     DEFAULT_PROFILE_UNMATCH_THRESHOLD,
     DEFAULT_PROGRESS_RESET_DELAY,
+    DEFAULT_ARTIFACT_MIN_DURATION,
     DEFAULT_PROFILE_EVIDENCE_SOURCES,
     DEFAULT_LEARNING_CONFIDENCE,
     DEFAULT_AUTO_MAINTENANCE,
@@ -1151,6 +1153,9 @@ class WashDataManager:
         # options, so the manager pushes this in (same as energy_mode above).
         self.profile_store.evidence_sources = config_entry.options.get(
             CONF_PROFILE_EVIDENCE_SOURCES, DEFAULT_PROFILE_EVIDENCE_SOURCES
+        )
+        self.profile_store.artifact_min_duration_s = config_entry.options.get(
+            CONF_ARTIFACT_MIN_DURATION, DEFAULT_ARTIFACT_MIN_DURATION
         )
         self.learning_manager = LearningManager(
             hass, self.entry_id, self.profile_store, self.device_type,
@@ -3501,6 +3506,15 @@ class WashDataManager:
             # reload/unload mid-rebuild must be able to cancel it before the store is
             # swapped out (see _spawn_tracked).
             self._spawn_tracked(self._async_rebuild_envelopes_and_save())
+
+        # #565: the stored anomaly marks follow a new minimum length now, not at the
+        # nightly maintenance.
+        _prev_artifact_min = self.profile_store.artifact_min_duration_s
+        self.profile_store.artifact_min_duration_s = config_entry.options.get(
+            CONF_ARTIFACT_MIN_DURATION, DEFAULT_ARTIFACT_MIN_DURATION
+        )
+        if self.profile_store.artifact_min_duration_s != _prev_artifact_min:
+            self._spawn_tracked(self.profile_store.async_refresh_all_cycle_artifacts())
 
         # Pump Monitor setting
         self._pump_stuck_duration = int(

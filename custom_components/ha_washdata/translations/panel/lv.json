@@ -1351,6 +1351,10 @@
       "doc": "Impulss virs šīs jaudas tiek uzskatīts par īstu jaunu ciklu, nevis griešanos. Iestatiet to nedaudz virs griešanās impulsa jaudas.",
       "label": "Maks. pretgrumbu jauda"
     },
+    "artifact_min_duration": {
+      "doc": "Ilgums, no kura pauze, kritums vai smaile ciklā tiek atzīmēta kā anomālija. 0 saglabā iebūvēto vērtību no 25 līdz 45 s; palieliniet to (piemēram, līdz 120 s), ja tiek atzīmētas parastas īsas pauzes.",
+      "label": "Minimālais anomālijas ilgums"
+    },
     "auto_label_confidence": {
       "doc": "Līdzība cikla beigās, no kuras programma tiek marķēta bez jautāšanas. Paaugstiniet to lielākai noteiktībai; samaziniet, lai automātiski marķētu vairāk ciklu. Turiet to virs Mācīšanās līdzības.",
       "label": "Automātiskās marķēšanas līdzība"
@@ -1713,6 +1717,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Anomāliju atzīmes"
+    },
     "auto_labeling": {
       "label": "Automātiskā marķēšana"
     },

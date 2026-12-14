@@ -1280,6 +1280,10 @@
       "doc": "Um impulso acima desta potência conta como um novo ciclo real, não como rotação. Defina-o logo acima da potência dos seus impulsos de rotação.",
       "label": "Potência Máxima Anti-Vincos"
     },
+    "artifact_min_duration": {
+      "doc": "Duração mínima para que uma pausa, queda ou pico seja marcado como anomalia num ciclo. 0 mantém o valor incorporado de 25 a 45 s; aumente o valor (por exemplo, para 120 s) se pausas curtas normais forem marcadas.",
+      "label": "Duração Mínima da Anomalia"
+    },
     "auto_label_confidence": {
       "doc": "Semelhança no fim do ciclo a partir da qual o programa é rotulado sem perguntar. Aumente-a para mais certeza; reduza-a para rotular mais ciclos automaticamente. Mantenha-a acima da Semelhança de Aprendizagem.",
       "label": "Semelhança de Rotulagem Automática"
@@ -1642,6 +1646,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Marcas de Anomalia"
+    },
     "auto_labeling": {
       "label": "Rotulagem Automática"
     },

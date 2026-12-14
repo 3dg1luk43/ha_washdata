@@ -1280,6 +1280,10 @@
       "doc": "Un pulso por encima de esta potencia cuenta como un ciclo nuevo real, no como giro. Ajústelo justo por encima de la potencia de sus pulsos de giro.",
       "label": "Potencia máxima antiarrugas"
     },
+    "artifact_min_duration": {
+      "doc": "Duración mínima para que una pausa, caída o pico se marque como anomalía en un ciclo. 0 mantiene el valor integrado de 25 a 45 s; aumente el valor (por ejemplo, a 120 s) si se marcan pausas cortas normales.",
+      "label": "Duración mínima de anomalía"
+    },
     "auto_label_confidence": {
       "doc": "Similitud al final del ciclo a partir de la cual el programa se etiqueta sin preguntar. Súbala para tener más certeza; bájela para etiquetar más ciclos automáticamente. Manténgala por encima de la Similitud de aprendizaje.",
       "label": "Similitud de etiquetado automático"
@@ -1642,6 +1646,9 @@
     }
   },
   "setting_group": {
+    "anomaly_marks": {
+      "label": "Marcas de anomalía"
+    },
     "auto_labeling": {
       "label": "Etiquetado automático"
     },
