@@ -769,8 +769,7 @@
         "chg_src_store": "a Közösségi boltból",
         "chg_src_undo_import": "visszaállítva az Importálás visszavonása művelettel",
         "chg_src_import": "importálásból",
-        "sug_safety_fix": "Szükséges javítás",
-        "program_options": "Programopciók"
+        "sug_safety_fix": "Szükséges javítás"
     },
     "log": {
         "all_levels": "Minden szinten",
@@ -1214,8 +1213,7 @@
         "extend_overlaps": "A vége nem tolható a következő ciklus kezdete utánra.",
         "extend_too_far": "A vége legfeljebb 4 órával tolható a rögzített ciklus utánra.",
         "extend_not_live": "Csak az ezen eszköz által rögzített ciklus hosszabbítható meg.",
-        "toast_cancel_failed": "Megszakítás sikertelen: {error}",
-        "review_program_options_tip": "Opciók, amelyekkel ez a ciklus elindult, például extra öblítés. Csak saját tájékoztatásra: sem az egyeztetés, sem a tanulás nem használja."
+        "toast_cancel_failed": "Megszakítás sikertelen: {error}"
     },
     "phase_desc": {
         "anti_crease": "Alkalmankénti rövid dobforgások a befejezés után a ráncok csökkentése érdekében.",
@@ -2399,8 +2397,5 @@
         "pump_stuck": {
             "name": "Szivattyú elakadt"
         }
-    },
-    "program_option": {
-        "extra_rinse": "Extra öblítés"
     }
 }

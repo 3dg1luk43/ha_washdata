@@ -688,8 +688,7 @@
     "chg_src_store": "depuis la boutique communautaire",
     "chg_src_undo_import": "restauré par « Annuler l'importation »",
     "chg_src_import": "depuis une importation",
-    "sug_safety_fix": "Correction nécessaire",
-    "program_options": "Options du programme"
+    "sug_safety_fix": "Correction nécessaire"
   },
   "log": {
     "all_levels": "Tous niveaux",
@@ -1147,8 +1146,7 @@
     "extend_overlaps": "La fin ne peut pas dépasser le début du cycle suivant.",
     "extend_too_far": "La fin peut dépasser le cycle enregistré de 4 h au maximum.",
     "extend_not_live": "Seul un cycle enregistré par cet appareil peut être prolongé.",
-    "toast_cancel_failed": "Échec de l'annulation : {error}",
-    "review_program_options_tip": "Options choisies au lancement de ce cycle, par exemple un rinçage supplémentaire. Pour votre propre référence : non utilisées par la correspondance ni par l'apprentissage."
+    "toast_cancel_failed": "Échec de l'annulation : {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lave-vaisselle : secondes sous le Seuil d'arrêt depuis la dernière activité nécessaires pour mettre fin à l'attente de la vidange finale après la durée attendue",
@@ -2422,8 +2420,5 @@
     "pump_stuck": {
       "name": "Pompe bloquée"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Rinçage supplémentaire"
   }
 }

@@ -1384,22 +1384,6 @@ DEVICE_TYPES = {
     DEVICE_TYPE_OTHER: "Threshold Device",
 }
 
-# #556: the options a program ran with (an extra rinse, ...), flagged by hand on a
-# stored cycle. The cycle's ``program_options`` is a list of these keys; a key not
-# listed here is dropped on write and an empty list removes the field. Separate
-# from the review tags (``ml_review.tags``: what went wrong). Display only: no
-# matching, learning, envelope, ETA, suggestion or end gate reads it. Add a key
-# here, with its panel label (``program_option.<key>``), to offer another option.
-CYCLE_PROGRAM_OPTIONS_KEY = "program_options"
-CYCLE_PROGRAM_OPTION_EXTRA_RINSE = "extra_rinse"
-CYCLE_PROGRAM_OPTIONS: tuple[str, ...] = (CYCLE_PROGRAM_OPTION_EXTRA_RINSE,)
-# The device types whose cycles can carry them (the panel offers the row there).
-CYCLE_PROGRAM_OPTION_DEVICE_TYPES = frozenset({
-    DEVICE_TYPE_WASHING_MACHINE,
-    DEVICE_TYPE_WASHER_DRYER,
-    DEVICE_TYPE_DISHWASHER,
-})
-
 # 0.5.9: an entry on a removed device type migrates to DEVICE_TYPE_GENERIC (full
 # matching and learning), and every setting where the old type ran on a default of
 # its own keeps that value as an explicit option, so the detector it runs does not

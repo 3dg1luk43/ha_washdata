@@ -785,8 +785,7 @@
     "chg_src_store": "iz Skupnostne trgovine",
     "chg_src_undo_import": "obnovljeno z »Razveljavi uvoz«",
     "chg_src_import": "iz uvoza",
-    "sug_safety_fix": "Nujen popravek",
-    "program_options": "Možnosti programa"
+    "sug_safety_fix": "Nujen popravek"
   },
   "log": {
     "all_levels": "Vse ravni",
@@ -1260,8 +1259,7 @@
     "extend_overlaps": "Konca ni mogoče premakniti čez začetek naslednjega cikla.",
     "extend_too_far": "Konec je mogoče premakniti največ 4 h za zabeleženi cikel.",
     "extend_not_live": "Podaljšati je mogoče le cikel, ki ga je zabeležila ta naprava.",
-    "toast_cancel_failed": "Preklic ni uspel: {error}",
-    "review_program_options_tip": "Možnosti, s katerimi je bil zagnan ta cikel, na primer dodatno izpiranje. Samo za lastno referenco: ne uporabljajo se pri ujemanju ali učenju."
+    "toast_cancel_failed": "Preklic ni uspel: {error}"
   },
   "phase_desc": {
     "anti_crease": "Občasno kratko vrtenje bobna po zaključku za preprečevanje gub na oblačilih.",
@@ -2449,8 +2447,5 @@
     "pump_stuck": {
       "name": "Črpalka se je zataknila"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Dodatno izpiranje"
   }
 }

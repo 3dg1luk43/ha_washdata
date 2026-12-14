@@ -785,8 +785,7 @@
     "chg_src_store": "z Komunitního obchodu",
     "chg_src_undo_import": "obnoveno akcí „Vrátit import zpět“",
     "chg_src_import": "z importu",
-    "sug_safety_fix": "Nutná oprava",
-    "program_options": "Možnosti programu"
+    "sug_safety_fix": "Nutná oprava"
   },
   "log": {
     "all_levels": "Všechny úrovně",
@@ -1260,8 +1259,7 @@
     "extend_overlaps": "Konec nelze posunout za začátek dalšího cyklu.",
     "extend_too_far": "Konec lze posunout nejvýše 4 h za zaznamenaný cyklus.",
     "extend_not_live": "Prodloužit lze jen cyklus, který zaznamenalo toto zařízení.",
-    "toast_cancel_failed": "Zrušení se nezdařilo: {error}",
-    "review_program_options_tip": "Možnosti, se kterými byl tento cyklus spuštěn, například extra máchání. Jen pro vaši potřebu: párování ani učení je nepoužívá."
+    "toast_cancel_failed": "Zrušení se nezdařilo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Občasné krátké otáčení bubnu po dokončení cyklu pro prevenci mačkání.",
@@ -2449,8 +2447,5 @@
     "pump_stuck": {
       "name": "Čerpadlo zaseknuté"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Extra máchání"
   }
 }

@@ -769,8 +769,7 @@
     "chg_src_store": "uit de communitystore",
     "chg_src_undo_import": "hersteld door \"Import ongedaan maken\"",
     "chg_src_import": "uit een import",
-    "sug_safety_fix": "Correctie",
-    "program_options": "Programma-opties"
+    "sug_safety_fix": "Correctie"
   },
   "log": {
     "all_levels": "Alle niveaus",
@@ -1214,8 +1213,7 @@
     "extend_overlaps": "Het einde kan niet voorbij het begin van de volgende cyclus worden verplaatst.",
     "extend_too_far": "Het einde kan maximaal 4 uur voorbij de vastgelegde cyclus worden verplaatst.",
     "extend_not_live": "Alleen een cyclus die dit apparaat heeft vastgelegd, kan worden verlengd.",
-    "toast_cancel_failed": "Annuleren mislukt: {error}",
-    "review_program_options_tip": "Opties waarmee deze cyclus is gestart, zoals extra spoelen. Alleen voor uw eigen overzicht: herkenning en leren gebruiken ze niet."
+    "toast_cancel_failed": "Annuleren mislukt: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Vaatwasser: seconden onder de Stopdrempel sinds de laatste activiteit die nodig zijn om na de verwachte duur het wachten op het laatste wegpompen te beëindigen",
@@ -2399,8 +2397,5 @@
     "pump_stuck": {
       "name": "Pomp vastgelopen"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Extra spoelen"
   }
 }

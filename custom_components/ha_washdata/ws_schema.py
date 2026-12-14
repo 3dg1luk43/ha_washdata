@@ -405,14 +405,6 @@ class UndoImportResponse(TypedDict):
 
 # ─── Shared constants ──────────────────────────────────────────────────────────
 
-class CycleProgramOptions(TypedDict):
-    """#556: the per-cycle program option keys (``const.CYCLE_PROGRAM_OPTIONS``)
-    and the device types that offer them."""
-
-    options: list[str]
-    device_types: list[str]
-
-
 class GetConstantsResponse(TypedDict):
     version: str
     icon_url: str | None
@@ -426,7 +418,6 @@ class GetConstantsResponse(TypedDict):
     store_web_origin: str
     store_prefs: dict[str, Any]
     pg_match_defaults: dict[str, Any]
-    cycle_program_options: CycleProgramOptions
 
 
 # ─── Suggestions ───────────────────────────────────────────────────────────────
@@ -506,20 +497,11 @@ class GetCyclePowerDataResponse(_GetCyclePowerDataBase, total=False):
     labelable: bool
     editable: bool
     trimmable: bool
-    # #556: the program options flagged on the cycle (empty when none).
-    program_options: list[str]
     cycle_origin: str
     # Spread from `**meta` when the cycle has a matched profile and
     # `expected_curve_for_cycle` succeeds, so it is optional rather than absent:
     # the panel draws the expected curve from it.
     expected: list[list[float]] | None
-
-
-class SetCycleProgramOptionsResponse(TypedDict):
-    """#556: ``options`` is what was stored (unknown keys dropped; ``[]`` = none)."""
-
-    success: bool
-    options: list[str]
 
 
 class GetCycleContextResponse(TypedDict):
@@ -1074,7 +1056,6 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "trigger_ml_training": StartTaskResponse,
     "revert_ml_models": SuccessResponse,
     "set_ml_review": SuccessResponse,
-    "set_cycle_program_options": SetCycleProgramOptionsResponse,
     "pause_cycle": OkResponse,
     "resume_cycle": OkResponse,
     "terminate_cycle": TerminateCycleResponse,
@@ -1366,11 +1347,6 @@ WS_COMMANDS: dict[str, dict] = {
         _p("golden", "bool", False),
         _p("tags", "list[str]", False),
         _p("notes", "str", False),
-    ]},
-    "set_cycle_program_options": {"params": [
-        _entry(),
-        _p("cycle_id", "str"),
-        _p("options", "list[str]"),
     ]},
     "pause_cycle": {"params": [_entry()]},
     "resume_cycle": {"params": [_entry()]},

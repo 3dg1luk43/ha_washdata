@@ -785,8 +785,7 @@
     "chg_src_store": "z Komunitného obchodu",
     "chg_src_undo_import": "obnovené akciou „Vrátiť import späť“",
     "chg_src_import": "z importu",
-    "sug_safety_fix": "Nutná oprava",
-    "program_options": "Možnosti programu"
+    "sug_safety_fix": "Nutná oprava"
   },
   "log": {
     "all_levels": "Všetky úrovne",
@@ -1260,8 +1259,7 @@
     "extend_overlaps": "Koniec nemožno posunúť za začiatok ďalšieho cyklu.",
     "extend_too_far": "Koniec možno posunúť najviac o 4 h za zaznamenaný cyklus.",
     "extend_not_live": "Predĺžiť možno len cyklus, ktorý zaznamenalo toto zariadenie.",
-    "toast_cancel_failed": "Zrušenie zlyhalo: {error}",
-    "review_program_options_tip": "Možnosti, s ktorými bol tento cyklus spustený, napríklad extra plákanie. Iba pre vašu potrebu: priraďovanie ani učenie ich nepoužíva."
+    "toast_cancel_failed": "Zrušenie zlyhalo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Príležitostné krátke otáčanie bubna po dokončení na predchádzanie krčeniu oblečenia.",
@@ -2449,8 +2447,5 @@
     "pump_stuck": {
       "name": "Čerpadlo zaseknuté"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Extra plákanie"
   }
 }

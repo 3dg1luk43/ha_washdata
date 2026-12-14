@@ -45,9 +45,6 @@ from .usage_stats import usage_summary
 from .const import (
     STATE_ENDING,
     CORRECTION_KEYS,
-    CYCLE_PROGRAM_OPTION_DEVICE_TYPES,
-    CYCLE_PROGRAM_OPTIONS,
-    CYCLE_PROGRAM_OPTIONS_KEY,
     EndGate,
     BACKFILL_TAIL_TRACE_KEY,
     coerce_numeric_option,
@@ -2224,8 +2221,6 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_get_ml_comparison,
         # ML Lab review write-back (Stage 4b)
         ws_set_ml_review,
-        # A cycle's program options, display only (#556)
-        ws_set_cycle_program_options,
         # On-device ML training (status + manual trigger + models revert)
         ws_get_ml_training_status, ws_trigger_ml_training, ws_revert_ml_models,
         # Cycle controls (pause / resume / finish / cancel)
@@ -5739,11 +5734,6 @@ def ws_get_constants(
             # Community-store display/behaviour preferences (declarative; see
             # store_account._DEFAULT_PREFS + the panel's _STORE_PREFS list).
             "store_prefs": store_account.get_prefs(hass),
-            # #556: the per-cycle program options and the device types offering them.
-            "cycle_program_options": {
-                "options": list(CYCLE_PROGRAM_OPTIONS),
-                "device_types": sorted(CYCLE_PROGRAM_OPTION_DEVICE_TYPES),
-            },
         },
     )
 
@@ -6328,11 +6318,6 @@ async def ws_get_cycle_power_data(
             meta["artifacts"] = (artifacts or []) if samples else []
             # HA restart gaps recorded during this cycle (for panel shading).
             meta["restart_gaps"] = cycle.get("restart_gaps") or []
-            # #556: the options the program ran with, as flagged by the user.
-            from .profile_store import normalize_program_options  # pylint: disable=import-outside-toplevel
-            meta[CYCLE_PROGRAM_OPTIONS_KEY] = normalize_program_options(
-                cycle.get(CYCLE_PROGRAM_OPTIONS_KEY)
-            )
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug("Error getting cycle power data %s: %s", cycle_id, exc)
 
@@ -8092,48 +8077,6 @@ async def ws_set_ml_review(
         connection.send_error(msg["id"], "not_found", str(exc))
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "ha_washdata/set_cycle_program_options",
-        vol.Required("entry_id"): str,
-        vol.Required("cycle_id"): str,
-        vol.Required("options"): [str],
-    }
-)
-@websocket_api.async_response
-async def ws_set_cycle_program_options(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict[str, Any],
-) -> None:
-    """Replace a stored cycle's program options (#556), e.g. ``["extra_rinse"]``.
-
-    Separate from the review tags. Unknown keys are dropped, ``[]`` clears them;
-    the reply's ``options`` is what was kept. Refused on a device type that does
-    not offer them (``CYCLE_PROGRAM_OPTION_DEVICE_TYPES``). Display only.
-    """
-    entry_id: str = msg["entry_id"]
-    manager = _get_manager(hass, entry_id)
-    if manager is None:
-        _err_not_found(connection, msg["id"], entry_id)
-        return
-    if getattr(manager, "device_type", None) not in CYCLE_PROGRAM_OPTION_DEVICE_TYPES:
-        connection.send_error(
-            msg["id"], "not_supported", "This device type has no program options"
-        )
-        return
-    try:
-        kept = await manager.profile_store.set_cycle_program_options(
-            msg["cycle_id"], msg["options"]
-        )
-    except ValueError as exc:
-        connection.send_error(msg["id"], "not_found", str(exc))
-        return
-    _send_result(
-        connection, msg["id"], "set_cycle_program_options", {"success": True, "options": kept}
-    )
 
 
 # ── Cycle Controls ────────────────────────────────────────────────────────────

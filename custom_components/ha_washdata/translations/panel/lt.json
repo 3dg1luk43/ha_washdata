@@ -785,8 +785,7 @@
     "chg_src_store": "iš Bendruomenės parduotuvės",
     "chg_src_undo_import": "atkurta per „Anuliuoti importą“",
     "chg_src_import": "iš importo",
-    "sug_safety_fix": "Būtinas pataisymas",
-    "program_options": "Programos parinktys"
+    "sug_safety_fix": "Būtinas pataisymas"
   },
   "log": {
     "all_levels": "Visi lygiai",
@@ -1260,8 +1259,7 @@
     "extend_overlaps": "Pabaigos negalima perkelti už kito ciklo pradžios.",
     "extend_too_far": "Pabaigą galima perkelti ne daugiau kaip 4 val. už įrašyto ciklo.",
     "extend_not_live": "Pratęsti galima tik ciklą, kurį įrašė šis įrenginys.",
-    "toast_cancel_failed": "Atšaukti nepavyko: {error}",
-    "review_program_options_tip": "Parinktys, su kuriomis buvo paleistas šis ciklas, pavyzdžiui, papildomas skalavimas. Tik jūsų žiniai: nenaudojamos atitikimui ar mokymuisi."
+    "toast_cancel_failed": "Atšaukti nepavyko: {error}"
   },
   "phase_desc": {
     "anti_crease": "Po pagrindinio ciklo būgnas intermitiškai sukasi, kad išvengtų audinių raukšlių.",
@@ -2449,8 +2447,5 @@
     "pump_stuck": {
       "name": "Siurblys įstrigo"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Papildomas skalavimas"
   }
 }

@@ -688,8 +688,7 @@
     "chg_src_store": "din magazinul comunității",
     "chg_src_undo_import": "restaurat prin \"Anulați importul\"",
     "chg_src_import": "dintr-un import",
-    "sug_safety_fix": "Corecție necesară",
-    "program_options": "Opțiuni program"
+    "sug_safety_fix": "Corecție necesară"
   },
   "log": {
     "all_levels": "Toate nivelurile",
@@ -1148,8 +1147,7 @@
     "extend_overlaps": "Sfârșitul nu poate fi mutat după începutul ciclului următor.",
     "extend_too_far": "Sfârșitul poate fi mutat cu cel mult 4 h după ciclul înregistrat.",
     "extend_not_live": "Doar un ciclu înregistrat de acest dispozitiv poate fi prelungit.",
-    "toast_cancel_failed": "Anulare eșuată: {error}",
-    "review_program_options_tip": "Opțiunile cu care a fost pornit acest ciclu, de exemplu o clătire suplimentară. Doar pentru referința dvs.: nu sunt folosite de potrivire sau învățare."
+    "toast_cancel_failed": "Anulare eșuată: {error}"
   },
   "phase_desc": {
     "anti_crease": "Rotiri scurte ocazionale ale tamburului după finalizare pentru a reduce șifonarea.",
@@ -2424,8 +2422,5 @@
     "pump_stuck": {
       "name": "Pompă blocată"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Clătire suplimentară"
   }
 }

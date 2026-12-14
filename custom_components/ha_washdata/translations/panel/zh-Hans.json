@@ -761,8 +761,7 @@
         "chg_src_store": "来自社区商店",
         "chg_src_undo_import": "通过“撤销导入”恢复",
         "chg_src_import": "来自导入",
-        "sug_safety_fix": "必要修复",
-        "program_options": "程序选项"
+        "sug_safety_fix": "必要修复"
     },
     "log": {
         "all_levels": "所有级别",
@@ -1191,8 +1190,7 @@
         "extend_overlaps": "结束点不能移到下一个周期的开始之后。",
         "extend_too_far": "结束点最多可移到已记录周期之后 4 小时。",
         "extend_not_live": "只能延长由此设备记录的周期。",
-        "toast_cancel_failed": "中止失败：{error}",
-        "review_program_options_tip": "本次运行启动时选择的选项，例如额外漂洗。仅供个人参考，不用于匹配或学习。"
+        "toast_cancel_failed": "中止失败：{error}"
     },
     "pg_desc": {
         "completion_min_seconds": "计为真实周期的最短运行时间",
@@ -2374,8 +2372,5 @@
         "pump_stuck": {
             "name": "泵被卡住"
         }
-    },
-    "program_option": {
-        "extra_rinse": "额外漂洗"
     }
 }

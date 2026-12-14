@@ -769,8 +769,7 @@
     "chg_src_store": "úr samfélagsversluninni",
     "chg_src_undo_import": "endurheimt með „Afturkalla innflutning“",
     "chg_src_import": "úr innflutningi",
-    "sug_safety_fix": "Leiðrétting",
-    "program_options": "Valkostir kerfis"
+    "sug_safety_fix": "Leiðrétting"
   },
   "log": {
     "all_levels": "Öll stig",
@@ -1214,8 +1213,7 @@
     "extend_overlaps": "Ekki er hægt að færa endann fram yfir upphaf næstu lotu.",
     "extend_too_far": "Hægt er að færa endann mest 4 klst. fram yfir skráðu lotuna.",
     "extend_not_live": "Aðeins er hægt að lengja lotu sem þetta tæki skráði.",
-    "toast_cancel_failed": "Ekki tókst að hætta við lotuna: {error}",
-    "review_program_options_tip": "Valkostir sem þessi lota var ræst með, til dæmis aukaskolun. Aðeins til eigin viðmiðunar: ekki notaðir við samsvörun eða nám."
+    "toast_cancel_failed": "Ekki tókst að hætta við lotuna: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Uppþvottavél: sekúndur undir Stöðvunarþröskuldi frá síðustu virkni sem þarf til að ljúka biðinni eftir lokaútdælingu að lokinni væntanlegri lengd",
@@ -2399,8 +2397,5 @@
     "pump_stuck": {
       "name": "Dæla föst"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Aukaskolun"
   }
 }

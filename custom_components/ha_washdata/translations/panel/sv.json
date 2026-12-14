@@ -769,8 +769,7 @@
     "chg_src_store": "från gemenskapsbutiken",
     "chg_src_undo_import": "återställd med \"Ångra import\"",
     "chg_src_import": "från en import",
-    "sug_safety_fix": "Korrigering",
-    "program_options": "Programtillval"
+    "sug_safety_fix": "Korrigering"
   },
   "log": {
     "all_levels": "Alla nivåer",
@@ -1214,8 +1213,7 @@
     "extend_overlaps": "Slutet kan inte flyttas förbi starten av nästa cykel.",
     "extend_too_far": "Slutet kan flyttas högst 4 tim förbi den registrerade cykeln.",
     "extend_not_live": "Endast en cykel som den här enheten har registrerat kan förlängas.",
-    "toast_cancel_failed": "Kunde inte avbryta cykeln: {error}",
-    "review_program_options_tip": "Tillval som den här körningen startades med, till exempel extra sköljning. Endast för din egen referens: används inte av matchning eller inlärning."
+    "toast_cancel_failed": "Kunde inte avbryta cykeln: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Diskmaskin: sekunder under Stopptröskel sedan senaste aktiviteten som krävs för att avsluta väntan på den sista tömningen efter den förväntade längden",
@@ -2399,8 +2397,5 @@
     "pump_stuck": {
       "name": "Pumpen fastnad"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Extra sköljning"
   }
 }

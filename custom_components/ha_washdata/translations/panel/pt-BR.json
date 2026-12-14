@@ -688,8 +688,7 @@
     "chg_src_store": "da loja da comunidade",
     "chg_src_undo_import": "restaurado por \"Desfazer importação\"",
     "chg_src_import": "de uma importação",
-    "sug_safety_fix": "Correção necessária",
-    "program_options": "Opções do programa"
+    "sug_safety_fix": "Correção necessária"
   },
   "log": {
     "all_levels": "Todos os níveis",
@@ -1147,8 +1146,7 @@
     "extend_overlaps": "O fim não pode passar do início do próximo ciclo.",
     "extend_too_far": "O fim pode avançar no máximo 4 h além do ciclo registrado.",
     "extend_not_live": "Só é possível estender um ciclo registrado por este dispositivo.",
-    "toast_cancel_failed": "Falha ao cancelar: {error}",
-    "review_program_options_tip": "Opções com que este ciclo foi iniciado, como um enxágue extra. Apenas para sua referência: não são usadas pela correspondência nem pelo aprendizado."
+    "toast_cancel_failed": "Falha ao cancelar: {error}"
   },
   "phase_desc": {
     "anti_crease": "Giros curtos ocasionais após a conclusão para reduzir amassados.",
@@ -2422,8 +2420,5 @@
     "pump_stuck": {
       "name": "Bomba travada"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Enxágue extra"
   }
 }

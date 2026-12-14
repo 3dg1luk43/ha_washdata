@@ -769,8 +769,7 @@
     "chg_src_store": "aus dem Community-Store",
     "chg_src_undo_import": "durch „Import rückgängig machen“ wiederhergestellt",
     "chg_src_import": "aus einem Import",
-    "sug_safety_fix": "Korrektur",
-    "program_options": "Programmoptionen"
+    "sug_safety_fix": "Korrektur"
   },
   "log": {
     "all_levels": "Alle Ebenen",
@@ -1214,8 +1213,7 @@
     "extend_overlaps": "Das Ende kann nicht über den Start des nächsten Zyklus hinaus verschoben werden.",
     "extend_too_far": "Das Ende kann höchstens 4 Std. über den aufgezeichneten Zyklus hinaus verschoben werden.",
     "extend_not_live": "Nur ein Zyklus, den dieses Gerät aufgezeichnet hat, kann verlängert werden.",
-    "toast_cancel_failed": "Abbrechen fehlgeschlagen: {error}",
-    "review_program_options_tip": "Optionen, mit denen dieser Durchlauf gestartet wurde, etwa Extra Spülen. Nur zu Ihrer Information: Abgleich und Lernen nutzen sie nicht."
+    "toast_cancel_failed": "Abbrechen fehlgeschlagen: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Geschirrspüler: Sekunden unter dem Stoppschwellenwert seit der letzten Aktivität, die nötig sind, um nach der erwarteten Dauer das Warten auf das letzte Abpumpen zu beenden",
@@ -2399,8 +2397,5 @@
     "pump_stuck": {
       "name": "Pumpe klemmt"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Extra Spülen"
   }
 }

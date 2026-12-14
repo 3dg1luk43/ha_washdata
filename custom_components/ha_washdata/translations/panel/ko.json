@@ -761,8 +761,7 @@
         "chg_src_store": "커뮤니티 스토어에서",
         "chg_src_undo_import": "가져오기 실행 취소로 복원됨",
         "chg_src_import": "가져오기에서",
-        "sug_safety_fix": "필수 수정",
-        "program_options": "프로그램 옵션"
+        "sug_safety_fix": "필수 수정"
     },
     "log": {
         "all_levels": "모든 레벨",
@@ -1191,8 +1190,7 @@
         "extend_overlaps": "끝 지점은 다음 사이클의 시작 이후로 이동할 수 없습니다.",
         "extend_too_far": "끝 지점은 기록된 사이클 이후 최대 4시간까지 이동할 수 있습니다.",
         "extend_not_live": "이 기기가 기록한 사이클만 연장할 수 있습니다.",
-        "toast_cancel_failed": "취소 실패: {error}",
-        "review_program_options_tip": "이 사이클을 시작할 때 선택한 옵션입니다(예: 헹굼 추가). 참고용일 뿐 매칭이나 학습에는 사용되지 않습니다."
+        "toast_cancel_failed": "취소 실패: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "실제 사이클로 인정되는 최단 실행",
@@ -2374,8 +2372,5 @@
         "pump_stuck": {
             "name": "펌프가 막힘"
         }
-    },
-    "program_option": {
-        "extra_rinse": "헹굼 추가"
     }
 }

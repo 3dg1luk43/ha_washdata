@@ -769,8 +769,7 @@
         "chg_src_store": "Topluluk Mağazası'ndan",
         "chg_src_undo_import": "İçe aktarmayı geri al işlemiyle geri yüklendi",
         "chg_src_import": "bir içe aktarma işleminden",
-        "sug_safety_fix": "Gerekli düzeltme",
-        "program_options": "Program seçenekleri"
+        "sug_safety_fix": "Gerekli düzeltme"
     },
     "log": {
         "all_levels": "Tüm seviyeler",
@@ -1214,8 +1213,7 @@
         "extend_overlaps": "Bitiş, sonraki döngünün başlangıcını geçemez.",
         "extend_too_far": "Bitiş, kaydedilen döngünün en fazla 4 sa ötesine taşınabilir.",
         "extend_not_live": "Yalnızca bu cihazın kaydettiği bir döngü uzatılabilir.",
-        "toast_cancel_failed": "İptal başarısız: {error}",
-        "review_program_options_tip": "Bu döngünün başlatıldığı seçenekler, örneğin ekstra durulama. Yalnızca kendi bilginiz için: eşleştirme veya öğrenmede kullanılmaz."
+        "toast_cancel_failed": "İptal başarısız: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "Gerçek döngü sayılan en kısa çalışma",
@@ -2399,8 +2397,5 @@
         "pump_stuck": {
             "name": "Pompa takıldı"
         }
-    },
-    "program_option": {
-        "extra_rinse": "Ekstra durulama"
     }
 }

@@ -777,8 +777,7 @@
     "chg_src_store": "no Kopienas veikala",
     "chg_src_undo_import": "atjaunots ar „Atsaukt importēšanu“",
     "chg_src_import": "no importēšanas",
-    "sug_safety_fix": "Nepieciešams labojums",
-    "program_options": "Programmas opcijas"
+    "sug_safety_fix": "Nepieciešams labojums"
   },
   "log": {
     "all_levels": "Visi līmeņi",
@@ -1237,8 +1236,7 @@
     "extend_overlaps": "Beigas nevar pārvietot aiz nākamā cikla sākuma.",
     "extend_too_far": "Beigas var pārvietot ne vairāk kā 4 h aiz ierakstītā cikla.",
     "extend_not_live": "Pagarināt var tikai ciklu, ko ierakstījusi šī ierīce.",
-    "toast_cancel_failed": "Atcelšana neizdevās: {error}",
-    "review_program_options_tip": "Opcijas, ar kurām šis cikls tika palaists, piemēram, papildu skalošana. Tikai jūsu uzziņai: netiek izmantotas saskaņošanā vai mācīšanās procesā."
+    "toast_cancel_failed": "Atcelšana neizdevās: {error}"
   },
   "phase_desc": {
     "anti_crease": "Laiku pa laikam pēc pabeigšanas trumulis īsi griežas, lai samazinātu grumbiņas.",
@@ -2424,8 +2422,5 @@
     "pump_stuck": {
       "name": "Sūknis iestrēdzis"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Papildu skalošana"
   }
 }

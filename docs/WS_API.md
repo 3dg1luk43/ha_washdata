@@ -4,7 +4,7 @@
 
 This document is generated from `custom_components/ha_washdata/ws_schema.py`. Every command is prefixed with `ha_washdata/` on the wire. Do not edit by hand - run `python3 devtools/generate_ws_types.py`.
 
-**117 commands.**
+**116 commands.**
 
 | Command | Request params | Response type |
 | --- | --- | --- |
@@ -85,7 +85,6 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `trigger_ml_training` | entry_id | `StartTaskResponse` |
 | `revert_ml_models` | entry_id | `SuccessResponse` |
 | `set_ml_review` | entry_id, cycle_id, quality?, golden?, tags?, notes? | `SuccessResponse` |
-| `set_cycle_program_options` | entry_id, cycle_id, options | `SetCycleProgramOptionsResponse` |
 | `pause_cycle` | entry_id | `OkResponse` |
 | `resume_cycle` | entry_id | `OkResponse` |
 | `terminate_cycle` | entry_id, cycle_token? | `TerminateCycleResponse` |
@@ -979,7 +978,6 @@ _None._
 | `store_web_origin` | yes | str |
 | `store_prefs` | yes | dict[str, any] |
 | `pg_match_defaults` | yes | dict[str, any] |
-| `cycle_program_options` | yes | CycleProgramOptions |
 
 ## `ha_washdata/get_suggestions`
 
@@ -1095,7 +1093,6 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `labelable` | no | bool |
 | `editable` | no | bool |
 | `trimmable` | no | bool |
-| `program_options` | no | list[str] |
 | `cycle_origin` | no | str |
 | `expected` | no | list[list[number]] \| null |
 
@@ -1431,23 +1428,6 @@ _None._
 | Field | Always present | Type |
 | --- | --- | --- |
 | `success` | yes | bool |
-
-## `ha_washdata/set_cycle_program_options`
-
-**Request parameters**
-
-| Param | Required | Type |
-| --- | --- | --- |
-| `entry_id` | yes | str |
-| `cycle_id` | yes | str |
-| `options` | yes | list[str] |
-
-**Response** (`SetCycleProgramOptionsResponse`)
-
-| Field | Always present | Type |
-| --- | --- | --- |
-| `success` | yes | bool |
-| `options` | yes | list[str] |
 
 ## `ha_washdata/pause_cycle`
 

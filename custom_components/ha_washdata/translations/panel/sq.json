@@ -761,8 +761,7 @@
         "chg_src_store": "nga Dyqani i Komunitetit",
         "chg_src_undo_import": "rikthyer me Zhbëj importimin",
         "chg_src_import": "nga një importim",
-        "sug_safety_fix": "Korrigjim i nevojshëm",
-        "program_options": "Opsionet e programit"
+        "sug_safety_fix": "Korrigjim i nevojshëm"
     },
     "log": {
         "all_levels": "Të gjitha nivelet",
@@ -1206,8 +1205,7 @@
         "extend_overlaps": "Fundi nuk mund të zhvendoset përtej fillimit të ciklit të radhës.",
         "extend_too_far": "Fundi mund të zhvendoset deri në 4 orë përtej ciklit të regjistruar.",
         "extend_not_live": "Mund të zgjatet vetëm një cikël që e ka regjistruar kjo pajisje.",
-        "toast_cancel_failed": "Anulimi dështoi: {error}",
-        "review_program_options_tip": "Opsionet me të cilat u nis ky cikël, si p.sh. një shpëlarje shtesë. Vetëm për referencën tuaj: nuk përdoren nga përputhja ose të mësuarit."
+        "toast_cancel_failed": "Anulimi dështoi: {error}"
     },
     "phase_desc": {
         "anti_crease": "Rrotullime të shkurtra të herëpashershme pas përfundimit për të reduktuar rrudhat.",
@@ -2399,8 +2397,5 @@
         "pump_stuck": {
             "name": "Pompa u bllokua"
         }
-    },
-    "program_option": {
-        "extra_rinse": "Shpëlarje shtesë"
     }
 }

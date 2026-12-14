@@ -688,8 +688,7 @@
     "chg_src_store": "desde la tienda de la comunidad",
     "chg_src_undo_import": "restaurado con «Deshacer importación»",
     "chg_src_import": "desde una importación",
-    "sug_safety_fix": "Corrección necesaria",
-    "program_options": "Opciones del programa"
+    "sug_safety_fix": "Corrección necesaria"
   },
   "log": {
     "all_levels": "Todos los niveles",
@@ -1147,8 +1146,7 @@
     "extend_overlaps": "El final no puede ir más allá del inicio del ciclo siguiente.",
     "extend_too_far": "El final puede ir como máximo 4 h más allá del ciclo registrado.",
     "extend_not_live": "Solo se puede ampliar un ciclo registrado por este dispositivo.",
-    "toast_cancel_failed": "Error al cancelar: {error}",
-    "review_program_options_tip": "Opciones con las que se inició este ciclo, como un aclarado extra. Solo para su referencia: no se usan en la coincidencia ni en el aprendizaje."
+    "toast_cancel_failed": "Error al cancelar: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Lavavajillas: segundos por debajo del Umbral de parada desde la última actividad necesarios para terminar la espera del vaciado final tras la duración esperada",
@@ -2422,8 +2420,5 @@
     "pump_stuck": {
       "name": "Bomba atascada"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Aclarado extra"
   }
 }

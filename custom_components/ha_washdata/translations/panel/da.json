@@ -769,8 +769,7 @@
     "chg_src_store": "fra fællesskabsbutikken",
     "chg_src_undo_import": "gendannet med \"Fortryd import\"",
     "chg_src_import": "fra en import",
-    "sug_safety_fix": "Rettelse",
-    "program_options": "Programtilvalg"
+    "sug_safety_fix": "Rettelse"
   },
   "log": {
     "all_levels": "Alle niveauer",
@@ -1214,8 +1213,7 @@
     "extend_overlaps": "Slutningen kan ikke flyttes forbi starten af næste cyklus.",
     "extend_too_far": "Slutningen kan højst flyttes 4 t forbi den registrerede cyklus.",
     "extend_not_live": "Kun en cyklus, som denne enhed har registreret, kan forlænges.",
-    "toast_cancel_failed": "Kunne ikke annullere cyklussen: {error}",
-    "review_program_options_tip": "Tilvalg, som denne kørsel blev startet med, f.eks. ekstra skyl. Kun til din egen reference: bruges ikke til matchning eller læring."
+    "toast_cancel_failed": "Kunne ikke annullere cyklussen: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Opvaskemaskine: sekunder under Stoptærskel siden seneste aktivitet, der skal til for at afslutte ventetiden på den sidste udpumpning efter den forventede varighed",
@@ -2399,8 +2397,5 @@
     "pump_stuck": {
       "name": "Pumpe sidder fast"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Ekstra skyl"
   }
 }

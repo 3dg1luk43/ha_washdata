@@ -777,8 +777,7 @@
     "chg_src_store": "iz Prodavnice zajednice",
     "chg_src_undo_import": "vraćeno putem „Opozovi uvoz“",
     "chg_src_import": "iz uvoza",
-    "sug_safety_fix": "Neophodna ispravka",
-    "program_options": "Opcije programa"
+    "sug_safety_fix": "Neophodna ispravka"
   },
   "log": {
     "all_levels": "Svi nivoi",
@@ -1237,8 +1236,7 @@
     "extend_overlaps": "Kraj ne može da se pomeri posle početka sledećeg ciklusa.",
     "extend_too_far": "Kraj može da se pomeri najviše 4 h posle zabeleženog ciklusa.",
     "extend_not_live": "Može da se produži samo ciklus koji je zabeležio ovaj uređaj.",
-    "toast_cancel_failed": "Otkazivanje nije uspelo: {error}",
-    "review_program_options_tip": "Opcije sa kojima je ovaj ciklus pokrenut, npr. dodatno ispiranje. Samo za sopstvenu referencu: ne koriste se za podudaranje ni učenje."
+    "toast_cancel_failed": "Otkazivanje nije uspelo: {error}"
   },
   "phase_desc": {
     "anti_crease": "Povremena kratka okretanja nakon završetka radi smanjenja gužvanja.",
@@ -2424,8 +2422,5 @@
     "pump_stuck": {
       "name": "Pumpa zaglavljena"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Dodatno ispiranje"
   }
 }

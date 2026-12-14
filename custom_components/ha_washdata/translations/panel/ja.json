@@ -761,8 +761,7 @@
         "chg_src_store": "コミュニティストアから",
         "chg_src_undo_import": "「インポートを元に戻す」で復元",
         "chg_src_import": "インポートから",
-        "sug_safety_fix": "必須の修正",
-        "program_options": "プログラムのオプション"
+        "sug_safety_fix": "必須の修正"
     },
     "log": {
         "all_levels": "すべてのレベル",
@@ -1191,8 +1190,7 @@
         "extend_overlaps": "終了位置を次のサイクルの開始より後に移動することはできません。",
         "extend_too_far": "終了位置は記録されたサイクルから最大 4 時間後まで移動できます。",
         "extend_not_live": "延長できるのは、このデバイスが記録したサイクルだけです。",
-        "toast_cancel_failed": "中止に失敗しました: {error}",
-        "review_program_options_tip": "この運転の開始時に選んだオプション（すすぎ追加など）。自分の参照用で、マッチングや学習には使用されません。"
+        "toast_cancel_failed": "中止に失敗しました: {error}"
     },
     "pg_desc": {
         "completion_min_seconds": "実サイクルとみなす最短の稼働時間",
@@ -2374,8 +2372,5 @@
         "pump_stuck": {
             "name": "ポンプが詰まっている"
         }
-    },
-    "program_option": {
-        "extra_rinse": "すすぎ追加"
     }
 }

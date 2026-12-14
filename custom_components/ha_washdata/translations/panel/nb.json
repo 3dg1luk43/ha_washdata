@@ -769,8 +769,7 @@
     "chg_src_store": "fra fellesskapsbutikken",
     "chg_src_undo_import": "gjenopprettet med «Angre import»",
     "chg_src_import": "fra en import",
-    "sug_safety_fix": "Retting",
-    "program_options": "Programtilvalg"
+    "sug_safety_fix": "Retting"
   },
   "log": {
     "all_levels": "Alle nivåer",
@@ -1214,8 +1213,7 @@
     "extend_overlaps": "Slutten kan ikke flyttes forbi starten av neste syklus.",
     "extend_too_far": "Slutten kan flyttes høyst 4 t forbi den registrerte syklusen.",
     "extend_not_live": "Bare en syklus denne enheten har registrert, kan forlenges.",
-    "toast_cancel_failed": "Kunne ikke avbryte syklusen: {error}",
-    "review_program_options_tip": "Tilvalg denne kjøringen ble startet med, for eksempel ekstra skylling. Kun til din egen referanse: brukes ikke av matching eller læring."
+    "toast_cancel_failed": "Kunne ikke avbryte syklusen: {error}"
   },
   "pg_desc": {
     "dishwasher_end_spike_quiet_release": "Oppvaskmaskin: sekunder under Stoppterskel siden siste aktivitet som trengs for å avslutte ventingen på siste tømming etter forventet varighet",
@@ -2399,8 +2397,5 @@
     "pump_stuck": {
       "name": "Pumpe satt fast"
     }
-  },
-  "program_option": {
-    "extra_rinse": "Ekstra skylling"
   }
 }
