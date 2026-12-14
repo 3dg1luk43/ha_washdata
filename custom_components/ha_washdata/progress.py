@@ -278,6 +278,15 @@ def anticrease_tail_evidence(
             ):
                 tails5 += ref_tails5
                 pulsed += ref_pulsed
+            # A device-wide vote needs whole counts and no more heater-relative
+            # tails than members: an import's "3 of 2" is no habit, nor a rated
+            # reference (PR #558 review). The matched programme's own test below
+            # keeps its conservative reading of unreadable data.
+            hr_with = _whole_count(
+                ref.get("hr_with_tail" if "hr_with_tail" in ref else "with_tail")
+            )
+            if ref_n is None or hr_with is None or hr_with > (ref_n or 0):
+                continue
             try:
                 ref_rated = int(ref.get("n") or 0) >= ETA_TAIL_MIN_MEMBERS
                 ref_habit = _hr_tail_habit(ref) if ref_rated else False
@@ -786,12 +795,18 @@ def estimate_phase_progress(
     # envelope) leaves it 0.0 rather than failing the estimate.
     best_variance = 0.0
     std_band = envelope_arrays.get("std")
-    if (
-        best_time_window_start is not None
-        and std_band is not None
-        and len(std_band) >= active_len
-    ):
-        best_variance = float(np.mean(_bands_at(best_time_window_start, ('std',))[0]))
+    if best_time_window_start is not None and std_band is not None:
+        if len(std_band) >= active_len:
+            best_variance = float(np.mean(_bands_at(best_time_window_start, ('std',))[0]))
+        elif len(std_band) >= 1:
+            # A band shorter than the envelope still sizes the variance where it
+            # covers the winning window's own reading times (PR #558 review).
+            n_std = min(len(std_band), active_len)
+            x = np.minimum(best_time_window_start + rel_t, t_last)
+            if n_std >= 1 and float(np.max(x)) <= float(active_t[n_std - 1]):
+                best_variance = float(
+                    np.mean(np.interp(x, active_t[:n_std], std_band[:n_std]))
+                )
 
     best_progress = max(0.0, min(best_progress, 99.0))
 

@@ -7291,27 +7291,36 @@ class CycleDetector:
         self._last_filed_status = None
         # Capture data before reset
         readings = self._power_readings
+        # Finish counted a report the sampling throttle dropped as activity, so the
+        # stored end is never before it, and that report is in the trace at its
+        # power (PR #558 review). Kept through the trailing trim, which drops a
+        # reading AT Stop. A kept tail (a dishwasher's drying allowance) that
+        # already reaches past it stays as it is.
+        dropped_end: tuple[datetime, float] | None = None
+        dropped = self._dropped_active_at
+        if end_gate == EndGate.USER_FINISH and dropped is not None and dropped <= timestamp:
+            level = self._dropped_active_w
+            if level is None or level < float(self._config.stop_threshold_w):
+                level = float(self._config.stop_threshold_w)
+            dropped_end = (dropped, level)
         if keep_tail:
             end_time = timestamp
             if tail_cap is not None and tail_cap < end_time:
                 end_time = tail_cap
+                if dropped_end is not None and end_time < dropped_end[0]:
+                    end_time = dropped_end[0]
                 readings = [r for r in readings if r[0] <= end_time]
+            if dropped_end is not None and dropped_end[0] == end_time:
+                readings = sorted([*readings, dropped_end], key=lambda r: r[0])
+            else:
+                dropped_end = None
         else:
             end_time = self._last_active_time or timestamp
-            dropped = self._dropped_active_at
-            if (
-                end_gate == EndGate.USER_FINISH
-                and dropped is not None
-                and end_time < dropped <= timestamp
-            ):
-                # Finish counted a report the sampling throttle dropped as activity,
-                # so its stored end is there too, with that report in the trace
-                # (PR #558 review). The trailing trim keeps it: it is at or above Stop.
-                end_time = dropped
-                level = self._dropped_active_w
-                if level is None or level < float(self._config.stop_threshold_w):
-                    level = float(self._config.stop_threshold_w)
-                readings = sorted([*readings, (dropped, level)], key=lambda r: r[0])
+            if dropped_end is not None and end_time < dropped_end[0]:
+                end_time = dropped_end[0]
+                readings = sorted([*readings, dropped_end], key=lambda r: r[0])
+            else:
+                dropped_end = None
             if self._config.device_type in QUIET_PULSE_DEVICE_TYPES:
                 # Pulses the quiet timers ignored (#474) sit after the last
                 # activity and above stop, where the trailing trim keeps them.
@@ -7343,6 +7352,10 @@ class CycleDetector:
         # Ensure power_data covers the full duration until end_time
         # (especially important for manual recordings or drying phases with no sensor updates)
         final_readings = list(trimmed_readings)
+        if dropped_end is not None and (
+            not final_readings or final_readings[-1][0] < dropped_end[0]
+        ):
+            final_readings.append(dropped_end)
         invented_end: datetime | None = None
         if final_readings:
             last_t, last_p = final_readings[-1]
