@@ -554,6 +554,40 @@ test('a share cancelled from its task pill shows no failure (PR #558 review)', a
   expect(toast).not.toBe('wd-toast-error');
 });
 
+test('a share refused for consent reads translated, not the English reason (PR #558 review)', async ({ page }) => {
+  // Online sharing turned off before the first write: the toast showed the
+  // client's English "not_connected - online features were turned off ...".
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': {
+      ok: false, error: 'not_connected', cycle_ids: [], created: 0, duplicates: 0,
+      errors: ['online features were turned off or the account changed'],
+      detail: 'online features were turned off or the account changed',
+    },
+  });
+  await page.evaluate(() => {
+    const el = document.querySelector('ha-washdata-panel') as any;
+    const show = el._showToast.bind(el);
+    (window as any).__toasts = [];
+    el._showToast = (msg: string, type = 'success', opts = {}) => {
+      (window as any).__toasts.push(`${type}|${msg}`);
+      return show(msg, type, opts);
+    };
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await expect(page.locator('.wd-sd-group')).toHaveCount(2, { timeout: 8_000 });
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  const toasts = () => page.evaluate(() => ((window as any).__toasts || []).join('\n'));
+  await expect.poll(toasts, { timeout: 6_000 }).toContain('error|');
+  const shown = await toasts();
+  expect(shown).toContain('error|Not connected.');
+  expect(shown).not.toContain('online features were turned off');
+});
+
 test('share tree can bundle device settings via the include-settings toggle', async ({ page }) => {
   await page.goto('/');
   await bootPanel(page, {

@@ -16693,6 +16693,8 @@ class HaWashdataPanel extends HTMLElement {
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
               else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
               else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
+              // Online sharing off or the account gone (PR #558 review): the code's own message.
+              else if (r.error === 'not_connected') this._showToast(this._t('store.not_connected', {}, 'Not connected. Connect a GitHub account to confirm appliances and share your own cycles.'), 'error');
               else if (r.error === 'device_busy') this._showToast(this._t('toast.store_share_busy', {}, 'Another job is still running on this device. Share again when it has finished.'), 'error');
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
@@ -16891,6 +16893,8 @@ class HaWashdataPanel extends HTMLElement {
               else if (r.error === 'not_english') this._showStoreNotEnglish(r);
               else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
               else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
+              // Online sharing off or the account gone (PR #558 review): the code's own message.
+              else if (r.error === 'not_connected') this._showToast(this._t('store.not_connected', {}, 'Not connected. Connect a GitHub account to confirm appliances and share your own cycles.'), 'error');
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }

@@ -279,7 +279,9 @@ class StoreBridge:
 
     def _uploader_name(self, acct: dict[str, Any]) -> str | None:
         """The name published on a shared cycle: the account's display name only when
-        the user opted in (``share_name``), else None (audit STORE-14)."""
+        the user opted in (``share_name``), else None (audit STORE-14). The uploads
+        take it as a function, read at each cycle's send: an opt-out during an upload
+        holds (PR #558 review)."""
         if not store_account.get_pref(self._hass, "share_name"):
             return None
         name = acct.get("name")
@@ -476,7 +478,7 @@ class StoreBridge:
                 if not _consent_holds(self._hass, acct):
                     return {"error": "not_connected"}
                 new_id = await self._client.upload_reference_cycle(
-                    acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
+                    acct["refresh_token"], acct.get("uid", ""), lambda: self._uploader_name(acct),
                     meta, downsampled, stats, derive_qc(cyc), may_publish=_may_publish,
                     _intended=intended,
                 )
@@ -711,8 +713,8 @@ class StoreBridge:
                 return {"error": "not_connected"}
             try:
                 res = await self._client.upload_device_bundle(
-                    acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta,
-                    bundle_items, should_cancel=should_cancel, committed=taken,
+                    acct["refresh_token"], acct.get("uid", ""), lambda: self._uploader_name(acct),
+                    device_meta, bundle_items, should_cancel=should_cancel, committed=taken,
                     committed_duplicates=committed_duplicates,
                     may_publish=lambda: _consent_holds(self._hass, acct),
                     **({} if committed_unconfirmed is None

@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import contextlib
 import copy
@@ -7818,7 +7819,13 @@ class ProfileStore:
             self._store.async_delay_save(self._data_for_delayed_write, _BURST_SAVE_DELAY_S)
             return
         self._delayed_save_pending = False
-        await self._store.async_save(self._data)
+        try:
+            await self._store.async_save(self._data)
+        except asyncio.CancelledError:
+            # An unload cancelled it, maybe while another write held the file: the
+            # retirement flush writes it before the replacement loads (PR #558 review).
+            self._delayed_save_pending = True
+            raise
 
     def _data_for_delayed_write(self) -> JSONDict:
         """What a debounced write serialises: the store as it is when it fires."""

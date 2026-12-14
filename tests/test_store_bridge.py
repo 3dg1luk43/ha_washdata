@@ -105,10 +105,10 @@ class FakeClient:
         self.rated = {"rt": rt, "uid": uid, "did": did, "rating": rating}
         return True
     async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None, _intended=None):
-        self.uploaded = {"uid": uid, "name": name, "meta": meta, "points": points, "stats": stats, "qc": qc}
+        self.uploaded = {"uid": uid, "name": name() if callable(name) else name, "meta": meta, "points": points, "stats": stats, "qc": qc}
         return "newcycle"
     async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None, may_publish=None):
-        self.uploaded_bundle = {"rt": rt, "uid": uid, "name": name, "device_meta": device_meta, "items": items}
+        self.uploaded_bundle = {"rt": rt, "uid": uid, "name": name() if callable(name) else name, "device_meta": device_meta, "items": items}
         return {"ok": True, "cycle_ids": [f"c{i}" for i in range(len(items))], "errors": []}
     async def get_device_bundle(self, device_id, include_pending=True):
         return getattr(self, "bundle", {"device_id": device_id, "profiles": []})

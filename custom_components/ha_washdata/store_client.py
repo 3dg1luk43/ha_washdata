@@ -514,13 +514,16 @@ class StoreClient:
 
     async def _english_skips(
         self, docs: list[tuple[str, list[tuple[str, int, bool]]]], known: dict[str, bool],
+        stop: Callable[[], bool] | None = None,
     ) -> set[str] | None:
         """Item 751: the store takes a NEW brand, appliance or program only with English
         names and text (printable ASCII plus the degree sign); its rules refuse even the
         create of an existing document with such a name. A document whose names break the
         rule is read: one that exists is skipped (nothing to create), a missing one refuses
         the upload before anything is written. Returns the paths to skip, or None with
-        last_refusal() set. Costs a read only for a name outside the rule."""
+        last_refusal() set. Costs a read only for a name outside the rule. ``stop``
+        (a cancel, a consent check) is asked before each read: True returns None
+        and reads nothing more (PR #558 review)."""
         skip: set[str] = set()
         for path, fields in docs:
             bad = next(((v, cap) for v, cap, is_text in fields
@@ -528,6 +531,8 @@ class StoreClient:
             if bad is None:
                 continue
             if path not in known:
+                if stop is not None and stop():
+                    return None
                 # The id is raw text (a brand's is its lowercased name): encode it to read.
                 coll, _, doc_id = path.partition("/")
                 doc, reached = await self._fetch_doc(f"{coll}/{_seg(doc_id)}")
@@ -1414,6 +1419,7 @@ class StoreClient:
         self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
         counters: list[dict[str, Any]] | None = None,
         may_publish: Callable[[], bool] | None = None,
+        fresh_fields: Callable[[], dict[str, Any]] | None = None,
     ) -> tuple[bool, bool]:
         """Create a document if it does not already exist, stamping ``server_ts_field``
         with the server request time (so the store rules' ``createdAt == request.time``
@@ -1429,20 +1435,30 @@ class StoreClient:
         ``may_publish``: the caller's consent check, asked before each request (the
         child-only retry too), so an opt-out while an earlier write was pending sends
         nothing more (PR #558 review); a refusal is ``(False, False)``.
+        ``fresh_fields``: fields read again right before each request (the uploader
+        name, whose opt-out holds from then on, PR #558 review).
         """
         self._create_unconfirmed = False
         if self._consent_withdrawn(may_publish):
             return (False, False)
-        write: dict[str, Any] = {
-            "update": {
-                "name": f"projects/{self._pid}/databases/(default)/documents/{path}",
-                "fields": {k: _encode(v) for k, v in fields.items()},
-            },
-            "currentDocument": {"exists": False},
-            "updateTransforms": [
-                {"fieldPath": server_ts_field, "setToServerValue": "REQUEST_TIME"}
-            ],
-        }
+
+        def _write() -> dict[str, Any]:
+            live = {**fields, **fresh_fields()} if fresh_fields is not None else fields
+            return {
+                "update": {
+                    "name": f"projects/{self._pid}/databases/(default)/documents/{path}",
+                    "fields": {k: _encode(v) for k, v in live.items()},
+                },
+                "currentDocument": {"exists": False},
+                "updateTransforms": [
+                    {"fieldPath": server_ts_field, "setToServerValue": "REQUEST_TIME"}
+                ],
+            }
+
+        write = _write()
+        # The counted commit's outcome is unknown (no answer, a server error): it may
+        # have created the document whatever the retry says (PR #558 review).
+        unknown = False
         if counters:
             ok, body = await self._commit(id_token, [write, *counters])
             if ok:
@@ -1460,10 +1476,11 @@ class StoreClient:
             if "ALREADY_EXISTS" in body:
                 return (True, False)
             _LOGGER.debug("Store create %s with counters refused, retrying without: %s", path, body[:200])
+            unknown = self._commit_unanswered
             if self._consent_withdrawn(may_publish):
-                # The counted commit went unanswered: it may have created it.
-                self._create_unconfirmed = self._commit_unanswered
+                self._create_unconfirmed = unknown
                 return (False, False)
+            write = _write()
         try:
             async with self._sess().post(
                 f"{self._base}:commit",
@@ -1482,8 +1499,9 @@ class StoreClient:
                 if resp.status == 409 or "ALREADY_EXISTS" in body or "FAILED_PRECONDITION" in body:
                     return (True, False)
                 _LOGGER.warning("Store create %s failed: HTTP %s %s", path, resp.status, body[:300])
-                # A server error does not say whether the commit landed.
-                self._create_unconfirmed = resp.status >= 500
+                # A server error does not say whether the commit landed; a refusal of
+                # the retry does not say the counted commit failed (PR #558 review).
+                self._create_unconfirmed = unknown or resp.status >= 500
                 coll = path.split("/", 1)[0]
                 if resp.status == 403 or "PERMISSION_DENIED" in body:
                     self._last_error = f"{coll} rejected by the store rules (HTTP 403) - the community catalog rules may be out of date"
@@ -1498,7 +1516,8 @@ class StoreClient:
             return (False, False)
 
     async def upload_reference_cycle(
-        self, refresh_token: str, uid: str, uploader_name: str | None, meta: dict[str, Any],
+        self, refresh_token: str, uid: str,
+        uploader_name: str | None | Callable[[], str | None], meta: dict[str, Any],
         points: list[list[float]], stats: dict[str, Any], qc: int, return_status: bool = False,
         _known: dict[str, bool] | None = None,
         may_publish: Callable[[], bool] | None = None,
@@ -1507,9 +1526,12 @@ class StoreClient:
     ) -> str | None | dict[str, Any]:
         """Ensure brand/device/profile docs exist, then create the reference cycle.
 
-        ``may_publish``: the caller's consent check, asked once the lookups are done
-        and right before the first write; False sends nothing and refuses with
-        ``not_connected`` (an opt-out during a lookup, PR #558 review).
+        ``may_publish``: the caller's consent check, asked before each lookup and
+        each write; False sends nothing more and refuses with ``not_connected`` (an
+        opt-out or a cancel during sign-in or a lookup, PR #558 review).
+        ``uploader_name``: the name, or a function giving it, read right before the
+        cycle is sent (and before its child-only retry), so an opt-out of the name
+        meanwhile holds (PR #558 review).
 
         The cycle's document id is a deterministic content hash of its trace (scoped
         to the profile), so re-uploading an identical trace collides on the same id
@@ -1577,6 +1599,8 @@ class StoreClient:
         # An appliance shared before the names were cleaned keeps its raw brand id
         # (``de’longhi``): its recordings and counts stay there, not under a second
         # brand (PR #558 review). Read only when the cleaning changed the id.
+        if _brand is None and self._consent_withdrawn(may_publish):
+            return _out(None, False)
         resolved = _brand or await self._appliance_brand_id(meta["brand"], b_id, d_id)
         if resolved is None:
             return _out(None, False)
@@ -1596,7 +1620,7 @@ class StoreClient:
         valid_phases = [vp for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
         skip = await self._english_skips(self._english_docs(
             b_id, d_id, p_id, brand, model, program, description, [vp["name"] for vp in valid_phases],
-        ), _known if _known is not None else {})
+        ), _known if _known is not None else {}, stop=lambda: self._consent_withdrawn(may_publish))
         if skip is None:
             return _out(None, False)
         if legacy_brand:
@@ -1663,7 +1687,7 @@ class StoreClient:
         cycle_fields = {
             "profileId": p_id, "deviceId": d_id, "brand_lc": b_id,
             "program_lc": program.lower(), "applianceType": appliance,
-            "uploaderUid": uid, "uploaderName": uploader_name,
+            "uploaderUid": uid, "uploaderName": None,  # read at each send: fresh_fields
             "status": "pending", "rejectionReason": None,
             "traceHash": cyc_id,
             # Firestore rejects nested arrays -> store points as {o,w} maps.
@@ -1684,6 +1708,8 @@ class StoreClient:
                 self._counter_bump(f"brands/{b_id}", "cycleCount", "lastCycleId", cyc_id),
             ],
             may_publish=may_publish,
+            fresh_fields=lambda: {"uploaderName": (
+                uploader_name() if callable(uploader_name) else uploader_name)},
         )
         if not cyc_ok:
             return _out(None, False)
@@ -1712,7 +1738,8 @@ class StoreClient:
         return b_id, False
 
     async def upload_device_bundle(
-        self, refresh_token: str, uid: str, uploader_name: str | None,
+        self, refresh_token: str, uid: str,
+        uploader_name: str | None | Callable[[], str | None],
         device_meta: dict[str, Any], items: list[dict[str, Any]],
         should_cancel: Callable[[], bool] | None = None,
         committed: list[str | None] | None = None,
@@ -1763,13 +1790,16 @@ class StoreClient:
         brand = clean_english(device_meta.get("brand") or "").strip(" \t\r\n")
         model = clean_english(device_meta.get("model") or "").strip(" \t\r\n")
         d_id = device_id(appliance, brand, model)
-        # The appliance's own brand id, as a single share reads it (PR #558 review).
-        resolved = await self._appliance_brand_id(device_meta.get("brand"), brand_id(brand), d_id)
 
         def _cancelled_early() -> dict[str, Any]:
             return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
                     "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
 
+        # A cancel during sign-in starts no lookup (PR #558 review).
+        if should_cancel is not None and should_cancel():
+            return _cancelled_early()
+        # The appliance's own brand id, as a single share reads it (PR #558 review).
+        resolved = await self._appliance_brand_id(device_meta.get("brand"), brand_id(brand), d_id)
         # A cancel during the brand lookup wins over its failure, as in the
         # preflight below (PR #558 review).
         if should_cancel is not None and should_cancel():
@@ -1797,7 +1827,7 @@ class StoreClient:
             phases = it.get("phases")
             names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
             docs = self._english_docs(b_id, d_id, profile_id(d_id, program), brand, model, program, "", names)
-            skips = await self._english_skips(docs, known)
+            skips = await self._english_skips(docs, known, stop=should_cancel)
             if should_cancel is not None and should_cancel():
                 return _cancelled_early()
             if skips is None:
@@ -1896,7 +1926,9 @@ class StoreClient:
     # ── community catalog: confirm + rate a device (authed) ──────────────────────
 
     async def _commit(self, id_token: str, writes: list[dict[str, Any]]) -> tuple[bool, str]:
-        """Post a batched :commit. Returns (ok, response_body_text)."""
+        """Post a batched :commit. Returns (ok, response_body_text);
+        ``_commit_unanswered`` says whether its outcome is unknown (no answer, a
+        server error)."""
         self._commit_unanswered = False
         try:
             async with self._sess().post(
@@ -1905,6 +1937,8 @@ class StoreClient:
                 headers={"Authorization": f"Bearer {id_token}"},
                 timeout=15,
             ) as resp:
+                # A server error does not say whether the commit landed (PR #558 review).
+                self._commit_unanswered = resp.status >= 500
                 return (resp.status == 200, await resp.text())
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Store commit error: %s", exc)
@@ -2006,14 +2040,15 @@ class StoreClient:
                 credited = (await self._commit(token, [*promote, credit]))[0]
             if credited or (await self._commit(token, promote))[0]:
                 status = "approved"
-                if b_lc and "/" not in b_lc:
-                    await self._maybe_promote_brand(token, b_lc)
                 self._status_overrides[device_id] = (
                     status, time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
                 )
                 # Promotion changes catalog visibility (pending -> approved); drop cached
-                # listings so the newly-approved device shows in approved-only searches now.
+                # listings so the newly-approved device shows in approved-only searches now,
+                # not only after the brand step's reads (PR #558 review).
                 self._invalidate_catalog_cache()
+                if b_lc and "/" not in b_lc:
+                    await self._maybe_promote_brand(token, b_lc)
         elif status == "approved":
             # The device was credited when it was promoted; a brand flip that failed
             # then is retried here, without a second credit (r16 B25). One brand read,

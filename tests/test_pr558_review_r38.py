@@ -182,7 +182,7 @@ async def test_a_bundle_item_with_no_reply_is_marked_not_counted() -> None:
     async def _brand(_raw, b_id, _d_id):  # noqa: ANN001
         return b_id, False
 
-    async def _skips(_docs, _known):  # noqa: ANN001
+    async def _skips(_docs, _known, **_k):  # noqa: ANN001, ANN003
         return []
 
     c._appliance_brand_id = _brand  # noqa: SLF001
