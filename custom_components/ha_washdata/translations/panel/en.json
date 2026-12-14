@@ -1454,7 +1454,7 @@
       "label": "Group Under Device"
     },
     "min_off_gap": {
-      "doc": "An off period shorter than this does not split a cycle, so soak pauses stay in one wash. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.",
+      "doc": "Unmatched cycles wait this long in a quiet period (or Off Delay, if longer) before finishing, so soak pauses stay in one wash; on a matched program, its learned pauses can end it as soon as Off Delay. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.",
       "label": "Min Off Gap"
     },
     "min_power": {

@@ -242,7 +242,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'stop_threshold_w', label: 'Stop Threshold', unit: 'W', type: 'number', step: 0.1, min: 0, clearable: true,
         doc: 'Power must fall below this before the off delay starts counting. Keep it below the Start Threshold. Too high, and low-power phases (rinse holds, anti-crease) start the end countdown by mistake.' },
       { key: 'min_off_gap', label: 'Min Off Gap', unit: 's', type: 'number', min: 0,
-        doc: 'An off period shorter than this does not split a cycle, so soak pauses stay in one wash. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.' },
+        doc: 'Unmatched cycles wait this long in a quiet period (or Off Delay, if longer) before finishing, so soak pauses stay in one wash; on a matched program, its learned pauses can end it as soon as Off Delay. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.' },
     ] },
     { sub: 'Cycle Start', fields: [
       { key: 'start_duration_threshold', label: 'Start Duration', internal: true, unit: 's', type: 'number', min: 0, def: 5,
