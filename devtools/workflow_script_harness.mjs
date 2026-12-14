@@ -15,6 +15,10 @@
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
  *   after_files: applied right after the PR's files are first listed.
+ *   after_events: applied right after the item's events are listed for the
+ *         ``after_events_at``-th time (default the first).
+ *   after_read: { number, set }: ``set`` is applied to item ``number`` right after
+ *         this item is first read by number (a PR edited while a linked issue is read).
  *   after_notice: applied right after the script's first comment on the item.
  *   after_comments: [{body, user?, author_association?}] posted right after the
  *         item's comments are listed for the ``after_comments_at``-th time (default
@@ -63,6 +67,10 @@ for (const it of spec.items || []) {
     after_list: it.after_list || null,
     before_get: it.before_get || null,
     after_files: it.after_files || null,
+    after_events: it.after_events || null,
+    after_events_at: it.after_events_at || 1,
+    events_reads: 0,
+    after_read: it.after_read || null,
     after_comments: it.after_comments || null,
     after_comments_at: it.after_comments_at || 1,
     vanish_after_listing: !!it.vanish_after_listing,
@@ -111,7 +119,13 @@ const readByNumber = (n, method) => {
     Object.assign(it, it.before_get);
     it.before_get = null;
   }
-  return failIf(it, method);
+  failIf(it, method);
+  if (it.after_read) {
+    const target = items.get(Number(it.after_read.number));
+    if (target) Object.assign(target, it.after_read.set || {});
+    it.after_read = null;
+  }
+  return it;
 };
 // A comment listing's page size (30 by default, at most 100) and one page of it.
 const pageSize = perPage => Math.min(Math.max(1, perPage), 100);
@@ -186,7 +200,16 @@ const github = {
         if (page === 1) afterCommentListing(it);
         return { data };
       },
-      listEvents: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listEvents').events] }),
+      listEvents: async ({ issue_number }) => {
+        const it = failIf(need(issue_number), 'listEvents');
+        const data = [...it.events];
+        it.events_reads += 1;
+        if (it.after_events && it.events_reads >= it.after_events_at) {
+          Object.assign(it, it.after_events);
+          it.after_events = null;
+        }
+        return { data };
+      },
       createComment: async ({ issue_number, body }) => {
         const it = failIf(need(issue_number), 'createComment');
         it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });

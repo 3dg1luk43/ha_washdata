@@ -428,12 +428,32 @@ jobs:
             };
             const formRe = h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm');
 
+            // A heading quoted inside a code fence is an example, not the form: an
+            // unlabelled issue quoting `### Describe the Bug` got the bug label and
+            // its completeness check (PR #558 review). An unclosed fence runs to the
+            // end, as Markdown renders it.
+            const withoutFences = text => {
+              const kept = [];
+              let fence = null;
+              for (const line of text.split('\n')) {
+                const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                if (fence) {
+                  if (m && m[1][0] === fence[0] && m[1].length >= fence.length && /^ {0,3}[`~]+[ \t]*$/.test(line)) fence = null;
+                  continue;
+                }
+                if (m) { fence = m[1]; continue; }
+                kept.push(line);
+              }
+              return kept.join('\n');
+            };
+            const text = withoutFences(body);
+
             const scored = Object.entries(DISTINCTIVE)
-              .map(([label, hs]) => [label, hs.filter(h => headingRe(h).test(body)).length])
+              .map(([label, hs]) => [label, hs.filter(h => headingRe(h).test(text)).length])
               .sort((a, b) => b[1] - a[1]);
             const [best, bestHits] = scored[0];
             const runnerUpHits = scored[1] ? scored[1][1] : 0;
-            const formHit = (FORM_ONLY[best] || []).some(h => formRe(h).test(body));
+            const formHit = (FORM_ONLY[best] || []).some(h => formRe(h).test(text));
 
             // Need at least two distinctive headings (or one form-only one), and a
             // clear winner, before labelling. A single stray heading must never

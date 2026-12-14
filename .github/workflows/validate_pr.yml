@@ -31,9 +31,11 @@ permissions:
   contents: read
 
 # One sweep at a time; a newer one supersedes a slow one. The daily close has its own
-# group: a sweep that superseded it could not close (PR #558 review).
+# group: a sweep that superseded it could not close (PR #558 review). So does a check
+# of one PR by hand: in the sweep's group it cancelled the sweep and checked only
+# that PR (PR #558 review).
 concurrency:
-  group: validate-pr-${{ (github.event.schedule == '0 11 * * *' || github.event.inputs.close == 'true') && 'daily' || 'sweep' }}
+  group: validate-pr-${{ (github.event.schedule == '0 11 * * *' || github.event.inputs.close == 'true') && 'daily' || github.event.inputs.pr && format('pr-{0}', github.event.inputs.pr) || 'sweep' }}
   cancel-in-progress: true
 
 jobs:
@@ -174,6 +176,9 @@ jobs:
               /What problem does this solve, and how\?/i,
               /How did you verify this\? Include HA version/i,
               /must already have the `accepted` label/i,
+              // The Testing section's own checkbox: Description and Testing kept
+              // with it is the template, trimmed (PR #558 review).
+              /^[ \t]*-[ \t]*\[[ xX]\][ \t]*`\.\/run_tests\.sh` passes/im,
             ];
             // Three of the template's five headings kept are the template, trimmed
             // (PR #558 review); one or two generic ones are a free-form body.
@@ -411,32 +416,42 @@ jobs:
               }
             }
 
-            // One API call per reference on every sweep: past a budget the check is
-            // left undecided rather than spend the repository's hourly API budget
-            // (PR #558 review).
-            const MAX_REFERENCE_LOOKUPS = 20;
-            if (issueNums.size > MAX_REFERENCE_LOOKUPS) {
-              console.log(`#${prNumber}: ${issueNums.size} references, over ${MAX_REFERENCE_LOOKUPS} - not checked.`);
-              return;
-            }
-
             // Resolve referenced issues: keep those that exist and are real issues
-            // (not PRs). Track whether any carries the 'accepted' label.
+            // (not PRs). One API call per reference on every sweep, so at most
+            // MAX_REFERENCE_LOOKUPS, spent in the order above: a closing keyword or
+            // an issue URL before an incidental #N. The first accepted issue ends the
+            // lookups; a failed lookup decides only when none is confirmed (PR #558
+            // review).
+            const MAX_REFERENCE_LOOKUPS = 20;
             const referencedIssues = [];
             let hasAccepted = false;
+            let lookupError = null;
+            let looked = 0;
             for (const num of issueNums) {
+              if (looked >= MAX_REFERENCE_LOOKUPS) break;
+              looked += 1;
               try {
                 const issue = await github.rest.issues.get({ owner, repo, issue_number: num });
                 if (issue.data.pull_request) continue; // skip PR references
                 referencedIssues.push(issue.data);
                 if (issue.data.labels.some(l => l.name === 'accepted')) {
                   hasAccepted = true;
+                  break;
                 }
               } catch (e) {
                 // 404: not a real issue; 410: deleted, for good. Anything else is
-                // unknown, not "no issue": this sweep leaves the PR as it is (PR #558
-                // review).
-                if (e.status !== 404 && e.status !== 410) throw new Error(`could not read #${num}: ${e.message}`);
+                // unknown, not "no issue".
+                if (e.status !== 404 && e.status !== 410 && !lookupError) {
+                  lookupError = new Error(`could not read #${num}: ${e.message}`);
+                }
+              }
+            }
+            if (!hasAccepted) {
+              // Unknown is not "no accepted issue": this sweep leaves the PR as it is.
+              if (lookupError) throw lookupError;
+              if (issueNums.size > looked) {
+                console.log(`#${prNumber}: ${issueNums.size} references, no accepted issue in the first ${looked} - not decided.`);
+                return;
               }
             }
 
@@ -670,12 +685,15 @@ jobs:
                 let m;
                 while ((m = pat.exec(prBody || '')) !== null) issueNums.add(Number(m[1]));
               }
-              // As check-issue-link: over 20 references is not checked, so its old
-              // label stays and must not close the PR (PR #558 review).
-              if (issueNums.size > 20) return undefined;
+              // As check-issue-link: at most 20 lookups, explicit links first; past
+              // them nothing is decided, so its old label must not close the PR
+              // (PR #558 review).
               let lookupFailed = false;
               let linked = false;
+              let looked = 0;
               for (const num of issueNums) {
+                if (looked >= 20) break;
+                looked += 1;
                 try {
                   const issue = await github.rest.issues.get({ owner, repo, issue_number: num });
                   if (issue.data.pull_request) continue; // a PR reference, not an issue
@@ -691,7 +709,7 @@ jobs:
               // An existing issue not yet accepted waits for the maintainer, as
               // check-issue-link decides (it moves the PR to awaiting maintainer on
               // its next sweep): never closed here (PR #558 review).
-              if (lookupFailed) return undefined;
+              if (lookupFailed || issueNums.size > looked) return undefined;
               return linked ? 'pending' : false;
             };
 
@@ -779,6 +797,7 @@ jobs:
                   continue;
                 }
 
+                let checkedBody = null;
                 if (rule.requiresAcceptedIssue) {
                   const exempt = await localizationOnly(pr.number);
                   if (exempt !== false) {
@@ -796,6 +815,7 @@ jobs:
                     console.warn(`Could not re-fetch PR #${pr.number}: ${e.message} - skipping, retry next run.`);
                     continue;
                   }
+                  checkedBody = latest.body ?? '';
                   const accepted = await acceptedIssueLinked(latest.body);
                   if (accepted === undefined) {
                     console.log(`Skipped PR #${pr.number} - issue lookup failed, retrying next run.`);
@@ -831,6 +851,32 @@ jobs:
                     console.log(`Skipped PR #${pr.number} - linked issue is now accepted; cleared labels + notice.`);
                     continue;
                   }
+                }
+
+                // The PR as it is after every lookup above: a description filled in,
+                // a warning removed or the body changed while they ran is not closed
+                // on the older read; a changed body is checked next run (PR #558
+                // review).
+                let final;
+                try {
+                  ({ data: final } = await github.rest.pulls.get({
+                    owner, repo, pull_number: pr.number,
+                  }));
+                } catch (e) {
+                  console.warn(`Could not re-fetch PR #${pr.number}: ${e.message} - skipping, retry next run.`);
+                  continue;
+                }
+                if (final.state !== 'open' || !final.labels.some(l => l.name === rule.label)) {
+                  console.log(`Skipped PR #${pr.number} - no longer open or no longer carries "${rule.label}".`);
+                  continue;
+                }
+                if (rule.label === 'needs description' && templateComplete(final.body)) {
+                  console.log(`Skipped PR #${pr.number} - its template is complete now; the next sweep clears the label.`);
+                  continue;
+                }
+                if (checkedBody !== null && (final.body ?? '') !== checkedBody) {
+                  console.log(`Skipped PR #${pr.number} - its description changed while its issues were read; checked next run.`);
+                  continue;
                 }
 
                 await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
