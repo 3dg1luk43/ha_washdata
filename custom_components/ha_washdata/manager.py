@@ -987,6 +987,9 @@ class WashDataManager:
         # Live phones whose start card another card already replaced this cycle:
         # the handover clears only the others (PR #558 review).
         self._lifecycle_replaced_phones: set[str] = set()
+        # The phones the start card reached this cycle: a Cancel clears it there,
+        # also after a later card cleared ``_start_card_sent_at`` (PR #558 review).
+        self._start_card_phones: set[str] = set()
         self._lifecycle_handover_pending = False
         # The start card's clear on the phones a finish left it on (PR #558 review).
         self._remove_start_card_end_clear: Callable[[], None] | None = None
@@ -2562,6 +2565,17 @@ class WashDataManager:
                         traceback_logged=True,
                     )
                     return
+
+                # A restored cycle takes no start transition, which mints its id:
+                # without one a Finish or Cancel confirmation carried the same null
+                # as no cycle (PR #558 review). A restored probe keeps its id when
+                # it commits, as a live one does.
+                if self.detector.state == STATE_STARTING:
+                    self._probe_cycle_token = self._probe_cycle_token or str(uuid.uuid4())
+                elif self.detector.state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+                    self._ranking_snapshot_cycle_id = (
+                        self._ranking_snapshot_cycle_id or str(uuid.uuid4())
+                    )
 
                 # Anti-wrinkle keepalive anchor (#339). The keepalive in
                 # _handle_state_expiry needs a "sensor last spoke" timestamp, but
@@ -8378,6 +8392,7 @@ class WashDataManager:
         handover_owed = _same_cycle and self._lifecycle_handover_pending
         replaced_before = set(self._lifecycle_replaced_phones)
         start_card_sent = self._start_card_sent_at
+        start_card_phones = set(self._start_card_phones)
         if _same_cycle:
             self._clear_live_progress_notification(clear_services=False)
 
@@ -8391,11 +8406,14 @@ class WashDataManager:
         if not announce_finish and _same_cycle:
             # Also on the phones the start card went to without Live Progress: the
             # live list alone left "cycle started" there (PR #558 review). Mobile
-            # only: a clear is a text message on any other service.
-            start_phones = (
-                [s for s in self._notify_start_services if self._is_mobile_notify_service(s)]
-                if start_card_sent is not None else []
-            )
+            # only: a clear is a text message on any other service. A card that
+            # replaced the start card on every live phone cleared its time, not
+            # the card on the others: they are known by name (PR #558 review).
+            start_phones = [
+                s for s in self._notify_start_services
+                if self._is_mobile_notify_service(s)
+                and (start_card_sent is not None or _notify_key(s) in start_card_phones)
+            ]
             self._send_tag_clear(self._lifecycle_tag, services=list(dict.fromkeys(
                 [*self._notify_live_services, *start_phones]
             )))
@@ -10188,6 +10206,7 @@ class WashDataManager:
             self._lifecycle_handover_pending = False
             self._cancel_lifecycle_handover_timer()
             self._start_card_sent_at = None
+            self._start_card_phones = set()
             self._lifecycle_replaced_phones = set()
 
     @staticmethod
@@ -10517,6 +10536,8 @@ class WashDataManager:
         """
         if event_type == NOTIFY_EVENT_START:
             self._start_card_sent_at = utc_now()
+            if services is not None:
+                self._start_card_phones |= {_notify_key(s) for s in services}
             self._lifecycle_replaced_phones = set()
             self._cancel_start_card_end_clear()  # it would clear this new card
             return
@@ -10760,12 +10781,17 @@ class WashDataManager:
             # chronometer that goes negative once nothing updates it, so a stale
             # one is worse than none (#446). After a cycle with #555 on, the
             # phones that get Finish cards hold the finished message there
-            # instead, with no chronometer: they keep it.
+            # instead, with no chronometer: they keep it. Not while a live
+            # activity is still marked started: the cycle end clears the mark in
+            # the same step that sends the Finish, so the progress card is still
+            # there (a Cancel's end, or one this shutdown cut short, sends no
+            # Finish) (PR #558 review).
             live_targets: list[str] | None = None
             if (
                 keep_finish
                 and self._notify_live_replaces_cards
                 and self.detector.state not in _CYCLE_IN_PROGRESS_STATES
+                and not self._live_activity_started
             ):
                 finish = {_notify_key(s) for s in self._notify_finish_services}
                 live_targets = [

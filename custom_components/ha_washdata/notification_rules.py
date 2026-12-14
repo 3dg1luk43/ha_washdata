@@ -71,11 +71,13 @@ def notify_key(service: str) -> str:
 
 
 def is_mobile_notify_service(service: str | None) -> bool:
-    """Whether a notify target is a companion-app phone (``mobile_app_*``)."""
-    if not service:
+    """Whether a notify target is a companion-app phone: ``mobile_app_<phone>``,
+    bare or as ``notify.``. Not ``notify.mobile_application`` or another domain's
+    service: neither carries a tag or live controls (PR #558 review)."""
+    if not service or not isinstance(service, str):
         return False
-    name = service.split(".", 1)[1] if "." in service else service
-    return name.startswith("mobile_app")
+    name = notify_key(service)
+    return "." not in name and name.startswith("mobile_app_")
 
 
 def live_replaced_services(

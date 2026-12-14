@@ -280,18 +280,28 @@ class CycleRecorder:
         hours of readings unsaved (PR #558 review)."""
         if retire:
             self._retired = True
-        if not (self._save_pending or self._is_recording):
+        # A Stop or Discard whose write failed left the file behind the inactive
+        # state, with nothing pending: written too, or the next setup restores
+        # the stopped recording or the discarded run (PR #558 review).
+        unsaved = getattr(self._store, "last_write_failed", False) is True
+        if not (self._save_pending or self._is_recording or unsaved):
             return
         if not retire:
             await self._async_save()
             return
         # The next setup loads the file: a failed write is tried again with the
         # same snapshot, and the retired instance schedules nothing (PR #558 review).
+        # HA's Store lets a raw OSError out (os.makedirs), not only a WriteError it
+        # logs: that one is retried too; a cancellation is not caught.
         snapshot = self._data()
         for attempt in range(_RETIRE_WRITE_ATTEMPTS):
             if attempt:
                 await asyncio.sleep(_RETIRE_RETRY_DELAY_S)
-            await self._store.async_save(snapshot)
+            try:
+                await self._store.async_save(snapshot)
+            except Exception:  # noqa: BLE001 - retried, then logged below
+                self._logger.debug("Retiring recorder write failed", exc_info=True)
+                continue
             if getattr(self._store, "last_write_failed", False) is not True:
                 return
         self._logger.warning(

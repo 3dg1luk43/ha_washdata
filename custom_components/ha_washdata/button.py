@@ -375,8 +375,9 @@ def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]
             if any(_names_one(src.get(k), ids) for src in srcs for k, ids in scope.items()):
                 return True
             # ``entity_id: all`` presses every button, this one included (PR #558
-            # review); only in an action, never a trigger or condition.
-            if act == "button.press" and any(
+            # review); only in an action, never a trigger or condition. A
+            # templated action that can press counts, as above (PR #558 review).
+            if any(
                 _names_one(src.get("entity_id"), {"all"}) for src in srcs
             ):
                 return True
