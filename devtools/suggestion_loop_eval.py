@@ -697,7 +697,9 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
     knows no end before the replay's first), the cadence intervals the manager
     would have committed, ``idle_above_stop`` and ``work_end`` (the source's last
     reading at or above the recorded stop threshold, the anchor of the end lag);
-    None when the trace is too short to replay.
+    None when the trace is too short to replay or the replay aborted on an error:
+    what it emitted before the error is no outcome the manager would reach (PR #558
+    review), so the row counts as unmeasured.
     """
     cyc = src
     if throttle_s:
@@ -716,9 +718,13 @@ def replay_one(src: dict, cfg: Any, match_store: Any, prebuilt: Any, options: di
         sim._promote_end = lambda _i, _label: False  # noqa: SLF001
     tap = _ManagerTap(sim, promote)
     sim.step(0, sim.n_readings)
+    if getattr(sim, "_aborted", False):
+        return None
     src_readings, _pts, src_base = playground._readings_from_cycle(src)  # noqa: SLF001
     work = [ts for ts, p in src_readings if p >= recorded_stop]
     idle_above = finish_replay(sim, cfg, src, recorded_stop, idle_hold, lambda: run_tail(sim, cfg))
+    if getattr(sim, "_aborted", False):
+        return None
     return {
         "captured": copy.deepcopy(sim.captured), "ends": list(tap.ends),
         # Item 725, kept only in the Playground's end records (index-aligned).
@@ -871,8 +877,8 @@ def assemble(
     retained: dict[int, Any] = {}
     m["retained"] = retained
     # Rows whose replay was attempted and could not run (too few readings once
-    # throttled): kept as stored, but no evidence of how this arm ends them (PR
-    # #558 review).
+    # throttled, or it aborted on an error): kept as stored, but no evidence of how
+    # this arm ends them (PR #558 review).
     unmeasured: list[int] = []
     m["unmeasured"] = unmeasured
     for idx, src in enumerate(sources):
@@ -1093,14 +1099,18 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
 
 def apply_all(
     mgr: Any, merged: dict, device_type: str, owners: dict[str, Any] | None = None,
+    offered: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], tuple[float, float] | None]:
     """``ws_apply_suggestions`` for every visible key: ``(updates, refused)``.
 
-    ``owners``, when given, receives the owner of each written key's entry, so a
-    report can tell two corrections on one key apart (PR #558 review).
+    ``owners``, when given, receives the owner of each key's entry the apply writes
+    (or, refused, would write), so a report can tell two corrections on one key
+    apart (PR #558 review).
 
     ``refused`` is the (start, stop) pair when the handler refuses the apply (item
     515), with ``updates`` then empty: the user is stuck, which is not a fixed point.
+    ``offered``, when given, receives what the apply would write, refused or not: a
+    refused offer is still on the user's screen (PR #558 review).
 
     The end-gate check runs as the handler runs it (PR #529 review): the handler's
     own ``_drop_unsafe_end_gate_updates`` on the coerced values as written, cascade
@@ -1125,12 +1135,8 @@ def apply_all(
         # The handler then deletes what it withdrew (nothing replaced it meanwhile).
         if withdrawn:
             ev.run_coro(ws_api._withdraw_judged(mgr.profile_store, visible, withdrawn))  # noqa: SLF001
-    # Item 515: the handler refuses an apply that would leave stop >= start.
-    pair = ws_api.inverted_threshold_pair(merged, {**merged, **updates}, device_type)
-    if pair is not None:
-        print(f"apply_all refused (item 515): start {pair[0]:g} W, stop {pair[1]:g} W, "
-              f"updates {sorted(updates)}", file=sys.stderr)
-        return {}, (float(pair[0]), float(pair[1]))
+    if offered is not None:
+        offered.update(updates)
     if owners is not None:
         # A reconcile cascade has no owner of its own: recorded as one, so a report
         # does not read it as missing metadata (PR #558 review).
@@ -1140,6 +1146,12 @@ def apply_all(
             for key in updates
             if isinstance(visible.get(key), dict)
         })
+    # Item 515: the handler refuses an apply that would leave stop >= start.
+    pair = ws_api.inverted_threshold_pair(merged, {**merged, **updates}, device_type)
+    if pair is not None:
+        print(f"apply_all refused (item 515): start {pair[0]:g} W, stop {pair[1]:g} W, "
+              f"updates {sorted(updates)}", file=sys.stderr)
+        return {}, (float(pair[0]), float(pair[1]))
     return updates, None
 
 
@@ -1558,6 +1570,12 @@ class DeviceLoop:
         self.entry_data, self.options = ev.entry_dicts(dev, {})
         self.relabelled = 0
         self.relabel_mode = relabel
+        # What a relabel comparison must share besides the mode: the export as read,
+        # before the relabel rewrites it, and the replay settings (PR #558 review).
+        self.inputs = {
+            "source": dev.fsha, "rounds": rounds, "legacy": sorted(legacy),
+            "keep_locks": bool(keep_locks), "idle_hold": bool(idle_hold),
+        }
         if relabel:
             mgr0 = _manager(self.entry_data, self.options, self.title, {})
             cfg0 = mgr0.detector.config
@@ -1683,7 +1701,8 @@ class DeviceLoop:
         )
         run_passes(mgr, cad)
         owners: dict[str, Any] = {}
-        updates, refused = apply_all(mgr, merged, self.device_type, owners)
+        offered: dict[str, Any] = {}
+        updates, refused = apply_all(mgr, merged, self.device_type, owners, offered)
         if self.lock_probe and rnd == 0 and updates:
             self.lock_result = _lock_probe(mgr, cad, merged, self.device_type, list(updates))
         cpu += time.process_time() - t0
@@ -1692,6 +1711,11 @@ class DeviceLoop:
             "round": rnd, "applied": {k: [options.get(k), v] for k, v in updates.items()},
             "owners": owners,
             "refused": list(refused) if refused else None,
+            # What the refused apply would have written: the relabel gate counts it
+            # as offered (PR #558 review).
+            "refused_offers": (
+                {k: [options.get(k), v] for k, v in offered.items()} if refused else None
+            ),
             "cooldown_active_after_expiry": cooldown_active, "cadence": cad,
             "replay": m, "cpu_s": round(cpu, 1), "memo_hit": memo_hit, "memo_miss": memo_miss,
             # Whether the #458 advisory fires on this round's history (item 753's arm).
@@ -1790,6 +1814,7 @@ class DeviceLoop:
             # Promotion keeps a short run completed: two runs differing in it are
             # no pair (PR #558 review).
             "promote": self.promote,
+            "inputs": self.inputs,
         }
 
 
@@ -1997,7 +2022,12 @@ def _unmatched_task(job: tuple[str, str, dict, int]) -> tuple[str, str, int, dic
     sim.step(0, sim.n_readings)
     # `--idle-hold` as the matched rounds take it (PR #529 review): a kept tail
     # at or above the new stop is force-ended, not given an invented 0 W tail.
-    finish_replay(sim, cfg, src, stop, dev.idle_hold, sim.run_tail)
+    if not getattr(sim, "_aborted", False):
+        finish_replay(sim, cfg, src, stop, dev.idle_hold, sim.run_tail)
+    if getattr(sim, "_aborted", False):
+        # What it kept before the error is no outcome the manager would reach (PR
+        # #558 review): not a split, not a pass.
+        return path, arm, idx, {"skipped": "the replay aborted on an error"}
     ended = list(sim.kept)
     # The end lag as `replay_one` measures it: detection time less the source's
     # last reading at or above the recorded stop, both from the cycle's base.
@@ -2231,7 +2261,9 @@ def _arm_view(r: dict) -> dict[str, Any]:
     no_owners = False
     for row in r.get("rounds") or []:
         owners = row.get("owners")
-        for key in row.get("applied") or {}:
+        # A refused Apply all wrote nothing, but its values stay offered: the gate
+        # counts them as the single-run report counts the refusal (PR #558 review).
+        for key in [*(row.get("applied") or {}), *(row.get("refused_offers") or {})]:
             offered.add(key)
             if key in CORRECTION_KEYS:
                 # Each applied correction names its owner: two reports with none
@@ -2250,6 +2282,7 @@ def _arm_view(r: dict) -> dict[str, Any]:
         "unmeasured": set(r.get("unmeasured") or []),
         "standby_advisory": bool(rounds[-1].get("standby_advisory")),
         "relabelled": int(r.get("relabelled") or 0),
+        "refused": any(row.get("refused") for row in r.get("rounds") or []),
     }
 
 
@@ -2257,7 +2290,10 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
     """Print the arm against the baseline per device; return the gate's failures.
 
     The gate: no correction fires that the baseline did not, and no labelled cycle
-    is erased that the baseline kept.
+    is erased that the baseline kept. A refused Apply all (item 515) writes nothing
+    but leaves its values offered: they count as offers, and a refusal only the arm
+    hits fails here as it fails the arm's own report. Both runs must share the
+    source export and replay settings (``inputs``); only the relabel mode differs.
     """
     by = {r["device"]: _arm_view(r) for r in base}
     raw = {r["device"]: r for r in base}
@@ -2310,6 +2346,21 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
                        f"{'on' if r['promote'] else 'off'}); run both with the same "
                        "--no-promotion")
             continue
+        # One export, read alike: a trace edited between the runs, or another
+        # --rounds / --idle-hold, is no pair however the row keys line up (PR #558
+        # review).
+        unrecorded = [name for name, doc in (("baseline", base_doc), ("arm", r))
+                      if not isinstance(doc.get("inputs"), dict)]
+        if unrecorded:
+            bad.append(f"{r['device']}: the {' and '.join(unrecorded)} result did not "
+                       "record its source export and replay settings; re-run it")
+            continue
+        differ = sorted(k for k in set(base_doc["inputs"]) | set(r["inputs"])
+                        if base_doc["inputs"].get(k) != r["inputs"].get(k))
+        if differ:
+            bad.append(f"{r['device']}: the runs differ in {', '.join(differ)}; run both "
+                       "on the same export with the same settings")
+            continue
         # A result from before the owners were recorded cannot tell two corrections
         # on one key apart (PR #558 review).
         unowned = [name for name, view in (("baseline", b), ("arm", a)) if view["no_owners"]]
@@ -2325,6 +2376,10 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
               f"{int(b['standby_advisory'])}->{int(a['standby_advisory'])}")
         if corr:
             bad.append(f"{r['device']}: correction(s) {corr} fire only with relabelled hand ends")
+        if a["refused"] and not b["refused"]:
+            # The arm's own report fails on it; so does the comparison.
+            bad.append(f"{r['device']}: Apply all refused (stop >= start, item 515) only "
+                       "with relabelled hand ends")
         more = sorted(str(i) for i in a["erased_ids"] - b["erased_ids"])
         if more:
             bad.append(f"{r['device']}: erased {more}, which the baseline kept")

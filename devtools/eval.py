@@ -1232,6 +1232,14 @@ def _alias_arms(base: dict, new: dict) -> tuple[list[dict], list[dict]] | None:
     return rescore(base["folds"]), rescore(new["folds"])
 
 
+def _without_alias_evidence(base: dict, new: dict) -> str:
+    """Which result to regenerate when ``_alias_arms`` cannot pair them: each with a
+    fold that carries no ``aok`` ("BASE", "NEW" or "BASE and NEW")."""
+    names = [name for name, doc in (("BASE", base), ("NEW", new))
+             if any("aok" not in r for r in doc["folds"])]
+    return " and ".join(names)
+
+
 def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
     """Paired comparison; returns 0 ok, 1 guarded regression, 2 nothing to pair."""
     if tol is None:
@@ -1239,10 +1247,11 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
                for k, v in (base.get("tolerances") or DEFAULT_TOLERANCES).items()}
     arms = _alias_arms(base, new)
     alias_ok = arms is not None
+    stale = "" if alias_ok else _without_alias_evidence(base, new)
     if alias_ok:
         base, new = {**base, "folds": arms[0]}, {**new, "folds": arms[1]}
     else:
-        out("WARNING: no alias map and folds without aok; alias metrics unavailable (regenerate BASE)")
+        out(f"WARNING: no alias map and folds without aok; alias metrics unavailable (regenerate {stale})")
     for k in ("corpus_manifest", "mode", "harness_version"):
         if base["meta"].get(k) != new["meta"].get(k):
             out(f"WARNING: {k} differs ({base['meta'].get(k)} vs {new['meta'].get(k)}); unpaired folds dropped")
@@ -1316,7 +1325,9 @@ def compare(base: dict, new: dict, tol: dict | None = None, out=print) -> int:
         d = paired.get(metric)
         if d is None and metric.startswith("alias_") and not alias_ok:
             failed = True
-            out(f"  {metric:<27} FAIL: BASE has no alias evidence; regenerate it with this eval.py")
+            both = " and " in stale
+            out(f"  {metric:<27} FAIL: {stale} {'have' if both else 'has'} no alias evidence; "
+                f"regenerate {'them' if both else 'it'} with this eval.py")
             continue
         if d is None:
             out(f"  {metric:<27} not measured")

@@ -16,7 +16,9 @@ cycle end at a time.
 
 * at every stored cycle end, whatever its status, the threshold correctives run
   first (``LearningManager.run_threshold_correctives``: the standby floor, then the
-  steady-load start threshold), as ``LearningManager.process_cycle_end`` runs them;
+  steady-load start threshold), as ``LearningManager.process_cycle_end`` runs them.
+  These and the operational pass run on a strict job, as live: a pass whose check
+  cannot run leaves the stored entries alone (counted in ``scan_errors``);
 * every cycle that ended on its own commits its update intervals (``0.1 < dt < 1800``
   s from each real reading to the real reading before it, keepalives skipped, as
   the live clock runs: ``suggestion_loop_eval.stored_cycle_intervals``;
@@ -78,7 +80,7 @@ import sys  # noqa: E402
 from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 from datetime import datetime, timedelta, timezone  # noqa: E402
 from pathlib import Path  # noqa: E402
-from typing import Any, Iterator  # noqa: E402
+from typing import Any, Callable, Iterator  # noqa: E402
 
 import numpy as np  # noqa: E402
 
@@ -245,7 +247,7 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
     applies: dict[str, list[list[float]]] = {k: [] for k in KEYS}
     applied_other: dict[str, int] = {}
     per_cycle: list[list[float]] = []
-    ends = last_apply = last_evidence = refused = 0
+    ends = last_apply = last_evidence = refused = scan_errors = 0
     # The newest end so far: the changelog rows recorded by then are the store's.
     cutoff: datetime | None = None
     changelog = base.get("settings_changelog")
@@ -295,16 +297,29 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
             def gate(sug: dict[str, Any], owner: str) -> None:
                 lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
 
+            def strict(scan: Callable[[Any], dict[str, Any]], owner: str) -> None:
+                # Live runs these passes on a strict job: a check that cannot run
+                # fails the pass (logged) and the stored entries stay; read as an
+                # empty proposal, ``gate`` withdrew them (PR #558 review).
+                nonlocal scan_errors
+                try:
+                    sug = scan(lm._strict_job())  # noqa: SLF001
+                except Exception:  # pylint: disable=broad-exception-caught
+                    scan_errors += 1
+                    return
+                gate(sug, owner)
+
             # LearningManager.run_threshold_correctives: every cycle end, whatever
             # its status (PR #529 review: the start pass proposes Start Threshold
             # with no cadence and no batch), then the operational pass, as
             # LearningManager.process_cycle_end runs them: a correction still
             # stored holds back a pump's Off Delay (PR #558 review).
-            gate(eng.for_job().generate_standby_floor_suggestions(), OWNER_STANDBY_FLOOR)
-            gate(eng.for_job().generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
+            strict(lambda job: job.generate_standby_floor_suggestions(), OWNER_STANDBY_FLOOR)
+            strict(lambda job: job.generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
             if cad is not None:
                 ends += 1
-                gate(eng.for_job().generate_operational_suggestions(*cad), OWNER_OPERATIONAL)
+                strict(lambda job, c=cad: job.generate_operational_suggestions(*c),
+                       OWNER_OPERATIONAL)
             if run_model:
                 last_evidence = evidence
                 gate(eng.for_job().generate_model_suggestions(), OWNER_MODEL)
@@ -330,6 +345,8 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
         or entry_data.get("device_type"), "arm": arm, "cycles": len(past), "cycle_ends": ends,
         "applies": {k: len(v) for k, v in applies.items()}, "history": applies,
         "applies_other": applied_other, "refused": refused,
+        # Correction passes whose check could not run: their stored entries stayed.
+        "scan_errors": scan_errors,
     }
 
 
@@ -380,7 +397,8 @@ def main(argv: list[str] | None = None) -> int:
             for k, n in (r.get("applies_other") or {}).items():
                 other[k] = other.get(k, 0) + n
         print("  also applied " + (" ".join(f"{k}={n}" for k, n in sorted(other.items())) or "nothing")
-              + f"; Apply all refused (inverted Stop / Start) {sum(r.get('refused', 0) for r in mine)}")
+              + f"; Apply all refused (inverted Stop / Start) {sum(r.get('refused', 0) for r in mine)}"
+              + f"; correction scans that could not run {sum(r.get('scan_errors', 0) for r in mine)}")
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1, default=str))
     return 0

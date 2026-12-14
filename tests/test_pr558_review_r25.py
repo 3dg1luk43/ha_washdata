@@ -395,7 +395,7 @@ def test_the_relabel_gate_refuses_a_result_without_kept() -> None:
     def res(**extra) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 1,
                 "erased": [], "rounds": [{"applied": {}, "standby_advisory": False}],
-                "relabel": "quiet", "promote": True, **extra}
+                "relabel": "quiet", "promote": True, "inputs": {"source": "x"}, **extra}
 
     assert loop.compare_relabel([res(kept=["a"], relabel=None)], [res(kept=["a"])]) == []
     bad = loop.compare_relabel([res(relabel=None)], [res(kept=[])])

@@ -30,10 +30,14 @@ fi
 
 ENTRY=$("${HACTL[@]}" setup-device --name "$NAME" --type washing_machine | tail -1)
 echo "entry_id: $ENTRY"
+# This run's notification title. A plain target's record carries no tag, so the
+# title is what scopes it to this device: another seeded device can share the
+# sensor and both targets (PR #558 review).
+TITLE="WashData #555 check $ENTRY"
 TMP=$(mktemp -d)
 
 # The options this check changes and the sensor's state, put back at the end.
-CHANGED_KEYS="power_sensor notify_start_services notify_finish_services notify_live_services notify_live_replaces_cards notify_live_interval_seconds start_duration_threshold watchdog_interval off_delay min_off_gap completion_min_seconds interrupted_min_seconds"
+CHANGED_KEYS="power_sensor notify_title notify_start_services notify_finish_services notify_live_services notify_live_replaces_cards notify_live_interval_seconds start_duration_threshold watchdog_interval off_delay min_off_gap completion_min_seconds interrupted_min_seconds"
 "${HACTL[@]}" ws ha_washdata/get_options entry_id="$ENTRY" > "$TMP/orig_options.json"
 ORIG_POWER=$("${HACTL[@]}" state "$SENSOR" 2>/dev/null \
   | "$PY" -c 'import json,sys; print(json.load(sys.stdin).get("state", "0"))' 2>/dev/null || echo 0)
@@ -78,6 +82,7 @@ echo "== options: both targets on every list, the option on, timings compressed"
 "${HACTL[@]}" set "$SENSOR" 0 > /dev/null
 "${HACTL[@]}" set-options "$ENTRY" \
   power_sensor="$SENSOR" \
+  notify_title="$TITLE" \
   notify_start_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
   notify_finish_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
   notify_live_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
@@ -99,28 +104,40 @@ for w in 250 300 320 310 305 300 310 300 305 300 310 300; do
 done
 for _ in 1 2 3 4 5 6; do "${HACTL[@]}" set "$SENSOR" 0 > /dev/null; sleep 5; done
 
-echo
-echo "== wait for the finish"
-for _ in $(seq 1 24); do
-  if tail -n +"$((BEFORE + 1))" config/notify_capture.jsonl | grep -q "finished"; then break; fi
-  sleep 5
-done
-sleep 10  # anything sent after the finish (a clear) lands too
-
-"$PY" - "$BEFORE" "$ENTRY" <<'EOF'
+# The capture since BEFORE, this device's records only (PR #558 review): a phone
+# record by this entry's tags (lifecycle, live, their milestones; a clear carries
+# no title) or by this run's title, a plain-target record by the title. `wait`
+# exits 0 once both targets have this device's finish; `check` asserts.
+scoped_check() {
+  "$PY" - "$BEFORE" "$ENTRY" "$TITLE" "$1" <<'EOF'
 import json, sys
 from pathlib import Path
 
-before, entry = int(sys.argv[1]), sys.argv[2]
-life, live = f"ha_washdata_{entry}_lifecycle", f"ha_washdata_{entry}_live"
+before, entry, title, mode = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+live = f"ha_washdata_{entry}_live"
 lines = Path("config/notify_capture.jsonl").read_text().splitlines()[before:]
 recs = [json.loads(line) for line in lines if line.strip()]
+
+
+def own_tag(r):
+    return str((r.get("data") or {}).get("tag") or "").startswith(f"ha_washdata_{entry}_")
+
+
+# The lifecycle tag stays in scope: a start card wrongly sent to the phone still fails.
+phone = [r for r in recs if r["service"] == "mobile_app_testbox"
+         and (own_tag(r) or r.get("title") == title)]
+plain = [r for r in recs if r["service"] == "plain_testbox" and r.get("title") == title]
+if mode == "wait":
+    done = all(any("finished" in r["message"] for r in rs) for rs in (phone, plain))
+    sys.exit(0 if done else 1)
+mine = {id(r) for r in phone + plain}
 for r in recs:
+    if id(r) not in mine:
+        continue
     d = r.get("data") or {}
     extras = " ".join(f"{k}={d[k]}" for k in ("tag", "live_update", "alert_once") if k in d)
     print(f"  {r['service']:<20} {r['message'][:60]!r} {extras}")
-phone = [r for r in recs if r["service"] == "mobile_app_testbox"]
-plain = [r for r in recs if r["service"] == "plain_testbox"]
+print(f"  ({len(recs) - len(mine)} record(s) of other devices left out)")
 fail = []
 if any("started" in r["message"] for r in phone):
     fail.append("the phone got a start card")
@@ -157,3 +174,14 @@ if fail:
 print("\nPASS: no start card on the phone, the first live update alerts, the finish "
       "is one alerting update on the live tag and stays; the plain target keeps both cards")
 EOF
+}
+
+echo
+echo "== wait for the finish"
+for _ in $(seq 1 24); do
+  if scoped_check wait > /dev/null 2>&1; then break; fi
+  sleep 5
+done
+sleep 10  # anything sent after the finish (a clear) lands too
+
+scoped_check check

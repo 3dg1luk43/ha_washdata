@@ -105,7 +105,7 @@ def test_a_device_result_records_its_promotion_setting() -> None:
             "round": 0, "history": [], "trajectory": {}, "initial": {}, "options": {},
             "device_type": "washing_machine", "past": [], "title": "d", "leaks": [],
             "lock_result": None, "legacy": (), "cpu": 0.0, "unmatched": None,
-            "relabelled": 0, "relabel_mode": None, "promote": promote,
+            "relabelled": 0, "relabel_mode": None, "promote": promote, "inputs": {},
         })
         assert dev.result()["promote"] is promote
 
