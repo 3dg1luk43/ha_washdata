@@ -320,9 +320,10 @@ _RECORDING_WARN_MAX_H = 24.0 * 365
 
 # The options.error.* strings the manager formats itself. Their text is the
 # shipped English catalogue's (translations/en.json, an identical copy of
-# strings.json), read once at import (HA imports an integration in an executor
-# job): the fallback when no translation loads, with no second copy here (PR #558
-# review: no UI strings in Python).
+# strings.json), read once in an executor job at the first setup (this module can
+# be imported inside the event loop, so never at import): the fallback when no
+# translation loads, with no second copy here (PR #558 review: no UI strings in
+# Python).
 _UI_STRING_KEYS: tuple[str, ...] = (
     "timer_default_message", "timer_pause_action_title", "timer_pause_body_suffix",
     "unload_dismiss_action_title", "unload_done_action_title", "unload_home_action_title",
@@ -355,7 +356,15 @@ def _english_ui_strings(path: Path | None = None) -> _UiStrings:
     })
 
 
-UI_STRING_FALLBACKS: _UiStrings = _english_ui_strings()
+# Filled in place by _async_load_ui_string_fallbacks; until then a key stands in.
+UI_STRING_FALLBACKS: _UiStrings = _UiStrings()
+
+
+async def _async_load_ui_string_fallbacks(hass: HomeAssistant) -> None:
+    """Read the English fallbacks once, off the event loop."""
+    if set(UI_STRING_FALLBACKS) >= set(_UI_STRING_KEYS):
+        return
+    UI_STRING_FALLBACKS.update(await hass.async_add_executor_job(_english_ui_strings))
 
 # Sentinel "message" understood by the Home Assistant companion app as "dismiss the
 # card carrying this tag" rather than as text to display. It is only meaningful
@@ -3125,6 +3134,7 @@ class WashDataManager:
     async def async_setup(self) -> None:
         """Set up the manager."""
         await self.profile_store.async_load()
+        await _async_load_ui_string_fallbacks(self.hass)
         # Register item 720: entries of retired passes (and the cascades they left)
         # go before the entities and the panel read the store; no pass runs here.
         self.learning_manager.purge_stale_suggestions()

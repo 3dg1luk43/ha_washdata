@@ -720,7 +720,8 @@ def test_the_manager_reads_its_fallback_text_from_the_english_catalogue(tmp_path
     root = Path(mgr.__file__).parent
     errors = json.loads((root / "translations" / "en.json").read_text(encoding="utf-8"))
     errors = errors["options"]["error"]
-    assert set(mgr.UI_STRING_FALLBACKS) == set(mgr._UI_STRING_KEYS)  # noqa: SLF001
+    loaded = mgr._english_ui_strings()  # noqa: SLF001 - what setup loads off the loop
+    assert set(loaded) == set(mgr._UI_STRING_KEYS)  # noqa: SLF001
     import ast  # noqa: PLC0415
 
     tree = ast.parse((root / "manager.py").read_text(encoding="utf-8"))
@@ -735,7 +736,7 @@ def test_the_manager_reads_its_fallback_text_from_the_english_catalogue(tmp_path
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
     }
     for key in mgr._UI_STRING_KEYS:  # noqa: SLF001
-        assert mgr.UI_STRING_FALLBACKS[key] == errors[key]
+        assert loaded[key] == errors[key]
         # "running" / "idle" are also state values in the code.
         if not key.startswith("recording_activity_"):
             assert errors[key] not in literals, key
@@ -914,3 +915,38 @@ def test_the_harness_lists_comments_one_page_at_a_time() -> None:
         [{"number": 1, "body": "", "comments": comments}],
     )
     assert out["outputs"] == {"n": "100,101,30", "owner": "true"}
+
+
+# ── the box: the English fallbacks were read in the event loop (r38 M21) ──────
+
+
+def test_importing_the_manager_opens_no_file() -> None:
+    """The box: HA imported manager.py inside the event loop (a lazy import in
+    setup), and the import read translations/en.json there: "Detected blocking
+    call to read_text". The fallbacks load off the loop at setup instead."""
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    root = Path(__file__).resolve().parents[1]
+    probe = (
+        "import sys\n"
+        "seen = []\n"
+        "sys.addaudithook(lambda ev, a: seen.append(str(a[0])) if ev == 'open' else None)\n"
+        "import custom_components.ha_washdata.manager\n"
+        "print([p for p in seen if p.endswith('en.json')])\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", probe], cwd=root, capture_output=True, text=True,
+        check=True, timeout=60,
+    ).stdout.strip().splitlines()[-1]
+    assert out == "[]", out
+
+
+async def test_setup_loads_the_english_fallbacks(hass, setup_washdata_entry) -> None:
+    """The fallbacks the import no longer reads are there once an entry is set up."""
+    from custom_components.ha_washdata import manager as mgr  # noqa: PLC0415
+
+    mgr.UI_STRING_FALLBACKS.clear()
+    await setup_washdata_entry()
+    assert set(mgr.UI_STRING_FALLBACKS) == set(mgr._UI_STRING_KEYS)  # noqa: SLF001

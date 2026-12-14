@@ -244,8 +244,9 @@ def test_the_last_resort_labels_match_strings_json() -> None:
     errors = json.loads(
         (Path(mgr.__file__).parent / "strings.json").read_text(encoding="utf-8")
     )["options"]["error"]
-    assert mgr.UI_STRING_FALLBACKS
-    for key, text in mgr.UI_STRING_FALLBACKS.items():
+    table = mgr._english_ui_strings()  # noqa: SLF001 - what setup loads off the loop
+    assert table
+    for key, text in table.items():
         assert errors[key] == text, key
 
 
