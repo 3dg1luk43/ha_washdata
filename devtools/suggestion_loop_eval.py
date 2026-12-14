@@ -1510,6 +1510,7 @@ def relabel_hand_ends(
             short = new["duration"] < max(float(interrupted_min_s), float(completion_min_s))
             new["status"] = "interrupted" if short else "completed"
             new.pop("status_promoted", None)
+            new.pop("was_promoted", None)  # filed anew, as the live end files it
             label = new.get("profile_name")
             if promote and short and label and match_rules.completed_by_programme(
                 new,

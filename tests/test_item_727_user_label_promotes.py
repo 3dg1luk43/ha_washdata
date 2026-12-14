@@ -324,6 +324,10 @@ async def test_merge_and_trim_drop_the_marker(store: ProfileStore) -> None:
     trimmed = _get(store, first)
     assert await store.trim_cycle_power_data(first, 0.0, 330.0)
     assert trimmed["status"] == "completed" and "status_promoted" not in trimmed
+    # Still kept out of Rinse's length (PR #558 review round 39); deleted, so the
+    # next run is Rinse's first again.
+    assert trimmed["was_promoted"] == "user_label"
+    assert await store.delete_cycle(first)
 
     a = _add(store, _rinse(day=1))
     await store.assign_profile_to_cycle(a, "Rinse")
@@ -332,6 +336,7 @@ async def test_merge_and_trim_drop_the_marker(store: ProfileStore) -> None:
     new_id = await store.apply_merge_interactive([a, b], "Rinse")
     merged = _get(store, new_id)
     assert merged["status"] == "completed" and "status_promoted" not in merged
+    assert merged["was_promoted"] == "user_label"
     await store.assign_profile_to_cycle(new_id, None)
     assert merged["status"] == "completed"
 

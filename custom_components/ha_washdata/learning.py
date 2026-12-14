@@ -211,6 +211,10 @@ _CADENCE_EXCLUDED_REASONS = (
 # per end whose final match is still running, never more than a few.
 _LABEL_HELD_MAX = 4
 
+# Scans of a correction pass before one whose cycle evidence a review changed
+# meanwhile is discarded, as Apply's check retries (PR #558 review).
+_EVIDENCE_SCAN_ATTEMPTS = 3
+
 
 def counts_for_cadence(cycle: dict[str, Any]) -> bool:
     """Whether a stored cycle's intervals reached the cadence model live
@@ -541,9 +545,18 @@ class LearningManager:
             if generation != self._config_generation:
                 self._logger.debug("Skipping a %s pass queued before the options changed", owner)
                 return {}
-            found = await self.hass.async_add_executor_job(generate, *args)
-            if getattr(self.profile_store, "_data_generation", 0) != data_generation:
-                self._logger.debug("Discarding a %s pass computed against a replaced store", owner)
+            for _attempt in range(_EVIDENCE_SCAN_ATTEMPTS):
+                evidence = self._correction_evidence(owner)
+                found = await self.hass.async_add_executor_job(generate, *args)
+                if getattr(self.profile_store, "_data_generation", 0) != data_generation:
+                    self._logger.debug("Discarding a %s pass computed against a replaced store", owner)
+                    return None
+                if self._correction_evidence(owner) == evidence:
+                    break
+            else:
+                # A review that promoted a run (or another evidence change) during
+                # every scan: what is stored stays (PR #558 review).
+                self._logger.debug("Discarding a %s pass: its cycle evidence kept changing", owner)
                 return None
             before = self._stored_suggestions()
             try:
@@ -551,6 +564,17 @@ class LearningManager:
             finally:
                 self._announce_if_changed(before)
             return found or {}
+
+    def _correction_evidence(self, owner: str | None) -> tuple[Any, ...] | None:
+        """The cycle evidence a correction pass judged (:func:`end_gate_evidence_token`),
+        None for any other pass: a status a review changed during its scan was read
+        or not by chance, and the stale proposal was published (PR #558 review)."""
+        if owner not in (OWNER_STANDBY_FLOOR, OWNER_START_THRESHOLD, OWNER_OPERATIONAL):
+            return None
+        try:
+            return end_gate_evidence_token(self.profile_store)
+        except Exception:  # pylint: disable=broad-exception-caught
+            return None
 
     def _stored_suggestions(self) -> dict[str, Any]:
         """A comparable copy of the stored suggestions."""

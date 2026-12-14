@@ -521,6 +521,16 @@ def _trace_span_s(cycle: dict[str, Any]) -> float | None:
     return span if math.isfinite(span) and span > 0 else None
 
 
+def _finalise_promotion(cycle: dict[str, Any]) -> None:
+    """A trim or merge makes a promotion final (register item 727a): the
+    ``status_promoted`` marker a later label reverts goes, but the run is still
+    completed by a promotion against its programme's length, so ``was_promoted``
+    keeps it out of that length (PR #558 review). Optional field, no migration."""
+    marker = cycle.pop("status_promoted", None)
+    if marker and cycle.get("status") == "completed":
+        cycle["was_promoted"] = marker
+
+
 def _no_reference_run(cycle: dict[str, Any]) -> bool:
     """A past record a reference import must not store as a completed run: an
     interrupted one (item 754) or a Cancel, whatever status it kept."""
@@ -3226,7 +3236,10 @@ def _remap_review_request(req: Any, remap: Mapping[str, str]) -> None:
     detected = req.get("detected_profile")
     if isinstance(detected, str) and detected in remap:
         req["detected_profile"] = remap[detected]
-    for cand in req.get("ranking") or []:
+    ranking = req.get("ranking")
+    # A backup's ranking that is no list (7) raised mid-import, after the copied
+    # programme was in memory (PR #558 review): left as it is.
+    for cand in ranking if isinstance(ranking, list) else ():
         if not isinstance(cand, dict):
             continue
         for key in ("name", "group_best_member"):
@@ -5280,7 +5293,8 @@ class ProfileStore:
         ``completed_only``: finished runs only, the programme length item 725
         compares to (an underrun must not qualify another, PR #558 review), never
         an untrusted hand end, a Cancel, a force end stored completed or a run
-        promoted to completed against this very length (``status_promoted``), each
+        promoted to completed against this very length (``status_promoted``, or
+        ``was_promoted`` once a trim or merge made it final), each
         at its corrected ``manual_duration`` when plausible, as the envelope
         learns it. ``natural_only``: runs that ended naturally
         (``COMPLETION_BY_PROGRAMME_REASONS``), whatever their status, never a
@@ -5332,14 +5346,15 @@ class ProfileStore:
                     # stored completed (PR #558 review).
                     and c.get("termination_reason") not in _NOT_A_PROGRAMME_LENGTH
                     # Nor a run promoted against this length: counted, it would
-                    # lower the bar for the next promotion (PR #558 review).
-                    and not c.get("status_promoted")
+                    # lower the bar for the next promotion (PR #558 review), a
+                    # trimmed or merged one included (``was_promoted``).
+                    and not c.get("status_promoted") and not c.get("was_promoted")
                 ))
                 and (not natural_only or (
                     c.get("status") in ("completed", "interrupted")
                     and c.get("termination_reason") in COMPLETION_BY_PROGRAMME_REASONS
                     # Nor here a run promoted against this length (PR #558 review).
-                    and not c.get("status_promoted")
+                    and not c.get("status_promoted") and not c.get("was_promoted")
                 ))
             ]
             # A stored "0" or a NaN is no length (PR #558 review).
@@ -14673,11 +14688,14 @@ class ProfileStore:
         if mode == "replace":
             # Both categories can write the reference list: the guard reads what
             # either brings it (PR #558 review). Step 2 skips a reference with no
-            # programme name, and Step 3 an interrupted cycle bound for reference
-            # storage (item 754), so neither refills it.
+            # programme name, and both an interrupted run or a Cancel (item 754,
+            # PR #558 review), so none of them refills it.
             to_refs: list[dict[str, Any]] = []
             if "reference_cycles" in cats:
-                to_refs += [c for c in selected_refs if c.get("profile_name")]
+                to_refs += [
+                    c for c in selected_refs
+                    if c.get("profile_name") and not _no_reference_run(c)
+                ]
             if "real_cycles" in cats and cycle_destination == "reference":
                 to_refs += [c for c in selected_past if not _no_reference_run(c)]
             if (
@@ -14909,6 +14927,11 @@ class ProfileStore:
                     orig = str(c.get("profile_name") or "")
                     target = name_remap.get(orig, orig)
                     if not target:
+                        continue
+                    # Stored as completed with no end reason below: a Cancel or an
+                    # interrupted run would shape the envelope, as Step 3 knows
+                    # (PR #558 review).
+                    if _no_reference_run(c):
                         continue
                     src_meta = c.get("meta") if isinstance(c.get("meta"), dict) else {}
                     raw_sid = src_meta.get("source") or c.get("id")
@@ -15713,7 +15736,7 @@ class ProfileStore:
         cycle.pop("manual_duration", None)
         # The user reshaped the run: its status stays, and no later label takes
         # back a promotion of it (register item 727a).
-        cycle.pop("status_promoted", None)
+        _finalise_promotion(cycle)
         cycle.pop("filed_duration", None)  # a new length: the run is filed anew
 
         extended = extension is not None and new_end_s > old_end_s
@@ -16265,7 +16288,7 @@ class ProfileStore:
         # Remove manual_duration override so the freshly computed duration is shown
         c1.pop("manual_duration", None)
         # A new run: the status stays, and no later label takes it back (item 727a).
-        c1.pop("status_promoted", None)
+        _finalise_promotion(c1)
         c1.pop("filed_duration", None)
         # A consumed part whose intervals never entered the live cadence model keeps
         # the merged trace out of it too: its readings are in it (PR #558 review).
