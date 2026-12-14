@@ -1379,7 +1379,7 @@
       "label": "Minimálna dĺžka anomálie"
     },
     "auto_label_confidence": {
-      "doc": "Podobnosť na konci cyklu, od ktorej sa program označí bez otázky. Zvýšte pre väčšiu istotu; znížte, aby sa automaticky označovalo viac cyklov. Držte nad Podobnosťou pre učenie.",
+      "doc": "Pri tejto podobnosti alebo vyššej na konci cyklu sa program označí bez otázky; zvýšte pre väčšiu istotu, znížte, aby sa označovalo viac cyklov. Držte nad Podobnosťou pre učenie.",
       "label": "Podobnosť pre autooznačovanie"
     },
     "auto_maintenance": {
@@ -1446,7 +1446,7 @@
       "label": "Min. trvanie (Prerušený)"
     },
     "learning_confidence": {
-      "doc": "Najnižšia podobnosť na označenie dokončeného cyklu. Jasný víťaz sa označí; tesný výsledok ide do frontu kontroly v Cykloch. Pod touto hodnotou sa nič neoznačí ani sa nepýta. Držte ju pod Podobnosťou pre autooznačovanie.",
+      "doc": "Najnižšia podobnosť, pri ktorej sa dokončený cyklus označí (jasný víťaz) alebo pošle do frontu kontroly v Cykloch (tesný výsledok); pod ňou sa nič neoznačí ani sa nepýta. Držte ju pod Podobnosťou pre autooznačovanie.",
       "label": "Podobnosť pre učenie"
     },
     "linked_device": {
@@ -1454,7 +1454,7 @@
       "label": "Zoskupiť pod zariadenie"
     },
     "min_off_gap": {
-      "doc": "Vypnutie kratšie ako tento čas cyklus nerozdelí, takže pauzy namáčania zostanú v jednom praní. Držte kratšie ako medzera medzi po sebe idúcimi náplňami, inak sa zlúčia do jedného cyklu.",
+      "doc": "Cykly bez zhody čakajú v pokojnom úseku tento čas (alebo Oneskorenie vypnutia, ak je dlhšie), než sa dokončia, takže pauzy namáčania zostanú v jednom praní; pri priradenom programe môžu jeho naučené pauzy cyklus ukončiť už po Oneskorení vypnutia. Držte kratšie ako medzera medzi po sebe idúcimi náplňami, inak sa zlúčia do jedného cyklu.",
       "label": "Min. medzera vypnutia"
     },
     "min_power": {
@@ -1566,10 +1566,10 @@
     },
     "notify_recording_message": {
       "label": "Správa nahrávania",
-      "doc": "Text upozornenia na nahrávanie. Premenné: {device}, {activity} (beží alebo v pokoji), {power} (watty v čase aktualizácie), {elapsed} (1 h 05 min; iOS nezobrazuje bežiace hodiny). Pri akejkoľvek inej premennej sa použije predvolený text."
+      "doc": "Text upozornenia na nahrávanie s premennými {device}, {activity} (beží alebo v pokoji), {power} (watty v čase aktualizácie) a {elapsed} (1 h 05 min; iOS nezobrazuje bežiace hodiny). Pri akejkoľvek inej premennej sa použije predvolený text."
     },
     "off_delay": {
-      "doc": "Najkratší čas, počas ktorého musí výkon zostať nízky, než je cyklus dokončený. Ak sa výkon počas tohto času vráti, cyklus pokračuje. Dlhé pauzy, napríklad sušenie v umývačke, pokrýva Min. medzera vypnutia, takže tento čas ich nemusí presahovať.",
+      "doc": "Najkratší čas, počas ktorého musí výkon zostať nízky, než je cyklus dokončený; ak sa výkon vráti skôr, cyklus pokračuje. Cykly bez zhody čakajú dlhší z tohto času a Min. medzery vypnutia; pri priradenom programe môžu jeho naučené pauzy toto čakanie skrátiť až na tento čas.",
       "label": "Oneskorenie vypnutia"
     },
     "pause_cuts_power": {
@@ -1601,7 +1601,7 @@
       "label": "Min. pomer trvania"
     },
     "profile_match_threshold": {
-      "doc": "Podobnosť, ktorú živá zhoda potrebuje, než Inteligentné ukončenie alebo dokončenie ochrany pred krčením smie cyklus ukončiť skôr. Nemení zobrazený program. Zvýšte, ak slabé zhody ukončujú cykly predčasne; znížte, ak jasné zhody čakajú celé oneskorenie vypnutia.",
+      "doc": "Podobnosť, ktorú živá zhoda potrebuje, než Inteligentné ukončenie alebo dokončenie ochrany pred krčením smie cyklus ukončiť skôr; zobrazený program to neovplyvní. Zvýšte, ak slabé zhody ukončujú cykly predčasne, znížte, ak jasné zhody čakajú celé oneskorenie vypnutia.",
       "label": "Prah zhody"
     },
     "progress_reset_delay": {
@@ -1717,7 +1717,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entita potvrdenia vyloženia",
-      "doc": "Voliteľné. Akákoľvek entita, ktorá potvrdí vybratie náplne, pre stroje bez senzora dverí (tlačidlo, input_button, senzor pohybu, scéna). Počíta sa každá zmena stavu okrem vypnutia a nedostupnosti."
+      "doc": "Voliteľná entita, ktorá potvrdí vybratie náplne pri strojoch bez senzora dverí, napríklad tlačidlo, input_button, senzor pohybu alebo scéna. Počíta sa každá zmena stavu okrem prechodu na vypnuté alebo nedostupné."
     },
     "notify_icon_color": {
       "label": "Farba upozornenia",
@@ -1728,15 +1728,15 @@
     },
     "notify_unload_enabled": {
       "label": "Pripomienka vyloženia",
-      "doc": "Po dokončenom cykle vám pripomenie vybrať náplň. Funguje samostatne: ťuknite na „Vyložené“ v oznámení (mobilná aplikácia) alebo stlačte tlačidlo „Označiť ako vyložené“. Potvrdiť to môže aj Entita senzora dverí alebo Entita potvrdenia vyloženia (Spúšte a dvere)."
+      "doc": "Po dokončenom cykle vám pripomenie vybrať náplň. Potvrďte to voľbou „Vyložené“ v oznámení (mobilná aplikácia), tlačidlom „Označiť ako vyložené“, Entitou senzora dverí alebo Entitou potvrdenia vyloženia (Spúšte a dvere)."
     },
     "notify_unload_message": {
       "label": "Správa pripomienky",
-      "doc": "Text pripomienky. Premenné: {device}, {duration} (minúty od konca), {duration_hm} (1 h 05 min), {delay} („Oneskorenie pripomienky“). Pri akejkoľvek inej premennej sa použije predvolený text."
+      "doc": "Text pripomienky s premennými {device}, {duration} (minúty od konca), {duration_hm} (1 h 05 min) a {delay} („Oneskorenie pripomienky“). Pri akejkoľvek inej premennej sa použije predvolený text."
     },
     "notify_live_replaces_cards": {
       "label": "Živý priebeh nahrádza upozornenia na štart a dokončenie",
-      "doc": "Telefóny zo Služieb živého priebehu nedostávajú samostatné upozornenia na štart a dokončenie. Upozorní už prvá živá aktualizácia a na konci sa živé upozornenie zmení na správu o dokončení, znova upozorní a zostane zobrazené. Ostatné služby ich dostávajú ďalej. Kým spotrebič nemá žiadny program, upozornenie na štart sa stále odosiela."
+      "doc": "Telefóny zo Služieb živého priebehu dostávajú namiesto samostatných upozornení na štart a dokončenie živé upozornenie: upozorní už jeho prvá aktualizácia a na konci upozorní znova so správou o dokončení a zostane zobrazené. Ostatné služby dostávajú svoje upozornenia ďalej a upozornenie na štart sa odosiela, kým spotrebič nemá program."
     }
   },
   "setting_group": {
@@ -2198,7 +2198,7 @@
     "dbg_conf": "Spoľ.",
     "dbg_mae": "MAE",
     "dbg_corr": "Kor.",
-    "similarity_tip": "Ako veľmi sa výkonová krivka, trvanie a energia cyklu podobajú na tie v programe, od 0 do 1. Ide o podobnosť, nie o pravdepodobnosť, že je program správny."
+    "similarity_tip": "Ako veľmi sa výkonová krivka, trvanie a energia cyklu podobajú na tie v programe, od 0 do 1 (nejde o pravdepodobnosť, že je program správny)."
   },
   "stat": {
     "avg": "priem.",
@@ -2270,7 +2270,7 @@
     "add_brand": "Značka nie je uvedená? Pridajte ju do katalógu komunity",
     "add_appliance": "Model nie je uvedený? Pridajte svoj spotrebič do katalógu komunity",
     "add_profile": "Pridajte profil pre tento spotrebič na komunitnom webe",
-    "sug_safety_fix": "Opravuje nastavenie, kvôli ktorému sa cykly tohto spotrebiča nekončia alebo nezačínajú. Nedá sa stíšiť."
+    "sug_safety_fix": "Opravuje nastavenie, kvôli ktorému sa cykly tohto spotrebiča nekončia alebo nezačínajú, a nedá sa stíšiť."
   },
   "task": {
     "reprocess": {

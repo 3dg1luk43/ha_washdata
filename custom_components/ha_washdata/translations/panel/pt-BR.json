@@ -1266,7 +1266,7 @@
       "label": "Duração Mínima da Anomalia"
     },
     "auto_label_confidence": {
-      "doc": "Semelhança no fim do ciclo a partir da qual o programa é rotulado sem perguntar. Aumente para ter mais certeza; reduza para rotular mais ciclos automaticamente. Mantenha acima da Semelhança de Aprendizado.",
+      "doc": "A partir desta semelhança no fim do ciclo, o programa é rotulado sem perguntar; aumente para ter mais certeza, reduza para rotular mais ciclos. Mantenha acima da Semelhança de Aprendizado.",
       "label": "Semelhança de Rotulagem Automática"
     },
     "auto_maintenance": {
@@ -1337,7 +1337,7 @@
       "label": "Duração Mínima (Interrompido)"
     },
     "learning_confidence": {
-      "doc": "Semelhança mínima para rotular um ciclo concluído. Um vencedor claro é rotulado; um caso apertado vai para a fila de revisão em Ciclos. Abaixo disso, nada é rotulado nem perguntado. Mantenha abaixo da Semelhança de Rotulagem Automática.",
+      "doc": "Semelhança mínima com a qual um ciclo concluído é rotulado (um vencedor claro) ou enviado para a fila de revisão em Ciclos (um caso apertado); abaixo dela, nada é rotulado nem perguntado. Mantenha abaixo da Semelhança de Rotulagem Automática.",
       "label": "Semelhança de Aprendizado"
     },
     "linked_device": {
@@ -1345,7 +1345,7 @@
       "label": "Agrupar sob Dispositivo"
     },
     "min_off_gap": {
-      "doc": "Um período desligado mais curto que isso não divide um ciclo, então as pausas de molho ficam em uma só lavagem. Mantenha abaixo da pausa entre cargas seguidas, ou elas se juntam em um só ciclo.",
+      "doc": "Ciclos sem correspondência esperam esse tempo em um período calmo (ou o Atraso de Desligamento, se for maior) antes de terminar, então as pausas de molho ficam em uma só lavagem; em um programa com correspondência, as pausas aprendidas dele podem finalizá-lo logo após o Atraso de Desligamento. Mantenha abaixo da pausa entre cargas seguidas, ou elas se juntam em um só ciclo.",
       "label": "Intervalo Mínimo de Desligamento"
     },
     "min_power": {
@@ -1457,10 +1457,10 @@
     },
     "notify_recording_message": {
       "label": "Mensagem de Gravação",
-      "doc": "Texto da notificação de gravação. Variáveis: {device}, {activity} (em funcionamento ou ocioso), {power} (watts no momento da atualização), {elapsed} (1 h 05 min; o iOS não mostra um cronômetro ao vivo). Com qualquer outra variável, é usado o texto padrão."
+      "doc": "Texto da notificação de gravação, com {device}, {activity} (em funcionamento ou ocioso), {power} (watts no momento da atualização) e {elapsed} (1 h 05 min; o iOS não mostra um cronômetro ao vivo). Com qualquer outra variável, é usado o texto padrão."
     },
     "off_delay": {
-      "doc": "O tempo mínimo que a potência deve ficar baixa antes de o ciclo terminar. Se a potência voltar dentro desse tempo, o ciclo continua. Pausas longas, como a secagem de uma lava-louças, são cobertas pelo Intervalo Mínimo de Desligamento, então este valor não precisa ultrapassá-las.",
+      "doc": "O tempo mínimo que a potência deve ficar baixa antes de o ciclo terminar; se a potência voltar antes, o ciclo continua. Ciclos sem correspondência esperam o maior valor entre este e o Intervalo Mínimo de Desligamento; em um programa com correspondência, as pausas aprendidas dele podem encurtar essa espera até este valor.",
       "label": "Atraso de Desligamento"
     },
     "pause_cuts_power": {
@@ -1492,7 +1492,7 @@
       "label": "Proporção de Duração Mínima"
     },
     "profile_match_threshold": {
-      "doc": "Semelhança de que uma correspondência ao vivo precisa antes de o Encerramento inteligente ou o fim antiamasso poderem finalizar o ciclo mais cedo. Não altera o programa exibido. Aumente se correspondências fracas finalizam ciclos cedo demais; reduza se correspondências claras esperam todo o atraso de desligamento.",
+      "doc": "Semelhança de que uma correspondência ao vivo precisa antes de o Encerramento inteligente ou o fim antiamasso poderem finalizar o ciclo mais cedo; o programa exibido não é afetado. Aumente se correspondências fracas finalizam ciclos cedo demais, reduza se correspondências claras esperam todo o atraso de desligamento.",
       "label": "Limite de Correspondência"
     },
     "progress_reset_delay": {
@@ -1604,7 +1604,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entidade de Confirmação de Descarga",
-      "doc": "Opcional. Qualquer entidade que confirme que a carga foi retirada, para máquinas sem sensor de porta (um botão, input_button, sensor de movimento, cena). Toda mudança de estado conta, exceto desligar ou ficar indisponível."
+      "doc": "Entidade opcional que confirma que a carga foi retirada em máquinas sem sensor de porta, como um botão, input_button, sensor de movimento ou cena. Toda mudança de estado conta, exceto para desligado ou indisponível."
     },
     "notify_icon_color": {
       "label": "Cor da Notificação",
@@ -1615,14 +1615,14 @@
     },
     "notify_unload_enabled": {
       "label": "Lembrete de Descarga",
-      "doc": "Depois de um ciclo terminado, lembra você de retirar a carga. Funciona sozinho: toque em \"Descarregado\" na notificação (aplicativo móvel) ou pressione o botão Marcar como descarregado. Uma Entidade do Sensor de Porta ou uma Entidade de Confirmação de Descarga (Gatilhos e Portas) também confirma a descarga."
+      "doc": "Depois de um ciclo terminado, lembra você de retirar a carga. Confirme com \"Descarregado\" na notificação (aplicativo móvel), o botão Marcar como descarregado, uma Entidade do Sensor de Porta ou uma Entidade de Confirmação de Descarga (Gatilhos e Portas)."
     },
     "notify_unload_message": {
       "label": "Mensagem do Lembrete",
-      "doc": "Corpo do lembrete. Variáveis: {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min), {delay} (o Atraso do Lembrete). Com qualquer outra variável, é usado o texto padrão."
+      "doc": "Corpo do lembrete, com {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min) e {delay} (o Atraso do Lembrete). Com qualquer outra variável, é usado o texto padrão."
     },
     "notify_live_replaces_cards": {
-      "doc": "Os celulares dos Serviços de Progresso ao Vivo não recebem notificações de início e fim separadas. A primeira atualização ao vivo alerta e, no fim, a notificação ao vivo alerta de novo com a mensagem de fim e permanece. Os outros serviços mantêm as suas. Enquanto o aparelho não tiver um programa, a notificação de início continua sendo enviada.",
+      "doc": "Os celulares dos Serviços de Progresso ao Vivo recebem a notificação ao vivo em vez de notificações de início e fim separadas: a primeira atualização dela alerta e, no fim, ela alerta de novo com a mensagem de fim e permanece. Os outros serviços mantêm as suas, e a notificação de início continua sendo enviada enquanto o aparelho não tiver um programa.",
       "label": "Progresso ao Vivo Substitui Notificações de Início e Fim"
     }
   },
@@ -2083,7 +2083,7 @@
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Corr.",
-    "similarity_tip": "Quanto a curva de potência, a duração e a energia do ciclo se parecem com as do programa, de 0 a 1. Uma semelhança, não a probabilidade de o programa estar certo."
+    "similarity_tip": "Quanto a curva de potência, a duração e a energia do ciclo se parecem com as do programa, de 0 a 1 (não a probabilidade de o programa estar certo)."
   },
   "stat": {
     "avg": "méd.",
@@ -2155,7 +2155,7 @@
     "add_brand": "Marca não listada? Adicione-a ao catálogo da comunidade",
     "add_appliance": "Modelo não listado? Adicione seu eletrodoméstico ao catálogo da comunidade",
     "add_profile": "Adicione um perfil para este eletrodoméstico no site da comunidade",
-    "sug_safety_fix": "Corrige uma configuração que impede os ciclos deste eletrodoméstico de terminar ou de começar. Esta sugestão não pode ser silenciada."
+    "sug_safety_fix": "Corrige uma configuração que impede os ciclos deste eletrodoméstico de terminar ou de começar, e não pode ser silenciada."
   },
   "task": {
     "reprocess": {

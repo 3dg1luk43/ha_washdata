@@ -1267,7 +1267,7 @@
       "label": "Durata Minimă a Anomaliei"
     },
     "auto_label_confidence": {
-      "doc": "Asemănarea la finalul ciclului de la care programul este etichetat fără întrebare. Creșteți-o pentru mai multă certitudine; scădeți-o pentru a eticheta automat mai multe cicluri. Păstrați-o peste „Asemănare pentru învățare”.",
+      "doc": "De la această asemănare la finalul ciclului, programul este etichetat fără întrebare; creșteți-o pentru mai multă certitudine, scădeți-o pentru a eticheta mai multe cicluri. Păstrați-o peste „Asemănare pentru învățare”.",
       "label": "Asemănare pentru etichetare automată"
     },
     "auto_maintenance": {
@@ -1338,7 +1338,7 @@
       "label": "Durata Minimă (Întrerupt)"
     },
     "learning_confidence": {
-      "doc": "Asemănarea minimă pentru a eticheta un ciclu încheiat. Un câștigător clar este etichetat; un caz strâns ajunge în coada de revizuire din Cicluri. Sub acest prag nu se etichetează și nu se întreabă nimic. Păstrați-o sub „Asemănare pentru etichetare automată”.",
+      "doc": "Asemănarea minimă de la care un ciclu încheiat este etichetat (un câștigător clar) sau trimis în coada de revizuire din Cicluri (un caz strâns); sub ea nu se etichetează și nu se întreabă nimic. Păstrați-o sub „Asemănare pentru etichetare automată”.",
       "label": "Asemănare pentru învățare"
     },
     "linked_device": {
@@ -1346,7 +1346,7 @@
       "label": "Grupați sub Dispozitiv"
     },
     "min_off_gap": {
-      "doc": "O perioadă de oprire mai scurtă nu împarte un ciclu, așa că pauzele de înmuiere rămân într-o singură spălare. Păstrați-o mai scurtă decât pauza dintre încărcături succesive, altfel acestea se unesc într-un singur ciclu.",
+      "doc": "Ciclurile fără potrivire așteaptă această durată într-o perioadă de liniște (sau Întârziere la Oprire, dacă e mai lungă) înainte de a se încheia, așa că pauzele de înmuiere rămân într-o singură spălare; la un program potrivit, pauzele lui învățate pot încheia ciclul chiar după Întârziere la Oprire. Păstrați-o mai scurtă decât pauza dintre încărcături succesive, altfel acestea se unesc într-un singur ciclu.",
       "label": "Pauză Minimă de Oprire"
     },
     "min_power": {
@@ -1458,10 +1458,10 @@
     },
     "notify_recording_message": {
       "label": "Mesaj de Înregistrare",
-      "doc": "Textul notificării de înregistrare. Variabile: {device}, {activity} (în funcțiune sau inactiv), {power} (wați la momentul actualizării), {elapsed} (1 h 05 min; iOS nu afișează un cronometru în timp real). Cu orice altă variabilă se folosește textul implicit."
+      "doc": "Textul notificării de înregistrare, cu {device}, {activity} (în funcțiune sau inactiv), {power} (wați la momentul actualizării) și {elapsed} (1 h 05 min; iOS nu afișează un cronometru în timp real). Cu orice altă variabilă se folosește textul implicit."
     },
     "off_delay": {
-      "doc": "Timpul minim în care puterea trebuie să rămână scăzută înainte ca ciclul să se încheie. Dacă puterea revine în acest timp, ciclul continuă. Pauzele lungi, cum ar fi uscarea la o mașină de spălat vase, sunt acoperite de setarea Pauză Minimă de Oprire, deci această setare nu trebuie să le depășească.",
+      "doc": "Timpul minim în care puterea trebuie să rămână scăzută înainte ca ciclul să se încheie; dacă puterea revine mai devreme, ciclul continuă. Ciclurile fără potrivire așteaptă cea mai mare valoare dintre aceasta și Pauză Minimă de Oprire; la un program potrivit, pauzele lui învățate pot scurta așteptarea până la această valoare.",
       "label": "Întârziere la Oprire"
     },
     "pause_cuts_power": {
@@ -1493,7 +1493,7 @@
       "label": "Raport Durată Minimă"
     },
     "profile_match_threshold": {
-      "doc": "Asemănarea de care are nevoie o potrivire în timp real înainte ca Terminarea inteligentă sau finalul anti-șifonare să poată încheia ciclul mai devreme. Nu schimbă programul afișat. Creșteți-o dacă potrivirile slabe încheie ciclurile prea devreme; scădeți-o dacă potrivirile clare așteaptă întreaga întârziere la oprire.",
+      "doc": "Asemănarea de care are nevoie o potrivire în timp real înainte ca Terminarea inteligentă sau finalul anti-șifonare să poată încheia ciclul mai devreme; programul afișat nu este afectat. Creșteți-o dacă potrivirile slabe încheie ciclurile prea devreme, scădeți-o dacă potrivirile clare așteaptă întreaga întârziere la oprire.",
       "label": "Prag de Potrivire"
     },
     "progress_reset_delay": {
@@ -1605,7 +1605,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entitate Confirmare Descărcare",
-      "doc": "Opțional. Orice entitate care confirmă că încărcătura a fost scoasă, pentru mașinile fără senzor de ușă (un buton, input_button, senzor de mișcare, scenă). Contează orice schimbare de stare, cu excepția opririi sau a trecerii în indisponibil."
+      "doc": "Entitate opțională care confirmă că încărcătura a fost scoasă, la mașinile fără senzor de ușă, de exemplu un buton, input_button, senzor de mișcare sau scenă. Contează orice schimbare de stare, cu excepția trecerii în oprit sau indisponibil."
     },
     "notify_icon_color": {
       "label": "Culoare Notificare",
@@ -1616,14 +1616,14 @@
     },
     "notify_unload_enabled": {
       "label": "Reamintire Descărcare",
-      "doc": "După un ciclu încheiat, vă reamintește să scoateți încărcătura. Funcționează singur: atingeți „Descărcat” în notificare (aplicația mobilă) sau apăsați butonul Marcați ca descărcat. Descărcarea poate fi confirmată și de o Entitate Senzor Ușă sau de o Entitate Confirmare Descărcare (Declanșatoare și Uși)."
+      "doc": "După un ciclu încheiat, vă reamintește să scoateți încărcătura. Confirmați cu „Descărcat” în notificare (aplicația mobilă), butonul Marcați ca descărcat, o Entitate Senzor Ușă sau o Entitate Confirmare Descărcare (Declanșatoare și Uși)."
     },
     "notify_unload_message": {
       "label": "Mesaj Reamintire",
-      "doc": "Corpul mementoului. Variabile: {device}, {duration} (minute de la final), {duration_hm} (1 h 05 min), {delay} (valoarea Întârziere Reamintire). Cu orice altă variabilă se folosește textul implicit."
+      "doc": "Corpul mementoului, cu {device}, {duration} (minute de la final), {duration_hm} (1 h 05 min) și {delay} (valoarea Întârziere Reamintire). Cu orice altă variabilă se folosește textul implicit."
     },
     "notify_live_replaces_cards": {
-      "doc": "Telefoanele din Servicii Progres în Timp Real nu mai primesc notificări separate de pornire și finalizare. Prima actualizare în timp real alertează, iar la final notificarea în timp real alertează din nou cu mesajul de finalizare și rămâne afișată. Celelalte servicii le păstrează pe ale lor. Cât timp aparatul nu are încă un program, notificarea de pornire se trimite în continuare.",
+      "doc": "Telefoanele din Servicii Progres în Timp Real primesc notificarea în timp real în locul notificărilor separate de pornire și finalizare: prima ei actualizare alertează, iar la final alertează din nou cu mesajul de finalizare și rămâne afișată. Celelalte servicii le păstrează pe ale lor, iar notificarea de pornire se trimite în continuare cât timp aparatul nu are încă un program.",
       "label": "Progresul în Timp Real Înlocuiește Notificările de Pornire și Finalizare"
     }
   },
@@ -2084,7 +2084,7 @@
     "dbg_conf": "Încr.",
     "dbg_mae": "MAE",
     "dbg_corr": "Corel.",
-    "similarity_tip": "Cât de mult seamănă curba de putere, durata și energia ciclului cu cele ale programului, de la 0 la 1. O asemănare, nu probabilitatea ca programul să fie cel corect."
+    "similarity_tip": "Cât de mult seamănă curba de putere, durata și energia ciclului cu cele ale programului, de la 0 la 1 (nu probabilitatea ca programul să fie cel corect)."
   },
   "stat": {
     "avg": "medie",
@@ -2156,7 +2156,7 @@
     "add_brand": "Marca nu este listată? Adăugați-o în catalogul comunității",
     "add_appliance": "Modelul nu este listat? Adăugați aparatul dvs. în catalogul comunității",
     "add_profile": "Adăugați un profil pentru acest aparat pe site-ul comunității",
-    "sug_safety_fix": "Corectează o setare care împiedică ciclurile acestui aparat să se încheie sau să pornească. Această sugestie nu poate fi dezactivată."
+    "sug_safety_fix": "Corectează o setare care împiedică ciclurile acestui aparat să se încheie sau să pornească și nu poate fi dezactivată."
   },
   "task": {
     "reprocess": {

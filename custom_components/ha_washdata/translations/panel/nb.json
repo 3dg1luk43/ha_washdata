@@ -1352,7 +1352,7 @@
       "label": "Minste avvikslengde"
     },
     "auto_label_confidence": {
-      "doc": "Likhet ved syklusslutt der programmet merkes uten å spørre, hvis likheten er på eller over denne. Hev den for mer sikkerhet; senk den for å merke flere sykluser automatisk. Hold den over «Likhet for læring».",
+      "doc": "Er likheten ved syklusslutt på eller over denne, merkes programmet uten å spørre; hev den for mer sikkerhet, senk den for å merke flere sykluser. Hold den over «Likhet for læring».",
       "label": "Likhet for auto-merking"
     },
     "auto_maintenance": {
@@ -1423,7 +1423,7 @@
       "label": "Min. varighet (Avbrutt)"
     },
     "learning_confidence": {
-      "doc": "Laveste likhet for å merke en ferdig syklus. En klar vinner merkes; et jevnt tilfelle går til vurderingskøen under Sykluser. Under dette merkes eller spørres ingenting. Hold den under «Likhet for auto-merking».",
+      "doc": "Laveste likhet der en ferdig syklus merkes (en klar vinner) eller sendes til vurderingskøen under Sykluser (et jevnt tilfelle); under den merkes eller spørres ingenting. Hold den under «Likhet for auto-merking».",
       "label": "Likhet for læring"
     },
     "linked_device": {
@@ -1431,7 +1431,7 @@
       "label": "Grupper under enhet"
     },
     "min_off_gap": {
-      "doc": "En av-periode kortere enn dette deler ikke en syklus, så bløtleggingspauser forblir i én vask. Hold den kortere enn pausen mellom vasker rett etter hverandre, ellers slås de sammen til én syklus.",
+      "doc": "Sykluser uten match venter så lenge i en stille periode (eller Av-forsinkelse, hvis den er lengre) før de avsluttes, så bløtleggingspauser forblir i én vask; på et matchet program kan de lærte pausene avslutte syklusen allerede etter Av-forsinkelse. Hold den kortere enn pausen mellom vasker rett etter hverandre, ellers slås de sammen til én syklus.",
       "label": "Min. av-intervall"
     },
     "min_power": {
@@ -1543,10 +1543,10 @@
     },
     "notify_recording_message": {
       "label": "Opptaksmelding",
-      "doc": "Tekst i opptaksvarselet. Variabler: {device}, {activity} (går eller på tomgang), {power} (watt ved oppdateringen), {elapsed} (1 h 05 min; iOS viser ingen løpende klokke). Med andre variabler brukes standardteksten."
+      "doc": "Tekst i opptaksvarselet, med {device}, {activity} (går eller på tomgang), {power} (watt ved oppdateringen) og {elapsed} (1 h 05 min; iOS viser ingen løpende klokke). Med andre variabler brukes standardteksten."
     },
     "off_delay": {
-      "doc": "Den korteste tiden effekten må holde seg lav før syklusen er ferdig. Kommer effekten tilbake innen denne tiden, fortsetter syklusen. Lange pauser, som tørkingen i en oppvaskmaskin, dekkes av Min. av-intervall, så denne tiden trenger ikke å vare lenger enn dem.",
+      "doc": "Den korteste tiden effekten må holde seg lav før syklusen er ferdig; kommer effekten tilbake før, fortsetter den. Sykluser uten match venter den lengste av denne tiden og Min. av-intervall; på et matchet program kan de lærte pausene forkorte ventetiden helt ned til denne tiden.",
       "label": "Av-forsinkelse"
     },
     "pause_cuts_power": {
@@ -1578,7 +1578,7 @@
       "label": "Min. varighetsforhold"
     },
     "profile_match_threshold": {
-      "doc": "Likhet en live-match trenger før smart avslutning eller anti-rynke-avslutningen kan avslutte syklusen tidlig. Endrer ikke det viste programmet. Hev den hvis svake match avslutter sykluser for tidlig; senk den hvis tydelige match venter hele av-forsinkelsen.",
+      "doc": "Likhet en live-match trenger før smart avslutning eller anti-rynke-avslutningen kan avslutte syklusen tidlig; det viste programmet påvirkes ikke. Hev den hvis svake match avslutter sykluser for tidlig, senk den hvis tydelige match venter hele av-forsinkelsen.",
       "label": "Samsvarsterskel"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Utlastingsbekreftelsesenhet",
-      "doc": "Valgfritt. En hvilken som helst entitet som bekrefter at vasken er tatt ut, for maskiner uten dørsensor (en knapp, input_button, bevegelsessensor, scene). Hver tilstandsendring teller, unntatt å slå seg av eller bli utilgjengelig."
+      "doc": "Valgfri entitet som bekrefter at vasken er tatt ut på maskiner uten dørsensor, for eksempel en knapp, input_button, bevegelsessensor eller scene. Enhver tilstandsendring teller, unntatt til av eller utilgjengelig."
     },
     "notify_icon_color": {
       "label": "Varselfarge",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Utlastingspåminnelse",
-      "doc": "Minner deg på å tømme maskinen etter en ferdig syklus. Virker på egen hånd: trykk \"Tømt\" i varselet (mobilapp) eller trykk på knappen \"Merk som utlastet\". En Dørsensorenhet eller en Utlastingsbekreftelsesenhet (Utløsere og dører) bekrefter det også."
+      "doc": "Minner deg på å tømme maskinen etter en ferdig syklus. Bekreft med \"Tømt\" i varselet (mobilapp), knappen \"Merk som utlastet\", en Dørsensorenhet eller en Utlastingsbekreftelsesenhet (Utløsere og dører)."
     },
     "notify_unload_message": {
       "label": "Påminnelsesmelding",
-      "doc": "Teksten i påminnelsen. Variabler: {device}, {duration} (minutter siden slutt), {duration_hm} (1 h 05 min), {delay} (Påminnelsesforsinkelse). Med andre variabler brukes standardteksten."
+      "doc": "Teksten i påminnelsen, med {device}, {duration} (minutter siden slutt), {duration_hm} (1 h 05 min) og {delay} (Påminnelsesforsinkelse). Med andre variabler brukes standardteksten."
     },
     "notify_live_replaces_cards": {
-      "doc": "Telefoner under Direktefremdriftstjenester får ingen egne start- og sluttvarsler. Den første direkteoppdateringen varsler, og til slutt varsler live-varselet igjen med sluttmeldingen og blir liggende. Andre tjenester får dem fortsatt. Inntil apparatet har et program, sendes startvarselet fortsatt.",
+      "doc": "Telefoner under Direktefremdriftstjenester får live-varselet i stedet for egne start- og sluttvarsler: dets første oppdatering varsler, og til slutt varsler det igjen med sluttmeldingen og blir liggende. Andre tjenester beholder sine, og startvarselet sendes fortsatt inntil apparatet har et program.",
       "label": "Direktefremdrift erstatter start-/sluttvarsler"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Korr.",
-    "similarity_tip": "Hvor mye syklusens effektkurve, varighet og energi ligner programmets, fra 0 til 1. Et mål på likhet, ikke sannsynligheten for at programmet er riktig."
+    "similarity_tip": "Hvor mye syklusens effektkurve, varighet og energi ligner programmets, fra 0 til 1 (ikke sannsynligheten for at programmet er riktig)."
   },
   "stat": {
     "avg": "gj.sn.",
@@ -2220,7 +2220,7 @@
     "add_brand": "Merke ikke oppført? Legg det til i fellesskapskatalogen",
     "add_appliance": "Modell ikke oppført? Legg apparatet ditt til i fellesskapskatalogen",
     "add_profile": "Legg til en profil for dette apparatet på fellesskapssiden",
-    "sug_safety_fix": "Retter en innstilling som hindrer at syklusene til dette apparatet slutter eller starter. Den kan ikke dempes."
+    "sug_safety_fix": "Retter en innstilling som hindrer at syklusene til dette apparatet slutter eller starter, og kan ikke dempes."
   },
   "task": {
     "reprocess": {

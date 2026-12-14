@@ -1352,7 +1352,7 @@
       "label": "Minimum anomalilængde"
     },
     "auto_label_confidence": {
-      "doc": "Lighed ved cyklusslut, ved eller over hvilken programmet mærkes uden at spørge. Hæv den for mere sikkerhed; sænk den for at mærke flere cyklusser automatisk. Hold den over \"Lighed for læring\".",
+      "doc": "Ved eller over denne lighed ved cyklusslut mærkes programmet uden at spørge; hæv den for mere sikkerhed, sænk den for at mærke flere cyklusser. Hold den over \"Lighed for læring\".",
       "label": "Lighed for auto-mærkning"
     },
     "auto_maintenance": {
@@ -1423,7 +1423,7 @@
       "label": "Minimum varighed (Afbrudt)"
     },
     "learning_confidence": {
-      "doc": "Laveste lighed for at mærke en færdig cyklus. En klar vinder mærkes; et tæt løb går til gennemgangskøen under Cykler. Under denne værdi mærkes eller spørges der ikke. Hold den under \"Lighed for auto-mærkning\".",
+      "doc": "Laveste lighed, hvor en færdig cyklus mærkes (en klar vinder) eller sendes til gennemgangskøen under Cykler (et tæt løb); under den mærkes eller spørges der ikke. Hold den under \"Lighed for auto-mærkning\".",
       "label": "Lighed for læring"
     },
     "linked_device": {
@@ -1431,7 +1431,7 @@
       "label": "Gruppe under enhed"
     },
     "min_off_gap": {
-      "doc": "En slukket periode kortere end dette deler ikke en cyklus, så iblødsætningspauser forbliver i én vask. Hold den kortere end pausen mellem vaske lige efter hinanden, ellers flettes de til én cyklus.",
+      "doc": "Cyklusser uden match venter så længe i en stille periode (eller Slukkeforsinkelse, hvis den er længere), før de afsluttes, så iblødsætningspauser forbliver i én vask; på et matchet program kan dets lærte pauser afslutte cyklussen allerede efter Slukkeforsinkelse. Hold den kortere end pausen mellem vaske lige efter hinanden, ellers flettes de til én cyklus.",
       "label": "Minimum slukket mellemrum"
     },
     "min_power": {
@@ -1543,10 +1543,10 @@
     },
     "notify_recording_message": {
       "label": "Optagelsesbesked",
-      "doc": "Tekst i optagelsesnotifikationen. Variabler: {device}, {activity} (kører eller i tomgang), {power} (watt ved opdateringen), {elapsed} (1 h 05 min; iOS viser intet løbende ur). Med enhver anden variabel bruges standardteksten."
+      "doc": "Tekst i optagelsesnotifikationen, med {device}, {activity} (kører eller i tomgang), {power} (watt ved opdateringen) og {elapsed} (1 h 05 min; iOS viser intet løbende ur). Med enhver anden variabel bruges standardteksten."
     },
     "off_delay": {
-      "doc": "Den korteste tid, effekten skal forblive lav, før cyklussen er færdig. Kommer effekten tilbage inden for denne tid, fortsætter cyklussen. Lange pauser som en opvaskemaskines tørring dækkes af Minimum slukket mellemrum, så denne tid behøver ikke at vare længere end dem.",
+      "doc": "Den korteste tid, effekten skal forblive lav, før cyklussen er færdig; kommer effekten tilbage før, fortsætter den. Cyklusser uden match venter den længste af denne tid og Minimum slukket mellemrum; på et matchet program kan dets lærte pauser forkorte ventetiden helt ned til denne tid.",
       "label": "Slukkeforsinkelse"
     },
     "pause_cuts_power": {
@@ -1578,7 +1578,7 @@
       "label": "Minimum varighed ratio"
     },
     "profile_match_threshold": {
-      "doc": "Lighed, et live-match skal have, før smart afslutning eller anti-rynke-afslutningen må afslutte cyklussen tidligt. Ændrer ikke det viste program. Hæv den, hvis svage match afslutter cyklusser for tidligt; sænk den, hvis klare match venter hele slukkeforsinkelsen.",
+      "doc": "Lighed, et live-match skal have, før smart afslutning eller anti-rynke-afslutningen må afslutte cyklussen tidligt; det viste program påvirkes ikke. Hæv den, hvis svage match afslutter cyklusser for tidligt, sænk den, hvis klare match venter hele slukkeforsinkelsen.",
       "label": "Matchtærskel"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Aflæsningsbekræftelsesenhed",
-      "doc": "Valgfri. En hvilken som helst entitet, der bekræfter, at vasken er taget ud, til maskiner uden dørsensor (en knap, input_button, bevægelsessensor, scene). Hver tilstandsændring tæller, undtagen at slukke eller blive utilgængelig."
+      "doc": "Valgfri entitet, der bekræfter, at vasken er taget ud, på maskiner uden dørsensor, fx en knap, input_button, bevægelsessensor eller scene. Enhver tilstandsændring tæller, undtagen til slukket eller utilgængelig."
     },
     "notify_icon_color": {
       "label": "Notifikationsfarve",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Aflæsningspåmindelse",
-      "doc": "Minder dig om at tømme maskinen efter en færdig cyklus. Virker selvstændigt: tryk \"Tømt\" i notifikationen (mobilapp), eller tryk på knappen \"Markér som aflæsset\". En Dørsensorenhed eller en Aflæsningsbekræftelsesenhed (Udløsere og døre) bekræfter det også."
+      "doc": "Minder dig om at tømme maskinen efter en færdig cyklus. Bekræft med \"Tømt\" i notifikationen (mobilapp), knappen \"Markér som aflæsset\", en Dørsensorenhed eller en Aflæsningsbekræftelsesenhed (Udløsere og døre)."
     },
     "notify_unload_message": {
       "label": "Påmindelsesbesked",
-      "doc": "Teksten i påmindelsen. Variabler: {device}, {duration} (minutter siden afslutningen), {duration_hm} (1 h 05 min), {delay} (Påmindelsesforsinkelse). Med enhver anden variabel bruges standardteksten."
+      "doc": "Teksten i påmindelsen, med {device}, {duration} (minutter siden afslutningen), {duration_hm} (1 h 05 min) og {delay} (Påmindelsesforsinkelse). Med enhver anden variabel bruges standardteksten."
     },
     "notify_live_replaces_cards": {
-      "doc": "Telefoner under Live fremdriftstjenester får ingen separate start- og slutnotifikationer. Den første live-opdatering giver besked, og til sidst giver live-notifikationen besked igen med slutbeskeden og bliver liggende. Andre tjenester får dem stadig. Indtil apparatet har et program, sendes startnotifikationen stadig.",
+      "doc": "Telefoner under Live fremdriftstjenester får live-notifikationen i stedet for separate start- og slutnotifikationer: dens første opdatering giver besked, og til sidst giver den besked igen med slutbeskeden og bliver liggende. Andre tjenester får stadig deres, og startnotifikationen sendes stadig, indtil apparatet har et program.",
       "label": "Live fremdrift erstatter start-/slutnotifikationer"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Tillid",
     "dbg_mae": "MAE",
     "dbg_corr": "Korr.",
-    "similarity_tip": "Hvor meget cyklussens effektkurve, varighed og energi ligner programmets, fra 0 til 1. Et mål for lighed, ikke sandsynligheden for at programmet er det rigtige."
+    "similarity_tip": "Hvor meget cyklussens effektkurve, varighed og energi ligner programmets, fra 0 til 1 (ikke sandsynligheden for, at programmet er det rigtige)."
   },
   "stat": {
     "avg": "gns.",
@@ -2220,7 +2220,7 @@
     "add_brand": "Mærke ikke på listen? Tilføj det til fællesskabskataloget",
     "add_appliance": "Model ikke på listen? Tilføj dit apparat til fællesskabskataloget",
     "add_profile": "Tilføj en profil for dette apparat på fællesskabssiden",
-    "sug_safety_fix": "Retter en indstilling, der forhindrer dette apparats cyklusser i at slutte eller starte. Den kan ikke undertrykkes."
+    "sug_safety_fix": "Retter en indstilling, der forhindrer dette apparats cyklusser i at slutte eller starte, og kan ikke undertrykkes."
   },
   "task": {
     "reprocess": {

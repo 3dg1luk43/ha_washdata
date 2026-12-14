@@ -1285,7 +1285,7 @@
       "label": "Duração Mínima da Anomalia"
     },
     "auto_label_confidence": {
-      "doc": "Semelhança no fim do ciclo a partir da qual o programa é rotulado sem perguntar. Aumente-a para mais certeza; reduza-a para rotular mais ciclos automaticamente. Mantenha-a acima da Semelhança de Aprendizagem.",
+      "doc": "A partir desta semelhança no fim do ciclo, o programa é rotulado sem perguntar; aumente-a para mais certeza, reduza-a para rotular mais ciclos. Mantenha-a acima da Semelhança de Aprendizagem.",
       "label": "Semelhança de Rotulagem Automática"
     },
     "auto_maintenance": {
@@ -1356,7 +1356,7 @@
       "label": "Duração Mínima (Interrompido)"
     },
     "learning_confidence": {
-      "doc": "Semelhança mínima para rotular um ciclo terminado. Um vencedor claro é rotulado; um caso renhido vai para a fila de revisão em Ciclos. Abaixo disto, nada é rotulado nem perguntado. Mantenha-a abaixo da Semelhança de Rotulagem Automática.",
+      "doc": "Semelhança mínima com que um ciclo terminado é rotulado (um vencedor claro) ou enviado para a fila de revisão em Ciclos (um caso renhido); abaixo dela, nada é rotulado nem perguntado. Mantenha-a abaixo da Semelhança de Rotulagem Automática.",
       "label": "Semelhança de Aprendizagem"
     },
     "linked_device": {
@@ -1364,7 +1364,7 @@
       "label": "Agrupar sob Dispositivo"
     },
     "min_off_gap": {
-      "doc": "Um período desligado mais curto do que isto não divide um ciclo, por isso as pausas de molho ficam numa só lavagem. Mantenha-o abaixo da pausa entre cargas seguidas, senão fundem-se num só ciclo.",
+      "doc": "Os ciclos sem correspondência esperam este tempo num período calmo (ou o Atraso de Desligamento, se for maior) antes de terminar, por isso as pausas de molho ficam numa só lavagem; num programa com correspondência, as suas pausas aprendidas podem terminá-lo logo após o Atraso de Desligamento. Mantenha-o abaixo da pausa entre cargas seguidas, senão fundem-se num só ciclo.",
       "label": "Intervalo Mínimo de Desligamento"
     },
     "min_power": {
@@ -1476,10 +1476,10 @@
     },
     "notify_recording_message": {
       "label": "Mensagem de Gravação",
-      "doc": "Texto da notificação de gravação. Variáveis: {device}, {activity} (a funcionar ou inativo), {power} (watts no momento da atualização), {elapsed} (1 h 05 min; o iOS não mostra um cronómetro em tempo real). Com qualquer outra variável é usado o texto predefinido."
+      "doc": "Texto da notificação de gravação, com {device}, {activity} (a funcionar ou inativo), {power} (watts no momento da atualização) e {elapsed} (1 h 05 min; o iOS não mostra um cronómetro em tempo real). Com qualquer outra variável é usado o texto predefinido."
     },
     "off_delay": {
-      "doc": "O tempo mínimo durante o qual a potência tem de ficar baixa antes de o ciclo terminar. Se a potência voltar dentro deste tempo, o ciclo continua. As pausas longas, como a secagem de uma máquina de lavar loiça, são cobertas pelo Intervalo Mínimo de Desligamento, por isso este valor não precisa de as ultrapassar.",
+      "doc": "O tempo mínimo durante o qual a potência tem de ficar baixa antes de o ciclo terminar; se a potência voltar antes, o ciclo continua. Os ciclos sem correspondência esperam o maior valor entre este e o Intervalo Mínimo de Desligamento; num programa com correspondência, as suas pausas aprendidas podem encurtar essa espera até este valor.",
       "label": "Atraso de Desligamento"
     },
     "pause_cuts_power": {
@@ -1511,7 +1511,7 @@
       "label": "Rácio de Duração Mínima"
     },
     "profile_match_threshold": {
-      "doc": "Semelhança de que uma correspondência ao vivo precisa antes de a Terminação inteligente ou o fim anti-vincos poderem terminar o ciclo mais cedo. Não altera o programa mostrado. Aumente-a se correspondências fracas terminarem ciclos cedo demais; reduza-a se correspondências claras esperarem todo o atraso de desligamento.",
+      "doc": "Semelhança de que uma correspondência ao vivo precisa antes de a Terminação inteligente ou o fim anti-vincos poderem terminar o ciclo mais cedo; o programa mostrado não é afetado. Aumente-a se correspondências fracas terminarem ciclos cedo demais, reduza-a se correspondências claras esperarem todo o atraso de desligamento.",
       "label": "Limiar de Correspondência"
     },
     "progress_reset_delay": {
@@ -1623,7 +1623,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entidade de Confirmação de Descarga",
-      "doc": "Opcional. Qualquer entidade que confirme que a carga foi retirada, para máquinas sem sensor de porta (um botão, input_button, sensor de movimento, cena). Qualquer mudança de estado conta, exceto desligar ou ficar indisponível."
+      "doc": "Entidade opcional que confirma que a carga foi retirada em máquinas sem sensor de porta, como um botão, input_button, sensor de movimento ou cena. Qualquer mudança de estado conta, exceto para desligado ou indisponível."
     },
     "notify_icon_color": {
       "label": "Cor da Notificação",
@@ -1634,14 +1634,14 @@
     },
     "notify_unload_enabled": {
       "label": "Lembrete de Descarga",
-      "doc": "Depois de um ciclo terminado, lembra-o de retirar a carga. Funciona sozinho: toque em \"Descarregado\" na notificação (aplicação móvel) ou prima o botão Marcar como descarregado. Uma Entidade do Sensor de Porta ou uma Entidade de Confirmação de Descarga (Gatilhos e Portas) também o confirma."
+      "doc": "Depois de um ciclo terminado, lembra-o de retirar a carga. Confirme com \"Descarregado\" na notificação (aplicação móvel), o botão Marcar como descarregado, uma Entidade do Sensor de Porta ou uma Entidade de Confirmação de Descarga (Gatilhos e Portas)."
     },
     "notify_unload_message": {
       "label": "Mensagem do Lembrete",
-      "doc": "Corpo do lembrete. Variáveis: {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min), {delay} (o Atraso do Lembrete). Com qualquer outra variável é usado o texto predefinido."
+      "doc": "Corpo do lembrete, com {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min) e {delay} (o Atraso do Lembrete). Com qualquer outra variável é usado o texto predefinido."
     },
     "notify_live_replaces_cards": {
-      "doc": "Os telemóveis dos Serviços de Progresso em Tempo Real deixam de receber notificações de início e de fim separadas. A primeira atualização ao vivo alerta e, no fim, a notificação ao vivo volta a alertar com a mensagem de fim e permanece. Os outros serviços mantêm as suas. Enquanto o aparelho não tiver um programa, a notificação de início continua a ser enviada.",
+      "doc": "Os telemóveis dos Serviços de Progresso em Tempo Real recebem a notificação ao vivo em vez de notificações de início e de fim separadas: a sua primeira atualização alerta e, no fim, volta a alertar com a mensagem de fim e permanece. Os outros serviços mantêm as suas, e a notificação de início continua a ser enviada enquanto o aparelho não tiver um programa.",
       "label": "Progresso em Tempo Real Substitui Notificações de Início e Fim"
     }
   },
@@ -2083,7 +2083,7 @@
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Corr.",
-    "similarity_tip": "Quanto a curva de potência, a duração e a energia do ciclo se assemelham às do programa, de 0 a 1. Uma semelhança, não a probabilidade de o programa estar certo."
+    "similarity_tip": "Quanto a curva de potência, a duração e a energia do ciclo se assemelham às do programa, de 0 a 1 (não a probabilidade de o programa estar certo)."
   },
   "stat": {
     "avg": "méd.",
@@ -2155,7 +2155,7 @@
     "add_brand": "Marca não listada? Adicione-a ao catálogo da comunidade",
     "add_appliance": "Modelo não listado? Adicione o seu electrodoméstico ao catálogo da comunidade",
     "add_profile": "Adicione um perfil para este electrodoméstico no site da comunidade",
-    "sug_safety_fix": "Corrige uma definição que impede os ciclos deste aparelho de terminarem ou de começarem. Esta sugestão não pode ser silenciada."
+    "sug_safety_fix": "Corrige uma definição que impede os ciclos deste aparelho de terminarem ou de começarem, e não pode ser silenciada."
   },
   "task": {
     "reprocess": {

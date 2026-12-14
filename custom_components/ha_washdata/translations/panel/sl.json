@@ -1379,7 +1379,7 @@
       "label": "Minimalno trajanje nepravilnosti"
     },
     "auto_label_confidence": {
-      "doc": "Podobnost ob koncu cikla, pri kateri ali nad katero se program označi brez vprašanja. Zvišajte za večjo gotovost; znižajte, da se samodejno označi več ciklov. Držite nad Podobnostjo za učenje.",
+      "doc": "Pri tej podobnosti ali višji ob koncu cikla se program označi brez vprašanja; zvišajte za večjo gotovost, znižajte, da se označi več ciklov. Držite nad Podobnostjo za učenje.",
       "label": "Podobnost za samodejno označevanje"
     },
     "auto_maintenance": {
@@ -1450,7 +1450,7 @@
       "label": "Min. trajanje (Prekinjeno)"
     },
     "learning_confidence": {
-      "doc": "Najnižja podobnost za označitev končanega cikla. Jasen zmagovalec se označi; tesen izid gre v čakalno vrsto za pregled v Ciklih. Pod to vrednostjo se nič ne označi in nič ne vpraša. Držite jo pod Podobnostjo za samodejno označevanje.",
+      "doc": "Najnižja podobnost, pri kateri se končani cikel označi (jasen zmagovalec) ali pošlje v čakalno vrsto za pregled v Ciklih (tesen izid); pod njo se nič ne označi in nič ne vpraša. Držite jo pod Podobnostjo za samodejno označevanje.",
       "label": "Podobnost za učenje"
     },
     "linked_device": {
@@ -1458,7 +1458,7 @@
       "label": "Združi pod napravo"
     },
     "min_off_gap": {
-      "doc": "Izklop, krajši od tega, ne razdeli cikla, zato premori namakanja ostanejo v enem pranju. Držite krajše od presledka med zaporednimi pranji, sicer se združijo v en cikel.",
+      "doc": "Cikli brez ujemanja v tihem obdobju čakajo ta čas (ali Zamudo izklopa, če je daljša), preden se končajo, zato premori namakanja ostanejo v enem pranju; pri ujemajočem programu lahko njegovi naučeni premori cikel končajo že po Zamudi izklopa. Držite krajše od presledka med zaporednimi pranji, sicer se združijo v en cikel.",
       "label": "Min. presledek izklopa"
     },
     "min_power": {
@@ -1570,10 +1570,10 @@
     },
     "notify_recording_message": {
       "label": "Sporočilo snemanja",
-      "doc": "Besedilo obvestila o snemanju. Spremenljivke: {device}, {activity} (deluje ali miruje), {power} (vati ob posodobitvi), {elapsed} (1 h 05 min; iOS ne prikazuje tekoče ure). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo."
+      "doc": "Besedilo obvestila o snemanju s spremenljivkami {device}, {activity} (deluje ali miruje), {power} (vati ob posodobitvi) in {elapsed} (1 h 05 min; iOS ne prikazuje tekoče ure). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo."
     },
     "off_delay": {
-      "doc": "Najkrajši čas, ko mora moč ostati nizka, preden je cikel končan. Če se moč v tem času vrne, se cikel nadaljuje. Dolge premore, kot je sušenje pomivalnega stroja, pokriva Min. presledek izklopa, zato tega časa ni treba nastaviti dlje od njih.",
+      "doc": "Najkrajši čas, ko mora moč ostati nizka, preden je cikel končan; če se moč vrne prej, se cikel nadaljuje. Cikli brez ujemanja čakajo daljši od obeh časov: ta čas ali Min. presledek izklopa; pri ujemajočem programu lahko njegovi naučeni premori to čakanje skrajšajo vse do tega časa.",
       "label": "Zamuda izklopa"
     },
     "pause_cuts_power": {
@@ -1605,7 +1605,7 @@
       "label": "Min. razmerje trajanja"
     },
     "profile_match_threshold": {
-      "doc": "Podobnost, ki jo ujemanje v živo potrebuje, preden Pametni zaključek ali zaključek zaščite pred gubami sme cikel predčasno končati. Ne spremeni prikazanega programa. Zvišajte, če šibka ujemanja prezgodaj končajo cikle; znižajte, če jasna ujemanja čakajo zamudo izklopa.",
+      "doc": "Podobnost, ki jo ujemanje v živo potrebuje, preden Pametni zaključek ali zaključek zaščite pred gubami sme cikel predčasno končati; na prikazani program ne vpliva. Zvišajte, če šibka ujemanja prezgodaj končajo cikle, znižajte, če jasna ujemanja čakajo zamudo izklopa.",
       "label": "Prag ujemanja"
     },
     "progress_reset_delay": {
@@ -1717,7 +1717,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entiteta potrditve raztovarjanja",
-      "doc": "Neobvezno. Katera koli entiteta, ki potrdi, da je vsebina vzeta ven, za stroje brez senzorja vrat (gumb, input_button, senzor gibanja, scena). Šteje vsaka sprememba stanja razen izklopa in nedosegljivosti."
+      "doc": "Neobvezna entiteta, ki potrdi, da je vsebina vzeta ven, za stroje brez senzorja vrat, na primer gumb, input_button, senzor gibanja ali scena. Šteje vsaka sprememba stanja razen v izklopljeno ali nedosegljivo."
     },
     "notify_icon_color": {
       "label": "Barva obvestila",
@@ -1728,15 +1728,15 @@
     },
     "notify_unload_enabled": {
       "label": "Opomnik za raztovarjanje",
-      "doc": "Po končanem ciklu vas opomni, da vzamete vsebino ven. Deluje samostojno: v obvestilu tapnite »Raztovorjeno« (mobilna aplikacija) ali pritisnite gumb »Označi kot raztovorjeno«. Potrdi lahko tudi Entiteta senzorja vrat ali Entiteta potrditve raztovarjanja (Sprožilci in vrata)."
+      "doc": "Po končanem ciklu vas opomni, da vzamete vsebino ven. Potrdite z »Raztovorjeno« v obvestilu (mobilna aplikacija), z gumbom »Označi kot raztovorjeno«, z Entiteto senzorja vrat ali z Entiteto potrditve raztovarjanja (Sprožilci in vrata)."
     },
     "notify_unload_message": {
       "label": "Sporočilo opomnika",
-      "doc": "Besedilo opomnika. Spremenljivke: {device}, {duration} (minute od konca), {duration_hm} (1 h 05 min), {delay} (»Zamuda opomnika«). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo."
+      "doc": "Besedilo opomnika s spremenljivkami {device}, {duration} (minute od konca), {duration_hm} (1 h 05 min) in {delay} (»Zamuda opomnika«). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo."
     },
     "notify_live_replaces_cards": {
       "label": "Sprotni napredek nadomesti obvestila o začetku in koncu",
-      "doc": "Telefoni iz Storitev sprotnega napredka ne dobijo ločenih obvestil o začetku in koncu. Opozori že prva posodobitev v živo, na koncu pa se obvestilo v živo spremeni v sporočilo o koncu, znova opozori in ostane na zaslonu. Druge storitve jih dobivajo še naprej. Dokler naprava nima nobenega programa, se obvestilo o začetku še vedno pošlje."
+      "doc": "Telefoni iz Storitev sprotnega napredka namesto ločenih obvestil o začetku in koncu dobijo obvestilo v živo: opozori že njegova prva posodobitev, na koncu pa znova opozori s sporočilom o koncu in ostane na zaslonu. Druge storitve dobivajo svoja obvestila še naprej, obvestilo o začetku pa se pošilja, dokler naprava nima programa."
     }
   },
   "setting_group": {
@@ -2198,7 +2198,7 @@
     "dbg_conf": "Zaup.",
     "dbg_mae": "MAE",
     "dbg_corr": "Kor.",
-    "similarity_tip": "Kako zelo so krivulja porabe moči, trajanje in energija cikla podobni tistim pri programu, od 0 do 1. Gre za podobnost, ne za verjetnost, da je program pravi."
+    "similarity_tip": "Kako zelo so krivulja porabe moči, trajanje in energija cikla podobni tistim pri programu, od 0 do 1 (ne gre za verjetnost, da je program pravi)."
   },
   "stat": {
     "avg": "povpr.",
@@ -2270,7 +2270,7 @@
     "add_brand": "Znamke ni na seznamu? Dodajte jo v katalog skupnosti",
     "add_appliance": "Modela ni na seznamu? Dodajte svojo napravo v katalog skupnosti",
     "add_profile": "Dodajte profil za to napravo na spletnem mestu skupnosti",
-    "sug_safety_fix": "Popravi nastavitev, zaradi katere se cikli te naprave ne končajo ali ne začnejo. Ni ga mogoče utišati."
+    "sug_safety_fix": "Popravi nastavitev, zaradi katere se cikli te naprave ne končajo ali ne začnejo, in ga ni mogoče utišati."
   },
   "task": {
     "reprocess": {

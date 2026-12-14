@@ -1356,7 +1356,7 @@
       "label": "Minimālais anomālijas ilgums"
     },
     "auto_label_confidence": {
-      "doc": "Līdzība cikla beigās, no kuras programma tiek marķēta bez jautāšanas. Paaugstiniet to lielākai noteiktībai; samaziniet, lai automātiski marķētu vairāk ciklu. Turiet to virs Mācīšanās līdzības.",
+      "doc": "Sākot no šīs līdzības cikla beigās, programma tiek marķēta bez jautāšanas; paaugstiniet to lielākai noteiktībai, samaziniet, lai marķētu vairāk ciklu. Turiet to virs Mācīšanās līdzības.",
       "label": "Automātiskās marķēšanas līdzība"
     },
     "auto_maintenance": {
@@ -1427,7 +1427,7 @@
       "label": "Min. ilgums (Pārtrauca)"
     },
     "learning_confidence": {
-      "doc": "Zemākā līdzība pabeigta cikla marķēšanai. Skaidrs uzvarētājs tiek marķēts; ja rezultāti ir tuvi, cikls nonāk pārskatīšanas rindā sadaļā Cikli. Zem šīs vērtības nekas netiek marķēts un nekas netiek jautāts. Turiet to zem Automātiskās marķēšanas līdzības.",
+      "doc": "Zemākā līdzība, pie kuras pabeigts cikls tiek marķēts (skaidrs uzvarētājs) vai nosūtīts uz pārskatīšanas rindu sadaļā Cikli (tuvi rezultāti); zem tās nekas netiek marķēts un nekas netiek jautāts. Turiet to zem Automātiskās marķēšanas līdzības.",
       "label": "Mācīšanās līdzība"
     },
     "linked_device": {
@@ -1435,7 +1435,7 @@
       "label": "Grupēt zem ierīces"
     },
     "min_off_gap": {
-      "doc": "Izslēgšanās pauze, kas īsāka par šo, nesadala ciklu, tāpēc mērcēšanas pauzes paliek vienā mazgāšanā. Turiet to īsāku par pauzi starp secīgām mazgāšanām, citādi tās saplūst vienā ciklā.",
+      "doc": "Cikli bez atbilstības klusuma periodā gaida tik ilgi (vai Izslēgšanas aizkavi, ja tā ir garāka), pirms beidzas, tāpēc mērcēšanas pauzes paliek vienā mazgāšanā; ja ir programmas atbilstība, tās apgūtās pauzes var beigt ciklu jau pēc Izslēgšanas aizkaves. Turiet to īsāku par pauzi starp secīgām mazgāšanām, citādi tās saplūst vienā ciklā.",
       "label": "Min. izslēgšanas atstarpe"
     },
     "min_power": {
@@ -1547,10 +1547,10 @@
     },
     "notify_recording_message": {
       "label": "Ierakstīšanas ziņojums",
-      "doc": "Ierakstīšanas paziņojuma teksts. Mainīgie: {device}, {activity} (darbojas vai dīkstāvē), {power} (vati atjaunināšanas brīdī), {elapsed} (1 h 05 min; iOS nerāda skaitošu pulksteni). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
+      "doc": "Ierakstīšanas paziņojuma teksts ar {device}, {activity} (darbojas vai dīkstāvē), {power} (vati atjaunināšanas brīdī) un {elapsed} (1 h 05 min; iOS nerāda skaitošu pulksteni). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
     },
     "off_delay": {
-      "doc": "Īsākais laiks, cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts. Ja jauda atgriežas šajā laikā, cikls turpinās. Garas pauzes, piemēram, trauku mazgājamās mašīnas žāvēšanu, sedz Min. izslēgšanas atstarpe, tāpēc šim iestatījumam nav jābūt garākam par tām.",
+      "doc": "Īsākais laiks, cik ilgi jaudai jāpaliek zemai, pirms cikls ir pabeigts; ja jauda atgriežas agrāk, cikls turpinās. Cikli bez atbilstības gaida ilgāko no šī laika un Min. izslēgšanas atstarpes; ja ir programmas atbilstība, tās apgūtās pauzes var saīsināt gaidīšanu līdz pat šim laikam.",
       "label": "Izslēgšanas aizkave"
     },
     "pause_cuts_power": {
@@ -1582,7 +1582,7 @@
       "label": "Min. ilguma attiecība"
     },
     "profile_match_threshold": {
-      "doc": "Līdzība, kas reāllaika atbilstībai vajadzīga, pirms Viedā pabeigšana vai pretgrumbu pabeigšana drīkst ciklu beigt agrāk. Tā nemaina rādīto programmu. Paaugstiniet to, ja vājas atbilstības beidz ciklus agri; samaziniet, ja skaidras atbilstības gaida izslēgšanas aizkavi.",
+      "doc": "Līdzība, kas reāllaika atbilstībai vajadzīga, pirms Viedā pabeigšana vai pretgrumbu pabeigšana drīkst ciklu beigt agrāk; rādītā programma netiek ietekmēta. Paaugstiniet to, ja vājas atbilstības beidz ciklus agri, samaziniet, ja skaidras atbilstības gaida izslēgšanas aizkavi.",
       "label": "Atbilstības slieksnis"
     },
     "progress_reset_delay": {
@@ -1694,7 +1694,7 @@
     },
     "unload_confirm_entity": {
       "label": "Izkraušanas apstiprinājuma entītija",
-      "doc": "Neobligāti. Jebkura entītija, kas apstiprina, ka saturs ir izņemts, iekārtām bez durvju sensora (poga, input_button, kustību sensors, aina). Skaitās katra stāvokļa maiņa, izņemot izslēgšanu vai nepieejamību."
+      "doc": "Neobligāta entītija, kas apstiprina, ka saturs ir izņemts, iekārtām bez durvju sensora, piemēram, poga, input_button, kustību sensors vai aina. Skaitās jebkura stāvokļa maiņa, izņemot uz izslēgts vai nepieejams."
     },
     "notify_icon_color": {
       "label": "Paziņojuma krāsa",
@@ -1705,14 +1705,14 @@
     },
     "notify_unload_enabled": {
       "label": "Izkraušanas atgādinājums",
-      "doc": "Pēc pabeigta cikla atgādina izņemt saturu. Darbojas patstāvīgi: pieskarieties „Izkrauts“ paziņojumā (mobilajā lietotnē) vai nospiediet pogu „Atzīmēt kā izkrautu“. Izkraušanu apstiprina arī Durvju sensora entītija vai Izkraušanas apstiprinājuma entītija (Aktivatori un durvis)."
+      "doc": "Pēc pabeigta cikla atgādina izņemt saturu. Apstipriniet ar „Izkrauts“ paziņojumā (mobilajā lietotnē), pogu „Atzīmēt kā izkrautu“, Durvju sensora entītiju vai Izkraušanas apstiprinājuma entītiju (Aktivatori un durvis)."
     },
     "notify_unload_message": {
       "label": "Atgādinājuma ziņojums",
-      "doc": "Atgādinājuma teksts. Mainīgie: {device}, {duration} (minūtes kopš beigām), {duration_hm} (1 h 05 min), {delay} (Atgādinājuma aizkave). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
+      "doc": "Atgādinājuma teksts ar {device}, {duration} (minūtes kopš beigām), {duration_hm} (1 h 05 min) un {delay} (Atgādinājuma aizkave). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."
     },
     "notify_live_replaces_cards": {
-      "doc": "„Tiešraides progresa pakalpojumi“ tālruņi nesaņem atsevišķus sākuma un beigu paziņojumus. Pirmais tiešraides atjauninājums brīdina, un beigās tiešraides paziņojums brīdina vēlreiz, parāda beigu ziņojumu un paliek redzams. Citi pakalpojumi savus paziņojumus saņem kā līdz šim. Kamēr ierīcei nav nevienas programmas, sākuma paziņojums joprojām tiek nosūtīts.",
+      "doc": "„Tiešraides progresa pakalpojumi“ tālruņi atsevišķu sākuma un beigu paziņojumu vietā saņem tiešraides paziņojumu: tā pirmais atjauninājums brīdina, un beigās tas brīdina vēlreiz ar beigu ziņojumu un paliek redzams. Citi pakalpojumi savus paziņojumus saņem kā līdz šim, un sākuma paziņojums joprojām tiek nosūtīts, kamēr ierīcei nav programmas.",
       "label": "Tiešraides progress aizstāj sākuma un beigu paziņojumus"
     }
   },
@@ -2173,7 +2173,7 @@
     "dbg_conf": "Pārl.",
     "dbg_mae": "MAE",
     "dbg_corr": "Korel.",
-    "similarity_tip": "Cik ļoti cikla jaudas līkne, ilgums un enerģija līdzinās programmai, no 0 līdz 1. Tā ir līdzība, nevis varbūtība, ka programma ir pareiza."
+    "similarity_tip": "Cik ļoti cikla jaudas līkne, ilgums un enerģija līdzinās programmai, no 0 līdz 1 (nevis varbūtība, ka programma ir pareiza)."
   },
   "stat": {
     "avg": "vidēji",
@@ -2245,7 +2245,7 @@
     "add_brand": "Zīmola nav sarakstā? Pievienojiet to kopienas katalogam",
     "add_appliance": "Modeļa nav sarakstā? Pievienojiet savu ierīci kopienas katalogam",
     "add_profile": "Pievienojiet šīs ierīces profilu kopienas vietnē",
-    "sug_safety_fix": "Labo iestatījumu, kura dēļ šīs ierīces cikli nebeidzas vai nesākas. To nevar klusināt."
+    "sug_safety_fix": "Labo iestatījumu, kura dēļ šīs ierīces cikli nebeidzas vai nesākas, un to nevar klusināt."
   },
   "task": {
     "reprocess": {

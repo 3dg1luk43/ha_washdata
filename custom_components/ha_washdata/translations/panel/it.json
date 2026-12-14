@@ -1285,7 +1285,7 @@
       "label": "Durata minima anomalia"
     },
     "auto_label_confidence": {
-      "doc": "Somiglianza a fine ciclo oltre la quale il programma viene etichettato senza chiedere. Alzala per avere più certezza; abbassala per etichettare più cicli in automatico. Tienila sopra la Somiglianza per l'apprendimento.",
+      "doc": "A partire da questa somiglianza a fine ciclo, il programma viene etichettato senza chiedere; alzala per avere più certezza, abbassala per etichettare più cicli. Tienila sopra la Somiglianza per l'apprendimento.",
       "label": "Somiglianza per l'etichettatura automatica"
     },
     "auto_maintenance": {
@@ -1356,7 +1356,7 @@
       "label": "Durata minima (Interrotto)"
     },
     "learning_confidence": {
-      "doc": "Somiglianza minima per etichettare un ciclo terminato. Un vincitore netto viene etichettato; un caso incerto va nella coda di revisione in Cicli. Sotto questo valore non si etichetta né si chiede nulla. Tienila sotto la Somiglianza per l'etichettatura automatica.",
+      "doc": "Somiglianza minima con cui un ciclo terminato viene etichettato (un vincitore netto) o inviato alla coda di revisione in Cicli (un caso incerto); sotto questo valore non si etichetta né si chiede nulla. Tienila sotto la Somiglianza per l'etichettatura automatica.",
       "label": "Somiglianza per l'apprendimento"
     },
     "linked_device": {
@@ -1364,7 +1364,7 @@
       "label": "Raggruppa sotto il dispositivo"
     },
     "min_off_gap": {
-      "doc": "Un periodo di spegnimento più breve non divide un ciclo, così le pause di ammollo restano in un unico lavaggio. Tienilo più breve della pausa tra carichi consecutivi, altrimenti si fondono in un solo ciclo.",
+      "doc": "I cicli senza corrispondenza attendono per questo tempo in un periodo di quiete (o per il Ritardo spegnimento, se più lungo) prima di finire, in modo che le pause di ammollo restino in un unico lavaggio; con un programma corrispondente, le sue pause apprese possono chiudere il ciclo già dopo il Ritardo spegnimento. Tienilo più breve della pausa tra carichi consecutivi, altrimenti si fondono in un solo ciclo.",
       "label": "Intervallo minimo di spegnimento"
     },
     "min_power": {
@@ -1476,10 +1476,10 @@
     },
     "notify_recording_message": {
       "label": "Messaggio di registrazione",
-      "doc": "Testo della notifica di registrazione. Variabili: {device}, {activity} (in funzione o in attesa), {power} (watt al momento dell'aggiornamento), {elapsed} (1 h 05 min; iOS non mostra un cronometro in tempo reale). Con qualsiasi altra variabile si usa il testo predefinito."
+      "doc": "Testo della notifica di registrazione, con {device}, {activity} (in funzione o in attesa), {power} (watt al momento dell'aggiornamento) e {elapsed} (1 h 05 min; iOS non mostra un cronometro in tempo reale). Con qualsiasi altra variabile si usa il testo predefinito."
     },
     "off_delay": {
-      "doc": "Il tempo minimo per cui la potenza deve restare bassa prima che il ciclo sia finito. Se la potenza torna entro questo tempo, il ciclo continua. Le pause lunghe, come l'asciugatura di una lavastoviglie, sono coperte dall'Intervallo minimo di spegnimento, quindi questo valore non deve superarle.",
+      "doc": "Il tempo minimo per cui la potenza deve restare bassa prima che il ciclo sia finito; se la potenza torna prima, il ciclo continua. I cicli senza corrispondenza attendono il maggiore tra questo valore e l'Intervallo minimo di spegnimento; con un programma corrispondente, le sue pause apprese possono accorciare l'attesa fino a questo valore.",
       "label": "Ritardo spegnimento"
     },
     "pause_cuts_power": {
@@ -1511,7 +1511,7 @@
       "label": "Rapporto durata minima"
     },
     "profile_match_threshold": {
-      "doc": "Somiglianza che serve a una corrispondenza in tempo reale prima che la Terminazione intelligente o la chiusura antirughe possano terminare il ciclo in anticipo. Non cambia il programma mostrato. Alzala se corrispondenze deboli chiudono i cicli troppo presto; abbassala se corrispondenze chiare aspettano tutto il ritardo spegnimento.",
+      "doc": "Somiglianza che serve a una corrispondenza in tempo reale prima che la Terminazione intelligente o la chiusura antirughe possano terminare il ciclo in anticipo; il programma mostrato non cambia. Alzala se corrispondenze deboli chiudono i cicli troppo presto, abbassala se corrispondenze chiare aspettano tutto il ritardo spegnimento.",
       "label": "Soglia di corrispondenza"
     },
     "progress_reset_delay": {
@@ -1623,7 +1623,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entità di conferma scarico",
-      "doc": "Facoltativo. Qualsiasi entità che confermi che il carico è stato tolto, per macchine senza sensore porta (un pulsante, input_button, sensore di movimento, scena). Conta ogni cambio di stato tranne lo spegnimento o il passaggio a non disponibile."
+      "doc": "Entità facoltativa che conferma che il carico è stato tolto su macchine senza sensore porta, come un pulsante, input_button, sensore di movimento o scena. Conta ogni cambio di stato tranne il passaggio a spento o non disponibile."
     },
     "notify_icon_color": {
       "label": "Colore notifica",
@@ -1634,14 +1634,14 @@
     },
     "notify_unload_enabled": {
       "label": "Promemoria scarico",
-      "doc": "Dopo un ciclo terminato, ti ricorda di togliere il carico. Funziona da solo: tocca \"Scaricato\" nella notifica (app mobile) o premi il pulsante Segna come scaricato. Lo conferma anche un'Entità sensore porta o un'Entità di conferma scarico (Trigger e porte)."
+      "doc": "Dopo un ciclo terminato, ti ricorda di togliere il carico. Conferma con \"Scaricato\" nella notifica (app mobile), il pulsante Segna come scaricato, un'Entità sensore porta o un'Entità di conferma scarico (Trigger e porte)."
     },
     "notify_unload_message": {
       "label": "Messaggio promemoria",
-      "doc": "Testo del promemoria. Variabili: {device}, {duration} (minuti dalla fine), {duration_hm} (1 h 05 min), {delay} (il Ritardo promemoria). Con qualsiasi altra variabile si usa il testo predefinito."
+      "doc": "Testo del promemoria, con {device}, {duration} (minuti dalla fine), {duration_hm} (1 h 05 min) e {delay} (il Ritardo promemoria). Con qualsiasi altra variabile si usa il testo predefinito."
     },
     "notify_live_replaces_cards": {
-      "doc": "I telefoni dei Servizi avanzamento in tempo reale non ricevono notifiche di avvio e fine separate. Il primo aggiornamento in tempo reale avvisa e, alla fine, la notifica in tempo reale avvisa di nuovo con il messaggio di fine e resta visibile. Gli altri servizi mantengono le proprie. Finché l'apparecchio non ha un programma, la notifica di avvio viene comunque inviata.",
+      "doc": "I telefoni dei Servizi avanzamento in tempo reale ricevono la notifica in tempo reale al posto delle notifiche separate di avvio e fine: il suo primo aggiornamento avvisa e, alla fine, avvisa di nuovo con il messaggio di fine e resta visibile. Gli altri servizi mantengono le proprie, e la notifica di avvio viene comunque inviata finché l'apparecchio non ha un programma.",
       "label": "Avanzamento in tempo reale al posto delle notifiche di avvio e fine"
     }
   },
@@ -2083,7 +2083,7 @@
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Corr.",
-    "similarity_tip": "Quanto la curva di potenza, la durata e l'energia del ciclo somigliano a quelle del programma, da 0 a 1. Una somiglianza, non la probabilità che il programma sia quello giusto."
+    "similarity_tip": "Quanto la curva di potenza, la durata e l'energia del ciclo somigliano a quelle del programma, da 0 a 1 (non la probabilità che il programma sia quello giusto)."
   },
   "stat": {
     "avg": "media",
@@ -2155,7 +2155,7 @@
     "add_brand": "Marca non elencata? Aggiungila al catalogo della community",
     "add_appliance": "Modello non elencato? Aggiungi il tuo elettrodomestico al catalogo della community",
     "add_profile": "Aggiungi un profilo per questo elettrodomestico sul sito della community",
-    "sug_safety_fix": "Corregge un'impostazione che impedisce ai cicli di questo elettrodomestico di terminare o di avviarsi. Questo suggerimento non può essere silenziato."
+    "sug_safety_fix": "Corregge un'impostazione che impedisce ai cicli di questo elettrodomestico di terminare o di avviarsi, e non può essere silenziato."
   },
   "task": {
     "reprocess": {

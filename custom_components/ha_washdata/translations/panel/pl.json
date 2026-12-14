@@ -1379,7 +1379,7 @@
       "label": "Minimalna Długość Anomalii"
     },
     "auto_label_confidence": {
-      "doc": "Podobieństwo na koniec cyklu, od którego program jest oznaczany bez pytania. Podnieś dla większej pewności; obniż, aby automatycznie oznaczać więcej cykli. Utrzymuj powyżej Podobieństwa Uczenia.",
+      "doc": "Przy tym podobieństwie lub wyższym na koniec cyklu program jest oznaczany bez pytania; podnieś dla większej pewności, obniż, aby oznaczać więcej cykli. Utrzymuj powyżej Podobieństwa Uczenia.",
       "label": "Podobieństwo Automatycznego Etykietowania"
     },
     "auto_maintenance": {
@@ -1446,7 +1446,7 @@
       "label": "Minimalny Czas Trwania (Przerwano)"
     },
     "learning_confidence": {
-      "doc": "Najniższe podobieństwo, przy którym zakończony cykl dostaje etykietę. Wyraźny zwycięzca jest etykietowany; wynik na styk trafia do kolejki przeglądu w Cyklach. Poniżej tej wartości nic nie jest etykietowane ani nie ma pytania. Utrzymuj poniżej Podobieństwa Automatycznego Etykietowania.",
+      "doc": "Najniższe podobieństwo, przy którym zakończony cykl dostaje etykietę (wyraźny zwycięzca) lub trafia do kolejki przeglądu w Cyklach (wynik na styk); poniżej niego nic nie jest etykietowane ani nie ma pytania. Utrzymuj poniżej Podobieństwa Automatycznego Etykietowania.",
       "label": "Podobieństwo Uczenia"
     },
     "linked_device": {
@@ -1454,7 +1454,7 @@
       "label": "Grupuj pod Urządzeniem"
     },
     "min_off_gap": {
-      "doc": "Przerwa krótsza niż ten czas nie dzieli cyklu, więc pauzy namaczania pozostają w jednym praniu. Utrzymuj krótszą niż przerwa między kolejnymi wsadami, inaczej połączą się w jeden cykl.",
+      "doc": "Cykle bez dopasowania czekają przez ten czas w okresie ciszy (lub przez Opóźnienie Wyłączenia, jeśli jest dłuższe), zanim się zakończą, więc pauzy namaczania pozostają w jednym praniu; przy dopasowanym programie jego nauczone pauzy mogą zakończyć cykl już po Opóźnieniu Wyłączenia. Utrzymuj krótszą niż przerwa między kolejnymi wsadami, inaczej połączą się w jeden cykl.",
       "label": "Minimalna Przerwa Wyłączenia"
     },
     "min_power": {
@@ -1566,10 +1566,10 @@
     },
     "notify_recording_message": {
       "label": "Wiadomość Nagrywania",
-      "doc": "Treść powiadomienia o nagrywaniu. Zmienne: {device}, {activity} (pracuje lub w spoczynku), {power} (waty w chwili aktualizacji), {elapsed} (1 h 05 min; iOS nie pokazuje bieżącego zegara). Przy każdej innej zmiennej używany jest tekst domyślny."
+      "doc": "Treść powiadomienia o nagrywaniu ze zmiennymi {device}, {activity} (pracuje lub w spoczynku), {power} (waty w chwili aktualizacji) i {elapsed} (1 h 05 min; iOS nie pokazuje bieżącego zegara). Przy każdej innej zmiennej używany jest tekst domyślny."
     },
     "off_delay": {
-      "doc": "Najkrótszy czas, przez który moc musi pozostać niska, zanim cykl zostanie zakończony. Powrót mocy w tym czasie kontynuuje cykl. Długie pauzy, np. suszenie w zmywarce, pokrywa Minimalna Przerwa Wyłączenia, więc ten czas nie musi być od nich dłuższy.",
+      "doc": "Najkrótszy czas, przez który moc musi pozostać niska, zanim cykl zostanie zakończony; wcześniejszy powrót mocy kontynuuje cykl. Cykle bez dopasowania czekają przez ten czas lub Minimalną Przerwę Wyłączenia, zależnie od tego, co dłuższe; przy dopasowanym programie jego nauczone pauzy mogą skrócić to czekanie nawet do tego czasu.",
       "label": "Opóźnienie Wyłączenia"
     },
     "pause_cuts_power": {
@@ -1601,7 +1601,7 @@
       "label": "Minimalna Proporcja Czasu Trwania"
     },
     "profile_match_threshold": {
-      "doc": "Podobieństwo, którego dopasowanie na żywo potrzebuje, zanim Inteligentne zakończenie lub zakończenie antygniotowe może wcześniej zakończyć cykl. Nie zmienia wyświetlanego programu. Podnieś, jeśli słabe dopasowania kończą cykle za wcześnie; obniż, jeśli wyraźne dopasowania czekają przez opóźnienie wyłączenia.",
+      "doc": "Podobieństwo, którego dopasowanie na żywo potrzebuje, zanim Inteligentne zakończenie lub zakończenie antygniotowe może wcześniej zakończyć cykl; nie wpływa na wyświetlany program. Podnieś, jeśli słabe dopasowania kończą cykle za wcześnie, obniż, jeśli wyraźne dopasowania czekają przez opóźnienie wyłączenia.",
       "label": "Próg Dopasowania"
     },
     "progress_reset_delay": {
@@ -1717,7 +1717,7 @@
     },
     "unload_confirm_entity": {
       "label": "Encja Potwierdzenia Rozładunku",
-      "doc": "Opcjonalnie. Dowolna encja, która potwierdza wyjęcie wsadu, dla maszyn bez czujnika drzwi (przycisk, input_button, czujnik ruchu, scena). Liczy się każda zmiana stanu poza wyłączeniem i niedostępnością."
+      "doc": "Opcjonalna encja, która potwierdza wyjęcie wsadu w maszynach bez czujnika drzwi, np. przycisk, input_button, czujnik ruchu lub scena. Liczy się każda zmiana stanu poza zmianą na wyłączony lub niedostępny."
     },
     "notify_icon_color": {
       "label": "Kolor Powiadomienia",
@@ -1728,15 +1728,15 @@
     },
     "notify_unload_enabled": {
       "label": "Przypomnienie o Rozładunku",
-      "doc": "Po zakończonym cyklu przypomina o wyjęciu wsadu. Działa samodzielnie: dotknij „Rozładowane” w powiadomieniu (aplikacja mobilna) lub naciśnij przycisk „Oznacz jako rozładowane”. Encja Czujnika Drzwi lub Encja Potwierdzenia Rozładunku (Wyzwalacze i Drzwi) też to potwierdza."
+      "doc": "Po zakończonym cyklu przypomina o wyjęciu wsadu. Potwierdź przyciskiem „Rozładowane” w powiadomieniu (aplikacja mobilna), przyciskiem „Oznacz jako rozładowane”, Encją Czujnika Drzwi lub Encją Potwierdzenia Rozładunku (Wyzwalacze i Drzwi)."
     },
     "notify_unload_message": {
       "label": "Wiadomość Przypomnienia",
-      "doc": "Treść przypomnienia. Zmienne: {device}, {duration} (minuty od zakończenia), {duration_hm} (1 h 05 min), {delay} („Opóźnienie Przypomnienia”). Przy każdej innej zmiennej używany jest tekst domyślny."
+      "doc": "Treść przypomnienia ze zmiennymi {device}, {duration} (minuty od zakończenia), {duration_hm} (1 h 05 min) i {delay} („Opóźnienie Przypomnienia”). Przy każdej innej zmiennej używany jest tekst domyślny."
     },
     "notify_live_replaces_cards": {
       "label": "Aktualizacje na Żywo Zastępują Powiadomienia o Starcie i Zakończeniu",
-      "doc": "Telefony z Usług Aktualizacji na Żywo nie dostają osobnych powiadomień o starcie i zakończeniu. Powiadamia już pierwsza aktualizacja na żywo, a na końcu powiadomienie na żywo zmienia się w wiadomość o zakończeniu, powiadamia ponownie i zostaje na ekranie. Inne usługi nadal dostają swoje. Dopóki urządzenie nie ma żadnego programu, powiadomienie o starcie jest nadal wysyłane."
+      "doc": "Telefony z Usług Aktualizacji na Żywo dostają powiadomienie na żywo zamiast osobnych powiadomień o starcie i zakończeniu: powiadamia już jego pierwsza aktualizacja, a na końcu powiadamia ponownie wiadomością o zakończeniu i zostaje na ekranie. Inne usługi nadal dostają swoje, a powiadomienie o starcie jest wysyłane, dopóki urządzenie nie ma programu."
     }
   },
   "setting_group": {
@@ -2198,7 +2198,7 @@
     "dbg_conf": "Zauf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Kor.",
-    "similarity_tip": "Jak bardzo krzywa mocy, czas trwania i energia cyklu przypominają te z programu, od 0 do 1. To podobieństwo, a nie szansa, że program jest właściwy."
+    "similarity_tip": "Jak bardzo krzywa mocy, czas trwania i energia cyklu przypominają te z programu, od 0 do 1 (to nie szansa, że program jest właściwy)."
   },
   "stat": {
     "avg": "śr.",
@@ -2270,7 +2270,7 @@
     "add_brand": "Marki nie ma na liście? Dodaj ją do katalogu społeczności",
     "add_appliance": "Modelu nie ma na liście? Dodaj swoje urządzenie do katalogu społeczności",
     "add_profile": "Dodaj profil dla tego urządzenia w witrynie społeczności",
-    "sug_safety_fix": "Naprawia ustawienie, przez które cykle tego urządzenia nie kończą się lub nie rozpoczynają. Nie można jej wyciszyć."
+    "sug_safety_fix": "Naprawia ustawienie, przez które cykle tego urządzenia nie kończą się lub nie rozpoczynają, i nie można jej wyciszyć."
   },
   "task": {
     "reprocess": {

@@ -1329,7 +1329,7 @@
             "label": "Rendellenesség minimális időtartama"
         },
         "auto_label_confidence": {
-            "doc": "Az a ciklusvégi hasonlóság, amelytől a program kérdés nélkül címkét kap. Emelje a nagyobb biztonságért; csökkentse, hogy több ciklus kapjon automatikusan címkét. Tartsa a Tanulási hasonlóság felett.",
+            "doc": "Ettől a ciklusvégi hasonlóságtól kezdve a program kérdés nélkül címkét kap; emelje a nagyobb biztonságért, csökkentse, hogy több ciklus kapjon címkét. Tartsa a Tanulási hasonlóság felett.",
             "label": "Automatikus jelölési hasonlóság"
         },
         "auto_maintenance": {
@@ -1396,7 +1396,7 @@
             "label": "Min. időtartam (Megszakított)"
         },
         "learning_confidence": {
-            "doc": "A legkisebb hasonlóság egy befejezett ciklus megjelöléséhez. Egyértelmű győztest megjelöl; szoros eredménynél a ciklus a Ciklusok lap felülvizsgálati sorába kerül. Ez alatt semmit nem jelöl meg és nem kérdez. Tartsa az Automatikus jelölési hasonlóság alatt.",
+            "doc": "A legkisebb hasonlóság, amelynél egy befejezett ciklus megjelölést kap (egyértelmű győztes) vagy a Ciklusok lap felülvizsgálati sorába kerül (szoros eredmény); ez alatt semmit nem jelöl meg és nem kérdez. Tartsa az Automatikus jelölési hasonlóság alatt.",
             "label": "Tanulási hasonlóság"
         },
         "linked_device": {
@@ -1404,7 +1404,7 @@
             "label": "Csoportosítás eszköz alá"
         },
         "min_off_gap": {
-            "doc": "Az ennél rövidebb kikapcsolt szakasz nem osztja ketté a ciklust, így az áztatási szünetek egy mosásban maradnak. Tartsa rövidebbre az egymást követő töltetek közötti szünetnél, különben azok egy ciklussá olvadnak.",
+            "doc": "Az egyezés nélküli ciklusok csendes szakaszban ennyit várnak (vagy a Kikapcsolási késleltetést, ha az hosszabb), mielőtt befejeződnek, így az áztatási szünetek egy mosásban maradnak; egyező programnál annak tanult szünetei már a Kikapcsolási késleltetés után befejezhetik a ciklust. Tartsa rövidebbre az egymást követő töltetek közötti szünetnél, különben azok egy ciklussá olvadnak.",
             "label": "Min. kikapcsolási rés"
         },
         "min_power": {
@@ -1516,10 +1516,10 @@
         },
         "notify_recording_message": {
             "label": "Rögzítési üzenet",
-            "doc": "A rögzítési értesítés szövege. Változók: {device}, {activity} (fut vagy tétlen), {power} (watt a frissítéskor), {elapsed} (1 h 05 min; iOS-en nincs futó óra). Más változóval az alapértelmezett szöveget küldi."
+            "doc": "A rögzítési értesítés szövege a következőkkel: {device}, {activity} (fut vagy tétlen), {power} (watt a frissítéskor) és {elapsed} (1 h 05 min; iOS-en nincs futó óra). Más változóval az alapértelmezett szöveget küldi."
         },
         "off_delay": {
-            "doc": "A legrövidebb idő, ameddig a teljesítménynek alacsonyan kell maradnia, mielőtt a ciklus befejeződik. Ha a teljesítmény ezen időn belül visszatér, a ciklus folytatódik. A hosszú szüneteket, például a mosogatógép szárítását, a Min. kikapcsolási rés kezeli, ezért ennek a beállításnak nem kell hosszabbnak lennie náluk.",
+            "doc": "A legrövidebb idő, ameddig a teljesítménynek alacsonyan kell maradnia, mielőtt a ciklus befejeződik; ha a teljesítmény korábban visszatér, a ciklus folytatódik. Az egyezés nélküli ciklusok ennek és a Min. kikapcsolási résnek a hosszabbikát várják ki; egyező programnál annak tanult szünetei ezt a várakozást egészen eddig az időig rövidíthetik.",
             "label": "Kikapcsolási késleltetés"
         },
         "pause_cuts_power": {
@@ -1551,7 +1551,7 @@
             "label": "Min. időtartam arány"
         },
         "profile_match_threshold": {
-            "doc": "Az a hasonlóság, amelyet egy élő egyezésnek el kell érnie ahhoz, hogy az intelligens leállítás vagy a ránctalanítási lezárás korán befejezze a ciklust. A megjelenített programot nem változtatja. Emelje, ha gyenge egyezések korán zárják a ciklusokat; csökkentse, ha az egyértelmű egyezések kivárják a kikapcsolási késleltetést.",
+            "doc": "Az a hasonlóság, amelyet egy élő egyezésnek el kell érnie ahhoz, hogy az intelligens leállítás vagy a ránctalanítási lezárás korán befejezze a ciklust; a megjelenített program nem változik. Emelje, ha gyenge egyezések korán zárják a ciklusokat, csökkentse, ha az egyértelmű egyezések kivárják a kikapcsolási késleltetést.",
             "label": "Egyezési küszöb"
         },
         "progress_reset_delay": {
@@ -1671,7 +1671,7 @@
         },
         "unload_confirm_entity": {
             "label": "Kirakodást megerősítő entitás",
-            "doc": "Opcionális. Bármely entitás, amely megerősíti, hogy az adagot kivették, ajtóérzékelő nélküli gépekhez (gomb, input_button, mozgásérzékelő, jelenet). Minden állapotváltozás számít, kivéve a kikapcsolást és az elérhetetlenné válást."
+            "doc": "Opcionális entitás, amely ajtóérzékelő nélküli gépeknél megerősíti, hogy az adagot kivették, például gomb, input_button, mozgásérzékelő vagy jelenet. Minden állapotváltozás számít, kivéve a kikapcsolt vagy nem elérhető állapotba váltást."
         },
         "notify_icon_color": {
             "label": "Értesítés színe",
@@ -1682,14 +1682,14 @@
         },
         "notify_unload_enabled": {
             "label": "Kirakodási emlékeztető",
-            "doc": "Egy befejezett ciklus után emlékeztet az adag kivételére. Önállóan is működik: koppintson a „Kirakva” gombra az értesítésben (mobilalkalmazás), vagy nyomja meg a „Megjelölés kirakodottként” gombot. Ajtóérzékelő entitás vagy Kirakodást megerősítő entitás (Triggerek és ajtók) is megerősítheti."
+            "doc": "Egy befejezett ciklus után emlékeztet az adag kivételére. Megerősítheti az értesítés „Kirakva” gombjával (mobilalkalmazás), a „Megjelölés kirakodottként” gombbal, egy Ajtóérzékelő entitással vagy egy Kirakodást megerősítő entitással (Triggerek és ajtók)."
         },
         "notify_unload_message": {
             "label": "Emlékeztető üzenet",
-            "doc": "Az emlékeztető szövege. Változók: {device}, {duration} (percek a befejezés óta), {duration_hm} (1 h 05 min), {delay} (az Emlékeztető késleltetése). Más változóval az alapértelmezett szöveget küldi."
+            "doc": "Az emlékeztető szövege a következőkkel: {device}, {duration} (percek a befejezés óta), {duration_hm} (1 h 05 min) és {delay} (az Emlékeztető késleltetése). Más változóval az alapértelmezett szöveget küldi."
         },
         "notify_live_replaces_cards": {
-            "doc": "Az „Élő folyamat szolgáltatások” telefonjai nem kapnak külön indítási és befejezési értesítést. Az első élő frissítés jelez, a végén pedig az élő értesítés újra jelez, megjeleníti a befejezési üzenetet, és megmarad. A többi szolgáltatás továbbra is megkapja a sajátját. Amíg a készüléknek nincs egyetlen programja sem, az indítási értesítést továbbra is elküldi.",
+            "doc": "Az „Élő folyamat szolgáltatások” telefonjai külön indítási és befejezési értesítés helyett az élő értesítést kapják: annak első frissítése jelez, a végén pedig újra jelez a befejezési üzenettel, és megmarad. A többi szolgáltatás megtartja a sajátját, és az indítási értesítés továbbra is elmegy, amíg a készüléknek nincs programja.",
             "label": "Élő folyamat az indítási/befejezési értesítések helyett"
         }
     },
@@ -2148,7 +2148,7 @@
         "dbg_conf": "Biz.",
         "dbg_mae": "MAE",
         "dbg_corr": "Korr.",
-        "similarity_tip": "Mennyire hasonlít a ciklus teljesítménygörbéje, időtartama és energiája a programéra, 0 és 1 között. Hasonlóságot jelez, nem annak esélyét, hogy a program helyes."
+        "similarity_tip": "Mennyire hasonlít a ciklus teljesítménygörbéje, időtartama és energiája a programéra, 0 és 1 között (nem annak esélye, hogy a program helyes)."
     },
     "stat": {
         "avg": "átlag",
@@ -2220,7 +2220,7 @@
         "add_brand": "A márka nem szerepel a listában? Adja hozzá a közösségi katalógushoz",
         "add_appliance": "A modell nem szerepel a listában? Adja hozzá készülékét a közösségi katalógushoz",
         "add_profile": "Adjon hozzá profilt ehhez a készülékhez a közösségi oldalon",
-        "sug_safety_fix": "Kijavít egy beállítást, amely miatt a készülék ciklusai nem érnek véget vagy nem indulnak el. Nem lehet elhallgattatni."
+        "sug_safety_fix": "Kijavít egy beállítást, amely miatt a készülék ciklusai nem érnek véget vagy nem indulnak el, és nem lehet elhallgattatni."
     },
     "task": {
         "reprocess": {

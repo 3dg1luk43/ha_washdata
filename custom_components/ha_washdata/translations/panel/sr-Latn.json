@@ -1356,7 +1356,7 @@
       "label": "Minimalno trajanje anomalije"
     },
     "auto_label_confidence": {
-      "doc": "Sličnost na kraju ciklusa od koje se program označava bez pitanja. Povećajte za veću sigurnost; smanjite da se automatski označi više ciklusa. Držite iznad Sličnosti za učenje.",
+      "doc": "Pri ovoj sličnosti ili višoj na kraju ciklusa program se označava bez pitanja; povećajte za veću sigurnost, smanjite da se označi više ciklusa. Držite iznad Sličnosti za učenje.",
       "label": "Sličnost za automatsko označavanje"
     },
     "auto_maintenance": {
@@ -1389,7 +1389,7 @@
     },
     "door_sensor_entity": {
       "doc": "Opcioni senzor vrata. Pokazuje kad je uređaj otvoren radi istovara posle ciklusa.",
-      "label": "Entiteta senzora vrata"
+      "label": "Entitet senzora vrata"
     },
     "enable_ml_models": {
       "doc": "Koristite model treniran na ovoj mašini za predviđanje energije i troška ciklusa u toku, i dozvolite dobro poznatom programu koji neobično rano stane da se završi bez punog kašnjenja isklopa. Isključeno: samo logika zasnovana na snazi.",
@@ -1427,7 +1427,7 @@
       "label": "Min. trajanje (Prekinuto)"
     },
     "learning_confidence": {
-      "doc": "Najniža sličnost za označavanje završenog ciklusa. Jasan pobednik se označava; tesan rezultat ide u red za pregled u Ciklusima. Ispod ove vrednosti ništa se ne označava niti pita. Držite je ispod Sličnosti za automatsko označavanje.",
+      "doc": "Najniža sličnost pri kojoj se završeni ciklus označava (jasan pobednik) ili šalje u red za pregled u Ciklusima (tesan rezultat); ispod nje ništa se ne označava niti pita. Držite je ispod Sličnosti za automatsko označavanje.",
       "label": "Sličnost za učenje"
     },
     "linked_device": {
@@ -1435,7 +1435,7 @@
       "label": "Grupiši pod uređaj"
     },
     "min_off_gap": {
-      "doc": "Isključenje kraće od ovoga ne deli ciklus, pa pauze potapanja ostaju u jednom pranju. Držite kraće od razmaka između uzastopnih punjenja, inače se ona spajaju u jedan ciklus.",
+      "doc": "Ciklusi bez podudaranja u tihom periodu čekaju ovo vreme (ili Kašnjenje isklopa, ako je duže) pre završetka, pa pauze potapanja ostaju u jednom pranju; kod podudarenog programa njegove naučene pauze mogu da završe ciklus već posle Kašnjenja isklopa. Držite kraće od razmaka između uzastopnih punjenja, inače se ona spajaju u jedan ciklus.",
       "label": "Min. razmak isklopa"
     },
     "min_power": {
@@ -1547,10 +1547,10 @@
     },
     "notify_recording_message": {
       "label": "Poruka snimanja",
-      "doc": "Tekst obaveštenja o snimanju. Promenljive: {device}, {activity} (radi ili miruje), {power} (vati u trenutku ažuriranja), {elapsed} (1 h 05 min; iOS ne prikazuje sat koji teče). Za svaku drugu promenljivu koristi se podrazumevani tekst."
+      "doc": "Tekst obaveštenja o snimanju sa promenljivama {device}, {activity} (radi ili miruje), {power} (vati u trenutku ažuriranja) i {elapsed} (1 h 05 min; iOS ne prikazuje sat koji teče). Za svaku drugu promenljivu koristi se podrazumevani tekst."
     },
     "off_delay": {
-      "doc": "Najkraće vreme tokom kojeg snaga mora da ostane niska pre nego što se ciklus završi. Povratak snage u tom vremenu nastavlja ciklus. Duge pauze, poput sušenja mašine za pranje sudova, pokriva Min. razmak isklopa, pa ovo vreme ne mora da bude duže od njih.",
+      "doc": "Najkraće vreme tokom kojeg snaga mora da ostane niska pre nego što se ciklus završi; povratak snage pre toga nastavlja ciklus. Ciklusi bez podudaranja čekaju dužu od dve vrednosti: ovu ili Min. razmak isklopa; kod podudarenog programa njegove naučene pauze mogu da skrate to čekanje sve do ovog vremena.",
       "label": "Kašnjenje isklopa"
     },
     "pause_cuts_power": {
@@ -1582,7 +1582,7 @@
       "label": "Min. odnos trajanja"
     },
     "profile_match_threshold": {
-      "doc": "Sličnost koja je podudaranju uživo potrebna pre nego što Pametno završavanje ili završetak zaštite od gužvanja sme ranije da okonča ciklus. Ne menja prikazani program. Povećajte ako slaba podudaranja prerano završavaju cikluse; smanjite ako jasna podudaranja čekaju kašnjenje isklopa.",
+      "doc": "Sličnost koja je podudaranju uživo potrebna pre nego što Pametno završavanje ili završetak zaštite od gužvanja sme ranije da okonča ciklus; prikazani program se ne menja. Povećajte ako slaba podudaranja prerano završavaju cikluse, smanjite ako jasna podudaranja čekaju kašnjenje isklopa.",
       "label": "Prag podudaranja"
     },
     "progress_reset_delay": {
@@ -1694,7 +1694,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entitet potvrde istovara",
-      "doc": "Opciono. Bilo koji entitet koji potvrđuje da je sadržaj izvađen, za mašine bez senzora vrata (dugme, input_button, senzor pokreta, scena). Broji se svaka promena stanja osim isključivanja i nedostupnosti."
+      "doc": "Opcioni entitet koji potvrđuje da je sadržaj izvađen, za mašine bez senzora vrata, poput dugmeta, input_button, senzora pokreta ili scene. Broji se svaka promena stanja osim u isključeno ili nedostupno."
     },
     "notify_icon_color": {
       "label": "Boja obaveštenja",
@@ -1705,15 +1705,15 @@
     },
     "notify_unload_enabled": {
       "label": "Podsetnik za istovar",
-      "doc": "Posle završenog ciklusa podseća vas da izvadite sadržaj. Radi samostalno: dodirnite \"Istovareno\" u obaveštenju (mobilna aplikacija) ili pritisnite dugme \"Označi kao istovareno\". Potvrditi to može i Entiteta senzora vrata ili Entitet potvrde istovara (Okidači i vrata)."
+      "doc": "Posle završenog ciklusa podseća vas da izvadite sadržaj. Potvrdite sa \"Istovareno\" u obaveštenju (mobilna aplikacija), dugmetom \"Označi kao istovareno\", Entitetom senzora vrata ili Entitetom potvrde istovara (Okidači i vrata)."
     },
     "notify_unload_message": {
       "label": "Poruka podsetnika",
-      "doc": "Tekst podsetnika. Promenljive: {device}, {duration} (minuti od završetka), {duration_hm} (1 h 05 min), {delay} (\"Kašnjenje podsetnika\"). Za svaku drugu promenljivu koristi se podrazumevani tekst."
+      "doc": "Tekst podsetnika sa promenljivama {device}, {duration} (minuti od završetka), {duration_hm} (1 h 05 min) i {delay} (\"Kašnjenje podsetnika\"). Za svaku drugu promenljivu koristi se podrazumevani tekst."
     },
     "notify_live_replaces_cards": {
       "label": "Živi napredak zamenjuje obaveštenja o početku i završetku",
-      "doc": "Telefoni iz Servisa živog napretka ne dobijaju posebna obaveštenja o početku i završetku. Upozorava već prvo ažuriranje uživo, a na kraju se obaveštenje uživo pretvara u poruku o završetku, ponovo upozorava i ostaje na ekranu. Ostali servisi i dalje dobijaju svoja. Dok uređaj nema nijedan program, obaveštenje o početku se i dalje šalje."
+      "doc": "Telefoni iz Servisa živog napretka dobijaju obaveštenje uživo umesto posebnih obaveštenja o početku i završetku: upozorava već njegovo prvo ažuriranje, a na kraju ponovo upozorava porukom o završetku i ostaje na ekranu. Ostali servisi i dalje dobijaju svoja, a obaveštenje o početku se i dalje šalje dok uređaj nema program."
     }
   },
   "setting_group": {
@@ -2173,7 +2173,7 @@
     "dbg_conf": "Pouzd.",
     "dbg_mae": "MAE",
     "dbg_corr": "Kor.",
-    "similarity_tip": "Koliko su krivulja snage, trajanje i energija ciklusa slični onima programa, od 0 do 1. Reč je o sličnosti, a ne o verovatnoći da je program tačan."
+    "similarity_tip": "Koliko su krivulja snage, trajanje i energija ciklusa slični onima programa, od 0 do 1 (nije reč o verovatnoći da je program tačan)."
   },
   "stat": {
     "avg": "pros.",
@@ -2245,7 +2245,7 @@
     "add_brand": "Marke nema na listi? Dodajte je u katalog zajednice",
     "add_appliance": "Modela nema na listi? Dodajte svoj uređaj u katalog zajednice",
     "add_profile": "Dodajte profil za ovaj uređaj na sajtu zajednice",
-    "sug_safety_fix": "Ispravlja podešavanje zbog kojeg se ciklusi ovog uređaja ne završavaju ili ne počinju. Ne može da se utiša."
+    "sug_safety_fix": "Ispravlja podešavanje zbog kojeg se ciklusi ovog uređaja ne završavaju ili ne počinju, i ne može da se utiša."
   },
   "task": {
     "cancelling": "Otkazivanje...",

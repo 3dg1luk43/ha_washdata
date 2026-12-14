@@ -1321,7 +1321,7 @@
             "label": "Kohëzgjatja minimale e anomalisë"
         },
         "auto_label_confidence": {
-            "doc": "Ngjashmëria në fund të ciklit, në ose mbi të cilën programi etiketohet pa pyetur. Rriteni për më shumë siguri; uleni për të etiketuar automatikisht më shumë cikle. Mbajeni më të lartë se Ngjashmëria e të mësuarit.",
+            "doc": "Në ose mbi këtë ngjashmëri në fund të ciklit, programi etiketohet pa pyetur; rriteni për më shumë siguri, uleni për të etiketuar më shumë cikle. Mbajeni më të lartë se Ngjashmëria e të mësuarit.",
             "label": "Ngjashmëria e etiketimit automatik"
         },
         "auto_maintenance": {
@@ -1392,7 +1392,7 @@
             "label": "Kohëzgjatja min. (I ndërprerë)"
         },
         "learning_confidence": {
-            "doc": "Ngjashmëria më e ulët për të etiketuar një cikël të përfunduar. Një fitues i qartë etiketohet; një rast i ngushtë shkon në radhën e rishikimit te Cikle. Nën këtë vlerë nuk etiketohet dhe nuk pyetet asgjë. Mbajeni më të ulët se Ngjashmëria e etiketimit automatik.",
+            "doc": "Ngjashmëria më e ulët me të cilën një cikël i përfunduar etiketohet (një fitues i qartë) ose dërgohet në radhën e rishikimit te Cikle (një rast i ngushtë); nën të nuk etiketohet dhe nuk pyetet asgjë. Mbajeni më të ulët se Ngjashmëria e etiketimit automatik.",
             "label": "Ngjashmëria e të mësuarit"
         },
         "linked_device": {
@@ -1400,7 +1400,7 @@
             "label": "Grupo nën pajisje"
         },
         "min_off_gap": {
-            "doc": "Një periudhë fikjeje më e shkurtër se kjo nuk e ndan ciklin, që pauzat e njomjes të mbeten në një larje. Mbajeni më të shkurtër se pauza midis ngarkesave njëra pas tjetrës, përndryshe ato bashkohen në një cikël.",
+            "doc": "Ciklet pa përputhje presin kaq gjatë në një periudhë të qetë (ose Vonesën e fikjes, nëse është më e gjatë) përpara se të përfundojnë, që pauzat e njomjes të mbeten në një larje; te një program me përputhje, pauzat e tij të mësuara mund ta mbyllin ciklin që pas Vonesës së fikjes. Mbajeni më të shkurtër se pauza midis ngarkesave njëra pas tjetrës, përndryshe ato bashkohen në një cikël.",
             "label": "Hendeku min. i fikjes"
         },
         "min_power": {
@@ -1512,10 +1512,10 @@
         },
         "notify_recording_message": {
             "label": "Mesazhi i regjistrimit",
-            "doc": "Teksti i njoftimit të regjistrimit. Variablat: {device}, {activity} (në punë ose në pritje), {power} (vatët në çastin e përditësimit), {elapsed} (1 h 05 min; iOS nuk shfaq kronometër live). Me çdo variabël tjetër përdoret teksti i paracaktuar."
+            "doc": "Teksti i njoftimit të regjistrimit, me {device}, {activity} (në punë ose në pritje), {power} (vatët në çastin e përditësimit) dhe {elapsed} (1 h 05 min; iOS nuk shfaq kronometër live). Me çdo variabël tjetër përdoret teksti i paracaktuar."
         },
         "off_delay": {
-            "doc": "Koha më e shkurtër që fuqia duhet të qëndrojë e ulët përpara se cikli të përfundojë. Nëse fuqia rikthehet brenda kësaj kohe, cikli vazhdon. Pauzat e gjata, si tharja e një pjatalarëseje, mbulohen nga Hendeku min. i fikjes, ndaj kjo nuk ka nevojë t'i tejkalojë.",
+            "doc": "Koha më e shkurtër që fuqia duhet të qëndrojë e ulët përpara se cikli të përfundojë; nëse fuqia rikthehet më herët, cikli vazhdon. Ciklet pa përputhje presin më të gjatën nga kjo kohë dhe Hendeku min. i fikjes; te një program me përputhje, pauzat e tij të mësuara mund ta shkurtojnë pritjen deri në këtë kohë.",
             "label": "Vonesë fikjeje"
         },
         "pause_cuts_power": {
@@ -1547,7 +1547,7 @@
             "label": "Raporti min. i kohëzgjatjes"
         },
         "profile_match_threshold": {
-            "doc": "Ngjashmëria që i duhet një përputhjeje në kohë reale përpara se Përfundimi i Zgjuar ose finalizimi kundër rrudhave ta mbyllin ciklin herët. Nuk ndryshon programin e shfaqur. Rriteni nëse përputhjet e dobëta i mbyllin ciklet herët; uleni nëse përputhjet e qarta presin vonesën e fikjes.",
+            "doc": "Ngjashmëria që i duhet një përputhjeje në kohë reale përpara se Përfundimi i Zgjuar ose finalizimi kundër rrudhave ta mbyllin ciklin herët; programi i shfaqur nuk ndikohet. Rriteni nëse përputhjet e dobëta i mbyllin ciklet herët, uleni nëse përputhjet e qarta presin vonesën e fikjes.",
             "label": "Pragu i përputhjes"
         },
         "progress_reset_delay": {
@@ -1663,7 +1663,7 @@
         },
         "unload_confirm_entity": {
             "label": "Entiteti i konfirmimit të shkarkimit",
-            "doc": "Opsionale. Çdo entitet që konfirmon se ngarkesa u hoq, për makinat pa sensor dere (një buton, input_button, sensor lëvizjeje, skenë). Çdo ndryshim gjendjeje llogaritet, përveç fikjes ose kalimit në të padisponueshme."
+            "doc": "Entitet opsional që konfirmon se ngarkesa u hoq, te makinat pa sensor dere, si një buton, input_button, sensor lëvizjeje ose skenë. Çdo ndryshim gjendjeje llogaritet, përveç kalimit në fikur ose të padisponueshme."
         },
         "notify_icon_color": {
             "label": "Ngjyra e njoftimit",
@@ -1674,14 +1674,14 @@
         },
         "notify_unload_enabled": {
             "label": "Kujtues shkarkimi",
-            "doc": "Pas një cikli të përfunduar, ju kujton të nxirrni ngarkesën. Funksionon më vete: prekni \"U shkarkua\" te njoftimi (aplikacioni celular) ose shtypni butonin \"Shëno si të shkarkuar\". Shkarkimin e konfirmon gjithashtu Entiteta e sensorit të derës ose Entiteti i konfirmimit të shkarkimit (Aktivizues dhe dera)."
+            "doc": "Pas një cikli të përfunduar, ju kujton të nxirrni ngarkesën. Konfirmohet me \"U shkarkua\" te njoftimi (aplikacioni celular), me butonin \"Shëno si të shkarkuar\", ose nga Entiteta e sensorit të derës ose Entiteti i konfirmimit të shkarkimit (Aktivizues dhe dera)."
         },
         "notify_unload_message": {
             "label": "Mesazhi i kujtesës",
-            "doc": "Teksti i kujtesës. Variablat: {device}, {duration} (minuta që nga përfundimi), {duration_hm} (1 h 05 min), {delay} (Vonesa e kujtesës). Me çdo variabël tjetër përdoret teksti i paracaktuar."
+            "doc": "Teksti i kujtesës, me {device}, {duration} (minuta që nga përfundimi), {duration_hm} (1 h 05 min) dhe {delay} (Vonesa e kujtesës). Me çdo variabël tjetër përdoret teksti i paracaktuar."
         },
         "notify_live_replaces_cards": {
-            "doc": "Telefonat e cilësimit Shërbime progres live nuk marrin njoftime të veçanta fillimi dhe përfundimi. Përditësimi i parë live sinjalizon, dhe në fund njoftimi live sinjalizon sërish me mesazhin e përfundimit dhe mbetet. Shërbimet e tjera i ruajnë të vetat. Derisa pajisja të ketë një program, njoftimi i fillimit dërgohet gjithsesi.",
+            "doc": "Telefonat e cilësimit Shërbime progres live marrin njoftimin live në vend të njoftimeve të veçanta të fillimit dhe përfundimit: përditësimi i tij i parë sinjalizon, dhe në fund sinjalizon sërish me mesazhin e përfundimit dhe mbetet. Shërbimet e tjera i ruajnë të vetat, dhe njoftimi i fillimit dërgohet gjithsesi derisa pajisja të ketë një program.",
             "label": "Progresi live zëvendëson njoftimet e fillimit dhe përfundimit"
         }
     },
@@ -2140,7 +2140,7 @@
         "dbg_conf": "Bes.",
         "dbg_mae": "MAE",
         "dbg_corr": "Korr.",
-        "similarity_tip": "Sa i ngjajnë kurba e fuqisë, kohëzgjatja dhe energjia e ciklit atyre të programit, nga 0 deri në 1. Tregon ngjashmëri, jo mundësinë që programi të jetë i saktë."
+        "similarity_tip": "Sa i ngjajnë kurba e fuqisë, kohëzgjatja dhe energjia e ciklit atyre të programit, nga 0 deri në 1 (jo mundësia që programi të jetë i saktë)."
     },
     "stat": {
         "avg": "mesatare",
@@ -2212,7 +2212,7 @@
         "add_brand": "Marka nuk është në listë? Shtojeni në katalogun e komunitetit",
         "add_appliance": "Modeli nuk është në listë? Shtoni pajisjen tuaj në katalogun e komunitetit",
         "add_profile": "Shtoni një profil për këtë pajisje në sitin e komunitetit",
-        "sug_safety_fix": "Korrigjon një cilësim që i pengon ciklet e kësaj pajisjeje të përfundojnë ose të nisin. Ky sugjerim nuk mund të heshtet."
+        "sug_safety_fix": "Korrigjon një cilësim që i pengon ciklet e kësaj pajisjeje të përfundojnë ose të nisin, dhe nuk mund të heshtet."
     },
     "task": {
         "cancelling": "Po anulohet...",

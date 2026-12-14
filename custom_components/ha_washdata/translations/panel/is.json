@@ -1352,7 +1352,7 @@
       "label": "Lágmarkslengd fráviks"
     },
     "auto_label_confidence": {
-      "doc": "Svipmót í lok lotu sem kerfið er merkt við eða yfir án þess að spyrja. Hækkaðu það fyrir meiri vissu; lækkaðu það til að merkja fleiri lotur sjálfkrafa. Hafðu það yfir stillingunni „Svipmót fyrir nám“.",
+      "doc": "Við eða yfir þessu svipmóti í lok lotu er kerfið merkt án þess að spyrja; hækkaðu það fyrir meiri vissu, lækkaðu það til að merkja fleiri lotur. Hafðu það yfir stillingunni „Svipmót fyrir nám“.",
       "label": "Svipmót fyrir sjálfvirka merkingu"
     },
     "auto_maintenance": {
@@ -1423,7 +1423,7 @@
       "label": "Lágm. lengd (Truflað)"
     },
     "learning_confidence": {
-      "doc": "Lægsta svipmót til að merkja lotu sem er lokið. Skýr sigurvegari er merktur; tvísýnt tilvik fer í yfirferðarbiðröðina í Lotum. Fyrir neðan þetta er ekkert merkt eða spurt. Hafðu það undir stillingunni „Svipmót fyrir sjálfvirka merkingu“.",
+      "doc": "Lægsta svipmót þar sem lota sem er lokið er merkt (skýr sigurvegari) eða send í yfirferðarbiðröðina í Lotum (tvísýnt tilvik); fyrir neðan það er ekkert merkt eða spurt. Hafðu það undir stillingunni „Svipmót fyrir sjálfvirka merkingu“.",
       "label": "Svipmót fyrir nám"
     },
     "linked_device": {
@@ -1431,7 +1431,7 @@
       "label": "Flokka undir tæki"
     },
     "min_off_gap": {
-      "doc": "Slökkt tímabil sem er styttra en þetta skiptir ekki lotu, svo bleytihlé haldast í einum þvotti. Hafðu það styttra en hléið milli þvotta sem keyrðir eru hver á eftir öðrum, annars renna þeir saman í eina lotu.",
+      "doc": "Lotur án samsvörunar bíða svona lengi í kyrru tímabili (eða Slökkvitöf, ef hún er lengri) áður en þeim lýkur, svo bleytihlé haldast í einum þvotti; þegar kerfi hefur samsvörun geta lærð hlé þess lokið lotunni strax eftir Slökkvitöf. Hafðu það styttra en hléið milli þvotta sem keyrðir eru hver á eftir öðrum, annars renna þeir saman í eina lotu.",
       "label": "Lágm. slökkubil"
     },
     "min_power": {
@@ -1543,10 +1543,10 @@
     },
     "notify_recording_message": {
       "label": "Upptökuskilaboð",
-      "doc": "Texti upptökutilkynningarinnar. Breytur: {device}, {activity} (í gangi eða í hvíld), {power} (vött við uppfærsluna), {elapsed} (1 h 05 min; iOS sýnir enga gangandi klukku). Ef önnur breyta er notuð gildir sjálfgefni textinn."
+      "doc": "Texti upptökutilkynningarinnar, með {device}, {activity} (í gangi eða í hvíld), {power} (vött við uppfærsluna) og {elapsed} (1 h 05 min; iOS sýnir enga gangandi klukku). Ef önnur breyta er notuð gildir sjálfgefni textinn."
     },
     "off_delay": {
-      "doc": "Stysti tími sem aflið þarf að haldast lágt áður en lotunni er lokið. Ef aflið kemur aftur innan þessa tíma heldur lotan áfram. Löng hlé, eins og þurrkun í uppþvottavél, falla undir Lágm. slökkubil, svo þessi tími þarf ekki að endast lengur en þau.",
+      "doc": "Stysti tími sem aflið þarf að haldast lágt áður en lotunni er lokið; ef aflið kemur fyrr aftur heldur lotan áfram. Lotur án samsvörunar bíða þann lengri af þessum tíma og Lágm. slökkubili; þegar kerfi hefur samsvörun geta lærð hlé þess stytt biðina alveg niður í þennan tíma.",
       "label": "Slökkvitöf"
     },
     "pause_cuts_power": {
@@ -1578,7 +1578,7 @@
       "label": "Lágm. lengdarhlutfall"
     },
     "profile_match_threshold": {
-      "doc": "Svipmót sem samsvörun í beinni þarf áður en snjöll lokun eða hrukkuvarnarlok mega ljúka lotunni snemma. Breytir ekki kerfinu sem birtist. Hækkaðu það ef veikar samsvaranir ljúka lotum of snemma; lækkaðu það ef skýrar samsvaranir bíða út slökkvitöfina.",
+      "doc": "Svipmót sem samsvörun í beinni þarf áður en snjöll lokun eða hrukkuvarnarlok mega ljúka lotunni snemma; kerfið sem birtist breytist ekki. Hækkaðu það ef veikar samsvaranir ljúka lotum of snemma, lækkaðu það ef skýrar samsvaranir bíða út slökkvitöfina.",
       "label": "Samsvarþröskuldur"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Losunarstaðfestingareining",
-      "doc": "Valfrjálst. Hvaða eining sem er sem staðfestir að þvotturinn hafi verið tekinn út, fyrir vélar án hurðarskynjara (hnappur, input_button, hreyfiskynjari, sena). Hver stöðubreyting telst, nema þegar slökkt er eða einingin verður ótiltæk."
+      "doc": "Valfrjáls eining sem staðfestir að þvotturinn hafi verið tekinn út á vélum án hurðarskynjara, til dæmis hnappur, input_button, hreyfiskynjari eða sena. Hver stöðubreyting telst, nema yfir í slökkt eða ótiltækt."
     },
     "notify_icon_color": {
       "label": "Tilkynningalitur",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Losunaráminning",
-      "doc": "Minnir þig á að tæma vélina eftir lokna lotu. Virkar sjálfstætt: ýttu á \"Tæmt\" í tilkynningunni (farsímaforrit) eða ýttu á hnappinn \"Merkja sem losað\". Dyraskynjareining eða Losunarstaðfestingareining (Kveikjar og dyr) staðfestir það líka."
+      "doc": "Minnir þig á að tæma vélina eftir lokna lotu. Staðfestu með \"Tæmt\" í tilkynningunni (farsímaforrit), hnappinum \"Merkja sem losað\", Dyraskynjareiningu eða Losunarstaðfestingareiningu (Kveikjar og dyr)."
     },
     "notify_unload_message": {
       "label": "Áminningarskilaboð",
-      "doc": "Meginmál áminningarinnar. Breytur: {device}, {duration} (mínútur frá lokum), {duration_hm} (1 h 05 min), {delay} (Seinkun áminningar). Ef önnur breyta er notuð gildir sjálfgefni textinn."
+      "doc": "Meginmál áminningarinnar, með {device}, {duration} (mínútur frá lokum), {duration_hm} (1 h 05 min) og {delay} (Seinkun áminningar). Ef önnur breyta er notuð gildir sjálfgefni textinn."
     },
     "notify_live_replaces_cards": {
-      "doc": "Símar í stillingunni Beinar framfaraþjónustur fá engar sérstakar upphafs- og lokatilkynningar. Fyrsta lifandi uppfærslan lætur vita, og í lokin lætur lifandi tilkynningin aftur vita með lokaskilaboðunum og helst sýnileg. Aðrar þjónustur fá þær áfram. Á meðan tækið hefur ekkert kerfi er upphafstilkynningin samt send.",
+      "doc": "Símar í stillingunni Beinar framfaraþjónustur fá lifandi tilkynninguna í stað sérstakra upphafs- og lokatilkynninga: fyrsta uppfærsla hennar lætur vita, og í lokin lætur hún aftur vita með lokaskilaboðunum og helst sýnileg. Aðrar þjónustur halda sínum, og upphafstilkynningin er samt send á meðan tækið hefur ekkert kerfi.",
       "label": "Framvinda í beinni kemur í stað upphafs- og lokatilkynninga"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Öryggi",
     "dbg_mae": "MAE",
     "dbg_corr": "Fylgni",
-    "similarity_tip": "Hversu mikið aflferill, lengd og orka lotunnar líkjast kerfinu, frá 0 til 1. Mælikvarði á svipmót, ekki líkurnar á að kerfið sé rétt."
+    "similarity_tip": "Hversu mikið aflferill, lengd og orka lotunnar líkjast kerfinu, frá 0 til 1 (ekki líkurnar á að kerfið sé rétt)."
   },
   "stat": {
     "avg": "meðalt.",
@@ -2220,7 +2220,7 @@
     "add_brand": "Vörumerki ekki á listanum? Bættu því við samfélagsskrána",
     "add_appliance": "Gerð ekki á listanum? Bættu tækinu þínu við samfélagsskrána",
     "add_profile": "Bættu við prófíl fyrir þetta tæki á samfélagssíðunni",
-    "sug_safety_fix": "Lagar stillingu sem kemur í veg fyrir að lotur þessa tækis ljúki eða hefjist. Ekki er hægt að þagga hana."
+    "sug_safety_fix": "Lagar stillingu sem kemur í veg fyrir að lotur þessa tækis ljúki eða hefjist, og ekki er hægt að þagga hana."
   },
   "task": {
     "cancelling": "Hætti við...",

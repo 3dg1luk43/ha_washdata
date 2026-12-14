@@ -1379,7 +1379,7 @@
       "label": "Minimali anomalijos trukmė"
     },
     "auto_label_confidence": {
-      "doc": "Panašumas ciklo pabaigoje, nuo kurio programa pažymima neklausiant. Padidinkite, jei norite daugiau tikrumo; sumažinkite, kad daugiau ciklų būtų pažymima automatiškai. Laikykite jį virš Mokymosi panašumo.",
+      "doc": "Nuo šio panašumo ciklo pabaigoje programa pažymima neklausiant; padidinkite, jei norite daugiau tikrumo, sumažinkite, kad būtų pažymima daugiau ciklų. Laikykite jį virš Mokymosi panašumo.",
       "label": "Automatinio žymėjimo panašumas"
     },
     "auto_maintenance": {
@@ -1450,7 +1450,7 @@
       "label": "Min. trukmė (Pertraukė)"
     },
     "learning_confidence": {
-      "doc": "Mažiausias panašumas baigtam ciklui pažymėti. Aiškus nugalėtojas pažymimas; jei rezultatai artimi, ciklas patenka į peržiūros eilę skiltyje Ciklai. Žemiau šios reikšmės niekas nežymima ir neklausiama. Laikykite jį mažesnį už Automatinio žymėjimo panašumą.",
+      "doc": "Mažiausias panašumas, nuo kurio baigtas ciklas pažymimas (aiškus nugalėtojas) arba siunčiamas į peržiūros eilę skiltyje Ciklai (artimi rezultatai); žemiau jo niekas nežymima ir neklausiama. Laikykite jį mažesnį už Automatinio žymėjimo panašumą.",
       "label": "Mokymosi panašumas"
     },
     "linked_device": {
@@ -1458,7 +1458,7 @@
       "label": "Grupuoti po įrenginiu"
     },
     "min_off_gap": {
-      "doc": "Trumpesnis išsijungimas ciklo nepadalija, todėl mirkymo pauzės lieka viename skalbime. Laikykite jį trumpesnį nei tarpas tarp viena po kitos paleidžiamų skalbimų, antraip jie susilies į vieną ciklą.",
+      "doc": "Ciklai be atitikties ramiuoju laikotarpiu laukia tiek laiko (arba Išjungimo delsimo, jei jis ilgesnis), kol baigiasi, todėl mirkymo pauzės lieka viename skalbime; esant programos atitikčiai, jos išmoktos pauzės gali užbaigti ciklą jau po Išjungimo delsimo. Laikykite jį trumpesnį nei tarpas tarp viena po kitos paleidžiamų skalbimų, antraip jie susilies į vieną ciklą.",
       "label": "Min. išjungimo tarpas"
     },
     "min_power": {
@@ -1570,10 +1570,10 @@
     },
     "notify_recording_message": {
       "label": "Įrašymo žinutė",
-      "doc": "Įrašymo pranešimo tekstas. Kintamieji: {device}, {activity} (veikia arba tuščia eiga), {power} (vatai atnaujinimo metu), {elapsed} (1 h 05 min; iOS nerodo bėgančio laikrodžio). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
+      "doc": "Įrašymo pranešimo tekstas su {device}, {activity} (veikia arba tuščia eiga), {power} (vatai atnaujinimo metu) ir {elapsed} (1 h 05 min; iOS nerodo bėgančio laikrodžio). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
     },
     "off_delay": {
-      "doc": "Trumpiausias laikas, kurį galia turi išlikti žema, kol ciklas laikomas baigtu. Jei per tą laiką galia grįžta, ciklas tęsiasi. Ilgas pauzes, pavyzdžiui, indaplovės džiovinimą, apima Min. išjungimo tarpas, todėl šis nustatymas neturi būti ilgesnis už jas.",
+      "doc": "Trumpiausias laikas, kurį galia turi išlikti žema, kol ciklas laikomas baigtu; jei galia grįžta anksčiau, ciklas tęsiasi. Ciklai be atitikties laukia ilgesnio iš šio laiko ir Min. išjungimo tarpo; esant programos atitikčiai, jos išmoktos pauzės gali sutrumpinti laukimą iki pat šio laiko.",
       "label": "Išjungimo delsimas"
     },
     "pause_cuts_power": {
@@ -1605,7 +1605,7 @@
       "label": "Min. trukmės santykis"
     },
     "profile_match_threshold": {
-      "doc": "Panašumas, kurio reikia tiesioginei atitikčiai, kad išmanusis užbaigimas ar apsaugos nuo raukšlių užbaigimas galėtų ciklą užbaigti anksčiau. Rodomos programos jis nekeičia. Padidinkite, jei silpnos atitiktys per anksti užbaigia ciklus; sumažinkite, jei aiškios atitiktys laukia išjungimo delsimo.",
+      "doc": "Panašumas, kurio reikia tiesioginei atitikčiai, kad išmanusis užbaigimas ar apsaugos nuo raukšlių užbaigimas galėtų ciklą užbaigti anksčiau; rodoma programa nuo to nesikeičia. Padidinkite, jei silpnos atitiktys per anksti užbaigia ciklus, sumažinkite, jei aiškios atitiktys laukia išjungimo delsimo.",
       "label": "Atitikimo slenkstis"
     },
     "progress_reset_delay": {
@@ -1717,7 +1717,7 @@
     },
     "unload_confirm_entity": {
       "label": "Iškrovimo patvirtinimo objektas",
-      "doc": "Nebūtina. Bet koks objektas, patvirtinantis, kad turinys išimtas, mašinoms be durų jutiklio (mygtukas, input_button, judesio jutiklis, scena). Skaičiuojamas kiekvienas būsenos pasikeitimas, išskyrus išjungimą ar nepasiekiamumą."
+      "doc": "Nebūtinas objektas, patvirtinantis, kad turinys išimtas, mašinoms be durų jutiklio, pavyzdžiui, mygtukas, input_button, judesio jutiklis ar scena. Skaičiuojamas bet koks būsenos pasikeitimas, išskyrus į išjungta ar nepasiekiama."
     },
     "notify_icon_color": {
       "label": "Pranešimo spalva",
@@ -1728,14 +1728,14 @@
     },
     "notify_unload_enabled": {
       "label": "Iškrovimo priminimas",
-      "doc": "Pasibaigus ciklui, primena išimti turinį. Veikia savarankiškai: palieskite „Iškrauta“ pranešime (mobilioji programėlė) arba paspauskite mygtuką „Pažymėti kaip iškrautą“. Iškrovimą taip pat patvirtina Durų jutiklio objektas arba Iškrovimo patvirtinimo objektas (Trigeriai ir durys)."
+      "doc": "Pasibaigus ciklui, primena išimti turinį. Patvirtinkite pranešimo veiksmu „Iškrauta“ (mobilioji programėlė), mygtuku „Pažymėti kaip iškrautą“, Durų jutiklio objektu arba Iškrovimo patvirtinimo objektu (Trigeriai ir durys)."
     },
     "notify_unload_message": {
       "label": "Priminimo žinutė",
-      "doc": "Priminimo tekstas. Kintamieji: {device}, {duration} (minutės nuo pabaigos), {duration_hm} (1 h 05 min), {delay} (Priminimo delsimas). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
+      "doc": "Priminimo tekstas su {device}, {duration} (minutės nuo pabaigos), {duration_hm} (1 h 05 min) ir {delay} (Priminimo delsimas). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
     },
     "notify_live_replaces_cards": {
-      "doc": "„Tiesioginės pažangos paslaugų“ telefonai negauna atskirų pradžios ir pabaigos pranešimų. Pirmasis tiesioginis atnaujinimas būna su garsu, o pabaigoje tiesioginis pranešimas vėl būna su garsu, parodo baigimo žinutę ir lieka matomas. Kitos paslaugos savo pranešimus gauna kaip anksčiau. Kol prietaisas neturi nė vienos programos, pradžios pranešimas vis tiek siunčiamas.",
+      "doc": "„Tiesioginės pažangos paslaugų“ telefonai vietoj atskirų pradžios ir pabaigos pranešimų gauna tiesioginį pranešimą: pirmasis jo atnaujinimas būna su garsu, o pabaigoje jis vėl būna su garsu, parodo baigimo žinutę ir lieka matomas. Kitos paslaugos savo pranešimus gauna kaip anksčiau, o pradžios pranešimas vis tiek siunčiamas, kol prietaisas neturi programos.",
       "label": "Tiesioginė pažanga pakeičia pradžios ir pabaigos pranešimus"
     }
   },
@@ -2198,7 +2198,7 @@
     "dbg_conf": "Pasit.",
     "dbg_mae": "MAE",
     "dbg_corr": "Kor.",
-    "similarity_tip": "Kiek ciklo galios kreivė, trukmė ir energija panašios į programos, nuo 0 iki 1. Tai panašumas, o ne tikimybė, kad programa teisinga."
+    "similarity_tip": "Kiek ciklo galios kreivė, trukmė ir energija panašios į programos, nuo 0 iki 1 (ne tikimybė, kad programa teisinga)."
   },
   "stat": {
     "avg": "vid.",
@@ -2270,7 +2270,7 @@
     "add_brand": "Prekės ženklo nėra sąraše? Pridėkite jį į bendruomenės katalogą",
     "add_appliance": "Modelio nėra sąraše? Pridėkite savo prietaisą į bendruomenės katalogą",
     "add_profile": "Pridėkite šio prietaiso profilį bendruomenės svetainėje",
-    "sug_safety_fix": "Ištaiso nustatymą, dėl kurio šio prietaiso ciklai nesibaigia arba neprasideda. Jo negalima nutildyti."
+    "sug_safety_fix": "Ištaiso nustatymą, dėl kurio šio prietaiso ciklai nesibaigia arba neprasideda, ir jo negalima nutildyti."
   },
   "task": {
     "reprocess": {

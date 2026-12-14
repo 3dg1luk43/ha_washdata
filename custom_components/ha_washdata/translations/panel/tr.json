@@ -1344,7 +1344,7 @@
             "label": "Minimum Anomali Süresi"
         },
         "auto_label_confidence": {
-            "doc": "Döngü sonunda benzerlik bu değerde veya üzerindeyse program sormadan etiketlenir. Daha fazla kesinlik için yükseltin; daha çok döngüyü otomatik etiketlemek için düşürün. Öğrenme Benzerliği'nin üzerinde tutun.",
+            "doc": "Döngü sonunda benzerlik bu değerde veya üzerindeyse program sormadan etiketlenir; daha fazla kesinlik için yükseltin, daha çok döngüyü etiketlemek için düşürün. Öğrenme Benzerliği'nin üzerinde tutun.",
             "label": "Otomatik Etiket Benzerliği"
         },
         "auto_maintenance": {
@@ -1411,7 +1411,7 @@
             "label": "Min. Süre (Kesintiye uğradı)"
         },
         "learning_confidence": {
-            "doc": "Biten bir döngüyü etiketlemek için en düşük benzerlik. Açık bir kazanan etiketlenir; kıl payı durumlar Döngüler'deki inceleme kuyruğuna gider. Bunun altında hiçbir şey etiketlenmez veya sorulmaz. Otomatik Etiket Benzerliği'nin altında tutun.",
+            "doc": "Biten bir döngünün etiketlendiği (açık bir kazanan) veya Döngüler'deki inceleme kuyruğuna gönderildiği (kıl payı durum) en düşük benzerlik; bunun altında hiçbir şey etiketlenmez veya sorulmaz. Otomatik Etiket Benzerliği'nin altında tutun.",
             "label": "Öğrenme Benzerliği"
         },
         "linked_device": {
@@ -1419,7 +1419,7 @@
             "label": "Cihaz Altında Grupla"
         },
         "min_off_gap": {
-            "doc": "Bundan kısa bir kapalı süre döngüyü bölmez; böylece ıslatma duraklamaları tek yıkamada kalır. Arka arkaya yükler arasındaki boşluktan kısa tutun, yoksa bunlar tek döngüde birleşir.",
+            "doc": "Eşleşmeyen döngüler bitmeden önce sessiz bir dönemde bu kadar (veya daha uzunsa Kapatma Gecikmesi kadar) bekler, böylece ıslatma duraklamaları tek yıkamada kalır; eşleşen bir programda, programın öğrenilmiş duraklamaları döngüyü Kapatma Gecikmesi dolar dolmaz bitirebilir. Arka arkaya yükler arasındaki boşluktan kısa tutun, yoksa bunlar tek döngüde birleşir.",
             "label": "Min. Kapalı Aralık"
         },
         "min_power": {
@@ -1531,10 +1531,10 @@
         },
         "notify_recording_message": {
             "label": "Kayıt Mesajı",
-            "doc": "Kayıt bildiriminin metni. Değişkenler: {device}, {activity} (çalışıyor veya boşta), {power} (güncelleme anındaki watt), {elapsed} (1 h 05 min; iOS akan bir saat göstermez). Başka bir değişken kullanılırsa varsayılan metin gönderilir."
+            "doc": "Kayıt bildiriminin metni; {device}, {activity} (çalışıyor veya boşta), {power} (güncelleme anındaki watt) ve {elapsed} (1 h 05 min; iOS akan bir saat göstermez) kullanılabilir. Başka bir değişken kullanılırsa varsayılan metin gönderilir."
         },
         "off_delay": {
-            "doc": "Döngünün bitmiş sayılması için gücün düşük kalması gereken en kısa süre. Bu süre içinde geri gelen güç döngüyü sürdürür. Bulaşık makinesinin kurutması gibi uzun duraklamaları Min. Kapalı Aralık karşılar, bu yüzden bu ayarın onlardan uzun olması gerekmez.",
+            "doc": "Döngünün bitmiş sayılması için gücün düşük kalması gereken en kısa süre; güç daha önce geri gelirse döngü sürer. Eşleşmeyen döngüler bu süre ile Min. Kapalı Aralık'tan uzun olanı bekler; eşleşen bir programda, programın öğrenilmiş duraklamaları bu bekleyişi bu süreye kadar kısaltabilir.",
             "label": "Kapatma Gecikmesi"
         },
         "pause_cuts_power": {
@@ -1566,7 +1566,7 @@
             "label": "Min. Süre Oranı"
         },
         "profile_match_threshold": {
-            "doc": "Akıllı Sonlandırma veya kırışıklık önleme bitişinin döngüyü erken bitirebilmesi için canlı bir eşleşmenin ulaşması gereken benzerlik. Gösterilen programı değiştirmez. Zayıf eşleşmeler döngüleri erken bitiriyorsa yükseltin; net eşleşmeler kapatma gecikmesini bekliyorsa düşürün.",
+            "doc": "Akıllı Sonlandırma veya kırışıklık önleme bitişinin döngüyü erken bitirebilmesi için canlı bir eşleşmenin ulaşması gereken benzerlik; gösterilen program etkilenmez. Zayıf eşleşmeler döngüleri erken bitiriyorsa yükseltin, net eşleşmeler kapatma gecikmesini bekliyorsa düşürün.",
             "label": "Eşleşme Eşiği"
         },
         "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
         },
         "unload_confirm_entity": {
             "label": "Boşaltma Onay Varlığı",
-            "doc": "İsteğe bağlı. Kapı sensörü olmayan makineler için yükün çıkarıldığını onaylayan herhangi bir varlık (düğme, input_button, hareket sensörü, sahne). Kapanma veya kullanılamaz olma dışındaki her durum değişikliği sayılır."
+            "doc": "Kapı sensörü olmayan makinelerde yükün çıkarıldığını onaylayan isteğe bağlı varlık; örneğin düğme, input_button, hareket sensörü veya sahne. Kapalı veya kullanılamaz durumuna geçiş dışındaki her durum değişikliği sayılır."
         },
         "notify_icon_color": {
             "label": "Bildirim Rengi",
@@ -1701,14 +1701,14 @@
         },
         "notify_unload_enabled": {
             "label": "Boşaltma Hatırlatıcısı",
-            "doc": "Biten bir döngüden sonra yükü çıkarmanızı hatırlatır. Tek başına çalışır: bildirimdeki \"Boşaltıldı\" düğmesine dokunun (mobil uygulama) veya \"Boşaltıldı Olarak İşaretle\" düğmesine basın. Kapı Sensörü Varlığı veya Boşaltma Onay Varlığı (Tetikleyiciler & Kapılar) da boşaltmayı onaylar."
+            "doc": "Biten bir döngüden sonra yükü çıkarmanızı hatırlatır. Bildirimdeki \"Boşaltıldı\" (mobil uygulama), \"Boşaltıldı Olarak İşaretle\" düğmesi, Kapı Sensörü Varlığı veya Boşaltma Onay Varlığı (Tetikleyiciler & Kapılar) ile onaylayın."
         },
         "notify_unload_message": {
             "label": "Hatırlatıcı Mesajı",
-            "doc": "Hatırlatıcının metni. Değişkenler: {device}, {duration} (bitişten bu yana dakika), {duration_hm} (1 h 05 min), {delay} (Hatırlatıcı Gecikmesi). Başka bir değişken kullanılırsa varsayılan metin gönderilir."
+            "doc": "Hatırlatıcının metni; {device}, {duration} (bitişten bu yana dakika), {duration_hm} (1 h 05 min) ve {delay} (Hatırlatıcı Gecikmesi) kullanılabilir. Başka bir değişken kullanılırsa varsayılan metin gönderilir."
         },
         "notify_live_replaces_cards": {
-            "doc": "\"Canlı İlerleme Servisleri\" telefonları ayrı başlangıç ve bitiş bildirimleri almaz. İlk canlı güncelleme uyarı verir; sonunda canlı bildirim bitiş mesajıyla yeniden uyarı verir ve ekranda kalır. Diğer servisler kendi bildirimlerini almaya devam eder. Cihazın henüz hiç programı yokken başlangıç bildirimi yine gönderilir.",
+            "doc": "\"Canlı İlerleme Servisleri\" telefonları ayrı başlangıç ve bitiş bildirimleri yerine canlı bildirimi alır: ilk güncellemesi uyarı verir, sonunda da bitiş mesajıyla yeniden uyarı verir ve ekranda kalır. Diğer servisler kendi bildirimlerini almaya devam eder ve cihazın henüz programı yokken başlangıç bildirimi yine gönderilir.",
             "label": "Canlı İlerleme Başlangıç/Bitiş Bildirimlerinin Yerini Alır"
         }
     },
@@ -2148,7 +2148,7 @@
         "dbg_conf": "Güven",
         "dbg_mae": "MAE",
         "dbg_corr": "Kor.",
-        "similarity_tip": "Döngünün güç eğrisinin, süresinin ve enerjisinin programınkilere ne kadar benzediği, 0 ile 1 arasında. Bir benzerliktir, programın doğru olma olasılığı değildir."
+        "similarity_tip": "Döngünün güç eğrisinin, süresinin ve enerjisinin programınkilere ne kadar benzediği, 0 ile 1 arasında (programın doğru olma olasılığı değildir)."
     },
     "stat": {
         "avg": "ort.",
@@ -2220,7 +2220,7 @@
         "add_brand": "Marka listede yok mu? Topluluk kataloğuna ekleyin",
         "add_appliance": "Model listede yok mu? Cihazınızı topluluk kataloğuna ekleyin",
         "add_profile": "Bu cihaz için topluluk sitesinde bir profil ekleyin",
-        "sug_safety_fix": "Bu cihazın döngülerinin bitmesini veya başlamasını engelleyen bir ayarı düzeltir. Susturulamaz."
+        "sug_safety_fix": "Bu cihazın döngülerinin bitmesini veya başlamasını engelleyen bir ayarı düzeltir ve susturulamaz."
     },
     "task": {
         "reprocess": {

@@ -1352,7 +1352,7 @@
       "label": "Minsta anomalilängd"
     },
     "auto_label_confidence": {
-      "doc": "Likhet vid cykelslut vid eller över vilken programmet märks utan att fråga. Höj den för mer säkerhet; sänk den för att märka fler cykler automatiskt. Håll den över \"Likhet för inlärning\".",
+      "doc": "Vid eller över denna likhet vid cykelslut märks programmet utan att fråga; höj den för mer säkerhet, sänk den för att märka fler cykler. Håll den över \"Likhet för inlärning\".",
       "label": "Likhet för automärkning"
     },
     "auto_maintenance": {
@@ -1423,7 +1423,7 @@
       "label": "Min. varaktighet (Avbruten)"
     },
     "learning_confidence": {
-      "doc": "Lägsta likhet för att märka en avslutad cykel. En klar vinnare märks; ett jämnt fall hamnar i granskningskön under Cykler. Under detta märks eller frågas ingenting. Håll den under \"Likhet för automärkning\".",
+      "doc": "Lägsta likhet vid vilken en avslutad cykel märks (en klar vinnare) eller skickas till granskningskön under Cykler (ett jämnt fall); under den märks eller frågas ingenting. Håll den under \"Likhet för automärkning\".",
       "label": "Likhet för inlärning"
     },
     "linked_device": {
@@ -1431,7 +1431,7 @@
       "label": "Gruppera under enhet"
     },
     "min_off_gap": {
-      "doc": "En avstängd period kortare än detta delar inte en cykel, så blötläggningspauser stannar i en tvätt. Håll den kortare än pausen mellan tvättar direkt efter varandra, annars slås de ihop till en cykel.",
+      "doc": "Cykler utan matchning väntar så här länge i en tyst period (eller Avfördröjning, om den är längre) innan de avslutas, så blötläggningspauser stannar i en tvätt; på ett matchat program kan dess inlärda pauser avsluta cykeln redan efter Avfördröjning. Håll den kortare än pausen mellan tvättar direkt efter varandra, annars slås de ihop till en cykel.",
       "label": "Min. avlucka"
     },
     "min_power": {
@@ -1543,10 +1543,10 @@
     },
     "notify_recording_message": {
       "label": "Inspelningsmeddelande",
-      "doc": "Text i inspelningsaviseringen. Variabler: {device}, {activity} (kör eller vilar), {power} (watt vid uppdateringen), {elapsed} (1 h 05 min; iOS visar ingen löpande klocka). Med någon annan variabel används standardtexten."
+      "doc": "Text i inspelningsaviseringen, med {device}, {activity} (kör eller vilar), {power} (watt vid uppdateringen) och {elapsed} (1 h 05 min; iOS visar ingen löpande klocka). Med någon annan variabel används standardtexten."
     },
     "off_delay": {
-      "doc": "Den kortaste tid effekten måste vara låg innan cykeln är klar. Kommer effekten tillbaka inom den tiden fortsätter cykeln. Långa pauser, som en diskmaskins torkning, täcks av Min. avlucka, så den här tiden behöver inte vara längre än dem.",
+      "doc": "Den kortaste tid effekten måste vara låg innan cykeln är klar; kommer effekten tillbaka tidigare fortsätter den. Cykler utan matchning väntar den längre av denna tid och Min. avlucka; på ett matchat program kan dess inlärda pauser korta väntan ända ner till denna tid.",
       "label": "Avfördröjning"
     },
     "pause_cuts_power": {
@@ -1578,7 +1578,7 @@
       "label": "Min. varaktighetsförhållande"
     },
     "profile_match_threshold": {
-      "doc": "Likhet som en live-matchning behöver innan smart avslutning eller skrynkelskyddsavslutet får avsluta cykeln i förtid. Ändrar inte det visade programmet. Höj den om svaga matchningar avslutar cykler för tidigt; sänk den om tydliga matchningar väntar ut avfördröjningen.",
+      "doc": "Likhet som en live-matchning behöver innan smart avslutning eller skrynkelskyddsavslutet får avsluta cykeln i förtid; det visade programmet påverkas inte. Höj den om svaga matchningar avslutar cykler för tidigt, sänk den om tydliga matchningar väntar ut avfördröjningen.",
       "label": "Matchningströskel"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Lossningsbekräftelse-entitet",
-      "doc": "Valfritt. Valfri entitet som bekräftar att tvätten har tagits ut, för maskiner utan dörrsensor (en knapp, input_button, rörelsesensor, scen). Varje tillståndsändring räknas utom avstängning eller otillgänglig."
+      "doc": "Valfri entitet som bekräftar att tvätten har tagits ut på maskiner utan dörrsensor, till exempel en knapp, input_button, rörelsesensor eller scen. Varje tillståndsändring räknas utom till av eller otillgänglig."
     },
     "notify_icon_color": {
       "label": "Meddelandefärg",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Lossningspåminnelse",
-      "doc": "Påminner dig om att tömma maskinen efter en avslutad cykel. Fungerar på egen hand: tryck på \"Tömd\" i aviseringen (mobilappen) eller tryck på knappen \"Markera som lossad\". En Dörrsensorentitet eller en Lossningsbekräftelse-entitet (Utlösare och dörrar) bekräftar det också."
+      "doc": "Påminner dig om att tömma maskinen efter en avslutad cykel. Bekräfta med \"Tömd\" i aviseringen (mobilappen), knappen \"Markera som lossad\", en Dörrsensorentitet eller en Lossningsbekräftelse-entitet (Utlösare och dörrar)."
     },
     "notify_unload_message": {
       "label": "Påminnelsemeddelande",
-      "doc": "Texten i påminnelsen. Variabler: {device}, {duration} (minuter sedan slutet), {duration_hm} (1 h 05 min), {delay} (Påminnelsefördröjning). Med någon annan variabel används standardtexten."
+      "doc": "Texten i påminnelsen, med {device}, {duration} (minuter sedan slutet), {duration_hm} (1 h 05 min) och {delay} (Påminnelsefördröjning). Med någon annan variabel används standardtexten."
     },
     "notify_live_replaces_cards": {
-      "doc": "Telefoner under Direktframstegstjänster får inga separata start- och slutaviseringar. Den första liveuppdateringen hörs, och i slutet hörs live-aviseringen igen med slutmeddelandet och ligger kvar. Andra tjänster får dem som vanligt. Tills apparaten har ett program skickas startaviseringen ändå.",
+      "doc": "Telefoner under Direktframstegstjänster får live-aviseringen i stället för separata start- och slutaviseringar: dess första uppdatering hörs, och i slutet hörs den igen med slutmeddelandet och ligger kvar. Andra tjänster behåller sina, och startaviseringen skickas ändå tills apparaten har ett program.",
       "label": "Direktframsteg ersätter start-/slutaviseringar"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Korr.",
-    "similarity_tip": "Hur mycket cykelns effektkurva, varaktighet och energi liknar programmets, från 0 till 1. Ett mått på likhet, inte sannolikheten att programmet är rätt."
+    "similarity_tip": "Hur mycket cykelns effektkurva, varaktighet och energi liknar programmets, från 0 till 1 (inte sannolikheten att programmet är rätt)."
   },
   "stat": {
     "avg": "snitt",
@@ -2220,7 +2220,7 @@
     "add_brand": "Märke inte med i listan? Lägg till det i gemenskapskatalogen",
     "add_appliance": "Modell inte med i listan? Lägg till din apparat i gemenskapskatalogen",
     "add_profile": "Lägg till en profil för den här apparaten på gemenskapssidan",
-    "sug_safety_fix": "Rättar en inställning som hindrar den här apparatens cykler från att avslutas eller starta. Den kan inte tystas."
+    "sug_safety_fix": "Rättar en inställning som hindrar den här apparatens cykler från att avslutas eller starta, och kan inte tystas."
   },
   "task": {
     "reprocess": {

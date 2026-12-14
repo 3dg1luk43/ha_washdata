@@ -1352,7 +1352,7 @@
       "label": "Poikkeaman vähimmäiskesto"
     },
     "auto_label_confidence": {
-      "doc": "Jos samankaltaisuus syklin lopussa on tämä tai enemmän, ohjelma merkitään kysymättä. Nosta sitä suuremman varmuuden saamiseksi; laske sitä, jos haluat merkitä useampia syklejä automaattisesti. Pidä se suurempana kuin Oppimisen samankaltaisuus.",
+      "doc": "Jos samankaltaisuus syklin lopussa on tämä tai enemmän, ohjelma merkitään kysymättä; nosta sitä suuremman varmuuden saamiseksi, laske sitä, jos haluat merkitä useampia syklejä. Pidä se suurempana kuin Oppimisen samankaltaisuus.",
       "label": "Automaattimerkinnän samankaltaisuus"
     },
     "auto_maintenance": {
@@ -1423,7 +1423,7 @@
       "label": "Vähimmäiskesto (Keskeytetty)"
     },
     "learning_confidence": {
-      "doc": "Pienin samankaltaisuus valmiin syklin merkitsemiseen. Selvä voittaja merkitään; tiukka tapaus menee Syklit-välilehden tarkistusjonoon. Tämän alapuolella mitään ei merkitä eikä kysytä. Pidä se pienempänä kuin Automaattimerkinnän samankaltaisuus.",
+      "doc": "Pienin samankaltaisuus, jolla valmis sykli merkitään (selvä voittaja) tai lähetetään Syklit-välilehden tarkistusjonoon (tiukka tapaus); sen alapuolella mitään ei merkitä eikä kysytä. Pidä se pienempänä kuin Automaattimerkinnän samankaltaisuus.",
       "label": "Oppimisen samankaltaisuus"
     },
     "linked_device": {
@@ -1431,7 +1431,7 @@
       "label": "Ryhmittele laitteen alle"
     },
     "min_off_gap": {
-      "doc": "Tätä lyhyempi sammuksissaolo ei jaa sykliä, joten liotustauot pysyvät samassa pesussa. Pidä se lyhyempänä kuin peräkkäisten koneellisten välinen tauko, muuten ne yhdistyvät yhdeksi sykliksi.",
+      "doc": "Syklit ilman täsmäytystä odottavat hiljaisessa jaksossa näin kauan (tai Sammutusviiveen, jos se on pidempi) ennen päättymistä, joten liotustauot pysyvät samassa pesussa; kun ohjelma on täsmäytetty, sen opitut tauot voivat päättää syklin jo Sammutusviiveen jälkeen. Pidä se lyhyempänä kuin peräkkäisten koneellisten välinen tauko, muuten ne yhdistyvät yhdeksi sykliksi.",
       "label": "Pienin sammutusväli"
     },
     "min_power": {
@@ -1543,10 +1543,10 @@
     },
     "notify_recording_message": {
       "label": "Tallennusviesti",
-      "doc": "Tallennusilmoituksen teksti. Muuttujat: {device}, {activity} (käynnissä tai odottaa), {power} (watit päivityshetkellä), {elapsed} (1 h 05 min; iOS ei näytä juoksevaa kelloa). Muulla muuttujalla käytetään oletustekstiä."
+      "doc": "Tallennusilmoituksen teksti, jossa voi käyttää muuttujia {device}, {activity} (käynnissä tai odottaa), {power} (watit päivityshetkellä) ja {elapsed} (1 h 05 min; iOS ei näytä juoksevaa kelloa). Muulla muuttujalla käytetään oletustekstiä."
     },
     "off_delay": {
-      "doc": "Lyhin aika, jonka tehon on pysyttävä matalana, ennen kuin sykli on valmis. Jos teho palaa tänä aikana, sykli jatkuu. Pitkät tauot, kuten astianpesukoneen kuivaus, kattaa asetus Pienin sammutusväli, joten tämän asetuksen ei tarvitse olla niitä pidempi.",
+      "doc": "Lyhin aika, jonka tehon on pysyttävä matalana, ennen kuin sykli on valmis; jos teho palaa aiemmin, sykli jatkuu. Syklit ilman täsmäytystä odottavat tämän ja asetuksen Pienin sammutusväli pidemmän ajan; kun ohjelma on täsmäytetty, sen opitut tauot voivat lyhentää odotuksen jopa tähän aikaan.",
       "label": "Sammutusviive"
     },
     "pause_cuts_power": {
@@ -1578,7 +1578,7 @@
       "label": "Vähimmäiskestosuhde"
     },
     "profile_match_threshold": {
-      "doc": "Samankaltaisuus, jonka reaaliaikainen täsmäytys tarvitsee, ennen kuin älykäs lopetus tai ryppyjeneston lopetus voi päättää syklin aikaisin. Ei muuta näytettävää ohjelmaa. Nosta sitä, jos heikot täsmäytykset päättävät syklejä liian aikaisin; laske sitä, jos selvät täsmäytykset odottavat sammutusviiveen.",
+      "doc": "Samankaltaisuus, jonka reaaliaikainen täsmäytys tarvitsee, ennen kuin älykäs lopetus tai ryppyjeneston lopetus voi päättää syklin aikaisin; näytettävä ohjelma ei muutu. Nosta sitä, jos heikot täsmäytykset päättävät syklejä liian aikaisin, laske sitä, jos selvät täsmäytykset odottavat sammutusviiveen.",
       "label": "Täsmäytyskynnys"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Purkamisen vahvistusentiteetti",
-      "doc": "Valinnainen. Mikä tahansa entiteetti, joka vahvistaa, että kuorma on otettu pois, koneille ilman ovianturia (painike, input_button, liiketunnistin, tilanne). Jokainen tilan muutos lasketaan, paitsi sammuminen tai siirtyminen tilaan Ei käytettävissä."
+      "doc": "Valinnainen entiteetti, joka vahvistaa kuorman otetuksi pois koneissa ilman ovianturia, esimerkiksi painike, input_button, liiketunnistin tai tilanne. Mikä tahansa tilan muutos lasketaan, paitsi siirtyminen tilaan Pois tai Ei käytettävissä."
     },
     "notify_icon_color": {
       "label": "Ilmoituksen väri",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Purkamismuistutus",
-      "doc": "Muistuttaa syklin päätyttyä ottamaan kuorman pois. Toimii itsenäisesti: napauta ilmoituksessa ”Purettu” (mobiilisovellus) tai paina ”Merkitse puretuksi” -painiketta. Myös ”Ovianturin entiteetti” tai ”Purkamisen vahvistusentiteetti” (Käynnistysimpulssit ja ovet) vahvistaa purkamisen."
+      "doc": "Muistuttaa syklin päätyttyä ottamaan kuorman pois. Vahvistukseksi käy ilmoituksen ”Purettu” (mobiilisovellus), ”Merkitse puretuksi” -painike, ”Ovianturin entiteetti” tai ”Purkamisen vahvistusentiteetti” (Käynnistysimpulssit ja ovet)."
     },
     "notify_unload_message": {
       "label": "Muistutusviesti",
-      "doc": "Muistutuksen teksti. Muuttujat: {device}, {duration} (minuuttia päättymisestä), {duration_hm} (1 h 05 min), {delay} (Muistutuksen viive). Muulla muuttujalla käytetään oletustekstiä."
+      "doc": "Muistutuksen teksti, jossa voi käyttää muuttujia {device}, {duration} (minuuttia päättymisestä), {duration_hm} (1 h 05 min) ja {delay} (Muistutuksen viive). Muulla muuttujalla käytetään oletustekstiä."
     },
     "notify_live_replaces_cards": {
-      "doc": "”Suoran edistymisen palvelut” -puhelimet eivät saa erillisiä aloitus- ja valmistumisilmoituksia. Ensimmäinen live-päivitys hälyttää, ja lopuksi reaaliaikailmoitus hälyttää uudelleen, näyttää lopetusviestin ja jää näkyviin. Muut palvelut saavat ilmoituksensa edelleen. Niin kauan kuin laitteella ei ole yhtään ohjelmaa, aloitusilmoitus lähetetään silti.",
+      "doc": "”Suoran edistymisen palvelut” -puhelimet saavat reaaliaikailmoituksen erillisten aloitus- ja valmistumisilmoitusten sijaan: sen ensimmäinen päivitys hälyttää, ja lopuksi se hälyttää uudelleen lopetusviestin kanssa ja jää näkyviin. Muut palvelut saavat omansa edelleen, ja aloitusilmoitus lähetetään silti niin kauan kuin laitteella ei ole ohjelmaa.",
       "label": "Suora edistyminen korvaa aloitus- ja valmistumisilmoitukset"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Luott.",
     "dbg_mae": "MAE",
     "dbg_corr": "Korr.",
-    "similarity_tip": "Kuinka paljon syklin tehokäyrä, kesto ja energia muistuttavat ohjelman vastaavia, asteikolla 0-1. Kuvaa samankaltaisuutta, ei todennäköisyyttä sille, että ohjelma on oikea."
+    "similarity_tip": "Kuinka paljon syklin tehokäyrä, kesto ja energia muistuttavat ohjelman vastaavia, asteikolla 0-1 (ei todennäköisyys sille, että ohjelma on oikea)."
   },
   "stat": {
     "avg": "ka.",
@@ -2220,7 +2220,7 @@
     "add_brand": "Merkkiä ei ole listalla? Lisää se yhteisön luetteloon",
     "add_appliance": "Mallia ei ole listalla? Lisää laitteesi yhteisön luetteloon",
     "add_profile": "Lisää profiili tälle laitteelle yhteisösivustolla",
-    "sug_safety_fix": "Korjaa asetuksen, joka estää tämän laitteen syklejä päättymästä tai käynnistymästä. Sitä ei voi vaientaa."
+    "sug_safety_fix": "Korjaa asetuksen, joka estää tämän laitteen syklejä päättymästä tai käynnistymästä, eikä sitä voi vaientaa."
   },
   "task": {
     "reprocess": {

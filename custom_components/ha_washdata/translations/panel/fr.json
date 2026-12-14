@@ -1285,7 +1285,7 @@
       "label": "Durée minimale d'anomalie"
     },
     "auto_label_confidence": {
-      "doc": "Ressemblance en fin de cycle à partir de laquelle le programme est étiqueté sans demander. Augmentez-la pour plus de certitude ; baissez-la pour étiqueter plus de cycles automatiquement. Gardez-la au-dessus de « Ressemblance pour l'apprentissage ».",
+      "doc": "À partir de cette ressemblance en fin de cycle, le programme est étiqueté sans demander ; augmentez-la pour plus de certitude, baissez-la pour étiqueter plus de cycles. Gardez-la au-dessus de « Ressemblance pour l'apprentissage ».",
       "label": "Ressemblance pour l'étiquetage automatique"
     },
     "auto_maintenance": {
@@ -1356,7 +1356,7 @@
       "label": "Durée minimale (Interrompu)"
     },
     "learning_confidence": {
-      "doc": "Ressemblance minimale pour étiqueter un cycle terminé. Un gagnant net est étiqueté ; un cas serré va dans la file de vérification de Cycles. En dessous, rien n'est étiqueté ni demandé. Gardez-la sous « Ressemblance pour l'étiquetage automatique ».",
+      "doc": "Ressemblance minimale à laquelle un cycle terminé est étiqueté (un gagnant net) ou envoyé dans la file de vérification de Cycles (un cas serré) ; en dessous, rien n'est étiqueté ni demandé. Gardez-la sous « Ressemblance pour l'étiquetage automatique ».",
       "label": "Ressemblance pour l'apprentissage"
     },
     "linked_device": {
@@ -1364,7 +1364,7 @@
       "label": "Regrouper sous un appareil"
     },
     "min_off_gap": {
-      "doc": "Une période d'arrêt plus courte ne coupe pas un cycle, pour que les pauses de trempage restent dans un même lavage. Gardez-la plus courte que la pause entre deux lavages enchaînés, sinon ils fusionnent en un seul cycle.",
+      "doc": "Les cycles sans correspondance attendent cette durée dans une période calme (ou le Délai d'arrêt, s'il est plus long) avant de se terminer, pour que les pauses de trempage restent dans un même lavage ; pour un programme reconnu, ses pauses apprises peuvent terminer le cycle dès le Délai d'arrêt. Gardez-la plus courte que la pause entre deux lavages enchaînés, sinon ils fusionnent en un seul cycle.",
       "label": "Intervalle d'arrêt minimal"
     },
     "min_power": {
@@ -1476,10 +1476,10 @@
     },
     "notify_recording_message": {
       "label": "Message d'enregistrement",
-      "doc": "Texte de la notification d'enregistrement. Variables : {device}, {activity} (en marche ou inactif), {power} (watts au moment de la mise à jour), {elapsed} (1 h 05 min ; iOS n'affiche pas de chronomètre en direct). Avec toute autre variable, le texte par défaut est utilisé."
+      "doc": "Texte de la notification d'enregistrement, avec {device}, {activity} (en marche ou inactif), {power} (watts au moment de la mise à jour) et {elapsed} (1 h 05 min ; iOS n'affiche pas de chronomètre en direct). Avec toute autre variable, le texte par défaut est utilisé."
     },
     "off_delay": {
-      "doc": "Durée minimale pendant laquelle la puissance doit rester basse avant que le cycle soit terminé. Si la puissance revient dans ce délai, le cycle continue. Les longues pauses, comme le séchage d'un lave-vaisselle, sont couvertes par l'Intervalle d'arrêt minimal : ce délai n'a donc pas besoin de les dépasser.",
+      "doc": "Durée minimale pendant laquelle la puissance doit rester basse avant que le cycle soit terminé ; si la puissance revient plus tôt, il continue. Les cycles sans correspondance attendent le plus long de ce délai et de l'Intervalle d'arrêt minimal ; pour un programme reconnu, ses pauses apprises peuvent ramener cette attente jusqu'à ce délai.",
       "label": "Délai d'arrêt"
     },
     "pause_cuts_power": {
@@ -1511,7 +1511,7 @@
       "label": "Ratio de durée minimale"
     },
     "profile_match_threshold": {
-      "doc": "Ressemblance dont une correspondance en direct a besoin avant que la Terminaison intelligente ou la fin anti-froissement puisse arrêter le cycle plus tôt. Ne change pas le programme affiché. Augmentez-la si des correspondances faibles arrêtent des cycles trop tôt ; baissez-la si des correspondances nettes attendent tout le délai d'arrêt.",
+      "doc": "Ressemblance dont une correspondance en direct a besoin avant que la Terminaison intelligente ou la fin anti-froissement puisse arrêter le cycle plus tôt ; le programme affiché n'est pas concerné. Augmentez-la si des correspondances faibles arrêtent des cycles trop tôt, baissez-la si des correspondances nettes attendent tout le délai d'arrêt.",
       "label": "Seuil de correspondance"
     },
     "progress_reset_delay": {
@@ -1623,7 +1623,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entité de confirmation de déchargement",
-      "doc": "Facultatif. Toute entité qui confirme que la charge a été sortie, pour les machines sans capteur de porte (un bouton, input_button, détecteur de mouvement, scène). Chaque changement d'état compte, sauf le passage à éteint ou indisponible."
+      "doc": "Entité facultative qui confirme que la charge a été sortie sur les machines sans capteur de porte, comme un bouton, input_button, détecteur de mouvement ou scène. Tout changement d'état compte, sauf vers éteint ou indisponible."
     },
     "notify_icon_color": {
       "label": "Couleur de notification",
@@ -1634,14 +1634,14 @@
     },
     "notify_unload_enabled": {
       "label": "Rappel de déchargement",
-      "doc": "Après un cycle terminé, vous rappelle de sortir la charge. Fonctionne seul : appuyez sur « Déchargé » dans la notification (application mobile) ou sur le bouton Marquer comme déchargé. Une Entité capteur de porte ou une Entité de confirmation de déchargement (Déclencheurs et portes) le confirme aussi."
+      "doc": "Après un cycle terminé, vous rappelle de sortir la charge. Confirmez avec « Déchargé » dans la notification (application mobile), le bouton Marquer comme déchargé, une Entité capteur de porte ou une Entité de confirmation de déchargement (Déclencheurs et portes)."
     },
     "notify_unload_message": {
       "label": "Message de rappel",
-      "doc": "Corps du rappel. Variables : {device}, {duration} (minutes depuis la fin), {duration_hm} (1 h 05 min), {delay} (le Délai du rappel). Avec toute autre variable, le texte par défaut est utilisé."
+      "doc": "Corps du rappel, avec {device}, {duration} (minutes depuis la fin), {duration_hm} (1 h 05 min) et {delay} (le Délai du rappel). Avec toute autre variable, le texte par défaut est utilisé."
     },
     "notify_live_replaces_cards": {
-      "doc": "Les téléphones des Services de progression en direct ne reçoivent plus de notifications de début et de fin séparées. La première mise à jour en direct alerte, puis à la fin la notification en direct alerte de nouveau avec le message de fin et reste affichée. Les autres services gardent les leurs. Tant que l'appareil n'a pas de programme, la notification de début est quand même envoyée.",
+      "doc": "Les téléphones des Services de progression en direct reçoivent la notification en direct au lieu de notifications de début et de fin séparées : sa première mise à jour alerte, puis à la fin elle alerte de nouveau avec le message de fin et reste affichée. Les autres services gardent les leurs, et la notification de début est quand même envoyée tant que l'appareil n'a pas de programme.",
       "label": "Progression en direct au lieu des notifications de début et de fin"
     }
   },
@@ -2083,7 +2083,7 @@
     "dbg_conf": "Conf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Corr.",
-    "similarity_tip": "À quel point la courbe de puissance, la durée et l'énergie du cycle ressemblent à celles du programme, de 0 à 1. Une ressemblance, pas la probabilité que le programme soit le bon."
+    "similarity_tip": "À quel point la courbe de puissance, la durée et l'énergie du cycle ressemblent à celles du programme, de 0 à 1 (pas la probabilité que le programme soit le bon)."
   },
   "stat": {
     "avg": "moy.",
@@ -2155,7 +2155,7 @@
     "add_brand": "Marque absente de la liste ? Ajoutez-la au catalogue de la communauté",
     "add_appliance": "Modèle absent de la liste ? Ajoutez votre appareil au catalogue de la communauté",
     "add_profile": "Ajoutez un profil pour cet appareil sur le site de la communauté",
-    "sug_safety_fix": "Corrige un paramètre qui empêche les cycles de cet appareil de se terminer ou de démarrer. Cette suggestion ne peut pas être masquée."
+    "sug_safety_fix": "Corrige un paramètre qui empêche les cycles de cet appareil de se terminer ou de démarrer, et ne peut pas être masquée."
   },
   "task": {
     "reprocess": {

@@ -1352,7 +1352,7 @@
       "label": "Anomaalia Minimaalne Kestus"
     },
     "auto_label_confidence": {
-      "doc": "Sarnasus tsükli lõpus, millest alates programm märgistatakse küsimata. Suurendage seda suurema kindluse jaoks; vähendage, et rohkem tsükleid automaatselt märgistada. Hoidke see suurem kui Õppimise Sarnasus.",
+      "doc": "Sellest sarnasusest alates tsükli lõpus märgistatakse programm küsimata; suurendage seda suurema kindluse jaoks, vähendage, et märgistada rohkem tsükleid. Hoidke see suurem kui Õppimise Sarnasus.",
       "label": "Automaatse Sildi Sarnasus"
     },
     "auto_maintenance": {
@@ -1423,7 +1423,7 @@
       "label": "Min Kestus (Katkestatud)"
     },
     "learning_confidence": {
-      "doc": "Väikseim sarnasus lõppenud tsükli sildistamiseks. Selge võitja saab sildi; napp tulemus läheb vahekaardi Tsüklid ülevaatusjärjekorda. Sellest allpool ei sildistata ega küsita midagi. Hoidke see väiksem kui Automaatse Sildi Sarnasus.",
+      "doc": "Väikseim sarnasus, mille juures lõppenud tsükkel sildistatakse (selge võitja) või saadetakse vahekaardi Tsüklid ülevaatusjärjekorda (napp tulemus); sellest allpool ei sildistata ega küsita midagi. Hoidke see väiksem kui Automaatse Sildi Sarnasus.",
       "label": "Õppimise Sarnasus"
     },
     "linked_device": {
@@ -1431,7 +1431,7 @@
       "label": "Grupeeri Seadme Alla"
     },
     "min_off_gap": {
-      "doc": "Sellest lühem väljasolek ei jaga tsüklit, nii et leotuspausid jäävad ühte pessu. Hoidke see lühem kui vahe järjestikuste pesude vahel, muidu liidetakse need üheks tsükliks.",
+      "doc": "Vasteta tsüklid ootavad vaikses perioodis nii kaua (või Väljalülitumise Viivituse, kui see on pikem), enne kui lõpevad, nii et leotuspausid jäävad ühte pessu; vastega programmi korral võivad selle õpitud pausid tsükli lõpetada juba Väljalülitumise Viivituse järel. Hoidke see lühem kui vahe järjestikuste pesude vahel, muidu liidetakse need üheks tsükliks.",
       "label": "Min Väljalülitumise Vahe"
     },
     "min_power": {
@@ -1543,10 +1543,10 @@
     },
     "notify_recording_message": {
       "label": "Salvestamise Sõnum",
-      "doc": "Salvestamise teavituse tekst. Muutujad: {device}, {activity} (töötab või ootel), {power} (vatid uuenduse hetkel), {elapsed} (1 h 05 min; iOS ei näita jooksvat kella). Muu muutuja korral kasutatakse vaiketeksti."
+      "doc": "Salvestamise teavituse tekst, muutujatega {device}, {activity} (töötab või ootel), {power} (vatid uuenduse hetkel) ja {elapsed} (1 h 05 min; iOS ei näita jooksvat kella). Muu muutuja korral kasutatakse vaiketeksti."
     },
     "off_delay": {
-      "doc": "Lühim aeg, mille jooksul peab võimsus madalal püsima, enne kui tsükkel on lõppenud. Kui võimsus selle aja jooksul taastub, tsükkel jätkub. Pikki pause, näiteks nõudepesumasina kuivatamist, katab Min Väljalülitumise Vahe, seega ei pea see säte neist kauem kestma.",
+      "doc": "Lühim aeg, mille jooksul peab võimsus madalal püsima, enne kui tsükkel on lõppenud; kui võimsus taastub varem, tsükkel jätkub. Vasteta tsüklid ootavad selle ja Min Väljalülitumise Vahe pikema aja; vastega programmi korral võivad selle õpitud pausid ooteaega lühendada kuni selle ajani.",
       "label": "Väljalülitumise Viivitus"
     },
     "pause_cuts_power": {
@@ -1578,7 +1578,7 @@
       "label": "Min Kestuse Suhe"
     },
     "profile_match_threshold": {
-      "doc": "Sarnasus, mida reaalajas vaste vajab, enne kui nutikas lõpetamine või kortsudevastane lõpetamine tohib tsükli varem lõpetada. Kuvatavat programmi see ei muuda. Tõstke seda, kui nõrgad vasted lõpetavad tsükleid liiga vara; langetage, kui selged vasted ootavad väljalülitumise viivituse ära.",
+      "doc": "Sarnasus, mida reaalajas vaste vajab, enne kui nutikas lõpetamine või kortsudevastane lõpetamine tohib tsükli varem lõpetada; kuvatavat programmi see ei mõjuta. Tõstke seda, kui nõrgad vasted lõpetavad tsükleid liiga vara, langetage, kui selged vasted ootavad väljalülitumise viivituse ära.",
       "label": "Vaste Lävi"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Mahalaadimise Kinnituse Olem",
-      "doc": "Valikuline. Mis tahes olem, mis kinnitab, et sisu on välja võetud, masinatele ilma ukseandurita (nupp, input_button, liikumisandur, stseen). Kinnituseks loetakse iga olekumuutust, välja arvatud väljalülitumine või kättesaamatuks muutumine."
+      "doc": "Valikuline olem, mis kinnitab ukseandurita masinatel, et sisu on välja võetud, näiteks nupp, input_button, liikumisandur või stseen. Arvesse läheb iga olekumuutus, välja arvatud olekusse väljas või kättesaamatu."
     },
     "notify_icon_color": {
       "label": "Teavituse Värv",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Mahalaadimise Meeldetuletus",
-      "doc": "Tuletab pärast tsükli lõppu meelde sisu välja võtta. Töötab iseseisvalt: puudutage teavitusel „Maha laaditud“ (mobiilirakendus) või vajutage nuppu „Märgi mahalaadituks“. Mahalaadimise kinnitab ka Ukse Anduri Olem või Mahalaadimise Kinnituse Olem (Päästikud ja Uksed)."
+      "doc": "Tuletab pärast tsükli lõppu meelde sisu välja võtta. Kinnitage teavitusel „Maha laaditud“ (mobiilirakendus), nupuga „Märgi mahalaadituks“, Ukse Anduri Olemiga või Mahalaadimise Kinnituse Olemiga (Päästikud ja Uksed)."
     },
     "notify_unload_message": {
       "label": "Meeldetuletuse Sõnum",
-      "doc": "Meeldetuletuse tekst. Muutujad: {device}, {duration} (minutid lõpust), {duration_hm} (1 h 05 min), {delay} (Meeldetuletuse Viivitus). Muu muutuja korral kasutatakse vaiketeksti."
+      "doc": "Meeldetuletuse tekst, muutujatega {device}, {duration} (minutid lõpust), {duration_hm} (1 h 05 min) ja {delay} (Meeldetuletuse Viivitus). Muu muutuja korral kasutatakse vaiketeksti."
     },
     "notify_live_replaces_cards": {
-      "doc": "„Reaalajas Edenemise Teenused“ telefonid ei saa eraldi algus- ja lõputeavitusi. Esimene reaalajas uuendus annab märku ning lõpus annab reaalajas teavitus uuesti märku, näitab lõpetamise sõnumit ja jääb alles. Teised teenused saavad oma teavitused endiselt. Kuni seadmel pole ühtegi programmi, saadetakse alguse teavitus siiski.",
+      "doc": "„Reaalajas Edenemise Teenused“ telefonid saavad eraldi algus- ja lõputeavituste asemel reaalajas teavituse: selle esimene uuendus annab märku ning lõpus annab see uuesti märku lõpetamise sõnumiga ja jääb alles. Teised teenused saavad oma teavitused endiselt ning alguse teavitus saadetakse siiski, kuni seadmel pole programmi.",
       "label": "Reaalajas Edenemine Asendab Algus- ja Lõputeavitused"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Usald.",
     "dbg_mae": "MAE",
     "dbg_corr": "Korr.",
-    "similarity_tip": "Kui sarnased on tsükli võimsuskõver, kestus ja energia programmi omadega, vahemikus 0 kuni 1. See on sarnasus, mitte tõenäosus, et programm on õige."
+    "similarity_tip": "Kui sarnased on tsükli võimsuskõver, kestus ja energia programmi omadega, vahemikus 0 kuni 1 (mitte tõenäosus, et programm on õige)."
   },
   "stat": {
     "avg": "keskm.",
@@ -2220,7 +2220,7 @@
     "add_brand": "Brändi pole loendis? Lisa see kogukonna kataloogi",
     "add_appliance": "Mudelit pole loendis? Lisa oma seade kogukonna kataloogi",
     "add_profile": "Lisa sellele seadmele profiil kogukonna saidil",
-    "sug_safety_fix": "Parandab sätte, mis takistab selle seadme tsükleid lõppemast või käivitumast. Seda ei saa vaigistada."
+    "sug_safety_fix": "Parandab sätte, mis takistab selle seadme tsükleid lõppemast või käivitumast, ja seda ei saa vaigistada."
   },
   "task": {
     "reprocess": {

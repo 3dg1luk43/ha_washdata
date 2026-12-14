@@ -1379,7 +1379,7 @@
       "label": "Minimální délka anomálie"
     },
     "auto_label_confidence": {
-      "doc": "Podobnost na konci cyklu, od které se program označí bez dotazu. Zvyšte pro větší jistotu; snižte, aby se automaticky označovalo více cyklů. Držte nad Podobností pro učení.",
+      "doc": "Při této podobnosti nebo vyšší na konci cyklu se program označí bez dotazu; zvyšte pro větší jistotu, snižte, aby se označovalo více cyklů. Držte nad Podobností pro učení.",
       "label": "Podobnost pro auto-označení"
     },
     "auto_maintenance": {
@@ -1446,7 +1446,7 @@
       "label": "Min. délka (Přerušeno)"
     },
     "learning_confidence": {
-      "doc": "Nejnižší podobnost pro označení dokončeného cyklu. Jasný vítěz se označí; těsný výsledek jde do fronty kontroly v Cyklech. Pod touto hodnotou se nic neoznačí ani se neptá. Držte ji pod Podobností pro auto-označení.",
+      "doc": "Nejnižší podobnost, při které se dokončený cyklus označí (jasný vítěz) nebo pošle do fronty kontroly v Cyklech (těsný výsledek); pod ní se nic neoznačí ani se neptá. Držte ji pod Podobností pro auto-označení.",
       "label": "Podobnost pro učení"
     },
     "linked_device": {
@@ -1454,7 +1454,7 @@
       "label": "Seskupit pod zařízení"
     },
     "min_off_gap": {
-      "doc": "Vypnutí kratší než tato doba cyklus nerozdělí, takže pauzy namáčení zůstanou v jednom praní. Držte kratší než mezera mezi po sobě jdoucími náplněmi, jinak se sloučí do jednoho cyklu.",
+      "doc": "Cykly bez shody čekají v klidovém úseku tuto dobu (nebo Zpoždění vypnutí, je-li delší), než se dokončí, takže pauzy namáčení zůstanou v jednom praní; u přiřazeného programu mohou jeho naučené pauzy cyklus ukončit už po Zpoždění vypnutí. Držte kratší než mezera mezi po sobě jdoucími náplněmi, jinak se sloučí do jednoho cyklu.",
       "label": "Min. mezera vypnutí"
     },
     "min_power": {
@@ -1566,10 +1566,10 @@
     },
     "notify_recording_message": {
       "label": "Zpráva nahrávání",
-      "doc": "Text oznámení o nahrávání. Proměnné: {device}, {activity} (běží nebo v klidu), {power} (watty v okamžiku aktualizace), {elapsed} (1 h 05 min; iOS neukazuje běžící hodiny). U jakékoli jiné proměnné se použije výchozí text."
+      "doc": "Text oznámení o nahrávání s proměnnými {device}, {activity} (běží nebo v klidu), {power} (watty v okamžiku aktualizace) a {elapsed} (1 h 05 min; iOS neukazuje běžící hodiny). U jakékoli jiné proměnné se použije výchozí text."
     },
     "off_delay": {
-      "doc": "Nejkratší doba, po kterou musí výkon zůstat nízký, než je cyklus dokončen. Pokud se výkon během této doby vrátí, cyklus pokračuje. Dlouhé pauzy, například sušení v myčce, pokrývá Min. mezera vypnutí, takže tato doba je nemusí přesahovat.",
+      "doc": "Nejkratší doba, po kterou musí výkon zůstat nízký, než je cyklus dokončen; pokud se výkon vrátí dřív, cyklus pokračuje. Cykly bez shody čekají delší z této doby a Min. mezery vypnutí; u přiřazeného programu mohou jeho naučené pauzy toto čekání zkrátit až na tuto dobu.",
       "label": "Zpoždění vypnutí"
     },
     "pause_cuts_power": {
@@ -1601,7 +1601,7 @@
       "label": "Min. poměr délky"
     },
     "profile_match_threshold": {
-      "doc": "Podobnost, kterou živá shoda potřebuje, než Chytré ukončení nebo dokončení ochrany před zmačkáním smí cyklus ukončit dříve. Nemění zobrazený program. Zvyšte, pokud slabé shody ukončují cykly předčasně; snižte, pokud jasné shody čekají celé zpoždění vypnutí.",
+      "doc": "Podobnost, kterou živá shoda potřebuje, než Chytré ukončení nebo dokončení ochrany před zmačkáním smí cyklus ukončit dříve; zobrazený program to neovlivní. Zvyšte, pokud slabé shody ukončují cykly předčasně, snižte, pokud jasné shody čekají celé zpoždění vypnutí.",
       "label": "Práh shody"
     },
     "progress_reset_delay": {
@@ -1717,7 +1717,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entita potvrzení vyložení",
-      "doc": "Volitelné. Jakákoli entita, která potvrdí vyjmutí náplně, pro stroje bez senzoru dveří (tlačítko, input_button, senzor pohybu, scéna). Počítá se každá změna stavu kromě vypnutí a nedostupnosti."
+      "doc": "Volitelná entita, která potvrdí vyjmutí náplně u strojů bez senzoru dveří, například tlačítko, input_button, senzor pohybu nebo scéna. Počítá se každá změna stavu kromě přechodu na vypnuto nebo nedostupné."
     },
     "notify_icon_color": {
       "label": "Barva oznámení",
@@ -1728,15 +1728,15 @@
     },
     "notify_unload_enabled": {
       "label": "Připomínka vyložení",
-      "doc": "Po dokončeném cyklu vám připomene vyjmout náplň. Funguje samostatně: klepněte na „Vyloženo“ v oznámení (mobilní aplikace) nebo stiskněte tlačítko „Označit jako vyložené“. Potvrdit to může také Entita senzoru dveří nebo Entita potvrzení vyložení (Spouštěče a dveře)."
+      "doc": "Po dokončeném cyklu vám připomene vyjmout náplň. Potvrďte to volbou „Vyloženo“ v oznámení (mobilní aplikace), tlačítkem „Označit jako vyložené“, Entitou senzoru dveří nebo Entitou potvrzení vyložení (Spouštěče a dveře)."
     },
     "notify_unload_message": {
       "label": "Zpráva připomínky",
-      "doc": "Text připomínky. Proměnné: {device}, {duration} (minuty od konce), {duration_hm} (1 h 05 min), {delay} („Zpoždění připomínky“). U jakékoli jiné proměnné se použije výchozí text."
+      "doc": "Text připomínky s proměnnými {device}, {duration} (minuty od konce), {duration_hm} (1 h 05 min) a {delay} („Zpoždění připomínky“). U jakékoli jiné proměnné se použije výchozí text."
     },
     "notify_live_replaces_cards": {
       "label": "Živý průběh nahrazuje oznámení o startu a dokončení",
-      "doc": "Telefony ze Služeb živého průběhu nedostávají samostatná oznámení o startu a dokončení. Upozorní už první živá aktualizace a na konci se živé oznámení změní na zprávu o dokončení, znovu upozorní a zůstane zobrazené. Ostatní služby je dostávají dál. Dokud spotřebič nemá žádný program, oznámení o startu se stále odesílá."
+      "doc": "Telefony ze Služeb živého průběhu dostávají místo samostatných oznámení o startu a dokončení živé oznámení: upozorní už jeho první aktualizace a na konci upozorní znovu se zprávou o dokončení a zůstane zobrazené. Ostatní služby dostávají svá oznámení dál a oznámení o startu se odesílá, dokud spotřebič nemá program."
     }
   },
   "setting_group": {
@@ -2198,7 +2198,7 @@
     "dbg_conf": "Spol.",
     "dbg_mae": "MAE",
     "dbg_corr": "Kor.",
-    "similarity_tip": "Jak moc se výkonová křivka, doba trvání a energie cyklu podobají těm u programu, od 0 do 1. Jde o podobnost, ne o pravděpodobnost, že je program správný."
+    "similarity_tip": "Jak moc se výkonová křivka, doba trvání a energie cyklu podobají těm u programu, od 0 do 1 (nejde o pravděpodobnost, že je program správný)."
   },
   "stat": {
     "avg": "prům.",
@@ -2270,7 +2270,7 @@
     "add_brand": "Značka není uvedena? Přidejte ji do katalogu komunity",
     "add_appliance": "Model není uveden? Přidejte svůj spotřebič do katalogu komunity",
     "add_profile": "Přidejte profil pro tento spotřebič na komunitním webu",
-    "sug_safety_fix": "Opravuje nastavení, kvůli kterému cykly tohoto spotřebiče nekončí nebo nezačínají. Nelze ji skrýt."
+    "sug_safety_fix": "Opravuje nastavení, kvůli kterému cykly tohoto spotřebiče nekončí nebo nezačínají, a nelze ji skrýt."
   },
   "task": {
     "reprocess": {

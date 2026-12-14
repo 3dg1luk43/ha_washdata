@@ -1348,7 +1348,7 @@
       "label": "Mindestdauer für Anomalien"
     },
     "auto_label_confidence": {
-      "doc": "Ähnlichkeit am Zyklusende, ab der das Programm ohne Rückfrage beschriftet wird. Erhöhen für mehr Sicherheit; senken, um mehr Zyklen automatisch zu beschriften. Über „Ähnlichkeit fürs Lernen“ halten.",
+      "doc": "Ab dieser Ähnlichkeit am Zyklusende wird das Programm ohne Rückfrage beschriftet; erhöhen für mehr Sicherheit, senken, um mehr Zyklen zu beschriften. Über „Ähnlichkeit fürs Lernen“ halten.",
       "label": "Ähnlichkeit für automatische Beschriftung"
     },
     "auto_maintenance": {
@@ -1419,7 +1419,7 @@
       "label": "Mindestdauer (Unterbrochen)"
     },
     "learning_confidence": {
-      "doc": "Niedrigste Ähnlichkeit, um einen abgeschlossenen Zyklus zu beschriften. Ein klarer Sieger wird beschriftet; ein knapper Fall kommt in die Bewertungswarteschlange unter Zyklen. Darunter wird nichts beschriftet oder nachgefragt. Unter „Ähnlichkeit für automatische Beschriftung“ halten.",
+      "doc": "Niedrigste Ähnlichkeit, ab der ein abgeschlossener Zyklus beschriftet (klarer Sieger) oder in die Bewertungswarteschlange unter Zyklen gestellt wird (knapper Fall); darunter wird nichts beschriftet oder nachgefragt. Unter „Ähnlichkeit für automatische Beschriftung“ halten.",
       "label": "Ähnlichkeit fürs Lernen"
     },
     "linked_device": {
@@ -1427,7 +1427,7 @@
       "label": "Unter Gerät gruppieren"
     },
     "min_off_gap": {
-      "doc": "Eine kürzere Aus-Phase teilt keinen Zyklus, sodass Einweichpausen in einer Wäsche bleiben. Kürzer halten als die Pause zwischen aufeinanderfolgenden Ladungen, sonst verschmelzen diese zu einem Zyklus.",
+      "doc": "Nicht zugeordnete Zyklen warten in einer ruhigen Phase so lange (oder die Abschaltverzögerung, falls länger), bevor sie enden, sodass Einweichpausen in einer Wäsche bleiben; bei einem zugeordneten Programm können dessen gelernte Pausen den Zyklus schon nach der Abschaltverzögerung beenden. Kürzer halten als die Pause zwischen aufeinanderfolgenden Ladungen, sonst verschmelzen diese zu einem Zyklus.",
       "label": "Mindest-Aus-Lücke"
     },
     "min_power": {
@@ -1539,10 +1539,10 @@
     },
     "notify_recording_message": {
       "label": "Aufnahmenachricht",
-      "doc": "Text der Aufnahme-Benachrichtigung. Variablen: {device}, {activity} (läuft oder im Leerlauf), {power} (Watt bei der Aktualisierung), {elapsed} (1 h 05 min; iOS zeigt keine mitlaufende Uhr). Bei jeder anderen Variable wird der Standardtext verwendet."
+      "doc": "Text der Aufnahme-Benachrichtigung, mit {device}, {activity} (läuft oder im Leerlauf), {power} (Watt bei der Aktualisierung) und {elapsed} (1 h 05 min; iOS zeigt keine mitlaufende Uhr). Bei jeder anderen Variable wird der Standardtext verwendet."
     },
     "off_delay": {
-      "doc": "Die kürzeste Zeit, die die Leistung niedrig bleiben muss, bevor der Zyklus beendet ist. Kehrt die Leistung in dieser Zeit zurück, läuft der Zyklus weiter. Lange Pausen wie das Trocknen eines Geschirrspülers deckt die Mindest-Aus-Lücke ab, daher muss diese Zeit sie nicht überdauern.",
+      "doc": "Die kürzeste Zeit, die die Leistung niedrig bleiben muss, bevor der Zyklus beendet ist; kehrt die Leistung früher zurück, läuft er weiter. Nicht zugeordnete Zyklen warten den längeren Wert aus dieser Zeit und der Mindest-Aus-Lücke ab; bei einem zugeordneten Programm können dessen gelernte Pausen die Wartezeit bis auf diesen Wert verkürzen.",
       "label": "Abschaltverzögerung"
     },
     "pause_cuts_power": {
@@ -1574,7 +1574,7 @@
       "label": "Mindestdauerverhältnis"
     },
     "profile_match_threshold": {
-      "doc": "Ähnlichkeit, die eine Live-Zuordnung braucht, bevor die intelligente Beendigung oder der Knitterschutz-Abschluss den Zyklus vorzeitig beenden darf. Ändert nicht das angezeigte Programm. Erhöhen, wenn schwache Zuordnungen Zyklen zu früh beenden; senken, wenn eindeutige Zuordnungen die Abschaltverzögerung abwarten.",
+      "doc": "Ähnlichkeit, die eine Live-Zuordnung braucht, bevor die intelligente Beendigung oder der Knitterschutz-Abschluss den Zyklus vorzeitig beenden darf; das angezeigte Programm bleibt davon unberührt. Erhöhen, wenn schwache Zuordnungen Zyklen zu früh beenden, senken, wenn eindeutige Zuordnungen die Abschaltverzögerung abwarten.",
       "label": "Abgleichschwellenwert"
     },
     "progress_reset_delay": {
@@ -1690,7 +1690,7 @@
     },
     "unload_confirm_entity": {
       "label": "Entladebestätigungs-Entität",
-      "doc": "Optional. Eine beliebige Entität, die bestätigt, dass die Ladung entnommen wurde, für Maschinen ohne Türsensor (Taster, input_button, Bewegungsmelder, Szene). Jede Zustandsänderung zählt, außer Ausschalten oder nicht verfügbar."
+      "doc": "Optionale Entität, die bei Maschinen ohne Türsensor bestätigt, dass die Ladung entnommen wurde, etwa ein Taster, input_button, Bewegungsmelder oder eine Szene. Jede Zustandsänderung zählt, außer zu „aus“ oder „nicht verfügbar“."
     },
     "notify_icon_color": {
       "label": "Benachrichtigungsfarbe",
@@ -1701,14 +1701,14 @@
     },
     "notify_unload_enabled": {
       "label": "Entladeerinnerung",
-      "doc": "Erinnert nach einem fertigen Zyklus daran, die Ladung zu entnehmen. Funktioniert eigenständig: Tippen Sie in der Benachrichtigung auf „Ausgeräumt“ (mobile App) oder drücken Sie die Schaltfläche „Als entladen markieren“. Auch eine Türsensor-Entität oder eine Entladebestätigungs-Entität (Auslöser & Türen) bestätigt die Entnahme."
+      "doc": "Erinnert nach einem fertigen Zyklus daran, die Ladung zu entnehmen. Bestätigen mit „Ausgeräumt“ in der Benachrichtigung (mobile App), der Schaltfläche „Als entladen markieren“, einer Türsensor-Entität oder einer Entladebestätigungs-Entität (Auslöser & Türen)."
     },
     "notify_unload_message": {
       "label": "Erinnerungsnachricht",
-      "doc": "Text der Erinnerung. Variablen: {device}, {duration} (Minuten seit dem Ende), {duration_hm} (1 h 05 min), {delay} (die Erinnerungsverzögerung). Bei jeder anderen Variable wird der Standardtext verwendet."
+      "doc": "Text der Erinnerung, mit {device}, {duration} (Minuten seit dem Ende), {duration_hm} (1 h 05 min) und {delay} (die Erinnerungsverzögerung). Bei jeder anderen Variable wird der Standardtext verwendet."
     },
     "notify_live_replaces_cards": {
-      "doc": "Telefone der Live-Fortschrittsdienste erhalten keine separaten Start- und Endbenachrichtigungen. Die erste Live-Aktualisierung meldet sich, und am Ende meldet sich die Live-Benachrichtigung erneut mit der Endnachricht und bleibt sichtbar. Andere Dienste erhalten sie weiterhin. Solange das Gerät noch kein Programm hat, wird die Startbenachrichtigung weiterhin gesendet.",
+      "doc": "Telefone der Live-Fortschrittsdienste erhalten statt separater Start- und Endbenachrichtigungen die Live-Benachrichtigung: Deren erste Aktualisierung meldet sich, und am Ende meldet sie sich erneut mit der Endnachricht und bleibt sichtbar. Andere Dienste erhalten ihre weiterhin, und die Startbenachrichtigung wird gesendet, solange das Gerät noch kein Programm hat.",
       "label": "Live-Fortschritt ersetzt Start-/Endbenachrichtigungen"
     }
   },
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Konf.",
     "dbg_mae": "MAE",
     "dbg_corr": "Korr.",
-    "similarity_tip": "Wie stark Leistungskurve, Dauer und Energie des Zyklus denen des Programms ähneln, von 0 bis 1. Ein Ähnlichkeitsmaß, nicht die Wahrscheinlichkeit, dass das Programm stimmt."
+    "similarity_tip": "Wie stark Leistungskurve, Dauer und Energie des Zyklus denen des Programms ähneln, von 0 bis 1 (nicht die Wahrscheinlichkeit, dass das Programm stimmt)."
   },
   "stat": {
     "avg": "Ø",
@@ -2220,7 +2220,7 @@
     "add_brand": "Marke nicht aufgeführt? Fügen Sie sie zum Community-Katalog hinzu",
     "add_appliance": "Modell nicht aufgeführt? Fügen Sie Ihr Gerät zum Community-Katalog hinzu",
     "add_profile": "Fügen Sie auf der Community-Website ein Profil für dieses Gerät hinzu",
-    "sug_safety_fix": "Korrigiert eine Einstellung, die verhindert, dass die Zyklen dieses Geräts enden oder starten. Sie lässt sich nicht stummschalten."
+    "sug_safety_fix": "Korrigiert eine Einstellung, die verhindert, dass die Zyklen dieses Geräts enden oder starten, und lässt sich nicht stummschalten."
   },
   "task": {
     "reprocess": {
