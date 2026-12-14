@@ -8807,7 +8807,7 @@ class HaWashdataPanel extends HTMLElement {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: { [key]: val } });
         if (!this._isActiveEntry(dev.entry_id)) return;
-        this._opts = { ...this._opts, [key]: val };
+        this._foldSavedOpts({ [key]: val });
         // The published value IS the live baseline now: fold it into the effective
         // map and drop the staged edit, so the field reads "matches live" without
         // waiting for the entry reload to come back around.
@@ -9366,7 +9366,7 @@ class HaWashdataPanel extends HTMLElement {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: opts });
         if (!this._isActiveEntry(dev.entry_id)) return;
-        this._opts = { ...this._opts, ...opts };
+        this._foldSavedOpts(opts);
         // The published values ARE the live baseline now; clear only those staged
         // edits. Sandbox-only matcher edits are deliberately left in place - they
         // were not published, so dropping them would lose the user's tuning.
@@ -9392,7 +9392,7 @@ class HaWashdataPanel extends HTMLElement {
     await this._busyRun('pg-sweep-apply', async () => {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: { [paramKey]: +val } });
-        this._opts = { ...this._opts, [paramKey]: +val };
+        this._foldSavedOpts({ [paramKey]: +val });
         // Reflect the applied value in the graph above immediately (the live
         // reload is async), so Optimize -> Apply drives the same single graph.
         if (paramKey === 'start_threshold_w') this._pgThreshStart = +val;
@@ -11104,11 +11104,7 @@ class HaWashdataPanel extends HTMLElement {
       // those keys and a later save would never send them. Same entry guard the
       // other post-await writers use.
       if (!this._isActiveEntry(eid)) return true;
-      this._opts = { ...this._opts, ...patch };
-      // With a cascade still staged, Save diffs against _preCascadeOpts: it takes
-      // what this wrote, so typing the earlier value back is still sent; the
-      // cascade stays staged (PR #558 review).
-      if (this._preCascadeOpts) this._preCascadeOpts = { ...this._preCascadeOpts, ...patch };
+      this._foldSavedOpts(patch);
       // The value is saved now, so a stale pending copy must not shadow it on the
       // next render of the Settings form.
       for (const k of Object.keys(patch)) {
@@ -14069,6 +14065,15 @@ class HaWashdataPanel extends HTMLElement {
       if (e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
       row.click();
+    }));
+    // #556: a Program options tick goes into the open dialog's state at once, so a
+    // background repaint (the recorder-history read answering) rebuilds the row with
+    // it rather than from the record; checked and unchecked alike (PR #558 review).
+    const progModal = this._modal;
+    sr.querySelectorAll('.wd-cyc-prog-opt').forEach(cb => cb.addEventListener('change', () => {
+      if (this._modal !== progModal || !progModal || progModal.type !== 'cycle-detail') return;
+      progModal.programOptions = Array.from(sr.querySelectorAll('.wd-cyc-prog-opt'))
+        .filter(x => x.checked).map(x => x.value);
     }));
     // Cycle-review comparison overlays: toggle a profile's envelope on the chart.
     sr.querySelectorAll('.wd-cyc-overlay').forEach(cb => cb.addEventListener('change', () => {
@@ -17437,6 +17442,19 @@ class HaWashdataPanel extends HTMLElement {
     const opts = { ...(this._opts || {}) };
     if (key in base) opts[key] = base[key]; else delete opts[key];
     this._opts = opts;
+    // The last one gone, the baseline goes too: kept, a later write outside Settings
+    // (a Playground publish) left it stale and Save dropped a valid edit (PR #558
+    // review). Other cascade keys keep it.
+    if (!Object.keys(this._cascadePending).length) this._preCascadeOpts = null;
+  }
+
+  // Values saved by a write outside the Settings form (a Playground publish, the
+  // store popup): into _opts, and into the staged cascade baseline Save and Discard
+  // diff against, so an edit back to the earlier value is still sent; the cascade
+  // stays staged (PR #558 review).
+  _foldSavedOpts(patch) {
+    this._opts = { ...this._opts, ...patch };
+    if (this._preCascadeOpts) this._preCascadeOpts = { ...this._preCascadeOpts, ...patch };
   }
 
   // #406: reduce a collected form payload to the keys that actually differ from the

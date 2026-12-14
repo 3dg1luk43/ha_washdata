@@ -138,7 +138,7 @@ echo "== 4. baseline"
 BASELINE="$HERE/config/.baseline.json"
 CYCLES_BEFORE=$("${HACTL[@]}" ws ha_washdata/get_device_cycles entry_id="$ENTRY" \
   | "$PY" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("total", len(d.get("cycles", []))))')
-$PY - "$BASELINE" "$CYCLES_BEFORE" <<'EOF'
+"$PY" - "$BASELINE" "$CYCLES_BEFORE" <<'EOF'
 import json, sys
 from datetime import datetime, timezone
 path, count = sys.argv[1], int(sys.argv[2])

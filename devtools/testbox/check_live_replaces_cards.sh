@@ -43,10 +43,13 @@ restore_args() {
   "$PY" - "$TMP/orig_options.json" $CHANGED_KEYS <<'EOF'
 import json, sys
 reply = json.load(open(sys.argv[1]))
-opts, defaults = reply.get("options") or {}, reply.get("defaults") or {}
+opts = reply.get("options")
+if not isinstance(opts, dict):
+    sys.exit(0)  # no reading of the originals: change nothing
+# A key that was not set goes back to unset (null drops it, its default applies
+# again), not to the default written in (PR #558 review).
 for key in sys.argv[2:]:
-    if key in opts or key in defaults:
-        print(f"{key}={json.dumps(opts.get(key, defaults.get(key)))}")
+    print(f"{key}={json.dumps(opts.get(key))}")
 EOF
 }
 
@@ -121,13 +124,18 @@ plain = [r for r in recs if r["service"] == "plain_testbox"]
 fail = []
 if any("started" in r["message"] for r in phone):
     fail.append("the phone got a start card")
-live_updates = [r for r in phone if (r.get("data") or {}).get("tag") == live
-                and r["message"] != "clear_notification"]
+fin = [r for r in phone if "finished" in r["message"]]
+# The finish is on the live tag too and alerts: it cannot stand in for the live
+# update that replaces the start card, so only updates before it count (PR #558
+# review). With no program matched in this short cycle that is the one-off
+# "No profile matched yet" update.
+before_fin = phone[:phone.index(fin[0])] if fin else phone
+live_updates = [r for r in before_fin if (r.get("data") or {}).get("tag") == live
+                and r["message"] != "clear_notification" and "finished" not in r["message"]]
 if not live_updates:
-    fail.append("no live update reached the phone")
+    fail.append("no live update reached the phone before the finish")
 elif "alert_once" in (live_updates[0].get("data") or {}):
     fail.append("the first live update carries alert_once")
-fin = [r for r in phone if "finished" in r["message"]]
 if len(fin) != 1:
     fail.append(f"{len(fin)} finished messages on the phone, expected 1")
 else:

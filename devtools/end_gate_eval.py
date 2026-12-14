@@ -1605,6 +1605,29 @@ def _failed_note(path: Path, failed: int) -> str:
     return f"{_export_key(path)}: {failed} replay(s) failed part way, left out"
 
 
+def _prog_cut(r: dict[str, Any]) -> bool:
+    """The programme cut on one row (``_summarise``'s ``prog_split_n``): cut before
+    its end and continued as another piece, or the kept piece under 90% of it.
+
+    Needs no close of the last piece: a piece that finished 700 s early stays a cut
+    when a later one is left open, which ``_summarise`` leaves out with the rows it
+    cannot time (PR #558 review). A replay that kept no piece is no cut.
+    """
+    if not r.get("detected"):
+        return False
+    span = r.get("prog_span_s")
+    pspan = float(span) if span is not None else float(r["active_span_s"])
+    pend = r.get("prog_end_s")
+    if pend is None:
+        pend = r.get("active_end_s")
+    if r["detected_count"] > 1 and (
+        r.get("first_end_s") is None or pend is None
+        or float(r["first_end_s"]) < float(pend) - 60.0
+    ):
+        return True
+    return (r["final_duration_s"] or 0.0) < 0.9 * pspan
+
+
 def _summarise(rows: list[dict[str, Any]], device_type: str | None = None) -> dict[str, Any]:
     """Lag / early-end / split figures over a set of replayed cycles."""
     sel = [r for r in rows if device_type is None or r["device_type"] == device_type]
@@ -1645,13 +1668,6 @@ def _summarise(rows: list[dict[str, Any]], device_type: str | None = None) -> di
             return float(r["first_end_s"]) - float(_pend(r))
         return float(r["end_offset_s"]) - _pspan(r)
 
-    def _cut(r: dict[str, Any]) -> bool:
-        if r["detected_count"] <= 1:
-            return False
-        if r.get("first_end_s") is None or _pend(r) is None:
-            return True
-        return float(r["first_end_s"]) < float(_pend(r)) - 60.0
-
     def _plag(r: dict[str, Any]) -> float:
         # Both on the trace clock: the programme span starts at the first active
         # reading, the close offset at the trace start, so a trace that starts
@@ -1662,10 +1678,7 @@ def _summarise(rows: list[dict[str, Any]], device_type: str | None = None) -> di
 
     plags = [_plag(r) for r in finished]
     pfirst = [_first(r) for r in finished]
-    psplits = sum(
-        1 for r in finished
-        if _cut(r) or (r["final_duration_s"] or 0.0) < 0.9 * _pspan(r)
-    )
+    psplits = sum(1 for r in finished if _prog_cut(r))
     return {
         "n": len(finished),
         "prog_median_lag_min": round(float(np.median(plags)) / 60.0, 2),
@@ -2100,7 +2113,7 @@ def _print_per_appliance(rows: list[dict[str, Any]]) -> None:
                 meds.append(s["prog_median_lag_min"])
                 p90s.append(s["prog_p90_lag_min"])
         dev_rows = [r for prs in by_app.values() for r in prs]
-        cut = _summarise(dev_rows).get("prog_split_n", 0)
+        cut = sum(1 for r in dev_rows if _prog_cut(r))
         early = sum(1 for r in dev_rows if _prog_early(r))
         unclosed = sum(1 for r in dev_rows if _prog_unclosed(r))
         unc = sum(1 for r in dev_rows if r.get("truth_uncertain"))
@@ -2174,10 +2187,9 @@ def _compare(before_path: str, after_path: str) -> None:
         open_a = sum(1 for k in keys if _prog_unclosed(a_by_id[k]) and not _prog_unclosed(b_by_id[k]))
         print(f"    {'paired missing close':<20} before only {open_b}, after only {open_a}"
               f" (sign test p={_sign_test_p(open_b, open_a):.2f})")
-        cut_b = sum(1 for k in keys if _summarise([b_by_id[k]]).get("prog_split_n")
-                    and not _summarise([a_by_id[k]]).get("prog_split_n"))
-        cut_a = sum(1 for k in keys if _summarise([a_by_id[k]]).get("prog_split_n")
-                    and not _summarise([b_by_id[k]]).get("prog_split_n"))
+        # On the row alone: a cut stays one when the last piece has no close.
+        cut_b = sum(1 for k in keys if _prog_cut(b_by_id[k]) and not _prog_cut(a_by_id[k]))
+        cut_a = sum(1 for k in keys if _prog_cut(a_by_id[k]) and not _prog_cut(b_by_id[k]))
         print(f"    {'paired cuts':<20} before only {cut_b}, after only {cut_a}"
               f" (sign test p={_sign_test_p(cut_b, cut_a):.2f})")
         print()

@@ -128,6 +128,44 @@ test('an unsaved tick survives a re-render of the Review form', async ({ page })
   expect((await optionCalls(page)).map(c => c.options)).toEqual([['extra_rinse']]);
 });
 
+// The recorder-history read held until released, so it answers while Review is open.
+async function holdContextRead(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__ctx_release = [];
+    w.__ws_handlers['ha_washdata/get_cycle_context'] = () => new Promise(res => {
+      w.__ctx_release.push(() => res({ available: false, reason: 'no_history' }));
+    });
+  });
+}
+
+async function answerContextRead(page: Page) {
+  await page.evaluate(() => (window as any).__ctx_release.splice(0).forEach((f: () => void) => f()));
+  // The reply repaints the dialog in the same step that clears `loading`.
+  await page.waitForFunction(() => {
+    const m = (document.querySelector('ha-washdata-panel') as any)._modal;
+    return !!(m && m.ctx && m.ctx.loading === false);
+  });
+}
+
+for (const [cid, tick, sent] of [['cyc-003', true, ['extra_rinse']], [FLAGGED, false, []]] as const) {
+  test(`a${tick ? ' tick' : 'n untick'} survives a background repaint of Review (PR #558 review)`, async ({ page }) => {
+    // Round 39: the recorder-history read answering while Review was open repainted
+    // the form from the record (that path takes no snapshot), which undid the
+    // change, and Save then sent nothing.
+    await boot(page);
+    await holdContextRead(page);
+    await openReview(page, cid);
+    await page.locator('.wd-cyc-prog-opt[value="extra_rinse"]').setChecked(tick);
+    await answerContextRead(page);
+    const checked = await page.locator('.wd-cyc-prog-opt[value="extra_rinse"]')
+      .evaluate(el => (el as HTMLInputElement).checked);
+    expect(checked).toBe(tick);
+    await save(page);
+    expect((await optionCalls(page)).map(c => c.options)).toEqual([sent]);
+  });
+}
+
 test('a dryer offers no Program options row', async ({ page }) => {
   await boot(page, dryer());
   await openReview(page, 'cyc-001');

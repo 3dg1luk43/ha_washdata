@@ -723,3 +723,51 @@ test('a popup saving the appliance identity moves the staged cascade baseline', 
   expect(got.pending).toEqual({ zz_other: 11 });
   expect(got.opts.zz_other).toBe(11);
 });
+
+test('an edit that drops the last cascade value releases the baseline (PR #558 review)', async ({ page }) => {
+  // Round 39: the edit removed the last staged value but kept _preCascadeOpts; a
+  // Playground publish then moved _opts only, so Settings read an edit back to
+  // the earlier value as no change and dropped it from the Save.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  await showSuggested(page);
+  await expect(page.locator('#wd-settings-form input[data-opt="stop_threshold_w"]').first()).toBeVisible();
+  const got = await page.evaluate(async () => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const saved = el._opts.stop_threshold_w;
+    const off = el._opts.off_delay;
+    el._stageCascade('stop_threshold_w', saved + 6);
+    const inp = el.shadowRoot.querySelector('#wd-settings-form input[data-opt="stop_threshold_w"]');
+    inp.value = String(saved);
+    inp.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    const after = { pre: el._preCascadeOpts, pending: { ...el._cascadePending } };
+    window.confirm = () => true;
+    el._pgParamOverrides = { ...(el._pgParamOverrides || {}), off_delay: off + 60 };
+    await el._pgPublishOne('off_delay');
+    return { ...after, off, published: el._opts.off_delay, back: el._changedOptions({ off_delay: off }) };
+  });
+  expect(got.pre).toBeNull();
+  expect(got.pending).toEqual({});
+  expect(got.published).toBe(got.off + 60);
+  expect(got.back).toEqual({ off_delay: got.off });
+});
+
+test('a Playground publish moves a staged cascade baseline (PR #558 review)', async ({ page }) => {
+  // Round 39, the same with a cascade still staged: the publish wrote _opts only,
+  // so an edit back to the earlier value compared equal to the stale baseline.
+  await boot(page, { 'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] } });
+  const got = await page.evaluate(async () => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const off = el._opts.off_delay;
+    el._stageCascade('zz_other', 11);
+    window.confirm = () => true;
+    el._pgParamOverrides = { ...(el._pgParamOverrides || {}), off_delay: off + 60 };
+    await el._pgPublishOne('off_delay');
+    return {
+      off, base: el._preCascadeOpts && el._preCascadeOpts.off_delay,
+      pending: el._cascadePending, back: el._changedOptions({ off_delay: off }),
+    };
+  });
+  expect(got.base).toBe(got.off + 60);
+  expect(got.pending).toEqual({ zz_other: 11 });
+  expect(got.back).toEqual({ off_delay: got.off });
+});

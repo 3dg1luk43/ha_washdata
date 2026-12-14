@@ -50,10 +50,13 @@ restore_args() {
   "$PY" - "$TMP/orig_options.json" $CHANGED_KEYS <<'EOF'
 import json, sys
 reply = json.load(open(sys.argv[1]))
-opts, defaults = reply.get("options") or {}, reply.get("defaults") or {}
+opts = reply.get("options")
+if not isinstance(opts, dict):
+    sys.exit(0)  # no reading of the originals: change nothing
+# A key that was not set goes back to unset (null drops it, its default applies
+# again), not to the default written in (PR #558 review).
 for key in sys.argv[2:]:
-    if key in opts or key in defaults:
-        print(f"{key}={json.dumps(opts.get(key, defaults.get(key)))}")
+    print(f"{key}={json.dumps(opts.get(key))}")
 EOF
 }
 

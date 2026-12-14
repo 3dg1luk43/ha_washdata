@@ -62,7 +62,7 @@ done
 
 echo
 echo "== result"
-$PY - "$BEFORE" <<'EOF'
+"$PY" - "$BEFORE" <<'EOF'
 import json, sys
 from pathlib import Path
 

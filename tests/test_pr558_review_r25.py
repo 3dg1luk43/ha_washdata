@@ -394,12 +394,13 @@ def test_the_relabel_gate_refuses_a_result_without_kept() -> None:
 
     def res(**extra) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 1,
-                "relabel": "quiet", "erased": [], "rounds": [{"applied": {}, "standby_advisory": False}], **extra}
+                "erased": [], "rounds": [{"applied": {}, "standby_advisory": False}],
+                "relabel": "quiet", **extra}
 
-    assert loop.compare_relabel([res(kept=["a"])], [res(kept=["a"])]) == []
-    bad = loop.compare_relabel([res()], [res(kept=[])])
+    assert loop.compare_relabel([res(kept=["a"], relabel=None)], [res(kept=["a"])]) == []
+    bad = loop.compare_relabel([res(relabel=None)], [res(kept=[])])
     assert bad and "kept" in bad[0]
-    assert loop.compare_relabel([res(kept=["a"])], [res()])
+    assert loop.compare_relabel([res(kept=["a"], relabel=None)], [res()])
 
 
 # --- An imported time grid longer than any build makes is not read ----------------------------

@@ -230,6 +230,9 @@ MIN_READINGS = 10
 MIN_ACTIVE_READINGS = 2
 #: The engine reads at most the last 200 stored cycles (the retention cap).
 MAX_CYCLES = 200
+#: The owner a report records for a reconcile cascade, which has none of its own
+#: (``suggestion_engine.reconcile_suggestions``): provenance, not missing metadata.
+CASCADE_OWNER = "cascade"
 #: Per-device replay caps for a time-budgeted run (path substring -> most recent
 #: cycles replayed). Empty for the CLI; the slow test sets it (see there).
 CYCLE_CAPS: dict[str, int] = {}
@@ -977,8 +980,10 @@ def assemble(
         outcome[idx] = [len(kept), primary.get("status")]
         if rep.get("work_end") is not None and id(primary) in end_at:
             lag[idx] = end_at[id(primary)] - float(rep["work_end"])
-        # At or above Stop, as the work end counts it (PR #558 review).
-        act = sorted(t for t, p in _cycle_readings(src) if p >= cover_stop)
+        # At or above Stop, as the work end counts it (PR #558 review). Real
+        # readings only, as the unmatched check: a keepalive or an invented
+        # endpoint holding a positive power is no work to cover (PR #558 review).
+        act = sorted(t for t, p in _real_readings(src) if p >= cover_stop)
         # Placed in time, as the unmatched check does: a record opened late can
         # reach the length on the quiet tail alone (PR #558 review).
         if len(act) >= 2 and act[-1] > act[0] and not _covers_activity(
@@ -1121,8 +1126,12 @@ def apply_all(
               f"updates {sorted(updates)}", file=sys.stderr)
         return {}, (float(pair[0]), float(pair[1]))
     if owners is not None:
+        # A reconcile cascade has no owner of its own: recorded as one, so a report
+        # does not read it as missing metadata (PR #558 review).
         owners.update({
-            key: visible[key].get("owner") for key in updates
+            key: visible[key].get("owner")
+            or (CASCADE_OWNER if visible[key].get("cascade") else None)
+            for key in updates
             if isinstance(visible.get(key), dict)
         })
     return updates, None
@@ -2266,6 +2275,17 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
         if r.get("relabel") not in RELABEL_MODES:
             bad.append(f"{r['device']}: the arm result did not run --relabel-hand-ends "
                        f"(mode {r.get('relabel')!r}); re-run it")
+            continue
+        # A relabel report in the baseline position compared equal to itself and
+        # passed with no baseline at all (PR #558 review).
+        base_doc = raw[r["device"]]
+        if "relabel" not in base_doc:
+            bad.append(f"{r['device']}: the baseline result did not record its "
+                       "--relabel-hand-ends mode; re-run it")
+            continue
+        if base_doc["relabel"] is not None:
+            bad.append(f"{r['device']}: the baseline result ran --relabel-hand-ends "
+                       f"(mode {base_doc['relabel']!r}); pass a run without it first")
             continue
         # A result from before the owners were recorded cannot tell two corrections
         # on one key apart (PR #558 review).

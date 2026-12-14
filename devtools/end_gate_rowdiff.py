@@ -11,7 +11,7 @@ This lists every row whose outcome changed between two arms of the same replay
 * ``new early``: the first finish moved to more than 1 min before the programme
   end (``end_gate_eval._prog_early``: a false "done"); ``early fixed`` the reverse.
 * ``new cut``: the programme was cut and continued, or the kept piece is under 90%
-  of it (``_summarise``'s ``prog_split_n`` on the row alone); ``cut fixed``.
+  of it (``end_gate_eval._prog_cut``, also with the last piece open); ``cut fixed``.
 * ``both early, moved``: early in both arms, the first finish moved.
 * ``sooner``: the first finish came earlier and is not early; ``later``: later.
 * ``reason changed``: same first finish, a different termination reason.
@@ -73,7 +73,8 @@ def _first_lag(r: dict[str, Any]) -> float | None:
 
 
 def _cut(r: dict[str, Any]) -> bool:
-    return bool(EG._summarise([r]).get("prog_split_n"))  # noqa: SLF001
+    # The row's own cut, also with the last piece left open (PR #558 review).
+    return EG._prog_cut(r)  # noqa: SLF001
 
 
 def _reasons(r: dict[str, Any]) -> list[str]:
@@ -199,10 +200,16 @@ def _reason_cell(d: dict[str, int]) -> str:
     return ", ".join(f"{k} {v}" for k, v in d.items())
 
 
-def _same(x: dict[str, Any] | None, y: dict[str, Any], need_gate: bool = False) -> bool:
-    """``x`` gives ``y``'s outcome back. ``need_gate``: the pair under study changed
-    its end gate, so an ablation row without one cannot tell the two apart."""
+def _same(
+    x: dict[str, Any] | None, y: dict[str, Any], need_gate: bool = False,
+    need_restarts: bool = False,
+) -> bool:
+    """``x`` gives ``y``'s outcome back. ``need_gate`` / ``need_restarts``: the pair
+    under study changed its end gate / anti-wrinkle restart count, so an ablation row
+    without that field cannot tell the two apart (PR #558 review)."""
     if x is None or (need_gate and "end_gate" not in x):
+        return False
+    if need_restarts and "aw_restarts" not in x:
         return False
     return not _changed(x, y)
 
@@ -231,6 +238,7 @@ def compare(
         v = verdict(b, a)
         if v is None:
             continue
+        need = (_gate_changed(b, a), _restarts_changed(b, a))
         changed.append({
             "verdict": v,
             "device_type": b["device_type"],
@@ -253,8 +261,8 @@ def compare(
             "aw_restarts": [b.get("aw_restarts"), a.get("aw_restarts")],
             # Which single-item ablation gives the before row back ("reverts") and
             # which leaves the after row ("keeps"); empty without --ablation.
-            "reverted_by": [n for n, by in abl_by.items() if _same(by.get(k), b, _gate_changed(b, a))],
-            "kept_by": [n for n, by in abl_by.items() if _same(by.get(k), a, _gate_changed(b, a))],
+            "reverted_by": [n for n, by in abl_by.items() if _same(by.get(k), b, *need)],
+            "kept_by": [n for n, by in abl_by.items() if _same(by.get(k), a, *need)],
         })
     return {
         "paired": len(common),

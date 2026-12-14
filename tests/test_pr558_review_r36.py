@@ -162,7 +162,7 @@ def test_corrections_on_one_key_are_told_apart_by_owner() -> None:
     """The baseline lowers Start for #527, the arm raises it for #458: one key in
     both, so the gate passed although the arm fires a different correction."""
     loop = _sle()
-    base = [_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0)]
+    base = [{**_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0), "relabel": None}]
     arm = [_relabel_run(loop.OWNER_STANDBY_FLOOR, 5.0, 8.0)]
     bad = loop.compare_relabel(base, arm)
     assert any("fire only with relabelled hand ends" in b for b in bad)
@@ -191,7 +191,7 @@ def test_a_relabelled_dryer_is_not_cut_at_an_anti_crease_pulse() -> None:
 
 def test_a_correction_without_recorded_owners_asks_for_a_re_run() -> None:
     loop = _sle()
-    old = _relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0)
+    old = {**_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0), "relabel": None}
     del old["rounds"][0]["owners"]
     bad = loop.compare_relabel([old], [_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0)])
     assert bad == ["d: no correction owners in the baseline result; re-run it"]

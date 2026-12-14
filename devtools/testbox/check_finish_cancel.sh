@@ -213,9 +213,9 @@ print(json.dumps({i["issue_id"]: i.get("translation_placeholders") for i in mine
   case "$ISSUES" in *"$ID_F"*) break ;; esac
   sleep 3
 done
-$PY -c 'import json,sys; d=json.loads(sys.argv[1]); p=d.get(sys.argv[2]) or {}; sys.exit(0 if p.get("users")=="Abort by device, Abort the wash" and p.get("finish")=="button.finish_box_finish_cycle" else 1)' "$ISSUES" "$ID_F" \
+"$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); p=d.get(sys.argv[2]) or {}; sys.exit(0 if p.get("users")=="Abort by device, Abort the wash" and p.get("finish")=="button.finish_box_finish_cycle" else 1)' "$ISSUES" "$ID_F" \
   && pass "Finish Box: Repairs lists both automations (entity and device action)" || fail "Finish Box: Repairs entry wrong ($ISSUES)"
-$PY -c 'import json,sys; sys.exit(1 if sys.argv[2] in json.loads(sys.argv[1]) else 0)' "$ISSUES" "$ID_C" \
+"$PY" -c 'import json,sys; sys.exit(1 if sys.argv[2] in json.loads(sys.argv[1]) else 0)' "$ISSUES" "$ID_C" \
   && pass "Cancel Box: no Repairs entry (nothing presses its button)" || fail "Cancel Box has a Repairs entry"
 # Every language's issue strings load with their placeholders (HA logs a failed one).
 for f in "$REPO"/custom_components/ha_washdata/translations/*.json; do

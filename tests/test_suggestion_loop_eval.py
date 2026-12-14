@@ -606,6 +606,11 @@ def test_relabel_hand_ends_cuts_a_quiet_hand_end_at_its_last_activity() -> None:
     assert n_all == 2 and out_all[1]["termination_reason"] == "user_finish"
 
 
+def _baseline(doc: dict) -> dict:
+    """``doc`` as a baseline run: no --relabel-hand-ends (PR #558 review r39)."""
+    return {**doc, "relabel": None}
+
+
 def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
     def res(applied: dict, erased: int) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
@@ -615,8 +620,8 @@ def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
                             "owners": {k: loop.OWNER_STANDBY_FLOOR for k in applied
                                        if k in loop.CORRECTION_KEYS}}]}
 
-    assert loop.compare_relabel([res({}, 0)], [res({"off_delay": [1, 2]}, 0)]) == []
-    bad = loop.compare_relabel([res({}, 0)], [res({"stop_threshold_w": [1, 2]}, 1)])
+    assert loop.compare_relabel([_baseline(res({}, 0))], [res({"off_delay": [1, 2]}, 0)]) == []
+    bad = loop.compare_relabel([_baseline(res({}, 0))], [res({"stop_threshold_w": [1, 2]}, 1)])
     assert len(bad) == 2
 
 
@@ -639,8 +644,8 @@ def test_the_relabel_gate_compares_which_cycles_were_erased() -> None:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
                 "relabel": "quiet", "erased": [{"id": i} for i in ids], "rounds": [{"applied": {}, "standby_advisory": False}]}
 
-    assert loop.compare_relabel([res(["a"])], [res(["a"])]) == []
-    assert len(loop.compare_relabel([res(["a"])], [res(["b"])])) == 1
+    assert loop.compare_relabel([_baseline(res(["a"]))], [res(["a"])]) == []
+    assert len(loop.compare_relabel([_baseline(res(["a"]))], [res(["b"])])) == 1
 
 
 def test_relabel_measures_the_quiet_from_the_first_quiet_reading() -> None:
@@ -834,9 +839,9 @@ def test_the_relabel_gate_compares_the_cycles_each_arm_kept() -> None:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": kept,
                 "relabel": "quiet", "erased": erased, "rounds": [{"applied": {}, "standby_advisory": False}]}
 
-    assert loop.compare_relabel([res(["a", "b"], [])], [res(["a", "b"], [])]) == []
-    assert len(loop.compare_relabel([res(["a", "b"], [])], [res(["a"], [])])) == 1
-    bad = loop.compare_relabel([res([], [{"idx": 1}])], [res([], [{"idx": 2}])])
+    assert loop.compare_relabel([_baseline(res(["a", "b"], []))], [res(["a", "b"], [])]) == []
+    assert len(loop.compare_relabel([_baseline(res(["a", "b"], []))], [res(["a"], [])])) == 1
+    bad = loop.compare_relabel([_baseline(res([], [{"idx": 1}]))], [res([], [{"idx": 2}])])
     assert len(bad) == 1
 
 

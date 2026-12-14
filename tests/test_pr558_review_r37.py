@@ -555,7 +555,7 @@ def test_a_replay_that_could_not_run_is_unmeasured_not_kept() -> None:
     assert m["unmeasured"] == [0] and list(m["retained"]) == [1]
     assert loop._kept_whole([src, kept_src], {}, m["retained"]) == ["k#1"]  # noqa: SLF001
     # The gate names an arm's unmeasured row as such, not as a loss of the run.
-    base = {**_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0), "kept": ["u#0"]}
+    base = {**_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0), "kept": ["u#0"], "relabel": None}
     arm = {**_relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0), "kept": [], "unmeasured": ["u#0"]}
     bad = loop.compare_relabel([base], [arm])
     assert bad == ["d: ['u#0'] could not be replayed in the arm (unmeasured), which the baseline kept"]
@@ -571,11 +571,11 @@ def test_an_applied_correction_without_its_owner_asks_for_a_re_run(owners) -> No
     loop = _sle()
     run = _relabel_run(loop.OWNER_START_THRESHOLD, 5.0, 3.0)
     run["rounds"][0]["owners"] = owners
-    bad = loop.compare_relabel([run], [run])
+    bad = loop.compare_relabel([{**run, "relabel": None}], [run])
     assert bad == ["d: no correction owners in the baseline and arm result; re-run it"]
     # A round that applied no correction may record none.
     quiet = {**run, "rounds": [{"applied": {}, "owners": {}}]}
-    assert loop.compare_relabel([quiet], [quiet]) == []
+    assert loop.compare_relabel([{**quiet, "relabel": None}], [quiet]) == []
 
 
 def test_a_legacy_sample_pointer_marks_the_average_as_the_runs() -> None:
