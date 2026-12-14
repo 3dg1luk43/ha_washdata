@@ -784,7 +784,8 @@ class StoreUploadResponse(TypedDict, total=False):
     # Cancelled from its task pill before anything was sent, or by an entry unload.
     cancelled: bool
     store_cycle_id: str
-    # Already in the store under another name (item 746): that copy and its program.
+    # Already in the store under another name (item 746), or the store refused the
+    # upload as a copy it has (PR #558 review): that copy and its program.
     already_shared: bool
     program: str
     error: str

@@ -356,7 +356,14 @@ class StoreBridge:
         if not acct.get("refresh_token"):
             return {"error": "not_connected"}
         async with self._client.write_lock:  # writes _last_error; see connect()
-            res = await self._client.confirm_device(acct["refresh_token"], acct.get("uid", ""), device_id)
+            # Consent is asked before each write: an opt-out meanwhile sends no
+            # promotion (PR #558 review).
+            res = await self._client.confirm_device(
+                acct["refresh_token"], acct.get("uid", ""), device_id,
+                may_publish=lambda: _consent_holds(self._hass, acct),
+            )
+        if not res and not _consent_holds(self._hass, acct):
+            return {"error": "not_connected"}
         return res if res else {"error": "confirm_failed"}
 
     async def rate_device(self, device_id: str, rating: int) -> dict[str, Any]:
@@ -479,16 +486,24 @@ class StoreBridge:
             try:
                 if not _consent_holds(self._hass, acct):
                     return {"error": "not_connected"}
-                new_id = await self._client.upload_reference_cycle(
+                res = await self._client.upload_reference_cycle(
                     acct["refresh_token"], acct.get("uid", ""), lambda: self._uploader_name(acct),
-                    meta, downsampled, stats, derive_qc(cyc), may_publish=_may_publish,
-                    _intended=intended,
+                    meta, downsampled, stats, derive_qc(cyc), return_status=True,
+                    may_publish=_may_publish, _intended=intended,
                 )
+                new_id = res.get("id") if isinstance(res, dict) else res
+                # The store refused the first write as a copy it has: a re-share, not
+                # a new upload pending review (PR #558 review). One whose first write
+                # went unanswered reads as shared, as in a bundle.
+                existed = isinstance(res, dict) and not res.get("created") \
+                    and not res.get("unconfirmed")
                 if not new_id and intended and self._client.last_create_unconfirmed():
                     # Sent, no answer: the store may hold it. Its marker stays, not
                     # reported as shared, as on a cancel below (PR #558 review).
                     unconfirmed_id = intended[-1]
-                if not new_id and cancelled:
+                # A cancel wins over a failure it followed, a failed sign-in's
+                # included, where no consent check ran to see it (PR #558 review).
+                if not new_id and (cancelled or (should_cancel is not None and should_cancel())):
                     return {"cancelled": True}
                 if not new_id:
                     # A name outside the store's English rule (item 751) gets its own message.
@@ -507,6 +522,8 @@ class StoreBridge:
                 await self._mark_shared([(local_cycle_id, intended[-1], p_id, program.strip())])
             raise
         await self._mark_shared([(local_cycle_id, new_id, p_id, program.strip())])
+        if existed:
+            return {"store_cycle_id": new_id, "already_shared": True, "program": program.strip()}
         return {"store_cycle_id": new_id}
 
     async def _already_shared(

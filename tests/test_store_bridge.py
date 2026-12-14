@@ -98,13 +98,13 @@ class FakeClient:
         return getattr(self, "cycles", [{"id": "c1"}])
     async def get_device_quality(self, did):
         return {"avg": 4.5, "count": 2}
-    async def confirm_device(self, rt, uid, did):
+    async def confirm_device(self, rt, uid, did, may_publish=None):
         self.confirmed = {"rt": rt, "uid": uid, "did": did}
         return {"confirmed": True, "confirmCount": 3, "status": "pending"}
     async def rate_device(self, rt, uid, did, rating):
         self.rated = {"rt": rt, "uid": uid, "did": did, "rating": rating}
         return True
-    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None, _intended=None):
+    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None, _intended=None, return_status=False):
         self.uploaded = {"uid": uid, "name": name() if callable(name) else name, "meta": meta, "points": points, "stats": stats, "qc": qc}
         return "newcycle"
     async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None, may_publish=None):

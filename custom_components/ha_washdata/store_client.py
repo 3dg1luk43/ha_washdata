@@ -1811,8 +1811,17 @@ class StoreClient:
         errors: list[str] = []
         created = 0
         duplicates = 0
+
+        def _cancelled_early() -> dict[str, Any]:
+            return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
+                    "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
+
         token = await self.ensure_id_token(refresh_token)
         if not token:
+            # A cancel asked for during a sign-in that then failed wins over the
+            # failure, as over a lookup's: nothing was sent (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                return _cancelled_early()
             return {"ok": False, "cycle_ids": [], "created": 0, "duplicates": 0,
                     "errors": [self._last_error or "not_connected"],
                     "results": [None] * len(items or [])}
@@ -1825,10 +1834,6 @@ class StoreClient:
         brand = clean_english(device_meta.get("brand") or "").strip(" \t\r\n")
         model = clean_english(device_meta.get("model") or "").strip(" \t\r\n")
         d_id = device_id(appliance, brand, model)
-
-        def _cancelled_early() -> dict[str, Any]:
-            return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
-                    "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
 
         def _refused_early() -> dict[str, Any]:
             return {"ok": False, **(self._refusal or {"error": "upload_failed"}),
@@ -1999,9 +2004,12 @@ class StoreClient:
     def _doc_path(self, rel: str) -> str:
         return f"projects/{self._pid}/databases/(default)/documents/{rel}"
 
-    async def _maybe_promote_brand(self, token: str, brand_lc: str) -> None:
+    async def _maybe_promote_brand(
+        self, token: str, brand_lc: str, may_publish: Callable[[], bool] | None = None,
+    ) -> None:
         """Approve a pending brand once enough of its devices are (website parity:
-        ``_maybePromoteBrand``). Best-effort; the store rule is the real guard."""
+        ``_maybePromoteBrand``). Best-effort; the store rule is the real guard.
+        ``may_publish``: asked before the write (see :meth:`confirm_device`)."""
         brand, _reached = await self._fetch_doc(f"brands/{_seg(brand_lc)}")
         if not brand or brand.get("status") != "pending":
             return
@@ -2014,7 +2022,7 @@ class StoreClient:
             approved = int(brand.get("approvedDeviceCount") or 0)
         except (TypeError, ValueError, OverflowError):
             return
-        if approved < threshold:
+        if approved < threshold or (may_publish is not None and not may_publish()):
             return
         if (await self._commit(token, [{
             "update": {"name": self._doc_path(f"brands/{brand_lc}"), "fields": {"status": _encode("approved")}},
@@ -2027,12 +2035,21 @@ class StoreClient:
             # get_brand reads the cache, not the overrides (PR #558 review).
             self._invalidate_catalog_cache()
 
-    async def confirm_device(self, refresh_token: str, uid: str, device_id: str) -> dict[str, Any] | None:
+    async def confirm_device(
+        self, refresh_token: str, uid: str, device_id: str,
+        may_publish: Callable[[], bool] | None = None,
+    ) -> dict[str, Any] | None:
         """Confirm a device (one per user). Bumps the honest confirmCount in the same
         batch that creates confirmations/{uid}, then best-effort promotes to approved
-        once the threshold is reached (the rule is the real guard). Returns state."""
+        once the threshold is reached (the rule is the real guard). Returns state.
+        ``may_publish``: the caller's consent check, asked before each write; once
+        False nothing more is sent and a confirmation already made stands (an
+        opt-out during the reads between them, PR #558 review)."""
+        def _may() -> bool:
+            return may_publish is None or may_publish()
+
         token = await self.ensure_id_token(refresh_token)
-        if not token:
+        if not token or not _may():
             return None
         uid = self._write_uid(refresh_token, uid)
         dev_path = self._doc_path(f"devices/{device_id}")
@@ -2088,8 +2105,8 @@ class StoreClient:
                     "updateTransforms": [{"fieldPath": "approvedDeviceCount", "increment": _encode(1)}],
                     "currentDocument": {"exists": True},
                 }
-                credited = (await self._commit(token, [*promote, credit]))[0]
-            if credited or (await self._commit(token, promote))[0]:
+                credited = _may() and (await self._commit(token, [*promote, credit]))[0]
+            if credited or (_may() and (await self._commit(token, promote))[0]):
                 status = "approved"
                 self._status_overrides[device_id] = (
                     status, time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"
@@ -2098,16 +2115,16 @@ class StoreClient:
                 # listings so the newly-approved device shows in approved-only searches now,
                 # not only after the brand step's reads (PR #558 review).
                 self._invalidate_catalog_cache()
-                if b_lc and "/" not in b_lc:
-                    await self._maybe_promote_brand(token, b_lc)
+                if b_lc and "/" not in b_lc and _may():
+                    await self._maybe_promote_brand(token, b_lc, may_publish)
         elif status == "approved":
             # The device was credited when it was promoted; a brand flip that failed
             # then is retried here, without a second credit (r16 B25). One brand read,
             # skipped once this client has seen the brand approved.
             b_lc = str(dev.get("brand_lc") or "")
-            if (b_lc and "/" not in b_lc
+            if (b_lc and "/" not in b_lc and _may()
                     and self._brand_status_overrides.get(b_lc, ("",))[0] != "approved"):
-                await self._maybe_promote_brand(token, b_lc)
+                await self._maybe_promote_brand(token, b_lc, may_publish)
         return {"confirmed": True, "confirmCount": count, "status": status}
 
     async def rate_device(self, refresh_token: str, uid: str, device_id: str, rating: int) -> bool:

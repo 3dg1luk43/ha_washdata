@@ -152,7 +152,7 @@ async def test_a_promoted_device_is_approved_locally_before_the_brand_step() -> 
     c = _client(s)
     seen: dict[str, Any] = {}
 
-    async def _brand(_token, brand_lc):  # noqa: ANN001
+    async def _brand(_token, brand_lc, _may=None):  # noqa: ANN001
         # A slow brand lookup: an approved-only search now must see the device.
         seen["override"] = c._status_overrides.get("d1", ("",))[0]  # noqa: SLF001
         seen["gen"] = c._cache_gen  # noqa: SLF001
