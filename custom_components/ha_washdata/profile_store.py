@@ -509,23 +509,37 @@ def _resample_sample_traces(traces: list[Any], dt: float) -> list[Segment | None
 
 def _trace_span_s(cycle: dict[str, Any]) -> float | None:
     """The stored trace's span (last offset minus first), or None without a usable
-    one: the basis the envelope judges ``manual_duration`` by."""
+    one: the basis the envelope judges ``manual_duration`` by. A trace whose
+    endpoints are no numbers (legacy ``(iso_str, power)`` rows a wholesale import
+    keeps until the next setup converts them) is decoded first, as the envelope
+    decodes it, so both read one length (PR #558 review)."""
     pd = cycle.get("power_data")
     if not isinstance(pd, list) or len(pd) < 2:
         return None
     try:
         span = float(pd[-1][0]) - float(pd[0][0])
     except (TypeError, ValueError, IndexError, KeyError, OverflowError):
-        return None
+        try:
+            pairs = decompress_power_data(cycle)
+            span = pairs[-1][0] - pairs[0][0] if len(pairs) >= 2 else 0.0
+        except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            return None
     return span if math.isfinite(span) and span > 0 else None
 
 
-def _finalise_promotion(cycle: dict[str, Any]) -> None:
+def _finalise_promotion(cycle: dict[str, Any], parts: Iterable[dict[str, Any]] = ()) -> None:
     """A trim or merge makes a promotion final (register item 727a): the
     ``status_promoted`` marker a later label reverts goes, but the run is still
     completed by a promotion against its programme's length, so ``was_promoted``
-    keeps it out of that length (PR #558 review). Optional field, no migration."""
+    keeps it out of that length (PR #558 review). Optional field, no migration.
+    ``parts``: the other runs a merge consumed into ``cycle``; one of them
+    promoted (pending or final) makes the merged run promoted too."""
     marker = cycle.pop("status_promoted", None)
+    if not marker:
+        marker = next(
+            (m for p in parts for m in (p.get("status_promoted"), p.get("was_promoted")) if m),
+            None,
+        )
     if marker and cycle.get("status") == "completed":
         cycle["was_promoted"] = marker
 
@@ -9135,13 +9149,25 @@ class ProfileStore:
         store replaced since changes nothing and returns False."""
         if data_generation is None:
             data_generation = getattr(self, "_data_generation", 0)
+
+        def _holder() -> Any:
+            return (self._data.get("profiles") or {}).get(profile_name)
+
+        # The profile (the dict a rename moves) the name holds now: a rename during
+        # a wait can give the name to another one, an envelope-only import say,
+        # whose template is not this build's to drop or overwrite (PR #558 review).
+        owner = _holder()
         await self.async_warm_trace_summaries((profile_name,))
-        if getattr(self, "_data_generation", 0) != data_generation:
+        if getattr(self, "_data_generation", 0) != data_generation or (
+            owner is not None and _holder() is not owner
+        ):
             return False
         if self._cut_backfill_tails_nosave(profile_name)[0]:
             # The cut traces are new lists: summarise them off the loop too.
             await self.async_warm_trace_summaries((profile_name,))
-            if getattr(self, "_data_generation", 0) != data_generation:
+            if getattr(self, "_data_generation", 0) != data_generation or (
+                owner is not None and _holder() is not owner
+            ):
                 return False
         before = self._envelope_inputs(profile_name)
         memo: dict[str, tuple[tuple[Any, ...], tuple[Any, ...], list[Any]]] = (
@@ -9170,6 +9196,7 @@ class ProfileStore:
         # change does not (nothing rebuilds after it, PR #529 review).
         settings_revision = self.envelope_settings_revision
         existed = profile_name in (self._data.get("profiles") or {})
+        owner = _holder()
         # A rebuild changes this profile's curve, which feeds group cohesion, so
         # invalidate the cohesion cache (not only on group mutations) to avoid stale
         # cohesion approving/rejecting a collapse against outdated shapes.
@@ -9227,7 +9254,8 @@ class ProfileStore:
         if (
             generations.get(profile_name) != generation
             or getattr(self, "_data_generation", 0) != data_generation
-            or (existed and profile_name not in (self._data.get("profiles") or {}))
+            # Gone, or the name now another profile's (a rename meanwhile).
+            or (existed and _holder() is not owner)
         ):
             self._logger.debug(
                 "Discarding a superseded envelope build for %s", profile_name
@@ -9618,23 +9646,38 @@ class ProfileStore:
                     or self.device_type != bound_type
                 )
 
-            async def _names() -> set[str]:
-                # Traces decoded in the executor, not on the loop (PR #558 review).
-                return await self.async_traced_evidence_profiles()
+            def _profile(name: str) -> Any:
+                return (self._data.get("profiles") or {}).get(name)
 
-            failed: list[str] = []
-            done: set[str] = set()
-            # Until every name the store now holds is done: a rename during the pass
-            # (no new data generation) moves an unrebuilt envelope to a name the
-            # first list did not have (review of PR #529). Bounded.
+            async def _listed() -> tuple[dict[str, Any], bool]:
+                """``{name: profile}`` with traced runs, each the profile (the dict a
+                rename moves) the name held when the candidates were listed; and
+                whether a rename moved a listed name during the decode. Such a name
+                is left out: it may now be an envelope-only profile, whose template
+                a rebuild would delete (PR #558 review)."""
+                before = dict(self._data.get("profiles") or {})
+                # Traces decoded in the executor, not on the loop (PR #558 review).
+                names = await self.async_traced_evidence_profiles()
+                kept = {n: before[n] for n in names if n in before and _profile(n) is before[n]}
+                return kept, len(kept) != len(names)
+
+            # By profile, not name: a reused name must not inherit another profile's
+            # result (PR #558 review). Each dict is held, so its id stays its own.
+            failed: dict[int, Any] = {}
+            done: dict[int, Any] = {}
+            # Until every profile the store now holds is done: a rename during the
+            # pass (no new data generation) moves an unrebuilt envelope to a name
+            # the first list did not have (review of PR #529). Bounded.
             for _round in range(3):
                 if _stale():
                     break
-                names = await _names()
+                listed, moved = await _listed()
                 if _stale():
                     break
-                pending = sorted(names - done - set(failed))
-                if not pending:
+                pending = sorted(
+                    n for n, p in listed.items() if id(p) not in done and id(p) not in failed
+                )
+                if not pending and not moved:
                     break
                 for name in pending:
                     # The names came from the data this pass started on: once an
@@ -9643,6 +9686,11 @@ class ProfileStore:
                     # #529 review).
                     if _stale():
                         break
+                    prof = listed[name]
+                    if _profile(name) is not prof:
+                        # Renamed during an earlier rebuild: the next round finds it
+                        # under its new name (PR #558 review).
+                        continue
                     try:
                         # A newer build of the same profile started meanwhile: this
                         # one was discarded and that one's outcome is unknown here,
@@ -9660,14 +9708,18 @@ class ProfileStore:
                             gens.get(name, 0) <= taken
                             and self.device_type == bound_type
                             and self.envelope_settings_revision == revision
+                            # Renamed meanwhile, the build was discarded (PR #558).
+                            and _profile(name) is prof
                         ):
-                            done.add(name)
+                            done[id(prof)] = prof
                     except Exception as exc:  # noqa: BLE001 - keep the rest, retry later
-                        failed.append(name)
+                        failed[id(prof)] = prof
                         self._logger.warning("Rebuild of %s under the #531 rule failed: %s", name, exc)
-            remaining = set() if failed or _stale() else await _names() - done
-            if failed or _stale() or remaining:
+            if failed or _stale():
                 return count  # still pending: the next start runs it again
+            listed, moved = await _listed()
+            if _stale() or moved or any(id(p) not in done for p in listed.values()):
+                return count
             self._data[CUT_SHORT_REBUILD_KEY] = CUT_SHORT_RULE_REVISION
             await self.async_save()
         except Exception as exc:  # noqa: BLE001 - never cost the user their history
@@ -16236,7 +16288,10 @@ class ProfileStore:
         # Remove manual_duration override so the freshly computed duration is shown
         c1.pop("manual_duration", None)
         # A new run: the status stays, and no later label takes it back (item 727a).
-        _finalise_promotion(c1)
+        # Promoted when any consumed part was, not only the first (PR #558 review).
+        _finalise_promotion(
+            c1, [c for c in target_cycles[1:] if c.get("id") in ids_to_remove]
+        )
         c1.pop("filed_duration", None)
         # A consumed part whose intervals never entered the live cadence model keeps
         # the merged trace out of it too: its readings are in it (PR #558 review).

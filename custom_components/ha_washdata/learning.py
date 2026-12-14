@@ -112,9 +112,10 @@ MANUAL_ANALYSIS_ATTEMPTS = 3
 
 
 class AnalysisSupersededError(RuntimeError):
-    """A manual analysis whose every run was superseded: an options refresh or
-    a replaced store discarded part of what it computed. The WS handler sends
-    it as ``analysis_superseded``."""
+    """A manual analysis whose every run was superseded: an options refresh, a
+    replaced store or cycle evidence that kept changing during a correction scan
+    discarded part of what it computed. The WS handler sends it as
+    ``analysis_superseded``."""
 
 
 def end_gate_evidence_token(store: Any) -> tuple[Any, ...]:
@@ -519,6 +520,10 @@ class LearningManager:
         # passes read the same old pending set, and an Off Delay and an End
         # Energy each safe alone were stored together and split a pause.
         self._pass_lock = asyncio.Lock()
+        # Bumped by each pass ``_run_pass`` discards because its cycle evidence kept
+        # changing: neither generation moves then, so the manual analysis reads this
+        # to tell a settled run from one that dropped a pass (PR #558 review).
+        self._evidence_discards: int = 0
 
     async def _run_pass(
         self,
@@ -557,6 +562,7 @@ class LearningManager:
                 # A review that promoted a run (or another evidence change) during
                 # every scan: what is stored stays (PR #558 review).
                 self._logger.debug("Discarding a %s pass: its cycle evidence kept changing", owner)
+                self._evidence_discards += 1
                 return None
             before = self._stored_suggestions()
             try:
@@ -1238,11 +1244,15 @@ class LearningManager:
         error one about the current data: it runs again on the current options and
         data, whether it returned or raised, and after
         ``MANUAL_ANALYSIS_ATTEMPTS`` superseded runs raises
-        :class:`AnalysisSupersededError` (PR #529 review).
+        :class:`AnalysisSupersededError` (PR #529 review). So does a run in which
+        a correction pass was discarded because its cycle evidence kept changing
+        (a review relabelling runs meanwhile, PR #558 review): its stored result
+        is the old one. A stable scan that finds nothing still completes.
         """
         self._logger.info("Manual suggestion analysis requested")
         for _attempt in range(MANUAL_ANALYSIS_ATTEMPTS):
             started = self._generations()
+            discards = self._evidence_discards
             try:
                 await self._async_run_all_passes(raise_errors=True)
             except Exception:
@@ -1254,7 +1264,7 @@ class LearningManager:
                     "Manual suggestion analysis failed after it was superseded", exc_info=True
                 )
                 continue
-            if self._generations() == started:
+            if self._generations() == started and self._evidence_discards == discards:
                 count = len(self.profile_store.get_suggestions() or {})
                 self._logger.info(
                     "Manual suggestion analysis complete: %d suggestion(s)", count

@@ -1126,6 +1126,9 @@ class _DetailSim:
         return len(self.readings)
 
     def empty_payload(self) -> dict[str, Any]:
+        """The payload of a cycle too short to replay (under five readings): no
+        reading was fed, so ``outcome["not_replayed"]`` keeps it out of the History
+        and Optimise scores, where it read as undetected (PR #558 review)."""
         return {
             "cycle_id": self.cycle.get("id"),
             "label": self.label,
@@ -1137,7 +1140,7 @@ class _DetailSim:
             "series": [],
             "events": [],
             "alerts": [],
-            "outcome": self.outcome,
+            "outcome": {**self.outcome, "not_replayed": True},
         }
 
     def _end_exp_fn(self, name: str, dur: float) -> Any:
@@ -2326,7 +2329,9 @@ def _run_rows(
         )
         # An aborted replay stopped on an error part way: its partial outcome is
         # not one the manager would reach, so it is not scored (PR #558 review).
-        if "error" in detail or (detail.get("outcome") or {}).get("aborted"):
+        # Nor one never replayed (too few readings): it is listed as omitted.
+        outcome = detail.get("outcome") or {}
+        if "error" in detail or outcome.get("aborted") or outcome.get("not_replayed"):
             continue
         rows.append(_detail_to_row(detail))
     return rows
