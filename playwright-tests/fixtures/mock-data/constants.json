@@ -37,5 +37,9 @@
   "store_online_available": true,
   "store_online_enabled": false,
   "store_web_origin": "https://3dg1luk43.github.io/washdata-store",
-  "store_prefs": {"show_contributor": true}
+  "store_prefs": {"show_contributor": true},
+  "cycle_program_options": {
+    "options": ["extra_rinse"],
+    "device_types": ["dishwasher", "washer_dryer", "washing_machine"]
+  }
 }

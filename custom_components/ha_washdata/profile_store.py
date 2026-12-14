@@ -49,6 +49,8 @@ from .const import (
     COMPLETION_BY_PROGRAMME_REASONS,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
+    CYCLE_PROGRAM_OPTIONS,
+    CYCLE_PROGRAM_OPTIONS_KEY,
     DEVICE_TYPE_WASHING_MACHINE,
     CADENCE_RECENT_CYCLES,
     CORRECTION_KEYS,
@@ -526,6 +528,27 @@ def _no_reference_run(cycle: dict[str, Any]) -> bool:
         cycle.get("status") == "interrupted"
         or cycle.get("termination_reason") == TerminationReason.USER_CANCEL
     )
+
+
+def normalize_program_options(value: Any) -> list[str]:
+    """The known program option keys in ``value`` (#556), once each, in vocabulary
+    order. Anything else (an unknown key, a non-string, a value that is no list)
+    is dropped. Never raises."""
+    if not isinstance(value, (list, tuple, set, frozenset)):
+        return []
+    wanted = {v for v in value if isinstance(v, str)}
+    return [key for key in CYCLE_PROGRAM_OPTIONS if key in wanted]
+
+
+def _put_program_options(cycle: dict[str, Any], value: Any) -> list[str]:
+    """Store ``value``'s known program options on ``cycle``, or remove the field
+    when none is left (#556). Returns what is kept."""
+    kept = normalize_program_options(value)
+    if kept:
+        cycle[CYCLE_PROGRAM_OPTIONS_KEY] = kept
+    else:
+        cycle.pop(CYCLE_PROGRAM_OPTIONS_KEY, None)
+    return kept
 
 
 def _newest_cycle(candidates: list[Any]) -> Any:
@@ -4271,6 +4294,26 @@ class ProfileStore:
         )
         return True
 
+    async def set_cycle_program_options(self, cycle_id: str, options: Any) -> list[str]:
+        """Replace a stored cycle's program options (#556); returns what is kept.
+
+        Any stored cycle (``find_stored_cycle``). Keys outside
+        ``CYCLE_PROGRAM_OPTIONS`` are dropped and an empty result removes the field.
+        Display only: nothing that matches, learns or ends a cycle reads it, so no
+        envelope rebuild and no data generation bump. Raises ``ValueError`` for an
+        unknown cycle id.
+        """
+        cycle, _origin = self.find_stored_cycle(cycle_id)
+        if cycle is None:
+            raise ValueError(f"Cycle {cycle_id} not found")
+        before = cycle.get(CYCLE_PROGRAM_OPTIONS_KEY, [])
+        kept = _put_program_options(cycle, options)
+        if kept == before:
+            return kept
+        await self.async_save()
+        self._logger.info("Program options of cycle %s set to %s", cycle_id, kept or "none")
+        return kept
+
     async def async_backfill_recorded_golden(self) -> int:
         """Flag manually-recorded cycles (meta.source == 'recorder') as golden
         references. Recorded == golden: a single stored flag, no duplicate field.
@@ -4800,6 +4843,9 @@ class ProfileStore:
                 _md = float(_manual)
                 if math.isfinite(_md) and _md > 0:
                     cycle["manual_duration"] = _md
+        # The run's program options (#556), display only: only an import of the
+        # user's own export supplies them, never a community-store download.
+        _put_program_options(cycle, meta.get(CYCLE_PROGRAM_OPTIONS_KEY))
         # A reference cycle implies its program exists locally; create a minimal profile
         # entry if absent so the matcher iterates it and the rebuild can set its template.
         profiles = self._data.setdefault("profiles", {})
@@ -14891,6 +14937,11 @@ class ProfileStore:
                                 if device_type_match
                                 else {}
                             ),
+                            # Its program options (#556), under the same gate: the
+                            # vocabulary is per device type.
+                            CYCLE_PROGRAM_OPTIONS_KEY: (
+                                c.get(CYCLE_PROGRAM_OPTIONS_KEY) if device_type_match else None
+                            ),
                         },
                         id_pool=ref_id_pool,
                     )
@@ -14985,6 +15036,10 @@ class ProfileStore:
                                 if device_type_match and isinstance(c.get("meta"), dict)
                                 else {}
                             ),
+                            # Its program options (#556), under the same gate.
+                            CYCLE_PROGRAM_OPTIONS_KEY: (
+                                c.get(CYCLE_PROGRAM_OPTIONS_KEY) if device_type_match else None
+                            ),
                         },
                         id_pool=ref_id_pool,
                     )
@@ -15013,6 +15068,8 @@ class ProfileStore:
                     if orig_id:
                         meta_c["imported_from"] = orig_id
                     cyc["meta"] = meta_c
+                    # Only known program options come in (#556).
+                    _put_program_options(cyc, cyc.get(CYCLE_PROGRAM_OPTIONS_KEY))
                     cyc.pop("id", None)  # let _add_cycle_data assign a fresh, collision-safe id
                     self._add_cycle_data(
                         cyc, target=self._data.setdefault("past_cycles", []), id_pool=past_id_pool
@@ -15132,6 +15189,8 @@ class ProfileStore:
                     if isinstance(review, dict) and "golden" in review:
                         # Never golden: nothing verified an auto-detected segment.
                         cyc["ml_review"] = {k: v for k, v in review.items() if k != "golden"}
+                    # Only known program options come in (#556).
+                    _put_program_options(cyc, cyc.get(CYCLE_PROGRAM_OPTIONS_KEY))
                     cyc.pop("id", None)  # _add_cycle_data assigns a collision-safe id
                     self._add_cycle_data(cyc, target=backfill_target, id_pool=backfill_id_pool)
                     if key is not None:

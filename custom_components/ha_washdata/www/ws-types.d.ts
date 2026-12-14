@@ -84,6 +84,11 @@ export interface CreateProfileResponse {
   name: string;
 }
 
+export interface CycleProgramOptions {
+  options: string[];
+  device_types: string[];
+}
+
 export interface DeviceInfo {
   entry_id: string;
   perm: string;
@@ -137,6 +142,7 @@ export interface GetConstantsResponse {
   store_web_origin: string;
   store_prefs: Record<string, unknown>;
   pg_match_defaults: Record<string, unknown>;
+  cycle_program_options: CycleProgramOptions;
 }
 
 export interface GetCycleContextResponse {
@@ -171,6 +177,7 @@ export interface GetCyclePowerDataResponse {
   labelable?: boolean;
   editable?: boolean;
   trimmable?: boolean;
+  program_options?: string[];
   cycle_origin?: string;
   expected?: number[][] | null;
 }
@@ -464,6 +471,11 @@ export interface ProgramMismatch {
 export interface RunSuggestionAnalysisResponse {
   success?: boolean;
   count?: number;
+}
+
+export interface SetCycleProgramOptionsResponse {
+  success: boolean;
+  options: string[];
 }
 
 export interface SetLifetimeCycleCountResponse {
@@ -1055,6 +1067,12 @@ export interface SetMlReviewRequest {
   notes?: string;
 }
 
+export interface SetCycleProgramOptionsRequest {
+  entry_id: string;
+  cycle_id: string;
+  options: string[];
+}
+
 export interface PauseCycleRequest {
   entry_id: string;
 }
@@ -1348,6 +1366,7 @@ export interface WashDataWsRequests {
   "ha_washdata/trigger_ml_training": TriggerMlTrainingRequest;
   "ha_washdata/revert_ml_models": RevertMlModelsRequest;
   "ha_washdata/set_ml_review": SetMlReviewRequest;
+  "ha_washdata/set_cycle_program_options": SetCycleProgramOptionsRequest;
   "ha_washdata/pause_cycle": PauseCycleRequest;
   "ha_washdata/resume_cycle": ResumeCycleRequest;
   "ha_washdata/terminate_cycle": TerminateCycleRequest;
@@ -1467,6 +1486,7 @@ export interface WashDataWsResponses {
   "ha_washdata/trigger_ml_training": StartTaskResponse;
   "ha_washdata/revert_ml_models": SuccessResponse;
   "ha_washdata/set_ml_review": SuccessResponse;
+  "ha_washdata/set_cycle_program_options": SetCycleProgramOptionsResponse;
   "ha_washdata/pause_cycle": OkResponse;
   "ha_washdata/resume_cycle": OkResponse;
   "ha_washdata/terminate_cycle": TerminateCycleResponse;

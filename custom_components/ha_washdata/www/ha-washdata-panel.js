@@ -1201,6 +1201,10 @@ a.wd-btn { text-decoration: none; }
 .wd-rev-tags { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .wd-rev-tag { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: var(--wd-radius-md); background: var(--secondary-background-color); border: 1px solid var(--divider-color); font-size: .85em; cursor: pointer; }
 .wd-rev-tag input { margin: 0; }
+/* #556: a program option flagged on a cycle (Extra rinse), in the History list and the cycle detail. */
+.wd-prog-opt { display: inline-block; padding: 1px 8px; margin-left: 4px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(0,0,0,.12)); background: var(--card-background-color); color: var(--primary-text-color); font-size: .75em; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+.wd-prog-opts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 4px; }
+.wd-prog-opts .wd-prog-opt { margin-left: 0; }
 .wd-rev-notes { width: 100%; box-sizing: border-box; background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: var(--wd-radius-md); padding: 9px 11px; font: inherit; resize: vertical; }
 .wd-sug-banner {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -3408,7 +3412,7 @@ class HaWashdataPanel extends HTMLElement {
           this._ws({ type: `${_DOMAIN}/get_panel_config` }).catch(() => null),
         ]);
         if (c) {
-          this._constants = { stateColors: c.state_colors || {}, deviceTypes: c.device_types || [], mlLabEnabled: !!(c.ml_lab_enabled), mlTrainingAvailable: !!(c.ml_training_available), storeOnlineAvailable: !!(c.store_online_available), storeOnlineEnabled: !!(c.store_online_enabled), storeWebOrigin: c.store_web_origin || '', storePrefs: c.store_prefs || {}, pgMatchDefaults: c.pg_match_defaults || {}, PROFILE_MIN_WARMUP_CYCLES: c.PROFILE_MIN_WARMUP_CYCLES, version: c.version || '', iconUrl: c.icon_url || '' };
+          this._constants = { stateColors: c.state_colors || {}, deviceTypes: c.device_types || [], mlLabEnabled: !!(c.ml_lab_enabled), mlTrainingAvailable: !!(c.ml_training_available), storeOnlineAvailable: !!(c.store_online_available), storeOnlineEnabled: !!(c.store_online_enabled), storeWebOrigin: c.store_web_origin || '', storePrefs: c.store_prefs || {}, pgMatchDefaults: c.pg_match_defaults || {}, PROFILE_MIN_WARMUP_CYCLES: c.PROFILE_MIN_WARMUP_CYCLES, version: c.version || '', iconUrl: c.icon_url || '', programOptions: c.cycle_program_options || { options: [], device_types: [] } };
         }  // else: fall back to humanized labels
         if (cfg) {
           try {
@@ -5362,6 +5366,9 @@ class HaWashdataPanel extends HTMLElement {
     // The unsaved choice lives apart from curve.profile_name (#469): that field is
     // the label on record, which the save compares against and the tile shows.
     if (lEl) m.reviewLabel = lEl.value || '';
+    // Likewise the program options (#556): curve.program_options is the record.
+    const poEls = Array.from(sr.querySelectorAll('.wd-cyc-prog-opt'));
+    if (poEls.length) m.programOptions = poEls.filter(cb => cb.checked).map(cb => cb.value);
   }
 
   _buildHtml() {
@@ -6381,7 +6388,7 @@ class HaWashdataPanel extends HTMLElement {
       const flags = `${importedBadge(c)}${reviewBadge(c)}${overrunBadge(c)}${underrunBadge(c)}${energyAnomalyBadge(c)}${artifactBadge(c)}${restartGapBadge(c)}`.trim();
       return `<tr data-cid="${_esc(c.id)}" data-selmode="${rowSel ? 1 : 0}" tabindex="0" role="button" style="cursor:pointer">
         <td style="width:26px;padding:6px 4px 6px 8px">${check}</td>
-        <td>${prog ? _esc(prog) : `<span style="color:var(--secondary-text-color)">${this._t('lbl.unlabelled', {}, 'Unlabelled')}</span>`}</td>
+        <td>${prog ? _esc(prog) : `<span style="color:var(--secondary-text-color)">${this._t('lbl.unlabelled', {}, 'Unlabelled')}</span>`}${this._programOptionChips(c.program_options)}</td>
         <td class="wd-tc-flags">${flags}</td>
         <td><span style="color:${statusDotColor(st)};font-size:.9em">${_esc(stLabel)}</span></td>
         <td class="wd-tc-date">${_fmtDate(c.start_time)}</td>
@@ -7572,6 +7579,26 @@ class HaWashdataPanel extends HTMLElement {
   _curDeviceType() {
     const dev = this._devices[this._selIdx];
     return (this._opts && this._opts.device_type) || (dev && dev.options && dev.options.device_type) || '';
+  }
+
+  // #556: the program options (const.CYCLE_PROGRAM_OPTIONS, via get_constants) a
+  // cycle of this device can be flagged with; none on a type that offers none.
+  _programOptionKeys() {
+    const po = (this._constants && this._constants.programOptions) || {};
+    return (po.device_types || []).includes(this._curDeviceType()) ? (po.options || []) : [];
+  }
+
+  _programOptionLabel(key) {
+    const labels = { extra_rinse: this._t('program_option.extra_rinse', {}, 'Extra rinse') };
+    return labels[key] || _esc(key);
+  }
+
+  // One chip per program option flagged on a cycle, in vocabulary order.
+  _programOptionChips(list) {
+    const known = ((this._constants && this._constants.programOptions) || {}).options || [];
+    const on = Array.isArray(list) ? list : [];
+    return known.filter(k => on.includes(k))
+      .map(k => `<span class="wd-prog-opt" data-prog-opt="${_esc(k)}">${this._programOptionLabel(k)}</span>`).join('');
   }
 
   // One WashData trigger in an automation: the integration trigger (#478) on this
@@ -12579,10 +12606,12 @@ class HaWashdataPanel extends HTMLElement {
     // The ML "Cycle health" chip was removed in 0.5.8 (audit ML-03): it flagged
     // 16% of real cycles and 8.7% of golden ones for review.
     const ml = m.ml || null;
+    // #556: the program options on record (the Review form's unsaved ticks are not).
+    const progChips = this._programOptionChips(cur.program_options);
     const meta = `<div class="wd-kv">
       <div class="wd-kv-item"><div class="wd-kv-val">${_fmtDuration(cur.duration || full)}</div><div class="wd-kv-lbl">${this._t('lbl.duration', {}, 'Duration')}</div></div>
       <div class="wd-kv-item"><div class="wd-kv-val">${_fmtEnergy(kwh)}</div><div class="wd-kv-lbl">${this._t('lbl.energy', {}, 'Energy')}</div></div>
-      <div class="wd-kv-item"><div class="wd-kv-val" style="font-size:.95em">${_esc(cur.profile_name || this._t('lbl.unlabelled', {}, 'Unlabelled'))}</div><div class="wd-kv-lbl">${this._t('lbl.profile', {}, 'Profile')}</div></div>
+      <div class="wd-kv-item"><div class="wd-kv-val" style="font-size:.95em">${_esc(cur.profile_name || this._t('lbl.unlabelled', {}, 'Unlabelled'))}</div>${progChips ? `<div class="wd-prog-opts" data-cyc-prog-opts>${progChips}</div>` : ''}<div class="wd-kv-lbl">${this._t('lbl.profile', {}, 'Profile')}</div></div>
       <div class="wd-kv-item"><div class="wd-kv-val" style="font-size:.95em">${_esc(cur.status ? this._cycleStatusLabel(cur.status) : '-')}</div><div class="wd-kv-lbl">${this._t('lbl.status', {}, 'Status')}</div></div>
     </div>`;
     // Does this cycle still need a review? (mirrors the Cycles-list badge, so a
@@ -12712,6 +12741,14 @@ class HaWashdataPanel extends HTMLElement {
       const tRecorded = _tip(this._t('msg.review_recorded_tip', {}, 'Mark this as a hand-picked reference cycle for its program, like a manually recorded cycle. Reference cycles are always kept, seed the matching template, and are never removed by cleanup.'));
       const tTags = _tip(this._t('msg.review_tags_tip', {}, 'Optional flags for what went wrong, so training and cleanup can allow for it.'));
       const tNotes = _tip(this._t('msg.review_notes_tip', {}, 'Free-text notes for your own reference. Not used by matching or training.'));
+      // #556: what the program ran with (Extra rinse...), not what went wrong (the
+      // tags). Offered on the device types const.CYCLE_PROGRAM_OPTION_DEVICE_TYPES
+      // names; an unsaved tick survives a re-render in m.programOptions.
+      const progKeys = this._programOptionKeys();
+      const progOn = m.programOptions !== undefined ? m.programOptions : (cur.program_options || []);
+      const progRow = progKeys.length ? `
+        <div class="wd-rev-sub">${this._t('lbl.program_options', {}, 'Program options')}${_tip(this._t('msg.review_program_options_tip', {}, 'Options this run was started with, such as an extra rinse. For your own reference: not used by matching or learning.'))}</div>
+        <div class="wd-rev-tags" data-cyc-prog-opt-row>${progKeys.map(k => `<label class="wd-rev-tag"><input type="checkbox" class="wd-cyc-prog-opt" value="${_esc(k)}" ${progOn.includes(k) ? 'checked' : ''}> ${this._programOptionLabel(k)}</label>`).join('')}</div>` : '';
       controls = `
         ${fbBanner}
         <p style="font-size:.82em;color:var(--secondary-text-color);margin:8px 0 12px">
@@ -12726,7 +12763,7 @@ class HaWashdataPanel extends HTMLElement {
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="wd-cyc-rev-golden" ${rv.golden ? 'checked' : ''}> ${this._t('badge.golden_cycle', {}, 'Recorded reference cycle')}${tRecorded}</label>
           ${reviewedBadge}
-        </div>
+        </div>${progRow}
         <div class="wd-rev-sub">${this._t('lbl.compare_profiles', {}, 'Compare with profiles')}${_tip(this._t('msg.compare_profiles_tip', {}, 'Overlay other profiles on the chart to see which fits this cycle best.'))}</div>
         <div class="wd-rev-tags">${(this._profiles || []).map(p => {
           const on = (m.overlays || []).includes(p.name);
@@ -16908,11 +16945,23 @@ class HaWashdataPanel extends HTMLElement {
         const tags = Array.from(sr.querySelectorAll('.wd-cyc-rev-tag')).filter(cb => cb.checked).map(cb => cb.value);
         const newLabel = sr.getElementById('wd-cyc-rev-label')?.value ?? '';
         const curLabel = (m.curve && m.curve.profile_name) || '';
+        // #556: written only when the ticks differ from the options on record.
+        const progEls = Array.from(sr.querySelectorAll('.wd-cyc-prog-opt'));
+        const newProg = progEls.filter(cb => cb.checked).map(cb => cb.value);
+        const curProg = (m.curve && m.curve.program_options) || [];
+        const progChanged = progEls.length > 0
+          && (newProg.length !== curProg.length || newProg.some(k => !curProg.includes(k)));
+        if (progEls.length) m.programOptions = newProg;  // the busy re-render keeps the ticks
         await this._busyRun('cyc-review-save', async () => {
           try {
             await this._ws({ type: `${_DOMAIN}/set_ml_review`, entry_id: eid, cycle_id: cid, quality, golden, tags, notes });
             if (newLabel !== curLabel) {
               await this._ws({ type: `${_DOMAIN}/label_cycle`, entry_id: eid, cycle_id: cid, profile_name: newLabel || null });
+            }
+            let savedProg = null;
+            if (progChanged) {
+              const r = await this._ws({ type: `${_DOMAIN}/set_cycle_program_options`, entry_id: eid, cycle_id: cid, options: newProg });
+              savedProg = (r && Array.isArray(r.options)) ? r.options : newProg;
             }
             this._showToast(this._t('toast.review_saved', {}, 'Review saved'));
             await this._fetchCycles(eid);
@@ -16926,6 +16975,8 @@ class HaWashdataPanel extends HTMLElement {
               // The open dialog showed the label it was opened with, so a relabel
               // looked unsaved and saving back to that label was skipped (#469).
               delete open.reviewLabel;
+              delete open.programOptions;
+              if (savedProg && open.curve) open.curve.program_options = savedProg;
               if (newLabel !== curLabel && open.curve) {
                 open.curve.profile_name = newLabel || null;
                 open.profileEnv = null;

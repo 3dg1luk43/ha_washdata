@@ -661,6 +661,7 @@
     "profile": "Profile",
     "profile_name": "Profile Name",
     "program": "Program",
+    "program_options": "Program options",
     "program_tip": "Choose which program the current cycle is matched to. Auto-detect picks the best match. Pin a program when auto-detect is wrong; pick one before starting and it applies to the next cycle.",
     "progress": "Progress",
     "envelope_position": "curve {pct}%",
@@ -1078,6 +1079,7 @@
     "review_in_settings": "Review in Settings",
     "review_notes_placeholder": "Notes (optional)",
     "review_notes_tip": "Free-text notes for your own reference. Not used by matching or training.",
+    "review_program_options_tip": "Options this run was started with, such as an extra rinse. For your own reference: not used by matching or learning.",
     "review_profile_tip": "The program this cycle is labelled as. If it is wrong, correct it here; labels teach matching.",
     "review_quality_tip": "How clean this cycle is. Good: a textbook run of this program. Bad: detected, but noisy or unusual. Unusable: mis-detected (merged, cut short or spurious). Affects the health score and which cycles train the model.",
     "review_recorded_tip": "Mark this as a hand-picked reference cycle for its program, like a manually recorded cycle. Reference cycles are always kept, seed the matching template, and are never removed by cleanup.",
@@ -1285,6 +1287,9 @@
     "lang_auto": "System default ({lang})",
     "lang_en": "English",
     "use_panel_default": "(panel default)"
+  },
+  "program_option": {
+    "extra_rinse": "Extra rinse"
   },
   "quality": {
     "bad": "Bad",
