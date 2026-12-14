@@ -5212,9 +5212,11 @@ async def async_apply_imported_entry_options(
         # One from before 0.6.3, the unload reminder's retired flag or delay 0 (item
         # 752), read on this device's own door sensor and confirmation entity, as
         # they are now (a save can clear them while this waits, PR #558 review).
+        # A whole backup carries its entry data; a selective export never does.
         _fold_unload_reminder_payload(
             entry_options_updates, dict(entry.options),
             predates=options_predate_unload_switch(config_updates.get("options_version")),
+            full=bool(config_updates.get("entry_data")),
         )
         for key in _IMPORT_STRIP_KEYS:
             entry_options_updates.pop(key, None)

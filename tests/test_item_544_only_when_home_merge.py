@@ -169,7 +169,7 @@ async def test_a_cleared_or_moved_list_is_logged(
         assert not [line for line in lines if "Notify Only When Home" in line]
     else:
         [line] = [line for line in lines if "Notify Only When Home" in line]
-        assert warned in line and ALEX in line
+        assert warned in line and ALEX not in line  # never the ids (PR #558 review)
 
 
 # ── Runtime ──────────────────────────────────────────────────────────────────

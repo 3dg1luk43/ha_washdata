@@ -570,7 +570,7 @@ def options_predate_unload_switch(options_version: Any) -> bool:
 
 def _fold_unload_reminder_payload(
     payload: dict[str, Any], bindings: dict[str, Any], *, legacy: bool = False,
-    predates: bool = False,
+    predates: bool = False, full: bool = False,
 ) -> None:
     """Fold a pre-0.6.3 export's or restore point's unload settings, in place (752).
 
@@ -588,8 +588,22 @@ def _fold_unload_reminder_payload(
     ``options_version``). Its positive delay was on wherever this device has a
     route, as the migration reads it (PR #558 review: a door-sensor device's
     export holds the delay and no flag); only "on" is written, since the
-    exporter's own route is not in the export. Without a delay it says nothing.
+    exporter's own route is not in the export. Without a delay it says nothing,
+    unless ``full``: a whole backup (it carries its entry data, a selective
+    export never does) holds every option set, so there no delay is the default,
+    which was on, as the migration reads it (PR #558 review).
+
+    A switch that is not a Boolean (``"false"``, which the manager's ``bool()``
+    reads as on) is refused as a Settings save refuses it: this device's own
+    switch stands (PR #558 review). Null still means unset.
     """
+    has_switch = CONF_NOTIFY_UNLOAD_ENABLED in payload
+    if has_switch and not isinstance(payload[CONF_NOTIFY_UNLOAD_ENABLED], (bool, type(None))):
+        local = bindings.get(CONF_NOTIFY_UNLOAD_ENABLED)
+        if isinstance(local, bool):
+            payload[CONF_NOTIFY_UNLOAD_ENABLED] = local  # a restore replaces whole
+        else:
+            payload.pop(CONF_NOTIFY_UNLOAD_ENABLED)  # unset here: left unset
     try:
         # Whole minutes, as the manager reads it: 0.5 is 0 there.
         zero = int(float(payload.get(CONF_NOTIFY_UNLOAD_DELAY_MINUTES, 1))) <= 0
@@ -597,14 +611,14 @@ def _fold_unload_reminder_payload(
     except (TypeError, ValueError, OverflowError):
         # A blank or unreadable delay says nothing either (PR #558 review).
         zero = readable = False
-    if CONF_NOTIFY_UNLOAD_ENABLED in payload:
+    if has_switch:
         # Beside the switch a delay under a minute is still the manager's "off":
         # the default applies, as a Settings save drops it (PR #558 review).
         if zero:
             payload[CONF_NOTIFY_UNLOAD_DELAY_MINUTES] = None
         return
-    delay_on = (
-        predates and readable and not zero and CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload
+    delay_on = predates and readable and not zero and (
+        CONF_NOTIFY_UNLOAD_DELAY_MINUTES in payload or full
     )
     if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero and not delay_on:
         return
@@ -634,26 +648,28 @@ def _fold_unload_reminder_payload(
 def _log_only_when_home_merge(
     log: Any, merged: tuple[str, list[str]] | None
 ) -> None:
-    """The WARNING a cleared or moved people list leaves (item 544)."""
+    """The WARNING a cleared or moved people list leaves (item 544). It counts the
+    people and never names them: person entity ids name household members (PR
+    #558 review)."""
     if merged is None:
         return
     action, people = merged
     if action == "moved":
         log.warning(
-            "Notify Only When Home was off, so the people %s were used only by the "
-            "old notification actions; since 0.6.3 a set people list means notify "
+            "Notify Only When Home was off, so the people list (%d) was used only by "
+            "the old notification actions; since 0.6.3 a set people list means notify "
             "only when one of them is home, so the list was cleared and the old "
             "actions keep these people. Add them again in Settings > Notifications "
             "to hold notifications until someone is home",
-            people,
+            len(people),
         )
     else:
         log.warning(
-            "Notify Only When Home was off, so the people %s had no effect; since "
-            "0.6.3 a set people list means notify only when one of them is home, so "
-            "the list was cleared. Add them again in Settings > Notifications to "
-            "hold notifications until someone is home",
-            people,
+            "Notify Only When Home was off, so the people list (%d) had no effect; "
+            "since 0.6.3 a set people list means notify only when one of them is "
+            "home, so the list was cleared. Add them again in Settings > "
+            "Notifications to hold notifications until someone is home",
+            len(people),
         )
 
 

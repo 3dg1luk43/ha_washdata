@@ -22,11 +22,13 @@ import asyncio
 import logging
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -214,10 +216,13 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
         translation_key=FORCE_STOP_ISSUE,
         translation_placeholders={"device": entry.title, "finish": finish, "users": ", ".join(names)},
     )
+    # A count, not the names: a friendly name can name a household member, and
+    # Repairs lists them (PR #558 review).
     _LOGGER.warning(
-        "%s: Force End Cycle now means Finish (0.6.3); pressed by %s. One that "
-        "aborts a program should press Cancel Cycle instead (see Repairs)",
-        entry.title, ", ".join(names),
+        "%s: Force End Cycle now means Finish (0.6.3); pressed by %d automation(s) "
+        "or script(s). One that aborts a program should press Cancel Cycle instead "
+        "(see Repairs)",
+        entry.title, len(names),
     )
     return names
 
@@ -284,12 +289,26 @@ def _may_press(act: Any) -> bool:
     return "button.press" in {r.strip() for r in results}
 
 
+def _disabled(step: dict[str, Any]) -> bool:
+    """Whether HA skips this step, and every step nested in it: ``enabled`` reads
+    false as ``cv.boolean`` reads it. A templated one is decided when it runs, so
+    it is counted, never rendered here (PR #558 review)."""
+    if "enabled" not in step:
+        return False
+    try:
+        return not cv.boolean(step["enabled"])
+    except vol.Invalid:
+        return False
+
+
 def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
     """Whether a raw automation or script config presses the button: a device
     action (``ids``: its registry id, which the UI writes, or its entity id) or
     a ``button.press`` action naming it or its device. A trigger or condition on
     its state only watches it (PR #558 review)."""
     if isinstance(config, dict):
+        if _disabled(config):
+            return False
         if (
             config.get("domain") == "button"
             and config.get("type") == "press"
@@ -363,6 +382,8 @@ def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]
     ``button.press`` on its area, floor or label, or a template naming the button
     or its device (PR #558 review)."""
     if isinstance(config, dict):
+        if _disabled(config):
+            return False
         act = config.get("action") or config.get("service") or config.get("service_template")
         if _may_press(act):
             target = config.get("target") if isinstance(config.get("target"), dict) else {}
