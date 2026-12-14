@@ -81,8 +81,10 @@ _SETTINGS_WRITERS = frozenset({
 
 
 def _settings_writer(obj: dict[str, Any]) -> bool:
-    """Whether ``obj["source"]`` is a known writer of a settings record."""
-    if obj.get("source") not in _SETTINGS_WRITERS:
+    """Whether ``obj["source"]`` is a known writer of a settings record. Only a
+    string is one: a list (an imported row) failed the lookup (PR #558 review)."""
+    source = obj.get("source")
+    if not isinstance(source, str) or source not in _SETTINGS_WRITERS:
         return False
     if isinstance(obj.get("key"), str) and "new" in obj:
         return True  # a changelog row

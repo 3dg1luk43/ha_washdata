@@ -35,6 +35,8 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.start import async_at_started
+from jinja2 import Environment
+from jinja2 import nodes as jinja_nodes
 
 from .const import DOMAIN, FORCE_STOP_ISSUE, STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING, SIGNAL_WASHER_UPDATE
 from .manager import WashDataManager
@@ -220,13 +222,66 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
     return names
 
 
-def _targets(value: Any, ids: set[str]) -> bool:
+def _targets(value: Any, ids: set[str], *, csv: bool = False) -> bool:
     """Whether an ``entity_id`` / ``device_id`` value names one of ``ids``: a
-    string, a list, or a template (counted, so a real press is never missed)."""
+    string, a list, or a template (counted, so a real press is never missed).
+    ``csv``: an ``entity_id``, which HA also takes as one comma-separated string
+    (``cv.ensure_list_csv``) (PR #558 review)."""
     values = value if isinstance(value, list) else [value]
     return any(
-        isinstance(v, str) and (v in ids or "{{" in v or "{%" in v) for v in values
+        isinstance(v, str) and (
+            v in ids or "{{" in v or "{%" in v
+            or (csv and any(part.strip() in ids for part in v.split(",")))
+        )
+        for v in values
     )
+
+
+_TEMPLATE_RESULTS_MAX = 64
+# Parses an action template's syntax only: nothing is compiled or rendered.
+_JINJA = Environment()
+
+
+def _literal_results(node: Any) -> set[str] | None:
+    """The strings a template piece renders to when it is built only of text,
+    string literals and ``if``/``else``; None when anything else decides it."""
+    if isinstance(node, jinja_nodes.TemplateData):
+        return {node.data}
+    if isinstance(node, jinja_nodes.Const) and isinstance(node.value, str):
+        return {node.value}
+    if isinstance(node, jinja_nodes.CondExpr):
+        first = _literal_results(node.expr1)
+        second = {""} if node.expr2 is None else _literal_results(node.expr2)
+        return None if first is None or second is None else first | second
+    return None
+
+
+def _may_press(act: Any) -> bool:
+    """Whether an action name can be ``button.press``: the name, or a template
+    that can render to it. One built only of literals and ``if``/``else``
+    (``{{ 'light.turn_on' }}``, ``light.turn_{{ 'on' if x else 'off' }}``) renders
+    to one of them, so only those are read (PR #558 review); any other template
+    is counted, never rendered here, so a real press is not missed."""
+    if act == "button.press":
+        return True
+    if not isinstance(act, str) or ("{{" not in act and "{%" not in act):
+        return False
+    try:
+        body = _JINJA.parse(act).body
+    except Exception:  # noqa: BLE001 - unreadable: counted
+        return True
+    results = {""}
+    for output in body:
+        if not isinstance(output, jinja_nodes.Output):
+            return True
+        for node in output.nodes:
+            part = _literal_results(node)
+            if part is None:
+                return True
+            results = {r + p for r in results for p in part}
+            if len(results) > _TEMPLATE_RESULTS_MAX:
+                return True
+    return "button.press" in {r.strip() for r in results}
 
 
 def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
@@ -245,7 +300,7 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
         act = config.get("action") or config.get("service") or config.get("service_template")
         # A templated action naming the button is counted, as a templated target
         # is (PR #558 review): never rendered here, so a real press is not missed.
-        if act == "button.press" or (isinstance(act, str) and ("{{" in act or "{%" in act)):
+        if _may_press(act):
             target = config.get("target") if isinstance(config.get("target"), dict) else {}
             data = config.get("data") if isinstance(config.get("data"), dict) else {}
             # The legacy ``data_template`` key HA still accepts (PR #558 review).
@@ -254,7 +309,8 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
                 if isinstance(config.get("data_template"), dict) else {}
             )
             if any(
-                _targets(src.get("entity_id"), ids) for src in (config, target, data, legacy)
+                _targets(src.get("entity_id"), ids, csv=True)
+                for src in (config, target, data, legacy)
             ):
                 return True
             # A template as the whole target, as a templated entity_id (PR #558 review).
@@ -308,7 +364,7 @@ def _presses_by_scope(config: Any, scope: dict[str, set[str]], needles: set[str]
     or its device (PR #558 review)."""
     if isinstance(config, dict):
         act = config.get("action") or config.get("service") or config.get("service_template")
-        if act == "button.press" or (isinstance(act, str) and ("{{" in act or "{%" in act)):
+        if _may_press(act):
             target = config.get("target") if isinstance(config.get("target"), dict) else {}
             data = config.get("data") if isinstance(config.get("data"), dict) else {}
             legacy = (

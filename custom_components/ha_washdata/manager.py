@@ -952,6 +952,9 @@ class WashDataManager:
         # the last reminder sent, used to pace the repeats; and the mobile action
         # listener remover (mirrors the timer-pause interactive-notification wiring).
         self._unload_nag_dismissed: bool = False
+        # The waiting load was restored from a record written before 0.6.3, whose
+        # cards carry the device-wide "Stop reminding" id: only that load takes it.
+        self._unload_legacy_dismiss: bool = False
         self._last_unload_nag_time: datetime | None = None
         self._unload_nag_count: int = 0  # repeat-mode safety bound (#374)
         # A reminder held for quiet hours or presence when HA restarted: the held
@@ -4420,6 +4423,8 @@ class WashDataManager:
             ),
             "nag_count": int(self._unload_nag_count),
             "nag_dismissed": bool(self._unload_nag_dismissed),
+            # Its cards carry the device-wide "Stop reminding" (PR #558 review).
+            "legacy_dismiss": bool(self._unload_legacy_dismiss),
             # Held for quiet hours or presence, not delivered (PR #558 review).
             "held": bool(
                 self._clean_reminder_held() or self._held_reminder_resend
@@ -4547,6 +4552,11 @@ class WashDataManager:
             else 0
         )
         self._unload_nag_dismissed = record.get("nag_dismissed") is True
+        # A record without the key is from before 0.6.3: its cards carry the
+        # device-wide "Stop reminding" (PR #558 review).
+        self._unload_legacy_dismiss = (
+            "legacy_dismiss" not in record or record.get("legacy_dismiss") is True
+        )
         # Recorded as sent when it was held; the held copy did not survive. Not a
         # repeat the user stopped (PR #558 review).
         self._held_reminder_resend = (
@@ -6713,6 +6723,9 @@ class WashDataManager:
             self._probe_cycle_token = str(uuid.uuid4())
         elif old_state == STATE_STARTING and new_state != STATE_RUNNING:
             self._probe_cycle_token = ""
+            if self._is_clean_state and self._unload_home_waits:
+                # An arrival during the probe waited for its outcome (PR #558 review).
+                self._arrive_waiting_people_home()
         if new_state == STATE_RUNNING:
             new_cycle_detected = old_state in (STATE_OFF, STATE_STARTING, STATE_UNKNOWN)
             # Only reset estimates if we are truly starting a NEW cycle (from off or starting)
@@ -9996,19 +10009,34 @@ class WashDataManager:
             # cleared. Delivering in order gets it right for free: FINISH(A)
             # lands, START(B) replaces it on the same tag, and the handover then
             # clears the one card that is left.
+            # An older cycle's held finished card splits the queue too: with no
+            # start card after it (#555 sends none to a live phone) it is the card
+            # the handover takes over, after the start card's minute (#553), as
+            # when someone was home (PR #558 review).
             _last_start = max(
                 (
                     i
                     for i, e in enumerate(pending)
                     if e.get("event_type") == NOTIFY_EVENT_START
+                    or (
+                        e.get("event_type") == NOTIFY_EVENT_FINISH
+                        and isinstance(e.get("extra_vars"), dict)
+                        and e["extra_vars"].get("tag") == self._lifecycle_tag
+                    )
                 ),
                 default=-1,
+            )
+            _older_finish = (
+                _last_start >= 0
+                and pending[_last_start].get("event_type") == NOTIFY_EVENT_FINISH
             )
             _head = pending[: _last_start + 1]
             for entry in [
                 e for e in _head if e.get("event_type") != NOTIFY_EVENT_LIVE
             ]:
                 _deliver(entry)
+            if _older_finish and self._lifecycle_replaced_phones:
+                self._note_lifecycle_card(NOTIFY_EVENT_START)
             # A LIVE entry sitting before that START (possible across cycles, since
             # the dedup only re-appends within one queue) still belongs after the
             # clear, with the rest of the tail.
@@ -10981,7 +11009,11 @@ class WashDataManager:
             action = event.data.get("action")
             if not isinstance(action, str):
                 return
-            if action.startswith(f"{dismiss_legacy}_") and action != self._unload_dismiss_action_id:
+            if (
+                action.startswith(f"{dismiss_legacy}_") and action != self._unload_dismiss_action_id
+            ) or (action == dismiss_legacy and not self._unload_legacy_dismiss):
+                # The device-wide id is a card from before 0.6.3: only the load
+                # restored from such a record sent it (PR #558 review).
                 self._logger.debug(
                     "Ignoring \"Stop reminding\" from an earlier reminder (%s)", action
                 )
@@ -11257,6 +11289,10 @@ class WashDataManager:
             state = self.hass.states.get(person)
             if state is None or state.state != STATE_HOME:
                 return
+        if self._is_clean_state and self.detector.state == STATE_STARTING:
+            # A start probe keeps the waiting load's Clean state until it commits:
+            # the commit ends the wait, an abort reminds them (PR #558 review).
+            return
         since = self._unload_home_waits.pop(person, None)
         if since is None:
             return
@@ -11341,6 +11377,10 @@ class WashDataManager:
         self._remove_home_wait_recheck = None
         if self._is_shutdown:
             return
+        self._arrive_waiting_people_home()
+
+    def _arrive_waiting_people_home(self) -> None:
+        """Count every waiting person who is home now as arrived."""
         for person in list(self._unload_home_waits):
             state = self.hass.states.get(person)
             if state is not None and state.state == STATE_HOME:
@@ -11453,6 +11493,7 @@ class WashDataManager:
             self._remove_clean_door_recheck = None
         self._remove_unload_home_tracking()
         self._unload_nag_dismissed = False
+        self._unload_legacy_dismiss = False
         self._last_unload_nag_time = None
         self._unload_nag_count = 0
         self._held_reminder_resend = False
@@ -13397,7 +13438,19 @@ class WashDataManager:
         self._arm_recording_timer()
 
     def _on_recording_started(self) -> None:
-        """A recording began: its card, and the timer for its checks and warning."""
+        """A recording began: its card, and the timer for its checks and warning.
+
+        One that stopped while this one started (its save still awaited) left its
+        card and warning to this one: they go here, but not on a phone this card
+        replaces on the same tag, where a clear could land after it (PR #558 review).
+        """
+        left = list(self._recording_card_services)
+        if left or self._recording_warned_k:
+            keep = set(self._notify_live_services) if self._notify_recording_enabled else set()
+            gone = [s for s in left if s not in keep]
+            if gone:
+                self._send_tag_clear(self._recording_tag, services=gone)
+            _pn_dismiss(self.hass, self._recording_pn_id)
         self._reset_recording_notification()
         if self._notify_recording_enabled:
             self._send_recording_card()
@@ -13542,9 +13595,26 @@ class WashDataManager:
         # An unreadable sensor is no proof the appliance is idle: its last low
         # reading may be stale, so the restart lockout stays (PR #558 review).
         drawing = self._live_power_state() is None or self._sensor_drawing_now()
+        probe = self.detector.state == STATE_STARTING
         ended = self.detector.user_cancel(drawing=drawing)
+        if ended and probe and self.detector.state != STATE_STARTING:
+            self._retire_cancelled_probe()
         self._notify_update()
         return bool(ended or stopped_recording)
+
+    def _retire_cancelled_probe(self) -> None:
+        """A start probe Cancel dropped ends no cycle, so no cycle-end close retires
+        what it owned: its pause (else user_paused and Resume stay, PR #558 review)
+        and its snapshot (a restart restored the paused probe). A switch the pause
+        turned off stays off, as at any end of a paused cycle: turning it on after
+        Cancel could restart the program."""
+        if self._is_user_paused:
+            self._user_pause_token = None
+            self._is_user_paused = False
+            self._user_pause_start = None
+            self._total_user_paused_seconds = 0.0
+            self.detector.set_verified_pause(False)
+        self._spawn_tracked(self.profile_store.async_clear_active_cycle())
 
     async def async_start_recording(self) -> None:
         """Start manual recording of a cycle."""
