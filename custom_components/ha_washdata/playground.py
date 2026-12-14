@@ -48,6 +48,7 @@ from . import notification_rules as notif_rules
 from . import progress as progress_mod
 from . import spin_rhythm
 from .options_utils import option_float, option_int
+from .analysis import envelope_makes_curve
 from .signal_processing import (
     compact_price_timeline,
     cycle_cost,
@@ -679,7 +680,8 @@ class _TailRefView:
     saved (``manager``, traced profiles only): a what-if Stop read the tails of the
     stored one (PR #558 review). Built from the envelope build's own members
     (``ProfileStore._envelope_members``) without the curve, once per profile; a
-    profile without a traced run keeps its stored envelope, as live. Everything
+    profile without a traced run, or whose runs make no curve, keeps its stored
+    envelope, as live. Everything
     else is the store's own; the store is never written."""
 
     def __init__(self, store: Any, stop_w: float) -> None:
@@ -701,7 +703,9 @@ class _TailRefView:
                     if shapes_profile(c, profile_name)
                 ]
                 members = self._store._envelope_members(cycles) if cycles else None  # noqa: SLF001
-                if members is not None:
+                # A build that makes no curve of them keeps the saved envelope live
+                # (``keep_saved``), its tails included (PR #558 review).
+                if members is not None and envelope_makes_curve(members[1]):
                     # At 0 W the live store reads no tail by its shape (round 18).
                     quiet = self._stop_w if self._stop_w > 0 else None
                     env = {

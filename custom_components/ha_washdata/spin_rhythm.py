@@ -340,7 +340,10 @@ def short_pulses(
                     else:
                         start = x
             elif start is not None:
-                bursts.append([start, x])
+                # A high and a low reading at one offset spent no time above: no
+                # burst, so none a later pulse bridges back to (PR #558 review).
+                if x > start:
+                    bursts.append([start, x])
                 start = None
         # A high and a low reading at one offset spent no time above: no pulse
         # (PR #558 review).

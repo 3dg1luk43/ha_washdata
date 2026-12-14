@@ -216,9 +216,14 @@ def _whole_count(value: Any) -> int | None:
 
 
 def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
-    """:func:`programme_tail_s`'s habit test on one ``tail_ref``'s figures."""
-    n = int(ref.get("n") or 0)
-    if n < ETA_TAIL_MIN_MEMBERS or int(ref.get(with_key) or 0) < ETA_TAIL_MIN_SHARE * n:
+    """:func:`programme_tail_s`'s habit test on one ``tail_ref``'s figures. Raises
+    ValueError on counts that are not whole (:func:`_whole_count`) or more tails
+    than members: unreadable, not a valid vote against a habit (PR #558 review)."""
+    n = _whole_count(ref.get("n"))
+    with_tail = _whole_count(ref.get(with_key))
+    if n is None or with_tail is None or with_tail > n:
+        raise ValueError("unreadable tail counts")
+    if n < ETA_TAIL_MIN_MEMBERS or with_tail < ETA_TAIL_MIN_SHARE * n:
         return False
     tail = float(ref.get(median_key) or 0.0)
     return math.isfinite(tail) and tail >= ETA_TAIL_MIN_S
@@ -227,7 +232,8 @@ def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
 def _hr_tail_habit(ref: Any) -> bool:
     """Whether one ``tail_ref``'s heater-relative tails (``hr_with_tail`` /
     ``hr_median_s``; an envelope built before #541 holds only those, as
-    ``with_tail`` / ``median_s``) make a habit, as :func:`programme_tail_s` reads it."""
+    ``with_tail`` / ``median_s``) make a habit, as :func:`programme_tail_s` reads it.
+    Raises ValueError on unreadable counts (:func:`_tail_habit`)."""
     if not isinstance(ref, dict):
         return False
     return _tail_habit(

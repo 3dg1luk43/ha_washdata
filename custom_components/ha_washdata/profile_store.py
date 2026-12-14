@@ -16081,6 +16081,9 @@ class ProfileStore:
                 new_cycle[SYNTHETIC_OFFSETS_KEY] = piece_synthetic
             if not parent_cadence:
                 new_cycle["no_cadence"] = True
+            # A piece of a run promoted against its programme's length is no
+            # length of it either, as a trim or merge keeps it (PR #558 review).
+            _finalise_promotion(new_cycle, (cycle,))
             await self.async_add_cycle(new_cycle)
             new_ids.append(new_cycle["id"])
             piece_bounds.append((new_cycle, seg_start, seg_end))
