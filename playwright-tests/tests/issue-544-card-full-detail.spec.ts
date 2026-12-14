@@ -532,3 +532,41 @@ test('a missing entity clears the previous appliance\'s chips (PR #558 review)',
   await expect(card(page).locator('#title')).toContainText('Entity not found');
   await expect(card(page).locator('#meta')).not.toContainText('Elapsed');
 });
+
+test('each Mark done names its task, also when it asks to confirm (PR #558 review)', async ({ page }) => {
+  // Round 40: two tasks gave a screen reader two identical "Mark done" buttons.
+  const both = [{ ...SALT, due: true }, { ...FILTER, due: true }];
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', both, both));
+  const salt = card(page).locator('button[data-task="salt"]');
+  await expect(salt).toHaveAccessibleName('Mark done Refill salt');
+  await expect(card(page).locator('button[data-task="filter_clean"]')).toHaveAccessibleName('Mark done Clean filter');
+  await salt.click();
+  await expect(salt).toHaveAccessibleName('Tap again to confirm Refill salt');
+});
+
+test('a return from an ordinary pause keeps the finish time (PR #558 review)', async ({ page }) => {
+  // Round 40: the remaining time read 30 min at 11:50; a return from a plain pause
+  // at 11:55 with no new reading moved "Done at" from 12:20 to 12:25.
+  const at = (min: number) => new Date(NOW.getTime() + min * 60000).toISOString();
+  const data: any = device('running', [], ALL);
+  data.states['sensor.dw_state'].last_changed = at(-20);
+  data.states['sensor.other_remaining'] = { state: '30', attributes: { unit_of_measurement: 'min' }, last_changed: at(-10) };
+  await mount(page, { ...DETAIL, show_finish_time: true, time_entity: 'sensor.other_remaining' }, { ...data, timeFormat: '24' });
+  const meta = card(page).locator('#meta');
+  await expect(meta).toContainText('Done at 12:20');
+  const update = (states: Record<string, unknown>) => page.evaluate((s: any) => {
+    const el = (window as any).__card;
+    el.hass = { ...el._hass, states: { ...el._hass.states, ...s } };
+  }, states);
+  const state = (s: string, changed: string) => ({ 'sensor.dw_state': { state: s, attributes: {}, last_changed: changed, last_updated: changed } });
+  await update(state('paused', at(-8)));
+  await expect(meta).toContainText('Done at 12:20');
+  await update(state('running', at(-5)));
+  await expect(meta).toContainText('Done at 12:20');
+  await update({ 'sensor.dw_current_power': { state: '600', attributes: { unit_of_measurement: 'W' } } });
+  await expect(meta).toContainText('600 W');
+  await expect(meta).toContainText('Done at 12:20');
+  // A newer reading is the base again.
+  await update({ 'sensor.other_remaining': { state: '25', attributes: { unit_of_measurement: 'min' }, last_changed: at(-2) } });
+  await expect(meta).toContainText('Done at 12:23');
+});

@@ -332,6 +332,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             sidebar_apply_pending,
         )
 
+        # A sidebar edit stays on a redisplayed form unless this submission saved it.
+        keep_edit = True
         if user_input is not None:
             if user_input.get(CONF_MIN_POWER, 0) <= 0:
                 errors[CONF_MIN_POWER] = "invalid_power"
@@ -354,6 +356,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     applied = await async_set_panel_in_sidebar(self.hass, shown, retry=True)
                 if not applied:
                     errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
+                    # Decided by this submission alone: a pending flag can be an
+                    # earlier choice's. Saved (failed only to apply), the saved
+                    # choice is this one and shows; refused, it stays (PR #558 review).
+                    keep_edit = panel_in_sidebar(self.hass) is not shown
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 # pylint: disable-next=import-outside-toplevel
@@ -386,8 +392,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         # resubmit retries a choice that was saved but failed to apply.
         shown = (user_input or {}).get("show_in_sidebar")
         edited = (
-            isinstance(shown, bool)
-            and ("base" not in errors or not sidebar_apply_pending(self.hass))
+            isinstance(shown, bool) and keep_edit
             and self._sidebar_at_open is not None and shown != self._sidebar_at_open
         )
         if not edited:

@@ -614,6 +614,8 @@ async def test_a_sidebar_choice_the_disk_refused_stays_on_the_form(hass, setup_w
     res = await hass.config_entries.options.async_init(entry.entry_id)
 
     async def saved_not_applied(h, s, **_k):
+        # Saved: published, as the real setter does before it applies (r40).
+        ws_api._panel_data(h).setdefault("panel", {})["show_in_sidebar"] = s  # noqa: SLF001
         h.data[ws_api._SIDEBAR_APPLY_PENDING_KEY] = True  # noqa: SLF001
         return False
 

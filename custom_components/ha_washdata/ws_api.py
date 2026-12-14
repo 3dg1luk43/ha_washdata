@@ -1077,8 +1077,8 @@ _PANEL_STORE_FILE = "ha_washdata_panel"
 _PANEL_DATA_KEY = "ha_washdata_panel_cfg"
 _SIDEBAR_APPLY_PENDING_KEY = f"{DOMAIN}_sidebar_apply_pending"
 _SIDEBAR_SAVE_LOCK_KEY = f"{DOMAIN}_sidebar_save_lock"
-# The sidebar choice being saved: written with every panel config save meanwhile,
-# and published to the panel config only once it reads back (PR #558 review).
+# The sidebar choice being saved: written by its own save (other panel config
+# saves wait for it to end), published only once it reads back (PR #558 review).
 _SIDEBAR_STAGED_KEY = f"{DOMAIN}_sidebar_staged"
 
 _LEVEL_RANK = {"none": 0, "read": 1, "edit": 2, "full": 3}
@@ -1350,6 +1350,14 @@ def sidebar_apply_pending(hass: HomeAssistant) -> bool:
     """Whether the saved sidebar choice failed to apply to the registered panel,
     so a form submitting it unchanged must still write it (PR #558 review)."""
     return bool(hass.data.get(_SIDEBAR_APPLY_PENDING_KEY))
+
+
+async def _save_panel_data_after_sidebar(hass: HomeAssistant) -> None:
+    """A panel settings or preference save, after any sidebar save in progress:
+    run during its read-back, it wrote the staged choice the disk had refused
+    (PR #558 review)."""
+    async with hass.data.setdefault(_SIDEBAR_SAVE_LOCK_KEY, asyncio.Lock()):
+        await _save_panel_data(hass)
 
 
 async def _save_panel_data(hass: HomeAssistant) -> None:
@@ -2747,6 +2755,17 @@ async def ws_set_options(
                     f"Administrator access required to change {', '.join(blocked)}",
                 )
                 return
+
+        # The unload reminder's switch is a Boolean: "false" was saved, and the
+        # manager's bool() read it as on. Null still means unset (a Revert of a
+        # never-saved switch) and an absent switch keeps the zero-delay rule below
+        # (PR #558 review).
+        _unload_on = msg["options"].get(CONF_NOTIFY_UNLOAD_ENABLED)
+        if _unload_on is not None and not isinstance(_unload_on, bool):
+            connection.send_error(
+                msg["id"], "invalid_format", f"{CONF_NOTIFY_UNLOAD_ENABLED} must be true or false"
+            )
+            return
 
         # Build the new options from the *existing* options plus the submitted
         # values only. Never spread entry.data in: that would copy identity and
@@ -7141,7 +7160,7 @@ async def ws_set_panel_config(
             cfg["panel"] = _sanitize_panel(msg["panel"], cfg.get("panel", {}))
         if isinstance(msg.get("rbac"), dict):
             cfg["rbac"] = _sanitize_rbac(msg["rbac"])
-        await _save_panel_data(hass)
+        await _save_panel_data_after_sidebar(hass)
         _send_result(connection, msg["id"], "set_panel_config", {"success": True})
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
@@ -7221,7 +7240,7 @@ async def ws_set_user_prefs(
             elif v == "never" or (isinstance(v, str) and len(v) <= 40):
                 cur[k] = v
     prefs[user.id] = cur
-    await _save_panel_data(hass)
+    await _save_panel_data_after_sidebar(hass)
     _send_result(connection, msg["id"], "set_user_prefs", {"success": True})
 
 

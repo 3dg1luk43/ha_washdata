@@ -184,7 +184,7 @@ class WashDataCard extends HTMLElement {
       throw new Error("Please define entities for the glance layout");
     }
     // A resume stamp belongs to the appliance it was taken on (PR #558 review).
-    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; }
+    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; this._prevState = undefined; this._pauseReturn = undefined; }
     this._cfg = { ...config, layout };
     // An armed Mark done belongs to the appliance and config it was armed on; so do
     // a failed one's message and a call still running (PR #558 review).
@@ -971,7 +971,7 @@ class WashDataCard extends HTMLElement {
     }
     el.hidden = false;
     const onDevice = roles._deviceId;
-    el.innerHTML = tasks.map((t) => {
+    el.innerHTML = tasks.map((t, i) => {
       const due = t.due === undefined ? true : !!t.due;
       // Armed on this appliance only, as _onMarkDone checks: a rebind to another
       // with the same task id would ask to confirm a first tap (PR #558 review).
@@ -980,8 +980,10 @@ class WashDataCard extends HTMLElement {
       // Busy is aria-disabled, not disabled: a disabled button drops keyboard focus,
       // and nothing gave it back after the call (PR #558 review). _onMarkDone ignores
       // a press while busy.
+      // Named by its own text and its task's, so two tasks' buttons differ for a
+      // screen reader, in the confirmation state too (PR #558 review).
       const btn = flags.markDone
-        ? '<button class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '" aria-live="polite"' + (busy ? ' aria-disabled="true"' : "") + ">" +
+        ? '<button id="mdone-' + i + '" aria-labelledby="mdone-' + i + " mname-" + i + '" class="mdone' + (armed ? " confirm" : "") + '" data-task="' + esc(t.id) + '" aria-live="polite"' + (busy ? ' aria-disabled="true"' : "") + ">" +
           esc(armed ? this._t("card.maintenance.confirm", null, "Tap again to confirm") : this._t("card.maintenance.mark_done", null, "Mark done")) + "</button>"
         : "";
       const err = this._maintError && this._maintError.task === t.id
@@ -991,7 +993,7 @@ class WashDataCard extends HTMLElement {
         // A built-in task in the viewer's language (its maint.* string); the name the
         // entity carries is the system language's. A custom task's id has no such
         // key, so its own name stays (PR #558 review).
-        '<div class="primary">' + esc(this._t("maint." + t.id, null, t.name || t.id)) + "</div>" +
+        '<div class="primary" id="mname-' + i + '">' + esc(this._t("maint." + t.id, null, t.name || t.id)) + "</div>" +
         '<div class="secondary">' + esc(this._maintProgress(t)) + "</div>" + err + "</div>" + btn + "</div>";
     }).join("");
     if (focusTask) {
@@ -1210,6 +1212,8 @@ class WashDataCard extends HTMLElement {
     const st = (r) => (r && hass.states[r]) || null;
     const ok = (o) => o && !INACTIVE_STATES.includes(String(o.state).toLowerCase()) && o.state !== "";
     const out = [];
+    // A pause seen before the cycle went idle is not the next run's (PR #558 review).
+    if (!vm.isActive) this._prevState = undefined;
     if (vm.isActive) {
       const el = st(roles.elapsed);
       if (flags.showElapsed && ok(el)) out.push(this._t("card.elapsed", { time: this._fmtState(el) }, "Elapsed " + this._fmtState(el)));
@@ -1293,10 +1297,14 @@ class WashDataCard extends HTMLElement {
     // state change moved "Done at" later (PR #558 review).
     const sNow = stateObj ? String(stateObj.state).toLowerCase() : "";
     const ran = sNow === "running" ? Date.parse(stateObj.last_changed || "") : NaN;
+    // A return from a plain pause this card saw froze no countdown: it is no base,
+    // on this render or a later one of the same run (PR #558 review).
+    if (isFinite(ran) && this._prevState === "paused") this._pauseReturn = ran;
+    this._prevState = sNow;
     // The cycle's last return to running stays its base through paused and ending;
     // a newer reading still replaces it, and a stop or a new start clears it (PR
     // #558 review).
-    if (isFinite(ran)) this._ranAt = ran;
+    if (isFinite(ran)) { if (ran !== this._pauseReturn) this._ranAt = ran; }
     else if (!["paused", "ending", "anti_wrinkle"].includes(sNow)) this._ranAt = undefined;
     // The backend's own resume time: a card opened after the pause never saw it
     // (PR #558 review).

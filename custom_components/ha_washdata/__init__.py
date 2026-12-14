@@ -608,7 +608,9 @@ def _fold_unload_reminder_payload(
     )
     if not legacy and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload and not zero and not delay_on:
         return
-    legacy = legacy or (delay_on and CONF_UNLOAD_TRACK_WITHOUT_DOOR not in payload)
+    # An explicit false is no "off": on the exporter a door sensor still reminded
+    # with it, so it reads like an absent flag (PR #558 review).
+    legacy = legacy or (delay_on and not payload.get(CONF_UNLOAD_TRACK_WITHOUT_DOOR))
     view = {
         **payload,
         CONF_DOOR_SENSOR_ENTITY: bindings.get(CONF_DOOR_SENSOR_ENTITY),

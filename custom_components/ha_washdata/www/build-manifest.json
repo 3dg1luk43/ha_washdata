@@ -10,10 +10,10 @@
     },
     "ha-washdata-card.js": {
       "artifact": "ha-washdata-card.min.js",
-      "source_sha256": "d075a105b9bbd28d82223022f4bd33b3b076c63b4e00a13684eea0bc451e59e8",
-      "artifact_sha256": "2649cc733e505664fbc8304eb02a5b76cdc89b3d5981f4c5155286560706ad70",
-      "source_bytes": 84119,
-      "artifact_bytes": 44327
+      "source_sha256": "f503802769403ca73ff91501a3d3c84b7bdddcc96fbc208fb446ea032c66f1ee",
+      "artifact_sha256": "36669add4b4f3d8d87d645dc793e3ccab5a533c0648a26d2254f5edc913baa77",
+      "source_bytes": 84864,
+      "artifact_bytes": 44598
     }
   }
 }
