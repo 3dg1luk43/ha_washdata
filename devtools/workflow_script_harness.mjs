@@ -14,6 +14,7 @@
  *                     before_get, fail }] }
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
+ *   after_files: applied right after the PR's files are first listed.
  *   after_notice: applied right after the script's first comment on the item.
  *   after_comments: [{body, user?, author_association?}] posted right after the
  *         item's comments are listed for the ``after_comments_at``-th time (default
@@ -59,6 +60,7 @@ for (const it of spec.items || []) {
     // script runs (a maintainer adds a label after the sweep lists the issue).
     after_list: it.after_list || null,
     before_get: it.before_get || null,
+    after_files: it.after_files || null,
     after_comments: it.after_comments || null,
     after_comments_at: it.after_comments_at || 1,
     vanish_after_listing: !!it.vanish_after_listing,
@@ -231,11 +233,16 @@ const github = {
         if (state) it.state = state;
         writes.push({ op: 'closePr', number: it.number, state });
       },
-      listFiles: async ({ pull_number }) => ({
-        data: failIf(need(pull_number), 'listFiles').files.map(
-          // A name, or a record carrying a rename's previous_filename (PR #558 review).
-          f => (typeof f === 'string' ? { filename: f } : { ...f })),
-      }),
+      listFiles: async ({ pull_number }) => {
+        const it = failIf(need(pull_number), 'listFiles');
+        // A name, or a record carrying a rename's previous_filename (PR #558 review).
+        const data = it.files.map(f => (typeof f === 'string' ? { filename: f } : { ...f }));
+        if (it.after_files) {
+          Object.assign(it, it.after_files);
+          it.after_files = null;
+        }
+        return { data };
+      },
     },
     repos: {
       listReleases: async () => ({ data: spec.releases || [] }),

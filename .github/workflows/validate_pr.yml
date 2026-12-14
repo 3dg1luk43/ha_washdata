@@ -175,7 +175,12 @@ jobs:
               /How did you verify this\? Include HA version/i,
               /must already have the `accepted` label/i,
             ];
-            const templatePresent = TEMPLATE_MARKS.some(re => re.test(prBody));
+            // Three of the template's five headings kept are the template, trimmed
+            // (PR #558 review); one or two generic ones are a free-form body.
+            const TEMPLATE_HEADINGS = ['Description', 'Type of Change', 'Testing', 'Checklist', 'Notes for reviewers'];
+            const keptHeadings = TEMPLATE_HEADINGS.filter(h =>
+              new RegExp(`^#{2,3}[ \\t]*${h}[ \\t]*$`, 'im').test(prBody)).length;
+            const templatePresent = TEMPLATE_MARKS.some(re => re.test(prBody)) || keptHeadings >= 3;
 
             if (!templatePresent) {
               // Template deleted entirely: close immediately, no grace period.
@@ -762,6 +767,12 @@ jobs:
                   console.log(`Skipped PR #${pr.number} - no longer open or no longer carries "${rule.label}".`);
                   continue;
                 }
+                // The label seen now may be a new warning: removed and applied again
+                // after the time read above. Its own grace runs (PR #558 review).
+                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
+                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
+                  continue;
+                }
 
                 if (rule.label === 'needs description' && templateComplete(currentPr.body)) {
                   console.log(`Skipped PR #${pr.number} - its template is complete now; the next sweep clears the label.`);
@@ -774,7 +785,18 @@ jobs:
                     console.log(`Skipped PR #${pr.number} - ${exempt ? 'translation-only now' : 'file list unreadable, retrying next run'}.`);
                     continue;
                   }
-                  const accepted = await acceptedIssueLinked(currentPr.body);
+                  // The body as it is after the file listing: a link to an accepted
+                  // issue added while that call ran counts (PR #558 review).
+                  let latest;
+                  try {
+                    ({ data: latest } = await github.rest.pulls.get({
+                      owner, repo, pull_number: pr.number,
+                    }));
+                  } catch (e) {
+                    console.warn(`Could not re-fetch PR #${pr.number}: ${e.message} - skipping, retry next run.`);
+                    continue;
+                  }
+                  const accepted = await acceptedIssueLinked(latest.body);
                   if (accepted === undefined) {
                     console.log(`Skipped PR #${pr.number} - issue lookup failed, retrying next run.`);
                     continue;

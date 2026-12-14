@@ -2981,6 +2981,11 @@ class CycleDetector:
         self._matched_tail_power = None
         self._matched_terminal_high = None
         self._matched_terminal_quiet_s = None
+        # The pump-out belongs to the run that saw it: cleared on entering ENDING
+        # only, a new cycle still PAUSED read it and Finish trusted a mid-programme
+        # quiet (PR #558 review).
+        self._end_spike_seen = False
+        self._end_spike_duration = 0.0
         self._matched_trusted_min_s = None
         self._matched_pause_catalogue = None
         self._matched_stall_catalogue = None
