@@ -347,6 +347,7 @@ def _live_mgr():
     m._lifecycle_tag = "tag_lifecycle"
     m._notify_live_sticky = False
     m._notify_live_silent = True
+    m._notify_live_replaces_cards = False
     m._send_tag_clear = _MM()
     return m
 

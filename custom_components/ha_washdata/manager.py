@@ -166,9 +166,11 @@ from .const import (
     CONF_NOTIFY_LIVE_STICKY,
     CONF_NOTIFY_LIVE_CLICK_ACTION,
     CONF_NOTIFY_LIVE_SILENT,
+    CONF_NOTIFY_LIVE_REPLACES_CARDS,
     DEFAULT_NOTIFY_LIVE_STICKY,
     DEFAULT_NOTIFY_LIVE_CLICK_ACTION,
     DEFAULT_NOTIFY_LIVE_SILENT,
+    DEFAULT_NOTIFY_LIVE_REPLACES_CARDS,
     CONF_NOTIFY_REMINDER_MESSAGE,
     CONF_NOTIFY_TIMEOUT_SECONDS,
     CONF_NOTIFY_CHANNEL,
@@ -737,12 +739,7 @@ def _option_then_data(config_entry: Any, key: str, default: Any) -> Any:
     return config_entry.options.get(key, config_entry.data.get(key, default))
 
 
-def _notify_key(service: str) -> str:
-    """One phone's notify service under either spelling the panel accepts:
-    ``notify.mobile_app_phone`` and ``mobile_app_phone`` name the same one
-    (PR #558 review). Anything else is kept as given."""
-    text = str(service)
-    return text.split(".", 1)[1] if text.startswith("notify.") else text
+_notify_key = notif_rules.notify_key
 
 
 class WashDataManager:
@@ -808,6 +805,7 @@ class WashDataManager:
         self._notify_live_sticky = DEFAULT_NOTIFY_LIVE_STICKY
         self._notify_live_click_action = DEFAULT_NOTIFY_LIVE_CLICK_ACTION
         self._notify_live_silent = DEFAULT_NOTIFY_LIVE_SILENT
+        self._notify_live_replaces_cards = DEFAULT_NOTIFY_LIVE_REPLACES_CARDS
         self._notify_timeout_seconds = DEFAULT_NOTIFY_TIMEOUT_SECONDS
         self._pending_notifications: list[dict[str, Any]] = []
         # Quiet-hours (do-not-disturb) hold queue + release timer. Finish-type
@@ -1224,6 +1222,11 @@ class WashDataManager:
         self._notify_live_silent = bool(
             config_entry.options.get(
                 CONF_NOTIFY_LIVE_SILENT, DEFAULT_NOTIFY_LIVE_SILENT
+            )
+        )
+        self._notify_live_replaces_cards = bool(
+            config_entry.options.get(
+                CONF_NOTIFY_LIVE_REPLACES_CARDS, DEFAULT_NOTIFY_LIVE_REPLACES_CARDS
             )
         )
         self._notify_timeout_seconds = int(
@@ -1855,37 +1858,7 @@ class WashDataManager:
                     )
 
                 if self._notify_start_services or self._notify_actions:
-                    msg_template = self.config_entry.options.get(
-                        CONF_NOTIFY_START_MESSAGE, DEFAULT_NOTIFY_START_MESSAGE
-                    )
-                    msg = self._safe_format_template(
-                        msg_template,
-                        fallback_template=DEFAULT_NOTIFY_START_MESSAGE,
-                        device=self.config_entry.title,
-                        program=self._current_program,
-                        finish_time=self._start_finish_time(utc_now()),
-                    )
-                    # B4: append a peak-rate advisory tip when the current price is
-                    # at/above the configured threshold. Purely informational.
-                    tip = self._peak_rate_tip(
-                        self.config_entry.options, self._resolve_energy_price()
-                    )
-                    if tip:
-                        msg = f"{msg}\n{tip}"
-
-                    self._dispatch_notification(
-                        msg,
-                        event_type=NOTIFY_EVENT_START,
-                        extra_vars={
-                            "program": self._current_program,
-                            "tag": self._lifecycle_tag,
-                        },
-                    )
-                    self._notified_start = True
-                    self._logger.info("Sent start notification for program '%s'", self._current_program)
-
-                    # Ensure pre-completion notifications never precede cycle-start signaling.
-                    self._check_pre_completion_notification()
+                    self._send_start_card()
 
             self._check_live_progress_notification()
             self._notify_update_deferrable()
@@ -3611,6 +3584,11 @@ class WashDataManager:
                 CONF_NOTIFY_LIVE_SILENT, DEFAULT_NOTIFY_LIVE_SILENT
             )
         )
+        self._notify_live_replaces_cards = bool(
+            config_entry.options.get(
+                CONF_NOTIFY_LIVE_REPLACES_CARDS, DEFAULT_NOTIFY_LIVE_REPLACES_CARDS
+            )
+        )
         self._notify_timeout_seconds = int(
             config_entry.options.get(
                 CONF_NOTIFY_TIMEOUT_SECONDS, DEFAULT_NOTIFY_TIMEOUT_SECONDS
@@ -3928,7 +3906,7 @@ class WashDataManager:
         # mobile devices across HA restarts or integration unloads with a stale
         # (and eventually negative) chronometer.
         try:
-            self._clear_live_progress_notification()
+            self._clear_live_progress_notification(keep_finish=True)
         except Exception:  # noqa: BLE001
             self._logger.debug("Failed to clear live notification on shutdown", exc_info=True)
 
@@ -6854,36 +6832,7 @@ class WashDataManager:
 
                 # Fire push notification immediately - do not wait for profile matching.
                 if not self._notified_start and (self._notify_start_services or self._notify_actions):
-                    msg_template = self.config_entry.options.get(
-                        CONF_NOTIFY_START_MESSAGE, DEFAULT_NOTIFY_START_MESSAGE
-                    )
-                    msg = self._safe_format_template(
-                        msg_template,
-                        fallback_template=DEFAULT_NOTIFY_START_MESSAGE,
-                        device=self.config_entry.title,
-                        program=self._current_program,
-                        finish_time=self._start_finish_time(utc_now()),
-                    )
-                    # B4: append a peak-rate advisory tip when the current price is
-                    # at/above the configured threshold. Purely informational.
-                    tip = self._peak_rate_tip(
-                        self.config_entry.options, self._resolve_energy_price()
-                    )
-                    if tip:
-                        msg = f"{msg}\n{tip}"
-                    self._dispatch_notification(
-                        msg,
-                        event_type=NOTIFY_EVENT_START,
-                        extra_vars={
-                            "program": self._current_program,
-                            "tag": self._lifecycle_tag,
-                        },
-                    )
-                    self._notified_start = True
-                    self._logger.info(
-                        "Sent start notification for program '%s'", self._current_program
-                    )
-                    self._check_pre_completion_notification()
+                    self._send_start_card()
             else:
                 self._logger.debug("Cycle resumed from %s, preserving estimates", old_state)
                 # Ensure watchdog is running
@@ -8462,6 +8411,8 @@ class WashDataManager:
 
         # Send notification if enabled
         finish_held = False
+        # #555: phones whose live notification becomes the finished message.
+        live_final: list[str] = []
         if announce_finish and (self._notify_finish_services or self._notify_actions):
             msg_template = self.config_entry.options.get(CONF_NOTIFY_FINISH_MESSAGE, DEFAULT_NOTIFY_FINISH_MESSAGE)
             duration_min = int(cycle_data['duration'] / 60)
@@ -8534,22 +8485,35 @@ class WashDataManager:
             if review_actions:
                 finish_vars["actions"] = review_actions
                 self._ensure_review_action_listener()
+            # #555: on a phone the live notification is still on, it becomes the
+            # finished message, which then stays (it is not cleared below).
+            live_final = self._live_replaced(
+                self._notify_finish_services, live_card=live_activity_running
+            )
             self._dispatch_notification(
                 msg,
                 event_type=NOTIFY_EVENT_FINISH,
                 extra_vars=finish_vars,
+                live_final_services=live_final,
             )
             finish_held = self._last_dispatch_deferred
+            if finish_held:
+                # Held, it replaces nothing yet: the live notification is ended as
+                # before, and the finished card follows on the lifecycle tag.
+                live_final = []
 
         # #446: end the iOS Live Activity now that the finished alert has gone out.
         # Only when one was actually started, so a device that never ran an activity
         # gets no stray service call.
         if live_activity_running:
-            self._end_live_activity()
+            self._end_live_activity(keep=live_final)
         if handover_owed and announce_finish and start_card_sent is not None:
             # A finished card held (quiet hours, nobody home) replaces nothing yet:
             # its phones are cleared too, unless it goes out first (PR #558 review).
-            finish_phones = {_notify_key(s) for s in self._notify_finish_services}
+            # One that went out on the live tag (#555) left the lifecycle tag alone.
+            finish_phones = {
+                _notify_key(s) for s in self._notify_finish_services
+            } - {_notify_key(s) for s in live_final}
             rest = [
                 s for s in self._notify_live_services
                 if _notify_key(s) not in replaced_before
@@ -9234,6 +9198,64 @@ class WashDataManager:
             return f"{device}: {program}"
         return device
 
+    def _live_replaced(self, services: list[str], *, live_card: bool) -> list[str]:
+        """The ``services`` whose start or finished card the live notification
+        replaces (#555); empty with the option off."""
+        return notif_rules.live_replaced_services(
+            services,
+            self._notify_live_services,
+            enabled=self._notify_live_replaces_cards,
+            live_card=live_card,
+        )
+
+    def _send_start_card(self) -> None:
+        """The start notification, on the lifecycle tag, once per cycle.
+
+        #555: a phone whose live notification stands in for it is skipped; the
+        live card's first update alerts there instead. Only once the device has a
+        program: before that live progress sends nothing, and the start card is
+        all the phone would get.
+        """
+        msg_template = self.config_entry.options.get(
+            CONF_NOTIFY_START_MESSAGE, DEFAULT_NOTIFY_START_MESSAGE
+        )
+        msg = self._safe_format_template(
+            msg_template,
+            fallback_template=DEFAULT_NOTIFY_START_MESSAGE,
+            device=self.config_entry.title,
+            program=self._current_program,
+            finish_time=self._start_finish_time(utc_now()),
+        )
+        # B4: append a peak-rate advisory tip when the current price is
+        # at/above the configured threshold. Purely informational.
+        tip = self._peak_rate_tip(
+            self.config_entry.options, self._resolve_energy_price()
+        )
+        if tip:
+            msg = f"{msg}\n{tip}"
+        replaced = self._live_replaced(
+            self._notify_start_services,
+            live_card=bool(
+                self._notify_live_replaces_cards and self.profile_store.has_real_profiles
+            ),
+        )
+        if self._notify_actions or len(replaced) < len(self._notify_start_services):
+            self._dispatch_notification(
+                msg,
+                event_type=NOTIFY_EVENT_START,
+                extra_vars={
+                    "program": self._current_program,
+                    "tag": self._lifecycle_tag,
+                },
+                skip_services=replaced,
+            )
+            self._logger.info(
+                "Sent start notification for program '%s'", self._current_program
+            )
+        self._notified_start = True
+        # Ensure pre-completion notifications never precede cycle-start signaling.
+        self._check_pre_completion_notification()
+
     def _get_services_for_event(self, event_type: str | None) -> list[str]:
         """Return the configured notify service list for the given event type."""
         if event_type == NOTIFY_EVENT_START:
@@ -9335,12 +9357,16 @@ class WashDataManager:
         allow_presence_deferral: bool = True,
         only_services: list[str] | None = None,
         skip_services: Collection[str] = (),
+        live_final_services: Collection[str] = (),
     ) -> bool:
         """Route notification via actions or notify service with optional gating.
 
         ``only_services`` sends to those notify services alone, without the
         notification actions (item 760: a reminder for one person's phones).
         ``skip_services`` leaves those notify services out (actions still run).
+        ``live_final_services`` get it as the live notification's last update
+        (#555, see ``_live_final_extras``) if it is sent now; a held one is not
+        told, and goes out later as the ordinary card.
 
         ``allow_deferral`` gates the quiet-hours (do-not-disturb) hold; a
         quiet-window flush passes ``allow_deferral=False`` so the released item is
@@ -9506,9 +9532,13 @@ class WashDataManager:
             icon=icon,
             event_type=event_type,
             extra_vars=extra_vars,
+            live_final_services=live_final_services,
         )
         if service_sent and (extra_vars or {}).get("tag") == self._lifecycle_tag:
-            self._note_lifecycle_card(event_type, services)
+            final = {_notify_key(s) for s in live_final_services}
+            self._note_lifecycle_card(
+                event_type, [s for s in services if _notify_key(s) not in final]
+            )
         if (actions_sent or service_sent) and not allow_deferral:
             self._note_held_clean_delivery(event_type, message)
 
@@ -9536,9 +9566,15 @@ class WashDataManager:
         icon: str | None = None,
         event_type: str | None = None,
         extra_vars: dict[str, Any] | None = None,
+        live_final_services: Collection[str] = (),
     ) -> bool:
-        """Send a notification to each configured notify service, or fall back to persistent notification."""
+        """Send a notification to each configured notify service, or fall back to persistent notification.
+
+        A phone in ``live_final_services`` gets it as the live notification's last
+        update instead (#555, ``_live_final_extras``).
+        """
         ev = extra_vars or {}
+        live_final = {_notify_key(s) for s in live_final_services}
         # Base payload shared by all notification platforms.
         data: dict[str, Any] = {}
         if icon:
@@ -9585,6 +9621,12 @@ class WashDataManager:
             # the base payload only.
             svc_data = dict(data)
             svc_data.update(self._mobile_service_extras(ev, notify_service))
+            as_live_final = bool(live_final) and (
+                _notify_key(notify_service) in live_final
+                and self._is_mobile_notify_service(notify_service)
+            )
+            if as_live_final:
+                svc_data.update(self._live_final_extras())
             if event_type == NOTIFY_EVENT_CLEAN and "actions" in svc_data:
                 # Register item 760: each phone answers for its owner.
                 phone_actions = self._unload_actions_for_phone(
@@ -9632,7 +9674,7 @@ class WashDataManager:
             # update carries it; Android falls back to `color` either way.
             if icon_color and self._is_mobile_notify_service(notify_service):
                 svc_data["color"] = icon_color
-                if event_type == NOTIFY_EVENT_LIVE:
+                if event_type == NOTIFY_EVENT_LIVE or as_live_final:
                     svc_data["notification_icon_color"] = icon_color
                 svc_data["progress_bar_color"] = icon_color
 
@@ -10113,14 +10155,7 @@ class WashDataManager:
     @staticmethod
     def _is_mobile_notify_service(notify_service: str | None) -> bool:
         """Return True when configured notify target is a mobile app service."""
-        if not notify_service:
-            return False
-        _, service = (
-            notify_service.split(".", 1)
-            if "." in notify_service
-            else ("notify", notify_service)
-        )
-        return service.startswith("mobile_app")
+        return notif_rules.is_mobile_notify_service(notify_service)
 
     def _notification_tap_target(self) -> str:
         """Where a tap on this device's notifications should land (#438).
@@ -10206,6 +10241,11 @@ class WashDataManager:
         if self._notify_live_silent and self._live_activity_started:
             extra_vars["silent"] = True
             extra_vars["push"] = {"interruption-level": "passive"}
+        if self._notify_live_replaces_cards and not self._live_activity_started:
+            # #555: the first update stands in for the start card, and the last
+            # cycle's finish is still on this tag: Android's alert_once would keep
+            # it quiet. Later updates keep alert_once.
+            extra_vars.pop("alert_once", None)
 
     def _check_live_progress_notification(self) -> None:
         """Send throttled live progress notifications for compatible mobile targets."""
@@ -10571,16 +10611,35 @@ class WashDataManager:
         if rest:
             self._send_tag_clear(self._lifecycle_tag, services=rest)
 
-    def _end_live_activity(self) -> None:
+    def _end_live_activity(self, keep: Collection[str] = ()) -> None:
         """End the iOS Live Activity at cycle end (#446).
 
         Called AFTER the finished notification has been dispatched, so the lock
         screen is never momentarily empty: the finished alert lands on the
-        lifecycle tag, then the activity on its own tag goes away.
+        lifecycle tag, then the activity on its own tag goes away. Phones in
+        ``keep`` got the finished message as the live notification's last update
+        (#555) and keep it.
         """
-        self._send_tag_clear(self._live_notification_tag)
+        if not keep:
+            self._send_tag_clear(self._live_notification_tag)
+            return
+        kept = {_notify_key(s) for s in keep}
+        rest = [s for s in self._notify_live_services if _notify_key(s) not in kept]
+        if rest:
+            self._send_tag_clear(self._live_notification_tag, services=rest)
 
-    def _clear_live_progress_notification(self, clear_services: bool = True) -> None:
+    def _live_final_extras(self) -> dict[str, Any]:
+        """What turns the finished card into the live notification's last update
+        (#555): the live tag and ``live_update``, so the companion app updates the
+        live notification in place (an iOS Live Activity too) instead of posting a
+        second card. Nothing else of a live update: no progress bar or countdown,
+        and no ``alert_once`` or ``silent``, so it alerts. The finished card's own
+        keys (finish channel, review actions) stay."""
+        return {"tag": self._live_notification_tag, "live_update": True}
+
+    def _clear_live_progress_notification(
+        self, clear_services: bool = True, *, keep_finish: bool = False
+    ) -> None:
         """Clear active live/progress notifications and purge stale deferred alerts.
 
         On cycle finish (``clear_services=False``) the caller ends the activity
@@ -10600,6 +10659,11 @@ class WashDataManager:
         progress and false of one already over - while both tags shared a value
         that could not be distinguished, and now it can. See the comment at the
         clear itself before making this unconditional again.
+
+        ``keep_finish`` (shutdown): with ``notify_live_replaces_cards`` (#555) the
+        live tag carries the finished message once a cycle is over, on the phones
+        that get Finish cards, so outside a cycle it stays there, like the
+        lifecycle tag.
         """
         # Purge queued live-progress entries and stale start/pre-complete entries
         # so a completed cycle cannot replay them later.
@@ -10656,8 +10720,20 @@ class WashDataManager:
         if clear_services:
             # The live tag unconditionally: it carries a Live Activity with a
             # chronometer that goes negative once nothing updates it, so a stale
-            # one is worse than none (#446).
-            self._send_tag_clear(self._live_notification_tag)
+            # one is worse than none (#446). After a cycle with #555 on, the
+            # phones that get Finish cards hold the finished message there
+            # instead, with no chronometer: they keep it.
+            live_targets: list[str] | None = None
+            if (
+                keep_finish
+                and self._notify_live_replaces_cards
+                and self.detector.state not in _CYCLE_IN_PROGRESS_STATES
+            ):
+                finish = {_notify_key(s) for s in self._notify_finish_services}
+                live_targets = [
+                    s for s in self._notify_live_services if _notify_key(s) not in finish
+                ]
+            self._send_tag_clear(self._live_notification_tag, services=live_targets)
             # The lifecycle tag only while a cycle is actually running. The
             # finished alert uses this SAME tag, so on the shutdown path - a HA
             # restart or an entry unload after a cycle ended - clearing it

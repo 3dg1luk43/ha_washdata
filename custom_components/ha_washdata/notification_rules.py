@@ -32,6 +32,7 @@ Extracted verbatim from ``manager.py``; guarded by the notification test suite.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -59,6 +60,42 @@ def cycle_end_is_finish(status: Any) -> bool:
     apart. A missing/unknown status keeps today's behaviour.
     """
     return status != STATE_INTERRUPTED
+
+
+def notify_key(service: str) -> str:
+    """One phone's notify service under either spelling the panel accepts:
+    ``notify.mobile_app_phone`` and ``mobile_app_phone`` name the same one
+    (PR #558 review). Anything else is kept as given."""
+    text = str(service)
+    return text.split(".", 1)[1] if text.startswith("notify.") else text
+
+
+def is_mobile_notify_service(service: str | None) -> bool:
+    """Whether a notify target is a companion-app phone (``mobile_app_*``)."""
+    if not service:
+        return False
+    name = service.split(".", 1)[1] if "." in service else service
+    return name.startswith("mobile_app")
+
+
+def live_replaced_services(
+    services: Iterable[str],
+    live_services: Iterable[str],
+    *,
+    enabled: bool,
+    live_card: bool,
+) -> list[str]:
+    """The ``services`` whose start or finished card the live notification
+    replaces (#555): companion-app phones that are also Live Progress targets
+    (live updates reach no other kind), with the option on and a live card on
+    them to stand in for the card (``live_card``). Empty otherwise, so every card
+    goes out as before."""
+    if not (enabled and live_card):
+        return []
+    live = {notify_key(s) for s in live_services if is_mobile_notify_service(s)}
+    return [
+        s for s in services if is_mobile_notify_service(s) and notify_key(s) in live
+    ]
 
 
 def quiet_hours_bounds(options: Any) -> tuple[int, int] | None:

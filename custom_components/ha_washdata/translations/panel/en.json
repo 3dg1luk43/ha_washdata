@@ -1517,6 +1517,10 @@
       "doc": "Live updates stop once a cycle runs this percent past its expected duration (20 = up to 1.2x the expected time).",
       "label": "Live Overrun % Before Alert"
     },
+    "notify_live_replaces_cards": {
+      "doc": "Phones in Live Progress Services get no separate start and finished notifications: the first live update alerts, and when the cycle finishes the live notification alerts again with the finished message and stays. Other services keep theirs. Until the appliance has a program there are no live updates, so the start notification still goes out.",
+      "label": "Live Progress Replaces Start/Finish Cards"
+    },
     "notify_live_services": {
       "doc": "notify.* services for live progress updates while a cycle runs. Leave empty to turn them off.",
       "label": "Live Progress Services"

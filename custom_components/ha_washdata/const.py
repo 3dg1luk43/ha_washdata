@@ -241,6 +241,10 @@ CONF_NOTIFY_LIVE_CLICK_ACTION = "notify_live_click_action"
 # all cycle long. Mobile-only, and never applied to the update that STARTS the
 # activity - that one stays audible (and `silent` has no effect there anyway).
 CONF_NOTIFY_LIVE_SILENT = "notify_live_silent"
+# #555: on a phone that is also a Live Progress target, the live notification
+# stands in for the start and finished cards (its first update alerts; a finish
+# turns it into the finished message, left on the phone). Other targets unchanged.
+CONF_NOTIFY_LIVE_REPLACES_CARDS = "notify_live_replaces_cards"
 CONF_NOTIFY_REMINDER_MESSAGE = "notify_reminder_message"  # Distinct one-time pre-end alert
 CONF_NOTIFY_TIMEOUT_SECONDS = "notify_timeout_seconds"  # Auto-dismiss after N seconds (0 = never)
 CONF_NOTIFY_CHANNEL = "notify_channel"  # Android channel for status/live/reminder
@@ -411,6 +415,7 @@ DEFAULT_NOTIFY_LIVE_CLICK_ACTION = ""  # #347: empty = no tap target (today's be
 # live progress updates silently; the audible per-update buzz was the complaint, not
 # the feature. Turn it off to get a sound/vibration on every update again.
 DEFAULT_NOTIFY_LIVE_SILENT = True
+DEFAULT_NOTIFY_LIVE_REPLACES_CARDS = False  # #555: off = start, live and finished cards
 DEFAULT_NOTIFY_TIMEOUT_SECONDS = 0  # 0 = notifications never auto-dismiss
 DEFAULT_NOTIFY_CHANNEL = ""  # Empty = omit channel (companion app default)
 DEFAULT_NOTIFY_FINISH_CHANNEL = ""  # Empty = reuse status channel
