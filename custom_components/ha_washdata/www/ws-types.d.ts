@@ -68,6 +68,7 @@ export interface BlueprintsListResponse {
 export interface CancelCycleResponse {
   ok: boolean;
   error?: string;
+  outcome?: string;
 }
 
 export interface CancelTaskResponse {

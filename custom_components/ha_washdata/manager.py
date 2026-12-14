@@ -997,6 +997,9 @@ class WashDataManager:
         self._remove_start_card_end_clear: Callable[[], None] | None = None
         # What the last Finish did (async_terminate_cycle), for its WS reply.
         self.last_finish_outcome: str | None = None
+        # The same for Cancel (async_cancel_cycle): "recording" when it only
+        # stopped a manual recording, else None.
+        self.last_cancel_outcome: str | None = None
         # The timer that runs a waiting handover on a plug that reports nothing
         # more (the watchdog never runs the live-progress check).
         self._remove_lifecycle_handover_timer: Any | None = None
@@ -4926,6 +4929,28 @@ class WashDataManager:
         """Hold notifications until someone is home: a set people list (item 544)."""
         return bool(self._notify_people)
 
+    def _flush_pending_for_home(self, *, end_home_waits: bool = False) -> None:
+        """Deliver the presence queue when someone is home now, as the first such
+        person in the list: the listener (re-)attached, or a start probe that held
+        the unload reminder aborted (PR #558 review). ``end_home_waits``: the
+        "Remind me at home" waits of everyone home end first, as on an arrival."""
+        if not (self._presence_gating and self._pending_notifications):
+            return
+        home = [
+            (eid, state)
+            for eid in self._notify_people
+            if (state := self.hass.states.get(eid)) is not None and state.state == STATE_HOME
+        ]
+        if not home:
+            return
+        if end_home_waits:
+            for eid, _state in home:
+                self._end_home_wait_before_flush(eid)
+        eid, state = home[0]
+        self._flush_pending_notifications(
+            eid, state.name or state.attributes.get("friendly_name", eid)
+        )
+
     async def _setup_notify_people_listener(self) -> None:
         """Set up listener for person presence changes used by notification gating."""
         if self._remove_notify_people_listener:
@@ -4938,18 +4963,7 @@ class WashDataManager:
             )
             # If someone is already home when (re-)attaching, flush any queued
             # notifications immediately so they aren't stranded.
-            if self._pending_notifications and self._is_any_notify_person_home():
-                person_entity_id: str | None = None
-                person_name: str | None = None
-                for eid in self._notify_people:
-                    state = self.hass.states.get(eid)
-                    if state and state.state == STATE_HOME:
-                        person_entity_id = eid
-                        person_name = state.name or state.attributes.get(
-                            "friendly_name", eid
-                        )
-                        break
-                self._flush_pending_notifications(person_entity_id, person_name)
+            self._flush_pending_for_home()
         else:
             # The last person removed: a reminder held for presence counted as sent,
             # so dropping it would lose it. The next tick sends it again through the
@@ -6751,9 +6765,10 @@ class WashDataManager:
             self._probe_cycle_token = str(uuid.uuid4())
         elif old_state == STATE_STARTING and new_state != STATE_RUNNING:
             self._probe_cycle_token = ""
-            if self._is_clean_state and self._unload_home_waits:
-                # An arrival during the probe waited for its outcome (PR #558 review).
-                self._arrive_waiting_people_home()
+            if self._is_clean_state:
+                # An arrival, or the quiet hours' end, during the probe waited for
+                # its outcome (PR #558 review).
+                self._release_probe_held_reminders()
         if new_state == STATE_RUNNING:
             new_cycle_detected = old_state in (STATE_OFF, STATE_STARTING, STATE_UNKNOWN)
             # Only reset estimates if we are truly starting a NEW cycle (from off or starting)
@@ -7033,6 +7048,10 @@ class WashDataManager:
             # Never labelled, so never counted as finished (PR #558 review).
             if hold_key is not None:
                 self.learning_manager.drop_label_held_cadence(hold_key)
+            # The run is gone, as at a stored end: a Finish or Cancel confirmation
+            # opened on it is refused as cycle_changed (PR #558 review). A probe's
+            # and a recording's own tokens are kept apart and stay.
+            self._ranking_snapshot_cycle_id = ""
             # Nothing is stored, so the pass the cadence commit left due runs now.
             try:
                 self.learning_manager.run_due_operational_pass()
@@ -8836,8 +8855,9 @@ class WashDataManager:
             self._remove_quiet_hours_timer = None
         if not self._quiet_pending_notifications:
             return
-        pending = list(self._quiet_pending_notifications)
-        self._quiet_pending_notifications = []
+        pending, self._quiet_pending_notifications = self._split_probe_held(
+            self._quiet_pending_notifications
+        )
         for entry in pending:
             # Disable ONLY the quiet-hours re-hold (the window is closing), but keep
             # presence gating on: if nobody is home and a people list is set,
@@ -9966,8 +9986,9 @@ class WashDataManager:
         `_end_live_activity()`, and the card stayed frozen on the phone (#446).
         One body now, so they cannot disagree again.
         """
-        pending: list[dict[str, Any]] = list(self._pending_notifications)
-        self._pending_notifications = []
+        pending, self._pending_notifications = self._split_probe_held(
+            self._pending_notifications
+        )
 
         # The #446 handover has to run BEFORE the queue is delivered, not after
         # the live entry inside it. It `_send_tag_clear`s `_lifecycle_tag`, and on
@@ -11120,6 +11141,40 @@ class WashDataManager:
             if n.get("event_type") != NOTIFY_EVENT_CLEAN
         ]
 
+    def _probe_holds_clean_reminder(self) -> bool:
+        """A start probe keeps the waiting load's Clean state until it commits, and
+        its unload reminder waits for the outcome too: the commit drops it, an
+        abort releases it (PR #558 review)."""
+        return bool(getattr(self, "_is_clean_state", False)) and (
+            self.detector.state == STATE_STARTING
+        )
+
+    def _split_probe_held(
+        self, queue: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """``(to deliver, to keep)``: a flush during a start probe keeps the unload
+        reminder queued (:meth:`_probe_holds_clean_reminder`)."""
+        if not self._probe_holds_clean_reminder():
+            return list(queue), []
+        return (
+            [n for n in queue if n.get("event_type") != NOTIFY_EVENT_CLEAN],
+            [n for n in queue if n.get("event_type") == NOTIFY_EVENT_CLEAN],
+        )
+
+    def _release_probe_held_reminders(self) -> None:
+        """A start probe aborted: what its outcome held goes through the gates in
+        force now. Someone home since: the reminder held for an empty house; the
+        quiet hours over: the one held for them; then the "Remind me at home"
+        arrivals (PR #558 review)."""
+        if any(n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications):
+            self._flush_pending_for_home(end_home_waits=True)
+        if any(
+            n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._quiet_pending_notifications
+        ):
+            self._schedule_quiet_hours_flush()  # now, unless the window still runs
+        if self._unload_home_waits:
+            self._arrive_waiting_people_home()
+
     def _clean_reminder_held(self) -> bool:
         """Whether an unload reminder waits in the quiet-hours or presence queue."""
         return any(
@@ -11329,7 +11384,7 @@ class WashDataManager:
             state = self.hass.states.get(person)
             if state is None or state.state != STATE_HOME:
                 return
-        if self._is_clean_state and self.detector.state == STATE_STARTING:
+        if self._probe_holds_clean_reminder():
             # A start probe keeps the waiting load's Clean state until it commits:
             # the commit ends the wait, an abort reminds them (PR #558 review).
             return
@@ -11385,6 +11440,8 @@ class WashDataManager:
         if (
             person not in self._active_home_waits()
             or (self._clean_door_recheck_pending and self._is_clean_state)
+            # The flush keeps the reminder for the probe's outcome (PR #558 review).
+            or self._probe_holds_clean_reminder()
             or not any(
                 n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications
             )
@@ -13625,10 +13682,14 @@ class WashDataManager:
         Returns whether a cycle (or a recording) was ended.
         """
         self._logger.warning("Cancelling cycle by user request")
+        # "recording" when the press only stopped a recording: the panel says so
+        # instead of "Cycle cancelled", as for Finish (PR #558 review).
+        self.last_cancel_outcome = None
         stopped_recording = False
         if self.recorder.is_recording:
             self._logger.info("Cancel: stopping the active manual recording")
             if not await self._stop_recording_for_press():
+                self.last_cancel_outcome = "recording"
                 self._notify_update()
                 return True
             stopped_recording = True
@@ -13639,6 +13700,8 @@ class WashDataManager:
         ended = self.detector.user_cancel(drawing=drawing)
         if ended and probe and self.detector.state != STATE_STARTING:
             self._retire_cancelled_probe()
+        if stopped_recording and not ended:
+            self.last_cancel_outcome = "recording"
         self._notify_update()
         return bool(ended or stopped_recording)
 

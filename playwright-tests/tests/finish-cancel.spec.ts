@@ -98,6 +98,20 @@ test.describe('panel status card', () => {
     await assertWsNotCalled(page, 'ha_washdata/terminate_cycle');
   });
 
+  test('Cancel that only stopped a recording says so (PR #558 review)', async ({ page }) => {
+    // An idle appliance only recording: the recording is stopped and kept, no
+    // cycle is cancelled; it read "Cycle cancelled" all the same.
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running' }),
+      'ha_washdata/cancel_cycle': { ok: true, outcome: 'recording' },
+    });
+    await page.locator(cancel).click();
+    await getModal(page).locator('[data-maction="ok"]').click();
+    await assertWsCalled(page, 'ha_washdata/cancel_cycle');
+    await expect(page.locator('ha-washdata-panel')).toContainText('Recording stopped');
+    await expect(page.locator('ha-washdata-panel')).not.toContainText('Cycle cancelled');
+  });
+
   test('Finish on a run that already ended says nothing was finished (PR #558 review)', async ({ page }) => {
     await bootPanel(page, {
       'ha_washdata/get_devices': device({ detector_state: 'running' }),

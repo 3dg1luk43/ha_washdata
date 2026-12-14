@@ -1336,9 +1336,15 @@ class LearningManager:
         """
         try:
             stored = self.profile_store.get_suggestions() or {}
+            # The values in force: a correction they made obsolete holds back no
+            # Off Delay here either (PR #558 review).
+            try:
+                current: dict[str, Any] | None = self.suggestion_engine.current_settings()
+            except Exception:  # pylint: disable=broad-exception-caught
+                current = None
             stale = [
                 key for key, entry in stored.items()
-                if not is_live_suggestion(key, entry, stored, self.device_type)
+                if not is_live_suggestion(key, entry, stored, self.device_type, current)
                 or (
                     ownerless and isinstance(entry, dict)
                     and not entry.get("cascade") and not entry.get("owner")
@@ -1352,7 +1358,7 @@ class LearningManager:
                 # Cascades the reconcile kept may follow nothing live now.
                 stored = self.profile_store.get_suggestions() or {}
                 for key, entry in list(stored.items()):
-                    if not is_live_suggestion(key, entry, stored, self.device_type):
+                    if not is_live_suggestion(key, entry, stored, self.device_type, current):
                         self.profile_store.delete_suggestion(key)
             return bool(stale)
         except Exception:  # pylint: disable=broad-exception-caught

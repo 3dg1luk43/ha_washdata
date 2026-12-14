@@ -121,6 +121,8 @@ class CycleRecorder:
         # This recording's id ("" when none): a Cancel confirmation names it, so
         # one opened on an earlier recording never stops the next (PR #558 review).
         self._token = ""
+        # Saves awaited now (Stop, Discard): a retirement waits for them.
+        self._saves_running = 0
 
     @property
     def is_recording(self) -> bool:
@@ -257,7 +259,11 @@ class CycleRecorder:
 
     async def _async_save(self) -> None:
         """Save state to storage now (replaces a pending delayed save)."""
-        await self._store.async_save(self._data())
+        self._saves_running += 1
+        try:
+            await self._store.async_save(self._data())
+        finally:
+            self._saves_running -= 1
 
     def save_delay_s(self) -> float:
         """Seconds a save waits while recording, by the samples it rewrites (#563)."""
@@ -282,9 +288,11 @@ class CycleRecorder:
             self._retired = True
         # A Stop or Discard whose write failed left the file behind the inactive
         # state, with nothing pending: written too, or the next setup restores
-        # the stopped recording or the discarded run (PR #558 review).
+        # the stopped recording or the discarded run (PR #558 review). So is one
+        # still writing: this save queues behind it, so the unload returns once
+        # the file holds it (PR #558 review).
         unsaved = getattr(self._store, "last_write_failed", False) is True
-        if not (self._save_pending or self._is_recording or unsaved):
+        if not (self._save_pending or self._is_recording or unsaved or self._saves_running):
             return
         if not retire:
             await self._async_save()

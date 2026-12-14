@@ -1489,6 +1489,7 @@ _None._
 | --- | --- | --- |
 | `ok` | yes | bool |
 | `error` | no | str |
+| `outcome` | no | str |
 
 ## `ha_washdata/mark_unloaded`
 

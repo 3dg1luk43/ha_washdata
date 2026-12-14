@@ -322,6 +322,7 @@ def _visible_suggestions(
     # Imported here to keep the ws_api import graph free of suggestion_engine.
     from .suggestion_engine import (  # pylint: disable=import-outside-toplevel
         correction_still_applies,
+        has_pending_correction,
         is_correction_entry,
         is_live_suggestion,
     )
@@ -339,18 +340,15 @@ def _visible_suggestions(
 
     # Register item 720: a correction only while it still moves its setting its own
     # way (a hand-raised Stop, an entry imported from another device); its cascades
-    # only while one does.
-    corrections_apply = any(
-        isinstance(item, dict) and not item.get("cascade") and is_correction_entry(key, item)
-        and correction_still_applies(key, item, {key: _current(key)})
-        for key, item in raw.items()
-    )
+    # only while one does, and so does the Off Delay it holds back (PR #558 review).
+    in_force = {key: _current(key) for key in raw}
+    corrections_apply = has_pending_correction(raw, in_force)
     out: list[tuple[str, dict[str, Any], Any, Any]] = []
     for key in _SUGGESTION_KEYS:
         item = raw.get(key)
         if key in muted or not isinstance(item, dict) or item.get("value") is None:
             continue
-        if not is_live_suggestion(key, item, raw, device_type):
+        if not is_live_suggestion(key, item, raw, device_type, in_force):
             continue
         current = _current(key)
         if is_correction_entry(key, item) and (
@@ -8209,7 +8207,13 @@ async def ws_cancel_cycle(
                      {"ok": False, "error": "cycle_changed"})
         return
     ok = await manager.async_cancel_cycle()
-    _send_result(connection, msg["id"], "cancel_cycle", {"ok": bool(ok)})
+    reply: dict[str, Any] = {"ok": bool(ok)}
+    # A press that only stopped a recording does not read "Cycle cancelled" (PR
+    # #558 review), as for Finish.
+    outcome = getattr(manager, "last_cancel_outcome", None)
+    if ok and outcome:
+        reply["outcome"] = outcome
+    _send_result(connection, msg["id"], "cancel_cycle", reply)
 
 
 @websocket_api.websocket_command(

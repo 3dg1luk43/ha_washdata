@@ -2305,12 +2305,21 @@ class CorrectionVerdict:
     splits: int = 0
 
 
-def _has_correction_owner_entry(stored: dict[str, Any] | None) -> bool:
+def has_pending_correction(
+    stored: dict[str, Any] | None, current: dict[str, Any] | None = None
+) -> bool:
+    """Whether a correction (#458 / #527) is pending: a correction pass's own entry
+    with a value. With ``current`` (the values in force), only one that still moves
+    its setting its own way (:func:`correction_still_applies`): the one test behind
+    the Settings list, Apply all, the Off Delay rule and the operational pass, so a
+    hidden fix (a Stop raised past it by hand) holds nothing back (PR #558 review).
+    Without, every stored one: what a stored cascade follows. Never raises."""
     # A retired key's entry is never live, so it is no pending correction: it held
     # back a pump's Off Delay that the purge then deleted with it (PR #558 review).
     return any(
         isinstance(e, dict) and not e.get("cascade") and e.get("owner") in CORRECTION_OWNERS
         and e.get("value") is not None and k not in RETIRED_SUGGESTION_KEYS
+        and (current is None or correction_still_applies(k, e, current))
         for k, e in (stored or {}).items()
     )
 
@@ -2333,7 +2342,11 @@ RETIRED_SUGGESTION_KEYS = frozenset({CONF_MIN_OFF_GAP, CONF_MIN_POWER, CONF_END_
 
 
 def is_live_suggestion(
-    key: str, entry: Any, stored: dict[str, Any] | None, device_type: str | None
+    key: str,
+    entry: Any,
+    stored: dict[str, Any] | None,
+    device_type: str | None,
+    current: dict[str, Any] | None = None,
 ) -> bool:
     """Whether a stored entry can still be shown and written (register item 720).
 
@@ -2341,8 +2354,9 @@ def is_live_suggestion(
     those), never on a correction key unless a correction pass wrote it, and an Off
     Delay only on
     ``OFF_DELAY_SUGGESTION_TYPES`` while no correction is pending (fix first, tune
-    after). A cascade on a correction key: only while a correction pass's entry is
-    stored. Any other cascade (timing and duration-ratio rules): as before. Pure,
+    after; :func:`has_pending_correction` against ``current``, the values in force,
+    when given). A cascade on a correction key: only while a correction pass's entry
+    is stored. Any other cascade (timing and duration-ratio rules): as before. Pure,
     never raises.
     """
     try:
@@ -2355,11 +2369,12 @@ def is_live_suggestion(
         # Off Delay's rule first: a stored cascade entry (an import, an older
         # store) is held to it too; no pass cascades it (PR #558 review).
         if key == CONF_OFF_DELAY and (
-            device_type not in OFF_DELAY_SUGGESTION_TYPES or _has_correction_owner_entry(stored)
+            device_type not in OFF_DELAY_SUGGESTION_TYPES
+            or has_pending_correction(stored, current)
         ):
             return False
         if entry.get("cascade"):
-            return _has_correction_owner_entry(stored) if key in CORRECTION_KEYS else True
+            return has_pending_correction(stored) if key in CORRECTION_KEYS else True
         owner = entry.get("owner")
         # No owner: stored before passes owned their entries; shown until the
         # refresh at HA start drops it, as before - except on a correction key.
@@ -2547,8 +2562,8 @@ class SuggestionEngine:
         )
         pause_based = None
         _op_opts = self._entry_options()
-        if self.device_type in OFF_DELAY_SUGGESTION_TYPES and not _has_correction_owner_entry(
-            self.profile_store.get_suggestions() or {}
+        if self.device_type in OFF_DELAY_SUGGESTION_TYPES and not has_pending_correction(
+            self.profile_store.get_suggestions() or {}, self.current_settings(_op_opts)
         ):
             # Off Delay must outlast the longest genuine pause or a single cycle
             # gets split in two; no pause evidence, no suggestion.
@@ -2824,6 +2839,14 @@ class SuggestionEngine:
             if val > 0:
                 return val
         return 2.0
+
+    def current_settings(self, options: dict[str, Any] | None = None) -> dict[str, Any]:
+        """The values in force: ``options`` (this pass's, by default) with every
+        suggestible key resolved as the detector runs it, set or not."""
+        from .detector_config import effective_option_values  # noqa: PLC0415
+
+        opts = self._entry_options() if options is None else options
+        return {**opts, **effective_option_values(opts, self.device_type or "")}
 
     def _effective_thresholds(self, options: dict[str, Any]) -> dict[str, Any]:
         """Stop, start and off delay as the detector runs them, set or not.

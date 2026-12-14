@@ -66,9 +66,11 @@ class OkResponse(TypedDict):
 
 class CancelCycleResponse(OkResponse, total=False):
     """``error`` is ``cycle_changed`` when ``cycle_token`` named another cycle
-    (Cancel and Finish)."""
+    (Cancel and Finish). ``outcome`` is ``recording`` when the press only stopped
+    a manual recording."""
 
     error: str
+    outcome: str
 
 
 class TerminateCycleResponse(CancelCycleResponse, total=False):
@@ -77,8 +79,6 @@ class TerminateCycleResponse(CancelCycleResponse, total=False):
     interrupted unless its programme's length promotes it), ``stopped`` (a hand
     end: WashData could not confirm the programme had ended, its length is not
     learned) or ``recording`` (only a manual recording was stopped)."""
-
-    outcome: str
 
 
 # ─── Devices ────────────────────────────────────────────────────────────────────

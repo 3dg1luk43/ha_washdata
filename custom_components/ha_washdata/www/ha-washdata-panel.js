@@ -15364,7 +15364,9 @@ class HaWashdataPanel extends HTMLElement {
             const r = await this._ws({ type: `${_DOMAIN}/cancel_cycle`, entry_id: eid, cycle_token: cycleToken });
             if (r && r.ok === false && r.error === 'cycle_changed') { this._showToast(this._tText('toast.cancel_cycle_changed', {}, 'That cycle has already ended. Nothing was cancelled.'), 'error'); await this._fetchAll(); return; }
             if (r && r.ok === false) { this._showToast(this._tText('toast.cancel_no_cycle', {}, 'No active cycle to cancel'), 'error'); return; }
-            this._showToast(this._tText('toast.cycle_cancelled', {}, 'Cycle cancelled'));
+            // Only a recording stopped: no cycle was cancelled (PR #558 review).
+            if (r && r.outcome === 'recording') this._showToast(this._tText('toast.recording_stopped', {}, 'Recording stopped'));
+            else this._showToast(this._tText('toast.cycle_cancelled', {}, 'Cycle cancelled'));
             await this._fetchAll();
           } catch (e) { this._showToast(this._tText('msg.toast_cancel_failed', {error: e.message || e}, 'Cancel failed: ' + (e.message || e)), 'error'); }
         },

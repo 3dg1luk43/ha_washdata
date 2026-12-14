@@ -362,7 +362,8 @@ async def test_a_cancel_opened_on_one_recording_never_stops_the_next(
     assert token_b and token_b != token_a
     assert await _cancel(token_a) == {"ok": False, "error": "cycle_changed"}
     assert manager.recorder.is_recording, "B keeps recording"
-    assert await _cancel(token_b) == {"ok": True}
+    # Only a recording stopped: the reply says so (PR #558 review round 41).
+    assert await _cancel(token_b) == {"ok": True, "outcome": "recording"}
     assert not manager.recorder.is_recording
 
 
