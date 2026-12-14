@@ -1212,8 +1212,10 @@ class WashDataCard extends HTMLElement {
     const st = (r) => (r && hass.states[r]) || null;
     const ok = (o) => o && !INACTIVE_STATES.includes(String(o.state).toLowerCase()) && o.state !== "";
     const out = [];
-    // A pause seen before the cycle went idle is not the next run's (PR #558 review).
-    if (!vm.isActive) this._prevState = undefined;
+    // A pause or resume seen before the cycle went idle is not the next run's: a
+    // run that ended in a user pause read the next start as its resume (PR #558
+    // review). As on a change of appliance.
+    if (!vm.isActive) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; this._prevState = undefined; this._pauseReturn = undefined; }
     if (vm.isActive) {
       const el = st(roles.elapsed);
       if (flags.showElapsed && ok(el)) out.push(this._t("card.elapsed", { time: this._fmtState(el) }, "Elapsed " + this._fmtState(el)));

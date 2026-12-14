@@ -7300,10 +7300,15 @@ class CycleDetector:
         # stored end is never before it, and that report is in the trace at its
         # power (PR #558 review). Kept through the trailing trim, which drops a
         # reading AT Stop. A kept tail (a dishwasher's drying allowance) that
-        # already reaches past it stays as it is.
+        # already reaches past it keeps its end and takes the report in time order
+        # (a later kept reading follows it; none already at its instant). Cancel
+        # stores its end at the last activity too, so the same (round 41).
         dropped_end: tuple[datetime, float] | None = None
         dropped = self._dropped_active_at
-        if end_gate == EndGate.USER_FINISH and dropped is not None and dropped <= timestamp:
+        if (
+            end_gate in (EndGate.USER_FINISH, EndGate.USER_CANCEL)
+            and dropped is not None and dropped <= timestamp
+        ):
             level = self._dropped_active_w
             if level is None or level < float(self._config.stop_threshold_w):
                 level = float(self._config.stop_threshold_w)
@@ -7315,7 +7320,15 @@ class CycleDetector:
                 if dropped_end is not None and end_time < dropped_end[0]:
                     end_time = dropped_end[0]
                 readings = [r for r in readings if r[0] <= end_time]
-            if dropped_end is not None and dropped_end[0] == end_time:
+            last_active = self._last_active_time
+            if dropped_end is not None and (
+                dropped_end[0] == end_time
+                or (
+                    last_active is not None and last_active < dropped_end[0] < end_time
+                    and any(t > dropped_end[0] for t, _p in readings)
+                    and all(t != dropped_end[0] for t, _p in readings)
+                )
+            ):
                 readings = sorted([*readings, dropped_end], key=lambda r: r[0])
             else:
                 dropped_end = None

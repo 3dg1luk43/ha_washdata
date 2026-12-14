@@ -510,6 +510,29 @@ test('a change from running to ending keeps the running anchor (PR #558 review)'
   await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
 });
 
+test('a cycle that ended in a user pause does not move the next cycle\'s finish time (PR #558 review)', async ({ page }) => {
+  // Round 41: cycle A ended while paused by the user; the card kept that pause
+  // through idle and took cycle B's start (12:00) as a resume, counting the 10 min
+  // read at 11:59 from 12:00 (12:10) instead of from the reading (12:09).
+  const at = (min: number) => new Date(NOW.getTime() + min * 60000).toISOString();
+  const data: any = device('user_paused', [], ALL);
+  data.states['sensor.other_remaining'] = { state: '30', attributes: { unit_of_measurement: 'min' }, last_changed: at(-40) };
+  await mount(page, { ...DETAIL, show_finish_time: true, time_entity: 'sensor.other_remaining' }, { ...data, timeFormat: '24' });
+  const meta = card(page).locator('#meta');
+  await expect(meta).not.toContainText('Done at');
+  const update = (states: Record<string, unknown>) => page.evaluate((s: any) => {
+    const el = (window as any).__card;
+    el.hass = { ...el._hass, states: { ...el._hass.states, ...s } };
+  }, states);
+  await update({ 'sensor.dw_state': { state: 'off', attributes: {}, last_changed: at(-5), last_updated: at(-5) } });
+  await expect(meta).not.toContainText('Done at');
+  await update({
+    'sensor.other_remaining': { state: '10', attributes: { unit_of_measurement: 'min' }, last_changed: at(-1) },
+    'sensor.dw_state': { state: 'starting', attributes: {}, last_changed: at(0), last_updated: at(0) },
+  });
+  await expect(meta).toContainText('Done at 12:09');
+});
+
 test('a pace of one cycle a week is singular', async ({ page }) => {
   // PR #558 review round 17: the card's text had no plural forms.
   const d = device('off', [], ALL) as any;
