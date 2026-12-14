@@ -94,6 +94,7 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 import argparse  # noqa: E402
 import json  # noqa: E402
+import math  # noqa: E402
 import random  # noqa: E402
 import sys  # noqa: E402
 from collections import defaultdict  # noqa: E402
@@ -473,6 +474,10 @@ def _live_end(
         stored_s = float(cycle.get("duration") or 0.0)
     except (TypeError, ValueError, OverflowError):
         kept_s = stored_s = 0.0
+    # A non-finite length is a missing one: inf made every piece "another length"
+    # and NaN skipped the span stand-in (PR #558 review).
+    kept_s = kept_s if math.isfinite(kept_s) else 0.0
+    stored_s = stored_s if math.isfinite(stored_s) else 0.0
     if stored_s <= 0:
         # No stored length: the trace's own span stands in, so a short piece is
         # still caught and the arm does not learn the whole export (PR #558 review).

@@ -367,6 +367,11 @@ def _switching_rows(job: tuple[str, bool, bool]) -> list[dict[str, Any]]:
             # score, counted apart from a failed replay (PR #558 review).
             rows.append({"device_type": device_type, "no_kept": True})
             continue
+        if not (sim.get("outcome") or {}).get("detected"):
+            # The detector never left OFF: no cycle, so no switch to score and no
+            # finish notification sent. Counted apart (PR #558 review).
+            rows.append({"device_type": device_type, "undetected": True})
+            continue
         right = [s == label for s in shown]
         # What the finish notification names (manager._async_cycle_end_steps): the
         # cycle-end label verdict when it passes, else the programme displayed at
@@ -528,7 +533,8 @@ def _print_bypass(total: Counter, loo: bool) -> None:
 def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
     skipped = Counter(str(r.get("device_type")) for r in rows if r.get("skipped"))
     no_kept = Counter(str(r.get("device_type")) for r in rows if r.get("no_kept"))
-    rows = [r for r in rows if not r.get("skipped") and not r.get("no_kept")]
+    undetected = Counter(str(r.get("device_type")) for r in rows if r.get("undetected"))
+    rows = [r for r in rows if not (r.get("skipped") or r.get("no_kept") or r.get("undetected"))]
     print(f"live switching replay ({'LOO' if loo else 'IN-SAMPLE (flattering)'}),"
           " labelled cycles")
     if skipped:
@@ -537,6 +543,9 @@ def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
     if no_kept:
         per = ", ".join(f"{k} {v}" for k, v in sorted(no_kept.items()))
         print(f"replays with no kept piece (every piece discarded): {sum(no_kept.values())} ({per})")
+    if undetected:
+        per = ", ".join(f"{k} {v}" for k, v in sorted(undetected.items()))
+        print(f"replays never detected (no cycle started): {sum(undetected.values())} ({per})")
     hdr = (f"{'scope':<18}{'n':>5}{'commit':>8}{'1st right':>11}{'end right':>11}"
            f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'rec/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
            f"{'min':>6}")
@@ -631,7 +640,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.switching:
         rows = [r for part in _map(_switching_rows, jobs, args.jobs) for r in part]
-        if not any(not r.get("skipped") and not r.get("no_kept") for r in rows):
+        if not any(
+            not (r.get("skipped") or r.get("no_kept") or r.get("undetected")) for r in rows
+        ):
             if rows:
                 # Every replay failed: said as such, and its rows kept, not taken
                 # for a corpus with nothing to replay (PR #558 review).

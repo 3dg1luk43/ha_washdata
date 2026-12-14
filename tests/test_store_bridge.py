@@ -72,6 +72,8 @@ class FakeClient:
         return None
     def last_refusal(self):
         return None
+    def last_create_unconfirmed(self):
+        return False
     def verified_uid(self, rt):
         return self.token_uid if rt == self.last_refresh_token else None
     async def get_cycle(self, cid):

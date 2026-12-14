@@ -19,7 +19,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -36,18 +37,21 @@ FAIL=0
 pass() { echo "  PASS  $1"; }
 fail() { echo "  FAIL  $1"; FAIL=1; }
 
+# The log check reads only this run: an old rejection in a --reuse box's log is
+# not this run's (PR #558 review).
+SINCE=$(date -u +%Y-%m-%dT%H:%M:%S)
 echo "== a Threshold Device and a pump, Stop under the standby draw"
-ENTRY_T=$($HACTL setup-device --name "Fix Threshold" --type other --power-sensor sensor.fix_threshold_power | tail -1)
-ENTRY_P=$($HACTL setup-device --name "Fix Pump" --type pump --power-sensor sensor.fix_pump_power | tail -1)
+ENTRY_T=$("${HACTL[@]}" setup-device --name "Fix Threshold" --type other --power-sensor sensor.fix_threshold_power | tail -1)
+ENTRY_P=$("${HACTL[@]}" setup-device --name "Fix Pump" --type pump --power-sensor sensor.fix_pump_power | tail -1)
 for E in "$ENTRY_T" "$ENTRY_P"; do
-  $HACTL set-options "$E" stop_threshold_w=0.5 start_threshold_w=5 off_delay=180 > /dev/null
+  "${HACTL[@]}" set-options "$E" stop_threshold_w=0.5 start_threshold_w=5 off_delay=180 > /dev/null
 done
 
 # Seed a history through `import_config`: the device's own export with its cycles
 # (and, on the pump, the stored suggestions an older build left) replaced. The
 # import purges what is not live and refreshes the suggestions on the real store.
 seed() {  # seed <entry> <history: fault|plain> <python dict literal of suggestions>
-  $HACTL ws ha_washdata/export_config entry_id="$1" > "$TMP/export.json"
+  "${HACTL[@]}" ws ha_washdata/export_config entry_id="$1" > "$TMP/export.json"
   "$PY" - "$TMP/export.json" "$2" "$3" > "$TMP/import.json" <<'PYS'
 import ast, json, sys
 reply = json.load(open(sys.argv[1]))
@@ -74,7 +78,7 @@ data["past_cycles"] = [cycle(i, stuck=fault and i >= 5) for i in range(13)]
 data["suggestions"] = sugg
 print(json.dumps(doc))
 PYS
-  $HACTL import "$1" "$TMP/import.json" > "$TMP/import_reply.json"
+  "${HACTL[@]}" import "$1" "$TMP/import.json" > "$TMP/import_reply.json"
 }
 seed "$ENTRY_T" fault "{}"
 seed "$ENTRY_P" plain "{
@@ -83,7 +87,7 @@ seed "$ENTRY_P" plain "{
   'min_power': {'value': 1.4, 'owner': 'detection', 'reason': 'seed'},
 }"
 keys() {  # keys <entry> -> the visible suggestion keys, sorted
-  $HACTL ws ha_washdata/get_suggestions entry_id="$1" \
+  "${HACTL[@]}" ws ha_washdata/get_suggestions entry_id="$1" \
     | "$PY" -c 'import json,sys; r=json.load(sys.stdin); print(" ".join(sorted(s["key"] for s in r["suggestions"])))'
 }
 
@@ -108,7 +112,7 @@ esac
 # The reply carries the export as a JSON string in `json_data`, as seed() reads it;
 # a missing store or suggestions map fails rather than reading as empty (PR #558
 # review: `.get("data")` on the reply was always empty, so this could not fail).
-STORED=$($HACTL ws ha_washdata/export_config entry_id="$ENTRY_P" | "$PY" -c '
+STORED=$("${HACTL[@]}" ws ha_washdata/export_config entry_id="$ENTRY_P" | "$PY" -c '
 import json, sys
 s = json.loads(json.load(sys.stdin)["json_data"])["data"]["suggestions"]
 assert isinstance(s, dict), type(s)
@@ -121,13 +125,13 @@ esac
 
 echo
 echo "== the #458 pass fired on the Threshold Device, flagged as a correction"
-FLAG=$($HACTL ws ha_washdata/get_suggestions entry_id="$ENTRY_T" \
+FLAG=$("${HACTL[@]}" ws ha_washdata/get_suggestions entry_id="$ENTRY_T" \
   | "$PY" -c 'import json,sys; r=json.load(sys.stdin); print({s["key"]: (s.get("correction"), s.get("suggested")) for s in r["suggestions"]}.get("stop_threshold_w"))')
 [ "$FLAG" = "(True, 1.25)" ] && pass "Stop 1.25 W offered as a correction" || fail "stop_threshold_w: $FLAG"
 
 echo
 echo "== the correction keys cannot be muted"
-LOCK=$($HACTL ws ha_washdata/set_suggestion_lock entry_id="$ENTRY_T" key=stop_threshold_w locked=true 2>&1 || true)
+LOCK=$("${HACTL[@]}" ws ha_washdata/set_suggestion_lock entry_id="$ENTRY_T" key=stop_threshold_w locked=true 2>&1 || true)
 if grep -q not_mutable <<< "$LOCK"; then
   pass "a lock on Stop is refused (not_mutable)"
 else
@@ -136,24 +140,24 @@ fi
 
 echo
 echo "== Dismiss keeps the correction"
-$HACTL ws ha_washdata/clear_suggestions entry_id="$ENTRY_T" > /dev/null
+"${HACTL[@]}" ws ha_washdata/clear_suggestions entry_id="$ENTRY_T" > /dev/null
 GOT=$(keys "$ENTRY_T")
 case " $GOT " in *" stop_threshold_w "*) pass "the fix is still offered" ;; *) fail "after Dismiss: $GOT" ;; esac
 
 echo
 echo "== Apply fix writes it, after the pass confirms it again"
-$HACTL ws ha_washdata/apply_suggestions entry_id="$ENTRY_T" \
+"${HACTL[@]}" ws ha_washdata/apply_suggestions entry_id="$ENTRY_T" \
   keys='["stop_threshold_w"]' values='{"stop_threshold_w": 1.25}' > "$TMP/apply.json" || true
 APPLIED=$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r.get("success"), r.get("applied"))' "$TMP/apply.json")
 [ "$APPLIED" = "True ['stop_threshold_w']" ] && pass "written" || fail "apply: $APPLIED"
 sleep 3
-SRC=$($HACTL ws ha_washdata/get_settings_changelog entry_id="$ENTRY_T" \
+SRC=$("${HACTL[@]}" ws ha_washdata/get_settings_changelog entry_id="$ENTRY_T" \
   | "$PY" -c 'import json,sys; r=json.load(sys.stdin); print(next((c.get("source") for c in r["changelog"] if c.get("key") == "stop_threshold_w"), None))')
 [ "$SRC" = "apply_suggestions" ] && pass "the history row says apply_suggestions" || fail "history source: $SRC"
 
 echo
 echo "== no schema rejection in the log (item 316 class)"
-ERRS=$($HACTL errors) || { fail "the log could not be read"; ERRS=""; }
+ERRS=$("${HACTL[@]}" errors --since "$SINCE") || { fail "the log could not be read"; ERRS=""; }
 if [[ "$ERRS" == "no log at "* ]]; then
   fail "no log to check ($ERRS)"
 elif grep -iE "set_suggestion_lock|apply_suggestions|clear_suggestions|import_config|MultipleInvalid" <<< "$ERRS"; then

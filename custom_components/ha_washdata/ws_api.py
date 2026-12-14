@@ -1335,9 +1335,12 @@ async def _async_set_panel_in_sidebar_locked(hass: HomeAssistant, shown: bool) -
     # Published in the panel config as it is now: a panel save during the await
     # may have replaced it (PR #558 review).
     _panel_data(hass).setdefault("panel", {})["show_in_sidebar"] = bool(shown)
-    from .frontend import async_update_panel_sidebar  # pylint: disable=import-outside-toplevel
+    # pylint: disable-next=import-outside-toplevel
+    from .frontend import async_persist_ha_sidebar_override, async_update_panel_sidebar
 
     applied = async_update_panel_sidebar(hass, bool(shown)) is not False
+    # HA's own sidebar setting dropped and on disk before it counts (PR #558 review).
+    applied = await async_persist_ha_sidebar_override(hass) and applied
     # Saved but not applied: a form submitting the same choice retries it.
     hass.data[_SIDEBAR_APPLY_PENDING_KEY] = not applied
     return applied

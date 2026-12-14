@@ -360,7 +360,18 @@ def _ps_argv(args: str) -> list[str]:
                 # An existing joined path wins over the ".sh" guess below: a
                 # directory may end in .sh ("/tmp/wash.sh checkout/...", PR #558 review).
                 return [*words[:j], joined, *words[k + 1:]]
-            if j < k and (os.path.isfile(words[j]) or words[j].endswith(".sh")):
+            # A relative fragment ending in the box's own directory, after an
+            # operand not on disk here, is a path with a space launched from another
+            # directory (``bash 'wash.sh checkout/devtools/testbox/smoke.sh'``):
+            # read as the box script, so the ambiguity never resets an active box
+            # (PR #558 review).
+            split_box_path = (
+                not os.path.isfile(words[j]) and not words[k].startswith("/")
+                and words[k].endswith("devtools/testbox/" + os.path.basename(words[k]))
+            )
+            if j < k and not split_box_path and (
+                os.path.isfile(words[j]) or words[j].endswith(".sh")
+            ):
                 # The operand is a whole script already (``bash /tmp/driver.sh
                 # ./check_x.sh``): the box script is its argument, not part of its
                 # path (PR #558 review).

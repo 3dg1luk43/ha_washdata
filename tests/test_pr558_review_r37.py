@@ -400,7 +400,11 @@ async def test_a_failed_checkpoint_retries_without_another_reading(hass) -> None
     assert len((await rec._store.async_load())["buffer"]) == 1  # noqa: SLF001
 
     # Retired (unload): no retry of an instance that takes no more readings.
-    with patch.object(Store, "_async_write_data", _fail):
+    from custom_components.ha_washdata import recorder as rec_mod  # noqa: PLC0415
+
+    with patch.object(Store, "_async_write_data", _fail), patch.object(
+        rec_mod, "_RETIRE_RETRY_DELAY_S", 0.0
+    ):
         await rec.async_flush(retire=True)
     assert rec._store._data is None  # noqa: SLF001
 

@@ -556,10 +556,16 @@ def options_predate_unload_switch(options_version: Any) -> bool:
     ``[:2]`` is a KeyError since Python 3.12, PR #558 review)."""
     if not isinstance(options_version, (list, tuple)) or len(options_version) < 2:
         return True
-    try:
-        return tuple(int(v) for v in options_version[:2]) < UNLOAD_SWITCH_OPTIONS_VERSION
-    except (TypeError, ValueError, IndexError, OverflowError):
+    # Whole numbers only: ``int()`` read 17.5 as 17 and "17" as 17, so a malformed
+    # marker took the modern path (PR #558 review). A bool is no version either.
+    parts = options_version[:2]
+    if not all(
+        (isinstance(v, int) and not isinstance(v, bool))
+        or (isinstance(v, float) and v.is_integer())
+        for v in parts
+    ):
         return True
+    return tuple(int(v) for v in parts) < UNLOAD_SWITCH_OPTIONS_VERSION
 
 
 def _fold_unload_reminder_payload(

@@ -265,9 +265,17 @@ def anticrease_tail_evidence(
             # pulsed tails of two, from an import) adds no pulses, and an
             # unreadable heater-relative figure no habit, without costing the
             # reference its other half or the others theirs (PR #558 review).
+            # Nor more tails than members, when the member count is there (PR #558
+            # review).
+            ref_n = _whole_count(ref.get("n")) if ref.get("n") is not None else None
             ref_tails5 = _whole_count(ref.get("tails5"))
             ref_pulsed = _whole_count(ref.get("pulsed"))
-            if ref_tails5 is not None and ref_pulsed is not None and ref_pulsed <= ref_tails5:
+            if (
+                ref_tails5 is not None and ref_pulsed is not None
+                and ref_pulsed <= ref_tails5
+                and ("n" not in ref or ref.get("n") is None
+                     or (ref_n is not None and ref_tails5 <= ref_n))
+            ):
                 tails5 += ref_tails5
                 pulsed += ref_pulsed
             try:

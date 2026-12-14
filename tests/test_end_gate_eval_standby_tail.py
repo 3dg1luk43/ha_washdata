@@ -127,4 +127,6 @@ def test_the_keepalives_are_listed_as_synthetic() -> None:
             {"power_data": [[t, p] for t, p in pts], "synthetic_offsets": []}, pts, 1.0,
             1.25, 30.0, cadence, False, lambda a, _b: [a + 615.0], "dishwasher",
         )
-        assert "synthetic_offsets" not in other
+        # They add none; the source's (empty) list is the head's provenance and
+        # stays (PR #558 review round 38).
+        assert other["synthetic_offsets"] == []

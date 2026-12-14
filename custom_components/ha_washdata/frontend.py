@@ -52,6 +52,8 @@ PANEL_URL_PATH = "ha-washdata"
 # #547: the registration arguments, kept to show / hide the sidebar entry live.
 PANEL_KWARGS_KEY = "ha_washdata_panel_kwargs"
 PANEL_REGISTERED_KEY = "ha_washdata_panel_registered"
+# A removal of HA's own sidebar setting not yet read back from its file (PR #558).
+_HA_OVERRIDE_SAVE_OWED_KEY = "ha_washdata_ha_sidebar_override_save_owed"
 # Per-language panel translations are served straight from the integration's
 # translations/panel/ directory (one {lang}.json per language). The panel fetches
 # only the user's language + en fallback, instead of one monolithic bundle.
@@ -886,6 +888,41 @@ def _clear_ha_sidebar_override(hass: HomeAssistant, frontend: Any) -> None:
         store.async_delay_save(
             lambda: hass.data[config_key], getattr(frontend, "PANELS_SAVE_DELAY", 10)
         )
+        # Owed until a save is read back: the delayed one alone could be lost to a
+        # crash after the change was reported applied (PR #558 review).
+        hass.data[_HA_OVERRIDE_SAVE_OWED_KEY] = True
+
+
+async def async_persist_ha_sidebar_override(hass: HomeAssistant) -> bool:
+    """Write HA's panel settings now and read them back, when a removal of its
+    sidebar setting is owed (``_clear_ha_sidebar_override``). False when the file
+    still carries WashData's ``show_in_sidebar`` (HA's Store logs a failed write and
+    returns normally); the removal stays owed for the retry. Never raises."""
+    if not hass.data.get(_HA_OVERRIDE_SAVE_OWED_KEY):
+        return True
+    try:
+        from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
+        from homeassistant.helpers.storage import Store  # pylint: disable=import-outside-toplevel
+
+        config_key = getattr(frontend, "DATA_PANELS_CONFIG", None)
+        store_key = getattr(frontend, "DATA_PANELS_STORE", None)
+        store = hass.data.get(store_key) if store_key is not None else None
+        panels_config = hass.data.get(config_key) if config_key is not None else None
+        if store is None or not isinstance(panels_config, dict):
+            hass.data.pop(_HA_OVERRIDE_SAVE_OWED_KEY, None)
+            return True
+        await store.async_save(panels_config)
+        on_disk = await Store(
+            hass, store.version, store.key, minor_version=getattr(store, "minor_version", 1)
+        ).async_load()
+        ours = on_disk.get(PANEL_URL_PATH) if isinstance(on_disk, dict) else None
+        if isinstance(ours, dict) and "show_in_sidebar" in ours:
+            raise RuntimeError("HA's panel settings did not reach the disk")
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _LOGGER.warning("Could not save Home Assistant's WashData sidebar setting: %s", exc)
+        return False
+    hass.data.pop(_HA_OVERRIDE_SAVE_OWED_KEY, None)
+    return True
 
 
 def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:

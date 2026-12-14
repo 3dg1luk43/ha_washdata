@@ -18,6 +18,8 @@
  *   after_comments: [{body, user?, author_association?}] posted right after the
  *         item's comments are listed for the ``after_comments_at``-th time (default
  *         the first): another run, or a maintainer, writing while this one runs.
+ *   vanish_after_listing: the item's comments are deleted right after each listing
+ *         (another run cleaning up): a later delete of one is a 404.
  *   fail: { method: status } makes that call on the item throw (a 503, say), before
  *         any side effect. Methods: get, pullsGet, listComments, listEvents, listFiles,
  *         addLabels, removeLabel, createComment, updateComment, deleteComment, update,
@@ -59,6 +61,7 @@ for (const it of spec.items || []) {
     before_get: it.before_get || null,
     after_comments: it.after_comments || null,
     after_comments_at: it.after_comments_at || 1,
+    vanish_after_listing: !!it.vanish_after_listing,
     // Applied right after the script comments on the item: a maintainer labelling
     // the issue while the notice is posted.
     after_notice: it.after_notice || null,
@@ -122,7 +125,8 @@ const github = {
       listForRepo: async ({ state = 'open', since }) => {
         const listed = [...items.values()]
           .filter(it => state === 'all' || it.state === state)
-          .filter(it => !since || it.updated_at >= since);
+          // As instants: as text, 12:00:00Z sorted after 12:00:00.500Z (PR #558 review).
+          .filter(it => !since || Date.parse(it.updated_at) >= Date.parse(since));
         const data = listed.map(issueView);
         applyAfterList(listed);
         return { data };
@@ -146,10 +150,17 @@ const github = {
         it.labels = it.labels.filter(l => l !== name);
         writes.push({ op: 'removeLabel', number: it.number, name });
       },
-      listComments: async ({ issue_number }) => {
+      // One page per call, as GitHub serves it (30 by default, at most 100):
+      // ``github.paginate`` reads them all, a direct call only the first (PR #558
+      // review). The hooks below count whole listings (their first page).
+      listComments: async ({ issue_number, per_page = 30, page = 1 }) => {
         const it = failIf(need(issue_number), 'listComments');
-        const data = [...it.comments];
+        const size = Math.min(Math.max(1, per_page), 100);
+        const data = it.comments.slice((page - 1) * size, page * size);
+        if (page > 1) return { data };
         it.listings += 1;
+        // Another run deleted them right after this listing (PR #558 review).
+        if (it.vanish_after_listing) it.comments = [];
         if (it.after_comments && it.listings >= it.after_comments_at) {
           for (const c of it.after_comments) {
             it.comments.push({
@@ -194,6 +205,11 @@ const github = {
             return;
           }
         }
+        // Already gone (another run deleted it): GitHub answers 404, which the
+        // workflows tolerate (PR #558 review).
+        const e = new Error(`no comment ${comment_id}`);
+        e.status = 404;
+        throw e;
       },
       update: async ({ issue_number, state }) => {
         const it = failIf(need(issue_number), 'update');
@@ -225,7 +241,16 @@ const github = {
       listReleases: async () => ({ data: spec.releases || [] }),
     },
   },
-  paginate: async (fn, params) => (await fn(params)).data,
+  paginate: async (fn, params) => {
+    if (fn !== github.rest.issues.listComments) return (await fn(params)).data;
+    const size = Math.min(Math.max(1, (params && params.per_page) || 30), 100);
+    const out = [];
+    for (let page = 1; ; page += 1) {
+      const { data } = await fn({ ...params, page });
+      out.push(...data);
+      if (data.length < size) return out;
+    }
+  },
 };
 const outputs = {};
 const core = {

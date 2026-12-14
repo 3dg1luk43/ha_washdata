@@ -3994,6 +3994,10 @@ class ProfileStore:
         # past them it competes for the Stop slots.
         self._cap_settings_log(log)
         self._data["settings_changelog"] = log
+        # Rows a cap evicts stay at hand while any record's save is pending: two
+        # writers under different locks whose saves both fail put back each
+        # other's evictions too (PR #558 review).
+        self._settings_writes_pending = getattr(self, "_settings_writes_pending", 0) + 1
         try:
             await self.async_save()
         except BaseException:
@@ -4008,11 +4012,31 @@ class ProfileStore:
             # snapshot put back took them out (PR #558 review).
             self._rollback_settings_rows(inserted, before, sources_before, sources, _age, log)
             raise
+        finally:
+            self._settings_writes_pending -= 1
+            if self._settings_writes_pending <= 0:
+                self._settings_writes_pending = 0
+                self.__dict__.pop("_settings_evicted", None)
+                self.__dict__.pop("_settings_rolled_back", None)
 
     def _cap_settings_log(self, log: list[Any]) -> None:
-        """Cut a newest-first settings log to its cap, in place (see the caller)."""
+        """Cut a newest-first settings log to its cap, in place (see the caller).
+        The rows it drops are kept in ``_settings_evicted`` while a record's save
+        is pending, for a rollback (PR #558 review)."""
         if len(log) <= self.SETTINGS_CHANGELOG_MAX:
             return
+        before_cap = list(log)
+        try:
+            self._cap_settings_log_inner(log)
+        finally:
+            kept = {id(r) for r in log}
+            evicted: dict[int, Any] = self.__dict__.setdefault("_settings_evicted", {})
+            for row in before_cap:
+                if id(row) not in kept:
+                    evicted[id(row)] = row
+
+    def _cap_settings_log_inner(self, log: list[Any]) -> None:
+        """:meth:`_cap_settings_log`'s cut."""
         from .suggestion_engine import (  # noqa: PLC0415
             is_effective_stop_row,
             stop_threshold_changes,
@@ -4045,17 +4069,32 @@ class ProfileStore:
         ``written`` (the log it wrote) is still the store's, and each source it set
         back to the previous one while that is still its entry."""
         mine = {id(r) for r in inserted}
+        # This call's rows are out for good: another writer's snapshot that still
+        # holds one does not put it back (PR #558 review).
+        dead: dict[int, Any] = self.__dict__.setdefault("_settings_rolled_back", {})
+        for row in inserted:
+            dead[id(row)] = row
         cur = self._data.get("settings_changelog")
         kept = [r for r in cur if id(r) not in mine] if isinstance(cur, list) else []
         if cur is written:
             # A wipe or an import that replaced the log meanwhile keeps its own: the
             # old rows put back reappeared in a history just cleared (PR #558 review).
+            # Every row a pending write's cap evicted comes back too, so two failed
+            # writes keep the whole saved log (PR #558 review).
             seen = {id(r) for r in kept}
-            kept += [r for r in before if id(r) not in seen]
+            pool = list(getattr(self, "_settings_evicted", {}).values())
+            for row in [*before, *pool]:
+                if id(row) not in seen and id(row) not in dead:
+                    seen.add(id(row))
+                    kept.append(row)
         kept.sort(key=age, reverse=True)
         # Another writer's row kept beside the ones put back stays within the cap
         # (PR #558 review); a lone failed write gets its own log back.
         self._cap_settings_log(kept)
+        if cur is written:
+            # In place: a later rollback of another writer still sees its log.
+            cur[:] = kept
+            kept = cur
         self._data["settings_changelog"] = kept
         cur_src = self._data.get("settings_sources")
         if not isinstance(cur_src, dict):
@@ -8785,6 +8824,9 @@ class ProfileStore:
             c for c in self.iter_evidence_cycles()
             if c.get("profile_name") == profile_name
             and c.get("status") in ("completed", "force_stopped")
+            # A Cancel is never the template, a legacy golden one included (PR
+            # #558 review).
+            and c.get("termination_reason") != TerminationReason.USER_CANCEL
             and isinstance(c.get("power_data"), list) and len(c["power_data"]) >= 3
         ]
         if not cands:
@@ -9019,8 +9061,9 @@ class ProfileStore:
         Offloads heavy DTW/normalization to executor.
 
         ``keep_saved`` (a Stop change, where the runs are unchanged): a build that
-        makes no curve of its runs keeps the envelope it had (PR #558 review). A
-        build with no runs left, or one a newer build superseded, still has none.
+        makes no curve of its runs keeps the envelope it had (PR #558 review), and
+        one that finds no runs changes nothing. Otherwise a build with no runs
+        left, or one a newer build superseded, still has none.
 
         A no-op when nothing it reads changed since this profile's last successful
         build (:meth:`_envelope_inputs`): the build is deterministic, so it would
@@ -9132,6 +9175,12 @@ class ProfileStore:
         shape_cycles = shape_real + ref_cycles
 
         if not shape_cycles:
+            if keep_saved:
+                # The Stop sweep lists only programmes with runs: none here means a
+                # rename gave the name to another one meanwhile (one imported as an
+                # envelope only, say), whose template is not this sweep's to drop.
+                # The edit that moved the runs rebuilds on its own (PR #558 review).
+                return False
             if profile_name in self._data.get("envelopes", {}):
                 del self._data["envelopes"][profile_name]
             # No run shapes it any more: the length set by hand is the program's
@@ -11966,7 +12015,19 @@ class ProfileStore:
                 and sample_cycle.get("termination_reason") == TerminationReason.USER_CANCEL
             ):
                 sample_cycle = None  # a Cancel is never the template (PR #558 review)
-            # Fallback: find ANY completed cycle labeled with this profile
+            # Fallback: the pinned golden run when there is one (the pin keeps the
+            # envelope off), else ANY completed cycle labeled with this profile.
+            if not sample_cycle and name in golden_profiles:
+                traced = traced_by_profile.get(name) or []
+                sample_cycle = next(
+                    (
+                        c for c, eff in zip(traced, _effective_golden_flags(traced))
+                        if eff and c.get("status") in ("completed", "force_stopped")
+                        and isinstance(c.get("ml_review"), dict)
+                        and bool(c["ml_review"].get("golden"))
+                    ),
+                    None,
+                )
             if not sample_cycle:
                 sample_cycle = labeled_by_profile.get(name)
             # Boost user-pinned "golden" cycles: when a profile has one, use
@@ -15275,6 +15336,17 @@ class ProfileStore:
                 # run is not that run's, and must not block the request moving onto
                 # it (an unticked 300.0 s twin of a ticked 300 s run, PR #558 review).
                 after = {k: v for k, v in after.items() if source_of.get(k, k) == k}
+            else:
+                # A merge likewise for a request taken from the file whose own run
+                # was not imported: a local request under that id is about a local
+                # run, and stays (PR #558 review).
+                after = {
+                    k: v for k, v in after.items()
+                    if not (
+                        k in backup_pending and k not in real_id_map
+                        and source_of.get(k, k) != k
+                    )
+                }
             moved_in: set[str] = set()
             for old_id, new_id in moves.items():
                 entry = before[old_id]

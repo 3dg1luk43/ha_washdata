@@ -18,7 +18,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 SENSOR="sensor.washdata_power"
 
 REUSE=0
@@ -33,9 +34,9 @@ fi
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%S)
 
 echo "== one device, compressed timing (README, \"Time compression\")"
-ENTRY=$($HACTL setup-device --name "Extend Check" --type washing_machine | tail -1)
+ENTRY=$("${HACTL[@]}" setup-device --name "Extend Check" --type washing_machine | tail -1)
 echo "entry: $ENTRY"
-$HACTL set-options "$ENTRY" \
+"${HACTL[@]}" set-options "$ENTRY" \
   power_sensor="$SENSOR" \
   start_threshold_w=20 \
   stop_threshold_w=5 \
@@ -46,12 +47,12 @@ $HACTL set-options "$ENTRY" \
   interrupted_min_seconds=5 \
   completion_min_seconds=5 > /dev/null
 
-state() { $HACTL state sensor.extend_check_state | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])'; }
+state() { "${HACTL[@]}" state sensor.extend_check_state | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["state"])'; }
 
 run_cycle() {
-  $HACTL set "$SENSOR" 0; sleep 2
-  for w in 250 300 320 310 300 280; do $HACTL set "$SENSOR" "$w"; sleep 3; done
-  $HACTL set "$SENSOR" 0
+  "${HACTL[@]}" set "$SENSOR" 0; sleep 2
+  for w in 250 300 320 310 300 280; do "${HACTL[@]}" set "$SENSOR" "$w"; sleep 3; done
+  "${HACTL[@]}" set "$SENSOR" 0
   for _ in $(seq 1 20); do
     s=$(state); [ "$s" != "running" ] && [ "$s" != "ending" ] && [ "$s" != "paused" ] && [ "$s" != "starting" ] && break
     sleep 3
@@ -63,8 +64,8 @@ echo
 echo "== a cycle, then readings under the Start Threshold after it ended"
 run_cycle
 sleep 3
-for w in 3 12 3; do $HACTL set "$SENSOR" "$w"; sleep 4; done
-$HACTL set "$SENSOR" 0
+for w in 3 12 3; do "${HACTL[@]}" set "$SENSOR" "$w"; sleep 4; done
+"${HACTL[@]}" set "$SENSOR" 0
 sleep 2
 
 echo
@@ -188,7 +189,7 @@ PYEOF
 
 echo
 echo "== the trim_cycle service (the panel trim's write lock, PR #539)"
-DEVICE=$($HACTL device-id --entry "$ENTRY")
+DEVICE=$("${HACTL[@]}" device-id --entry "$ENTRY")
 ENTRY="$ENTRY" HERE="$HERE" DEVICE="$DEVICE" "$PY" - <<'PYEOF' || FAIL=1
 import asyncio, os, sys
 sys.path.insert(0, os.environ["HERE"])
@@ -265,8 +266,16 @@ rm -f "$HERE/.extend_check_state"
 
 echo
 echo "== Home Assistant log"
-ERR=$($HACTL errors --since "$SINCE" 2>/dev/null | grep -i -E "ha_washdata|Traceback" || true)
-if [ -z "$ERR" ]; then echo "  PASS  no ha_washdata errors"; else echo "  FAIL  $ERR"; FAIL=1; fi
+# The scan's own status first: one that could not read the log (exit 2, no tzdata)
+# is no clean log (PR #558 review).
+if ! LOG=$("${HACTL[@]}" errors --since "$SINCE" 2>&1); then
+  echo "  FAIL  the log could not be scanned: $LOG"; FAIL=1
+elif [[ "$LOG" == "no log at "* ]]; then
+  echo "  FAIL  no log to check ($LOG)"; FAIL=1
+else
+  ERR=$(printf '%s\n' "$LOG" | grep -i -E "ha_washdata|Traceback" || true)
+  if [ -z "$ERR" ]; then echo "  PASS  no ha_washdata errors"; else echo "  FAIL  $ERR"; FAIL=1; fi
+fi
 
 echo
 [ "$FAIL" = 0 ] && echo "extend-end checks passed" || { echo "extend-end checks FAILED"; exit 1; }

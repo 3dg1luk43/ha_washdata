@@ -71,13 +71,33 @@ _SENSITIVE_KEYS = {
 _VALUE_FIELDS = ("old", "new", "value")
 
 
+# Who wrote a setting (``ws_api._record_option_changes``, the lifetime count
+# correction): kept in the two settings record shapes, a changelog row and a
+# ``settings_sources`` entry (PR #558 review). Any other ``source`` stays masked.
+_SETTINGS_WRITERS = frozenset({
+    "user", "set_options", "apply_suggestions", "store_download", "import_config",
+    "import_config_service", "import_config_selective", "undo_import", "reconfigure",
+})
+
+
+def _settings_writer(obj: dict[str, Any]) -> bool:
+    """Whether ``obj["source"]`` is a known writer of a settings record."""
+    if obj.get("source") not in _SETTINGS_WRITERS:
+        return False
+    if isinstance(obj.get("key"), str) and "new" in obj:
+        return True  # a changelog row
+    return set(obj) <= {"source", "timestamp", "value"} and "timestamp" in obj
+
+
 def _redact(obj: Any) -> Any:
     if isinstance(obj, dict):
         named = obj.get("key")
         names_sensitive = isinstance(named, str) and named in _SENSITIVE_KEYS
+        writer = _settings_writer(obj)
         return {
             k: "**REDACTED**"
-            if k in _SENSITIVE_KEYS or (names_sensitive and k in _VALUE_FIELDS)
+            if (k in _SENSITIVE_KEYS and not (k == "source" and writer))
+            or (names_sensitive and k in _VALUE_FIELDS)
             else _redact(v)
             for k, v in obj.items()
         }

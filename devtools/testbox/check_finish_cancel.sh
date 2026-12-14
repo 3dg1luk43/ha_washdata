@@ -21,7 +21,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 SENSOR="sensor.washdata_power"
 
 REUSE=0
@@ -40,7 +41,7 @@ SINCE=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)
 # Min Off Gap 600 s keeps the quiet wait from ending the cycle first. Milestones
 # off: a lifetime-count milestone names the device too (PR #558 review).
 options() {
-  $HACTL set-options "$1" \
+  "${HACTL[@]}" set-options "$1" \
     power_sensor="$SENSOR" \
     start_duration_threshold=1 \
     watchdog_interval=5 \
@@ -55,13 +56,13 @@ options() {
 }
 
 echo "== two devices on one power sensor"
-ENTRY_F=$($HACTL setup-device --name "Finish Box" --type washing_machine | tail -1)
-ENTRY_C=$($HACTL setup-device --name "Cancel Box" --type washing_machine | tail -1)
+ENTRY_F=$("${HACTL[@]}" setup-device --name "Finish Box" --type washing_machine | tail -1)
+ENTRY_C=$("${HACTL[@]}" setup-device --name "Cancel Box" --type washing_machine | tail -1)
 options "$ENTRY_F"
 options "$ENTRY_C"
 
 FAIL=0
-state() { $HACTL state "$1" | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])'; }
+state() { "${HACTL[@]}" state "$1" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["state"])'; }
 pass() { echo "  PASS  $1"; }
 fail() { echo "  FAIL  $1"; FAIL=1; }
 
@@ -74,7 +75,7 @@ for e in button.finish_box_finish_cycle button.finish_box_cancel_cycle \
 done
 
 cycle_head() {  # cycle_head <entry>: "id status reason gate" of the newest stored cycle
-  $HACTL ws ha_washdata/get_device_cycles entry_id="$1" | $PY -c '
+  "${HACTL[@]}" ws ha_washdata/get_device_cycles entry_id="$1" | "$PY" -c '
 import json, sys
 cycles = json.load(sys.stdin).get("cycles") or []
 c = cycles[0] if cycles else {}
@@ -87,24 +88,24 @@ PREV_C=$(cycle_head "$ENTRY_C" | cut -d' ' -f1)
 
 echo
 echo "== a run starts on both"
-$HACTL set "$SENSOR" 0
+"${HACTL[@]}" set "$SENSOR" 0
 sleep 2
-for w in 250 300 320 310 300 280; do $HACTL set "$SENSOR" "$w"; sleep 3; done
+for w in 250 300 320 310 300 280; do "${HACTL[@]}" set "$SENSOR" "$w"; sleep 3; done
 SF=$(state sensor.finish_box_state); SC=$(state sensor.cancel_box_state)
 echo "  $SF / $SC"
 
 echo
 echo "== Cancel on the second while the drum still turns"
-$HACTL call button.press entity_id=button.cancel_box_cancel_cycle > /dev/null
+"${HACTL[@]}" call button.press entity_id=button.cancel_box_cancel_cycle > /dev/null
 sleep 3
-$HACTL set "$SENSOR" 290
+"${HACTL[@]}" set "$SENSOR" 290
 sleep 3
 
 echo
 echo "== the power drops; Finish on the first after 20 s of quiet"
-$HACTL set "$SENSOR" 0
+"${HACTL[@]}" set "$SENSOR" 0
 sleep 20
-$HACTL call button.press entity_id=button.finish_box_finish_cycle > /dev/null
+"${HACTL[@]}" call button.press entity_id=button.finish_box_finish_cycle > /dev/null
 sleep 5
 
 read -r IDF LF_REST <<< "$(cycle_head "$ENTRY_F")"
@@ -131,7 +132,7 @@ esac
 
 echo
 echo "== notifications"
-COUNTS=$($HACTL notifications --json --since "$SINCE" | $PY -c '
+COUNTS=$("${HACTL[@]}" notifications --json --since "$SINCE" | "$PY" -c '
 import json, sys
 recs = json.load(sys.stdin)
 def finished(name):
@@ -145,14 +146,41 @@ read -r NF NC <<< "$COUNTS"
 echo
 echo "== Repairs names an automation that presses Force End Cycle (item 757)"
 # The box loads no automations; this throwaway config does (up.sh --fresh resets it).
+# On --reuse the box's own automations stay loaded beside this run's two, and both
+# files are put back when the check exits (PR #558 review).
+AUTOMATIONS="$HERE/config/automations.yaml"
+CONF_BACKUP=$(mktemp)
+cp "$HERE/config/configuration.yaml" "$CONF_BACKUP"
+AUTO_BACKUP=""
+if [ -f "$AUTOMATIONS" ]; then
+  AUTO_BACKUP=$(mktemp)
+  cp "$AUTOMATIONS" "$AUTO_BACKUP"
+fi
+restore_config() {
+  cp "$CONF_BACKUP" "$HERE/config/configuration.yaml"
+  if [ -n "$AUTO_BACKUP" ]; then
+    cp "$AUTO_BACKUP" "$AUTOMATIONS"
+    rm -f "$AUTO_BACKUP"
+  else
+    rm -f "$AUTOMATIONS"
+  fi
+  rm -f "$CONF_BACKUP"
+}
+trap restore_config EXIT
 grep -q '^automation:' "$HERE/config/configuration.yaml" \
   || printf '\nautomation: !include automations.yaml\n' >> "$HERE/config/configuration.yaml"
 # A device action, as the automation editor writes it: the device and the button's
 # registry id, no entity id (PR #558 review).
-REG=$($HACTL ws config/entity_registry/get entity_id=button.finish_box_finish_cycle)
-DEV_F=$(printf '%s' "$REG" | $PY -c 'import json,sys; print(json.load(sys.stdin)["device_id"])')
-REG_F=$(printf '%s' "$REG" | $PY -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-cat > "$HERE/config/automations.yaml" <<YAML
+REG=$("${HACTL[@]}" ws config/entity_registry/get entity_id=button.finish_box_finish_cycle)
+DEV_F=$(printf '%s' "$REG" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["device_id"])')
+REG_F=$(printf '%s' "$REG" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+: > "$AUTOMATIONS"
+# The box's own list first (an empty file or "[]" holds none).
+if [ -n "$AUTO_BACKUP" ] && "$PY" -c 'import sys; t = open(sys.argv[1]).read().strip(); sys.exit(0 if t and t != "[]" else 1)' "$AUTO_BACKUP"; then
+  cat "$AUTO_BACKUP" > "$AUTOMATIONS"
+  printf '\n' >> "$AUTOMATIONS"
+fi
+cat >> "$AUTOMATIONS" <<YAML
 - id: abort_the_wash
   alias: Abort the wash
   triggers:
@@ -173,12 +201,12 @@ cat > "$HERE/config/automations.yaml" <<YAML
       entity_id: $REG_F
       type: press
 YAML
-$HACTL restart > /dev/null
+"${HACTL[@]}" restart > /dev/null
 # HA rotated the log at the restart: the Finish and Cancel boot is now .log.1.
 "$HERE/log_check.sh" --previous || FAIL=1
 ID_F="force_stop_is_finish_$ENTRY_F"; ID_C="force_stop_is_finish_$ENTRY_C"
 for _ in $(seq 1 20); do  # the check runs once Home Assistant has started
-  ISSUES=$($HACTL ws repairs/list_issues | $PY -c '
+  ISSUES=$("${HACTL[@]}" ws repairs/list_issues | "$PY" -c '
 import json, sys
 mine = [i for i in json.load(sys.stdin)["issues"] if i["domain"] == "ha_washdata"]
 print(json.dumps({i["issue_id"]: i.get("translation_placeholders") for i in mine}))')
@@ -192,14 +220,14 @@ $PY -c 'import json,sys; sys.exit(1 if sys.argv[2] in json.loads(sys.argv[1]) el
 # Every language's issue strings load with their placeholders (HA logs a failed one).
 for f in "$REPO"/custom_components/ha_washdata/translations/*.json; do
   lang=$(basename "$f" .json)
-  $HACTL ws frontend/get_translations language="$lang" category=issues integration='["ha_washdata"]' > /dev/null
+  "${HACTL[@]}" ws frontend/get_translations language="$lang" category=issues integration='["ha_washdata"]' > /dev/null
 done
 pass "issue strings requested in every language"
 
 echo
 echo "== nothing rejected by the bus (item 316 class)"
 "$HERE/log_check.sh" || FAIL=1
-if ! LOG_ERRORS="$($HACTL errors --since "$SINCE")"; then
+if ! LOG_ERRORS="$("${HACTL[@]}" errors --since "$SINCE")"; then
   fail "the HA log could not be read"
 elif printf '%s\n' "$LOG_ERRORS" | grep -iE "ha_washdata.*(error|invalid)|MultipleInvalid|translation placeholders"; then
   fail "an error was logged"
@@ -207,6 +235,6 @@ else
   pass "no error in the log"
 fi
 
-$HACTL set "$SENSOR" 0 > /dev/null
+"${HACTL[@]}" set "$SENSOR" 0 > /dev/null
 echo
 [ "$FAIL" = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

@@ -46,7 +46,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("export_sub")
     ap.add_argument("cid")
     ap.add_argument("--window", type=float, default=900.0)
-    ap.add_argument("--events", type=int, default=60)
+    ap.add_argument("--events", type=_count, default=60)
     # The evaluator's own choices: a typo selected another replay (PR #558 review).
     ap.add_argument("--anti-wrinkle", choices=("export", "force"), default="export")
     ap.add_argument("--cadence")
@@ -60,7 +60,28 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     # always replays one export with every format.
     for flag in ("--loo", "--all-formats"):
         ap.add_argument(flag, action="store_true")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    # A bad cadence is a usage error, not a traceback after the replay set up; an
+    # empty one ran the dense default (PR #558 review).
+    if args.cadence is not None:
+        try:
+            _harness()._parse_cadence(args.cadence)  # noqa: SLF001
+        except ValueError as err:
+            ap.error(str(err))
+    return args
+
+
+def _count(value: str) -> int:
+    """``--events``: a limit of 0 or more (PR #558 review: -1 printed all but one)."""
+    n = int(value)
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"needs 0 or more, got {value!r}")
+    return n
+
+
+def _last(seq: list, n: int) -> list:
+    """The last ``n`` of ``seq``; none for 0 (``seq[-0:]`` is the whole list)."""
+    return seq[-n:] if n > 0 else []
 
 
 
@@ -79,7 +100,7 @@ def main(argv: list[str]) -> int:
     flags = {
         "anti_wrinkle": args.anti_wrinkle, "tumble_tail": args.tumble_tail,
         "shipped_watchdog": args.shipped_watchdog,
-        "cadence": eg._parse_cadence(args.cadence) if args.cadence else None,  # noqa: SLF001
+        "cadence": eg._parse_cadence(args.cadence) if args.cadence is not None else None,  # noqa: SLF001
         "standby": None,
     }
     if args.standby_tail is not None:
@@ -254,7 +275,7 @@ def _print_row(
         if e.get("type") not in ("match",)
         and (first is None or abs(float(e.get("t") or 0.0) - float(first)) <= window * 4)
     ]
-    for e in shown[-n_events:]:
+    for e in _last(shown, n_events):
         print(f"  {float(e['t']) / 60.0:8.2f}m {e['type']:<14} {e['detail']}")
     if first is not None:
         pts = eg._cycle_readings(captured["cycle"])  # noqa: SLF001

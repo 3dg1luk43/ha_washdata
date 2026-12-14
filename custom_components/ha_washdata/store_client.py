@@ -192,15 +192,19 @@ def english_text(s: Any, max_len: int) -> str | None:
 
 
 def store_phase(p: Any) -> dict[str, Any] | None:
-    """A phase as the store keeps it on a profile, or None for one without numeric bounds
-    (dropped rather than shipped as a bogus zero-length phase)."""
+    """A phase as the store keeps it on a profile, or None for one without finite
+    numeric bounds (dropped rather than shipped as a bogus phase: ``float()`` takes
+    "NaN", which then failed the store's bound check, PR #558 review)."""
     if not isinstance(p, dict):
         return None
     try:
-        return {"name": clean_english(p.get("name", "")).strip(" \t\r\n"),
-                "start": float(p["start"]), "end": float(p["end"])}
+        start, end = float(p["start"]), float(p["end"])
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
+    if not (math.isfinite(start) and math.isfinite(end)):
+        return None
+    return {"name": clean_english(p.get("name", "")).strip(" \t\r\n"),
+            "start": start, "end": end}
 
 
 def device_id(appliance_type: str, brand: str, model: str) -> str:
@@ -453,6 +457,10 @@ class StoreClient:
         # {"error": "not_english", "value", "max"}, or {"error": "no_letter_or_digit",
         # "value"}, for a translated message in the panel.
         self._refusal: dict[str, Any] | None = None
+        # The last create was sent and no answer came back (a timeout, a server
+        # error): the store may hold it (PR #558 review).
+        self._create_unconfirmed = False
+        self._commit_unanswered = False
         self._base = f"{self._FS}/projects/{project_id}/databases/(default)/documents"
         # key -> (expiry_epoch, value). Read-only catalog/config responses; see class docstring.
         self._read_cache: dict[str, tuple[float, Any]] = {}
@@ -483,6 +491,11 @@ class StoreClient:
 
     def last_refusal(self) -> dict[str, Any] | None:
         return dict(self._refusal) if self._refusal else None
+
+    def last_create_unconfirmed(self) -> bool:
+        """Whether the last create was sent and its outcome is unknown: the store
+        may hold the document although the write reported a failure."""
+        return self._create_unconfirmed
 
     @staticmethod
     def _english_docs(
@@ -1417,6 +1430,7 @@ class StoreClient:
         child-only retry too), so an opt-out while an earlier write was pending sends
         nothing more (PR #558 review); a refusal is ``(False, False)``.
         """
+        self._create_unconfirmed = False
         if self._consent_withdrawn(may_publish):
             return (False, False)
         write: dict[str, Any] = {
@@ -1447,6 +1461,8 @@ class StoreClient:
                 return (True, False)
             _LOGGER.debug("Store create %s with counters refused, retrying without: %s", path, body[:200])
             if self._consent_withdrawn(may_publish):
+                # The counted commit went unanswered: it may have created it.
+                self._create_unconfirmed = self._commit_unanswered
                 return (False, False)
         try:
             async with self._sess().post(
@@ -1466,6 +1482,8 @@ class StoreClient:
                 if resp.status == 409 or "ALREADY_EXISTS" in body or "FAILED_PRECONDITION" in body:
                     return (True, False)
                 _LOGGER.warning("Store create %s failed: HTTP %s %s", path, resp.status, body[:300])
+                # A server error does not say whether the commit landed.
+                self._create_unconfirmed = resp.status >= 500
                 coll = path.split("/", 1)[0]
                 if resp.status == 403 or "PERMISSION_DENIED" in body:
                     self._last_error = f"{coll} rejected by the store rules (HTTP 403) - the community catalog rules may be out of date"
@@ -1475,6 +1493,8 @@ class StoreClient:
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Store create %s error: %s", path, exc)
             self._last_error = f"{path.split('/', 1)[0]} create error: {exc}"
+            # Sent, no answer: the store may have taken it (PR #558 review).
+            self._create_unconfirmed = True
             return (False, False)
 
     async def upload_reference_cycle(
@@ -1507,6 +1527,7 @@ class StoreClient:
 
         self._last_error = None
         self._refusal = None
+        self._create_unconfirmed = False
         token = await self.ensure_id_token(refresh_token)
         if not token:
             return _out(None, False)
@@ -1837,7 +1858,14 @@ class StoreClient:
                         committed_unconfirmed.add(len(results) - 1)
                 raise
             cid = res.get("id") if isinstance(res, dict) else res
-            results.append(cid or None)
+            if not cid and intended and self._create_unconfirmed:
+                # Sent with no answer: the id goes in for the caller's share marker,
+                # never counted as uploaded, as a cut-off item's (PR #558 review).
+                results.append(intended[-1])
+                if committed_unconfirmed is not None:
+                    committed_unconfirmed.add(len(results) - 1)
+            else:
+                results.append(cid or None)
             if cid:
                 cycle_ids.append(cid)
                 if isinstance(res, dict) and res.get("created"):
@@ -1869,6 +1897,7 @@ class StoreClient:
 
     async def _commit(self, id_token: str, writes: list[dict[str, Any]]) -> tuple[bool, str]:
         """Post a batched :commit. Returns (ok, response_body_text)."""
+        self._commit_unanswered = False
         try:
             async with self._sess().post(
                 f"{self._base}:commit",
@@ -1879,6 +1908,7 @@ class StoreClient:
                 return (resp.status == 200, await resp.text())
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Store commit error: %s", exc)
+            self._commit_unanswered = True
             return (False, str(exc))
 
     def _doc_path(self, rel: str) -> str:

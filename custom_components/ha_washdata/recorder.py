@@ -17,6 +17,8 @@
 """Recorder for raw cycle data in WashData."""
 from __future__ import annotations
 
+import asyncio
+
 import copy
 import logging
 import uuid
@@ -50,6 +52,10 @@ STORAGE_KEY_RECORDER = f"{STORAGE_KEY}.recorder"
 _SAVE_MIN_DELAY_S = 300.0
 _SAVE_MAX_DELAY_S = 6 * 3600.0
 _SAVE_SAMPLES_PER_STEP = 25_000
+# A retiring write (unload, reload) that failed is tried again this often, this far
+# apart: the next setup loads the file, so a failure there loses the buffer.
+_RETIRE_WRITE_ATTEMPTS = 3
+_RETIRE_RETRY_DELAY_S = 1.0
 
 
 class RecorderStore(Store[dict[str, Any]]):
@@ -274,8 +280,24 @@ class CycleRecorder:
         hours of readings unsaved (PR #558 review)."""
         if retire:
             self._retired = True
-        if self._save_pending or self._is_recording:
+        if not (self._save_pending or self._is_recording):
+            return
+        if not retire:
             await self._async_save()
+            return
+        # The next setup loads the file: a failed write is tried again with the
+        # same snapshot, and the retired instance schedules nothing (PR #558 review).
+        snapshot = self._data()
+        for attempt in range(_RETIRE_WRITE_ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(_RETIRE_RETRY_DELAY_S)
+            await self._store.async_save(snapshot)
+            if getattr(self._store, "last_write_failed", False) is not True:
+                return
+        self._logger.warning(
+            "Recording could not be saved at unload; readings since the "
+            "last save are lost"
+        )
 
     async def start_recording(self) -> None:
         """Start a new recording."""

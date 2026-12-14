@@ -2374,8 +2374,11 @@ def run_playground_history(
         concurrency = max(1, min(MAX_BATCH_CYCLES, int(concurrency)))
     except (TypeError, ValueError, OverflowError):
         concurrency = MAX_BATCH_CYCLES
+    # Asked by id, the batch is the first ``concurrency`` ids, found or not: the
+    # replayed and the omitted ids come from that one list (PR #558 review).
+    wanted_ids = list(dict.fromkeys(cycle_ids))[:concurrency] if cycle_ids else None
     try:
-        selected = _select_cycles(store, cycle_ids)[:concurrency]
+        selected = _select_cycles(store, wanted_ids)[:concurrency]
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug("Playground history: get_past_cycles failed: %s", exc)
         return {"rows": [], "summary": _rows_summary([])}
@@ -2393,10 +2396,7 @@ def run_playground_history(
     kept = {r["cycle_id"] for r in rows}
     # The ids asked for, so one deleted before its chunk ran is reported too (PR
     # #558 review); else the cycles the selection picked.
-    wanted = (
-        list(dict.fromkeys(cycle_ids))[:concurrency] if cycle_ids
-        else [c.get("id") for c in selected]
-    )
+    wanted = wanted_ids if wanted_ids else [c.get("id") for c in selected]
     omitted = [cid for cid in wanted if cid and cid not in kept]
     return finalize_history(rows, base_rows, bool(override), omitted)
 

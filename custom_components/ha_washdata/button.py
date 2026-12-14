@@ -262,7 +262,13 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
                 return True
             if device_id and _targets(target.get("device_id"), {device_id}):
                 return True
-        return any(_presses(v, ids, device_id) for v in config.values())
+        # Only action steps press, as in the scoped scan: an event's data, a
+        # trigger, a condition or variables shaped like a press are not one (PR
+        # #558 review).
+        return any(
+            _presses(v, ids, device_id)
+            for k, v in config.items() if k not in _NOT_ACTION_KEYS
+        )
     if isinstance(config, list):
         return any(_presses(v, ids, device_id) for v in config)
     return False

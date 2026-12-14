@@ -380,12 +380,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         await async_load_panel_config(self.hass)
         # A sidebar edit kept back by another field's error stays on the form, and
         # its baseline stays the one it was edited against, so the resubmit still
-        # writes it (PR #558 review). Otherwise the default is the saved choice:
-        # an untouched box never undoes another form's change, and a resubmit
-        # retries a choice that failed to apply.
+        # writes it (PR #558 review); so does one the disk refused, which left the
+        # old choice saved (PR #558 review). Otherwise the default is the saved
+        # choice: an untouched box never undoes another form's change, and a
+        # resubmit retries a choice that was saved but failed to apply.
         shown = (user_input or {}).get("show_in_sidebar")
         edited = (
-            isinstance(shown, bool) and "base" not in errors
+            isinstance(shown, bool)
+            and ("base" not in errors or not sidebar_apply_pending(self.hass))
             and self._sidebar_at_open is not None and shown != self._sidebar_at_open
         )
         if not edited:

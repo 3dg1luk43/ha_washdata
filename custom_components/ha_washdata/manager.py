@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import hashlib
 import json
+from pathlib import Path
 import math
 import re
 import traceback
@@ -315,25 +316,44 @@ _TYPICAL_RUN_CYCLES = 20
 _RECORDING_WARN_MIN_H = 0.01
 _RECORDING_WARN_MAX_H = 24.0 * 365
 
-# The options.error.* strings the manager formats itself, as strings.json has them:
-# used only when no translation catalogue loads (a test keeps them equal).
-UI_STRING_FALLBACKS: dict[str, str] = {
-    "timer_default_message": "{device}: {minutes} min timer",
-    "timer_pause_action_title": "Resume Cycle",
-    "timer_pause_body_suffix": "The cycle is paused. Open the WashData panel to resume.",
-    "unload_dismiss_action_title": "Stop reminding",
-    "unload_done_action_title": "Unloaded",
-    "unload_home_action_title": "Remind me at home",
-    "review_action_title": "It was {program}",
-    "vs_typical_longer": "{pct}% longer than usual",
-    "vs_typical_shorter": "{pct}% shorter than usual",
-    "notify_live_waiting_message": "{device}: No profile matched yet.",
-    "recording_stop_action_title": "Stop recording",
-    "recording_activity_running": "running",
-    "recording_activity_idle": "idle",
-    "recording_warning_message": "{device} has been recording for {elapsed}. Stop it if the run is over.",
-    "recording_warning_sidebar": "{device} has been recording for {elapsed}. Open [WashData]({url}) to stop and save it.",
-}
+# The options.error.* strings the manager formats itself. Their text is the
+# shipped English catalogue's (translations/en.json, an identical copy of
+# strings.json), read once at import (HA imports an integration in an executor
+# job): the fallback when no translation loads, with no second copy here (PR #558
+# review: no UI strings in Python).
+_UI_STRING_KEYS: tuple[str, ...] = (
+    "timer_default_message", "timer_pause_action_title", "timer_pause_body_suffix",
+    "unload_dismiss_action_title", "unload_done_action_title", "unload_home_action_title",
+    "review_action_title", "vs_typical_longer", "vs_typical_shorter",
+    "notify_live_waiting_message", "recording_stop_action_title",
+    "recording_activity_running", "recording_activity_idle",
+    "recording_warning_message", "recording_warning_sidebar",
+)
+
+
+class _UiStrings(dict):
+    """A key the catalogue lacks stands in for its text, never a KeyError."""
+
+    def __missing__(self, key: str) -> str:
+        return key
+
+
+def _english_ui_strings(path: Path | None = None) -> _UiStrings:
+    """``_UI_STRING_KEYS``' text from the English catalogue at ``path`` (the shipped
+    translations/en.json by default); an unreadable one leaves every key to stand in."""
+    path = path or Path(__file__).parent / "translations" / "en.json"
+    try:
+        errors = json.loads(path.read_text(encoding="utf-8"))["options"]["error"]
+    except (OSError, ValueError, KeyError, TypeError):
+        errors = {}
+    if not isinstance(errors, dict):
+        errors = {}
+    return _UiStrings({
+        k: v for k in _UI_STRING_KEYS if isinstance(v := errors.get(k), str) and v
+    })
+
+
+UI_STRING_FALLBACKS: _UiStrings = _english_ui_strings()
 
 # Sentinel "message" understood by the Home Assistant companion app as "dismiss the
 # card carrying this tag" rather than as text to display. It is only meaningful
@@ -3138,8 +3158,8 @@ class WashDataManager:
         # Manager-side fixed UI strings (timer notifications, the duration-vs-
         # typical finish variable, the live "waiting" message, action labels) from
         # the options.error.* catalogue; the English catalogue when the language's
-        # cannot be read (PR #558 review). UI_STRING_FALLBACKS (pinned to
-        # strings.json by a test) only when neither loads.
+        # cannot be read (PR #558 review). UI_STRING_FALLBACKS (the shipped English
+        # catalogue's text) only when neither loads.
         for language in dict.fromkeys((self.hass.config.language, "en")):
             try:
                 _trans = await translation.async_get_translations(
@@ -3148,8 +3168,8 @@ class WashDataManager:
             except Exception:  # noqa: BLE001
                 continue
             self._timer_ui_strings = {
-                k: _trans.get(f"component.{DOMAIN}.options.error.{k}", v)
-                for k, v in UI_STRING_FALLBACKS.items()
+                k: _trans.get(f"component.{DOMAIN}.options.error.{k}", UI_STRING_FALLBACKS[k])
+                for k in _UI_STRING_KEYS
             }
             break
 
@@ -7770,17 +7790,21 @@ class WashDataManager:
         duration: float,
         median: float | None,
         *,
-        longer_template: str = "{pct}% longer than usual",
-        shorter_template: str = "{pct}% shorter than usual",
+        longer_template: str | None = None,
+        shorter_template: str | None = None,
     ) -> str:
         """Human comparison of a cycle's duration to its profile median.
 
         Returns "" when there is no usable median or the difference is under 1%.
         This fills the ``vs_typical`` variable of the finish-message template. The
         text itself is fixed (not user-editable), so it is localizable: callers pass
-        the resolved ``options.error.vs_typical_*`` templates; the English defaults
-        here mirror strings.json and are used as the resilient fallback.
+        the resolved ``options.error.vs_typical_*`` templates; the shipped English
+        catalogue's (``UI_STRING_FALLBACKS``) is the resilient fallback.
         """
+        en_longer = UI_STRING_FALLBACKS["vs_typical_longer"]
+        en_shorter = UI_STRING_FALLBACKS["vs_typical_shorter"]
+        longer_template = longer_template or en_longer
+        shorter_template = shorter_template or en_shorter
         try:
             if not median or float(median) <= 0:
                 return ""
@@ -7793,11 +7817,14 @@ class WashDataManager:
             if pct <= -1:
                 return shorter_template.format(pct=abs(pct))
         except (KeyError, IndexError, ValueError, OverflowError):
-            # Malformed translation template; fall back to the English default.
-            if pct >= 1:
-                return f"{pct}% longer than usual"
-            if pct <= -1:
-                return f"{abs(pct)}% shorter than usual"
+            # Malformed translation template; fall back to the English one.
+            try:
+                if pct >= 1:
+                    return en_longer.format(pct=pct)
+                if pct <= -1:
+                    return en_shorter.format(pct=abs(pct))
+            except (KeyError, IndexError, ValueError, OverflowError):
+                return ""
         return ""
 
     def _peak_rate_tip(self, options: dict[str, Any], price: float | None) -> str:
@@ -8390,7 +8417,16 @@ class WashDataManager:
         cycle_status = cycle_data.get("status")
         announce_finish = notif_rules.cycle_end_is_finish(cycle_status)
         if not announce_finish and _same_cycle:
-            self._send_tag_clear(self._lifecycle_tag)
+            # Also on the phones the start card went to without Live Progress: the
+            # live list alone left "cycle started" there (PR #558 review). Mobile
+            # only: a clear is a text message on any other service.
+            start_phones = (
+                [s for s in self._notify_start_services if self._is_mobile_notify_service(s)]
+                if start_card_sent is not None else []
+            )
+            self._send_tag_clear(self._lifecycle_tag, services=list(dict.fromkeys(
+                [*self._notify_live_services, *start_phones]
+            )))
 
         # Request user feedback if we had a confident match.
         # AND perform learning analysis on the completed cycle.
@@ -8453,12 +8489,8 @@ class WashDataManager:
                 vs_typical = self._format_vs_typical(
                     cycle_data.get("duration", 0.0),
                     _median,
-                    longer_template=self._timer_ui_strings.get(
-                        "vs_typical_longer", "{pct}% longer than usual"
-                    ),
-                    shorter_template=self._timer_ui_strings.get(
-                        "vs_typical_shorter", "{pct}% shorter than usual"
-                    ),
+                    longer_template=self._ui_string("vs_typical_longer"),
+                    shorter_template=self._ui_string("vs_typical_shorter"),
                 )
 
             msg = self._safe_format_template(
@@ -10354,6 +10386,11 @@ class WashDataManager:
                 self._live_notification_sent_count += 1
             self._last_live_notification_time = now
 
+    def _ui_string(self, key: str) -> str:
+        """A manager-formatted UI string: the loaded catalogue's, else the shipped
+        English one (``UI_STRING_FALLBACKS``)."""
+        return self._timer_ui_strings.get(key) or UI_STRING_FALLBACKS[key]
+
     def _send_tag_clear(self, tag: str, services: list[str] | None = None) -> None:
         """Send the companion app's documented ``clear_notification`` for ``tag``.
 
@@ -10715,18 +10752,14 @@ class WashDataManager:
             actions.append(
                 {
                     "action": done_id,
-                    "title": self._timer_ui_strings.get(
-                        "unload_done_action_title", "Unloaded"
-                    ),
+                    "title": self._ui_string("unload_done_action_title"),
                 }
             )
         if self._notify_unload_repeat:
             actions.append(
                 {
                     "action": self._unload_dismiss_action_id,
-                    "title": self._timer_ui_strings.get(
-                        "unload_dismiss_action_title", "Stop reminding"
-                    ),
+                    "title": self._ui_string("unload_dismiss_action_title"),
                 }
             )
             extra_vars["sticky"] = "true"
@@ -11046,7 +11079,7 @@ class WashDataManager:
             or home_id is None
         ):
             return actions
-        title = self._timer_ui_strings.get("unload_home_action_title", "Remind me at home")
+        title = self._ui_string("unload_home_action_title")
         return [
             {"action": home_id, "title": title}
             if isinstance(a, dict) and a.get("action") == dismiss
@@ -11251,12 +11284,12 @@ class WashDataManager:
             choices = review_answer_choices(request, self.profile_store.get_profiles())
         except Exception:  # noqa: BLE001
             return []
-        template = self._timer_ui_strings.get("review_action_title", "It was {program}")
+        template = self._ui_string("review_action_title")
         return [
             {
                 "action": f"{self._review_action_prefix}{key}_{cycle_id}",
                 "title": self._safe_format_template(
-                    template, fallback_template="It was {program}", program=name
+                    template, fallback_template=UI_STRING_FALLBACKS["review_action_title"], program=name
                 ),
             }
             for key, name in choices
@@ -11615,7 +11648,7 @@ class WashDataManager:
                 "minutes": int(offset),
             }
             msg = self._safe_format_template(
-                raw_msg or self._timer_ui_strings.get("timer_default_message", "{device}: {minutes} min timer"),
+                raw_msg or self._ui_string("timer_default_message"),
                 **fmt_kwargs,
             )
             auto_pause = bool(timer.get("auto_pause", False))
@@ -11674,9 +11707,7 @@ class WashDataManager:
                 "actions": [
                     {
                         "action": self._timer_pause_action_id,
-                        "title": self._timer_ui_strings.get(
-                            "timer_pause_action_title", "Resume Cycle"
-                        ),
+                        "title": self._ui_string("timer_pause_action_title"),
                     }
                 ],
                 "sticky": "true",
@@ -11688,9 +11719,7 @@ class WashDataManager:
         self._timer_pause_pn_id = tag
         self._timer_pause_mobile_tag = tag
 
-        _body_suffix = self._timer_ui_strings.get(
-            "timer_pause_body_suffix", "The cycle is paused. Open the WashData panel to resume."
-        )
+        _body_suffix = self._ui_string("timer_pause_body_suffix")
         _pn_create(
             self.hass,
             f"{msg}\n\n{_body_suffix}",
@@ -13142,9 +13171,7 @@ class WashDataManager:
         elapsed = self._format_duration_hm(int(self.recorder.current_duration // 60))
         if warning:
             msg = self._safe_format_template(
-                self._timer_ui_strings.get(
-                    "recording_warning_message", UI_STRING_FALLBACKS["recording_warning_message"]
-                ),
+                self._ui_string("recording_warning_message"),
                 fallback_template=UI_STRING_FALLBACKS["recording_warning_message"],
                 device=device,
                 elapsed=elapsed,
@@ -13158,10 +13185,7 @@ class WashDataManager:
                 ),
                 fallback_template=DEFAULT_NOTIFY_RECORDING_MESSAGE,
                 device=device,
-                activity=self._timer_ui_strings.get(
-                    f"recording_activity_{activity}",
-                    UI_STRING_FALLBACKS[f"recording_activity_{activity}"],
-                ),
+                activity=self._ui_string(f"recording_activity_{activity}"),
                 power=f"{float(power):.0f}" if isinstance(power, (int, float)) else "0",
                 elapsed=elapsed,
             )
@@ -13186,10 +13210,7 @@ class WashDataManager:
         if stop_id:
             extra["actions"] = [{
                 "action": stop_id,
-                "title": self._timer_ui_strings.get(
-                    "recording_stop_action_title",
-                    UI_STRING_FALLBACKS["recording_stop_action_title"],
-                ),
+                "title": self._ui_string("recording_stop_action_title"),
             }]
         return msg, extra
 
@@ -13240,9 +13261,7 @@ class WashDataManager:
             device=self.config_entry.title,
         )
         text = self._safe_format_template(
-            self._timer_ui_strings.get(
-                "recording_warning_sidebar", UI_STRING_FALLBACKS["recording_warning_sidebar"]
-            ),
+            self._ui_string("recording_warning_sidebar"),
             fallback_template=UI_STRING_FALLBACKS["recording_warning_sidebar"],
             device=self.config_entry.title,
             elapsed=self._format_duration_hm(int(self.recorder.current_duration // 60)),

@@ -41,3 +41,26 @@ async def test_missing_zone_data_is_a_clear_error(tmp_path, monkeypatch, capsys)
     args = argparse.Namespace(since="2026-12-07T13:00:00Z", strict=False)
     assert await hactl.cmd_errors(args) == 2
     assert "tzdata" in capsys.readouterr().err
+
+
+async def test_the_first_pass_of_the_repeated_hour_is_read_as_the_earlier_instant(
+    tmp_path, monkeypatch, capsys,
+) -> None:
+    """r38: with both passes of the repeated hour in the log, an error from the
+    first (02:10 CEST, 00:10 UTC, before a 00:30 UTC run) read as 01:10 UTC and
+    failed the run's check. The clock stepping back tells the passes apart; a
+    lone ambiguous line still reads as the later instant (never dropped)."""
+    import argparse  # noqa: PLC0415
+
+    log = tmp_path / "home-assistant.log"
+    log.write_text(
+        "2026-10-25 02:10:00.000 ERROR old\n"
+        "2026-10-25 02:50:00.000 ERROR first pass, after the cutoff\n"
+        "2026-10-25 02:05:00.000 ERROR second pass\n"
+    )
+    monkeypatch.setattr(hactl, "LOG_FILE", log)
+    args = argparse.Namespace(since="2026-10-25T00:30:00Z", strict=False)
+    assert await hactl.cmd_errors(args) == 0
+    out = capsys.readouterr().out
+    assert "old" not in out
+    assert "first pass, after the cutoff" in out and "second pass" in out

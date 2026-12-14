@@ -645,6 +645,32 @@ test('a Save held back by a conflict moves the cascade baseline to what it wrote
   expect(call.options).toEqual({ off_delay: st.orig + 60 });
 });
 
+test('a cascade staged again while a held-back Save runs is kept (PR #558 review)', async ({ page }) => {
+  // Round 38: the partial Save cleared every cascade key it sent, also one a
+  // cascade staged again during the request: the newer value was lost.
+  await boot(page, {});
+  const st = await page.evaluate(async () => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._stageCascade('zz_other', 11);
+    el._stageCascade('start_threshold_w', 7);
+    el._liveValidateSettings = () => ({ start_threshold_w: 'conflict' });
+    const ws = el._ws.bind(el);
+    el._ws = async (msg: any) => {
+      if (msg && msg.type === 'ha_washdata/set_options') el._stageCascade('zz_other', 12);
+      return ws(msg);
+    };
+    await el._saveSettings();
+    return {
+      pending: el._cascadePending,
+      shown: el._opts.zz_other,
+      base: el._preCascadeOpts && el._preCascadeOpts.zz_other,
+    };
+  });
+  expect(st).toEqual({ pending: { zz_other: 12, start_threshold_w: 7 }, shown: 12, base: 11 });
+  const [call] = await assertWsCalled(page, 'ha_washdata/set_options');
+  expect(call.options).toEqual({ zz_other: 11 });
+});
+
 test('a per-setting Revert keeps a staged cascade over the new saved values (PR #558 review)', async ({ page }) => {
   // The Revert refresh replaced _opts and left _preCascadeOpts at the old saved
   // values: the staged cascade value dropped out of view and a later Save compared

@@ -1321,16 +1321,16 @@ def _without_learned(profiles: dict | None, cycle: dict, label: str) -> dict:
     return {**profiles, label: {**prof, "avg_duration": None}}
 
 
-def _restart_overlap_s(
+def _restart_spans(
     gaps: Any, start: datetime | None, lo: float, hi: float
-) -> float | None:
-    """Seconds of a stored cycle's ``restart_gaps`` (HA down) inside offsets
-    ``[lo, hi]``; None when a gap cannot be placed (no start, a bad stamp)."""
+) -> list[tuple[float, float]] | None:
+    """A stored cycle's ``restart_gaps`` (HA down) clipped to offsets ``[lo, hi]``;
+    None when a gap cannot be placed (no start, a bad stamp)."""
     if not gaps:
-        return 0.0
+        return []
     if start is None or not isinstance(gaps, list):
         return None
-    lost = 0.0
+    spans: list[tuple[float, float]] = []
     for gap in gaps:
         g_from = _parse_utc(gap.get("start_ts")) if isinstance(gap, dict) else None
         g_to = _parse_utc(gap.get("end_ts")) if isinstance(gap, dict) else None
@@ -1339,8 +1339,19 @@ def _restart_overlap_s(
         a = max(lo, (g_from - start).total_seconds())
         b = min(hi, (g_to - start).total_seconds())
         if b > a:
-            lost += b - a
-    return lost
+            spans.append((a, b))
+    return spans
+
+
+def _union_s(spans: list[tuple[float, float]]) -> float:
+    """Seconds covered by ``spans``, each second counted once."""
+    total, end = 0.0, float("-inf")
+    for a, b in sorted(spans):
+        if b <= end:
+            continue
+        total += b - max(a, end)
+        end = b
+    return total
 
 
 def _work_and_pulses(
@@ -1423,6 +1434,11 @@ def relabel_hand_ends(
         # In time order: an imported trace can store its rows out of order and
         # the quiet is found by position (PR #558 review).
         pts = sorted(_real_readings(c), key=lambda row: row[0])
+        if not all(math.isfinite(t) and math.isfinite(p) for t, p in pts):
+            # A "nan" reading is neither quiet nor activity: the scan below never
+            # moves past it, so the row stays as stored (PR #558 review).
+            out.append(c)
+            continue
         last, pulses = _work_and_pulses(
             pts, stop_w, pulse_max_w if device_type in QUIET_PULSE_DEVICE_TYPES else None
         )
@@ -1441,15 +1457,17 @@ def relabel_hand_ends(
         if start is not None and end is not None:
             end_off = max(end_off, (end - start).total_seconds())
         # A pulse's own span is not quiet either (#474).
-        quiet = end_off - quiet_from - sum(b - a for a, b in pulses)
+        off = list(pulses)
         if mode == "quiet":
             # Nor the time HA was down, as the live Finish leaves it out (PR #558
             # review); a gap the start cannot place leaves the cycle as stored.
-            lost = _restart_overlap_s(c.get("restart_gaps"), start, quiet_from, end_off)
+            lost = _restart_spans(c.get("restart_gaps"), start, quiet_from, end_off)
             if lost is None:
                 out.append(c)
                 continue
-            quiet -= lost
+            off += lost
+        # Each second once: a gap inside a pulse is not taken off twice (PR #558 review).
+        quiet = end_off - quiet_from - _union_s(off)
         if mode == "quiet" and quiet < off_delay_s:
             out.append(c)
             continue
@@ -1523,6 +1541,7 @@ class DeviceLoop:
         self.base = ev.base_data(dev)
         self.entry_data, self.options = ev.entry_dicts(dev, {})
         self.relabelled = 0
+        self.relabel_mode = relabel
         if relabel:
             mgr0 = _manager(self.entry_data, self.options, self.title, {})
             cfg0 = mgr0.detector.config
@@ -1750,6 +1769,8 @@ class DeviceLoop:
             "cooldown_leaks": self.leaks, "lock_probe": self.lock_result,
             "legacy": list(self.legacy), "cpu_s": round(self.cpu, 1),
             "unmatched": self.unmatched, "relabelled": self.relabelled,
+            # The gate checks the arm really relabelled (PR #558 review).
+            "relabel": self.relabel_mode,
         }
 
 
@@ -1840,11 +1861,13 @@ def _drive(loops: list[DeviceLoop], jobs: int) -> None:
 
 
 def _unmatched_span(points: list[tuple[float, float]], stop: float) -> tuple[float, float] | None:
-    """(first active offset, active span) of the readings above ``stop``; None with
-    fewer than ``MIN_ACTIVE_READINGS`` of them or no time between the first and last."""
+    """(first active offset, active span) of the readings at or above ``stop``; None
+    with fewer than ``MIN_ACTIVE_READINGS`` of them or no time between the first and
+    last."""
     # By time, not row order: an imported trace can list its offsets out of
-    # order (PR #558 review).
-    act = sorted(t for t, p in points if p > stop)
+    # order (PR #558 review). At Stop is work, as the matched arm and the work end
+    # count it (PR #558 review).
+    act = sorted(t for t, p in points if p >= stop)
     if len(act) < MIN_ACTIVE_READINGS or act[-1] - act[0] <= 0:
         return None
     return act[0], act[-1] - act[0]
@@ -2236,6 +2259,12 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
                    if "kept" not in doc]
         if missing:
             bad.append(f"{r['device']}: no 'kept' in the {' and '.join(missing)} result; re-run it")
+            continue
+        # The baseline passed as the arm too compared equal and passed, though
+        # nothing was relabelled (PR #558 review). A count of 0 is still an arm.
+        if r.get("relabel") not in RELABEL_MODES:
+            bad.append(f"{r['device']}: the arm result did not run --relabel-hand-ends "
+                       f"(mode {r.get('relabel')!r}); re-run it")
             continue
         # A result from before the owners were recorded cannot tell two corrections
         # on one key apart (PR #558 review).

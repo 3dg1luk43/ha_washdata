@@ -920,8 +920,10 @@ class CycleDetector:
         # The status the last end filed, read by Finish once the reset that
         # follows it has run (PR #558 review).
         self._last_filed_status: str | None = None
-        # The latest above-Stop report the throttle dropped (reset per cycle).
+        # The latest above-Stop report the throttle dropped (reset per cycle), and
+        # its power: the end Finish files (PR #558 review).
         self._dropped_active_at: datetime | None = None
+        self._dropped_active_w: float | None = None
         self._on_state_change = on_state_change
         self._on_cycle_end = on_cycle_end
         self._profile_matcher = profile_matcher
@@ -3037,6 +3039,7 @@ class CycleDetector:
         # The latest report at or above Stop the manager's sampling throttle kept
         # from this cycle: activity for Finish's quiet (PR #558 review).
         self._dropped_active_at: datetime | None = None
+        self._dropped_active_w: float | None = None
         if carried is not None:
             self._standby_reprobe, self._preroll_buffer = carried
         self._flat_lockout = flat_lockout
@@ -6173,6 +6176,10 @@ class CycleDetector:
                 hi > (_ac_boundary_ts or oldest_in_window) and lo < timestamp
                 for lo, hi in self._unobserved_spans
             )
+            # Nor is a user pause: the appliance was stopped, not resting between
+            # tumbles. Defers the finalise to one window after the Resume (PR #558
+            # review; end_gate_eval --user-pause: fewer early ends, no new split).
+            or self._user_pause_in_window(_ac_boundary_ts or oldest_in_window)
         ):
             return False
         if max(window) > max_power:
@@ -6183,6 +6190,20 @@ class CycleDetector:
         ):
             return False
         return True
+
+    def _user_pause_in_window(self, since: datetime) -> bool:
+        """Whether a user pause, open or finished, reaches past ``since``."""
+        if not USER_PAUSE_EXCLUDED_FROM_GATES:
+            return False
+        if self._user_paused:
+            return True
+        start = self._current_cycle_start
+        if start is None:
+            return False
+        return any(
+            start + timedelta(seconds=at + length) > since
+            for at, length in self._user_pause_spans
+        )
 
     def _anticrease_rest_pending(
         self,
@@ -7277,6 +7298,20 @@ class CycleDetector:
                 readings = [r for r in readings if r[0] <= end_time]
         else:
             end_time = self._last_active_time or timestamp
+            dropped = self._dropped_active_at
+            if (
+                end_gate == EndGate.USER_FINISH
+                and dropped is not None
+                and end_time < dropped <= timestamp
+            ):
+                # Finish counted a report the sampling throttle dropped as activity,
+                # so its stored end is there too, with that report in the trace
+                # (PR #558 review). The trailing trim keeps it: it is at or above Stop.
+                end_time = dropped
+                level = self._dropped_active_w
+                if level is None or level < float(self._config.stop_threshold_w):
+                    level = float(self._config.stop_threshold_w)
+                readings = sorted([*readings, (dropped, level)], key=lambda r: r[0])
             if self._config.device_type in QUIET_PULSE_DEVICE_TYPES:
                 # Pulses the quiet timers ignored (#474) sit after the last
                 # activity and above stop, where the trailing trim keeps them.
@@ -7689,6 +7724,7 @@ class CycleDetector:
         ts = dt_util.as_utc(timestamp)
         if self._dropped_active_at is None or ts > self._dropped_active_at:
             self._dropped_active_at = ts
+            self._dropped_active_w = float(power)
             # Finish's quiet restarts after it, so an accepted pulse of this quiet
             # run before it is in no window Finish reads, as on a lowered Stop
             # (PR #558 review). One still open now is over-counted, the safe way.
@@ -8015,6 +8051,7 @@ class CycleDetector:
             "dropped_active_at": (
                 self._dropped_active_at.isoformat() if self._dropped_active_at else None
             ),
+            "dropped_active_w": self._dropped_active_w,
             "snapshot_at": saved_at.isoformat(),
             "unobserved_spans": [
                 [a.isoformat(), b.isoformat()] for a, b in unobserved
@@ -8629,6 +8666,11 @@ class CycleDetector:
             self._stop_w_seen = seen_w if seen_w is not None and math.isfinite(seen_w) else None
             self._stop_lowered_at = self._restored_time(snapshot.get("stop_lowered_at"))
             self._dropped_active_at = self._restored_time(snapshot.get("dropped_active_at"))
+            self._dropped_active_w = (
+                self._sanitize_positive(snapshot.get("dropped_active_w"))
+                if self._dropped_active_at is not None
+                else None
+            )
 
         except Exception:  # pylint: disable=broad-exception-caught
             self.restore_error = traceback.format_exc()

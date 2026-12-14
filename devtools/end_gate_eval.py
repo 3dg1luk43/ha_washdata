@@ -766,21 +766,23 @@ def _with_standby_tail(
     tail = [[round(t, 1), level] for t in times]
     out = dict(cycle)
     out["power_data"] = head + tail + [[t1, 0.0], [t1 + 600.0, 0.0]]
-    if cadence == "keepalive":
+    from custom_components.ha_washdata import time_utils  # noqa: PLC0415
+
+    start = cycle.get("start_time")
+    src = time_utils.normalize_synthetic_offsets(
+        cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
+        start if isinstance(start, str) else None,
+    )
+    if cadence == "keepalive" or src is not None:
         # Also with nothing injected: the head's provenance is still known (PR #558
         # review). Items 742 / 744: the keepalives are the watchdog's rows, not the plug's,
         # so they are listed as synthetic and fed as live feeds them (they never
         # move the sensor's last report). The source's own synthetic rows in the
-        # kept head stay listed; no corpus trace carries any, so there every other
-        # row now reads as a report (a repeated value included).
-        from custom_components.ha_washdata import time_utils  # noqa: PLC0415
-
-        start = cycle.get("start_time")
-        src = time_utils.normalize_synthetic_offsets(
-            cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
-            start if isinstance(start, str) else None,
-        ) or []
-        keys = {time_utils.offset_key(t) for t in src}
+        # kept head stay listed in every mode: dropped, a later --cadence pass
+        # read them as reports (PR #558 review). A dense or silent tail is the
+        # plug's own; no corpus trace carries any, so there every other row now
+        # reads as a report (a repeated value included).
+        keys = {time_utils.offset_key(t) for t in src or []}
         kept = [float(t) for t, _p in head if time_utils.offset_key(t) in keys]
         out[time_utils.SYNTHETIC_OFFSETS_KEY] = sorted(kept + injected)
     else:

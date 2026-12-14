@@ -228,6 +228,17 @@ test('the finish time follows the unit and the 12 / 24 h setting', async ({ page
   await expect(card(page).locator('#meta')).not.toContainText('Done at');
 });
 
+test('the remaining time is read whole: exponent yes, a second dot no (PR #558 review)', async ({ page }) => {
+  // Round 38: "1e2" s (100 s) hid the time, and "1.2.3" passed as 1.2 s.
+  await mount(page, { ...DETAIL, show_finish_time: true }, device('running', [], ALL, { remaining: ['1.2e2', 's'] }));
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:02 PM');
+  await mount(page, { ...DETAIL, show_finish_time: true }, device('running', [], ALL, { remaining: ['1.2.3', 'min'] }));
+  await expect(card(page).locator('#meta')).toContainText('420 W');
+  expect(await card(page).locator('#meta').textContent()).not.toContain('Done at');
+  await mount(page, { ...DETAIL, show_finish_time: true }, device('running', [], ALL, { remaining: ['0', 'min'] }));
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:00 PM');
+});
+
 test('no finish time while paused by the user, and a resume restarts it', async ({ page }) => {
   // PR #558 review: the remaining time stands still in a user pause, so its
   // last change is before the pause and the clock time was too early.
@@ -354,6 +365,9 @@ test('an armed Mark done does not confirm on another appliance', async ({ page }
     for (const [k, v] of Object.entries(h.entities)) entities[k] = { ...(v as any), device_id: 'd2' };
     c.hass = { ...h, entities, devices: { ...h.devices, d2: { name: 'Other dishwasher' } } };
   });
+  // Round 38: the label follows the same check, so d2 does not ask to confirm. Read
+  // at once: a retrying assertion would pass on the 4 s arm timer.
+  expect(await card(page).locator('button[data-task="salt"]').evaluate((b) => b.textContent)).toBe('Mark done');
   await card(page).locator('button[data-task="salt"]').click();
   expect(await page.evaluate(() => (window as any).__svcCalls().length)).toBe(0);
   await expect(card(page).locator('button[data-task="salt"]')).toHaveText('Tap again to confirm');

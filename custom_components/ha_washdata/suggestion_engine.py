@@ -2306,10 +2306,12 @@ class CorrectionVerdict:
 
 
 def _has_correction_owner_entry(stored: dict[str, Any] | None) -> bool:
+    # A retired key's entry is never live, so it is no pending correction: it held
+    # back a pump's Off Delay that the purge then deleted with it (PR #558 review).
     return any(
         isinstance(e, dict) and not e.get("cascade") and e.get("owner") in CORRECTION_OWNERS
-        and e.get("value") is not None
-        for e in (stored or {}).values()
+        and e.get("value") is not None and k not in RETIRED_SUGGESTION_KEYS
+        for k, e in (stored or {}).items()
     )
 
 

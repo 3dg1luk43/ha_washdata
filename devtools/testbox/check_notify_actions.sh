@@ -16,7 +16,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 SENSOR="sensor.washdata_power"
 
 cd "$HERE"
@@ -24,14 +25,14 @@ if ! curl -fsS -o /dev/null "http://127.0.0.1:8321/manifest.json" 2>/dev/null; t
   ./up.sh
 fi
 
-ENTRY=$($HACTL setup-device --name "Test Washer" --type washing_machine | tail -1)
+ENTRY=$("${HACTL[@]}" setup-device --name "Test Washer" --type washing_machine | tail -1)
 echo "entry_id: $ENTRY"
 
 echo
 echo "== configure an action, and NO notify services for the start event"
 # With notify_start_services empty, anything that arrives can only have come
 # through the action. The marker message is what the assertion looks for.
-$HACTL set-options "$ENTRY" \
+"${HACTL[@]}" set-options "$ENTRY" \
   power_sensor="$SENSOR" \
   notify_start_services='[]' \
   notify_actions='[{"action": "notify.plain_testbox", "data": {"message": "ACTION PATH {{ device }}: {{ message }}", "title": "via action"}}]' \
@@ -45,9 +46,9 @@ BEFORE=$(wc -l < config/notify_capture.jsonl)
 
 echo
 echo "== start a cycle"
-$HACTL set "$SENSOR" 0
+"${HACTL[@]}" set "$SENSOR" 0
 sleep 2
-for w in 250 300 320 310; do $HACTL set "$SENSOR" "$w"; sleep 3; done
+for w in 250 300 320 310; do "${HACTL[@]}" set "$SENSOR" "$w"; sleep 3; done
 
 echo
 echo "== wait for the capture to settle"
@@ -84,4 +85,4 @@ EOF
 
 echo
 echo "== restore the cycle to idle"
-$HACTL set "$SENSOR" 0 > /dev/null
+"${HACTL[@]}" set "$SENSOR" 0 > /dev/null

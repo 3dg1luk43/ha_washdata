@@ -944,8 +944,8 @@ class WashDataCard extends HTMLElement {
     // The device too: a rebind to another appliance with the same tasks repaints,
     // so the first one's error is not left on it (PR #558 review).
     const sig = JSON.stringify([!!st, tasks, allTasks.length, flags.maintenance, flags.markDone,
-      this._maintArmed, this._maintBusy || null, this._maintError || null, this._lang(),
-      roles._deviceId || null]);
+      this._maintArmed, this._maintArmedDevice || null, this._maintBusy || null,
+      this._maintError || null, this._lang(), roles._deviceId || null]);
     if (sig === this._maintSig) return;
     this._maintSig = sig;
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -970,9 +970,12 @@ class WashDataCard extends HTMLElement {
       return;
     }
     el.hidden = false;
+    const onDevice = roles._deviceId;
     el.innerHTML = tasks.map((t) => {
       const due = t.due === undefined ? true : !!t.due;
-      const armed = this._maintArmed === t.id;
+      // Armed on this appliance only, as _onMarkDone checks: a rebind to another
+      // with the same task id would ask to confirm a first tap (PR #558 review).
+      const armed = this._maintArmed === t.id && this._maintArmedDevice === onDevice;
       const busy = this._maintBusy === t.id;
       // Busy is aria-disabled, not disabled: a disabled button drops keyboard focus,
       // and nothing gave it back after the call (PR #558 review). _onMarkDone ignores
@@ -1276,8 +1279,12 @@ class WashDataCard extends HTMLElement {
       this._wasStill = false;
       this._resumeAt = Date.parse(stateObj.last_updated || stateObj.last_changed || "");
     }
-    const v = parseFloat(tr.state);
-    if (!isFinite(v) || v < 0 || !/^\s*[\d.]+\s*$/.test(String(tr.state))) return null;
+    // The whole value, as a decimal number: parseFloat read "1.2.3" as 1.2, and
+    // the digits-only guard refused "1e2" (PR #558 review). 0 stays valid.
+    const raw = String(tr.state).trim();
+    if (!/^\+?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(raw)) return null;
+    const v = Number(raw);
+    if (!isFinite(v) || v < 0) return null;
     const unit = (tr.attributes && tr.attributes.unit_of_measurement) || "min";
     const per = { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[unit];
     if (!per) return null;

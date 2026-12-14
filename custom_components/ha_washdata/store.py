@@ -470,6 +470,7 @@ class StoreBridge:
             return _consent_holds(self._hass, acct)
 
         intended: list[str] = []
+        unconfirmed_id = ""
         try:
             try:
                 if not _consent_holds(self._hass, acct):
@@ -479,6 +480,10 @@ class StoreBridge:
                     meta, downsampled, stats, derive_qc(cyc), may_publish=_may_publish,
                     _intended=intended,
                 )
+                if not new_id and intended and self._client.last_create_unconfirmed():
+                    # Sent, no answer: the store may hold it. Its marker stays, not
+                    # reported as shared, as on a cancel below (PR #558 review).
+                    unconfirmed_id = intended[-1]
                 if not new_id and cancelled:
                     return {"cancelled": True}
                 if not new_id:
@@ -487,6 +492,9 @@ class StoreBridge:
                         "error": "upload_failed", "detail": self._client.last_error()}
             finally:
                 lock.release()
+                if unconfirmed_id:
+                    await self._mark_shared(
+                        [(local_cycle_id, unconfirmed_id, p_id, program.strip())])
         except asyncio.CancelledError:
             # A reload while the store's reply was awaited: the cycle may be in. Its
             # marker stays (not reported as shared), so a renamed program does not

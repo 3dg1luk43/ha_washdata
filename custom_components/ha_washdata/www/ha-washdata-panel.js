@@ -17498,20 +17498,29 @@ class HaWashdataPanel extends HTMLElement {
       this._pendingSettings = { ...this._pendingSettings, ...heldBack };
       if (Object.keys(safe).length) {
         await this._busyRun('save-settings', async () => {
+          // Which cascade values this request carries, as Apply counts them: one
+          // staged again while it runs is newer than what it wrote (PR #558 review).
+          const sentCascadeRev = { ...(this._cascadeRev || {}) };
           try {
             await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: safe });
             this._opts = { ...this._opts, ...safe };
             // With a cascade still staged, the next Save diffs against
             // _preCascadeOpts: it takes what this one wrote, so a later edit back to
             // an earlier value is still sent, and a cascade this one wrote is done
-            // (PR #558 review).
+            // unless one staged it again since (PR #558 review).
             if (this._preCascadeOpts) {
               this._preCascadeOpts = { ...this._preCascadeOpts, ...safe };
+              const revNow = this._cascadeRev || {};
               for (const k of Object.keys(safe)) {
-                if (this._cascadePending && k in this._cascadePending) delete this._cascadePending[k];
+                if (this._cascadePending && k in this._cascadePending
+                    && (revNow[k] || 0) === (sentCascadeRev[k] || 0)) {
+                  delete this._cascadePending[k];
+                }
               }
               if (!Object.keys(this._cascadePending || {}).length) this._preCascadeOpts = null;
             }
+            // A cascade kept over a key this wrote is what the next Save sends: shown.
+            this._opts = { ...this._opts, ...(this._cascadePending || {}) };
             this._showToast(this._t('toast.saved_except_conflicts', {}, 'Saved. Fix the highlighted conflicts to save the rest.'), 'info');
           } catch (e) { this._showToast(this._tText('msg.toast_save_failed', {error: e.message || e}, 'Save failed: ' + (e.message || e)), 'error'); }
         });

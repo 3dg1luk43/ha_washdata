@@ -155,7 +155,8 @@ async def test_a_failed_sidebar_change_keeps_the_submitted_fields(hass, setup_wa
     defaults = {str(k): k.default() for k in res["data_schema"].schema}
     assert defaults[CONF_NAME] == "Renamed"
     assert defaults[CONF_MIN_POWER] == 7.0
-    assert defaults["show_in_sidebar"] == shown
+    # Round 38: the disk refused it (nothing pending), so the submitted choice stays.
+    assert defaults["show_in_sidebar"] is (not shown)
 
 
 async def test_a_sidebar_choice_the_disk_refused_is_not_reported_saved(hass) -> None:
