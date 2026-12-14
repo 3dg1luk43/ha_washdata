@@ -19,6 +19,8 @@
  *   after_comments: [{body, user?, author_association?}] posted right after the
  *         item's comments are listed for the ``after_comments_at``-th time (default
  *         the first): another run, or a maintainer, writing while this one runs.
+ *         A ``github.paginate`` call is one listing: both comment hooks apply
+ *         after its last page.
  *   vanish_after_listing: the item's comments are deleted right after each listing
  *         (another run cleaning up): a later delete of one is a 404.
  *   fail: { method: status } makes that call on the item throw (a 503, say), before
@@ -111,6 +113,29 @@ const readByNumber = (n, method) => {
   }
   return failIf(it, method);
 };
+// A comment listing's page size (30 by default, at most 100) and one page of it.
+const pageSize = perPage => Math.min(Math.max(1, perPage), 100);
+const commentPage = (it, perPage, page) => {
+  const size = pageSize(perPage);
+  return it.comments.slice((page - 1) * size, page * size);
+};
+// What happens right after a whole listing of the item's comments; the hooks
+// count listings, not pages.
+const afterCommentListing = it => {
+  it.listings += 1;
+  // Another run deleted them right after this listing (PR #558 review).
+  if (it.vanish_after_listing) it.comments = [];
+  if (it.after_comments && it.listings >= it.after_comments_at) {
+    for (const c of it.after_comments) {
+      it.comments.push({
+        id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
+        author_association: c.author_association || 'NONE',
+        created_at: spec.now || '2026-12-10T00:00:00Z',
+      });
+    }
+    it.after_comments = null;
+  }
+};
 const issueView = it => ({
   number: it.number, title: it.title, body: it.body, state: it.state,
   user: it.user, author_association: it.author_association, created_at: it.created_at,
@@ -154,25 +179,11 @@ const github = {
       },
       // One page per call, as GitHub serves it (30 by default, at most 100):
       // ``github.paginate`` reads them all, a direct call only the first (PR #558
-      // review). The hooks below count whole listings (their first page).
+      // review). A direct call is one listing: its hooks apply after its page.
       listComments: async ({ issue_number, per_page = 30, page = 1 }) => {
         const it = failIf(need(issue_number), 'listComments');
-        const size = Math.min(Math.max(1, per_page), 100);
-        const data = it.comments.slice((page - 1) * size, page * size);
-        if (page > 1) return { data };
-        it.listings += 1;
-        // Another run deleted them right after this listing (PR #558 review).
-        if (it.vanish_after_listing) it.comments = [];
-        if (it.after_comments && it.listings >= it.after_comments_at) {
-          for (const c of it.after_comments) {
-            it.comments.push({
-              id: nextComment++, body: c.body, user: c.user || { login: 'github-actions[bot]', type: 'Bot' },
-              author_association: c.author_association || 'NONE',
-              created_at: spec.now || '2026-12-10T00:00:00Z',
-            });
-          }
-          it.after_comments = null;
-        }
+        const data = commentPage(it, per_page, page);
+        if (page === 1) afterCommentListing(it);
         return { data };
       },
       listEvents: async ({ issue_number }) => ({ data: [...failIf(need(issue_number), 'listEvents').events] }),
@@ -248,15 +259,21 @@ const github = {
       listReleases: async () => ({ data: spec.releases || [] }),
     },
   },
+  // The whole paginated listing is one listing: its hooks apply after the last
+  // page, so a comment posted meanwhile shows only in the next one (PR #558 review).
   paginate: async (fn, params) => {
     if (fn !== github.rest.issues.listComments) return (await fn(params)).data;
-    const size = Math.min(Math.max(1, (params && params.per_page) || 30), 100);
+    const perPage = (params && params.per_page) || 30;
     const out = [];
+    let it = null;
     for (let page = 1; ; page += 1) {
-      const { data } = await fn({ ...params, page });
+      it = failIf(need(params.issue_number), 'listComments');
+      const data = commentPage(it, perPage, page);
       out.push(...data);
-      if (data.length < size) return out;
+      if (data.length < pageSize(perPage)) break;
     }
+    afterCommentListing(it);
+    return out;
   },
 };
 const outputs = {};

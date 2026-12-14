@@ -153,7 +153,7 @@ def test_the_primary_is_chosen_under_the_source_programme() -> None:
 
 def _relabel_run(owner: str, before: float, after: float) -> dict:
     return {"device": "d", "device_type": "washing_machine", "kept": [], "erased": [],
-            "relabel": "quiet",
+            "relabel": "quiet", "promote": True,
             "rounds": [{"applied": {"start_threshold_w": [before, after]},
                         "owners": {"start_threshold_w": owner}}]}
 

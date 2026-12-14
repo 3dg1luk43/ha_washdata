@@ -1055,7 +1055,8 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
 
     Returns what the gates let through to ``SuggestionEngine.apply_suggestions``
     (before reconcile), so a caller can tell a corrective entry from one the
-    post-apply cooldown should have held back.
+    post-apply cooldown should have held back. A correction scan that fails raises,
+    as the manual Analyse reports it.
     """
     lm = mgr.learning_manager
     eng = lm.suggestion_engine
@@ -1073,11 +1074,16 @@ def run_passes(mgr: Any, cad: tuple[float, float] | None) -> dict[str, Any]:
         lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
 
     try:
-        # LearningManager._async_run_all_passes order: the corrections first.
-        gate(eng.for_job().generate_standby_floor_suggestions(), owner=OWNER_STANDBY_FLOOR)
-        gate(eng.for_job().generate_start_threshold_suggestions(), owner=OWNER_START_THRESHOLD)
+        # LearningManager._async_run_all_passes order: the corrections first, on
+        # strict jobs as live: a check that cannot run raises here instead of
+        # reading as "no correction" (PR #558 review). {} is a scan that found none.
+        gate(lm._strict_job().generate_standby_floor_suggestions(),  # noqa: SLF001
+             owner=OWNER_STANDBY_FLOOR)
+        gate(lm._strict_job().generate_start_threshold_suggestions(),  # noqa: SLF001
+             owner=OWNER_START_THRESHOLD)
         if cad is not None:
-            gate(eng.for_job().generate_operational_suggestions(*cad), owner=OWNER_OPERATIONAL)
+            gate(lm._strict_job().generate_operational_suggestions(*cad),  # noqa: SLF001
+                 owner=OWNER_OPERATIONAL)
         gate(eng.for_job().generate_model_suggestions(), owner=OWNER_MODEL)
         gate(eng.for_job().generate_detection_suggestions(), owner=OWNER_DETECTION)
     finally:
@@ -1781,6 +1787,9 @@ class DeviceLoop:
             "unmatched": self.unmatched, "relabelled": self.relabelled,
             # The gate checks the arm really relabelled (PR #558 review).
             "relabel": self.relabel_mode,
+            # Promotion keeps a short run completed: two runs differing in it are
+            # no pair (PR #558 review).
+            "promote": self.promote,
         }
 
 
@@ -2286,6 +2295,20 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
         if base_doc["relabel"] is not None:
             bad.append(f"{r['device']}: the baseline result ran --relabel-hand-ends "
                        f"(mode {base_doc['relabel']!r}); pass a run without it first")
+            continue
+        # A --no-promotion arm leaves a short run interrupted that the baseline
+        # promoted: the loss read as the relabel's (PR #558 review).
+        unrecorded = [name for name, doc in (("baseline", base_doc), ("arm", r))
+                      if "promote" not in doc]
+        if unrecorded:
+            bad.append(f"{r['device']}: the {' and '.join(unrecorded)} result did not "
+                       "record its promotion setting; re-run it")
+            continue
+        if bool(base_doc["promote"]) != bool(r["promote"]):
+            bad.append(f"{r['device']}: the promotion setting differs (baseline "
+                       f"{'on' if base_doc['promote'] else 'off'}, arm "
+                       f"{'on' if r['promote'] else 'off'}); run both with the same "
+                       "--no-promotion")
             continue
         # A result from before the owners were recorded cannot tell two corrections
         # on one key apart (PR #558 review).

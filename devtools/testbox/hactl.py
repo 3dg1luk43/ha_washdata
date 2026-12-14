@@ -579,8 +579,11 @@ async def cmd_notifications(args: argparse.Namespace) -> int:
 
 
 # The box's Home Assistant logs in its own time zone (docker-compose.yml TZ,
-# configuration.yaml time_zone), as "YYYY-MM-DD HH:MM:SS.mmm".
+# configuration.yaml time_zone), as "YYYY-MM-DD HH:MM:SS.mmm"; since 2026.11 with
+# the UTC offset appended ("...SS.mmm+01:00"), which then decides the instant.
 BOX_TZ = "Europe/Prague"
+_STAMP_LEN = len("YYYY-MM-DD HH:MM:SS.mmm")
+_OFFSET_LEN = len("+HH:MM")
 
 
 def _parse_since(raw: str | None) -> datetime | None:
@@ -596,12 +599,21 @@ def _log_stamp(line: str, zone: tzinfo | None = None, fold: int = 1) -> datetime
     """A log line's own time, aware, or None for a line without one. The log
     prefix and an ISO ``--since`` cannot be compared as text: "2026-12-07 14:00"
     sorts before "2026-12-07T13:00", so every line of the day was dropped."""
+    offset = line[_STAMP_LEN:_STAMP_LEN + _OFFSET_LEN]
+    if offset[:1] in ("+", "-"):
+        # The log's own offset: the repeated DST hour needs no guess (PR #558 review).
+        try:
+            return datetime.strptime(
+                line[:_STAMP_LEN] + offset, "%Y-%m-%d %H:%M:%S.%f%z"
+            )
+        except ValueError:
+            pass
     try:
-        # fold=1 by default: the log carries no offset, so the repeated DST hour
+        # fold=1 by default: an older log carries no offset, so the repeated DST hour
         # reads as its later instant; an error check may then keep extra lines,
         # never drop one (PR #558 review). ``_log_folds`` passes 0 for a line the
         # log itself places in the first pass.
-        return datetime.strptime(line[:23], "%Y-%m-%d %H:%M:%S.%f").replace(
+        return datetime.strptime(line[:_STAMP_LEN], "%Y-%m-%d %H:%M:%S.%f").replace(
             tzinfo=zone or ZoneInfo(BOX_TZ), fold=fold
         )
     except ValueError:

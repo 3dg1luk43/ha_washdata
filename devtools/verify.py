@@ -315,9 +315,15 @@ def _box_script_of(argv: list[str]) -> str | None:
     return None
 
 
+class ProcessListError(RuntimeError):
+    """The process list could not be read: no evidence that nothing is running."""
+
+
 def _process_argvs() -> Iterator[tuple[int, list[str]]]:
     """``(pid, argv)`` of every visible process: exact argv from /proc, else ``ps``
-    (split on whitespace, so an argument with a space reads as two)."""
+    (split on whitespace, so an argument with a space reads as two). Raises
+    :class:`ProcessListError` when ``ps`` cannot start or fails: an empty listing
+    then would read as an idle box (PR #558 review)."""
     proc = Path("/proc")
     if (proc / "self" / "cmdline").exists():
         for entry in proc.iterdir():
@@ -331,10 +337,16 @@ def _process_argvs() -> Iterator[tuple[int, list[str]]]:
                 yield int(entry.name), raw.rstrip(b"\0").decode(errors="replace").split("\0")
         return
     try:
-        out = subprocess.run(["ps", "-A", "-o", "pid=,args="], capture_output=True,
-                             text=True, check=False).stdout
-    except OSError:
-        return
+        done = subprocess.run(["ps", "-A", "-o", "pid=,args="], capture_output=True,
+                              text=True, check=False)
+    except OSError as err:
+        raise ProcessListError(f"ps could not run: {err}") from err
+    if done.returncode != 0:
+        detail = (done.stderr or "").strip().splitlines()
+        raise ProcessListError(
+            f"ps exited {done.returncode}" + (f": {detail[0]}" if detail else "")
+        )
+    out = done.stdout
     for line in out.splitlines():
         pid, _, args = line.strip().partition(" ")
         if pid.isdigit():
@@ -440,7 +452,11 @@ def _box_scripts_running() -> list[tuple[int, str]]:
 
 
 def _box_busy() -> str | None:
-    hits = _box_scripts_running()
+    try:
+        hits = _box_scripts_running()
+    except ProcessListError as err:
+        # Unknown is not idle: up.sh --fresh would reset a box another check uses.
+        return f"cannot tell whether another test box run is active ({err})"
     if hits:
         pid, script = hits[0]
         return f"another test box run is active ({script}, pid {pid})"
