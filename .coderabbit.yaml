@@ -126,6 +126,15 @@ reviews:
     - "!playwright-tests/**"
 
   path_instructions:
+    - path: "custom_components/ha_washdata/**"
+      instructions: |
+        Grade severity by what a user of the integration meets, not by how the code could fail in theory:
+        - Critical or Major: a security issue (raw user or store text reaching HTML in the panel or card, a WebSocket command or service accepting input it does not validate, an import that can write outside the integration's storage, secrets or personal data in logs, diagnostics, events or Community Store uploads, a store call without the user's consent or auth), or a normal user flow that breaks: setup, reconfigure and reload; a cycle from start to end (detection, the program shown, time remaining, the end); notifications and their action buttons; review and labelling; saving settings; exporting and importing the user's own data; Community Store share and download; the card.
+        - Minor: the same flows broken only after an injected failure (a store write that fails, a second request landing inside one awaited call, after Home Assistant's own storage error handling), by a hand-edited or malformed file, or in a rare edge of an opt-in feature.
+        - Nitpick: wording, naming, comments, accessibility polish, speed without a measured user-visible cost.
+        Open every finding with the user flow it affects and what that flow is for (for example "Finish button, which tells WashData the appliance is done: ..."), then the input or state that breaks it and what the user sees. If no user flow is affected, say so; such a finding is Minor at most unless it is a security issue.
+        A finding the maintainer declined on an earlier round of the same pull request (a reply starting "Not applying" or "Deferring") stays declined: raise it again only if the code it names changed. Standing rulings: DEFAULT_NOTIFY_RECORDING_MESSAGE and the other default message templates in const.py are English defaults of user-editable texts; the Finish and Min Cycle Duration help already states the 2.5 min floor.
+
     - path: "custom_components/ha_washdata/**/*.py"
       instructions: |
         Home Assistant custom integration. Runtime rules:
@@ -197,11 +206,11 @@ reviews:
 
     - path: "devtools/**"
       instructions: |
-        Measurement harnesses and dev tools, not shipped. A harness a tuning claim rests on must drive the shipped code path (ProfileStore.async_match_profile with the config a real manager builds), not a partial copy. devtools/ is "type": "module", so CommonJS files must be .cjs. Never print or commit secrets; devtools/secrets.py is gitignored and secrets.py.template holds placeholders only.
+        Measurement harnesses, box scripts and dev tools, not shipped: a correctness issue here is Minor at most, and says which measurement or check it would mislead. A security issue (secrets, shell or command injection, unsafe handling of downloaded files) keeps its severity. A harness a tuning claim rests on must drive the shipped code path (ProfileStore.async_match_profile with the config a real manager builds), not a partial copy. devtools/ is "type": "module", so CommonJS files must be .cjs. Never print or commit secrets; devtools/secrets.py is gitignored and secrets.py.template holds placeholders only.
 
     - path: ".github/workflows/**"
       instructions: |
-        Actions are pinned to a commit SHA, permissions are minimal, and no workflow merges anything. Workflows on issue_comment or pull_request_target must never check out or run PR code. Bot messages in github-script are JS template literals: backticks inside them must be escaped. Keep bot texts short and friendly.
+        Security issues, and a bot action that wrongly closes, labels or comments on a contributor's pull request or issue in a normal flow, keep their severity; races between overlapping workflow runs and retries after GitHub API failures are Minor. Actions are pinned to a commit SHA, permissions are minimal, and no workflow merges anything. Workflows on issue_comment or pull_request_target must never check out or run PR code. Bot messages in github-script are JS template literals: backticks inside them must be escaped. Keep bot texts short and friendly.
 
     - path: "CHANGELOG.md"
       instructions: |
