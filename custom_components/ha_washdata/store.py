@@ -432,9 +432,11 @@ class StoreBridge:
             _downsample, [[p[0], p[1]] for p in pts]
         )
         # A cancel asked for meanwhile starts no lookup, which can wait on the
-        # store (PR #558 review).
+        # store (PR #558 review), nor does an opt-out: a lookup is a request too.
         if should_cancel is not None and should_cancel():
             return {"cancelled": True}
+        if not _consent_holds(self._hass, acct):
+            return {"error": "not_connected"}
         p_id = profile_id(device_id(store_type, brand, model), program)
         prior = await self._already_shared(
             local_cycle_id, p_id, store_cycle_id(p_id, downsampled),
@@ -530,7 +532,8 @@ class StoreBridge:
                 return None  # same id: the upload is an idempotent no-op
             known = await self._client.cycle_exists(str(share["cycle_id"]))
             if known is False:
-                self._ps.set_cycle_store_share(local_cycle_id, None)
+                # Saved now: a failed upload after it leaves no save to carry it.
+                await self._save_markers([(local_cycle_id, None)])
                 return None
             if known is None:
                 # Unanswered: the marker stays, nothing is uploaded, and it is not
@@ -553,12 +556,19 @@ class StoreBridge:
         """Record ``(local id, store cycle id, store program id, program)`` on each
         shared local cycle, then save once. The share already succeeded, so a failed
         save only costs the marker."""
+        await self._save_markers([
+            (local_id, {"cycle_id": store_id, "profile_id": p_id, "program": program})
+            for local_id, store_id, p_id, program in marks
+        ])
+
+    async def _save_markers(self, marks: list[tuple[str, dict[str, str] | None]]) -> None:
+        """Set (or with None clear) each local cycle's share marker in the store
+        :meth:`_marker_store` picks, then save once: a clear held only in memory came
+        back after a restart (PR #558 review)."""
         ps = self._marker_store()
         changed = False
-        for local_id, store_id, p_id, program in marks:
-            changed |= ps.set_cycle_store_share(
-                local_id, {"cycle_id": store_id, "profile_id": p_id, "program": program}
-            )
+        for local_id, share in marks:
+            changed |= ps.set_cycle_store_share(local_id, share)
         if not changed:
             return
         try:
@@ -649,6 +659,10 @@ class StoreBridge:
             )
             if should_cancel is not None and should_cancel():
                 return dict(cancelled)
+            # Each lookup asks for consent first: an opt-out during the last one
+            # sends no more (PR #558 review).
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
             p_id = profile_id(d_id, program)
             prior = await self._already_shared(
                 cid, p_id, store_cycle_id(p_id, downsampled),

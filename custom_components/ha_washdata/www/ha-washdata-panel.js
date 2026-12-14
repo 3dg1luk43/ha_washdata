@@ -3272,7 +3272,8 @@ class HaWashdataPanel extends HTMLElement {
   // request open (audit PLATFORM-05 / STORE-10); the header pill shows progress.
   async _awaitTask(taskId) {
     // A failed result read (a reconnect) is retried for ~30 s before the bare
-    // event is returned, so a finished job is not reported failed for a lost read.
+    // event is returned, so a finished job is not reported failed for a lost read;
+    // a failed poll of a running job likewise before it is reported.
     let failedReads = 0;
     for (let i = 0; i < 7200 && taskId; i++) {
       const known = (this._tasks || {})[taskId];
@@ -3283,7 +3284,15 @@ class HaWashdataPanel extends HTMLElement {
           if (++failedReads < 30) { await new Promise(res => setTimeout(res, 1000)); continue; }
         }
       }
-      if (!snap) snap = await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId });
+      if (!snap) {
+        // The running-task poll is retried the same way: a detached job keeps
+        // going through a reconnect (PR #558 review).
+        // A task the registry no longer knows is not waited for.
+        try { snap = await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId }); failedReads = 0; } catch (e) {
+          if ((e && e.code) !== 'not_found' && ++failedReads < 30) { await new Promise(res => setTimeout(res, 1000)); continue; }
+          throw e;
+        }
+      }
       if (snap && snap.state && snap.state !== 'running') {
         if (snap.state === 'error') throw new Error(snap.error || 'error');
         return snap;

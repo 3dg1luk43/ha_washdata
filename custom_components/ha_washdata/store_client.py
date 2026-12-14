@@ -161,9 +161,10 @@ _CLEAN_ENGLISH = (
     (re.compile("\u2026"), "..."),
     (re.compile("\u2103"), "\u00b0C"),
 )
-# What ``_CLEAN_ENGLISH`` writes (bar the plain space, which no keyboard swaps): a
-# cleaned brand id holding one of these may belong to an appliance stored raw.
-_CLEANED_CHARS = re.compile("['\"\\-\u00b0]|\\.\\.\\.")
+# What ``_CLEAN_ENGLISH`` writes, the plain space included: a cleaned brand id holding
+# one of these may belong to an appliance stored raw (``acme\u00a0home`` for a typed
+# ``ACME Home``, PR #558 review).
+_CLEANED_CHARS = re.compile("[ '\"\\-\u00b0]|\\.\\.\\.")
 _NAME_CHARS = re.compile("[ -~\u00b0]*")
 _TEXT_CHARS = re.compile("[ -~\u00b0\t\r\n]*")
 _ASCII_ALNUM = re.compile("[A-Za-z0-9]")
@@ -494,7 +495,8 @@ class StoreClient:
 
     def last_create_unconfirmed(self) -> bool:
         """Whether the last create was sent and its outcome is unknown: the store
-        may hold the document although the write reported a failure."""
+        may hold the document although the write reported a failure, or (a success)
+        holds it but may have had it before this create."""
         return self._create_unconfirmed
 
     @staticmethod
@@ -890,15 +892,21 @@ class StoreClient:
         """Devices of a brand and type. The brand is matched under the cleaned name
         an upload writes (``De’Longhi`` as ``de'longhi``) and, when that differs,
         also under the raw one, where entries from before the cleaning live (PR
-        #558 review)."""
+        #558 review). Stored brand ids that clean to the same name are matched too,
+        so a straight ``De'Longhi`` finds appliances kept under ``de’longhi``
+        (PR #558 review)."""
         cleaned = clean_english(brand).strip(" \t\r\n") if brand else brand
-        if not brand or not cleaned or cleaned.lower() == brand.lower():
+        names = [cleaned, brand] if brand and cleaned and cleaned.lower() != brand.lower() else [brand]
+        if brand and cleaned:
+            names += await self._brand_twins(cleaned)
+        names = list(dict.fromkeys(n.lower() if n else n for n in names))
+        if len(names) == 1:
             return await self._search_devices(
                 brand, appliance_type, model_query,
                 include_pending=include_pending, page_size=page_size,
             )
         found: dict[Any, dict[str, Any]] = {}
-        for name in (cleaned, brand):
+        for name in names:
             for r in await self._search_devices(
                 name, appliance_type, model_query,
                 include_pending=include_pending, page_size=page_size,
@@ -909,6 +917,23 @@ class StoreClient:
             key=lambda r: (-_favorite_count(r.get("favoriteCount")), str(r.get("id"))),
         )
         return out[:page_size]
+
+    async def _brand_twins(self, cleaned: str) -> list[str]:
+        """Stored brand ids that clean to ``cleaned``: a brand shared before the
+        names were cleaned (``de’longhi`` for a typed ``De'Longhi``). Read only for
+        a name holding a character the cleaning writes, by the part before it, so
+        one prefix list (from the index, or a cached range query) answers it."""
+        want = cleaned.lower()
+        hit = _CLEANED_CHARS.search(want)
+        if hit is None:
+            return []
+        rows = await self.list_brands(want[: hit.start()], include_pending=True)
+        twins = []
+        for r in rows:
+            b_id = str(r.get("brand_lc") or r.get("id") or "")
+            if b_id and clean_english(b_id).strip(" \t\r\n").lower() == want:
+                twins.append(b_id)
+        return twins
 
     async def _search_devices(
         self, brand: str | None = None, appliance_type: str | None = None,
@@ -1497,6 +1522,9 @@ class StoreClient:
                 body = await resp.text()
                 # Precondition failure => the doc already exists; that is fine (no-op).
                 if resp.status == 409 or "ALREADY_EXISTS" in body or "FAILED_PRECONDITION" in body:
+                    # After an unanswered counted commit the document may be that
+                    # commit's: it exists, but who created it is unknown (PR #558 review).
+                    self._create_unconfirmed = unknown
                     return (True, False)
                 _LOGGER.warning("Store create %s failed: HTTP %s %s", path, resp.status, body[:300])
                 # A server error does not say whether the commit landed; a refusal of
@@ -1538,7 +1566,9 @@ class StoreClient:
         and the create is refused server-side -- share is idempotent. Returns the
         cycle id (on create OR already-exists), or None on real failure. With
         ``return_status=True`` returns ``{"id": str|None, "created": bool}`` where
-        ``created=False`` means the trace was already in the store. All writes authed.
+        ``created=False`` means the trace was already in the store, unless the dict
+        also carries ``unconfirmed`` (the first write went unanswered and its retry
+        found the cycle: maybe this upload's own). All writes authed.
         ``_brand``: the appliance's ``(brand id, legacy)`` a bundle already resolved,
         so its items do not read the same appliance again (PR #558 review).
         ``_intended``: receives the cycle id just before its create is sent, so a
@@ -1713,6 +1743,10 @@ class StoreClient:
         )
         if not cyc_ok:
             return _out(None, False)
+        if return_status and not created and self._create_unconfirmed:
+            # In the store, but maybe put there by this upload's unanswered first
+            # write: never reported as a duplicate (PR #558 review).
+            return {"id": cyc_id, "created": False, "unconfirmed": True}
         return _out(cyc_id, created)
 
     async def _appliance_brand_id(
@@ -1754,7 +1788,8 @@ class StoreClient:
         ``upload_reference_cycle`` per item, which idempotently upserts the
         brand/device/profile chain (existing ancestors are treated as success) and
         creates the cycle. Returns ``{ok, cycle_ids, created, duplicates, errors, results}``:
-        ``created`` counts newly-uploaded cycles, ``duplicates`` counts ones whose
+        ``created`` counts newly-uploaded cycles (and one whose first write went
+        unanswered, found by its retry), ``duplicates`` counts ones whose
         identical trace was already in the store (both still land in ``cycle_ids``);
         ``results`` is one store cycle id (or None on failure) per item, in item order.
         ``should_cancel``: read before each item's upload; once True the rest are not
@@ -1795,9 +1830,23 @@ class StoreClient:
             return {"ok": False, "cancelled": True, "cycle_ids": [], "created": 0,
                     "duplicates": 0, "errors": [], "results": [None] * len(items or [])}
 
-        # A cancel during sign-in starts no lookup (PR #558 review).
+        def _refused_early() -> dict[str, Any]:
+            return {"ok": False, **(self._refusal or {"error": "upload_failed"}),
+                    "cycle_ids": [], "created": 0, "duplicates": 0,
+                    "errors": [self._last_error or "upload failed"],
+                    "results": [None] * len(items or [])}
+
+        def _stop() -> bool:
+            # A lookup is a request too: a cancel or a consent loss sends none.
+            return bool(should_cancel is not None and should_cancel()) or (
+                may_publish is not None and not may_publish())
+
+        # A cancel during sign-in starts no lookup (PR #558 review), nor does an
+        # opt-out (PR #558 review).
         if should_cancel is not None and should_cancel():
             return _cancelled_early()
+        if self._consent_withdrawn(may_publish):
+            return _refused_early()
         # The appliance's own brand id, as a single share reads it (PR #558 review).
         resolved = await self._appliance_brand_id(device_meta.get("brand"), brand_id(brand), d_id)
         # A cancel during the brand lookup wins over its failure, as in the
@@ -1827,13 +1876,13 @@ class StoreClient:
             phases = it.get("phases")
             names = [vp["name"] for vp in map(store_phase, phases) if vp] if isinstance(phases, list) else []
             docs = self._english_docs(b_id, d_id, profile_id(d_id, program), brand, model, program, "", names)
-            skips = await self._english_skips(docs, known, stop=should_cancel)
+            skips = await self._english_skips(docs, known, stop=_stop)
             if should_cancel is not None and should_cancel():
                 return _cancelled_early()
             if skips is None:
-                return {"ok": False, **(self._refusal or {"error": "upload_failed"}), "cycle_ids": [],
-                        "created": 0, "duplicates": 0, "errors": [self._last_error or "upload failed"],
-                        "results": [None] * len(items or [])}
+                # Stopped by an opt-out: refused as one (not_connected).
+                self._consent_withdrawn(may_publish)
+                return _refused_early()
         cancelled = False
         first_refusal: dict[str, Any] | None = None
         cancel_seen = {"on": False}
@@ -1898,7 +1947,9 @@ class StoreClient:
                 results.append(cid or None)
             if cid:
                 cycle_ids.append(cid)
-                if isinstance(res, dict) and res.get("created"):
+                # A cycle whose first write went unanswered and whose retry found it
+                # in the store reads as shared, not as already there (PR #558 review).
+                if isinstance(res, dict) and (res.get("created") or res.get("unconfirmed")):
                     created += 1
                 else:
                     duplicates += 1
