@@ -218,7 +218,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'min_power', label: 'Minimum Power', unit: 'W', type: 'number', step: 0.1, min: 0, def: 2.0, basic: true,
         doc: 'The idle floor. Unless you set them, the Start Threshold defaults just above it and the Stop Threshold to 60% of it, so readings below it do not start a cycle. Raise it if the idle draw of the plug or standby LEDs starts cycles.' },
       { key: 'off_delay', label: 'Off Delay', unit: 's', type: 'number', min: 0, def: 180, basic: true,
-        doc: 'The shortest time power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Long pauses such as a dishwasher\'s drying are covered by Min Off Gap, so this does not need to outlast them.' },
+        doc: 'The shortest time power must stay low before the cycle is finished; power coming back sooner continues it. Unmatched cycles wait for the longer of this and Min Off Gap; on a matched program, its learned pauses can shorten that wait to as little as this.' },
       { key: 'linked_device', label: 'Group Under Device', type: 'device',
         doc: 'Optional. Show this WashData device under another device (e.g. the smart plug) in Home Assistant, as "Connected via ...".' },
     ] },
@@ -270,7 +270,7 @@ const _SETTINGS_SECTIONS = [
   { id: 'matching', label: 'Matching', intro: 'How finished cycles are matched to learned profiles and labelled.', notDeviceTypes: ['other'], groups: [
     { sub: 'Match Scoring', fields: [
       { key: 'profile_match_threshold', label: 'Match Threshold', type: 'number', step: 0.01, min: 0, max: 1, def: 0.4,
-        doc: 'Similarity a live match needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.' },
+        doc: 'Similarity a live match needs before Smart Termination or the anti-crease finish may end the cycle early; the shown program is not affected. Raise it if weak matches end cycles early, lower it if clear matches wait the off delay.' },
       { key: 'profile_match_interval', label: 'Match Interval', internal: true, unit: 's', type: 'number', min: 0,
         doc: 'How often to match a running cycle against profiles. Default 300 s (5 min).' },
     ] },
@@ -287,9 +287,9 @@ const _SETTINGS_SECTIONS = [
     ] },
     { sub: 'Auto-Labeling', fields: [
       { key: 'auto_label_confidence', label: 'Auto-Label Similarity', type: 'number', step: 0.01, min: 0, max: 1, def: 0.9,
-        doc: 'Similarity at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Similarity.' },
+        doc: 'At or above this similarity at cycle end, the program is labelled without asking; raise it for more certainty, lower it to label more cycles. Keep it above Learning Similarity.' },
       { key: 'learning_confidence', label: 'Learning Similarity', internal: true, type: 'number', step: 0.01, min: 0, max: 1, def: 0.6,
-        doc: 'Lowest similarity for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Similarity.' },
+        doc: 'Lowest similarity at which a finished cycle is labelled (a clear winner) or sent to the review queue in Cycles (a close call); below it, nothing is labelled or asked. Keep it below Auto-Label Similarity.' },
     ] },
     // #565: anomaly marks compare a cycle with its program's curve.
     { sub: 'Anomaly Marks', fields: [
@@ -366,7 +366,7 @@ const _SETTINGS_SECTIONS = [
     { sub: 'Unload Confirmation', fields: [
       { key: 'unload_confirm_entity', label: 'Unload Confirmation Entity', type: 'entity',
         domains: ['event', 'button', 'input_button', 'binary_sensor', 'sensor', 'input_boolean', 'switch', 'scene', 'tag'],
-        doc: 'Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable.' },
+        doc: 'Optional entity that confirms the load was taken out on machines without a door sensor, such as a button, input_button, motion sensor or scene. Any state change counts except to off or unavailable.' },
     ] },
     { sub: 'Pump', fields: [
       { key: 'pump_stuck_duration', label: 'Pump Stuck Duration', unit: 's', type: 'number', min: 0, def: 1800,
@@ -383,7 +383,7 @@ const _SETTINGS_SECTIONS = [
         doc: 'notify.* services for live progress updates while a cycle runs. Leave empty to turn them off.' },
       // #555: one notification per cycle on a Live Progress phone instead of three.
       { key: 'notify_live_replaces_cards', label: 'Live Progress Replaces Start/Finish Cards', type: 'checkbox', basic: true,
-        doc: 'Phones in Live Progress Services get no separate start and finished notifications. The first live update alerts, and at the end the live notification alerts again with the finished message and stays. Other services keep theirs. Until the appliance has a program, the start notification still goes out.' },
+        doc: 'Phones in Live Progress Services get the live notification instead of separate start and finished ones: its first update alerts, and at the end it alerts again with the finished message and stays. Other services keep theirs, and the start notification still goes out until the appliance has a program.' },
       // Item 544: a set list alone turns the presence check on (the checkbox went in 0.6.3).
       { key: 'notify_people', label: 'Notify Only When One of These People Is Home', type: 'entitylist', domain: 'person', placeholder: 'add a person…',
         doc: 'Notifications wait until at least one of these people is home. Leave empty to always notify.' },
@@ -436,13 +436,13 @@ const _SETTINGS_SECTIONS = [
     // (Triggers & Door) confirm the unload too.
     { sub: 'Unload Reminder', fields: [
       { key: 'notify_unload_enabled', label: 'Unload Reminder', type: 'checkbox', basic: true,
-        doc: 'After a finished cycle, remind you to take the load out. Works on its own: tap "Unloaded" on the notification (mobile app) or press the Mark Unloaded button. A Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors) confirms it too.' },
+        doc: 'After a finished cycle, remind you to take the load out. Confirm with "Unloaded" on the notification (mobile app), the Mark Unloaded button, a Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors).' },
       { key: 'notify_unload_delay_minutes', label: 'Reminder Delay', unit: 'min', type: 'number', min: 1, def: 60, basic: true,
         doc: 'Minutes after a cycle ends before the reminder, and between repeats.' },
       { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
         doc: 'Resend the reminder every "Reminder Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app). If the phone\'s owner is away, it shows "Remind me at home" instead: their phones go quiet and get one reminder when they arrive.' },
       { key: 'notify_unload_message', label: 'Reminder Message', type: 'textarea', def: '{device} finished {duration} min ago - laundry is still inside.',
-        doc: 'Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
+        doc: 'Body of the reminder, with {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min) and {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
     ] },
     // #563: a card while a manual recording runs, and a warning when one is forgotten.
     { sub: 'Manual Recording', fields: [
@@ -451,7 +451,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_recording_warn_hours', label: 'Warn After', unit: 'h', type: 'number', min: 0, def: 8,
         doc: 'When a recording runs this long, and again after each further period, post a reminder in the Home Assistant sidebar and alert the phones: the recording notification, or the Finish phones when it is off. 0 turns the warning off.' },
       { key: 'notify_recording_message', label: 'Recording Message', type: 'textarea', def: '{device} is recording: {activity}, {power} W.',
-        doc: 'Text of the recording notification. Variables: {device}, {activity} (running or idle), {power} (watts at the update), {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text.' },
+        doc: 'Text of the recording notification, with {device}, {activity} (running or idle), {power} (watts at the update) and {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text.' },
     ] },
     { sub: 'Cycle Timers', fields: [
       { key: 'notify_cycle_timers', label: 'Cycle Timers', type: 'timerlist',
@@ -2241,7 +2241,7 @@ function _field(f, value, extra) {
     // A safety fix (#458 / #527, register item 720): "Apply fix" writes it with its
     // pair through the Apply preview; it cannot be muted.
     const isFix = !!sug.correction;
-    const fixTip = _esc(extra.tText ? extra.tText('tip.sug_safety_fix', {}, "Fixes a setting that keeps this appliance's cycles from ending or starting. It cannot be muted.") : '');
+    const fixTip = _esc(extra.tText ? extra.tText('tip.sug_safety_fix', {}, "Fixes a setting that keeps this appliance's cycles from ending or starting, and cannot be muted.") : '');
     const useBtn = isFix
       ? `<button type="button" class="wd-sug-use" data-action="sug-apply-fix">${_esc(t('btn.apply_fix', {}, 'Apply fix'))}</button>`
       : `<button type="button" class="wd-sug-use" data-sugkey="${key}" data-sugval="${_esc(classicVal)}">${extra.useBtnLabel || 'Use'}</button>`;
@@ -6415,7 +6415,7 @@ class HaWashdataPanel extends HTMLElement {
       ${_th(this._t('lbl.duration', {}, 'Duration'), 'duration', col === 'duration', dir, 'cycsort', 'right', this._t('col.duration_tip', {}, 'Total cycle run time from start to end.'))}
       ${_th(this._t('lbl.energy', {}, 'Energy'), 'energy', col === 'energy', dir, 'cycsort', 'right', this._t('col.energy_tip', {}, 'Total energy used (kWh), computed from power over time.'))}
       ${_th(this._t('lbl.cost', {}, 'Cost'), 'cost', col === 'cost', dir, 'cycsort', 'right', this._t('col.cost_tip', {}, 'Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.'))}
-      ${_th(this._t('lbl.similarity', {}, 'Similarity'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.similarity_tip', {}, 'How closely the cycle\'s power curve, length and energy resemble the program\'s, from 0 to 1. A resemblance, not the chance that the program is right.'))}
+      ${_th(this._t('lbl.similarity', {}, 'Similarity'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.similarity_tip', {}, 'How closely the cycle\'s power curve, length and energy resemble the program\'s, from 0 to 1 (not the chance that the program is right).'))}
     </tr></thead>`;
 
     const filterBar = `<div class="wd-filter-bar">

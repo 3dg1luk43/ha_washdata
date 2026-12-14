@@ -1359,7 +1359,7 @@
       "label": "Minimum Anomaly Length"
     },
     "auto_label_confidence": {
-      "doc": "Similarity at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Similarity.",
+      "doc": "At or above this similarity at cycle end, the program is labelled without asking; raise it for more certainty, lower it to label more cycles. Keep it above Learning Similarity.",
       "label": "Auto-Label Similarity"
     },
     "auto_maintenance": {
@@ -1446,7 +1446,7 @@
       "label": "Interrupted Min"
     },
     "learning_confidence": {
-      "doc": "Lowest similarity for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Similarity.",
+      "doc": "Lowest similarity at which a finished cycle is labelled (a clear winner) or sent to the review queue in Cycles (a close call); below it, nothing is labelled or asked. Keep it below Auto-Label Similarity.",
       "label": "Learning Similarity"
     },
     "linked_device": {
@@ -1522,7 +1522,7 @@
       "label": "Live Overrun % Before Alert"
     },
     "notify_live_replaces_cards": {
-      "doc": "Phones in Live Progress Services get no separate start and finished notifications. The first live update alerts, and at the end the live notification alerts again with the finished message and stays. Other services keep theirs. Until the appliance has a program, the start notification still goes out.",
+      "doc": "Phones in Live Progress Services get the live notification instead of separate start and finished ones: its first update alerts, and at the end it alerts again with the finished message and stays. Other services keep theirs, and the start notification still goes out until the appliance has a program.",
       "label": "Live Progress Replaces Start/Finish Cards"
     },
     "notify_live_services": {
@@ -1589,11 +1589,11 @@
       "label": "Reminder Delay"
     },
     "notify_unload_enabled": {
-      "doc": "After a finished cycle, remind you to take the load out. Works on its own: tap \"Unloaded\" on the notification (mobile app) or press the Mark Unloaded button. A Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors) confirms it too.",
+      "doc": "After a finished cycle, remind you to take the load out. Confirm with \"Unloaded\" on the notification (mobile app), the Mark Unloaded button, a Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors).",
       "label": "Unload Reminder"
     },
     "notify_unload_message": {
-      "doc": "Body of the reminder. Variables: {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min), {delay} (the Reminder Delay). Any other variable falls back to the default text.",
+      "doc": "Body of the reminder, with {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min) and {delay} (the Reminder Delay). Any other variable falls back to the default text.",
       "label": "Reminder Message"
     },
     "notify_unload_repeat": {
@@ -1610,10 +1610,10 @@
     },
     "notify_recording_message": {
         "label": "Recording Message",
-        "doc": "Text of the recording notification. Variables: {device}, {activity} (running or idle), {power} (watts at the update), {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text."
+        "doc": "Text of the recording notification, with {device}, {activity} (running or idle), {power} (watts at the update) and {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text."
     },
     "off_delay": {
-      "doc": "The shortest time power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Long pauses such as a dishwasher's drying are covered by Min Off Gap, so this does not need to outlast them.",
+      "doc": "The shortest time power must stay low before the cycle is finished; power coming back sooner continues it. Unmatched cycles wait for the longer of this and Min Off Gap; on a matched program, its learned pauses can shorten that wait to as little as this.",
       "label": "Off Delay"
     },
     "pause_cuts_power": {
@@ -1661,7 +1661,7 @@
       "label": "Min Duration Ratio"
     },
     "profile_match_threshold": {
-      "doc": "Similarity a live match needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.",
+      "doc": "Similarity a live match needs before Smart Termination or the anti-crease finish may end the cycle early; the shown program is not affected. Raise it if weak matches end cycles early, lower it if clear matches wait the off delay.",
       "label": "Match Threshold"
     },
     "progress_reset_delay": {
@@ -1712,7 +1712,7 @@
       "label": "Switch Entity"
     },
     "unload_confirm_entity": {
-      "doc": "Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable.",
+      "doc": "Optional entity that confirms the load was taken out on machines without a door sensor, such as a button, input_button, motion sensor or scene. Any state change counts except to off or unavailable.",
       "label": "Unload Confirmation Entity"
     },
     "watchdog_interval": {
@@ -2148,7 +2148,7 @@
     "dbg_conf": "Conf",
     "dbg_mae": "MAE",
     "dbg_corr": "Corr",
-    "similarity_tip": "How closely the cycle's power curve, length and energy resemble the program's, from 0 to 1. A resemblance, not the chance that the program is right."
+    "similarity_tip": "How closely the cycle's power curve, length and energy resemble the program's, from 0 to 1 (not the chance that the program is right)."
   },
   "stat": {
     "avg": "avg",
@@ -2220,7 +2220,7 @@
     "add_brand": "Brand not listed? Add it to the community catalog",
     "add_appliance": "Model not listed? Add your appliance to the community catalog",
     "add_profile": "Add a profile for this appliance on the community site",
-    "sug_safety_fix": "Fixes a setting that keeps this appliance's cycles from ending or starting. It cannot be muted."
+    "sug_safety_fix": "Fixes a setting that keeps this appliance's cycles from ending or starting, and cannot be muted."
   },
   "task": {
     "reprocess": {
