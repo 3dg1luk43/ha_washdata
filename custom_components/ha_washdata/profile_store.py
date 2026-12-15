@@ -4646,15 +4646,34 @@ class ProfileStore:
         """Collect in the executor, then apply on the loop, unless the minimum
         length changed meanwhile: the marks were measured on the old one, and the
         refresh that change started writes the current ones (a mark kept after the
-        minimum was set back, PR #558 review). The number of cycles updated."""
+        minimum was set back, PR #558 review). Nor to a cycle whose trace, start or
+        label changed meanwhile: its marks were measured on the old time axis or
+        programme, and the edit (a trim) measures its own (PR #558 review). The
+        number of cycles updated."""
         revision = getattr(self, "_artifact_settings_revision", 0)
+        # Each trace held, so its identity stays its own until the apply.
+        measured = {
+            id(c): (c, c.get("power_data"), c.get("start_time"), c.get("profile_name"))
+            for c in self.iter_stored_cycles() if isinstance(c, dict)
+        }
         pending = await self.hass.async_add_executor_job(
             self._collect_cycle_artifact_updates, profiles
         )
         if getattr(self, "_artifact_settings_revision", 0) != revision:
             self._logger.debug("Discarding anomaly marks measured on a changed minimum")
             return 0
-        return self._apply_cycle_artifact_updates(pending)
+
+        def _unchanged(cycle: CycleDict) -> bool:
+            was = measured.get(id(cycle))
+            return was is not None and was[0] is cycle and (
+                cycle.get("power_data") is was[1]
+                and cycle.get("start_time") == was[2]
+                and cycle.get("profile_name") == was[3]
+            )
+
+        return self._apply_cycle_artifact_updates(
+            [(cycle, fresh) for cycle, fresh in pending if _unchanged(cycle)]
+        )
 
     @property
     def evidence_sources(self) -> tuple[str, ...]:
@@ -9151,10 +9170,10 @@ class ProfileStore:
         Build/rebuild statistical envelope for a profile asynchronously.
         Offloads heavy DTW/normalization to executor.
 
-        ``keep_saved`` (a Stop change, where the runs are unchanged): a build that
-        makes no curve of its runs keeps the envelope it had (PR #558 review), and
-        one that finds no runs changes nothing. Otherwise a build with no runs
-        left, or one a newer build superseded, still has none.
+        ``keep_saved`` (a Stop change or the #531 sweep, where the runs are
+        unchanged): a build that makes no curve of its runs keeps the envelope it
+        had (PR #558 review), and one that finds no runs changes nothing. Otherwise
+        a build with no runs left, or one a newer build superseded, still has none.
 
         A no-op when nothing it reads changed since this profile's last successful
         build (:meth:`_envelope_inputs`): the build is deterministic, so it would
@@ -9280,7 +9299,7 @@ class ProfileStore:
 
         if not shape_cycles:
             if keep_saved:
-                # The Stop sweep lists only programmes with runs: none here means a
+                # Both sweeps list only programmes with runs: none here means a
                 # rename gave the name to another one meanwhile (one imported as an
                 # envelope only, say), whose template is not this sweep's to drop.
                 # The edit that moved the runs rebuilds on its own (PR #558 review).
@@ -9757,7 +9776,11 @@ class ProfileStore:
                         # type changed and back): discarded, so the profile stays
                         # pending (PR #529 review).
                         revision = self.envelope_settings_revision
-                        if await self.async_rebuild_envelope(name):
+                        # Keeping the saved envelope when the runs make no curve:
+                        # one listed for a trace of three points, two at one
+                        # offset, builds nothing, and the import's envelope went
+                        # (PR #558 review). The sweep moves no run.
+                        if await self.async_rebuild_envelope(name, keep_saved=True):
                             count += 1
                         if (
                             gens.get(name, 0) <= taken
@@ -13024,6 +13047,7 @@ class ProfileStore:
                 cycle["original_auto_label"] = leaving
         cycle["profile_name"] = name
         cycle["label_source"] = "manual"
+        self.note_label_change()  # the correction check's token (PR #558 review)
 
         self._data.setdefault("profiles", {})[name] = {
             "avg_duration": cycle["duration"],
@@ -13930,6 +13954,7 @@ class ProfileStore:
                     else:
                         leaving = target.get("profile_name")
                         target["profile_name"] = match.best_profile
+                        self.note_label_change()  # the correction check's token
                         # Both envelopes changed: the gaining one has a new member,
                         # the leaving one lost one (register item 493). Rebuilt once
                         # each at the end, like the backfill moves.
@@ -15404,6 +15429,10 @@ class ProfileStore:
         # rebuilds pick again from what then shapes each programme. Every programme,
         # not only those this file names: a Replace of real history can remove a
         # sample of one it sent no row for (PR #558 review).
+        # The review requests the replace saw: one a run that ends during a rebuild
+        # below queues is about a run the replace kept (PR #558 review).
+        pending_now = self._data.get("pending_feedback")
+        pending_seen = set(pending_now) if isinstance(pending_now, dict) else set()
         for p in sorted(local_profiles):
             prof = local_profiles.get(p)
             sid = prof.get("sample_cycle_id") if isinstance(prof, dict) else None
@@ -15474,7 +15503,7 @@ class ProfileStore:
             # is not shown to be that run (PR #558 review).
             for key in [
                 k for k in pending
-                if k not in backup_pending and real_id_map.get(k) != k
+                if k in pending_seen and k not in backup_pending and real_id_map.get(k) != k
             ]:
                 del pending[key]
         if isinstance(pending, dict) and real_id_map:
@@ -15861,6 +15890,16 @@ class ProfileStore:
         profile_name = cycle.get("profile_name")
         if profile_name:
             await self.async_rebuild_envelope(profile_name)
+            # The cached anomaly marks were measured on the old time axis, and the
+            # cycle detail prefers them: measured again on the kept window, with
+            # the rest of the programme's against its rebuilt bands (PR #558 review).
+            # A display aid: a failure here must not cost the trim its save.
+            try:
+                await self._async_refresh_cycle_artifacts(frozenset({str(profile_name)}))
+            except Exception:  # pylint: disable=broad-exception-caught
+                self._logger.debug("Artifact refresh after a trim failed", exc_info=True)
+        else:
+            cycle.pop("artifacts", None)
 
         await self.async_save()
         return True

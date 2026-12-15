@@ -244,12 +244,12 @@ async def test_a_reused_name_does_not_inherit_the_sweeps_result(
     real = store.async_rebuild_envelope
     rebuilt: list[str] = []
 
-    async def rename_during_c(name: str) -> bool:
+    async def rename_during_c(name: str, **kwargs: Any) -> bool:
         rebuilt.append(name)
         if name == "C" and rebuilt.count("C") == 1:
             await store.update_profile("A", "Z")
             await store.update_profile("C", "A")
-        return await real(name)
+        return await real(name, **kwargs)
 
     with patch.object(store, "async_rebuild_envelope", side_effect=rename_during_c):
         await store.async_rebuild_for_cut_short_rule()

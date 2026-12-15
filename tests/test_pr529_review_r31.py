@@ -109,9 +109,9 @@ async def test_a_type_change_during_the_cut_short_rebuild_leaves_it_pending(
     real = store.async_rebuild_envelope
     rebuilt: list[tuple[str, Any]] = []
 
-    async def reconfigured_during_a(name: str) -> bool:
+    async def reconfigured_during_a(name: str, **kwargs: Any) -> bool:
         rebuilt.append((name, store.device_type))
-        out = await real(name)
+        out = await real(name, **kwargs)
         if name == "A":  # what the reload of a reconfigure sets
             store.device_type = manager.device_type = "washing_machine"
         return out

@@ -202,6 +202,12 @@ def anticrease_programme_tail(
         return None
 
 
+# A pulse tally above this is no count an envelope build wrote (no float holds it
+# exactly): two imported 1e308 tallies overflowed the device-wide share test, and
+# the handler then dropped every reference's tail evidence (PR #558 review).
+_MAX_TAIL_TALLY = 2**53
+
+
 def _whole_count(value: Any) -> int | None:
     """A stored tally as a count: a whole, non-negative number (missing is 0),
     else None. A bool (``int(True)`` is 1) or a fraction from an import is no
@@ -283,7 +289,7 @@ def anticrease_tail_evidence(
             ref_pulsed = _whole_count(ref.get("pulsed"))
             if (
                 ref_tails5 is not None and ref_pulsed is not None
-                and ref_pulsed <= ref_tails5
+                and ref_pulsed <= ref_tails5 <= _MAX_TAIL_TALLY
                 and ("n" not in ref or ref.get("n") is None
                      or (ref_n is not None and ref_tails5 <= ref_n))
             ):
