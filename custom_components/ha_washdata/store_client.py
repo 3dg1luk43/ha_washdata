@@ -2009,9 +2009,13 @@ class StoreClient:
     ) -> None:
         """Approve a pending brand once enough of its devices are (website parity:
         ``_maybePromoteBrand``). Best-effort; the store rule is the real guard.
-        ``may_publish``: asked before the write (see :meth:`confirm_device`)."""
+        ``may_publish``: asked before the threshold read and the write (see
+        :meth:`confirm_device`)."""
         brand, _reached = await self._fetch_doc(f"brands/{_seg(brand_lc)}")
         if not brand or brand.get("status") != "pending":
+            return
+        if may_publish is not None and not may_publish():
+            # An opt-out during the brand read: no config read either (PR #558 review).
             return
         cfg = await self.get_config()
         try:
@@ -2042,9 +2046,10 @@ class StoreClient:
         """Confirm a device (one per user). Bumps the honest confirmCount in the same
         batch that creates confirmations/{uid}, then best-effort promotes to approved
         once the threshold is reached (the rule is the real guard). Returns state.
-        ``may_publish``: the caller's consent check, asked before each write; once
-        False nothing more is sent and a confirmation already made stands (an
-        opt-out during the reads between them, PR #558 review)."""
+        ``may_publish``: the caller's consent check, asked before each write and each
+        read after the confirmation's read-back; once False nothing more is sent and
+        a confirmation already made stands (an opt-out during the reads between
+        them, PR #558 review)."""
         def _may() -> bool:
             return may_publish is None or may_publish()
 
@@ -2081,6 +2086,10 @@ class StoreClient:
         dev = await self.get_device(device_id) or {}
         count = int(dev.get("confirmCount") or 0)
         status = dev.get("status")
+        if not _may():
+            # An opt-out during the read-back: the confirmation stands, nothing more is
+            # read or written (PR #558 review).
+            return {"confirmed": True, "confirmCount": count, "status": status}
         try:
             threshold = int((await self.get_config()).get("confirmThreshold") or 5)
         except (TypeError, ValueError, OverflowError):
