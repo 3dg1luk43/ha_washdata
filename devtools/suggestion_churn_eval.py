@@ -297,13 +297,14 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
             def gate(sug: dict[str, Any], owner: str) -> None:
                 lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
 
-            def strict(scan: Callable[[Any], dict[str, Any]], owner: str) -> None:
+            def strict(scan: Callable[[Any], dict[str, Any]], owner: str,
+                       hold_off_delay: bool = False) -> None:
                 # Live runs these passes on a strict job: a check that cannot run
                 # fails the pass (logged) and the stored entries stay; read as an
                 # empty proposal, ``gate`` withdrew them (PR #558 review).
                 nonlocal scan_errors
                 try:
-                    sug = scan(lm._strict_job())  # noqa: SLF001
+                    sug = scan(lm._strict_job(hold_off_delay=hold_off_delay))  # noqa: SLF001
                 except Exception:  # pylint: disable=broad-exception-caught
                     scan_errors += 1
                     return
@@ -318,8 +319,11 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
             strict(lambda job: job.generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
             if cad is not None:
                 ends += 1
+                # As LearningManager._update_operational_suggestions: a pump's Off
+                # Delay check that cannot run keeps the stored Off Delay, and the
+                # cadence offers still go out (PR #558 review).
                 strict(lambda job, c=cad: job.generate_operational_suggestions(*c),
-                       OWNER_OPERATIONAL)
+                       OWNER_OPERATIONAL, hold_off_delay=True)
             if run_model:
                 last_evidence = evidence
                 gate(eng.for_job().generate_model_suggestions(), OWNER_MODEL)

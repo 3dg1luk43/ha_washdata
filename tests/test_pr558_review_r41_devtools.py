@@ -135,7 +135,7 @@ def test_an_aborted_unmatched_replay_is_skipped(monkeypatch) -> None:
 
 
 def _inputs(**over) -> dict:
-    return {"source": "abc", "rounds": 4, "legacy": [], "keep_locks": False,
+    return {"source": "abc", "code": "c", "rounds": 4, "legacy": [], "keep_locks": False,
             "idle_hold": False, **over}
 
 

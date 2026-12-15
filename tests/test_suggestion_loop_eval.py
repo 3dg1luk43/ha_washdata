@@ -614,7 +614,7 @@ def _baseline(doc: dict) -> dict:
 def test_the_relabel_gate_fails_on_a_new_correction_or_erased_cycle() -> None:
     def res(applied: dict, erased: int) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
-                "relabel": "quiet", "promote": True, "inputs": {"source": "x"},
+                "relabel": "quiet", "promote": True, "inputs": {"source": "x", "code": "c"},
                 "erased": [{}] * erased,
                 "rounds": [{"applied": applied, "standby_advisory": False,
                             # Each applied correction names its owner (PR #558 review r37).
@@ -643,7 +643,7 @@ def test_the_relabel_gate_compares_which_cycles_were_erased() -> None:
     """PR #558 review: one erased cycle each passed, though the arm erased another."""
     def res(ids: list[str]) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": [],
-                "relabel": "quiet", "promote": True, "inputs": {"source": "x"},
+                "relabel": "quiet", "promote": True, "inputs": {"source": "x", "code": "c"},
                 "erased": [{"id": i} for i in ids], "rounds": [{"applied": {}, "standby_advisory": False}]}
 
     assert loop.compare_relabel([_baseline(res(["a"]))], [res(["a"])]) == []
@@ -839,7 +839,7 @@ def test_the_relabel_gate_compares_the_cycles_each_arm_kept() -> None:
     was never in its erased list, and two id-less erased cycles compared equal."""
     def res(kept: list[str], erased: list[dict]) -> dict:
         return {"device": "d", "device_type": "washing_machine", "relabelled": 3, "kept": kept,
-                "relabel": "quiet", "promote": True, "inputs": {"source": "x"},
+                "relabel": "quiet", "promote": True, "inputs": {"source": "x", "code": "c"},
                 "erased": erased, "rounds": [{"applied": {}, "standby_advisory": False}]}
 
     assert loop.compare_relabel([_baseline(res(["a", "b"], []))], [res(["a", "b"], [])]) == []

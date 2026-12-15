@@ -324,8 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         results = [_scan(j) for j in jobs]
     results = [r for r in results if r is not None]
     if not results:
-        print("no usable export in cycle_data/ (>= 5 cycles, >= 5 clean traces)",
-              file=sys.stderr)
+        print("no usable export in cycle_data/ (>= 5 cycles, >= 5 clean traces, "
+              ">= 3 bridged spans)", file=sys.stderr)
         return 2
 
     totals = {

@@ -70,7 +70,7 @@ def test_a_correction_cascade_is_recorded_as_a_cascade_not_as_no_owner(monkeypat
         "power_off_threshold_w": loop.CASCADE_OWNER,
     }
     run = {"device": "d", "device_type": "washing_machine", "kept": [], "erased": [],
-           "relabel": None, "promote": True, "inputs": {"source": "x"},
+           "relabel": None, "promote": True, "inputs": {"source": "x", "code": "c"},
            "rounds": [{"applied": {"stop_threshold_w": [60.0, 40.0],
                                    "power_off_threshold_w": [50.0, 24.0]},
                        "owners": owners}]}

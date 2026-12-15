@@ -47,12 +47,13 @@ stopped, every replayable cycle is replayed again with nothing to match (no prof
 no matcher: a new programme, a first run, an ambiguous match), under the export's
 options and under the last round's, and the run fails when the latter splits,
 stores as interrupted or force-stops (``--idle-hold``: a kept tail at or above its
-stop) a cycle the former did not. The rounds above match in-sample,
-so they could not see that Apply all split dishwasher drying (audit 2026-11-16: 1 ->
-6 of 27 cycles on one device, 0 splits reported). A replayable cycle it cannot
-measure (fewer than ``MIN_ACTIVE_READINGS`` real readings above the recorded stop
-threshold, or too few left after the reading throttle to replay) is listed as
-skipped with its reason, never counted as a pass.
+stop) a cycle the former did not, or cannot replay one the former measured. The
+rounds above match in-sample, so they could not see that Apply all split dishwasher
+drying (audit 2026-11-16: 1 -> 6 of 27 cycles on one device, 0 splits reported). A
+replayable cycle it cannot measure (fewer than ``MIN_ACTIVE_READINGS`` real readings
+above the recorded stop threshold, too few left after the reading throttle to
+replay, or a replay that aborted on an error) is listed as skipped with its reason,
+never counted as a pass.
 
 A cycle is replayable (here and in the rounds) when it ended on its own or was
 stored interrupted and holds ``MIN_READINGS`` real readings: keepalive rows do not
@@ -140,6 +141,7 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 import argparse  # noqa: E402
 import contextlib  # noqa: E402
 import copy  # noqa: E402
+import functools  # noqa: E402
 import hashlib  # noqa: E402
 import importlib.util  # noqa: E402
 import json  # noqa: E402
@@ -257,6 +259,26 @@ DELAY_REPORT_S = 300.0
 #: A kept tail must be at least this long to say where the appliance idles.
 _POST_LEVEL_MIN_S = 60.0
 _POST_LEVEL_MIN_SAMPLES = 3
+
+
+def _source_files() -> list[Path]:
+    """The code a run replays with: every integration module, this harness and the
+    corpus loader it imports."""
+    pkg = REPO / "custom_components" / "ha_washdata"
+    return sorted({*pkg.rglob("*.py"), Path(__file__).resolve(), _EVAL_PATH.resolve()})
+
+
+@functools.lru_cache(maxsize=1)
+def source_fingerprint() -> str:
+    """A digest of :func:`_source_files`: a relabel comparison pairs two runs of one
+    implementation only (PR #558 review: a baseline kept from before a detector or
+    suggestion change still paired with a later arm)."""
+    h = hashlib.sha256()
+    for f in _source_files():
+        h.update(f.relative_to(REPO).as_posix().encode())
+        h.update(b"\0")
+        h.update(f.read_bytes())
+    return h.hexdigest()[:16]
 
 
 # --------------------------------------------------------------------- matcher memo
@@ -662,16 +684,24 @@ def finish_replay(sim: Any, cfg: Any, src: dict, recorded_stop: float, idle_hold
 
     With ``idle_hold`` such a cycle is force-ended at its last reading, as live
     would once a watchdog gave up on it; anything else runs ``tail`` (the 0 W
-    quiet tail). The matched and the unmatched replays both end here.
+    quiet tail). The matched and the unmatched replays both end here. An error in
+    the tail or the force-end aborts the replay (``sim._aborted``), as one inside
+    the recorded trace does, so the caller files the cycle unmeasured (PR #558
+    review: ``run_tail`` calls ``tail_step`` directly and the error stopped the
+    study).
     """
     level = post_cycle_level(_cycle_readings(src), recorded_stop)
     idle_above = level is not None and level >= float(cfg.stop_threshold_w)
-    if idle_hold and idle_above:
-        sim.detector.force_end(
-            sim.readings[-1][0] + timedelta(seconds=1), gate=EndGate.REPLAY_FLUSH
-        )
-    else:
-        tail()
+    try:
+        if idle_hold and idle_above:
+            sim.detector.force_end(
+                sim.readings[-1][0] + timedelta(seconds=1), gate=EndGate.REPLAY_FLUSH
+            )
+        else:
+            tail()
+    except Exception:  # pylint: disable=broad-exception-caught
+        logging.getLogger(__name__).debug("replay finish failed", exc_info=True)
+        sim._aborted = True  # noqa: SLF001
     return idle_above
 
 
@@ -1571,10 +1601,12 @@ class DeviceLoop:
         self.relabelled = 0
         self.relabel_mode = relabel
         # What a relabel comparison must share besides the mode: the export as read,
-        # before the relabel rewrites it, and the replay settings (PR #558 review).
+        # before the relabel rewrites it, the code that replays it and the replay
+        # settings (PR #558 review).
         self.inputs = {
-            "source": dev.fsha, "rounds": rounds, "legacy": sorted(legacy),
-            "keep_locks": bool(keep_locks), "idle_hold": bool(idle_hold),
+            "source": dev.fsha, "code": source_fingerprint(), "rounds": rounds,
+            "legacy": sorted(legacy), "keep_locks": bool(keep_locks),
+            "idle_hold": bool(idle_hold),
         }
         if relabel:
             mgr0 = _manager(self.entry_data, self.options, self.title, {})
@@ -2100,8 +2132,13 @@ def _unmatched_arm(loops: list["DeviceLoop"], jobs: int) -> None:
         # Every replayable cycle is compared or listed here with its reason, per
         # option set (the same set is replayed once).
         skipped = [{"id": ids[i], "options": "export", "reason": why} for i, why in a["skipped"]]
+        # Measured under the export's options, not under the fixed point's (an
+        # abort): a lost measurement, not one neither set could take (PR #558 review).
+        lost: list[Any] = []
         if final is not initial:
             skipped += [{"id": ids[i], "options": "fixed point", "reason": why} for i, why in b["skipped"]]
+            lost = [ids[i] for i, row in sorted(final.items())
+                    if "skipped" in row and i in initial and "skipped" not in initial[i]]
         loop.unmatched = {
             "initial": a, "final": b,
             "splits_added": [ids[i] for i in b["splits"] if i not in a["splits"]],
@@ -2109,6 +2146,7 @@ def _unmatched_arm(loops: list["DeviceLoop"], jobs: int) -> None:
             "force_stopped_added": [
                 ids[i] for i in b["force_stopped"] if i not in a["force_stopped"]
             ],
+            "unmeasured_added": lost,
             "skipped": skipped,
         }
 
@@ -2183,6 +2221,12 @@ def failures(results: list[dict]) -> list[str]:
                 f"{r['device']}: the fixed point force-stops {len(um['force_stopped_added'])}"
                 f" cycle(s) replayed unmatched (kept tail at or above its stop)"
                 f" {um['force_stopped_added']}"
+            )
+        if um.get("unmeasured_added"):
+            out.append(
+                f"{r['device']}: the fixed point could not replay {len(um['unmeasured_added'])}"
+                f" cycle(s) unmatched that the export's options measured"
+                f" {um['unmeasured_added']}"
             )
         idle = [row["replay"]["idle_above_stop"] for row in r["rounds"]]
         if idle and idle[-1] > idle[0]:
@@ -2292,8 +2336,9 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
     The gate: no correction fires that the baseline did not, and no labelled cycle
     is erased that the baseline kept. A refused Apply all (item 515) writes nothing
     but leaves its values offered: they count as offers, and a refusal only the arm
-    hits fails here as it fails the arm's own report. Both runs must share the
-    source export and replay settings (``inputs``); only the relabel mode differs.
+    hits fails here as it fails the arm's own report. Both runs must cover the same
+    devices and share the source export, the code (``source_fingerprint``) and the
+    replay settings (``inputs``); only the relabel mode differs.
     """
     by = {r["device"]: _arm_view(r) for r in base}
     raw = {r["device"]: r for r in base}
@@ -2301,6 +2346,8 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
     # A device the arm dropped, or runs with nothing in common, is no pass (PR #558).
     arm_devices = {r["device"] for r in arm}
     bad += [f"{d}: in the baseline, missing from the arm" for d in sorted(set(by) - arm_devices)]
+    # And one the baseline lacks was never checked (PR #558 review).
+    bad += [f"{d}: in the arm, missing from the baseline" for d in sorted(arm_devices - set(by))]
     if not set(by) & arm_devices:
         bad.append("no device is in both runs")
     print(f"{'device':<34}{'type':<16}{'relab':>6}  offers +/-            corr+  erased  standby")
@@ -2355,11 +2402,19 @@ def compare_relabel(base: list[dict], arm: list[dict]) -> list[str]:
             bad.append(f"{r['device']}: the {' and '.join(unrecorded)} result did not "
                        "record its source export and replay settings; re-run it")
             continue
+        # Two implementations cannot isolate the relabel either: a baseline kept
+        # from before a code change paired with a later arm (PR #558 review).
+        unrecorded = [name for name, doc in (("baseline", base_doc), ("arm", r))
+                      if not doc["inputs"].get("code")]
+        if unrecorded:
+            bad.append(f"{r['device']}: the {' and '.join(unrecorded)} result did not "
+                       "record its source fingerprint (code); re-run it")
+            continue
         differ = sorted(k for k in set(base_doc["inputs"]) | set(r["inputs"])
                         if base_doc["inputs"].get(k) != r["inputs"].get(k))
         if differ:
             bad.append(f"{r['device']}: the runs differ in {', '.join(differ)}; run both "
-                       "on the same export with the same settings")
+                       "on the same export with the same settings and code")
             continue
         # A result from before the owners were recorded cannot tell two corrections
         # on one key apart (PR #558 review).

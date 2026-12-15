@@ -103,8 +103,10 @@ echo "== start a recording, the appliance drawing 300 W"
 "${HACTL[@]}" set "$SENSOR" 300 > /dev/null
 sleep 2
 REC_T0=$(date +%s)
-"${HACTL[@]}" call ha_washdata.record_start device_id="$DEVICE" > /dev/null
+# Armed before the request: a Start whose reply is lost still started, and the
+# cleanup's Stop is a no-op on an idle recorder (PR #558 review).
 STARTED=1
+"${HACTL[@]}" call ha_washdata.record_start device_id="$DEVICE" > /dev/null
 for w in 310 305 300; do "${HACTL[@]}" set "$SENSOR" "$w" > /dev/null; sleep 2; done
 
 snap_warning() {
