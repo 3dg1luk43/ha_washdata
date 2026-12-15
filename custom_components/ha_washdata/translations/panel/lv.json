@@ -860,7 +860,7 @@
     "wipe_all_msg": "⚠️ Tas neatgriezeniski dzēš VISUS ciklus un profilus. Šo nevar atsaukt.",
     "wipe_all_ok": "Dzēst visu",
     "force_stop_title": "Pabeigt ciklu",
-    "force_stop_msg": "Vai ierīce ir beigusi darbu? WashData saglabā ciklu kā pabeigtu un nosūta beigu paziņojumu. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, joprojām tiek saglabāts kā pārtraukts, ja vien tas nav ilgis vismaz 55% no kādas iemācītas programmas parastā ilguma. Ja apturējāt programmu pirms laika, izmantojiet Atcelt.",
+    "force_stop_msg": "Poga Pabeigt saglabā ciklu kā pabeigtu un nosūta beigu paziņojumu; ja apturējāt programmu pirms laika, izmantojiet Atcelt. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, tiek saglabāts kā pārtraukts, izņemot gadījumu, kad ierīce jau bija klusa un cikls ilga vismaz 55% no kādas iemācītas programmas parastā ilguma un vismaz 2,5 min (sūknim 5 s).",
     "store_import": "Importēt atsauces ciklu",
     "store_share": "Kopīgot kopienas veikalā",
     "store_share_device": "Kopīgot šo ierīci",
@@ -880,7 +880,7 @@
     "bp_replace_title": "Aizstāt instalēto veidni?",
     "bp_replace_library_msg": "Home Assistant ir cita \"{name}\" versija. Aizstāt to ar versiju no veidņu bibliotēkas? Automatizācijas, kas to izmanto, mainīsies līdz ar to.",
     "cancel_cycle_title": "Atcelt ciklu",
-    "cancel_cycle_msg": "Atcelt ciklu? Tas tiek saglabāts kā pārtraukts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tā nemācās.",
+    "cancel_cycle_msg": "Atcelt ciklu? Tas beidzas kā pārtraukts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tā nemācās.",
     "cancel_start_msg": "Atcelt palaišanu? Nekas netiek saglabāts: bez beigu paziņojuma, bez izkraušanas atgādinājuma, un WashData no tās nemācās."
   },
   "msg": {
@@ -1891,7 +1891,7 @@
     "correction_submitted": "Labojums iesniegts",
     "cycle_force_stopped": "Cikls pabeigts",
     "cycle_finish_hand_end": "Cikls pabeigts ar roku. WashData nevarēja apstiprināt, ka programma bija beigusies, tāpēc cikla ilgums netiek apgūts.",
-    "cycle_finish_ended": "Cikls pabeigts. Tas bija īsāks par iestatījumu Min. cikla ilgums, tāpēc tiek saglabāts kā pārtraukts, ja vien tas nav ilgis vismaz 55% no kādas iemācītas programmas parastā ilguma.",
+    "cycle_finish_ended": "Cikls pabeigts. Tas bija īsāks par iestatījumu Min. cikla ilgums, tāpēc tiek saglabāts kā pārtraukts, ja vien tas nav ilgis vismaz 55% no kādas iemācītas programmas parastā ilguma un vismaz 2,5 min (sūknim 5 s).",
     "cycle_labelled": "Cikls marķēts",
     "cycle_paused": "Cikls apturēts",
     "cycle_resumed": "Cikls ir atsākts",

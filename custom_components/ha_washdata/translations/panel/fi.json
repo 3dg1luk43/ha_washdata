@@ -850,7 +850,7 @@
     "wipe_all_msg": "⚠️ Tämä poistaa pysyvästi KAIKKI syklit ja profiilit. Tätä ei voi kumota.",
     "wipe_all_ok": "Pyyhi kaikki",
     "force_stop_title": "Merkitse sykli valmiiksi",
-    "force_stop_msg": "Onko laite valmis? WashData tallentaa syklin valmiina ja lähettää valmistumisilmoituksen. Ajo, joka on lyhyempi kuin Syklin vähimmäiskesto, tallennetaan silti keskeytettynä, paitsi jos se kesti vähintään 55 % opitun ohjelman tavallisesta kestosta. Jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta.",
+    "force_stop_msg": "Merkitse valmiiksi -painike tallentaa syklin valmiina ja lähettää valmistumisilmoituksen; jos pysäytit ohjelman ennen aikojaan, käytä sen sijaan Peruuta-painiketta. Ajo, joka on lyhyempi kuin Syklin vähimmäiskesto, tallennetaan keskeytettynä, paitsi jos laite oli jo hiljaa ja ajo kesti vähintään 55 % opitun ohjelman tavallisesta kestosta ja vähintään 2,5 min (pumpulla 5 s).",
     "store_import": "Tuo viitesykli",
     "store_share": "Jaa yhteisökauppaan",
     "store_share_device": "Jaa tämä laite",
@@ -870,7 +870,7 @@
     "bp_replace_title": "Korvataanko asennettu malli?",
     "bp_replace_library_msg": "Home Assistantilla on eri versio kohteesta \"{name}\". Korvataanko se mallikirjaston versiolla? Sitä käyttävät automaatiot muuttuvat sen mukana.",
     "cancel_cycle_title": "Peruuta sykli",
-    "cancel_cycle_msg": "Peruutetaanko sykli? Se tallennetaan keskeytettynä: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä.",
+    "cancel_cycle_msg": "Peruutetaanko sykli? Se päättyy keskeytettynä: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä.",
     "cancel_start_msg": "Peruutetaanko käynnistys? Mitään ei tallenneta: ei valmistumisilmoitusta, ei purkamismuistutusta, eikä WashData opi siitä."
   },
   "msg": {
@@ -1959,7 +1959,7 @@
     "correction_submitted": "Oikaisu lähetetty",
     "cycle_force_stopped": "Sykli merkitty valmiiksi",
     "cycle_finish_hand_end": "Sykli päätettiin käsin. WashData ei voinut varmistaa, että ohjelma oli päättynyt, joten syklin kestoa ei opita.",
-    "cycle_finish_ended": "Sykli merkitty valmiiksi. Se oli lyhyempi kuin Syklin vähimmäiskesto, joten se tallennetaan keskeytettynä, ellei se kestänyt vähintään 55 % opitun ohjelman tavallisesta kestosta.",
+    "cycle_finish_ended": "Sykli merkitty valmiiksi. Se oli lyhyempi kuin Syklin vähimmäiskesto, joten se tallennetaan keskeytettynä, ellei se kestänyt vähintään 55 % opitun ohjelman tavallisesta kestosta ja vähintään 2,5 min (pumpulla 5 s).",
     "cycle_labelled": "Sykli merkitty",
     "cycle_paused": "Jakso keskeytetty",
     "cycle_resumed": "Kierto jatkui",

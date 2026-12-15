@@ -773,7 +773,7 @@
     "wipe_all_msg": "⚠️ Esto elimina permanentemente TODOS los ciclos y perfiles. Esto no se puede deshacer.",
     "wipe_all_ok": "Borrar todo",
     "force_stop_title": "Finalizar ciclo",
-    "force_stop_msg": "¿Ha terminado el electrodoméstico? WashData guarda el ciclo como terminado y envía la notificación de fin. Un ciclo más corto que la Duración mínima del ciclo se sigue guardando como interrumpido, salvo que haya alcanzado al menos el 55 % de la duración habitual de un programa aprendido. Si detuvo el programa antes de tiempo, use Cancelar en su lugar.",
+    "force_stop_msg": "Finalizar guarda el ciclo como terminado y envía la notificación de fin; si detuvo el programa antes de tiempo, use Cancelar en su lugar. Un ciclo más corto que la Duración mínima del ciclo se guarda como interrumpido, salvo que el electrodoméstico ya estuviera en silencio y el ciclo hubiera alcanzado el 55 % de la duración habitual de un programa aprendido y 2,5 min (5 s en una bomba).",
     "store_import": "Importar ciclo de referencia",
     "store_share": "Compartir en la tienda de la comunidad",
     "store_share_device": "Compartir este dispositivo",
@@ -791,7 +791,7 @@
     "bp_replace_title": "¿Reemplazar la plantilla instalada?",
     "bp_replace_library_msg": "Home Assistant tiene otra versión de «{name}». ¿Reemplazarla por la de la biblioteca de plantillas? Las automatizaciones que la usan cambian con ella.",
     "cancel_cycle_title": "Cancelar ciclo",
-    "cancel_cycle_msg": "¿Cancelar el ciclo? Se guarda como interrumpido: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él.",
+    "cancel_cycle_msg": "¿Cancelar el ciclo? Termina como interrumpido: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él.",
     "cancel_start_msg": "¿Cancelar el inicio? No se guarda nada: sin notificación de fin, sin recordatorio de descarga, y WashData no aprende de él."
   },
   "msg": {
@@ -1819,7 +1819,7 @@
     "correction_submitted": "Corrección enviada",
     "cycle_force_stopped": "Ciclo terminado",
     "cycle_finish_hand_end": "Ciclo terminado manualmente. WashData no pudo confirmar que el programa hubiera terminado, por lo que no se aprende su duración.",
-    "cycle_finish_ended": "Ciclo terminado. Duró menos que la Duración mínima del ciclo, por lo que se guarda como interrumpido, salvo que haya alcanzado el 55 % de la duración habitual de un programa aprendido.",
+    "cycle_finish_ended": "Ciclo terminado. Duró menos que la Duración mínima del ciclo, por lo que se guarda como interrumpido, salvo que haya alcanzado el 55 % de la duración habitual de un programa aprendido y 2,5 min (5 s en una bomba).",
     "cycle_labelled": "Ciclo etiquetado",
     "cycle_paused": "Ciclo en pausa",
     "cycle_resumed": "Ciclo reanudado",

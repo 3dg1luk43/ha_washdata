@@ -842,7 +842,7 @@
         "wipe_all_msg": "⚠️ Kjo fshin përgjithmonë TË GJITHA ciklet dhe profilet. Kjo nuk mund të zhbëhet.",
         "wipe_all_ok": "Fshi Gjithçka",
         "force_stop_title": "Përfundo ciklin",
-        "force_stop_msg": "A ka përfunduar pajisja? WashData e ruan ciklin si të përfunduar dhe dërgon njoftimin e përfundimit. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar. Nëse e ndalët programin para kohe, përdorni Anulo.",
+        "force_stop_msg": "Butoni Përfundo e ruan ciklin si të përfunduar dhe dërgon njoftimin e përfundimit; nëse e ndalët programin para kohe, përdorni Anulo. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet si i ndërprerë, përveç nëse pajisja ishte tashmë e qetë dhe cikli arriti të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar dhe të paktën 2,5 min (5 s te një pompë).",
         "store_import": "Importo ciklin referues",
         "store_share": "Ndaj në dyqanin e komunitetit",
         "store_share_device": "Ndaj këtë pajisje",
@@ -862,7 +862,7 @@
         "bp_replace_title": "Zëvendësohet shabloni i instaluar?",
         "bp_replace_library_msg": "Home Assistant ka një version tjetër të \"{name}\". Të zëvendësohet me atë nga biblioteka e shabllonëve? Automatizimet që e përdorin ndryshojnë bashkë me të.",
         "cancel_cycle_title": "Anulo ciklin",
-        "cancel_cycle_msg": "Të anulohet cikli? Ruhet si i ndërprerë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej tij.",
+        "cancel_cycle_msg": "Të anulohet cikli? Përfundon si i ndërprerë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej tij.",
         "cancel_start_msg": "Të anulohet nisja? Nuk ruhet asgjë: pa njoftim përfundimi, pa kujtues shkarkimi, dhe WashData nuk mëson prej saj."
     },
     "msg": {
@@ -1860,7 +1860,7 @@
         "correction_submitted": "Korrigjimi u dërgua",
         "cycle_force_stopped": "Cikli u përfundua",
         "cycle_finish_hand_end": "Cikli u përfundua me dorë. WashData nuk mundi të konfirmonte se programi kishte përfunduar, ndaj kohëzgjatja e tij nuk mësohet.",
-        "cycle_finish_ended": "Cikli u përfundua. Ishte më i shkurtër se \"Kohëzgjatja min. e ciklit\", ndaj ruhet si i ndërprerë, përveç nëse arriti të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar.",
+        "cycle_finish_ended": "Cikli u përfundua. Ishte më i shkurtër se \"Kohëzgjatja min. e ciklit\", ndaj ruhet si i ndërprerë, përveç nëse arriti të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar dhe të paktën 2,5 min (5 s te një pompë).",
         "cycle_labelled": "Cikli u etiketua",
         "cycle_paused": "Cikli u ndal",
         "cycle_resumed": "Cikli u vazhdua",

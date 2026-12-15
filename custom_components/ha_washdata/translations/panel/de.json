@@ -852,7 +852,7 @@
     "wipe_all_msg": "⚠️ Dies löscht dauerhaft ALLE Zyklen und Profile. Dies kann nicht rückgängig gemacht werden.",
     "wipe_all_ok": "Alles löschen",
     "force_stop_title": "Zyklus abschließen",
-    "force_stop_msg": "Ist das Gerät fertig? WashData speichert den Zyklus als abgeschlossen und sendet die Fertig-Benachrichtigung. Ein Zyklus, der kürzer als die Mindestzyklusdauer ist, wird weiterhin als unterbrochen gespeichert, es sei denn, er lief mindestens 55 % der üblichen Dauer eines gelernten Programms. Wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen.",
+    "force_stop_msg": "Abschließen speichert den Zyklus als abgeschlossen und sendet die Fertig-Benachrichtigung; wenn Sie das Programm vorzeitig gestoppt haben, verwenden Sie stattdessen Abbrechen. Ein Zyklus unter der Mindestzyklusdauer wird als unterbrochen gespeichert, es sei denn, das Gerät war bereits still und der Zyklus erreichte 55 % der üblichen Dauer eines gelernten Programms und 2,5 Min. (bei einer Pumpe 5 s).",
     "store_import": "Referenzzyklus importieren",
     "store_share": "Im Community-Store teilen",
     "store_share_device": "Dieses Gerät teilen",
@@ -870,7 +870,7 @@
     "bp_replace_title": "Installierte Vorlage ersetzen?",
     "bp_replace_library_msg": "Home Assistant hat eine andere Version von \"{name}\". Durch die Version aus der Vorlagenbibliothek ersetzen? Automatisierungen, die sie verwenden, ändern sich mit ihr.",
     "cancel_cycle_title": "Zyklus abbrechen",
-    "cancel_cycle_msg": "Den Zyklus abbrechen? Er wird als unterbrochen gespeichert: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus.",
+    "cancel_cycle_msg": "Den Zyklus abbrechen? Er endet als unterbrochen: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus.",
     "cancel_start_msg": "Den Start abbrechen? Es wird nichts gespeichert: keine Fertig-Benachrichtigung, keine Entladeerinnerung, und WashData lernt nicht daraus."
   },
   "msg": {
@@ -1958,7 +1958,7 @@
     "correction_submitted": "Korrektur eingereicht",
     "cycle_force_stopped": "Zyklus abgeschlossen",
     "cycle_finish_hand_end": "Zyklus von Hand beendet. WashData konnte nicht bestätigen, dass das Programm beendet war, daher wird seine Dauer nicht gelernt.",
-    "cycle_finish_ended": "Zyklus beendet. Er war kürzer als die Mindestzyklusdauer und wird daher als unterbrochen gespeichert, es sei denn, er erreichte 55 % der üblichen Dauer eines gelernten Programms.",
+    "cycle_finish_ended": "Zyklus beendet. Er war kürzer als die Mindestzyklusdauer und wird daher als unterbrochen gespeichert, es sei denn, er erreichte 55 % der üblichen Dauer eines gelernten Programms und 2,5 Min. (bei einer Pumpe 5 s).",
     "cycle_labelled": "Zyklus beschriftet",
     "cycle_paused": "Zyklus pausiert",
     "cycle_resumed": "Der Zyklus wurde fortgesetzt",

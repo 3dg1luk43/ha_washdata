@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Vynútiť koniec cyklu“ je teraz „Dokončiť cyklus“",
-      "description": "Od verzie WashData 0.6.3 znamená tlačidlo {finish} „spotrebič dokončil“: cyklus sa uloží ako dokončený, odošle sa oznámenie o dokončení a WashData sa z neho učí. Beh kratší ako „Min. trvanie cyklu“ sa aj tak uloží ako prerušený, pokiaľ nebežal aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo. Stláčajú ho: {users}.\n\nAk ho niektorá automatizácia alebo skript stláča na predčasné zastavenie programu, nech namiesto neho stláča tlačidlo „Zrušiť cyklus“ zariadenia {device}, ktoré cyklus uloží ako prerušený a neodošle oznámenie o dokončení. Ak ide naozaj o „Dokončiť cyklus“, toto ignorujte. Upozornenie zmizne pri ďalšom spustení, keď už tlačidlo nič nestláča."
+      "description": "Od verzie WashData 0.6.3 znamená tlačidlo {finish} „spotrebič dokončil“: cyklus sa uloží ako dokončený, odošle sa oznámenie o dokončení a WashData sa z neho učí. Beh kratší ako „Min. trvanie cyklu“ sa aj tak uloží ako prerušený, s výnimkou prípadu, keď bol spotrebič už v pokoji a beh dosiahol aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo, a aspoň 2,5 min (pri čerpadle 5 s). Stláčajú ho: {users}.\n\nAk ho niektorá automatizácia alebo skript stláča na predčasné zastavenie programu, nech namiesto neho stláča tlačidlo „Zrušiť cyklus“ zariadenia {device}, ktoré cyklus uloží ako prerušený a neodošle oznámenie o dokončení. Ak ide naozaj o „Dokončiť cyklus“, toto ignorujte. Upozornenie zmizne pri ďalšom spustení, keď už tlačidlo nič nestláča."
     }
   },
   "exceptions": {

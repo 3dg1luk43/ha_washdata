@@ -773,7 +773,7 @@
     "wipe_all_msg": "⚠️ Aceasta șterge definitiv TOATE ciclurile și profilurile. Această acțiune nu poate fi anulată.",
     "wipe_all_ok": "Ștergeți tot",
     "force_stop_title": "Finalizați ciclul",
-    "force_stop_msg": "A terminat aparatul? WashData salvează ciclul ca finalizat și trimite notificarea de finalizare. Un ciclu mai scurt decât Durata Minimă a Ciclului este salvat în continuare ca întrerupt, cu excepția cazului în care a atins cel puțin 55% din durata obișnuită a unui program învățat. Dacă ați oprit programul mai devreme, folosiți în schimb Anulare.",
+    "force_stop_msg": "Butonul Finalizare salvează ciclul ca finalizat și trimite notificarea de finalizare; dacă ați oprit programul mai devreme, folosiți în schimb Anulare. Un ciclu mai scurt decât Durata Minimă a Ciclului este salvat ca întrerupt, cu excepția cazului în care aparatul era deja liniștit și ciclul a atins 55% din durata obișnuită a unui program învățat și 2,5 min (5 s la o pompă).",
     "store_import": "Importați ciclu de referință",
     "store_share": "Partajați în magazinul comunității",
     "store_share_device": "Partajați acest dispozitiv",
@@ -791,7 +791,7 @@
     "bp_replace_title": "Înlocuiți șablonul instalat?",
     "bp_replace_library_msg": "Home Assistant are o altă versiune a șablonului \"{name}\". Îl înlocuiți cu cel din biblioteca de șabloane? Automatizările care îl folosesc se schimbă odată cu el.",
     "cancel_cycle_title": "Anulați ciclul",
-    "cancel_cycle_msg": "Anulați ciclul? Este salvat ca întrerupt: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din el.",
+    "cancel_cycle_msg": "Anulați ciclul? Se încheie ca întrerupt: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din el.",
     "cancel_start_msg": "Anulați pornirea? Nu se salvează nimic: fără notificare de finalizare, fără reamintire de descărcare, iar WashData nu învață din ea."
   },
   "msg": {
@@ -1801,7 +1801,7 @@
     "correction_submitted": "Corecție trimisă",
     "cycle_force_stopped": "Ciclu finalizat",
     "cycle_finish_hand_end": "Ciclu încheiat manual. WashData nu a putut confirma că programul s-a terminat, deci durata lui nu este învățată.",
-    "cycle_finish_ended": "Ciclu încheiat. A fost mai scurt decât Durata Minimă a Ciclului, deci este salvat ca întrerupt, cu excepția cazului în care a atins 55% din durata obișnuită a unui program învățat.",
+    "cycle_finish_ended": "Ciclu încheiat. A fost mai scurt decât Durata Minimă a Ciclului, deci este salvat ca întrerupt, cu excepția cazului în care a atins 55% din durata obișnuită a unui program învățat și 2,5 min (5 s la o pompă).",
     "cycle_labelled": "Ciclu etichetat",
     "cycle_paused": "Ciclu în pauză",
     "cycle_resumed": "Ciclu reluat",

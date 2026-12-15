@@ -852,7 +852,7 @@
     "wipe_all_msg": "⚠️ Dette sletter permanent ALLE cyklusser og profiler. Dette kan ikke fortrydes.",
     "wipe_all_ok": "Slet alt",
     "force_stop_title": "Afslut cyklus",
-    "force_stop_msg": "Er apparatet færdigt? WashData gemmer cyklussen som afsluttet og sender slutnotifikationen. En cyklus, der er kortere end Minimum cyklusvarighed, gemmes stadig som afbrudt, medmindre den har kørt mindst 55 % af et lært programs sædvanlige varighed. Hvis du stoppede programmet før tid, så brug Annuller i stedet.",
+    "force_stop_msg": "Afslut gemmer cyklussen som afsluttet og sender slutnotifikationen; hvis du stoppede programmet før tid, så brug Annuller i stedet. En cyklus, der er kortere end Minimum cyklusvarighed, gemmes som afbrudt, medmindre apparatet allerede var stille, og cyklussen nåede 55 % af et lært programs sædvanlige varighed og 2,5 min (5 s på en pumpe).",
     "store_import": "Importér referencecyklus",
     "store_share": "Del i fællesskabsbutikken",
     "store_share_device": "Del dette apparat",
@@ -870,7 +870,7 @@
     "bp_replace_title": "Erstat den installerede skabelon?",
     "bp_replace_library_msg": "Home Assistant har en anden version af \"{name}\". Erstat den med den fra skabelonbiblioteket? Automatiseringer, der bruger den, ændres med den.",
     "cancel_cycle_title": "Annuller cyklus",
-    "cancel_cycle_msg": "Annuller cyklussen? Den gemmes som afbrudt: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den.",
+    "cancel_cycle_msg": "Annuller cyklussen? Den slutter som afbrudt: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den.",
     "cancel_start_msg": "Annuller starten? Der gemmes intet: ingen slutnotifikation, ingen aflæsningspåmindelse, og WashData lærer ikke af den."
   },
   "msg": {
@@ -1958,7 +1958,7 @@
     "correction_submitted": "Rettelse indsendt",
     "cycle_force_stopped": "Cyklus afsluttet",
     "cycle_finish_hand_end": "Cyklussen blev afsluttet manuelt. WashData kunne ikke bekræfte, at programmet var slut, så dens længde læres ikke.",
-    "cycle_finish_ended": "Cyklussen blev afsluttet. Den var kortere end Minimum cyklusvarighed, så den gemmes som afbrudt, medmindre den nåede 55 % af et lært programs sædvanlige varighed.",
+    "cycle_finish_ended": "Cyklussen blev afsluttet. Den var kortere end Minimum cyklusvarighed, så den gemmes som afbrudt, medmindre den nåede 55 % af et lært programs sædvanlige varighed og 2,5 min (5 s på en pumpe).",
     "cycle_labelled": "Cyklus mærket",
     "cycle_paused": "Cyklus sat på pause",
     "cycle_resumed": "Cyklus genoptaget",

@@ -870,7 +870,7 @@
     "wipe_all_msg": "⚠️ Týmto trvalo odstránite VŠETKY cykly a profily. Túto akciu nie je možné vrátiť späť.",
     "wipe_all_ok": "Vymazať všetko",
     "force_stop_title": "Dokončiť cyklus",
-    "force_stop_msg": "Dokončil už spotrebič program? WashData uloží cyklus ako dokončený a odošle oznámenie o dokončení. Beh kratší ako „Min. trvanie cyklu“ sa aj tak uloží ako prerušený, pokiaľ nebežal aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo. Ak ste program zastavili predčasne, použite radšej Zrušiť.",
+    "force_stop_msg": "Tlačidlo Dokončiť uloží cyklus ako dokončený a odošle oznámenie o dokončení; ak ste program zastavili predčasne, použite radšej Zrušiť. Beh kratší ako „Min. trvanie cyklu“ sa uloží ako prerušený, s výnimkou prípadu, keď bol spotrebič už v pokoji a beh dosiahol aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo, a aspoň 2,5 min (pri čerpadle 5 s).",
     "store_import": "Importovať referenčný cyklus",
     "store_share": "Zdieľať do komunitného obchodu",
     "store_share_device": "Zdieľať nastavenie zariadenia",
@@ -890,7 +890,7 @@
     "bp_replace_title": "Nahradiť nainštalovanú šablónu?",
     "bp_replace_library_msg": "Home Assistant má inú verziu \"{name}\". Nahradiť ju verziou z knižnice šablón? Automatizácie, ktoré ju používajú, sa zmenia s ňou.",
     "cancel_cycle_title": "Zrušiť cyklus",
-    "cancel_cycle_msg": "Zrušiť cyklus? Uloží sa ako prerušený: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí.",
+    "cancel_cycle_msg": "Zrušiť cyklus? Skončí ako prerušený: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí.",
     "cancel_start_msg": "Zrušiť spustenie? Nič sa neuloží: žiadne oznámenie o dokončení, žiadna pripomienka vyloženia a WashData sa z neho neučí."
   },
   "msg": {
@@ -1985,7 +1985,7 @@
     "correction_submitted": "Oprava odoslaná",
     "cycle_force_stopped": "Cyklus dokončený",
     "cycle_finish_hand_end": "Cyklus bol ukončený ručne. WashData nemohlo potvrdiť, že program skončil, preto sa jeho dĺžka nenaučí.",
-    "cycle_finish_ended": "Cyklus dokončený. Bol kratší ako „Min. trvanie cyklu“, preto sa uloží ako prerušený, pokiaľ nebežal aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo.",
+    "cycle_finish_ended": "Cyklus dokončený. Bol kratší ako „Min. trvanie cyklu“, preto sa uloží ako prerušený, s výnimkou prípadu, keď dosiahol aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo, a aspoň 2,5 min (pri čerpadle 5 s).",
     "cycle_labelled": "Cyklus označený",
     "cycle_paused": "Cyklus pozastavený",
     "cycle_resumed": "Cyklus obnovený",

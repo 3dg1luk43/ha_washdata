@@ -870,7 +870,7 @@
     "wipe_all_msg": "⚠️ To trwale usuwa WSZYSTKIE cykle i profile. Tej operacji nie można cofnąć.",
     "wipe_all_ok": "Wyczyść wszystko",
     "force_stop_title": "Zakończ cykl",
-    "force_stop_msg": "Czy urządzenie skończyło pracę? WashData zapisze cykl jako zakończony i wyśle powiadomienie o zakończeniu. Przebieg krótszy niż Minimalny Czas Trwania Cyklu nadal jest zapisywany jako przerwany, chyba że trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył. Jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj.",
+    "force_stop_msg": "Przycisk Zakończ zapisuje cykl jako zakończony i wysyła powiadomienie o zakończeniu; jeśli program został zatrzymany przed czasem, użyj zamiast tego Anuluj. Przebieg krótszy niż Minimalny Czas Trwania Cyklu jest zapisywany jako przerwany, chyba że urządzenie było już ciche, a przebieg trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył, i co najmniej 2,5 min (5 s w przypadku pompy).",
     "store_import": "Importuj cykl referencyjny",
     "store_share": "Udostępnij w sklepie społecznościowym",
     "store_share_device": "Udostępnij konfigurację urządzenia",
@@ -890,7 +890,7 @@
     "bp_replace_title": "Zastąpić zainstalowany szablon?",
     "bp_replace_library_msg": "Home Assistant ma inną wersję \"{name}\". Zastąpić ją wersją z biblioteki szablonów? Automatyzacje, które go używają, zmienią się razem z nim.",
     "cancel_cycle_title": "Anuluj cykl",
-    "cancel_cycle_msg": "Anulować cykl? Zostanie zapisany jako przerwany: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć.",
+    "cancel_cycle_msg": "Anulować cykl? Kończy się jako przerwany: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć.",
     "cancel_start_msg": "Anulować uruchomienie? Nic nie zostanie zapisane: bez powiadomienia o zakończeniu, bez przypomnienia o rozładunku, a WashData nie będzie się na nim uczyć."
   },
   "msg": {
@@ -1985,7 +1985,7 @@
     "correction_submitted": "Poprawka złożona",
     "cycle_force_stopped": "Cykl zakończony",
     "cycle_finish_hand_end": "Cykl zakończony ręcznie. WashData nie mógł potwierdzić, że program się zakończył, więc czas trwania nie zostanie zapamiętany.",
-    "cycle_finish_ended": "Cykl zakończony. Był krótszy niż Minimalny Czas Trwania Cyklu, więc jest zapisywany jako przerwany, chyba że trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył.",
+    "cycle_finish_ended": "Cykl zakończony. Był krótszy niż Minimalny Czas Trwania Cyklu, więc jest zapisywany jako przerwany, chyba że trwał co najmniej 55% zwykłego czasu programu, którego WashData się nauczył, i co najmniej 2,5 min (5 s w przypadku pompy).",
     "cycle_labelled": "Cykl oznaczony",
     "cycle_paused": "Cykl wstrzymany",
     "cycle_resumed": "Cykl wznowiony",

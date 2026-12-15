@@ -773,7 +773,7 @@
     "wipe_all_msg": "⚠️ Cela supprime définitivement TOUS les cycles et profils. Cette action est irréversible.",
     "wipe_all_ok": "Tout effacer",
     "force_stop_title": "Terminer le cycle",
-    "force_stop_msg": "L'appareil a-t-il terminé ? WashData enregistre le cycle comme terminé et envoie la notification de fin. Un cycle plus court que la Durée minimale du cycle est tout de même enregistré comme interrompu, sauf s'il a atteint au moins 55 % de la durée habituelle d'un programme appris. Si vous avez arrêté le programme avant la fin, utilisez plutôt Annuler.",
+    "force_stop_msg": "Terminer enregistre le cycle comme terminé et envoie la notification de fin ; si vous avez arrêté le programme avant la fin, utilisez plutôt Annuler. Un cycle plus court que la Durée minimale du cycle est enregistré comme interrompu, sauf si l'appareil était déjà silencieux et que le cycle a atteint 55 % de la durée habituelle d'un programme appris et 2,5 min (5 s pour une pompe).",
     "store_import": "Importer un cycle de référence",
     "store_share": "Partager sur la boutique communautaire",
     "store_share_device": "Partager cet appareil",
@@ -791,7 +791,7 @@
     "bp_replace_title": "Remplacer le modèle installé ?",
     "bp_replace_library_msg": "Home Assistant a une autre version de « {name} ». La remplacer par celle de la bibliothèque de modèles ? Les automatisations qui l'utilisent changent avec elle.",
     "cancel_cycle_title": "Annuler le cycle",
-    "cancel_cycle_msg": "Annuler le cycle ? Il est enregistré comme interrompu : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage.",
+    "cancel_cycle_msg": "Annuler le cycle ? Il se termine comme interrompu : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage.",
     "cancel_start_msg": "Annuler le démarrage ? Rien n'est enregistré : pas de notification de fin, pas de rappel de déchargement, et WashData n'en tire aucun apprentissage."
   },
   "msg": {
@@ -1819,7 +1819,7 @@
     "correction_submitted": "Correction soumise",
     "cycle_force_stopped": "Cycle terminé",
     "cycle_finish_hand_end": "Cycle terminé manuellement. WashData n'a pas pu confirmer la fin du programme, la durée n'est donc pas apprise.",
-    "cycle_finish_ended": "Cycle terminé. Plus court que la Durée minimale du cycle, il est enregistré comme interrompu, sauf s'il a atteint 55 % de la durée habituelle d'un programme appris.",
+    "cycle_finish_ended": "Cycle terminé. Plus court que la Durée minimale du cycle, il est enregistré comme interrompu, sauf s'il a atteint 55 % de la durée habituelle d'un programme appris et 2,5 min (5 s pour une pompe).",
     "cycle_labelled": "Cycle labellisé",
     "cycle_paused": "Cycle en pause",
     "cycle_resumed": "Cycle repris",

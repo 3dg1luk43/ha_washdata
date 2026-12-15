@@ -850,7 +850,7 @@
         "wipe_all_msg": "⚠️ Ez véglegesen törli az ÖSSZES ciklust és profilt. Ez nem vonható vissza.",
         "wipe_all_ok": "Minden törlése",
         "force_stop_title": "Ciklus befejezése",
-        "force_stop_msg": "Végzett a készülék? A WashData befejezettként menti a ciklust, és elküldi a befejezési értesítést. A Min. ciklusidőtartam beállításnál rövidebb futást a WashData továbbra is megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának legalább 55%-át. Ha idő előtt leállította a programot, használja inkább a Megszakítás gombot.",
+        "force_stop_msg": "A Befejezés gomb befejezettként menti a ciklust, és elküldi a befejezési értesítést; ha idő előtt leállította a programot, használja inkább a Megszakítás gombot. A Min. ciklusidőtartam beállításnál rövidebb futást a WashData megszakítottként menti, kivéve, ha a készülék már csendes volt, a futás elérte egy megtanult program szokásos hosszának 55%-át, és legalább 2,5 percig tartott (szivattyúnál 5 mp-ig).",
         "store_import": "Referenciaciklus importálása",
         "store_share": "Megosztás a közösségi boltban",
         "store_share_device": "Eszköz megosztása",
@@ -870,7 +870,7 @@
         "bp_replace_title": "Cseréljük az installált sablont?",
         "bp_replace_library_msg": "A Home Assistantban a \"{name}\" más verziója van. Lecseréli a sablontárban lévőre? Az ezt használó automatizálások vele együtt változnak.",
         "cancel_cycle_title": "Ciklus megszakítása",
-        "cancel_cycle_msg": "Megszakítja a ciklust? Megszakítottként lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle.",
+        "cancel_cycle_msg": "Megszakítja a ciklust? Megszakítottként ér véget: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle.",
         "cancel_start_msg": "Megszakítja az indulást? Semmi sem lesz mentve: nincs befejezési értesítés, nincs kirakodási emlékeztető, és a WashData nem tanul belőle."
     },
     "msg": {
@@ -1868,7 +1868,7 @@
         "correction_submitted": "Helyesbítés benyújtva",
         "cycle_force_stopped": "Ciklus befejezve",
         "cycle_finish_hand_end": "A ciklust kézzel fejezték be. A WashData nem tudta megerősíteni, hogy a program véget ért, ezért a ciklus hosszát nem tanulja meg.",
-        "cycle_finish_ended": "Ciklus befejezve. Rövidebb volt a Min. ciklusidőtartam beállításnál, ezért a WashData megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának 55%-át.",
+        "cycle_finish_ended": "Ciklus befejezve. Rövidebb volt a Min. ciklusidőtartam beállításnál, ezért a WashData megszakítottként menti, kivéve, ha elérte egy megtanult program szokásos hosszának 55%-át, és legalább 2,5 percig tartott (szivattyúnál 5 mp-ig).",
         "cycle_labelled": "Ciklus feliratozott",
         "cycle_paused": "A ciklus szünetel",
         "cycle_resumed": "A ciklus folytatódott",

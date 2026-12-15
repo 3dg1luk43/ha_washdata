@@ -870,7 +870,7 @@
     "wipe_all_msg": "⚠️ To trajno izbriše VSE cikle in profile. Tega dejanja ni mogoče razveljaviti.",
     "wipe_all_ok": "Izbriši vse",
     "force_stop_title": "Zaključi cikel",
-    "force_stop_msg": "Je naprava končala? WashData shrani cikel kot zaključen in pošlje obvestilo o koncu. Tek, krajši od nastavitve „Min. trajanje cikla“, se še vedno shrani kot prekinjen, razen če je trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil. Če ste program ustavili predčasno, raje uporabite Prekliči.",
+    "force_stop_msg": "Gumb Zaključi shrani cikel kot zaključen in pošlje obvestilo o koncu; če ste program ustavili predčasno, raje uporabite Prekliči. Tek, krajši od nastavitve „Min. trajanje cikla“, se shrani kot prekinjen, razen če je bila naprava že tiha in je tek trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil, in vsaj 2,5 min (pri črpalki 5 s).",
     "store_import": "Uvozi referenčni cikel",
     "store_share": "Deli v skupnostno trgovino",
     "store_share_device": "Deli nastavitve naprave",
@@ -890,7 +890,7 @@
     "bp_replace_title": "Zamenjati nameščeno predlogo?",
     "bp_replace_library_msg": "Home Assistant ima drugo različico \"{name}\". Zamenjati jo z različico iz knjižnice predlog? Avtomatizacije, ki jo uporabljajo, se bodo spremenile skupaj z njo.",
     "cancel_cycle_title": "Prekliči cikel",
-    "cancel_cycle_msg": "Želite preklicati cikel? Shrani se kot prekinjen: brez obvestila o koncu, brez opomnika za raztovarjanje in WashData se iz njega ne uči.",
+    "cancel_cycle_msg": "Želite preklicati cikel? Konča se kot prekinjen: brez obvestila o koncu, brez opomnika za raztovarjanje in WashData se iz njega ne uči.",
     "cancel_start_msg": "Želite preklicati zagon? Nič se ne shrani: brez obvestila o koncu, brez opomnika za raztovarjanje in WashData se iz njega ne uči."
   },
   "msg": {
@@ -1985,7 +1985,7 @@
     "correction_submitted": "Popravek poslan",
     "cycle_force_stopped": "Cikel zaključen",
     "cycle_finish_hand_end": "Cikel je bil končan ročno. WashData ni mogel potrditi, da se je program končal, zato se njegova dolžina ne nauči.",
-    "cycle_finish_ended": "Cikel zaključen. Bil je krajši od nastavitve „Min. trajanje cikla“, zato se shrani kot prekinjen, razen če je trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil.",
+    "cycle_finish_ended": "Cikel zaključen. Bil je krajši od nastavitve „Min. trajanje cikla“, zato se shrani kot prekinjen, razen če je trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil, in vsaj 2,5 min (pri črpalki 5 s).",
     "cycle_labelled": "Cikel označen",
     "cycle_paused": "Cikel v premoru",
     "cycle_resumed": "Cikel nadaljujem",

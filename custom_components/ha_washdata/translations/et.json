@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Sundlõpeta tsükkel“ on nüüd „Märgi tsükkel lõpetatuks“",
-      "description": "Alates WashData versioonist 0.6.3 tähendab nupp {finish}, et „seade on lõpetanud“: tsükkel salvestatakse lõpetatuna, saadetakse lõpetamise teavitus ja WashData õpib sellest. Tsükkel, mis on lühem kui Min Tsükli Kestus, salvestatakse ikkagi katkestatuna, välja arvatud juhul, kui see kestis vähemalt 55% mõne õpitud programmi tavapärasest kestusest. Seda vajutavad: {users}.\n\nKui mõni neist vajutab seda programmi enneaegseks peatamiseks, muutke see nii, et see vajutaks hoopis seadme {device} nuppu „Tühista tsükkel“, mis salvestab tsükli katkestatuna ega saada lõpetamise teavitust. Kui mõeldud ongi „Märgi tsükkel lõpetatuks“, jätke see teade tähelepanuta. Teade kaob järgmisel käivitamisel, kui miski enam nuppu ei vajuta."
+      "description": "Alates WashData versioonist 0.6.3 tähendab nupp {finish}, et „seade on lõpetanud“: tsükkel salvestatakse lõpetatuna, saadetakse lõpetamise teavitus ja WashData õpib sellest. Tsükkel, mis on lühem kui Min Tsükli Kestus, salvestatakse ikkagi katkestatuna, välja arvatud juhul, kui seade oli juba vaikne ja tsükkel kestis vähemalt 55% mõne õpitud programmi tavapärasest kestusest ja vähemalt 2,5 min (pumbal 5 s). Seda vajutavad: {users}.\n\nKui mõni neist vajutab seda programmi enneaegseks peatamiseks, muutke see nii, et see vajutaks hoopis seadme {device} nuppu „Tühista tsükkel“, mis salvestab tsükli katkestatuna ega saada lõpetamise teavitust. Kui mõeldud ongi „Märgi tsükkel lõpetatuks“, jätke see teade tähelepanuta. Teade kaob järgmisel käivitamisel, kui miski enam nuppu ei vajuta."
     }
   },
   "exceptions": {

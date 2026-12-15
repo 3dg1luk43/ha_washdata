@@ -860,7 +860,7 @@
         "wipe_all_msg": "⚠️ Ovo trajno briše SVE cikluse i profile. Ovo se ne može poništiti.",
         "wipe_all_ok": "Obriši sve",
         "force_stop_title": "Završi ciklus",
-        "force_stop_msg": "Da li je uređaj završio? WashData sačuva ciklus kao završen i šalje obavještenje o završetku. Rad kraći od postavke „Min trajanje ciklusa“ i dalje se sprema kao prekinut, osim ako je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio. Ako ste program zaustavili prije vremena, umjesto toga koristite Otkaži.",
+        "force_stop_msg": "Završi sprema ciklus kao završen i šalje obavještenje o završetku; ako ste program zaustavili prije vremena, umjesto toga koristite Otkaži. Rad kraći od postavke „Min trajanje ciklusa“ sprema se kao prekinut, osim ako je uređaj već bio tih i rad je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio i najmanje 2,5 min (kod pumpe 5 s).",
         "store_import": "Uvezi referentni ciklus",
         "store_share": "Podijeli u zajedničku trgovinu",
         "store_share_device": "Podijeli postavke uređaja",
@@ -880,7 +880,7 @@
         "bp_replace_title": "Zamijeniti instalirani predložak?",
         "bp_replace_library_msg": "Home Assistant ima drugu verziju \"{name}\". Zamijeniti je verzijom iz biblioteke predložaka? Automatizacije koje ga koriste mijenjaju se s njim.",
         "cancel_cycle_title": "Otkaži ciklus",
-        "cancel_cycle_msg": "Otkazati ciklus? Sačuvat će se kao prekinut: bez obavještenja o završetku, bez podsjetnika za istovar i WashData iz njega ne uči.",
+        "cancel_cycle_msg": "Otkazati ciklus? Završava se kao prekinut: bez obavještenja o završetku, bez podsjetnika za istovar i WashData iz njega ne uči.",
         "cancel_start_msg": "Otkazati pokretanje? Ništa se neće sačuvati: bez obavještenja o završetku, bez podsjetnika za istovar i WashData iz njega ne uči."
     },
     "msg": {
@@ -1962,7 +1962,7 @@
         "correction_submitted": "Ispravka dostavljena",
         "cycle_force_stopped": "Ciklus završen",
         "cycle_finish_hand_end": "Ciklus je završen ručno. WashData nije mogao potvrditi da je program završio, pa se njegova dužina ne uči.",
-        "cycle_finish_ended": "Ciklus završen. Bio je kraći od postavke „Min trajanje ciklusa“, pa se sprema kao prekinut, osim ako je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio.",
+        "cycle_finish_ended": "Ciklus završen. Bio je kraći od postavke „Min trajanje ciklusa“, pa se sprema kao prekinut, osim ako je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio i najmanje 2,5 min (kod pumpe 5 s).",
         "cycle_labelled": "Ciklus označen",
         "cycle_paused": "Ciklus je pauziran",
         "cycle_resumed": "Ciklus je nastavljen",
