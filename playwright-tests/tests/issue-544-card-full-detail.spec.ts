@@ -247,6 +247,9 @@ test('no finish time while paused by the user, and a resume restarts it', async 
   const resumed = device('running', [], ALL) as any;
   resumed.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 30 * 60000).toISOString();
   resumed.states['sensor.dw_state'].last_changed = NOW.toISOString();
+  // A card opened after the resume reads it from the backend (round 42: a return
+  // to running alone is no restart).
+  resumed.states['sensor.dw_state'].attributes = { resumed_at: NOW.toISOString() };
   await mount(page, { ...DETAIL, show_finish_time: true }, resumed);
   await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
 });
@@ -521,10 +524,12 @@ test('a plain change to ending keeps the countdown base', async ({ page }) => {
 
 test('a change from running to ending keeps the running anchor (PR #558 review)', async ({ page }) => {
   // The remaining time last changed 20 min before the run started: "Done at" counts
-  // from the start, and a move to ending with no new reading must not drop that.
+  // from the start (the backend's started_at), and a move to ending with no new
+  // reading must not drop that.
   const d = device('running', [], ALL) as any;
   d.states['sensor.dw_time_remaining'].last_changed = new Date(NOW.getTime() - 20 * 60000).toISOString();
   d.states['sensor.dw_state'].last_changed = NOW.toISOString();
+  d.states['sensor.dw_state'].attributes = { started_at: NOW.toISOString() };
   await mount(page, { ...DETAIL, show_finish_time: true }, d);
   await expect(card(page).locator('#meta')).toContainText('Done at 12:45 PM');
   await page.evaluate((now: string) => {
@@ -619,4 +624,25 @@ test('a return from an ordinary pause keeps the finish time (PR #558 review)', a
   // A newer reading is the base again.
   await update({ 'sensor.other_remaining': { state: '25', attributes: { unit_of_measurement: 'min' }, last_changed: at(-2) } });
   await expect(meta).toContainText('Done at 12:23');
+});
+
+test('a card opened after an ordinary pause counts from the reading, not the return (PR #558 review)', async ({ page }) => {
+  // Round 42: the override read 20 min at 11:57; a plain pause ended at 12:00. A
+  // card that saw the pause showed 12:17, one opened afterwards read the return
+  // to running as a restart and showed 12:20.
+  const at = (min: number) => new Date(NOW.getTime() + min * 60000).toISOString();
+  const data: any = device('running', [], ALL);
+  data.states['sensor.dw_state'] = { state: 'running', attributes: { started_at: at(-30) }, last_changed: at(0), last_updated: at(0) };
+  data.states['sensor.other_remaining'] = { state: '20', attributes: { unit_of_measurement: 'min' }, last_changed: at(-3) };
+  await mount(page, { ...DETAIL, show_finish_time: true, time_entity: 'sensor.other_remaining' }, { ...data, timeFormat: '24' });
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:17');
+});
+
+test('a reading from before the run counts from the run\'s start, on a card opened later (PR #558 review)', async ({ page }) => {
+  const at = (min: number) => new Date(NOW.getTime() + min * 60000).toISOString();
+  const data: any = device('running', [], ALL);
+  data.states['sensor.dw_state'] = { state: 'running', attributes: { started_at: at(-10) }, last_changed: at(-2), last_updated: at(-2) };
+  data.states['sensor.other_remaining'] = { state: '30', attributes: { unit_of_measurement: 'min' }, last_changed: at(-25) };
+  await mount(page, { ...DETAIL, show_finish_time: true, time_entity: 'sensor.other_remaining' }, { ...data, timeFormat: '24' });
+  await expect(card(page).locator('#meta')).toContainText('Done at 12:20');
 });

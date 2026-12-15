@@ -153,3 +153,35 @@ async def test_without_has_own_hide_the_form_shows_washdatas_choice(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert _sidebar_default(result) is True
     hass.config_entries.options.async_abort(result["flow_id"])
+
+
+# ── Card finish time: the state sensor says when the run started (body
+# ha-washdata-card.js 1309) ──
+
+
+async def test_the_state_sensor_says_when_the_run_started(hass, setup_washdata_entry) -> None:
+    """A card opened mid-run read a return to running as a countdown restart: it
+    could not tell an ordinary pause it never saw from the start. The state
+    sensor now gives the run's start (``started_at``), beside ``resumed_at``."""
+    from datetime import timedelta  # noqa: PLC0415
+
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    from custom_components.ha_washdata.const import DOMAIN  # noqa: PLC0415
+    from custom_components.ha_washdata.time_utils import utc_now  # noqa: PLC0415
+
+    entry = await setup_washdata_entry()
+    manager = hass.data[DOMAIN][entry.entry_id]
+    det = manager.detector
+    state_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_washer_state")
+    start = utc_now() - timedelta(minutes=40)
+    det._current_cycle_start = start  # noqa: SLF001
+    det._state = "paused"  # noqa: SLF001
+    manager._notify_update()  # noqa: SLF001
+    await hass.async_block_till_done()
+    assert hass.states.get(state_id).attributes.get("started_at") == start.isoformat()
+    det._state = "off"  # noqa: SLF001
+    det._current_cycle_start = None  # noqa: SLF001
+    manager._notify_update()  # noqa: SLF001
+    await hass.async_block_till_done()
+    assert "started_at" not in hass.states.get(state_id).attributes

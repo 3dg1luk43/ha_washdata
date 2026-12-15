@@ -386,6 +386,15 @@ class WasherStateSensor(WasherBaseSensor):
         resumed_at = resumed() if callable(resumed) else None
         if isinstance(resumed_at, datetime):
             attrs["resumed_at"] = resumed_at.isoformat()
+        # When the open run started: with ``resumed_at`` the only moments its
+        # countdown restarts, so a card opened mid-run counts a reading from before
+        # the start from there and never takes a return from an ordinary pause for a
+        # restart (PR #558 review).
+        started = self._manager.cycle_start_time
+        if isinstance(started, datetime) and self._manager.check_state() not in (
+            STATE_OFF, STATE_IDLE
+        ):
+            attrs["started_at"] = started.isoformat()
         return attrs
 
 

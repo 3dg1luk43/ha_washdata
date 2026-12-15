@@ -184,7 +184,7 @@ class WashDataCard extends HTMLElement {
       throw new Error("Please define entities for the glance layout");
     }
     // A resume stamp belongs to the appliance it was taken on (PR #558 review).
-    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; this._prevState = undefined; this._pauseReturn = undefined; }
+    if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._wasStill = false; }
     this._cfg = { ...config, layout };
     // An armed Mark done belongs to the appliance and config it was armed on; so
     // does a failed one's message (PR #558 review). A call still running stays
@@ -1223,7 +1223,7 @@ class WashDataCard extends HTMLElement {
     // A pause or resume seen before the cycle went idle is not the next run's: a
     // run that ended in a user pause read the next start as its resume (PR #558
     // review). As on a change of appliance.
-    if (!vm.isActive) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; this._prevState = undefined; this._pauseReturn = undefined; }
+    if (!vm.isActive) { this._resumeAt = undefined; this._wasStill = false; }
     if (vm.isActive) {
       const el = st(roles.elapsed);
       if (flags.showElapsed && ok(el)) out.push(this._t("card.elapsed", { time: this._fmtState(el) }, "Elapsed " + this._fmtState(el)));
@@ -1279,8 +1279,9 @@ class WashDataCard extends HTMLElement {
   // When the running cycle should be done: the remaining time read from when it
   // last changed (whole minutes floor, so +0.5 min), not from now, so the clock
   // time does not creep through each minute. Null when remaining is unknown and
-  // in a user pause, where the remaining time stands still; after a resume the
-  // countdown runs from the resume when that is later than its last change.
+  // in a user pause, where the remaining time stands still; the countdown runs
+  // from the run's start or its latest resume when that is later than its last
+  // change.
   _finishTime(tr, stateObj, floored = true) {
     if (!tr) return null;
     // A shown stall leaves the time out, so the countdown stands still (PR #558).
@@ -1303,23 +1304,15 @@ class WashDataCard extends HTMLElement {
     const per = { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[unit];
     if (!per) return null;
     const changed = Date.parse(tr.last_changed || "");
-    // Only a return to running ends a stand-still (a pause or a stall); any other
-    // state change moved "Done at" later (PR #558 review).
-    const sNow = stateObj ? String(stateObj.state).toLowerCase() : "";
-    const ran = sNow === "running" ? Date.parse(stateObj.last_changed || "") : NaN;
-    // A return from a plain pause this card saw froze no countdown: it is no base,
-    // on this render or a later one of the same run (PR #558 review).
-    if (isFinite(ran) && this._prevState === "paused") this._pauseReturn = ran;
-    this._prevState = sNow;
-    // The cycle's last return to running stays its base through paused and ending;
-    // a newer reading still replaces it, and a stop or a new start clears it (PR
-    // #558 review).
-    if (isFinite(ran)) { if (ran !== this._pauseReturn) this._ranAt = ran; }
-    else if (!["paused", "ending", "anti_wrinkle"].includes(sNow)) this._ranAt = undefined;
-    // The backend's own resume time: a card opened after the pause never saw it
-    // (PR #558 review).
-    const said = Date.parse((stateObj && stateObj.attributes && stateObj.attributes.resumed_at) || "");
-    const resumed = Math.max(isFinite(this._ranAt) ? this._ranAt : -Infinity,
+    // The countdown restarts only where the backend says it did: the run's start
+    // and the end of its latest user pause, plus a stand-still this card saw end.
+    // A return to running is no restart: a card that missed an ordinary pause read
+    // it as one, and showed a later time than a card that saw the pause (PR #558
+    // review).
+    const attrs = (stateObj && stateObj.attributes) || {};
+    const started = Date.parse(attrs.started_at || "");
+    const said = Date.parse(attrs.resumed_at || "");
+    const resumed = Math.max(isFinite(started) ? started : -Infinity,
       isFinite(this._resumeAt) ? this._resumeAt : -Infinity, isFinite(said) ? said : -Infinity);
     const base = isFinite(resumed) && (!isFinite(changed) || resumed > changed) ? resumed : changed;
     const from = isFinite(base) ? base : Date.now();
