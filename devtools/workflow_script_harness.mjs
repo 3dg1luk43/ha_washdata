@@ -15,6 +15,7 @@
  *   after_list: applied right after a listing first returns the item (issues or PRs).
  *   before_get: applied right before the item is first read by number.
  *   after_files: applied right after the PR's files are first listed.
+ *   head_sha / base_sha: the PR's head and base revisions (a push in a hook changes them).
  *   after_events: applied right after the item's events are listed for the
  *         ``after_events_at``-th time (default the first).
  *   after_read: { number, set }: ``set`` is applied to item ``number`` right after
@@ -157,7 +158,11 @@ const issueView = it => ({
   labels: it.labels.map(name => ({ name })),
   ...(it.pull_request ? { pull_request: it.pull_request } : {}),
 });
-const prView = it => ({ ...issueView(it), head: { sha: `sha${it.number}` } });
+const prView = it => ({
+  ...issueView(it),
+  head: { sha: it.head_sha || `sha${it.number}` },
+  base: { sha: it.base_sha || 'base0' },
+});
 
 const github = {
   rest: {
@@ -212,12 +217,14 @@ const github = {
       },
       createComment: async ({ issue_number, body }) => {
         const it = failIf(need(issue_number), 'createComment');
-        it.comments.push({ id: nextComment++, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });
+        const id = nextComment++;
+        it.comments.push({ id, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: spec.now || '2026-12-10T00:00:00Z' });
         writes.push({ op: 'createComment', number: it.number, body });
         if (it.after_notice) {
           Object.assign(it, it.after_notice);
           it.after_notice = null;
         }
+        return { data: { id } };
       },
       updateComment: async ({ comment_id, body }) => {
         for (const it of items.values()) {

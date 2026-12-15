@@ -59,7 +59,8 @@ devtools/verify.sh full --box           # + the real-HA box, last and alone (nev
 devtools/verify.sh full --no-cache      # every stage regardless of the cache (before a release)
 devtools/release_check.sh [--fix] [--skip-tests] [--full] [--tag vX.Y.Z]   # release preflight; what CI runs
 
-node devtools/build_panel.mjs [--check] # REQUIRED after editing www/*.js
+node devtools/build_panel.mjs           # REQUIRED after editing www/*.js
+node devtools/build_panel.mjs --check   # read-only: fails if the built files are stale
 python3 devtools/generate_ws_types.py   # after changing ws_schema.py
 python3 devtools/docs_check.py          # doc anchors, constants, register ids, deep-dive identifiers, em-dash ratchet vs code
 python3 devtools/sync_translations.py   # after adding/removing HA-layer keys (structure only, network-free)

@@ -33,9 +33,10 @@ permissions:
 # One sweep at a time; a newer one supersedes a slow one. The daily close has its own
 # group: a sweep that superseded it could not close (PR #558 review). So does a check
 # of one PR by hand: in the sweep's group it cancelled the sweep and checked only
-# that PR (PR #558 review).
+# that PR (PR #558 review), also with `close` set: the closer runs only without a PR
+# (PR #558 review).
 concurrency:
-  group: validate-pr-${{ (github.event.schedule == '0 11 * * *' || github.event.inputs.close == 'true') && 'daily' || github.event.inputs.pr && format('pr-{0}', github.event.inputs.pr) || 'sweep' }}
+  group: validate-pr-${{ (github.event.schedule == '0 11 * * *' || (github.event.inputs.close == 'true' && github.event.inputs.pr == '')) && 'daily' || github.event.inputs.pr && format('pr-{0}', github.event.inputs.pr) || 'sweep' }}
   cancel-in-progress: true
 
 jobs:
@@ -179,6 +180,8 @@ jobs:
               // The Testing section's own checkbox: Description and Testing kept
               // with it is the template, trimmed (PR #558 review).
               /^[ \t]*-[ \t]*\[[ xX]\][ \t]*`\.\/run_tests\.sh` passes/im,
+              // The Notes section's own prompt, kept (PR #558 review).
+              /Anything else worth knowing\. Screenshots welcome for UI changes/i,
             ];
             // Three of the template's five headings kept are the template, trimmed
             // (PR #558 review); one or two generic ones are a free-form body.
@@ -838,19 +841,34 @@ jobs:
                     // accepted" notice is deleted. Clearing only rule.label would
                     // leave the other label to trip a later rule, and leave a
                     // comment on the PR that now contradicts its state.
+                    // Only a 404 means the label is gone: on any other failure the
+                    // warning label stays, so its notice stays too and the next
+                    // sweep retries (PR #558 review).
+                    let labelsCleared = true;
                     for (const name of ACCEPTED_ISSUE_LABELS) {
                       await github.rest.issues.removeLabel({
                         owner, repo, issue_number: pr.number, name,
-                      }).catch(() => {});
+                      }).catch(e => {
+                        if (e.status === 404) return;
+                        labelsCleared = false;
+                        console.warn(`Could not remove "${name}" from PR #${pr.number}: ${e.message} - retry next run.`);
+                      });
+                    }
+                    if (!labelsCleared) {
+                      console.log(`Skipped PR #${pr.number} - linked issue is now accepted, but a label could not be cleared; retry next run.`);
+                      continue;
                     }
                     try {
                       const prComments = await github.paginate(github.rest.issues.listComments, {
                         owner, repo, issue_number: pr.number, per_page: 100,
                       });
-                      const notice = prComments.find(c => c.body && c.body.includes(ISSUE_LINK_BOT_MARKER) &&
+                      // Every copy: overlapping runs can each have posted one (PR #558 review).
+                      const notices = prComments.filter(c => c.body && c.body.includes(ISSUE_LINK_BOT_MARKER) &&
                         (c.user || {}).login === 'github-actions[bot]');
-                      if (notice) {
-                        await github.rest.issues.deleteComment({ owner, repo, comment_id: notice.id });
+                      for (const notice of notices) {
+                        await github.rest.issues.deleteComment({ owner, repo, comment_id: notice.id }).catch(e => {
+                          if (e.status !== 404) throw e;
+                        });
                       }
                     } catch (e) {
                       console.warn(`Could not clear the issue-link notice on PR #${pr.number}: ${e.message}`);
@@ -883,6 +901,21 @@ jobs:
                 }
                 if (checkedBody !== null && (final.body ?? '') !== checkedBody) {
                   console.log(`Skipped PR #${pr.number} - its description changed while its issues were read; checked next run.`);
+                  continue;
+                }
+                // A push during the file check: the files judged are not the PR's
+                // now (a translation-only diff needs no issue). Checked next run
+                // (PR #558 review).
+                if (rule.requiresAcceptedIssue && (
+                  (final.head || {}).sha !== (currentPr.head || {}).sha
+                  || (final.base || {}).sha !== (currentPr.base || {}).sha)) {
+                  console.log(`Skipped PR #${pr.number} - its diff changed while its files were read; checked next run.`);
+                  continue;
+                }
+                // The warning removed and applied again during the lookups above: the
+                // new one has its own grace (PR #558 review).
+                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
+                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
                   continue;
                 }
 

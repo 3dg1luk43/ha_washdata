@@ -55,10 +55,30 @@ jobs:
                 'Contributing an Implementation', 'No Device Data Needed', 'Device Data',
                 'Page / Section', 'What is Wrong or Missing?',
               ];
+              const withoutFences = text => {
+                const kept = [];
+                let fence = null;
+                for (const line of text.split(/\r?\n/)) {
+                  const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                  if (fence) {
+                    // Closed only by a run of the opening character, no shorter, then
+                    // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
+                    const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+                    if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+                    continue;
+                  }
+                  if (m) { fence = m[1]; continue; }
+                  kept.push(line);
+                }
+                return kept.join('\n');
+              };
+              // A heading quoted in a code fence is an example, as the close gate and
+              // the label restoration read it (PR #558 review).
+              const text = withoutFences(body);
               const hasTemplateHeading = KNOWN_HEADINGS.filter(
-                h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
+                h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(text)
               ).length >= 2 || FORM_HEADINGS.some(
-                h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm').test(body)
+                h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm').test(text)
               );
               if (!hasTemplateLabel && !hasTemplateHeading) {
                 console.log(`#${issue.number}: templateless issue - skipping assignment (will be auto-closed).`);

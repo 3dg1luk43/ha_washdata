@@ -100,8 +100,27 @@ jobs:
             ];
             const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const labelNames = issue => (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
+            const withoutFences = text => {
+              const kept = [];
+              let fence = null;
+              for (const line of text.split(/\r?\n/)) {
+                const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                if (fence) {
+                  // Closed only by a run of the opening character, no shorter, then
+                  // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
+                  const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+                  if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+                  continue;
+                }
+                if (m) { fence = m[1]; continue; }
+                kept.push(line);
+              }
+              return kept.join('\n');
+            };
+            // Headings quoted in a code fence are an example, not the form: the
+            // label restoration ignores them too (PR #558 review).
             const usedTemplate = issue => {
-              const body = issue.body || '';
+              const body = withoutFences(issue.body || '');
               const hasTemplateLabel = labelNames(issue).some(l => TEMPLATE_LABELS.includes(l));
               const headings = KNOWN_HEADINGS.filter(
                 h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
@@ -217,8 +236,9 @@ jobs:
                   continue;
                 }
 
+                let postedNotice = null;
                 if (!alreadyNoticed) {
-                  await github.rest.issues.createComment({
+                  postedNotice = await github.rest.issues.createComment({
                     owner, repo, issue_number: issue.number,
                     body: [
                       MARKER,
@@ -286,6 +306,15 @@ jobs:
                 })).data;
                 if (final.state !== 'open' || usedTemplate(final).used ||
                     (context.eventName === 'schedule' && labelNames(final).length > 0)) {
+                  // The author restored the form after this run's notice: it would
+                  // still tell them to open a new issue, and neither an edit nor the
+                  // next sweep revisits it. Withdraw it (PR #558 review).
+                  const postedId = postedNotice && postedNotice.data && postedNotice.data.id;
+                  if (postedId && final.state === 'open' && usedTemplate(final).used) {
+                    await github.rest.issues.deleteComment({ owner, repo, comment_id: postedId }).catch(e => {
+                      if (e.status !== 404) console.warn(`#${issue.number}: could not withdraw the notice: ${e.message}`);
+                    });
+                  }
                   console.log(`#${issue.number}: changed before the close - leaving it.`);
                   continue;
                 }
@@ -447,10 +476,13 @@ jobs:
             const withoutFences = text => {
               const kept = [];
               let fence = null;
-              for (const line of text.split('\n')) {
+              for (const line of text.split(/\r?\n/)) {
                 const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
                 if (fence) {
-                  if (m && m[1][0] === fence[0] && m[1].length >= fence.length && /^ {0,3}[`~]+[ \t]*$/.test(line)) fence = null;
+                  // Closed only by a run of the opening character, no shorter, then
+                  // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
+                  const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+                  if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
                   continue;
                 }
                 if (m) { fence = m[1]; continue; }
