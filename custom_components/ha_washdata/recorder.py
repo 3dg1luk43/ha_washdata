@@ -21,6 +21,7 @@ import asyncio
 
 import copy
 import logging
+import math
 import uuid
 from datetime import datetime
 from collections.abc import Callable
@@ -121,6 +122,11 @@ class CycleRecorder:
         # This recording's id ("" when none): a Cancel confirmation names it, so
         # one opened on an earlier recording never stops the next (PR #558 review).
         self._token = ""
+        # Recording seconds up to which the long-recording warning was handled
+        # (announced, or skipped by a new period); None when the file predates it.
+        # Kept with the recording, so a restart announces only a period it missed
+        # (PR #558 review).
+        self._warned_s: float | None = None
         # Saves awaited now (Stop, Discard): a retirement waits for them.
         self._saves_running = 0
         # A save cancelled before it finished (a reload cancels a notification
@@ -137,6 +143,24 @@ class CycleRecorder:
     def recording_token(self) -> str:
         """The running recording's id, "" when none is running."""
         return self._token if self._is_recording else ""
+
+    @property
+    def warned_s(self) -> float | None:
+        """Recording seconds up to which the long-recording warning was handled;
+        None when unknown (no recording, or a file from before the mark)."""
+        return self._warned_s if self._is_recording else None
+
+    def note_warned(self, seconds: float) -> None:
+        """The long-recording warning handled up to ``seconds`` of this recording:
+        saved within the shortest wait, as a change-only plug may send no reading
+        to save it (PR #558 review)."""
+        if not self._is_recording or self._retired:
+            return
+        self._warned_s = max(0.0, float(seconds))
+        if not self._save_pending or self._pending_delay_s > _SAVE_MIN_DELAY_S:
+            self._store.async_delay_save(self._data, _SAVE_MIN_DELAY_S)
+            self._save_pending = True
+            self._pending_delay_s = _SAVE_MIN_DELAY_S
 
     @property
     def start_time(self) -> datetime | None:
@@ -160,6 +184,7 @@ class CycleRecorder:
         self._start_time = None
         self._buffer = []
         self._last_run = None
+        self._warned_s = None
         if data:
             value = data.get("is_recording", False)
             self._is_recording = value if isinstance(value, bool) else False
@@ -187,6 +212,15 @@ class CycleRecorder:
                 self._token = stored
             else:
                 self._token = uuid.uuid4().hex
+            warned = data.get("warned_s")
+            if (
+                self._is_recording
+                and isinstance(warned, (int, float))
+                and not isinstance(warned, bool)
+                and math.isfinite(warned)
+                and warned >= 0
+            ):
+                self._warned_s = float(warned)
             buffer_raw = data.get("buffer", [])
             sanitized: list[tuple[str, float]] = []
             if isinstance(buffer_raw, list):
@@ -222,6 +256,7 @@ class CycleRecorder:
         self._logger.info("Stopping cycle recording. Total samples: %d", len(self._buffer))
         self._is_recording = False
         self._token = ""
+        self._warned_s = None
 
         # Create output packet
         result: dict[str, Any] = {
@@ -256,6 +291,7 @@ class CycleRecorder:
         return {
             "is_recording": self._is_recording,
             "token": self.recording_token,
+            "warned_s": self.warned_s,
             "start_time": self._start_time.isoformat() if self._start_time else None,
             "buffer": self._buffer,
             "last_run": self._last_run,
@@ -339,6 +375,7 @@ class CycleRecorder:
 
         self._is_recording = True
         self._token = token or uuid.uuid4().hex
+        self._warned_s = 0.0
         self._start_time = utc_now()
         self._buffer = []
         self._last_power = None

@@ -13587,6 +13587,7 @@ class WashDataManager:
             self._recording_warned_k = due
             self._recording_resend_due = False
             self._post_recording_warning()
+            self.recorder.note_warned(self.recorder.current_duration)
         elif self._recording_resend_due or (
             self._notify_recording_enabled
             and self._recording_sent_activity is not None
@@ -13637,14 +13638,21 @@ class WashDataManager:
     @callback
     def _restore_recording_notification(self, _hass: Any = None) -> None:
         """At setup (HA started): a recording that survived the restart or reload
-        gets its card back and its timer. Periods already passed are not
+        gets its card back and its timer. Periods already announced are not
         re-announced on the phone; the sidebar card (not kept by HA across a
-        restart) is posted again."""
+        restart) is posted again. A period that passed while HA was down is
+        announced by the first timer check, after the card's resend wait (PR #558
+        review); with no mark saved (a file from before it), every period passed
+        counts as announced."""
         self._remove_recording_at_started = None
         if self._is_shutdown or not self.recorder.is_recording:
             return
-        self._recording_warned_k = self._recording_due_k()
-        if self._recording_warned_k > 0:
+        due = self._recording_due_k()
+        period = self._recording_warn_period_s()
+        mark = self.recorder.warned_s
+        announced = due if mark is None or not period else min(due, int(mark // period))
+        self._recording_warned_k = announced
+        if announced > 0:
             self._post_recording_warning(phone=False)
             if not self._notify_recording_enabled:
                 # With the card off, a warning from before the restart may still be
@@ -13664,6 +13672,9 @@ class WashDataManager:
             # is not guaranteed, #553): the card comes back after it.
             self._recording_resend_due = True
             self._arm_recording_timer(START_CARD_MIN_VISIBLE_S)
+        elif announced < due:
+            # The missed warning waits the same: it rides the tag the unload cleared.
+            self._arm_recording_timer(START_CARD_MIN_VISIBLE_S)
         else:
             self._arm_recording_timer()
 
@@ -13678,6 +13689,7 @@ class WashDataManager:
             self._recording_sent_activity = None
         if old_hours != self._notify_recording_warn_hours:
             self._recording_warned_k = self._recording_due_k()
+            self.recorder.note_warned(self.recorder.current_duration)
             if not self._recording_warned_k:
                 _pn_dismiss(self.hass, self._recording_pn_id)
         if self._notify_recording_enabled and not was_enabled:
@@ -13817,7 +13829,10 @@ class WashDataManager:
                 self._on_recording_started()
                 self._notify_update()
             raise
-        self._on_recording_started()
+        # A Start that waited on the snapshot clear above may find another Start's
+        # recording running: that one sends its own card (PR #558 review).
+        if self.recorder.is_recording and self.recorder.recording_token == token:
+            self._on_recording_started()
         self._notify_update()
 
     async def async_stop_recording(self) -> None:
