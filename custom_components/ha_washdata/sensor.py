@@ -382,8 +382,8 @@ class WasherStateSensor(WasherBaseSensor):
             attrs["end_label_pending"] = True
         # When the latest user pause ended: a card opened after it counts the
         # remaining time from there, as one that saw the pause does (PR #558 review).
-        resumed = getattr(detector, "last_user_resume", None)
-        resumed_at = resumed() if callable(resumed) else None
+        # Not before a power-cut Resume has its power back.
+        resumed_at = getattr(self._manager, "user_resumed_at", None)
         if isinstance(resumed_at, datetime):
             attrs["resumed_at"] = resumed_at.isoformat()
         # When the open run started: with ``resumed_at`` the only moments its

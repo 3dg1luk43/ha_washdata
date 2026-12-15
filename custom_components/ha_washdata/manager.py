@@ -887,6 +887,9 @@ class WashDataManager:
         # a Resume (put back when the Resume rolls back). A Pause whose power cut
         # fails rolls back only while it is still its own (PR #529 review).
         self._user_pause_token: object | None = None
+        # The Resume whose power restore (switch.turn_on) is still pending: no
+        # ``resumed_at`` until it succeeds (PR #558 review).
+        self._resume_power_pending: object | None = None
         self._total_user_paused_seconds: float = 0.0
         self._user_paused_flag: bool = False
         self._pause_cuts_power: bool = bool(
@@ -12499,6 +12502,17 @@ class WashDataManager:
         return self._is_user_paused
 
     @property
+    def user_resumed_at(self) -> datetime | None:
+        """When the open cycle's latest user pause ended (the detector's banked
+        spans); None while a Resume's power restore is still pending, so no
+        countdown restarts on a Resume that may roll back (PR #558 review)."""
+        if getattr(self, "_resume_power_pending", None) is not None:
+            return None
+        resumed = getattr(self.detector, "last_user_resume", None)
+        value = resumed() if callable(resumed) else None
+        return value if isinstance(value, datetime) else None
+
+    @property
     def _is_user_paused(self) -> bool:
         return self._user_paused_flag
 
@@ -13228,6 +13242,8 @@ class WashDataManager:
                 self._logger.info(
                     "pause_cuts_power: turning on switch %s", switch_entity
                 )
+                pending = object()
+                self._resume_power_pending = pending
                 try:
                     await self.hass.services.async_call(
                         "switch", "turn_on", {"entity_id": switch_entity}, blocking=True
@@ -13242,7 +13258,13 @@ class WashDataManager:
                     self._user_pause_start = prev_pause_start
                     self._is_user_paused = True
                     self.detector.set_verified_pause(True)
+                    # A reading during the call may have published the resumed
+                    # state: the paused one goes out again (PR #558 review).
+                    self._notify_update()
                     return False
+                finally:
+                    if self._resume_power_pending is pending:
+                        self._resume_power_pending = None
 
         # Dismiss the interactive pause notification only after the resume (incl. the
         # switch turn-on) has actually succeeded — a rolled-back resume above returns

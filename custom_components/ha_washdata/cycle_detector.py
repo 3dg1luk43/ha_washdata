@@ -7301,8 +7301,10 @@ class CycleDetector:
         # power (PR #558 review). Kept through the trailing trim, which drops a
         # reading AT Stop. A kept tail (a dishwasher's drying allowance) that
         # already reaches past it keeps its end and takes the report in time order
-        # (a later kept reading follows it; none already at its instant). Cancel
-        # stores its end at the last activity too, so the same (round 41).
+        # (a later kept reading follows it, or none and the tail ends at the
+        # press; none already at its instant). Cancel stores its end at the last
+        # activity too, so the same (round 41). Its own watts, even under a Stop
+        # raised since; Stop only for a report with none usable (round 43).
         dropped_end: tuple[datetime, float] | None = None
         dropped = self._dropped_active_at
         if (
@@ -7310,12 +7312,13 @@ class CycleDetector:
             and dropped is not None and dropped <= timestamp
         ):
             level = self._dropped_active_w
-            if level is None or level < float(self._config.stop_threshold_w):
+            if level is None or not math.isfinite(level) or level < 0.0:
                 level = float(self._config.stop_threshold_w)
             dropped_end = (dropped, level)
         if keep_tail:
             end_time = timestamp
-            if tail_cap is not None and tail_cap < end_time:
+            capped = tail_cap is not None and tail_cap < end_time
+            if capped:
                 end_time = tail_cap
                 if dropped_end is not None and end_time < dropped_end[0]:
                     end_time = dropped_end[0]
@@ -7325,7 +7328,10 @@ class CycleDetector:
                 dropped_end[0] == end_time
                 or (
                     last_active is not None and last_active < dropped_end[0] < end_time
-                    and any(t > dropped_end[0] for t, _p in readings)
+                    # Past every kept reading, it is held to the end: the press,
+                    # the sensor's last word; never to a cap, which would bank
+                    # the drying allowance at its draw.
+                    and (not capped or any(t > dropped_end[0] for t, _p in readings))
                     and all(t != dropped_end[0] for t, _p in readings)
                 )
             ):
