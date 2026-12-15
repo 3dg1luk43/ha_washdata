@@ -36,8 +36,10 @@ echo "entry_id: $ENTRY"
 TITLE="WashData #555 check $ENTRY"
 TMP=$(mktemp -d)
 
-# The options this check changes and the sensor's state, put back at the end.
-CHANGED_KEYS="power_sensor notify_title notify_start_services notify_finish_services notify_live_services notify_live_replaces_cards notify_live_interval_seconds start_duration_threshold watchdog_interval off_delay min_off_gap completion_min_seconds interrupted_min_seconds"
+# The options this check changes and the sensor's state, put back at the end. The
+# start and finish templates are the shipped ones for the run: the checks below
+# read "started" and "finished", and a reused device keeps its own (PR #558 review).
+CHANGED_KEYS="power_sensor notify_title notify_start_message notify_finish_message notify_start_services notify_finish_services notify_live_services notify_live_replaces_cards notify_live_interval_seconds start_duration_threshold watchdog_interval off_delay min_off_gap completion_min_seconds interrupted_min_seconds"
 "${HACTL[@]}" ws ha_washdata/get_options entry_id="$ENTRY" > "$TMP/orig_options.json"
 ORIG_POWER=$("${HACTL[@]}" state "$SENSOR" 2>/dev/null \
   | "$PY" -c 'import json,sys; print(json.load(sys.stdin).get("state", "0"))' 2>/dev/null || echo 0)
@@ -83,6 +85,8 @@ echo "== options: both targets on every list, the option on, timings compressed"
 "${HACTL[@]}" set-options "$ENTRY" \
   power_sensor="$SENSOR" \
   notify_title="$TITLE" \
+  notify_start_message='{device} started.' \
+  notify_finish_message='{device} finished. Duration: {duration} min.' \
   notify_start_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
   notify_finish_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
   notify_live_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \

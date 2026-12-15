@@ -145,29 +145,22 @@ read -r NF NC <<< "$COUNTS"
 
 echo
 echo "== Repairs names an automation that presses Force End Cycle (item 757)"
-# The box loads no automations; this throwaway config does (up.sh --fresh resets it).
-# On --reuse the box's own automations stay loaded beside this run's two, and both
-# files are put back when the check exits (PR #558 review). Once the box has loaded
-# them it is restarted on the restored files: Repairs reads the loaded automations,
-# so the two and their warning outlived the check (PR #558 review).
-AUTOMATIONS="$HERE/config/automations.yaml"
+# The box loads no automations of its own; this check's two load from their own
+# file under a labelled key, which Home Assistant reads beside any `automation:` the
+# box has: an inline list or `automation: []` left an include of automations.yaml
+# unread (PR #558 review). The box's own automations stay loaded beside the two, and
+# configuration.yaml is put back when the check exits (PR #558 review). Once the box
+# has loaded them it is restarted on the restored file: Repairs reads the loaded
+# automations, so the two and their warning outlived the check (PR #558 review).
+CHECK_AUTOMATIONS="$HERE/config/washdata_check_automations.yaml"
+CHECK_KEY="automation washdata_check: !include washdata_check_automations.yaml"
 LOADED=0
 CONF_BACKUP=$(mktemp)
 cp "$HERE/config/configuration.yaml" "$CONF_BACKUP"
-AUTO_BACKUP=""
-if [ -f "$AUTOMATIONS" ]; then
-  AUTO_BACKUP=$(mktemp)
-  cp "$AUTOMATIONS" "$AUTO_BACKUP"
-fi
 restore_config() {
-  cp "$CONF_BACKUP" "$HERE/config/configuration.yaml"
-  if [ -n "$AUTO_BACKUP" ]; then
-    cp "$AUTO_BACKUP" "$AUTOMATIONS"
-    rm -f "$AUTO_BACKUP"
-  else
-    rm -f "$AUTOMATIONS"
-  fi
-  rm -f "$CONF_BACKUP"
+  # Without this check's key: a run killed before its cleanup left it in the copy.
+  grep -vxF "$CHECK_KEY" "$CONF_BACKUP" > "$HERE/config/configuration.yaml" || true
+  rm -f "$CONF_BACKUP" "$CHECK_AUTOMATIONS"
   if [ "$LOADED" = 1 ]; then
     # Reported, not failed: under set -e a failing command here sets the run's exit status.
     "${HACTL[@]}" restart > /dev/null \
@@ -175,20 +168,14 @@ restore_config() {
   fi
 }
 trap restore_config EXIT
-grep -q '^automation:' "$HERE/config/configuration.yaml" \
-  || printf '\nautomation: !include automations.yaml\n' >> "$HERE/config/configuration.yaml"
+grep -qxF "$CHECK_KEY" "$HERE/config/configuration.yaml" \
+  || printf '\n%s\n' "$CHECK_KEY" >> "$HERE/config/configuration.yaml"
 # A device action, as the automation editor writes it: the device and the button's
 # registry id, no entity id (PR #558 review).
 REG=$("${HACTL[@]}" ws config/entity_registry/get entity_id=button.finish_box_finish_cycle)
 DEV_F=$(printf '%s' "$REG" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["device_id"])')
 REG_F=$(printf '%s' "$REG" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-: > "$AUTOMATIONS"
-# The box's own list first (an empty file or "[]" holds none).
-if [ -n "$AUTO_BACKUP" ] && "$PY" -c 'import sys; t = open(sys.argv[1]).read().strip(); sys.exit(0 if t and t != "[]" else 1)' "$AUTO_BACKUP"; then
-  cat "$AUTO_BACKUP" > "$AUTOMATIONS"
-  printf '\n' >> "$AUTOMATIONS"
-fi
-cat >> "$AUTOMATIONS" <<YAML
+cat > "$CHECK_AUTOMATIONS" <<YAML
 - id: abort_the_wash
   alias: Abort the wash
   triggers:

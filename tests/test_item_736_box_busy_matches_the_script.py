@@ -31,9 +31,9 @@ import verify  # noqa: E402
     ["vim", "devtools/testbox/check_clean_restart.sh"],
     ["tail", "-f", "/tmp/smoke.sh.log"],
     ["claude", "--print", "run devtools/testbox/smoke.sh and report"],
-    ["bash", "./up.sh", "--fresh"],
+    ["bash", "./run.sh", "--fresh"],
     ["bash", "./smoke.sh.orig"],
-    ["bash", "-o", "smoke.sh", "./up.sh"],     # an option value is not the script
+    ["bash", "-o", "smoke.sh", "./run.sh"],    # an option value is not the script
     [],
 ])
 def test_a_process_that_only_mentions_a_box_script_is_not_a_box_run(argv):

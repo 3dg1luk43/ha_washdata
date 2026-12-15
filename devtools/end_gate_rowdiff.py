@@ -77,19 +77,29 @@ def _cut(r: dict[str, Any]) -> bool:
     return EG._prog_cut(r)  # noqa: SLF001
 
 
-def _reasons(r: dict[str, Any], legacy: bool = False) -> list[str]:
-    """Each finish's reason; the first one named by its closer when the probes saw
-    it: ``anticrease`` (the #296 finalise) or ``standby/tick`` / ``standby/reading``
-    (the standby-band finalise on the watchdog tick, item 611, or on a reading).
-    ``legacy``: the final ``termination_reason`` only, as an older row records it."""
-    got = None if legacy else r.get("finish_reasons")
-    out = [str(r.get("termination_reason"))] if got is None else [str(x) for x in got]
+def _first_closer(r: dict[str, Any]) -> str | None:
+    """The first finish's closer when the probes saw it: ``anticrease`` (the #296
+    finalise) or ``standby/tick`` / ``standby/reading`` (the standby-band finalise
+    on the watchdog tick, item 611, or on a reading); None otherwise."""
     first = r.get("first_end_s")
-    if out and first is not None:
-        if r.get("ac_final_s") is not None and abs(float(r["ac_final_s"]) - float(first)) < 1.0:
-            out[0] = "anticrease"
-        elif r.get("sb_final_s") is not None and abs(float(r["sb_final_s"]) - float(first)) < 1.0:
-            out[0] = f"standby/{r.get('sb_via') or 'reading'}"
+    if first is None:
+        return None
+    if r.get("ac_final_s") is not None and abs(float(r["ac_final_s"]) - float(first)) < 1.0:
+        return "anticrease"
+    if r.get("sb_final_s") is not None and abs(float(r["sb_final_s"]) - float(first)) < 1.0:
+        return f"standby/{r.get('sb_via') or 'reading'}"
+    return None
+
+
+def _reasons(r: dict[str, Any]) -> list[str]:
+    """Each finish's reason, the first one named by its closer (``_first_closer``)
+    when the probes saw it; an older row records the final ``termination_reason``
+    only."""
+    got = r.get("finish_reasons")
+    out = [str(r.get("termination_reason"))] if got is None else [str(x) for x in got]
+    closer = _first_closer(r)
+    if out and closer is not None:
+        out[0] = closer
     return out
 
 
@@ -100,9 +110,13 @@ def _both_have(b: dict[str, Any], a: dict[str, Any], key: str) -> bool:
 def _reasons_differ(b: dict[str, Any], a: dict[str, Any]) -> bool:
     """The finish reasons, compared as both rows record them: an older row without
     ``finish_reasons`` against a newer one is compared on the final reason, so a
-    format upgrade is no change (PR #558 review)."""
-    legacy = not _both_have(b, a, "finish_reasons")
-    return _reasons(b, legacy) != _reasons(a, legacy)
+    format upgrade is no change (PR #558 review). The first finish's closer is
+    compared beside it, never in its place: on a row of two pieces it replaced the
+    final reason, so a changed last piece read as "pieces changed" (PR #558 review)."""
+    if _both_have(b, a, "finish_reasons"):
+        return _reasons(b) != _reasons(a)
+    return (str(b.get("termination_reason")), _first_closer(b)) != (
+        str(a.get("termination_reason")), _first_closer(a))
 
 
 def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:

@@ -14,9 +14,10 @@ row it prints is the row the run wrote.
     python3 devtools/end_gate_row_trace.py EXPORT_SUBSTR CYCLE_ID[,CYCLE_ID...] [end_gate_eval flags]
         [--window S] [--events N]
 
-It reproduces a ``--loo --all-formats`` row; the replay arms it does not take
-(``--new-entry``, ``--no-programs``, ``--as-type``, ``--set``, ``--export``) are refused
-rather than ignored, and every flag it takes keeps the harness's default.
+It reproduces an ``--all-formats`` row, leave-one-out only with ``--loo`` (pass the
+run's own flags); the replay arms it does not take (``--new-entry``, ``--no-programs``,
+``--as-type``, ``--set``, ``--export``) are refused rather than ignored, and every flag
+it takes keeps the harness's default.
 """
 from __future__ import annotations
 
@@ -56,8 +57,9 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--standby-min", type=float, default=120.0)
     for flag in ("--tumble-tail", "--shipped-watchdog", "--standby-lift", "--standby-floor"):
         ap.add_argument(flag, action="store_true")
-    # Accepted so a command copied from an end_gate_eval run works; the trace
-    # always replays one export with every format.
+    # --all-formats is accepted so a command copied from an end_gate_eval run works;
+    # the trace always replays one export with every format. --loo is the run's own
+    # choice: a default run's row is in-sample (PR #558 review).
     for flag in ("--loo", "--all-formats"):
         ap.add_argument(flag, action="store_true")
     args = ap.parse_args(argv)
@@ -166,7 +168,7 @@ def main(argv: list[str]) -> int:
         current[:] = [ci]
         _FIRES.clear()  # an aborted cycle's fires are not the next one's (PR #558 review)
         rows = eg._replay_export(  # noqa: SLF001
-            path, False, True, all_formats=True, only=frozenset({ci}), memo=True, **flags,
+            path, False, args.loo, all_formats=True, only=frozenset({ci}), memo=True, **flags,
         )
         if not rows:
             # A matched cycle that replays to no row fails the run (PR #558 review).

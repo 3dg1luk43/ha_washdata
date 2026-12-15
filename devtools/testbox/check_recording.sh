@@ -38,8 +38,10 @@ if [ "$REC_STATE" = "recording" ]; then
   exit 1
 fi
 # The options this check changes and the sensor's state, put back at the end: on a
-# box that has run smoke.sh they are that run's (PR #558 review).
-CHANGED_KEYS="power_sensor notify_live_services notify_finish_services notify_recording_enabled notify_recording_warn_hours"
+# box that has run smoke.sh they are that run's (PR #558 review). The card's
+# template is the shipped one for the run: the check reads its text, and a reused
+# device keeps its own (PR #558 review).
+CHANGED_KEYS="power_sensor notify_live_services notify_finish_services notify_recording_enabled notify_recording_warn_hours notify_recording_message"
 "${HACTL[@]}" ws ha_washdata/get_options entry_id="$ENTRY" > "$TMP/orig_options.json"
 ORIG_POWER=$("${HACTL[@]}" state "$SENSOR" 2>/dev/null \
   | "$PY" -c 'import json,sys; print(json.load(sys.stdin).get("state", "0"))' 2>/dev/null || echo 0)
@@ -92,7 +94,8 @@ echo "== the card on, the warning after 0.01 h (36 s)"
   notify_live_services='["notify.mobile_app_testbox"]' \
   notify_finish_services='["notify.mobile_app_testbox"]' \
   notify_recording_enabled=true \
-  notify_recording_warn_hours=0.01 > /dev/null
+  notify_recording_warn_hours=0.01 \
+  notify_recording_message='{device} is recording: {activity}, {power} W.' > /dev/null
 sleep 3
 
 echo

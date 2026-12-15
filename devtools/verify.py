@@ -271,9 +271,11 @@ def _stages() -> list[Stage]:
     ]
 
 
-#: File names of the box scripts that drive the shared container: smoke.sh and every
-#: devtools/testbox/check_*.sh, so a new check cannot be left out of the list.
-_BOX_SCRIPT_RE = re.compile(r"smoke\.sh|check_[a-z_]+\.sh")
+#: File names of the box scripts that drive the shared container: up.sh (a box still
+#: starting is in use: another run's ``up.sh --fresh`` would reset it, PR #558
+#: review), smoke.sh and every devtools/testbox/check_*.sh, so a new check cannot be
+#: left out of the list.
+_BOX_SCRIPT_RE = re.compile(r"up\.sh|smoke\.sh|check_[a-z_]+\.sh")
 #: The shells a box script runs under (its shebang is ``#!/usr/bin/env bash``).
 _SHELLS = frozenset({"bash", "sh", "dash", "zsh", "ksh"})
 #: Shell options whose value is the next argument, not the script.

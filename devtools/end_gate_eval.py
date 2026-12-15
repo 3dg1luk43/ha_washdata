@@ -2294,18 +2294,20 @@ def _compare(before_path: str, after_path: str) -> None:
             print(f"    {key:<18} {bs[key]!s:>8} -> {as_[key]!s:>8}")
         print()
 
-    moved = [
-        k for k in common
-        if (b_by_id[k].get("end_offset_s") or 0) != (a_by_id[k].get("end_offset_s") or 0)
-    ]
+    # A missing close (None) is no offset of 0: it printed a lag of minus the span
+    # (PR #558 review).
+    moved = [k for k in common if b_by_id[k].get("end_offset_s") != a_by_id[k].get("end_offset_s")]
     print(f"cycles whose end moved at all: {len(moved)} / {len(common)}")
+
+    def _lag(r: dict[str, Any]) -> str:
+        end = r.get("end_offset_s")
+        return "-" if end is None else f"{(float(end) - r['active_span_s']) / 60:.2f}"
+
     for k in moved[:25]:
         b, a = b_by_id[k], a_by_id[k]
-        db = (b.get("end_offset_s") or 0) - b["active_span_s"]
-        da = (a.get("end_offset_s") or 0) - a["active_span_s"]
         print(
             f"    {b['device_type']:<16} {b['id']:<14} conf="
-            f"{b['confidence']!s:<6} lag {db / 60:>7.2f} -> {da / 60:>7.2f} min"
+            f"{b['confidence']!s:<6} lag {_lag(b):>7} -> {_lag(a):>7} min"
         )
     if len(moved) > 25:
         print(f"    ... and {len(moved) - 25} more")
@@ -2647,7 +2649,9 @@ def _arm_stamp(args: Any, overrides: dict[str, Any]) -> dict[str, Any]:
     if overrides:
         arm["set"] = dict(overrides)
     if getattr(args, "export", None):
-        arm["export"] = list(args.export)
+        # A marker, not the selector: a corpus path can hold a contributor's name,
+        # and the row's own ``export`` is the public key (PR #558 review).
+        arm["export"] = True
     for key in ("new_entry", "no_programs", "as_type"):
         if getattr(args, key, None):
             arm[key] = getattr(args, key)
