@@ -5185,6 +5185,10 @@ class HaWashdataPanel extends HTMLElement {
     // keyboard focus to <body> (audit UI-04). Remember the control by its identity
     // so the matching control in the new DOM can take it back.
     const focusKeyBefore = (!this._modalFocusActive && sr0 && sr0.activeElement) ? _focusKey(sr0.activeElement) : null;
+    // The cycle dialog's Review form lives only in the DOM until Save Review: a
+    // repaint the user did not cause (a toast, a cycle event) rebuilt it from the
+    // saved review and wiped what was typed. Keep it first.
+    if (sr0) this._snapshotCycleReviewForm(sr0);
     // A Settings value being typed lives only in the field until the form is
     // snapshotted, so a re-render (a toast, a poll) put the rendered value back
     // under the user's cursor. Carry the focused field's typed text across. Only
@@ -5368,8 +5372,13 @@ class HaWashdataPanel extends HTMLElement {
     const nEl = sr.getElementById('wd-cyc-rev-notes');
     const lEl = sr.getElementById('wd-cyc-rev-label');
     if (!qEl && !gEl && !nEl && !lEl) return;  // review form not mounted
-    if (!m.ml) m.ml = {};
-    if (!m.ml.ml_review) m.ml.ml_review = {};
+    // Only the dialog's own cycle: a dialog opened for another cycle must not
+    // take over the form still on screen.
+    const owner = (qEl || nEl || {}).dataset;
+    if (!owner || owner.revCid !== String(m.cycleId)) return;
+    // A copy: m.ml is the shared ML index entry, so writing the draft into it
+    // showed unsaved values as saved after the dialog closed.
+    m.ml = { ...(m.ml || {}), ml_review: { ...((m.ml && m.ml.ml_review) || {}) } };
     const rv = m.ml.ml_review;
     if (qEl) rv.quality = qEl.value || '';
     if (gEl) rv.golden = !!gEl.checked;
@@ -12734,7 +12743,7 @@ class HaWashdataPanel extends HTMLElement {
             <select id="wd-cyc-rev-label" class="wd-filter-select"><option value="">${this._t('lbl.unlabelled_paren', {}, '(unlabelled)')}</option>${this._profileOptions(m.reviewLabel !== undefined ? m.reviewLabel : cur.profile_name)}</select>
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px">${this._t('lbl.quality', {}, 'Quality')}${tQuality}
-            <select id="wd-cyc-rev-quality" class="wd-filter-select">${qOpt('', '-')}${qOpt('good', this._t('quality.good', {}, 'Good'))}${qOpt('bad', this._t('quality.bad', {}, 'Bad'))}${qOpt('unusable', this._t('quality.unusable', {}, 'Unusable'))}</select>
+            <select id="wd-cyc-rev-quality" class="wd-filter-select" data-rev-cid="${_esc(String(m.cycleId))}">${qOpt('', '-')}${qOpt('good', this._t('quality.good', {}, 'Good'))}${qOpt('bad', this._t('quality.bad', {}, 'Bad'))}${qOpt('unusable', this._t('quality.unusable', {}, 'Unusable'))}</select>
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="wd-cyc-rev-golden" ${rv.golden ? 'checked' : ''}> ${this._t('badge.golden_cycle', {}, 'Recorded reference cycle')}${tRecorded}</label>
           ${reviewedBadge}
@@ -12748,7 +12757,7 @@ class HaWashdataPanel extends HTMLElement {
         <div class="wd-rev-sub">${this._t('lbl.tags', {}, 'Tags')}${tTags}</div>
         <div class="wd-rev-tags">${tagChecks}</div>
         <div class="wd-rev-sub">${this._t('lbl.notes', {}, 'Notes')}${tNotes}</div>
-        <textarea id="wd-cyc-rev-notes" class="wd-rev-notes" rows="3" placeholder="${this._t('msg.review_notes_placeholder', {}, 'Notes (optional)')}">${_esc(rv.notes || '')}</textarea>
+        <textarea id="wd-cyc-rev-notes" class="wd-rev-notes" data-rev-cid="${_esc(String(m.cycleId))}" rows="3" placeholder="${this._t('msg.review_notes_placeholder', {}, 'Notes (optional)')}">${_esc(rv.notes || '')}</textarea>
         <div class="wd-modal-actions" style="margin-top:16px">
           <button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.close', {}, 'Close')}</button>
           <button class="wd-btn wd-btn-primary" data-maction="cyc-review-save" ${busy ? 'disabled' : ''}>${busy ? ('<span class="wd-spin"></span> ' + this._t('status.saving', {}, 'Saving…')) : this._t('btn.save_review', {}, 'Save Review')}</button>
