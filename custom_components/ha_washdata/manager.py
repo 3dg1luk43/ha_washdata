@@ -2774,6 +2774,11 @@ class WashDataManager:
                     self._live_activity_started = bool(
                         active_snapshot_to_restore.get("live_activity_started", False)
                     )
+                    _phones = active_snapshot_to_restore.get("start_card_phones")
+                    self._start_card_phones = {
+                        p for p in (_phones if isinstance(_phones, list) else [])
+                        if isinstance(p, str) and p
+                    }
 
                     # Restore user-pause state from snapshot.
                     self._is_user_paused = bool(
@@ -3969,6 +3974,8 @@ class WashDataManager:
         # Dismiss any active live/progress notification so it doesn't linger on
         # mobile devices across HA restarts or integration unloads with a stale
         # (and eventually negative) chronometer.
+        # Its reset forgets where the start card went; the snapshot below keeps it.
+        start_card_phones = sorted(self._start_card_phones)
         try:
             self._clear_live_progress_notification(keep_finish=True)
         except Exception:  # noqa: BLE001
@@ -4000,6 +4007,7 @@ class WashDataManager:
             or self._in_anticrease_tail()
         ):
             snapshot = self._augment_active_snapshot(self.detector.get_state_snapshot())
+            snapshot["start_card_phones"] = start_card_phones
             await self.profile_store.async_save_active_cycle(snapshot)
 
         # A debounced cycle-end write still pending must land before a reload loads
@@ -7745,6 +7753,9 @@ class WashDataManager:
         snapshot["program_mismatch"] = self._program_mismatch_snapshot()
         snapshot["restart_gaps"] = list(self._restart_gaps)
         snapshot["live_activity_started"] = bool(self._live_activity_started)
+        # Where the start card went: a Cancel after a restart clears it there
+        # (PR #558 review).
+        snapshot["start_card_phones"] = sorted(self._start_card_phones)
         # When the power sensor last really reported, and the value the manager
         # held for it (register item 266). Without them a restart took the
         # entity's own startup write for a report, so the watchdog's silence
@@ -8462,10 +8473,17 @@ class WashDataManager:
             # only: a clear is a text message on any other service. A card that
             # replaced the start card on every live phone cleared its time, not
             # the card on the others: they are known by name (PR #558 review).
+            # Also a phone the card reached that has since left Start Services, and
+            # the phones it reached before a restart (PR #558 review).
             start_phones = [
                 s for s in self._notify_start_services
                 if self._is_mobile_notify_service(s)
                 and (start_card_sent is not None or _notify_key(s) in start_card_phones)
+            ]
+            listed = {_notify_key(s) for s in [*self._notify_live_services, *start_phones]}
+            start_phones += [
+                p for p in sorted(start_card_phones)
+                if p not in listed and self._is_mobile_notify_service(p)
             ]
             self._send_tag_clear(self._lifecycle_tag, services=list(dict.fromkeys(
                 [*self._notify_live_services, *start_phones]
@@ -11456,7 +11474,17 @@ class WashDataManager:
             allow_presence_deferral=False,
             only_services=phones,
         )
-        if sent and self._held_reminder_resend:
+        if sent:
+            self._mark_held_reminder_reached(phones)
+
+    def _mark_held_reminder_reached(self, phones: list[str]) -> None:
+        """An arrival reminded ``phones``: the reminder held now, for presence, for
+        quiet hours or for its resend after a restart, skips them when released.
+        Only that one: the next repeat reaches them again (PR #558 review)."""
+        for entry in (*self._pending_notifications, *self._quiet_pending_notifications):
+            if entry.get("event_type") == NOTIFY_EVENT_CLEAN:
+                entry.update(_held_skip({*_held_skip_of(entry), *phones}))
+        if self._held_reminder_resend:
             self._held_resend_reached.update(phones)
             self._persist_clean_state()
 
@@ -13342,9 +13370,15 @@ class WashDataManager:
     async def _stop_recording_and_card(self) -> None:
         """Stop the recording, then clear its card and warning, unless a recording
         started while the stop awaited its save: the card is that one's now (PR
-        #558 review)."""
+        #558 review). Also when the save raises: the recorder stopped before it, and
+        a second Stop finds nothing to stop (PR #558 review)."""
         token = self.recorder.recording_token
-        await self.recorder.stop_recording()
+        try:
+            await self.recorder.stop_recording()
+        except Exception:
+            if not self.recorder.is_recording:
+                self._on_recording_stopped()
+            raise
         if self.recorder.is_recording and self.recorder.recording_token != token:
             return
         self._on_recording_stopped()
@@ -13771,7 +13805,18 @@ class WashDataManager:
             except Exception:  # pylint: disable=broad-exception-caught
                 self._logger.debug("Clearing the dropped cycle's snapshot raised", exc_info=True)
 
-        await self.recorder.start_recording()
+        token = uuid.uuid4().hex
+        try:
+            await self.recorder.start_recording(token=token)
+        except Exception:
+            # The recorder starts before its first save: one that raised left this
+            # recording running, and a second Start stops at the guard above. Its
+            # card and timer, unless a Stop (or a Stop and another Start) came in
+            # meanwhile (PR #558 review).
+            if self.recorder.is_recording and self.recorder.recording_token == token:
+                self._on_recording_started()
+                self._notify_update()
+            raise
         self._on_recording_started()
         self._notify_update()
 

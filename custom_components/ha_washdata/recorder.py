@@ -123,6 +123,10 @@ class CycleRecorder:
         self._token = ""
         # Saves awaited now (Stop, Discard): a retirement waits for them.
         self._saves_running = 0
+        # A save cancelled before it finished (a reload cancels a notification
+        # Stop waiting behind an earlier write): the file may not hold it, so the
+        # next flush writes (PR #558 review).
+        self._save_cancelled = False
 
     @property
     def is_recording(self) -> bool:
@@ -262,8 +266,12 @@ class CycleRecorder:
         self._saves_running += 1
         try:
             await self._store.async_save(self._data())
+        except asyncio.CancelledError:
+            self._save_cancelled = True
+            raise
         finally:
             self._saves_running -= 1
+        self._save_cancelled = False
 
     def save_delay_s(self) -> float:
         """Seconds a save waits while recording, by the samples it rewrites (#563)."""
@@ -290,8 +298,10 @@ class CycleRecorder:
         # state, with nothing pending: written too, or the next setup restores
         # the stopped recording or the discarded run (PR #558 review). So is one
         # still writing: this save queues behind it, so the unload returns once
-        # the file holds it (PR #558 review).
-        unsaved = getattr(self._store, "last_write_failed", False) is True
+        # the file holds it (PR #558 review), and one the unload cancelled.
+        unsaved = (
+            getattr(self._store, "last_write_failed", False) is True or self._save_cancelled
+        )
         if not (self._save_pending or self._is_recording or unsaved or self._saves_running):
             return
         if not retire:
@@ -317,8 +327,9 @@ class CycleRecorder:
             "last save are lost"
         )
 
-    async def start_recording(self) -> None:
-        """Start a new recording."""
+    async def start_recording(self, token: str | None = None) -> None:
+        """Start a new recording. ``token``: its id, from the caller, which can then
+        tell it from a later one if the first save raises (PR #558 review)."""
         if self._is_recording:
             self._logger.warning("Recording already in progress")
             return
@@ -327,7 +338,7 @@ class CycleRecorder:
         # Previous recordings are kept until explicitly cleared or overwritten
 
         self._is_recording = True
-        self._token = uuid.uuid4().hex
+        self._token = token or uuid.uuid4().hex
         self._start_time = utc_now()
         self._buffer = []
         self._last_power = None
