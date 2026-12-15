@@ -513,7 +513,7 @@ async def test_overlapping_sidebar_saves_leave_the_sidebar_on_the_saved_choice(h
     await ws_api.async_load_panel_config(hass)
     applied: list[bool] = []
     monkeypatch.setattr(wd_frontend, "async_update_panel_sidebar",
-                        lambda _h, shown: applied.append(shown) or True)
+                        lambda _h, shown, **_kw: applied.append(shown) or True)
     real_load = storage.Store.async_load
     calls = {"n": 0}
 

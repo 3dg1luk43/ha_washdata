@@ -385,7 +385,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     # refused, it stays (PR #558 review).
                     keep_edit = saved != [True]
             if not errors:
-                new_name = str(user_input.get(CONF_NAME, "")).strip()
+                raw_name = user_input.get(CONF_NAME, "")
+                new_name = str(raw_name).strip()
                 # pylint: disable-next=import-outside-toplevel
                 from .ws_api import _entry_options_lock, _options_before
 
@@ -404,15 +405,21 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     # Read after that await: a write landing during it is kept.
                     new_options = dict(entry.options)
                 opened_name = (self._structural_at_open or {}).get(CONF_NAME)
-                if new_name and new_name != entry.title and new_name != opened_name:
+                # The name as submitted against the one shown: stripped, an untouched
+                # "Laundry " read as an edit and undid a rename made meanwhile (PR
+                # #558 review). Stripped only once it is an edit.
+                if new_name and new_name != entry.title and raw_name != opened_name:
                     # HA convention: the entry title carries the display name; do NOT
                     # write it into entry.data (matches the reconfigure flow).
                     self.hass.config_entries.async_update_entry(entry, title=new_name)
                 return self.async_create_entry(title="", data=new_options)
 
+        await async_load_panel_config(self.hass)
+        # After that await: the form shows what is read after it, and a baseline
+        # from before let an untouched field overwrite a save made meanwhile (PR
+        # #558 review).
         if self._structural_at_open is None:
             self._structural_at_open = _structural_at_open(entry)
-        await async_load_panel_config(self.hass)
         # A sidebar edit kept back by another field's error stays on the form, and
         # its baseline stays the one it was edited against, so the resubmit still
         # writes it (PR #558 review); so does one the disk refused, which left the

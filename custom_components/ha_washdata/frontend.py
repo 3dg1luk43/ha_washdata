@@ -948,13 +948,19 @@ async def async_persist_ha_sidebar_override(hass: HomeAssistant) -> bool:
     return True
 
 
-def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
+def async_update_panel_sidebar(
+    hass: HomeAssistant, shown: bool, *, keep_ha_setting: bool = False
+) -> bool | None:
     """#547: show or hide the registered panel in the sidebar, without a restart.
 
     Re-registers the same panel with ``update=True``; HA fires ``panels_updated``
     so open browsers redraw the sidebar. True when applied; None when no panel is
     registered (the choice is stored and applied at the next registration); False
     when the re-registration failed (PR #558 review). Never raises.
+
+    ``keep_ha_setting``: HA's own sidebar setting is left as it is, and a save of
+    its earlier removal is no longer owed: set in HA after that removal, it is the
+    newer choice, and HA saves it itself (PR #558 review).
     """
     kwargs = hass.data.get(PANEL_KWARGS_KEY)
     registered = bool(hass.data.get(PANEL_REGISTERED_KEY)) and isinstance(kwargs, dict)
@@ -964,7 +970,10 @@ def async_update_panel_sidebar(hass: HomeAssistant, shown: bool) -> bool | None:
         # Also with no panel registered (the sole entry disabled): the next
         # registration applies the saved choice, which HA's own setting would
         # override again (PR #558 review).
-        _clear_ha_sidebar_override(hass, frontend)
+        if keep_ha_setting:
+            hass.data.pop(_HA_OVERRIDE_SAVE_OWED_KEY, None)
+        else:
+            _clear_ha_sidebar_override(hass, frontend)
         if not registered:
             return None
         register = frontend.async_register_built_in_panel

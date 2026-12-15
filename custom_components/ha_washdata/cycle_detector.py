@@ -877,6 +877,10 @@ def _immutable_catalogue(raw: Any) -> bool:
 # cycles in one programme); the store caches the same catalogue anyway.
 _PAUSE_CATALOGUE_MEMO_MAX = 64
 
+# Finish's record of the current quiet run's accepted pulses (PR #558 review): an
+# older one dropped is only taken off twice if an outage merge covers it.
+_QUIET_PULSE_RUN_SPANS_MAX = 64
+
 
 class CycleDetector:
     """Detects washing machine cycles based on power usage.
@@ -1027,6 +1031,12 @@ class CycleDetector:
         self._quiet_pulse_spans: list[tuple[datetime, datetime]] = []
         # (last activity, seconds): the accepted pulses of the current quiet run.
         self._quiet_pulse_run: tuple[datetime | None, float] = (None, 0.0)
+        # Where those pulses were, with the outage already taken off each: a later
+        # merge of two outage spans can cover one, and Finish then took it off
+        # twice (PR #558 review). The newest ``_QUIET_PULSE_RUN_SPANS_MAX``; not
+        # persisted (after a restart a covered pulse is taken off twice again,
+        # which only makes Finish wait).
+        self._quiet_pulse_run_spans: list[tuple[datetime, datetime, float]] = []
         # The Stop Threshold the last reading was judged under, and when it was
         # last seen lowered: quiet measured under a higher Stop is not quiet under
         # the lower one, so Finish counts its quiet from there (PR #558 review).
@@ -3256,15 +3266,16 @@ class CycleDetector:
         # follows, so real activity starts a new run.
         if self._quiet_pulse_run[0] != pulse.last_active:
             self._quiet_pulse_run = (pulse.last_active, 0.0)
+            self._quiet_pulse_run_spans = []
         # Less any outage inside the pulse: Finish takes that off as unobserved
         # already, and counted in both it left 177 of 181 s (PR #558 review).
-        unseen_s = sum(
-            max(0.0, (min(hi, timestamp) - max(lo, pulse.start)).total_seconds())
-            for lo, hi in self._unobserved_spans
-        )
+        unseen_s = self._unseen_in(pulse.start, timestamp, self._unobserved_spans)
         self._quiet_pulse_run = (
             pulse.last_active, self._quiet_pulse_run[1] + max(0.0, span_s - unseen_s)
         )
+        self._quiet_pulse_run_spans = [
+            *self._quiet_pulse_run_spans, (pulse.start, timestamp, unseen_s)
+        ][-_QUIET_PULSE_RUN_SPANS_MAX:]
         self._logger.debug(
             "Short %.0fW pulse (%.0fs) left the quiet timers alone (#474): "
             "quiet %.0fs",
@@ -3273,6 +3284,15 @@ class CycleDetector:
             pulse.below,
         )
         return True
+
+    @staticmethod
+    def _unseen_in(
+        start: datetime, end: datetime, spans: list[tuple[datetime, datetime]]
+    ) -> float:
+        """Seconds of ``spans`` inside ``start``-``end``, each span counted."""
+        return sum(
+            max(0.0, (min(hi, end) - max(lo, start)).total_seconds()) for lo, hi in spans
+        )
 
     def _in_quiet_pulse(self, ts: datetime) -> bool:
         """Whether a reading belongs to a pulse the quiet tallies ignored (#474)."""
@@ -7752,6 +7772,7 @@ class CycleDetector:
             # reads: not taken off it either (PR #558 review). One still open now is
             # over-counted, the safe direction.
             self._quiet_pulse_run = (self._quiet_pulse_run[0], 0.0)
+            self._quiet_pulse_run_spans = []
         self._stop_w_seen = stop
 
     def note_dropped_report(self, power: float, timestamp: datetime) -> None:
@@ -7776,6 +7797,7 @@ class CycleDetector:
             run_from, _pulse_s = self._quiet_pulse_run
             if run_from is not None and ts > run_from:
                 self._quiet_pulse_run = (run_from, 0.0)
+                self._quiet_pulse_run_spans = []
 
     def _finish_trusted(self, now: datetime) -> bool:
         """Whether a Finish at ``now`` describes a finished run (register item 753).
@@ -7828,17 +7850,27 @@ class CycleDetector:
         # Every pulse of this quiet run, including those aged out of the span list.
         quiet_s = (now - quiet_from).total_seconds()
         run_from, pulse_s = self._quiet_pulse_run
-        if run_from is not None and run_from == last_active:
+        own_run = run_from is not None and run_from == last_active
+        if own_run:
             quiet_s -= pulse_s
         # Nor is the time HA was down, or the sensor had no value: no reading
         # could arrive (PR #558 review). An outage still open counts to the press.
         spans = list(self._unobserved_spans)
         if self._sensor_outage_since is not None and self._sensor_outage_since < now:
             spans.append((self._sensor_outage_since, now))
-        for gap_from, gap_to in spans:
-            lo, hi = max(gap_from, quiet_from), min(gap_to, now)
+        window = [
+            (max(gap_from, quiet_from), min(gap_to, now)) for gap_from, gap_to in spans
+        ]
+        for lo, hi in window:
             if hi > lo:
                 quiet_s -= (hi - lo).total_seconds()
+        if own_run:
+            # A pulse a later outage merge covered was taken off as a pulse and
+            # again as unobserved: once is enough (PR #558 review).
+            for p_from, p_to, unseen_then in self._quiet_pulse_run_spans:
+                counted = (p_to - p_from).total_seconds() - unseen_then
+                covered = self._unseen_in(p_from, p_to, window) - unseen_then
+                quiet_s += max(0.0, min(counted, covered))
         if quiet_s < float(self._config.off_delay):
             return False
         if self._config.device_type != DEVICE_TYPE_DISHWASHER:
@@ -8692,6 +8724,7 @@ class CycleDetector:
             self._user_pause_since = self._restored_time(snapshot.get("user_pause_since"))
             self._seed_stall_run()
             self._quiet_pulse_run = self._restored_stamped_value(snapshot.get("quiet_pulse_run"))
+            self._quiet_pulse_run_spans = []  # not persisted (see __init__)
             real_at, real_w = self._restored_stamped_value(
                 snapshot.get("last_real_reading"), signed=True
             )

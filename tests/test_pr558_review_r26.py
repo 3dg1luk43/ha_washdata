@@ -377,7 +377,7 @@ async def test_an_unchanged_form_retries_the_saved_sidebar_choice(
     (fid_a, def_a), (fid_b, def_b) = forms
     applied: list[bool] = []
 
-    def update(_hass, shown):
+    def update(_hass, shown, **_kw):
         applied.append(shown)
         return False if len(applied) == 1 else True
 

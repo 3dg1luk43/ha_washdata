@@ -1304,15 +1304,26 @@ async def async_set_panel_in_sidebar(
     # #558 review).
     lock = hass.data.setdefault(_SIDEBAR_SAVE_LOCK_KEY, asyncio.Lock())
     async with lock:
+        keep_ha_setting = False
         if retry:
             if not sidebar_apply_pending(hass):
                 return True
             shown = panel_in_sidebar(hass)
-        return await _async_set_panel_in_sidebar_locked(hass, shown, saved)
+            # The failed attempt had already dropped HA's own sidebar setting: one
+            # there now was set in HA since, and an untouched form does not undo
+            # it (PR #558 review). Ticking the box is a new choice, not a retry.
+            # pylint: disable-next=import-outside-toplevel
+            from .frontend import ha_sidebar_override
+
+            keep_ha_setting = ha_sidebar_override(hass) is not None
+        return await _async_set_panel_in_sidebar_locked(
+            hass, shown, saved, keep_ha_setting=keep_ha_setting
+        )
 
 
 async def _async_set_panel_in_sidebar_locked(
-    hass: HomeAssistant, shown: bool, saved: list[bool] | None = None
+    hass: HomeAssistant, shown: bool, saved: list[bool] | None = None,
+    *, keep_ha_setting: bool = False,
 ) -> bool:
     await async_load_panel_config(hass)
     # Staged, not published: a panel registering during the save reads the
@@ -1346,7 +1357,9 @@ async def _async_set_panel_in_sidebar_locked(
     # pylint: disable-next=import-outside-toplevel
     from .frontend import async_persist_ha_sidebar_override, async_update_panel_sidebar
 
-    applied = async_update_panel_sidebar(hass, bool(shown)) is not False
+    applied = async_update_panel_sidebar(
+        hass, bool(shown), keep_ha_setting=keep_ha_setting
+    ) is not False
     # HA's own sidebar setting dropped and on disk before it counts (PR #558 review).
     applied = await async_persist_ha_sidebar_override(hass) and applied
     # Saved but not applied: a form submitting the same choice retries it.

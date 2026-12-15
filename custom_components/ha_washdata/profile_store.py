@@ -4056,10 +4056,12 @@ class ProfileStore:
                 self.__dict__.pop("_settings_evicted", None)
                 self.__dict__.pop("_settings_rolled_back", None)
 
-    def _cap_settings_log(self, log: list[Any]) -> None:
+    def _cap_settings_log(self, log: list[Any], owner: list[Any] | None = None) -> None:
         """Cut a newest-first settings log to its cap, in place (see the caller).
         The rows it drops are kept in ``_settings_evicted`` while a record's save
-        is pending, for a rollback (PR #558 review)."""
+        is pending, for a rollback (PR #558 review), filed under the log they left
+        (``owner``, else ``log``): a log a wipe replaced does not give its rows to
+        the new one (PR #558 review)."""
         if len(log) <= self.SETTINGS_CHANGELOG_MAX:
             return
         before_cap = list(log)
@@ -4067,10 +4069,19 @@ class ProfileStore:
             self._cap_settings_log_inner(log)
         finally:
             kept = {id(r) for r in log}
-            evicted: dict[int, Any] = self.__dict__.setdefault("_settings_evicted", {})
+            home = log if owner is None else owner
+            pools: dict[int, tuple[list[Any], dict[int, Any]]] = self.__dict__.setdefault(
+                "_settings_evicted", {}
+            )
+            evicted = pools.setdefault(id(home), (home, {}))[1]
             for row in before_cap:
                 if id(row) not in kept:
                     evicted[id(row)] = row
+
+    def _settings_evicted_from(self, log: Any) -> list[Any]:
+        """The rows a pending write's cap dropped from ``log`` (see above)."""
+        held = getattr(self, "_settings_evicted", {}).get(id(log))
+        return list(held[1].values()) if held is not None and held[0] is log else []
 
     def _cap_settings_log_inner(self, log: list[Any]) -> None:
         """:meth:`_cap_settings_log`'s cut."""
@@ -4119,7 +4130,9 @@ class ProfileStore:
             # Every row a pending write's cap evicted comes back too, so two failed
             # writes keep the whole saved log (PR #558 review).
             seen = {id(r) for r in kept}
-            pool = list(getattr(self, "_settings_evicted", {}).values())
+            # Only this log's: a row an older write evicted from a log a wipe has
+            # since replaced came back into the wiped history (PR #558 review).
+            pool = self._settings_evicted_from(written)
             for row in [*before, *pool]:
                 if id(row) not in seen and id(row) not in dead:
                     seen.add(id(row))
@@ -4127,7 +4140,7 @@ class ProfileStore:
         kept.sort(key=age, reverse=True)
         # Another writer's row kept beside the ones put back stays within the cap
         # (PR #558 review); a lone failed write gets its own log back.
-        self._cap_settings_log(kept)
+        self._cap_settings_log(kept, owner=cur if cur is written else None)
         if cur is written:
             # In place: a later rollback of another writer still sees its log.
             cur[:] = kept
@@ -4642,20 +4655,27 @@ class ProfileStore:
             await self.async_save()
         return changed
 
-    async def _async_refresh_cycle_artifacts(self, profiles: frozenset[str] | None) -> int:
+    async def _async_refresh_cycle_artifacts(
+        self, profiles: frozenset[str] | None, *, again: bool = True
+    ) -> int:
         """Collect in the executor, then apply on the loop, unless the minimum
         length changed meanwhile: the marks were measured on the old one, and the
         refresh that change started writes the current ones (a mark kept after the
         minimum was set back, PR #558 review). Nor to a cycle whose trace, start or
         label changed meanwhile: its marks were measured on the old time axis or
-        programme, and the edit (a trim) measures its own (PR #558 review). The
-        number of cycles updated."""
+        programme, and the edit (a trim) measures its own (PR #558 review). Nor
+        when its programme's envelope was rebuilt meanwhile: those marks read the
+        old bands, and replaced the ones a cycle end's refresh had just measured on
+        the new; that programme is measured again, once (``again``; PR #558
+        review). The number of cycles updated."""
         revision = getattr(self, "_artifact_settings_revision", 0)
         # Each trace held, so its identity stays its own until the apply.
         measured = {
             id(c): (c, c.get("power_data"), c.get("start_time"), c.get("profile_name"))
             for c in self.iter_stored_cycles() if isinstance(c, dict)
         }
+        envelopes = self._data.get("envelopes")
+        bands = dict(envelopes) if isinstance(envelopes, dict) else {}
         pending = await self.hass.async_add_executor_job(
             self._collect_cycle_artifact_updates, profiles
         )
@@ -4671,9 +4691,23 @@ class ProfileStore:
                 and cycle.get("profile_name") == was[3]
             )
 
-        return self._apply_cycle_artifact_updates(
-            [(cycle, fresh) for cycle, fresh in pending if _unchanged(cycle)]
-        )
+        now = self._data.get("envelopes")
+        now = now if isinstance(now, dict) else {}
+        kept: list[tuple[CycleDict, list[dict[str, Any]]]] = []
+        rebuilt: set[str] = set()
+        for cycle, fresh in pending:
+            if not _unchanged(cycle):
+                continue
+            name = cycle.get("profile_name")
+            if name and now.get(name) is not bands.get(name):
+                rebuilt.add(str(name))
+                continue
+            kept.append((cycle, fresh))
+        count = self._apply_cycle_artifact_updates(kept)
+        if rebuilt and again:
+            self._logger.debug("Measuring anomaly marks again on rebuilt bands: %s", rebuilt)
+            count += await self._async_refresh_cycle_artifacts(frozenset(rebuilt), again=False)
+        return count
 
     @property
     def evidence_sources(self) -> tuple[str, ...]:
@@ -8406,8 +8440,10 @@ class ProfileStore:
                 pairs = decompress_power_data(cycle)
                 if len(pairs) < 6:
                     # No trace left to mark (#459): retention pruned it, so a list
-                    # computed while it existed points at nothing.
-                    if not pairs and cycle.get("artifacts") is not None:
+                    # computed while it existed points at nothing. Nor one too short
+                    # to measure (a trim to five readings, PR #558 review): its marks
+                    # were measured on the old one.
+                    if cycle.get("artifacts") is not None:
                         pending.append((cycle, []))
                     continue
                 fresh = self.detect_cycle_artifacts(str(name), pairs)

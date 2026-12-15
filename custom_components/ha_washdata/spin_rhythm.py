@@ -262,8 +262,13 @@ def quiet_tail_end_s(offsets: Any, watts: Any, quiet_w: float) -> float | None:
         if not (span > 0 and math.isfinite(span)):
             return None
         hold = np.minimum(np.append(np.diff(t), 0.0), SHAPE_TAIL_HOLD_CAP_S)
+        # A reading followed by another at the same second covers no time: it
+        # bridged a quiet gap to the next burst (PR #558 review). The last reading
+        # keeps its zero hold, as before.
+        held = hold > 0.0
+        held[-1] = True
         stretches: list[list[float]] = []
-        for i in np.flatnonzero(p > q):
+        for i in np.flatnonzero((p > q) & held):
             s0, s1 = float(t[i]), float(t[i] + hold[i])
             if stretches and s0 - stretches[-1][1] <= SHAPE_TAIL_BRIDGE_S:
                 stretches[-1][1] = max(stretches[-1][1], s1)

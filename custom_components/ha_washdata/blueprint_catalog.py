@@ -355,9 +355,17 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         # cap (PR #558 review). Opened non-blocking and read only when it is a
         # regular file: open() on a named pipe waits for a writer (PR #558 review).
         fd = os.open(os.path.join(folder, path), os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        # Checked before the stream owns it: ``fdopen`` raises on a directory and
+        # leaves the descriptor open, one per list request (PR #558 review).
+        try:
+            regular = stat.S_ISREG(os.fstat(fd).st_mode)
+        except BaseException:
+            os.close(fd)
+            raise
+        if not regular:
+            os.close(fd)
+            return None
         with os.fdopen(fd, "rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                return None
             raw = handle.read(INSTALLED_MAX_BYTES + 1)
     except FileNotFoundError:
         return "none"
