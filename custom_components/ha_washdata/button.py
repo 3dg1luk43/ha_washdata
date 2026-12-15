@@ -269,7 +269,9 @@ def _may_press(act: Any) -> bool:
     is counted, never rendered here, so a real press is not missed."""
     if act == "button.press":
         return True
-    if not isinstance(act, str) or ("{{" not in act and "{%" not in act):
+    # HA's own template test: ``{#`` (a comment) makes a template too, and
+    # ``button.{# note #}press`` renders to the press (PR #558 review).
+    if not isinstance(act, str) or not any(d in act for d in ("{{", "{%", "{#")):
         return False
     try:
         body = _JINJA.parse(act).body
@@ -426,6 +428,9 @@ _NOT_ACTION_KEYS = frozenset({
     "trigger", "triggers", "condition", "conditions", "if", "while", "until",
     "event_data", "event_data_template", "variables", "data", "data_template",
     "target", "fields",
+    # A repeat's items are data it iterates; its ``sequence`` is still read (PR
+    # #558 review).
+    "for_each",
 })
 
 

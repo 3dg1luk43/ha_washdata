@@ -893,6 +893,23 @@ def _clear_ha_sidebar_override(hass: HomeAssistant, frontend: Any) -> None:
         hass.data[_HA_OVERRIDE_SAVE_OWED_KEY] = True
 
 
+def ha_sidebar_override(hass: HomeAssistant) -> bool | None:
+    """Home Assistant's own saved sidebar setting for the WashData panel, which it
+    applies over the registration (HA 2026.5+); None when there is none. A hide
+    whose removal never reached the disk is back after a restart, while WashData's
+    own choice says Show (PR #558 review). Never raises."""
+    try:
+        from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
+
+        config_key = getattr(frontend, "DATA_PANELS_CONFIG", None)
+        panels_config = hass.data.get(config_key) if config_key is not None else None
+        current = panels_config.get(PANEL_URL_PATH) if isinstance(panels_config, dict) else None
+        shown = current.get("show_in_sidebar") if isinstance(current, dict) else None
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+    return shown if isinstance(shown, bool) else None
+
+
 async def async_persist_ha_sidebar_override(hass: HomeAssistant) -> bool:
     """Write HA's panel settings now and read them back, when a removal of its
     sidebar setting is owed (``_clear_ha_sidebar_override``). False when the file

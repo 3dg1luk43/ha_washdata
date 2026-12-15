@@ -7394,6 +7394,12 @@ class CycleDetector:
                 final_readings.append((end_time, last_p))
                 invented_end = end_time
 
+        # A recovered throttled report is in the trace, so in its filed peak too;
+        # the live peak the end gates read stays as it was (PR #558 review).
+        filed_peak = float(self._cycle_max_power)
+        if dropped_end is not None and dropped_end in final_readings:
+            filed_peak = max(filed_peak, float(dropped_end[1]))
+
         start_ts = self._current_cycle_start.timestamp()
         # Store timestamps in canonical UTC (#369). Reading timestamps arrive from
         # dt_util.now() (HA-local-aware) while trim/split paths emit UTC, which left
@@ -7403,7 +7409,7 @@ class CycleDetector:
             "start_time": dt_util.as_utc(self._current_cycle_start).isoformat(),
             "end_time": dt_util.as_utc(end_time).isoformat(),
             "duration": duration,
-            "max_power": self._cycle_max_power,
+            "max_power": filed_peak,
             "status": status,
             "termination_reason": termination_reason,
             "power_data": [[round(t.timestamp() - start_ts, 1), p] for t, p in final_readings],

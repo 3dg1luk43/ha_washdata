@@ -396,7 +396,16 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             and self._sidebar_at_open is not None and shown != self._sidebar_at_open
         )
         if not edited:
-            self._sidebar_at_open = panel_in_sidebar(self.hass)
+            # What the sidebar does: HA's own saved setting wins over WashData's
+            # choice, so a hide whose removal was lost to a restart shows as hidden
+            # and ticking Show writes it again (PR #558 review).
+            # pylint: disable-next=import-outside-toplevel
+            from .frontend import ha_sidebar_override
+
+            override = ha_sidebar_override(self.hass)
+            self._sidebar_at_open = (
+                override if override is not None else panel_in_sidebar(self.hass)
+            )
         # An error keeps what was typed: HA rebuilds the form from these defaults
         # (PR #558 review).
         schema = _structural_schema(entry, user_input).extend({
