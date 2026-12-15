@@ -19,6 +19,7 @@
       "recording": false,
       "is_user_paused": false,
       "unload_pending": false,
+      "unload_episode": null,
       "end_label_pending": false,
       "cycle_token": null,
       "manual_program": false,

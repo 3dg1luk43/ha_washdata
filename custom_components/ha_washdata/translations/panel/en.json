@@ -1991,6 +1991,7 @@
     "cycle_resumed": "Cycle resumed",
     "marked_unloaded": "Marked as unloaded",
     "unload_nothing_waiting": "Nothing is waiting to be unloaded",
+    "unload_episode_changed": "That load is no longer waiting. Nothing was marked unloaded.",
     "mark_unloaded_failed": "Mark unloaded failed: {error}",
     "cycle_trimmed": "Cycle trimmed",
     "cycles_deleted": "Deleted {count} cycle(s)",

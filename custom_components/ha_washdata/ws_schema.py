@@ -81,6 +81,13 @@ class TerminateCycleResponse(CancelCycleResponse, total=False):
     learned) or ``recording`` (only a manual recording was stopped)."""
 
 
+class MarkUnloadedResponse(OkResponse, total=False):
+    """``error`` is ``episode_changed`` when ``episode`` named a load that no
+    longer waits while another one does."""
+
+    error: str
+
+
 # ─── Devices ────────────────────────────────────────────────────────────────────
 
 class MatchUncertainty(TypedDict):
@@ -143,6 +150,9 @@ class DeviceInfo(TypedDict):
     is_user_paused: bool
     # A finished load waits to be taken out (item 752): Mark Unloaded applies.
     unload_pending: bool
+    # That load's Clean episode (its start, whole seconds), which Mark Unloaded
+    # sends back; None when nothing waits.
+    unload_episode: int | None
     # The run that ended waits for its final label (item 725): shown as ending,
     # with nothing for Finish or Cancel to act on.
     end_label_pending: bool
@@ -1061,7 +1071,7 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "resume_cycle": OkResponse,
     "terminate_cycle": TerminateCycleResponse,
     "cancel_cycle": CancelCycleResponse,
-    "mark_unloaded": OkResponse,
+    "mark_unloaded": MarkUnloadedResponse,
     "get_playground_settings": GetPlaygroundSettingsResponse,
     "save_playground_preset": PlaygroundPresetsResponse,
     "delete_playground_preset": PlaygroundPresetsResponse,
@@ -1353,7 +1363,7 @@ WS_COMMANDS: dict[str, dict] = {
     "resume_cycle": {"params": [_entry()]},
     "terminate_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
     "cancel_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
-    "mark_unloaded": {"params": [_entry()]},
+    "mark_unloaded": {"params": [_entry(), _p("episode", "int|null", False)]},
     "get_playground_settings": {"params": [
         _entry(),
         _p("include_suggestions", "bool", False),

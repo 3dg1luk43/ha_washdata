@@ -930,6 +930,10 @@ class WashDataManager:
         self._is_clean_state: bool = False
         self._clean_state_start: datetime | None = None
         self._notified_clean_laundry: bool = False
+        # A reminder reached the user (sent, or a held one released): only then
+        # does its card hold the load (PR #558 review). Queueing one sets
+        # _notified_clean_laundry alone.
+        self._unload_reminder_delivered: bool = False
         # A Clean state restored at setup re-reads the door once HA has started
         # (#500): it may have been opened while HA was down.
         self._remove_clean_door_recheck: Callable[[], None] | None = None
@@ -4478,6 +4482,8 @@ class WashDataManager:
             "start": dt_util.as_utc(start).isoformat(),
             "completed": dt_util.as_utc(completed).isoformat(),
             "notified": bool(self._notified_clean_laundry),
+            # A reminder reached the user, not only queued (PR #558 review).
+            "delivered": bool(self._unload_reminder_delivered),
             "last_nag": (
                 dt_util.as_utc(last_nag).isoformat()
                 if isinstance(last_nag, datetime)
@@ -4625,6 +4631,12 @@ class WashDataManager:
             record.get("held") is True
             and self._notified_clean_laundry
             and not self._unload_nag_dismissed
+        )
+        # A record without the key: a reminder recorded as sent and not held went
+        # out (PR #558 review).
+        self._unload_reminder_delivered = (
+            record.get("delivered") is True if "delivered" in record
+            else self._notified_clean_laundry and record.get("held") is not True
         )
         reached = record.get("held_reached")
         self._held_resend_reached = (
@@ -5900,6 +5912,7 @@ class WashDataManager:
                         self._held_resend_reached.clear()
                     if sent:
                         self._notified_clean_laundry = True
+                        self._unload_reminder_delivered = True
                         self._last_unload_nag_time = now
                         self._unload_nag_count += bump
                         self._ensure_unload_action_listener()
@@ -10002,6 +10015,14 @@ class WashDataManager:
         """Handle person state changes to release pending notifications."""
         new_state = event.data.get("new_state")
         if not new_state or new_state.state != STATE_HOME:
+            # A departure, not a tracker going unavailable: its return would read
+            # as an arrival and wake whoever stayed home.
+            if (
+                new_state is not None
+                and new_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+                and not self._is_any_notify_person_home()
+            ):
+                self._hold_quiet_clean_for_arrival()
             return
 
         if not self._pending_notifications:
@@ -11011,10 +11032,21 @@ class WashDataManager:
         carry the cycle id: the start survives a restart (#500), and a tap on an
         earlier episode's reminder no longer matches.
         """
+        episode = self.unload_episode
+        if episode is None:
+            return None
+        return f"{self._unload_done_action_prefix}{episode}"
+
+    @property
+    def unload_episode(self) -> int | None:
+        """The waiting load's Clean episode: its start in whole seconds, as the
+        reminder's "Unloaded" action carries it; None when nothing waits. The
+        panel's Mark Unloaded sends it back, so a stale tab cannot confirm a newer
+        load (PR #558 review)."""
         start = self._clean_state_start
         if not self._is_clean_state or not isinstance(start, datetime):
             return None
-        return f"{self._unload_done_action_prefix}{int(start.timestamp())}"
+        return int(start.timestamp())
 
     def _unload_nag_active(self, now: datetime) -> bool:
         """Whether the terminal state must be held alive for the unload reminder.
@@ -11069,7 +11101,7 @@ class WashDataManager:
             and not self._unload_reminder_cap_reached()
         ):
             return True
-        if self._notified_clean_laundry and channel and isinstance(start, datetime):
+        if self._unload_reminder_delivered and channel and isinstance(start, datetime):
             # Once a reminder went out (item 752) its "Unloaded" button is a way to
             # answer, so the load stays inside until it is confirmed (Unloaded, the
             # door, the entity, Mark Unloaded), past "Stop reminding" and the repeat
@@ -11077,7 +11109,9 @@ class WashDataManager:
             # sent the reminder and left its button dead. Bounded like the repeats,
             # and never sooner than one interval after the last reminder (the 60 s
             # tick drifts each repeat later), so an unanswered reminder cannot pin
-            # Clean forever and the last one's buttons stay live.
+            # Clean forever and the last one's buttons stay live. Delivered, not
+            # only queued: a held one past its day has no card yet, and kept here
+            # it went out a day late (PR #558 review); the load's reset drops it.
             delay_s = self._notify_unload_delay_minutes * 60
             cap = self._notify_unload_max_reminders
             if cap <= 0:
@@ -11176,8 +11210,24 @@ class WashDataManager:
             and self._is_clean_state
         ):
             self._last_unload_nag_time = utc_now()
+            self._unload_reminder_delivered = True
             self._ensure_unload_action_listener()
             self._persist_clean_state()
+
+    def _hold_quiet_clean_for_arrival(self) -> None:
+        """The house emptied: an unload reminder quiet hours held for whoever was
+        home now waits for an arrival, which delivers it inside quiet hours too,
+        as one held for nobody home does (maintainer decision, PR #558 review).
+        Other held types keep the quiet hold; the presence flush keeps the
+        start-probe guard."""
+        held = [
+            n for n in self._quiet_pending_notifications
+            if n.get("event_type") == NOTIFY_EVENT_CLEAN
+        ]
+        if not (held and self._presence_gating):
+            return
+        self._drop_held_clean_reminders()
+        self._pending_notifications.append(held[-1])
 
     def _drop_held_clean_reminders(self) -> None:
         """Drop unload reminders held for quiet hours or presence, from both queues."""
@@ -11652,6 +11702,7 @@ class WashDataManager:
         self._unload_legacy_dismiss = False
         self._last_unload_nag_time = None
         self._unload_nag_count = 0
+        self._unload_reminder_delivered = False
         self._held_reminder_resend = False
         self._held_resend_reached.clear()
 
@@ -12502,13 +12553,14 @@ class WashDataManager:
         return self._is_user_paused
 
     @property
-    def user_resumed_at(self) -> datetime | None:
-        """When the open cycle's latest user pause ended (the detector's banked
-        spans); None while a Resume's power restore is still pending, so no
-        countdown restarts on a Resume that may roll back (PR #558 review)."""
+    def countdown_resumed_at(self) -> datetime | None:
+        """When the open cycle's latest user pause or shown stall ended (the
+        detector's banked spans); None while a Resume's power restore is still
+        pending, so no countdown restarts on a Resume that may roll back (PR #558
+        review)."""
         if getattr(self, "_resume_power_pending", None) is not None:
             return None
-        resumed = getattr(self.detector, "last_user_resume", None)
+        resumed = getattr(self.detector, "last_resume", None)
         value = resumed() if callable(resumed) else None
         return value if isinstance(value, datetime) else None
 
@@ -13244,11 +13296,25 @@ class WashDataManager:
                 )
                 pending = object()
                 self._resume_power_pending = pending
+                cycle_before = self.detector.current_cycle_start
                 try:
                     await self.hass.services.async_call(
                         "switch", "turn_on", {"entity_id": switch_entity}, blocking=True
                     )
                 except HomeAssistantError as err:
+                    if (
+                        self.detector.state not in _CYCLE_IN_PROGRESS_STATES
+                        or self.detector.current_cycle_start != cycle_before
+                    ):
+                        # A Cancel (or an end) closed the run meanwhile: its close
+                        # retired the pause, and putting it back would show
+                        # user_paused for a run that ended (PR #558 review).
+                        self._logger.warning(
+                            "pause_cuts_power: failed to turn on %s: %s - the run "
+                            "ended meanwhile, nothing to roll back",
+                            switch_entity, err,
+                        )
+                        return False
                     self._logger.warning(
                         "pause_cuts_power: failed to turn on %s: %s - rolling back resume state",
                         switch_entity, err,
@@ -13352,11 +13418,16 @@ class WashDataManager:
         # The sensor's own state, not only the readings: the sampling throttle can
         # drop the report of a draw, and a Finish then is no finished run (PR #558
         # review). It only takes the trust away; a low state adds no quiet.
+        probe = det_state == STATE_STARTING
         if not self.detector.user_stop(drawing=self._sensor_drawing_now()):
             # Nothing ended: a delayed-start wait or an anti-crease watch has no
             # cycle and only resets, and a probe out of an end still waiting for
             # its label goes back to that end. The press does not answer "Cycle
             # finished" (PR #558 review); a recording it stopped still does.
+            # That probe's pause and snapshot go as Cancel retires them; the end
+            # keeps its label wait (PR #558 review).
+            if probe and self.detector.state != STATE_STARTING:
+                self._retire_cancelled_probe()
             self._notify_update()
             return stopped_recording
 

@@ -6053,7 +6053,7 @@ class HaWashdataPanel extends HTMLElement {
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
         ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" data-recording="${dev.recording ? '1' : ''}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
         ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" data-recording="${dev.recording ? '1' : ''}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
-        ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
+        ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" data-unload-episode="${_esc(dev.unload_episode == null ? '' : String(dev.unload_episode))}" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
       </div>`;
     })();
 
@@ -15340,8 +15340,13 @@ class HaWashdataPanel extends HTMLElement {
         .catch(e => this._showToast(this._tText('toast.pause_failed', {error: e.message || e}, 'Pause failed: ' + (e.message || e)), 'error'));
 
     } else if (a === 'mark-unloaded') {
-      this._ws({ type: `${_DOMAIN}/mark_unloaded`, entry_id: eid })
+      // The load this button was rendered for: a newer one is refused (PR #558 review).
+      const shown = btn && btn.dataset.unloadEpisode ? Number(btn.dataset.unloadEpisode) : null;
+      const req = { type: `${_DOMAIN}/mark_unloaded`, entry_id: eid };
+      if (Number.isInteger(shown)) req.episode = shown;
+      this._ws(req)
         .then(r => {
+          if (r && r.ok === false && r.error === 'episode_changed') { this._showToast(this._tText('toast.unload_episode_changed', {}, 'That load is no longer waiting. Nothing was marked unloaded.'), 'error'); return this._fetchAll(); }
           if (r && r.ok === false) { this._showToast(this._t('toast.unload_nothing_waiting', {}, 'Nothing is waiting to be unloaded')); return this._fetchAll(); }
           this._showToast(this._t('toast.marked_unloaded', {}, 'Marked as unloaded'));
           return this._fetchAll();

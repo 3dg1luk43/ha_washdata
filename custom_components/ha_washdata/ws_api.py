@@ -2337,6 +2337,7 @@ def ws_get_devices(
             "recording": False,
             "is_user_paused": False,
             "unload_pending": False,
+            "unload_episode": None,
             # Set below while the run that ended waits for its final label (item 725).
             "end_label_pending": False,
             "cycle_token": None,
@@ -2506,6 +2507,12 @@ def ws_get_devices(
                 # A finished load waits to be taken out (item 752): the panel offers
                 # Mark Unloaded exactly while the button entity is available.
                 info["unload_pending"] = bool(getattr(manager, "is_clean_state", False))
+                # Which load: Mark Unloaded sends it back (PR #558 review).
+                episode = getattr(manager, "unload_episode", None)
+                info["unload_episode"] = (
+                    episode if isinstance(episode, int) and not isinstance(episode, bool)
+                    else None
+                )
                 recorder = getattr(manager, "recorder", None)
                 if recorder is not None:
                     info["recording"] = bool(getattr(recorder, "is_recording", False))
@@ -4528,9 +4535,14 @@ async def ws_start_recording(
         _err_not_found(connection, msg["id"], entry_id)
         return
 
+    from .profile_store import StoreRetiredError  # pylint: disable=import-outside-toplevel
+
     try:
         await manager.async_start_recording()
         _send_result(connection, msg["id"], "start_recording", {"success": True})
+    except StoreRetiredError as exc:
+        # A reload retired the recorder while Start waited (PR #558 review).
+        connection.send_error(msg["id"], "entry_reloaded", str(exc))
     except Exception as exc:  # pylint: disable=broad-exception-caught
         connection.send_error(msg["id"], "unknown_error", str(exc))
 
@@ -8244,7 +8256,11 @@ async def ws_cancel_cycle(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "ha_washdata/mark_unloaded", vol.Required("entry_id"): str}
+    {
+        vol.Required("type"): "ha_washdata/mark_unloaded",
+        vol.Required("entry_id"): str,
+        vol.Optional("episode"): vol.Any(int, None),
+    }
 )
 @websocket_api.async_response
 async def ws_mark_unloaded(
@@ -8252,11 +8268,20 @@ async def ws_mark_unloaded(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Confirm the finished load was taken out (item 752); ok False if none waited."""
+    """Confirm the finished load was taken out (item 752); ok False if none waited.
+
+    ``episode``: the load the panel showed (get_devices ``unload_episode``). Another
+    load waiting now is refused with ``episode_changed`` before anything changes,
+    as the reminder's "Unloaded" action is (PR #558 review)."""
     entry_id: str = msg["entry_id"]
     manager = _get_manager(hass, entry_id)
     if manager is None:
         _err_not_found(connection, msg["id"], entry_id)
+        return
+    waiting = getattr(manager, "unload_episode", None)
+    if "episode" in msg and isinstance(waiting, int) and msg["episode"] != waiting:
+        _send_result(connection, msg["id"], "mark_unloaded",
+                     {"ok": False, "error": "episode_changed"})
         return
     ok = manager.mark_unloaded("panel", how="panel")
     _send_result(connection, msg["id"], "mark_unloaded", {"ok": bool(ok)})

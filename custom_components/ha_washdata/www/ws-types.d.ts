@@ -107,6 +107,7 @@ export interface DeviceInfo {
   recording: boolean;
   is_user_paused: boolean;
   unload_pending: boolean;
+  unload_episode: number | null;
   end_label_pending: boolean;
   cycle_token: string | null;
   manual_program: boolean;
@@ -414,6 +415,11 @@ export interface MaintenanceTask {
 export interface MaintenanceTaskResponse {
   success: boolean;
   task: MaintenanceTask;
+}
+
+export interface MarkUnloadedResponse {
+  ok: boolean;
+  error?: string;
 }
 
 export interface MatchUncertainty {
@@ -1076,6 +1082,7 @@ export interface CancelCycleRequest {
 
 export interface MarkUnloadedRequest {
   entry_id: string;
+  episode?: number | null;
 }
 
 export interface GetPlaygroundSettingsRequest {
@@ -1472,7 +1479,7 @@ export interface WashDataWsResponses {
   "ha_washdata/resume_cycle": OkResponse;
   "ha_washdata/terminate_cycle": TerminateCycleResponse;
   "ha_washdata/cancel_cycle": CancelCycleResponse;
-  "ha_washdata/mark_unloaded": OkResponse;
+  "ha_washdata/mark_unloaded": MarkUnloadedResponse;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsResponse;
   "ha_washdata/save_playground_preset": PlaygroundPresetsResponse;
   "ha_washdata/delete_playground_preset": PlaygroundPresetsResponse;

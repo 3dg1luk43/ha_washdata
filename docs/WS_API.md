@@ -89,7 +89,7 @@ This document is generated from `custom_components/ha_washdata/ws_schema.py`. Ev
 | `resume_cycle` | entry_id | `OkResponse` |
 | `terminate_cycle` | entry_id, cycle_token? | `TerminateCycleResponse` |
 | `cancel_cycle` | entry_id, cycle_token? | `CancelCycleResponse` |
-| `mark_unloaded` | entry_id | `OkResponse` |
+| `mark_unloaded` | entry_id, episode? | `MarkUnloadedResponse` |
 | `get_playground_settings` | entry_id, include_suggestions? | `GetPlaygroundSettingsResponse` |
 | `save_playground_preset` | entry_id, name, values | `PlaygroundPresetsResponse` |
 | `delete_playground_preset` | entry_id, name | `PlaygroundPresetsResponse` |
@@ -1498,12 +1498,14 @@ _None._
 | Param | Required | Type |
 | --- | --- | --- |
 | `entry_id` | yes | str |
+| `episode` | no | int\|null |
 
-**Response** (`OkResponse`)
+**Response** (`MarkUnloadedResponse`)
 
 | Field | Always present | Type |
 | --- | --- | --- |
 | `ok` | yes | bool |
+| `error` | no | str |
 
 ## `ha_washdata/get_playground_settings`
 

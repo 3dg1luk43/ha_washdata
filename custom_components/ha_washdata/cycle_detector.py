@@ -2885,16 +2885,18 @@ class CycleDetector:
                     ])
         self._user_paused = paused
 
-    def last_user_resume(self) -> datetime | None:
-        """When the open cycle's latest user pause ended (item 514's banked spans,
-        kept across a restart); None while paused, with no cycle open or no pause.
-        A card opened after the resume counts down from it (PR #558 review)."""
+    def last_resume(self) -> datetime | None:
+        """When the open cycle's latest stand-still ended: a user pause or a shown
+        stall, both left out of progress (item 514's banked spans, kept across a
+        restart); None while paused or stalled, with no cycle open or none banked.
+        A card opened after it counts down from it (PR #558 review)."""
         start = self._current_cycle_start
-        if start is None or self._user_paused or not self._user_pause_spans:
+        spans = [*self._user_pause_spans, *self._stall_spans]
+        if start is None or self._user_paused or self._stall_active or not spans:
             return None
         if self._state not in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
             return None
-        end = max(at + length for at, length in self._user_pause_spans)
+        end = max(at + length for at, length in spans)
         return start + timedelta(seconds=end)
 
     def mark_sensor_unavailable(self, timestamp: datetime) -> None:

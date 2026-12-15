@@ -35,6 +35,24 @@ test.describe('panel status card', () => {
     expect(calls[0]).toMatchObject({ entry_id: deviceRunning.devices[0].entry_id });
   });
 
+  test('Mark unloaded names the load its button was shown for; a newer one is refused (PR #558 review)', async ({ page }) => {
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'off', sub_state: 'Off', unload_pending: true, unload_episode: 1765800000 }),
+      'ha_washdata/mark_unloaded': { ok: false, error: 'episode_changed' },
+    });
+    await expect(page.locator(unload)).toHaveAttribute('data-unload-episode', '1765800000', { timeout: 5_000 });
+    // A poll that already names the next load, not yet rendered.
+    await page.evaluate(() => {
+      const el: any = document.querySelector('ha-washdata-panel');
+      el._devices[el._selIdx] = { ...el._devices[el._selIdx], unload_episode: 1765900000 };
+    });
+    await page.locator(unload).click();
+    const calls = await assertWsCalled(page, 'ha_washdata/mark_unloaded');
+    expect(calls[0]).toMatchObject({ episode: 1765800000 });
+    await expect(page.locator('ha-washdata-panel')).toContainText('That load is no longer waiting');
+    await expect(page.locator('ha-washdata-panel')).not.toContainText('Marked as unloaded');
+  });
+
   test('nothing waiting offers no Mark unloaded', async ({ page }) => {
     await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'off', sub_state: 'Off' }) });
     await expect(page.locator('.wd-badge').first()).toBeVisible({ timeout: 5_000 });

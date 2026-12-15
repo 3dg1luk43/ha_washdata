@@ -196,6 +196,7 @@ def test_unload_nag_active_holds_terminal_state(manager: WashDataManager) -> Non
     manager._notified_clean_laundry = False
     assert manager._unload_nag_active(now) is True  # first reminder still pending
     manager._notified_clean_laundry = True
+    manager._unload_reminder_delivered = True  # it went out, not only queued
     assert manager._unload_nag_active(now + timedelta(seconds=DELAY_S + 1)) is True
     assert manager._unload_nag_active(now + bound) is False
 

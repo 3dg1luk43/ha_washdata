@@ -36,6 +36,7 @@ from .const import (
     STORAGE_KEY,
 )
 from .log_utils import DeviceLoggerAdapter
+from .profile_store import StoreRetiredError
 from .time_utils import utc_now
 
 _LOGGER = logging.getLogger(__name__)
@@ -365,7 +366,14 @@ class CycleRecorder:
 
     async def start_recording(self, token: str | None = None) -> None:
         """Start a new recording. ``token``: its id, from the caller, which can then
-        tell it from a later one if the first save raises (PR #558 review)."""
+        tell it from a later one if the first save raises (PR #558 review).
+
+        Raises :class:`StoreRetiredError`, changing nothing, once a reload retired
+        this recorder (:meth:`async_flush`): it takes no readings, and a Start
+        that waited through the reload must not report a recording (PR #558
+        review)."""
+        if self._retired:
+            raise StoreRetiredError
         if self._is_recording:
             self._logger.warning("Recording already in progress")
             return

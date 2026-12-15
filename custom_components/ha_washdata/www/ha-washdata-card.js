@@ -1305,7 +1305,8 @@ class WashDataCard extends HTMLElement {
     if (!per) return null;
     const changed = Date.parse(tr.last_changed || "");
     // The countdown restarts only where the backend says it did: the run's start
-    // and the end of its latest user pause, plus a stand-still this card saw end.
+    // and the end of its latest user pause or shown stall (resumed_at, PR #558
+    // review), plus a stand-still this card saw end.
     // A return to running is no restart: a card that missed an ordinary pause read
     // it as one, and showed a later time than a card that saw the pause (PR #558
     // review).
