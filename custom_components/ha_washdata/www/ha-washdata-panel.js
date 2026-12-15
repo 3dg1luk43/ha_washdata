@@ -442,7 +442,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
         doc: 'Resend the reminder every "Reminder Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app). If the phone\'s owner is away, it shows "Remind me at home" instead: their phones go quiet and get one reminder when they arrive.' },
       { key: 'notify_unload_max_reminders', label: 'Maximum Reminders', type: 'number', min: 0, def: 48,
-        doc: 'The most reminders for one load. After this many Reminder Delays the load no longer counts as waiting. 0 means no limit: it waits until the unload is confirmed.' },
+        doc: 'The most reminders for one load. 0 means no limit: it waits until the unload is confirmed.' },
       { key: 'notify_unload_message', label: 'Reminder Message', type: 'textarea', def: '{device} finished {duration} min ago - laundry is still inside.',
         doc: 'Body of the reminder, with {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min) and {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
     ] },

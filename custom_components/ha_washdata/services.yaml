@@ -84,7 +84,7 @@ auto_label_cycles:
           integration: ha_washdata
     confidence_threshold:
       name: Similarity Threshold
-      description: Minimum similarity (0.50-0.95) to apply labels. Leave empty to use the device's Auto-Label Similarity setting.
+      description: Minimum similarity to apply labels (0.50-0.95 on the slider, 0-1 from YAML). Leave empty to use the device's Auto-Label Similarity setting.
       required: false
       selector:
         number:

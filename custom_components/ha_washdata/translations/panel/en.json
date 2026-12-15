@@ -1593,7 +1593,7 @@
       "label": "Unload Reminder"
     },
     "notify_unload_max_reminders": {
-      "doc": "The most reminders for one load. After this many Reminder Delays the load no longer counts as waiting. 0 means no limit: it waits until the unload is confirmed.",
+      "doc": "The most reminders for one load. 0 means no limit: it waits until the unload is confirmed.",
       "label": "Maximum Reminders"
     },
     "notify_unload_message": {

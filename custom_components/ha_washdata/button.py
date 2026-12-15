@@ -142,8 +142,9 @@ async def async_setup_entry(
 
     @callback
     def _press_area_changed(event_data: Any) -> bool:
-        # Finish's area moved to another floor (PR #558 review): a floor press
-        # reads the area's floor, so the same settled check runs.
+        # Finish's area moved to another floor or had its labels changed (PR #558
+        # review): a floor or label press reads the area's, so the same settled
+        # check runs.
         if event_data.get("action") != "update":
             return False
         registry = er.async_get(hass)
@@ -227,15 +228,17 @@ def async_sync_force_stop_issue(hass: HomeAssistant, entry: ConfigEntry) -> list
     return names
 
 
-def _targets(value: Any, ids: set[str], *, csv: bool = False) -> bool:
+def _targets(
+    value: Any, ids: set[str], *, csv: bool = False, templates: bool = True
+) -> bool:
     """Whether an ``entity_id`` / ``device_id`` value names one of ``ids``: a
-    string, a list, or a template (counted, so a real press is never missed).
-    ``csv``: an ``entity_id``, which HA also takes as one comma-separated string
-    (``cv.ensure_list_csv``) (PR #558 review)."""
+    string, a list, or a template (counted, so a real press is never missed;
+    ``templates=False`` counts none). ``csv``: an ``entity_id``, which HA also
+    takes as one comma-separated string (``cv.ensure_list_csv``) (PR #558 review)."""
     values = value if isinstance(value, list) else [value]
     return any(
         isinstance(v, str) and (
-            v in ids or "{{" in v or "{%" in v
+            v in ids or (templates and ("{{" in v or "{%" in v))
             or (csv and any(part.strip() in ids for part in v.split(",")))
         )
         for v in values
@@ -303,11 +306,14 @@ def _disabled(step: dict[str, Any]) -> bool:
         return False
 
 
-def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
+def _presses(
+    config: Any, ids: set[str], device_id: str | None = None, *, templates: bool = True
+) -> bool:
     """Whether a raw automation or script config presses the button: a device
     action (``ids``: its registry id, which the UI writes, or its entity id) or
     a ``button.press`` action naming it or its device. A trigger or condition on
-    its state only watches it (PR #558 review)."""
+    its state only watches it (PR #558 review). ``templates=False``: a templated
+    target counts only where the scoped scan reads it (naming the button)."""
     if isinstance(config, dict):
         if _disabled(config):
             return False
@@ -330,24 +336,32 @@ def _presses(config: Any, ids: set[str], device_id: str | None = None) -> bool:
                 if isinstance(config.get("data_template"), dict) else {}
             )
             if any(
-                _targets(src.get("entity_id"), ids, csv=True)
+                _targets(src.get("entity_id"), ids, csv=True, templates=templates)
                 for src in (config, target, data, legacy)
             ):
                 return True
             # A template as the whole target, as a templated entity_id (PR #558 review).
-            if isinstance(config.get("target"), str) and _targets(config["target"], ids):
+            if isinstance(config.get("target"), str) and _targets(
+                config["target"], ids, templates=templates
+            ):
                 return True
-            if device_id and _targets(target.get("device_id"), {device_id}):
+            # HA merges the target over the service data (``data_template`` over
+            # ``data``), so a device there presses too unless the target names
+            # one (PR #558 review).
+            device = next(
+                (src["device_id"] for src in (target, legacy, data) if "device_id" in src), None
+            )
+            if device_id and _targets(device, {device_id}, templates=templates):
                 return True
         # Only action steps press, as in the scoped scan: an event's data, a
         # trigger, a condition or variables shaped like a press are not one (PR
         # #558 review).
         return any(
-            _presses(v, ids, device_id)
+            _presses(v, ids, device_id, templates=templates)
             for k, v in config.items() if k not in _NOT_ACTION_KEYS
         )
     if isinstance(config, list):
-        return any(_presses(v, ids, device_id) for v in config)
+        return any(_presses(v, ids, device_id, templates=templates) for v in config)
     return False
 
 
@@ -358,6 +372,8 @@ def _press_scope(hass: HomeAssistant, reg: er.RegistryEntry) -> dict[str, set[st
     area_id = reg.area_id or (device.area_id if device is not None else None)
     area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     labels = set(reg.labels) | (set(device.labels) if device is not None else set())
+    # A label on that area reaches every button in it too (PR #558 review).
+    labels |= set(area.labels) if area is not None else set()
     return {
         "area_id": {area_id} if area_id else set(),
         "floor_id": {area.floor_id} if area is not None and area.floor_id else set(),
@@ -438,10 +454,12 @@ def _scoped_or_template_users(
     hass: HomeAssistant, reg: er.RegistryEntry, finish: str, seen: set[str]
 ) -> list[str]:
     """The automations and scripts that press the button through its area, floor or
-    label, or a template naming it: HA's reference lookups list neither, so every
-    loaded one is read (once started, a few dozen configs) (PR #558 review)."""
+    label, a template naming it, or a direct target HA's reference lookups do not
+    read (a ``repeat`` sequence): they list none of these, so every loaded one is
+    read (once started, a few dozen configs) (PR #558 review)."""
     scope = _press_scope(hass, reg)
     needles = {finish, reg.id, *((reg.device_id,) if reg.device_id else ())}
+    ids = {finish, reg.id}
     out: list[str] = []
     for domain in ("automation", "script"):
         component = (
@@ -452,7 +470,10 @@ def _scoped_or_template_users(
             entity_id = getattr(entity, "entity_id", None)
             if not entity_id or entity_id in seen or entity_id in out:
                 continue
-            if _presses_by_scope(getattr(entity, "raw_config", None), scope, needles):
+            config = getattr(entity, "raw_config", None)
+            if _presses_by_scope(config, scope, needles) or _presses(
+                config, ids, reg.device_id, templates=False
+            ):
                 out.append(entity_id)
     return out
 
