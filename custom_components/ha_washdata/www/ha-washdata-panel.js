@@ -3738,6 +3738,8 @@ class HaWashdataPanel extends HTMLElement {
   async _fetchSettingsChangelog(entryId) {
     try {
       const r = await this._ws({ type: `${_DOMAIN}/get_settings_changelog`, entry_id: entryId });
+      // Another device's log does not replace the one on screen (PR #558 review).
+      if (!this._isActiveEntry(entryId)) return;
       this._settingsChangelog = r.changelog || [];
     } catch (_) { this._settingsChangelog = this._settingsChangelog || []; }
     const byKey = {};
@@ -6046,8 +6048,8 @@ class HaWashdataPanel extends HTMLElement {
       return `<div class="wd-cycle-ctrl" style="margin-top:0">
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
-        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
-        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
+        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" data-recording="${dev.recording ? '1' : ''}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
+        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" data-recording="${dev.recording ? '1' : ''}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
         ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
       </div>`;
     })();
@@ -15221,6 +15223,9 @@ class HaWashdataPanel extends HTMLElement {
       this._ws({ type: `${_DOMAIN}/set_options`, entry_id: eid, options: { [key]: val } })
         .then(() => this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid }))
         .then(r => {
+          // Another device selected meanwhile: its settings stay as they are (PR #558
+          // review).
+          if (!this._isActiveEntry(eid)) return;
           // An off-screen cascade staged before stays staged, unsaved, over the new
           // saved values, which are its baseline now; the reverted key's goes (PR
           // #558 review).
@@ -15350,11 +15355,16 @@ class HaWashdataPanel extends HTMLElement {
     } else if (a === 'terminate-cycle') {
       // The cycle this button was rendered for, as Cancel sends it (PR #558 review).
       const cycleToken = (btn && btn.dataset.cycleToken) || (this._powerData && this._powerData.cycle_token) || null;
+      // Only a manual recording running: the press stops it and keeps it for review
+      // (PR #558 review).
+      const recording = !!(btn && btn.dataset.recording);
       this._modal = {
         type: 'confirm',
-        title: this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
-        message: this._tText('modal.force_stop_msg', {}, 'Has the appliance finished? WashData saves the cycle as finished and sends the finish notification. A run shorter than Min Cycle Duration is still saved as interrupted, unless it ran at least 55% of a learned program\'s usual length. If you stopped the program early, use Cancel instead.'),
-        okLabel: this._tText('btn.force_stop', {}, 'Finish'),
+        title: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
+        message: recording
+          ? this._tText('btn.rec_stop_tip', {}, 'Stop recording and hold the captured trace for review')
+          : this._tText('modal.force_stop_msg', {}, 'Finish saves the cycle as finished and sends the finish notification; if you stopped the program early, use Cancel instead. A run under Min Cycle Duration is saved as interrupted unless the appliance was already quiet and the run reached 55% of a learned program\'s usual length and 2.5 min (5 s on a pump).'),
+        okLabel: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('btn.force_stop', {}, 'Finish'),
         okPrimary: true,
         onOk: async () => {
           try {
@@ -15369,7 +15379,7 @@ class HaWashdataPanel extends HTMLElement {
             // not confirm as the program's end is a hand end, and a quiet run under
             // Min Cycle Duration is filed interrupted unless promoted (PR #558 review).
             if (r && r.outcome === 'stopped') this._showToast(this._tText('toast.cycle_finish_hand_end', {}, 'Cycle ended by hand. WashData could not confirm the program had ended, so its length is not learned.'), 'info');
-            else if (r && r.outcome === 'ended') this._showToast(this._tText('toast.cycle_finish_ended', {}, "Cycle ended. It ran shorter than Min Cycle Duration, so it is saved as interrupted unless it reached 55% of a learned program's usual length."), 'info');
+            else if (r && r.outcome === 'ended') this._showToast(this._tText('toast.cycle_finish_ended', {}, "Cycle ended. It ran shorter than Min Cycle Duration, so it is saved as interrupted unless it reached 55% of a learned program's usual length and 2.5 min (5 s on a pump)."), 'info');
             else if (r && r.outcome === 'recording') this._showToast(this._tText('toast.recording_stopped', {}, 'Recording stopped'));
             else this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
             await this._fetchAll();
@@ -15385,15 +15395,19 @@ class HaWashdataPanel extends HTMLElement {
       // already names the next cycle must not let this button cancel it. The
       // chart's copy only when the row had none (its read failed) (PR #558 review).
       const cycleToken = (btn && btn.dataset.cycleToken) || (this._powerData && this._powerData.cycle_token) || null;
+      // Only a manual recording running: the press stops it and keeps it for review
+      // (PR #558 review).
+      const recording = !!(btn && btn.dataset.recording);
       this._modal = {
         type: 'confirm',
-        title: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
+        title: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
         // A start still being confirmed is dropped, not saved (PR #558 review).
-        message: (btn && btn.dataset.state === 'starting')
+        message: recording ? this._tText('btn.rec_stop_tip', {}, 'Stop recording and hold the captured trace for review')
+          : (btn && btn.dataset.state === 'starting')
           ? this._tText('modal.cancel_start_msg', {}, 'Cancel the start? Nothing is saved: no finish notification, no unload reminder, and WashData does not learn from it.')
-          : this._tText('modal.cancel_cycle_msg', {}, 'Cancel the cycle? It is saved as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.'),
-        okLabel: this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
-        dismissLabel: this._tText('btn.keep_cycle', {}, 'Keep Cycle'),
+          : this._tText('modal.cancel_cycle_msg', {}, 'Cancel the cycle? It ends as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.'),
+        okLabel: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
+        dismissLabel: recording ? undefined : this._tText('btn.keep_cycle', {}, 'Keep Cycle'),
         onOk: async () => {
           try {
             const r = await this._ws({ type: `${_DOMAIN}/cancel_cycle`, entry_id: eid, cycle_token: cycleToken });

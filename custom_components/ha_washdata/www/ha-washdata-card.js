@@ -186,14 +186,15 @@ class WashDataCard extends HTMLElement {
     // A resume stamp belongs to the appliance it was taken on (PR #558 review).
     if (!this._cfg || this._cfg.entity !== config.entity) { this._resumeAt = undefined; this._ranAt = undefined; this._wasStill = false; this._prevState = undefined; this._pauseReturn = undefined; }
     this._cfg = { ...config, layout };
-    // An armed Mark done belongs to the appliance and config it was armed on; so do
-    // a failed one's message and a call still running (PR #558 review).
+    // An armed Mark done belongs to the appliance and config it was armed on; so
+    // does a failed one's message (PR #558 review). A call still running stays
+    // tracked by its appliance and task until it settles: a display edit must not
+    // let the same task be logged twice (PR #558 review).
     if (this._maintArmTimer) clearTimeout(this._maintArmTimer);
     this._maintArmTimer = null;
     this._maintArmed = null;
     this._maintGen = (this._maintGen || 0) + 1;
     this._maintError = null;
-    this._maintBusy = null;
     // Rebuild the shell when the structural signature changes - not only on a
     // layout switch, but also when the progress bar, sparkline, buttons, or the
     // glance entity count change (HA reuses the element and re-calls setConfig on
@@ -944,7 +945,7 @@ class WashDataCard extends HTMLElement {
     // The device too: a rebind to another appliance with the same tasks repaints,
     // so the first one's error is not left on it (PR #558 review).
     const sig = JSON.stringify([!!st, tasks, allTasks.length, flags.maintenance, flags.markDone,
-      this._maintArmed, this._maintArmedDevice || null, this._maintBusy || null,
+      this._maintArmed, this._maintArmedDevice || null, this._maintBusyOn(roles._deviceId),
       this._maintError || null, this._lang(), roles._deviceId || null]);
     if (sig === this._maintSig) return;
     this._maintSig = sig;
@@ -976,7 +977,7 @@ class WashDataCard extends HTMLElement {
       // Armed on this appliance only, as _onMarkDone checks: a rebind to another
       // with the same task id would ask to confirm a first tap (PR #558 review).
       const armed = this._maintArmed === t.id && this._maintArmedDevice === onDevice;
-      const busy = this._maintBusy === t.id;
+      const busy = this._maintBusyOn(onDevice).includes(t.id);
       // Busy is aria-disabled, not disabled: a disabled button drops keyboard focus,
       // and nothing gave it back after the call (PR #558 review). _onMarkDone ignores
       // a press while busy.
@@ -1013,9 +1014,15 @@ class WashDataCard extends HTMLElement {
     target.focus();
   }
 
+  // The tasks of ``deviceId`` whose Mark done call has not settled yet.
+  _maintBusyOn(deviceId) {
+    const busy = this._maintBusy || [];
+    return busy.filter((b) => b.device === deviceId).map((b) => b.task).sort();
+  }
+
   _onMarkDone(taskId) {
-    if (!taskId || this._maintBusy) return;
     const armedOn = this._resolveRoles()._deviceId;
+    if (!taskId || this._maintBusyOn(armedOn).includes(taskId)) return;
     this._maintError = null;
     if (this._maintArmed !== taskId || this._maintArmedDevice !== armedOn) {
       // First tap arms the button; a second within 4 s confirms (a stray tap resets
@@ -1032,7 +1039,8 @@ class WashDataCard extends HTMLElement {
     this._maintArmed = null;
     const deviceId = armedOn;
     if (!deviceId || !this._hass) return;
-    this._maintBusy = taskId;
+    const call = { device: deviceId, task: taskId };
+    this._maintBusy = [...(this._maintBusy || []), call];
     this._render();
     const gen = this._maintGen;
     Promise.resolve(this._hass.callService("ha_washdata", "mark_maintenance_done", { device_id: deviceId, task_id: taskId }))
@@ -1045,7 +1053,7 @@ class WashDataCard extends HTMLElement {
         this._maintError = { task: taskId, device: deviceId, text: this._t("msg.toast_failed", { error: why }, "Failed: " + why) };
       })
       .finally(() => {
-        if (gen === this._maintGen) this._maintBusy = null;
+        this._maintBusy = (this._maintBusy || []).filter((b) => b !== call);
         this._render();
       });
   }

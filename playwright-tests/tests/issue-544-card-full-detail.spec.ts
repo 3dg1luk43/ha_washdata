@@ -394,6 +394,33 @@ test('a failed Mark done does not stay on another appliance', async ({ page }) =
   await expect(card(page).locator('.mrow .merror')).toHaveCount(0);
 });
 
+test('a display edit while Mark done runs does not allow a second log (PR #558 review)', async ({ page }) => {
+  // Round 42: setConfig cleared the pending call, so the same task could be
+  // confirmed again before the first call returned and both logged it.
+  await mount(page, { ...DETAIL, maintenance: 'due' }, device('off', [SALT], ALL));
+  await page.evaluate(() => {
+    const c = (window as any).__card;
+    c.hass = { ...c._hass, callService: (d: string, s: string, data: any) => {
+      (window as any).__svc.push({ domain: d, service: s, data });
+      return new Promise<void>((r) => { (window as any).__release = r; });
+    } };
+  });
+  const btn = card(page).locator('button[data-task="salt"]');
+  await btn.click();
+  await btn.click();
+  await expect.poll(() => page.evaluate(() => (window as any).__svcCalls().length)).toBe(1);
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.dw_state', layout: 'detail', maintenance: 'due', show_power: false }));
+  await expect(card(page).locator('button[data-task="salt"]')).toHaveAttribute('aria-disabled', 'true');
+  await card(page).locator('button[data-task="salt"]').dispatchEvent('click');
+  await card(page).locator('button[data-task="salt"]').dispatchEvent('click');
+  expect(await page.evaluate(() => (window as any).__svcCalls().length)).toBe(1);
+  // Settled: the task can be marked again.
+  await page.evaluate(() => (window as any).__release());
+  await expect(card(page).locator('button[data-task="salt"]')).not.toHaveAttribute('aria-disabled', 'true');
+  await card(page).locator('button[data-task="salt"]').click();
+  await expect(card(page).locator('button[data-task="salt"]')).toHaveText('Tap again to confirm');
+});
+
 test('maintenance text follows the language once its translations load', async ({ page }) => {
   // PR #558 review round 12: the first render used the English fallback while the
   // German file was still loading; the render signature already held "de", so the

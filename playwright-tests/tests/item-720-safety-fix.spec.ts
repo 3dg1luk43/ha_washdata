@@ -700,6 +700,57 @@ test('a per-setting Revert keeps a staged cascade over the new saved values (PR 
   expect(st).toEqual({ base: 240, now: 240, other: 11, pending: { zz_other: 11 } });
 });
 
+test('a Revert answered after a device switch leaves the new device\'s settings (PR #558 review)', async ({ page }) => {
+  // Round 42: a Revert on A that returned after switching to B and staging a
+  // cascade there replaced B's saved baseline (and options) with A's.
+  await boot(page, {
+    'ha_washdata/get_suggestions': { suggestions: [], locked_suggestions: [] },
+    'ha_washdata/get_settings_changelog': {
+      changelog: [{ key: 'off_delay', old: 240, new: 180, timestamp: '2026-11-28T10:00:00+00:00' }],
+      sources: {},
+    },
+  });
+  await showSuggested(page);
+  await setHandler(page, 'ha_washdata/get_options', {
+    options: { ...options, off_delay: 240 }, defaults: OPTION_DEFAULTS,
+  });
+  // Hold A's refresh until the user is on B.
+  await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    const ws = el._ws.bind(el);
+    const gate = new Promise<void>((r) => { (window as any).__release = r; });
+    el._ws = async (msg: any) => {
+      if (msg && msg.type === 'ha_washdata/get_options') await gate;
+      return ws(msg);
+    };
+  });
+  await page.locator('[data-action="toggle-settings-history"]').click();
+  await page.locator('[data-action="settings-revert-key"]').first().click();
+  await assertWsCalled(page, 'ha_washdata/set_options');
+  const before = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    el._devices = [...el._devices, { ...el._devices[el._selIdx], entry_id: 'entry_b', title: 'B' }];
+    el._selIdx = el._devices.length - 1;
+    el._opts = { ...el._opts, off_delay: 999 };
+    el._cascadePending = {};
+    el._preCascadeOpts = null;
+    el._settingsChangelog = [];
+    el._stageCascade('zz_other', 11);
+    (window as any).__release();
+    return { base: el._preCascadeOpts.off_delay };
+  });
+  expect(before.base).toBe(999);
+  await expect(page.locator('.wd-toast')).toContainText('reverted', { timeout: 5_000 });
+  const st = await page.evaluate(() => {
+    const el: any = document.querySelector('ha-washdata-panel');
+    return {
+      base: el._preCascadeOpts && el._preCascadeOpts.off_delay,
+      now: el._opts.off_delay, pending: el._cascadePending, log: el._settingsChangelog.length,
+    };
+  });
+  expect(st).toEqual({ base: 999, now: 999, pending: { zz_other: 11 }, log: 0 });
+});
+
 test('a popup saving the appliance identity moves the staged cascade baseline', async ({ page }) => {
   // PR #558 review round 37: with a cascade kept after Apply, the store popup's
   // brand/model save updated _opts but not _preCascadeOpts, so typing the old

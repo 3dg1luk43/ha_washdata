@@ -88,7 +88,7 @@ test.describe('panel status card', () => {
     });
     await page.locator(cancel).click();
     const modal = getModal(page);
-    await expect(modal).toContainText('saved as interrupted');
+    await expect(modal).toContainText('ends as interrupted');
     // The dismiss button is not a second "Cancel" beside the confirming one.
     await expect(modal.locator('[data-maction="cancel"]')).toHaveText('Keep Cycle');
     await expect(modal.locator('[data-maction="ok"]')).toHaveText('Cancel Cycle');
@@ -169,6 +169,45 @@ test.describe('panel status card', () => {
     const calls = await assertWsCalled(page, 'ha_washdata/cancel_cycle');
     expect(calls[0]).toMatchObject({ cycle_token: 'cycle-a' });
   });
+
+  test('Finish states when a short run still counts, and its floor (PR #558 review)', async ({ page }) => {
+    // Round 42: only a Finish on an already quiet appliance can count a run under
+    // Min Cycle Duration by its program, and never under 2.5 min; neither the
+    // confirmation nor the short-run reply said so.
+    await bootPanel(page, {
+      'ha_washdata/get_devices': device({ detector_state: 'running' }),
+      'ha_washdata/terminate_cycle': { ok: true, outcome: 'ended' },
+    });
+    await page.locator(finish).click();
+    const modal = getModal(page);
+    await expect(modal).toContainText('already quiet');
+    await expect(modal).toContainText('2.5 min (5 s on a pump)');
+    await expect(modal).toContainText('use Cancel');
+    await modal.locator('[data-maction="ok"]').click();
+    await expect(page.locator('.wd-toast')).toContainText('2.5 min (5 s on a pump)', { timeout: 5_000 });
+  });
+
+  test('Cancel promises no history record (PR #558 review)', async ({ page }) => {
+    // Round 42: a blip under a minute on almost no power is dropped, not saved.
+    await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
+    await page.locator(cancel).click();
+    const modal = getModal(page);
+    await expect(modal).toContainText('ends as interrupted');
+    await expect(modal).not.toContainText('saved');
+  });
+
+  for (const [which, sel] of [['Cancel', cancel], ['Finish', finish]] as const) {
+    test(`${which} during a manual recording asks to stop the recording (PR #558 review)`, async ({ page }) => {
+      // Round 42: with only a recording running, the press stops it and keeps it
+      // for review; the prompt spoke of a cycle saved as interrupted or finished.
+      await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running', recording: true }) });
+      await page.locator(sel).click();
+      const modal = getModal(page);
+      await expect(modal).toContainText('Stop recording and hold the captured trace for review');
+      await expect(modal).not.toContainText('interrupted');
+      await expect(modal).not.toContainText('finish notification');
+    });
+  }
 
   test('dismissing the Cancel confirm sends nothing', async ({ page }) => {
     await bootPanel(page, { 'ha_washdata/get_devices': device({ detector_state: 'running' }) });
