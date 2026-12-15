@@ -1638,7 +1638,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Máximo de recordatorios",
-      "doc": "El número máximo de recordatorios para una carga. Tras ese número de intervalos de \"Retardo del recordatorio\", la carga deja de contar como pendiente de descargar. 0 significa sin límite: espera hasta que se confirme la descarga."
+      "doc": "El número máximo de recordatorios para una carga. 0 significa sin límite: espera hasta que se confirme la descarga."
     },
     "notify_unload_message": {
       "label": "Mensaje del recordatorio",
@@ -1825,6 +1825,7 @@
     "cycle_resumed": "Ciclo reanudado",
     "marked_unloaded": "Marcado como descargado",
     "unload_nothing_waiting": "No hay nada pendiente de descargar",
+    "unload_episode_changed": "Esa carga ya no está pendiente. No se ha marcado nada como descargado.",
     "mark_unloaded_failed": "Error al marcar como descargado: {error}",
     "cycle_trimmed": "Ciclo recortado",
     "cycles_merged": "Ciclos fusionados",
@@ -1906,6 +1907,7 @@
     "store_already_shared": "Ya está en la tienda de la comunidad como \"{program}\".",
     "store_shared": "Compartido en la tienda de la comunidad, pendiente de revisión.",
     "store_share_busy": "Todavía hay otra tarea en curso en este dispositivo. Vuelva a compartir cuando haya terminado.",
+    "store_share_result_unknown": "Se terminó de compartir, pero no se pudo leer el resultado. Vuelva a compartir para verlo: no se sube nada dos veces.",
     "appliance_added": "Electrodoméstico añadido, a la espera de aprobación",
     "contrib_device_changed": "Añadido a la tienda de la comunidad, pero el dispositivo seleccionado cambió mientras el formulario estaba abierto. Selecciónelo en Ajustes.",
     "brand_added": "Marca añadida, a la espera de aprobación",

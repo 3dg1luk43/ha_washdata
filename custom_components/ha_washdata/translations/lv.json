@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Līdzības slieksnis",
-          "description": "Minimālā līdzība (0,50-0,95), lai lietotu etiķetes. Atstājiet tukšu, lai izmantotu ierīces iestatījumu Automātiskās marķēšanas līdzība."
+          "description": "Minimālā līdzība, lai lietotu etiķetes (slīdnī 0,50-0,95, YAML konfigurācijā 0-1). Atstājiet tukšu, lai izmantotu ierīces iestatījumu Automātiskās marķēšanas līdzība."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Piespiedu beigu cikls“ tagad ir „Pabeigt ciklu“",
-      "description": "Kopš WashData 0.6.3 versijas poga {finish} nozīmē „ierīce ir beigusi darbu“: cikls tiek saglabāts kā pabeigts, tiek nosūtīts pabeigšanas paziņojums, un WashData no tā mācās. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, joprojām tiek saglabāts kā pārtraukts, izņemot gadījumu, kad ierīce jau bija klusa un cikls ilga vismaz 55% no kādas iemācītas programmas parastā ilguma un vismaz 2,5 min (sūknim 5 s). To nospiež: {users}.\n\nJa kāds no tiem to nospiež, lai priekšlaicīgi apturētu programmu, mainiet to, lai tas šīs pogas vietā nospiestu ierīces {device} pogu „Atcelt ciklu“, kas saglabā ciklu kā pārtrauktu un nesūta pabeigšanas paziņojumu. Ja tiešām ir domāts „Pabeigt ciklu“, neņemiet vērā šo paziņojumu. Šis paziņojums pazudīs nākamajā startēšanas reizē, kad pogu vairs nekas nespiedīs."
+      "description": "Kopš WashData 0.6.3 versijas poga {finish} nozīmē „ierīce ir beigusi darbu“: cikls tiek saglabāts kā pabeigts, tiek nosūtīts pabeigšanas paziņojums, un WashData no tā mācās. Cikls, kas ir īsāks par iestatījumu Min. cikla ilgums, joprojām tiek saglabāts kā pārtraukts, izņemot gadījumu, kad ierīce jau bija klusa un cikls ilga vismaz 55% no kādas iemācītas programmas parastā ilguma un vismaz 2,5 min (sūknim 5 s). To nospiež: {users}.\n\nJa kāds no tiem to nospiež, lai priekšlaicīgi apturētu programmu, mainiet to, lai tas šīs pogas vietā nospiestu ierīces {device} pogu „Atcelt ciklu“, kas beidz ciklu kā pārtrauktu un nesūta pabeigšanas paziņojumu. Ja tiešām ir domāts „Pabeigt ciklu“, neņemiet vērā šo paziņojumu. Šis paziņojums pazudīs nākamajā startēšanas reizē, kad pogu vairs nekas nespiedīs."
     }
   },
   "exceptions": {

@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Hámarksfjöldi áminninga",
-      "doc": "Hámarksfjöldi áminninga fyrir hvern þvott. Eftir svo mörg \"Seinkun áminningar\" bil telst þvotturinn ekki lengur bíða losunar. 0 þýðir engin takmörk: beðið er þar til losunin er staðfest."
+      "doc": "Hámarksfjöldi áminninga fyrir hvern þvott. 0 þýðir engin takmörk: beðið er þar til losunin er staðfest."
     },
     "notify_unload_message": {
       "label": "Áminningarskilaboð",
@@ -1964,6 +1964,7 @@
     "cycle_resumed": "Lota hafin aftur",
     "marked_unloaded": "Merkt sem losað",
     "unload_nothing_waiting": "Ekkert bíður þess að vera losað",
+    "unload_episode_changed": "Þessi þvottur bíður ekki lengur. Ekkert var merkt sem losað.",
     "mark_unloaded_failed": "Ekki tókst að merkja sem losað: {error}",
     "cycle_trimmed": "Lota klippt til",
     "cycles_merged": "Lotur sameinaðar",
@@ -2045,6 +2046,7 @@
     "store_already_shared": "Er nú þegar í samfélagsversluninni sem \"{program}\".",
     "store_shared": "Deilt í samfélagsversluninni, bíður yfirferðar.",
     "store_share_busy": "Annað verk er enn í gangi á þessu tæki. Deildu aftur þegar því er lokið.",
+    "store_share_result_unknown": "Deilingunni lauk, en ekki tókst að lesa niðurstöðuna. Deildu aftur til að sjá hana: ekkert er hlaðið upp tvisvar.",
     "appliance_added": "Tæki bætt við, bíður samþykkis",
     "brand_added": "Vörumerki bætt við, bíður samþykkis",
     "profile_added": "Prófíl bætt við, bíður samþykkis",

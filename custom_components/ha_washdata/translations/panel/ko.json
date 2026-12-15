@@ -1682,7 +1682,7 @@
         },
         "notify_unload_max_reminders": {
             "label": "최대 알림 횟수",
-            "doc": "한 사이클당 보내는 알림의 최대 횟수입니다. 이 횟수만큼 \"알림 지연\" 시간이 지나면 더 이상 꺼내기 대기 중으로 간주하지 않습니다. 0이면 제한이 없으며, 꺼내기가 확인될 때까지 기다립니다."
+            "doc": "한 사이클당 보내는 알림의 최대 횟수입니다. 0이면 제한이 없으며, 꺼내기가 확인될 때까지 기다립니다."
         },
         "notify_unload_message": {
             "label": "알림 메시지",
@@ -1869,6 +1869,7 @@
         "cycle_resumed": "사이클 재개",
         "marked_unloaded": "꺼냄으로 표시했습니다",
         "unload_nothing_waiting": "꺼내기를 기다리는 내용물이 없습니다",
+        "unload_episode_changed": "해당 내용물은 더 이상 꺼내기를 기다리고 있지 않습니다. 꺼냄으로 표시된 것은 없습니다.",
         "mark_unloaded_failed": "꺼냄 표시 실패: {error}",
         "cycle_trimmed": "사이클을 잘랐습니다",
         "cycles_merged": "사이클이 병합되었습니다.",
@@ -1950,6 +1951,7 @@
         "store_already_shared": "이 사이클은 이미 커뮤니티 스토어에 \"{program}\" 프로그램으로 공유되어 있습니다.",
         "store_shared": "커뮤니티 스토어에 공유되었습니다 (검토 대기 중)",
         "store_share_busy": "이 기기에서 다른 작업이 아직 실행 중입니다. 작업이 끝나면 다시 공유하세요.",
+        "store_share_result_unknown": "공유는 완료되었지만 결과를 읽을 수 없습니다. 다시 공유하면 결과를 확인할 수 있으며, 중복으로 업로드되는 것은 없습니다.",
         "appliance_added": "가전제품이 추가되었습니다 (승인 대기 중)",
         "brand_added": "브랜드가 추가되었습니다 (승인 대기 중)",
         "profile_added": "프로필이 추가되었습니다 (승인 대기 중)",

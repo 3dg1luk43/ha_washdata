@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Soglia di somiglianza",
-          "description": "Somiglianza minima (0,50-0,95) per applicare le etichette. Lascia vuoto per usare l'impostazione Somiglianza per l'etichettatura automatica del dispositivo."
+          "description": "Somiglianza minima per applicare le etichette (0,50-0,95 con il cursore, 0-1 da YAML). Lascia vuoto per usare l'impostazione Somiglianza per l'etichettatura automatica del dispositivo."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: «Termina ciclo forzatamente» ora è «Termina ciclo»",
-      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Un ciclo più breve di «Durata minima ciclo» viene comunque salvato come interrotto, a meno che l'elettrodomestico non fosse già in silenzio e il ciclo non avesse raggiunto almeno il 55% della durata abituale di un programma appreso e almeno 2,5 min (5 s per una pompa). Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che salva il ciclo come interrotto e non invia la notifica di fine. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
+      "description": "Da WashData 0.6.3 il pulsante {finish} significa «l'elettrodomestico ha finito»: il ciclo viene salvato come completato, viene inviata la notifica di fine e WashData impara da esso. Un ciclo più breve di «Durata minima ciclo» viene comunque salvato come interrotto, a meno che l'elettrodomestico non fosse già in silenzio e il ciclo non avesse raggiunto almeno il 55% della durata abituale di un programma appreso e almeno 2,5 min (5 s per una pompa). Viene premuto da: {users}.\n\nSe uno di questi lo preme per fermare un programma in anticipo, modificalo in modo che prema invece il pulsante «Annulla ciclo» di {device}, che chiude il ciclo come interrotto e non invia la notifica di fine. Se lo scopo è davvero «Termina ciclo», ignora questo avviso. L'avviso scompare al prossimo avvio quando nulla preme più il pulsante."
     }
   },
   "exceptions": {

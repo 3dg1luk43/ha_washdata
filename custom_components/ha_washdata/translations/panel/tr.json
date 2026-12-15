@@ -1705,7 +1705,7 @@
         },
         "notify_unload_max_reminders": {
             "label": "Maksimum Hatırlatıcı Sayısı",
-            "doc": "Bir yük için en fazla hatırlatıcı sayısı. Bu kadar \"Hatırlatıcı Gecikmesi\" süresi geçtikten sonra yük artık bekliyor sayılmaz. 0 sınır yok demektir: boşaltma onaylanana kadar bekler."
+            "doc": "Bir yük için en fazla hatırlatıcı sayısı. 0 sınır yok demektir: boşaltma onaylanana kadar bekler."
         },
         "notify_unload_message": {
             "label": "Hatırlatıcı Mesajı",
@@ -1893,6 +1893,7 @@
         "cycle_resumed": "Döngü devam ettirildi",
         "marked_unloaded": "Boşaltıldı olarak işaretlendi",
         "unload_nothing_waiting": "Boşaltılmayı bekleyen bir şey yok",
+        "unload_episode_changed": "Bu yük artık beklemiyor. Hiçbir şey boşaltıldı olarak işaretlenmedi.",
         "mark_unloaded_failed": "Boşaltıldı olarak işaretleme başarısız: {error}",
         "cycle_trimmed": "Döngü kırpıldı",
         "cycles_merged": "Döngüler birleştirildi",
@@ -1974,6 +1975,7 @@
         "store_already_shared": "Bu döngü zaten topluluk mağazasında \"{program}\" programı olarak bulunuyor.",
         "store_shared": "Topluluk mağazasında paylaşıldı, inceleme bekliyor.",
         "store_share_busy": "Bu cihazda hâlâ başka bir iş çalışıyor. Bittiğinde yeniden paylaşın.",
+        "store_share_result_unknown": "Paylaşım tamamlandı, ancak sonucu okunamadı. Görmek için yeniden paylaşın: hiçbir şey iki kez yüklenmez.",
         "appliance_added": "Cihaz eklendi, onay bekliyor",
         "brand_added": "Marka eklendi, onay bekliyor",
         "profile_added": "Profil eklendi, onay bekliyor",

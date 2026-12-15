@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Prag podobnosti",
-          "description": "Najmanjša podobnost (0,50–0,95) za uporabo oznak. Pustite prazno, da se uporabi nastavitev naprave „Podobnost za samodejno označevanje“."
+          "description": "Najmanjša podobnost za uporabo oznak (0,50–0,95 na drsniku, 0–1 v YAML-u). Pustite prazno, da se uporabi nastavitev naprave „Podobnost za samodejno označevanje“."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Prisilni konec cikla“ je zdaj „Zaključek cikla“",
-      "description": "Od različice WashData 0.6.3 gumb {finish} pomeni „naprava je končala“: cikel se shrani kot končan, pošlje se obvestilo o koncu in WashData se iz njega uči. Tek, krajši od nastavitve „Min. trajanje cikla“, se še vedno shrani kot prekinjen, razen če je bila naprava že tiha in je tek trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil, in vsaj 2,5 min (pri črpalki 5 s). Pritiskajo ga: {users}.\n\nČe ga avtomatizacija ali skripta pritiska, da bi predčasno ustavila program, naj namesto tega pritiska gumb „Preklic cikla“ naprave {device}, ki cikel shrani kot prekinjen in ne pošlje obvestila o koncu. Če je mišljen „Zaključek cikla“, to prezrite. Sporočilo izgine ob naslednjem zagonu, ko gumba ne pritiska nič več."
+      "description": "Od različice WashData 0.6.3 gumb {finish} pomeni „naprava je končala“: cikel se shrani kot končan, pošlje se obvestilo o koncu in WashData se iz njega uči. Tek, krajši od nastavitve „Min. trajanje cikla“, se še vedno shrani kot prekinjen, razen če je bila naprava že tiha in je tek trajal vsaj 55 % običajnega časa programa, ki se ga je WashData naučil, in vsaj 2,5 min (pri črpalki 5 s). Pritiskajo ga: {users}.\n\nČe ga avtomatizacija ali skripta pritiska, da bi predčasno ustavila program, naj namesto tega pritiska gumb „Preklic cikla“ naprave {device}, ki cikel konča kot prekinjen in ne pošlje obvestila o koncu. Če je mišljen „Zaključek cikla“, to prezrite. Sporočilo izgine ob naslednjem zagonu, ko gumba ne pritiska nič več."
     }
   },
   "exceptions": {

@@ -1732,7 +1732,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Didžiausias priminimų skaičius",
-      "doc": "Didžiausias priminimų skaičius vienam ciklui. Praėjus tiek „Priminimo delsimas“ intervalų, turinys nebelaikomas laukiančiu iškrovimo. 0 reiškia be apribojimų: laukiama, kol iškrovimas patvirtinamas."
+      "doc": "Didžiausias priminimų skaičius vienam ciklui. 0 reiškia be apribojimų: laukiama, kol iškrovimas patvirtinamas."
     },
     "notify_unload_message": {
       "label": "Priminimo žinutė",
@@ -1920,6 +1920,7 @@
     "cycle_resumed": "Ciklas atnaujintas",
     "marked_unloaded": "Pažymėta kaip iškrauta",
     "unload_nothing_waiting": "Niekas nelaukia iškrovimo",
+    "unload_episode_changed": "Šis turinys nebelaukia iškrovimo. Nieko nebuvo pažymėta kaip iškrauta.",
     "mark_unloaded_failed": "Nepavyko patvirtinti iškrovimo: {error}",
     "cycle_trimmed": "Apkarpytas ciklas",
     "cycles_merged": "Ciklai sujungti",
@@ -2001,6 +2002,7 @@
     "store_already_shared": "Jau yra bendruomenės parduotuvėje pavadinimu „{program}“.",
     "store_shared": "Bendrinta bendruomenės parduotuvėje - laukiama peržiūros.",
     "store_share_busy": "Šiame įrenginyje dar vykdoma kita užduotis. Bendrinkite dar kartą, kai ji baigsis.",
+    "store_share_result_unknown": "Bendrinimas baigtas, bet jo rezultato nepavyko nuskaityti. Bendrinkite dar kartą, kad jį pamatytumėte: niekas nebus įkelta du kartus.",
     "appliance_added": "Prietaisas pridėtas - laukiama patvirtinimo",
     "brand_added": "Prekės ženklas pridėtas - laukiama patvirtinimo",
     "profile_added": "Profilis pridėtas - laukiama patvirtinimo",

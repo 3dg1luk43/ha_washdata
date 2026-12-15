@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Limiar de semelhança",
-          "description": "Semelhança mínima (0,50-0,95) para aplicar rótulos. Deixe vazio para usar a definição Semelhança de Rotulagem Automática do dispositivo."
+          "description": "Semelhança mínima para aplicar rótulos (0,50-0,95 no controlo deslizante, 0-1 a partir de YAML). Deixe vazio para usar a definição Semelhança de Rotulagem Automática do dispositivo."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: «Forçar fim do ciclo» passou a ser «Concluir ciclo»",
-      "description": "Desde o WashData 0.6.3, o botão {finish} significa «o aparelho terminou»: o ciclo é guardado como concluído, a notificação de fim é enviada e o WashData aprende com ele. Um ciclo mais curto do que a «Duração Mínima do Ciclo» continua a ser guardado como interrompido, exceto se o aparelho já estiver em silêncio e o ciclo tiver atingido pelo menos 55% da duração habitual de um programa aprendido e pelo menos 2,5 min (5 s numa bomba). É premido por: {users}.\n\nSe um deles o premir para parar um programa antes do tempo, altere-o para que prima, em vez deste, o botão «Cancelar ciclo» de {device}, que guarda o ciclo como interrompido e não envia a notificação de fim. Se a intenção é mesmo «Concluir ciclo», ignore este aviso. O aviso desaparece no próximo arranque, assim que nada premir o botão."
+      "description": "Desde o WashData 0.6.3, o botão {finish} significa «o aparelho terminou»: o ciclo é guardado como concluído, a notificação de fim é enviada e o WashData aprende com ele. Um ciclo mais curto do que a «Duração Mínima do Ciclo» continua a ser guardado como interrompido, exceto se o aparelho já estiver em silêncio e o ciclo tiver atingido pelo menos 55% da duração habitual de um programa aprendido e pelo menos 2,5 min (5 s numa bomba). É premido por: {users}.\n\nSe um deles o premir para parar um programa antes do tempo, altere-o para que prima, em vez deste, o botão «Cancelar ciclo» de {device}, que encerra o ciclo como interrompido e não envia a notificação de fim. Se a intenção é mesmo «Concluir ciclo», ignore este aviso. O aviso desaparece no próximo arranque, assim que nada premir o botão."
     }
   },
   "exceptions": {

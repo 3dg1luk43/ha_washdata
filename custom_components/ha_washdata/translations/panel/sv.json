@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Högsta antal påminnelser",
-      "doc": "Det högsta antalet påminnelser för en tvätt. Efter så många \"Påminnelsefördröjning\"-intervall räknas tvätten inte längre som väntande på lossning. 0 betyder ingen gräns: den väntar tills lossningen är bekräftad."
+      "doc": "Det högsta antalet påminnelser för en tvätt. 0 betyder ingen gräns: den väntar tills lossningen är bekräftad."
     },
     "notify_unload_message": {
       "label": "Påminnelsemeddelande",
@@ -1964,6 +1964,7 @@
     "cycle_resumed": "Cykel återupptagen",
     "marked_unloaded": "Markerad som lossad",
     "unload_nothing_waiting": "Inget väntar på att lossas",
+    "unload_episode_changed": "Den tvätten väntar inte längre. Inget markerades som lossat.",
     "mark_unloaded_failed": "Kunde inte markera som lossad: {error}",
     "cycle_trimmed": "Cykel beskuren",
     "cycles_merged": "Cykler sammanslagna",
@@ -2045,6 +2046,7 @@
     "store_already_shared": "Finns redan i gemenskapsbutiken som \"{program}\".",
     "store_shared": "Delad till gemenskapsbutiken, väntar på granskning.",
     "store_share_busy": "Ett annat jobb körs fortfarande på den här enheten. Dela igen när det är klart.",
+    "store_share_result_unknown": "Delningen är klar, men resultatet kunde inte läsas. Dela igen för att se det: inget laddas upp två gånger.",
     "appliance_added": "Apparat tillagd, väntar på godkännande",
     "brand_added": "Märke tillagt, väntar på godkännande",
     "profile_added": "Profil tillagd, väntar på godkännande",

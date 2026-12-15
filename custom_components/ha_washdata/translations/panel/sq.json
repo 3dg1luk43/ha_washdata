@@ -1678,7 +1678,7 @@
         },
         "notify_unload_max_reminders": {
             "label": "Numri maksimal i kujtesave",
-            "doc": "Numri më i madh i kujtesave për një ngarkesë. Pas kaq intervalesh \"Vonesa e kujtesës\", ngarkesa nuk konsiderohet më në pritje. 0 do të thotë pa kufi: pret derisa shkarkimi të konfirmohet."
+            "doc": "Numri më i madh i kujtesave për një ngarkesë. 0 do të thotë pa kufi: pret derisa shkarkimi të konfirmohet."
         },
         "notify_unload_message": {
             "label": "Mesazhi i kujtesës",
@@ -1866,6 +1866,7 @@
         "cycle_resumed": "Cikli u vazhdua",
         "marked_unloaded": "U shënua si e shkarkuar",
         "unload_nothing_waiting": "Asgjë nuk pret të shkarkohet",
+        "unload_episode_changed": "Ajo ngarkesë nuk pret më. Asgjë nuk u shënua si e shkarkuar.",
         "mark_unloaded_failed": "Shënimi si e shkarkuar dështoi: {error}",
         "cycle_trimmed": "Cikli u pre",
         "cycles_merged": "Ciklet u bashkuan",
@@ -1947,6 +1948,7 @@
         "store_already_shared": "Tashmë është në dyqanin e komunitetit si \"{program}\".",
         "store_shared": "U nda në dyqanin e komunitetit, në pritje të rishikimit.",
         "store_share_busy": "Një punë tjetër po ekzekutohet ende në këtë pajisje. Ndajeni përsëri kur të ketë përfunduar.",
+        "store_share_result_unknown": "Ndarja përfundoi, por rezultati nuk mund të lexohej. Ndajeni përsëri për ta parë: asgjë nuk ngarkohet dy herë.",
         "appliance_added": "Pajisja u shtua, në pritje të miratimit",
         "brand_added": "Marka u shtua, në pritje të miratimit",
         "profile_added": "Profili u shtua, në pritje të miratimit",

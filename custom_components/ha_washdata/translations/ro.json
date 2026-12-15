@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Pragul de asemănare",
-          "description": "Asemănarea minimă (0,50-0,95) pentru aplicarea etichetelor. Lăsați gol pentru a folosi setarea „Asemănare pentru etichetare automată” a dispozitivului."
+          "description": "Asemănarea minimă pentru aplicarea etichetelor (0,50-0,95 pe glisor, 0-1 din YAML). Lăsați gol pentru a folosi setarea „Asemănare pentru etichetare automată” a dispozitivului."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Forțați sfârșitul ciclului” se numește acum „Finalizați ciclul”",
-      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Un ciclu mai scurt decât „Durata Minimă a Ciclului” este salvat în continuare ca întrerupt, cu excepția cazului în care aparatul era deja liniștit și ciclul a atins cel puțin 55% din durata obișnuită a unui program învățat și cel puțin 2,5 min (5 s la o pompă). Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care salvează ciclul ca întrerupt și nu trimite notificarea de finalizare. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
+      "description": "Începând cu WashData 0.6.3, butonul {finish} înseamnă „aparatul a terminat”: ciclul este salvat ca terminat, notificarea de finalizare este trimisă, iar WashData învață din el. Un ciclu mai scurt decât „Durata Minimă a Ciclului” este salvat în continuare ca întrerupt, cu excepția cazului în care aparatul era deja liniștit și ciclul a atins cel puțin 55% din durata obișnuită a unui program învățat și cel puțin 2,5 min (5 s la o pompă). Este apăsat de: {users}.\n\nDacă unul dintre ele îl apasă pentru a opri un program mai devreme, modifică-l ca să apese în schimb butonul „Anulați ciclul” de la {device}, care încheie ciclul ca întrerupt și nu trimite notificarea de finalizare. Dacă intenția este chiar „Finalizați ciclul”, ignoră acest mesaj. Mesajul dispare la următoarea pornire, după ce nimic nu mai apasă butonul."
     }
   },
   "exceptions": {

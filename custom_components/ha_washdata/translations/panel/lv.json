@@ -1709,7 +1709,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maksimālais atgādinājumu skaits",
-      "doc": "Lielākais atgādinājumu skaits vienam ciklam. Pēc tik daudziem „Atgādinājuma aizkave“ intervāliem saturs vairs netiek uzskatīts par izkraušanu gaidošu. 0 nozīmē bez ierobežojuma: gaida, līdz izkraušana ir apstiprināta."
+      "doc": "Lielākais atgādinājumu skaits vienam ciklam. 0 nozīmē bez ierobežojuma: gaida, līdz izkraušana ir apstiprināta."
     },
     "notify_unload_message": {
       "label": "Atgādinājuma ziņojums",
@@ -1897,6 +1897,7 @@
     "cycle_resumed": "Cikls ir atsākts",
     "marked_unloaded": "Atzīmēts kā izkrauts",
     "unload_nothing_waiting": "Nekas negaida izkraušanu",
+    "unload_episode_changed": "Šis saturs vairs negaida izkraušanu. Nekas netika atzīmēts kā izkrauts.",
     "mark_unloaded_failed": "Neizdevās atzīmēt kā izkrautu: {error}",
     "cycle_trimmed": "Cikls apgriezts",
     "cycles_merged": "Cikli apvienoti",
@@ -1978,6 +1979,7 @@
     "store_already_shared": "Jau ir kopienas veikalā kā \"{program}\".",
     "store_shared": "Kopīgots kopienas veikalā - gaida pārskatīšanu.",
     "store_share_busy": "Šajā ierīcē vēl darbojas cits uzdevums. Kopīgojiet vēlreiz, kad tas būs pabeigts.",
+    "store_share_result_unknown": "Kopīgošana ir pabeigta, taču tās rezultātu nevarēja nolasīt. Kopīgojiet vēlreiz, lai to redzētu: nekas netiek augšupielādēts divreiz.",
     "appliance_added": "Ierīce pievienota - gaida apstiprinājumu",
     "brand_added": "Zīmols pievienots - gaida apstiprinājumu",
     "profile_added": "Profils pievienots - gaida apstiprinājumu",

@@ -1638,7 +1638,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Numero massimo di promemoria",
-      "doc": "Il numero massimo di promemoria per un carico. Dopo altrettanti intervalli di \"Ritardo promemoria\", il carico non risulta più in attesa di scarico. 0 significa nessun limite: attende finché lo scarico non viene confermato."
+      "doc": "Il numero massimo di promemoria per un carico. 0 significa nessun limite: attende finché lo scarico non viene confermato."
     },
     "notify_unload_message": {
       "label": "Messaggio promemoria",
@@ -1825,6 +1825,7 @@
     "cycle_resumed": "Ciclo ripreso",
     "marked_unloaded": "Segnato come scaricato",
     "unload_nothing_waiting": "Non c'è nulla da scaricare",
+    "unload_episode_changed": "Quel carico non è più in attesa. Non è stato segnato nulla come scaricato.",
     "mark_unloaded_failed": "Impossibile segnare come scaricato: {error}",
     "cycle_trimmed": "Ciclo ritagliato",
     "cycles_merged": "Cicli uniti",
@@ -1906,6 +1907,7 @@
     "store_already_shared": "Già presente nello store della community come \"{program}\".",
     "store_shared": "Condiviso nello store della community, in attesa di revisione.",
     "store_share_busy": "Su questo dispositivo è ancora in corso un'altra operazione. Condividi di nuovo quando sarà terminata.",
+    "store_share_result_unknown": "La condivisione è terminata, ma non è stato possibile leggerne il risultato. Condividi di nuovo per vederlo: nulla viene caricato due volte.",
     "appliance_added": "Elettrodomestico aggiunto, in attesa di approvazione",
     "contrib_device_changed": "Aggiunto allo store della community, ma il dispositivo selezionato è cambiato mentre il modulo era aperto. Selezionalo nelle Impostazioni.",
     "brand_added": "Marca aggiunta, in attesa di approvazione",

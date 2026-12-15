@@ -1709,7 +1709,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maksimalan broj podsjetnika",
-      "doc": "Najviše podsjetnika za jedan završeni ciklus. Nakon toliko intervala \"Odgoda podsjetnika\" smatra se da sadržaj više ne čeka na istovar. 0 znači bez ograničenja: čeka dok se istovar ne potvrdi."
+      "doc": "Najviše podsjetnika za jedan završeni ciklus. 0 znači bez ograničenja: čeka dok se istovar ne potvrdi."
     },
     "notify_unload_message": {
       "label": "Poruka podsjetnika",
@@ -1968,6 +1968,7 @@
     "cycle_resumed": "Ciklus je nastavljen",
     "marked_unloaded": "Označeno kao istovareno",
     "unload_nothing_waiting": "Ništa ne čeka na istovar",
+    "unload_episode_changed": "Taj sadržaj više ne čeka na istovar. Ništa nije označeno kao istovareno.",
     "mark_unloaded_failed": "Označavanje kao istovareno nije uspjelo: {error}",
     "cycle_trimmed": "Ciklus obrezan",
     "cycles_merged": "Ciklusi spojeni",
@@ -2049,6 +2050,7 @@
     "store_already_shared": "Već je u zajedničkoj trgovini kao \"{program}\".",
     "store_shared": "Podijeljeno u zajedničku trgovinu, čeka pregled.",
     "store_share_busy": "Na ovom uređaju još se izvodi drugi zadatak. Podijelite ponovno kada završi.",
+    "store_share_result_unknown": "Dijeljenje je završilo, ali njegov rezultat nije bilo moguće pročitati. Podijelite ponovno da ga vidite: ništa se ne prenosi dvaput.",
     "contrib_device_changed": "Dodano u zajedničku trgovinu, ali se odabrani uređaj promijenio dok je obrazac bio otvoren. Odaberite ga u Postavkama.",
     "appliance_added": "Uređaj dodan, čeka odobrenje",
     "brand_added": "Marka dodana, čeka odobrenje",

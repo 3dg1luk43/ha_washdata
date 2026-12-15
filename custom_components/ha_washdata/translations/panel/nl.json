@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maximaal aantal herinneringen",
-      "doc": "Het maximale aantal herinneringen per lading. Na zoveel keer de \"Herinneringsvertraging\" telt de lading niet meer als wachtend. 0 betekent geen limiet: er wordt gewacht tot het uitladen is bevestigd."
+      "doc": "Het maximale aantal herinneringen per lading. 0 betekent geen limiet: er wordt gewacht tot het uitladen is bevestigd."
     },
     "notify_unload_message": {
       "label": "Herinneringsbericht",
@@ -1964,6 +1964,7 @@
     "cycle_resumed": "Cyclus hervat",
     "marked_unloaded": "Gemarkeerd als uitgeladen",
     "unload_nothing_waiting": "Er hoeft niets uitgeladen te worden",
+    "unload_episode_changed": "Die lading wacht niet meer. Er is niets als uitgeladen gemarkeerd.",
     "mark_unloaded_failed": "Markeren als uitgeladen mislukt: {error}",
     "cycle_trimmed": "Cyclus bijgesneden",
     "cycles_merged": "Cycli samengevoegd",
@@ -2045,6 +2046,7 @@
     "store_already_shared": "Staat al in de communitystore als \"{program}\".",
     "store_shared": "Gedeeld in de communitystore, in afwachting van beoordeling.",
     "store_share_busy": "Er loopt nog een andere taak op dit apparaat. Deel opnieuw zodra die klaar is.",
+    "store_share_result_unknown": "Het delen is klaar, maar het resultaat kon niet worden gelezen. Deel opnieuw om het te zien: er wordt niets dubbel geüpload.",
     "appliance_added": "Apparaat toegevoegd, wacht op goedkeuring",
     "brand_added": "Merk toegevoegd, wacht op goedkeuring",
     "profile_added": "Profiel toegevoegd, wacht op goedkeuring",

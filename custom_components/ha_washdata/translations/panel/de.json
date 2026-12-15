@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maximale Anzahl Erinnerungen",
-      "doc": "Höchstzahl der Erinnerungen pro Ladung. Nach so vielen „Erinnerungsverzögerung“-Intervallen gilt die Ladung nicht mehr als wartend. 0 bedeutet unbegrenzt: Die Ladung wartet, bis die Entladung bestätigt ist."
+      "doc": "Höchstzahl der Erinnerungen pro Ladung. 0 bedeutet unbegrenzt: Die Ladung wartet, bis die Entladung bestätigt ist."
     },
     "notify_unload_message": {
       "label": "Erinnerungsnachricht",
@@ -1964,6 +1964,7 @@
     "cycle_resumed": "Der Zyklus wurde fortgesetzt",
     "marked_unloaded": "Als entladen markiert",
     "unload_nothing_waiting": "Nichts wartet auf das Entladen",
+    "unload_episode_changed": "Diese Ladung wartet nicht mehr. Es wurde nichts als entladen markiert.",
     "mark_unloaded_failed": "Als entladen markieren fehlgeschlagen: {error}",
     "cycle_trimmed": "Zyklus zugeschnitten",
     "cycles_merged": "Zyklen verschmolzen",
@@ -2045,6 +2046,7 @@
     "store_already_shared": "Bereits als \"{program}\" im Community-Store vorhanden.",
     "store_shared": "Im Community-Store geteilt, Prüfung ausstehend.",
     "store_share_busy": "Auf diesem Gerät läuft noch ein anderer Vorgang. Teilen Sie erneut, wenn er abgeschlossen ist.",
+    "store_share_result_unknown": "Das Teilen ist abgeschlossen, aber das Ergebnis konnte nicht gelesen werden. Teilen Sie erneut, um es zu sehen: Nichts wird doppelt hochgeladen.",
     "appliance_added": "Gerät hinzugefügt, Freigabe ausstehend",
     "brand_added": "Marke hinzugefügt, Freigabe ausstehend",
     "profile_added": "Profil hinzugefügt, Freigabe ausstehend",

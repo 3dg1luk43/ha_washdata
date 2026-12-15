@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Panašumo slenkstis",
-          "description": "Minimalus panašumas (0,50-0,95) etiketėms taikyti. Palikite tuščią, kad būtų naudojamas įrenginio nustatymas „Automatinio žymėjimo panašumas“."
+          "description": "Minimalus panašumas etiketėms taikyti (slankiklyje 0,50-0,95, YAML konfigūracijoje 0-1). Palikite tuščią, kad būtų naudojamas įrenginio nustatymas „Automatinio žymėjimo panašumas“."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Priverstinai baigti ciklą“ dabar yra „Užbaigti ciklą“",
-      "description": "Nuo WashData 0.6.3 versijos mygtukas {finish} reiškia „prietaisas baigė darbą“: ciklas išsaugomas kaip baigtas, išsiunčiamas pabaigos pranešimas, o WashData iš jo mokosi. Ciklas, trumpesnis nei Min. ciklo trukmė, vis tiek išsaugomas kaip nutrauktas, nebent prietaisas jau tylėjo ir ciklas truko ne mažiau kaip 55 % išmoktos programos įprastos trukmės ir ne trumpiau kaip 2,5 min (siurblio atveju 5 s). Jį spaudžia: {users}.\n\nJei kuris nors iš jų jį spaudžia, kad sustabdytų programą anksčiau laiko, pakeiskite jį, kad vietoj to spaustų įrenginio {device} mygtuką „Atšaukti ciklą“, kuris išsaugo ciklą kaip nutrauktą ir nesiunčia pabaigos pranešimo. Jei iš tiesų turima omenyje „Užbaigti ciklą“, nekreipkite dėmesio į šį pranešimą. Šis pranešimas dings kito paleidimo metu, kai mygtuko niekas nebespaus."
+      "description": "Nuo WashData 0.6.3 versijos mygtukas {finish} reiškia „prietaisas baigė darbą“: ciklas išsaugomas kaip baigtas, išsiunčiamas pabaigos pranešimas, o WashData iš jo mokosi. Ciklas, trumpesnis nei Min. ciklo trukmė, vis tiek išsaugomas kaip nutrauktas, nebent prietaisas jau tylėjo ir ciklas truko ne mažiau kaip 55 % išmoktos programos įprastos trukmės ir ne trumpiau kaip 2,5 min (siurblio atveju 5 s). Jį spaudžia: {users}.\n\nJei kuris nors iš jų jį spaudžia, kad sustabdytų programą anksčiau laiko, pakeiskite jį, kad vietoj to spaustų įrenginio {device} mygtuką „Atšaukti ciklą“, kuris baigia ciklą kaip nutrauktą ir nesiunčia pabaigos pranešimo. Jei iš tiesų turima omenyje „Užbaigti ciklą“, nekreipkite dėmesio į šį pranešimą. Šis pranešimas dings kito paleidimo metu, kai mygtuko niekas nebespaus."
     }
   },
   "exceptions": {

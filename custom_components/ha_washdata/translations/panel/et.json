@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maksimaalne Meeldetuletuste Arv",
-      "doc": "Suurim meeldetuletuste arv pärast ühte tsüklit. Pärast nii mitut „Meeldetuletuse Viivitus“ intervalli ei loeta sisu enam mahalaadimist ootavaks. 0 tähendab piiranguta: ootab, kuni mahalaadimine on kinnitatud."
+      "doc": "Suurim meeldetuletuste arv pärast ühte tsüklit. 0 tähendab piiranguta: ootab, kuni mahalaadimine on kinnitatud."
     },
     "notify_unload_message": {
       "label": "Meeldetuletuse Sõnum",
@@ -1893,6 +1893,7 @@
     "cycle_resumed": "Tsükkel jätkus",
     "marked_unloaded": "Märgitud mahalaadituks",
     "unload_nothing_waiting": "Midagi ei oota mahalaadimist",
+    "unload_episode_changed": "See sisu ei oota enam mahalaadimist. Midagi ei märgitud mahalaadituks.",
     "mark_unloaded_failed": "Mahalaadituks märkimine ebaõnnestus: {error}",
     "cycle_trimmed": "Tsükkel kärbitud",
     "cycles_merged": "Tsüklid liidetud",
@@ -1974,6 +1975,7 @@
     "store_already_shared": "See tsükkel on juba kogukonna poes programmina \"{program}\".",
     "store_shared": "Jagatud kogukonna poodi - ootab ülevaatust.",
     "store_share_busy": "Selles seadmes käib veel teine töö. Jaga uuesti, kui see on lõppenud.",
+    "store_share_result_unknown": "Jagamine lõppes, kuid selle tulemust ei õnnestunud lugeda. Jaga uuesti, et seda näha: midagi ei laadita üles kaks korda.",
     "appliance_added": "Seade lisatud - ootab heakskiitu",
     "brand_added": "Bränd lisatud - ootab heakskiitu",
     "profile_added": "Profiil lisatud - ootab heakskiitu",

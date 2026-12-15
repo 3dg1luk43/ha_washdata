@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maks. antal påmindelser",
-      "doc": "Det største antal påmindelser for én vask. Efter så mange \"Påmindelsesforsinkelse\"-intervaller regnes vasken ikke længere som ventende på at blive aflæsset. 0 betyder ingen grænse: den venter, indtil aflæsningen er bekræftet."
+      "doc": "Det største antal påmindelser for én vask. 0 betyder ingen grænse: den venter, indtil aflæsningen er bekræftet."
     },
     "notify_unload_message": {
       "label": "Påmindelsesbesked",
@@ -1964,6 +1964,7 @@
     "cycle_resumed": "Cyklus genoptaget",
     "marked_unloaded": "Markeret som aflæsset",
     "unload_nothing_waiting": "Intet venter på at blive aflæsset",
+    "unload_episode_changed": "Den vask venter ikke længere. Intet blev markeret som aflæsset.",
     "mark_unloaded_failed": "Kunne ikke markere som aflæsset: {error}",
     "cycle_trimmed": "Cyklus beskåret",
     "cycles_merged": "Cykler slået sammen",
@@ -2045,6 +2046,7 @@
     "store_already_shared": "Findes allerede i fællesskabsbutikken som \"{program}\".",
     "store_shared": "Delt i fællesskabsbutikken, afventer gennemgang.",
     "store_share_busy": "Et andet job kører stadig på denne enhed. Del igen, når det er færdigt.",
+    "store_share_result_unknown": "Delingen er færdig, men resultatet kunne ikke læses. Del igen for at se det: intet uploades to gange.",
     "appliance_added": "Apparat tilføjet, afventer godkendelse",
     "brand_added": "Mærke tilføjet, afventer godkendelse",
     "profile_added": "Profil tilføjet, afventer godkendelse",

@@ -1686,7 +1686,7 @@
         },
         "notify_unload_max_reminders": {
             "label": "Emlékeztetők maximális száma",
-            "doc": "Egy adaghoz küldött emlékeztetők legnagyobb száma. Ennyi „Emlékeztető késleltetése” után az adag már nem számít kirakodásra várónak. 0 esetén nincs korlát: a kirakodás megerősítéséig vár."
+            "doc": "Egy adaghoz küldött emlékeztetők legnagyobb száma. 0 esetén nincs korlát: a kirakodás megerősítéséig vár."
         },
         "notify_unload_message": {
             "label": "Emlékeztető üzenet",
@@ -1874,6 +1874,7 @@
         "cycle_resumed": "A ciklus folytatódott",
         "marked_unloaded": "Megjelölve kirakodottként",
         "unload_nothing_waiting": "Nincs kirakodásra váró adag",
+        "unload_episode_changed": "Ez az adag már nem vár kirakodásra. Semmi sem lett kirakodottként megjelölve.",
         "mark_unloaded_failed": "Megjelölés kirakodottként sikertelen: {error}",
         "cycle_trimmed": "Ciklus vágva",
         "cycles_merged": "A ciklusok egyesültek",
@@ -1955,6 +1956,7 @@
         "store_already_shared": "Ez a ciklus már megtalálható a közösségi boltban \"{program}\" programként.",
         "store_shared": "Megosztva a közösségi boltban - felülvizsgálatra vár.",
         "store_share_busy": "Ezen az eszközön még fut egy másik feladat. Ossza meg újra, ha befejeződött.",
+        "store_share_result_unknown": "A megosztás befejeződött, de az eredményét nem sikerült kiolvasni. Ossza meg újra, hogy lássa: semmi sem töltődik fel kétszer.",
         "appliance_added": "Készülék hozzáadva - jóváhagyásra vár",
         "brand_added": "Márka hozzáadva - jóváhagyásra vár",
         "profile_added": "Profil hozzáadva - jóváhagyásra vár",

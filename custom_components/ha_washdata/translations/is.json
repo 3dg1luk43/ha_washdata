@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Svipmótsþröskuldur",
-          "description": "Lágmarkssvipmót (0,50-0,95) til að setja á merki. Skildu reitinn eftir auðan til að nota stillingu tækisins „Svipmót fyrir sjálfvirka merkingu“."
+          "description": "Lágmarkssvipmót til að setja á merki (0,50-0,95 á sleðanum, 0-1 úr YAML). Skildu reitinn eftir auðan til að nota stillingu tækisins „Svipmót fyrir sjálfvirka merkingu“."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Þvingaðu lokahring“ heitir nú „Ljúka lotu“",
-      "description": "Frá og með WashData 0.6.3 þýðir hnappurinn {finish} „tækið er búið“: lotan er vistuð sem lokin, lokatilkynningin er send og WashData lærir af lotunni. Lota sem er styttri en Lágm. lotulengd er samt vistuð sem trufluð, nema tækið hafi þegar verið kyrrt og lotan hafi staðið yfir í að minnsta kosti 55% af venjulegri lengd lærðs forrits og að minnsta kosti 2,5 mín. (5 sek. fyrir dælu). Eftirfarandi ýta á hann: {users}.\n\nEf einhver þeirra ýtir á hann til að stöðva forrit fyrir tímann, láttu hana frekar ýta á hnappinn „Hætta við lotu“ á {device}. Hann vistar lotuna sem truflaða og sendir enga lokatilkynningu. Ef átt er við „Ljúka lotu“ skaltu hunsa þetta. Þetta hverfur við næstu ræsingu þegar ekkert ýtir lengur á hnappinn."
+      "description": "Frá og með WashData 0.6.3 þýðir hnappurinn {finish} „tækið er búið“: lotan er vistuð sem lokin, lokatilkynningin er send og WashData lærir af lotunni. Lota sem er styttri en Lágm. lotulengd er samt vistuð sem trufluð, nema tækið hafi þegar verið kyrrt og lotan hafi staðið yfir í að minnsta kosti 55% af venjulegri lengd lærðs forrits og að minnsta kosti 2,5 mín. (5 sek. fyrir dælu). Eftirfarandi ýta á hann: {users}.\n\nEf einhver þeirra ýtir á hann til að stöðva forrit fyrir tímann, láttu hana frekar ýta á hnappinn „Hætta við lotu“ á {device}. Hann endar lotuna sem truflaða og sendir enga lokatilkynningu. Ef átt er við „Ljúka lotu“ skaltu hunsa þetta. Þetta hverfur við næstu ræsingu þegar ekkert ýtir lengur á hnappinn."
     }
   },
   "exceptions": {

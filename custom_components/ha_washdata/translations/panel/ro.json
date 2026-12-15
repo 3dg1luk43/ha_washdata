@@ -1620,7 +1620,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Număr Maxim de Mementouri",
-      "doc": "Numărul maxim de mementouri pentru o încărcătură. După atâtea intervale „Întârziere Reamintire”, încărcătura nu mai este considerată în așteptare. 0 înseamnă fără limită: se așteaptă până când descărcarea este confirmată."
+      "doc": "Numărul maxim de mementouri pentru o încărcătură. 0 înseamnă fără limită: se așteaptă până când descărcarea este confirmată."
     },
     "notify_unload_message": {
       "label": "Mesaj Reamintire",
@@ -1807,6 +1807,7 @@
     "cycle_resumed": "Ciclu reluat",
     "marked_unloaded": "Marcat ca descărcat",
     "unload_nothing_waiting": "Nu există nimic de descărcat",
+    "unload_episode_changed": "Acea încărcătură nu mai așteaptă. Nu a fost marcat nimic ca descărcat.",
     "mark_unloaded_failed": "Nu s-a putut marca ca descărcat: {error}",
     "cycle_trimmed": "Ciclu tăiat",
     "cycles_merged": "Cicluri îmbinate",
@@ -1888,6 +1889,7 @@
     "store_already_shared": "Există deja în magazinul comunității ca \"{program}\".",
     "store_shared": "Partajat în magazinul comunității, în așteptarea examinării.",
     "store_share_busy": "O altă operațiune rulează încă pe acest dispozitiv. Partajați din nou după ce se termină.",
+    "store_share_result_unknown": "Partajarea s-a încheiat, dar rezultatul nu a putut fi citit. Partajați din nou pentru a-l vedea: nimic nu se încarcă de două ori.",
     "appliance_added": "Aparat adăugat, în așteptarea aprobării",
     "contrib_device_changed": "Adăugat în magazinul comunității, dar dispozitivul selectat s-a schimbat în timp ce formularul era deschis. Selectați-l în Setări.",
     "brand_added": "Marcă adăugată, în așteptarea aprobării",

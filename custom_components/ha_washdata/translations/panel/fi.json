@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Muistutusten enimmäismäärä",
-      "doc": "Yhden kuorman muistutusten enimmäismäärä. Kun näin monta ”Muistutuksen viive” -jaksoa on kulunut, kuormaa ei enää lasketa purkamista odottavaksi. 0 tarkoittaa, ettei rajaa ole: odotetaan, kunnes purkaminen vahvistetaan."
+      "doc": "Yhden kuorman muistutusten enimmäismäärä. 0 tarkoittaa, ettei rajaa ole: odotetaan, kunnes purkaminen vahvistetaan."
     },
     "notify_unload_message": {
       "label": "Muistutusviesti",
@@ -1965,6 +1965,7 @@
     "cycle_resumed": "Kierto jatkui",
     "marked_unloaded": "Merkitty puretuksi",
     "unload_nothing_waiting": "Mikään ei odota purkamista",
+    "unload_episode_changed": "Tämä kuorma ei enää odota purkamista. Mitään ei merkitty puretuksi.",
     "mark_unloaded_failed": "Puretuksi merkitseminen epäonnistui: {error}",
     "cycle_trimmed": "Sykli leikattu",
     "cycles_merged": "Syklit yhdistettiin",
@@ -2046,6 +2047,7 @@
     "store_already_shared": "Tämä sykli on jo yhteisökaupassa ohjelmana \"{program}\".",
     "store_shared": "Jaettu yhteisökauppaan - odottaa tarkistusta.",
     "store_share_busy": "Tällä laitteella on vielä käynnissä toinen tehtävä. Jaa uudelleen, kun se on valmis.",
+    "store_share_result_unknown": "Jakaminen päättyi, mutta sen tulosta ei voitu lukea. Jaa uudelleen nähdäksesi sen: mitään ei ladata kahdesti.",
     "appliance_added": "Laite lisätty - odottaa hyväksyntää",
     "brand_added": "Merkki lisätty - odottaa hyväksyntää",
     "profile_added": "Profiili lisätty - odottaa hyväksyntää",

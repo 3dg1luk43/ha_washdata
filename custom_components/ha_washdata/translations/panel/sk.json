@@ -1732,7 +1732,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maximálny počet pripomienok",
-      "doc": "Najvyšší počet pripomienok pre jednu náplň. Po toľkých intervaloch „Oneskorenie pripomienky“ sa náplň už nepovažuje za čakajúcu na vyloženie. 0 znamená bez obmedzenia: čaká sa, kým sa vyloženie nepotvrdí."
+      "doc": "Najvyšší počet pripomienok pre jednu náplň. 0 znamená bez obmedzenia: čaká sa, kým sa vyloženie nepotvrdí."
     },
     "notify_unload_message": {
       "label": "Správa pripomienky",
@@ -1991,6 +1991,7 @@
     "cycle_resumed": "Cyklus obnovený",
     "marked_unloaded": "Označené ako vyložené",
     "unload_nothing_waiting": "Nič nečaká na vyloženie",
+    "unload_episode_changed": "Táto náplň už nečaká na vyloženie. Nič nebolo označené ako vyložené.",
     "mark_unloaded_failed": "Nepodarilo sa označiť ako vyložené: {error}",
     "cycle_trimmed": "Cyklus orezaný",
     "cycles_merged": "Cykly zlúčené",
@@ -2072,6 +2073,7 @@
     "store_already_shared": "Už je v komunitnom obchode ako \"{program}\".",
     "store_shared": "Zdieľané do komunitného obchodu, čaká na kontrolu.",
     "store_share_busy": "Pre toto zariadenie ešte beží iná úloha. Keď skončí, zdieľajte znova.",
+    "store_share_result_unknown": "Zdieľanie sa skončilo, ale jeho výsledok sa nepodarilo načítať. Zdieľajte znova a uvidíte ho: nič sa nenahrá dvakrát.",
     "contrib_device_changed": "Pridané do komunitného obchodu, ale vybraný spotrebič sa zmenil, kým bol formulár otvorený. Vyberte ho v Nastaveniach.",
     "appliance_added": "Spotrebič pridaný, čaká na schválenie",
     "brand_added": "Značka pridaná, čaká na schválenie",

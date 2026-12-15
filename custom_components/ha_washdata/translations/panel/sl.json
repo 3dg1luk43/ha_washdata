@@ -1732,7 +1732,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Največje število opomnikov",
-      "doc": "Največje število opomnikov za en cikel. Po toliko intervalih »Zamuda opomnika« vsebina ne velja več za čakajočo na raztovarjanje. 0 pomeni brez omejitve: čaka, dokler raztovarjanje ni potrjeno."
+      "doc": "Največje število opomnikov za en cikel. 0 pomeni brez omejitve: čaka, dokler raztovarjanje ni potrjeno."
     },
     "notify_unload_message": {
       "label": "Sporočilo opomnika",
@@ -1991,6 +1991,7 @@
     "cycle_resumed": "Cikel nadaljujem",
     "marked_unloaded": "Označeno kot raztovorjeno",
     "unload_nothing_waiting": "Nič ne čaka na raztovarjanje",
+    "unload_episode_changed": "Ta vsebina ne čaka več na raztovarjanje. Nič ni bilo označeno kot raztovorjeno.",
     "mark_unloaded_failed": "Ni bilo mogoče označiti kot raztovorjeno: {error}",
     "cycle_trimmed": "Cikel obrezan",
     "cycles_merged": "Cikli združeni",
@@ -2072,6 +2073,7 @@
     "store_already_shared": "Že je v skupnostni trgovini kot \"{program}\".",
     "store_shared": "Deljeno v skupnostno trgovino, čaka na pregled.",
     "store_share_busy": "Na tej napravi še poteka drugo opravilo. Ko se konča, delite znova.",
+    "store_share_result_unknown": "Deljenje se je končalo, vendar njegovega rezultata ni bilo mogoče prebrati. Delite znova, da ga vidite: nič se ne naloži dvakrat.",
     "contrib_device_changed": "Dodano v skupnostno trgovino, vendar se je izbrana naprava spremenila, medtem ko je bil obrazec odprt. Izberite jo v Nastavitvah.",
     "appliance_added": "Naprava dodana, čaka na odobritev",
     "brand_added": "Znamka dodana, čaka na odobritev",

@@ -1619,7 +1619,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Número Máximo de Lembretes",
-      "doc": "O número máximo de lembretes para uma carga. Depois de tantos intervalos de \"Atraso do Lembrete\", a carga deixa de contar como pendente. 0 significa sem limite: aguarda até a descarga ser confirmada."
+      "doc": "O número máximo de lembretes para uma carga. 0 significa sem limite: aguarda até a descarga ser confirmada."
     },
     "notify_unload_message": {
       "label": "Mensagem do Lembrete",
@@ -1806,6 +1806,7 @@
     "cycle_resumed": "Ciclo retomado",
     "marked_unloaded": "Marcado como descarregado",
     "unload_nothing_waiting": "Não há nada esperando para ser descarregado",
+    "unload_episode_changed": "Essa carga não está mais esperando. Nada foi marcado como descarregado.",
     "mark_unloaded_failed": "Falha ao marcar como descarregado: {error}",
     "cycle_trimmed": "Ciclo recortado",
     "cycles_merged": "Ciclos mesclados",
@@ -1887,6 +1888,7 @@
     "store_already_shared": "Já está na loja da comunidade como \"{program}\".",
     "store_shared": "Compartilhado na loja da comunidade, aguardando revisão.",
     "store_share_busy": "Outra tarefa ainda está em andamento neste dispositivo. Compartilhe novamente quando ela terminar.",
+    "store_share_result_unknown": "O compartilhamento terminou, mas não foi possível ler o resultado. Compartilhe novamente para vê-lo: nada é enviado duas vezes.",
     "appliance_added": "Eletrodoméstico adicionado, aguardando aprovação",
     "contrib_device_changed": "Adicionado à loja da comunidade, mas o dispositivo selecionado mudou enquanto o formulário estava aberto. Selecione-o em Configurações.",
     "brand_added": "Marca adicionada, aguardando aprovação",

@@ -1705,7 +1705,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maks. antall påminnelser",
-      "doc": "Det høyeste antallet påminnelser for én vask. Etter så mange \"Påminnelsesforsinkelse\"-intervaller regnes vasken ikke lenger som ventende på utlasting. 0 betyr ingen grense: den venter til utlastingen er bekreftet."
+      "doc": "Det høyeste antallet påminnelser for én vask. 0 betyr ingen grense: den venter til utlastingen er bekreftet."
     },
     "notify_unload_message": {
       "label": "Påminnelsesmelding",
@@ -1964,6 +1964,7 @@
     "cycle_resumed": "Syklusen ble gjenopptatt",
     "marked_unloaded": "Merket som utlastet",
     "unload_nothing_waiting": "Ingenting venter på utlasting",
+    "unload_episode_changed": "Den vasken venter ikke lenger. Ingenting ble merket som utlastet.",
     "mark_unloaded_failed": "Kunne ikke merke som utlastet: {error}",
     "cycle_trimmed": "Syklus beskjært",
     "cycles_merged": "Sykluser slått sammen",
@@ -2045,6 +2046,7 @@
     "store_already_shared": "Finnes allerede i fellesskapsbutikken som \"{program}\".",
     "store_shared": "Delt i fellesskapsbutikken, venter på gjennomgang.",
     "store_share_busy": "En annen jobb kjører fortsatt på denne enheten. Del på nytt når den er ferdig.",
+    "store_share_result_unknown": "Delingen er ferdig, men resultatet kunne ikke leses. Del på nytt for å se det: ingenting lastes opp to ganger.",
     "appliance_added": "Apparat lagt til, venter på godkjenning",
     "brand_added": "Merke lagt til, venter på godkjenning",
     "profile_added": "Profil lagt til, venter på godkjenning",

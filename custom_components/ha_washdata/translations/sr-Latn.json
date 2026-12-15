@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Prag sličnosti",
-          "description": "Minimalna sličnost (0,50–0,95) za primenu oznaka. Ostavite prazno da bi se koristilo podešavanje uređaja „Sličnost za automatsko označavanje“."
+          "description": "Minimalna sličnost za primenu oznaka (0,50–0,95 na klizaču, 0–1 u YAML-u). Ostavite prazno da bi se koristilo podešavanje uređaja „Sličnost za automatsko označavanje“."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: „Prisilno završi ciklus“ je sada „Završi ciklus“",
-      "description": "Od verzije WashData 0.6.3 dugme {finish} znači „uređaj je završio“: ciklus se čuva kao završen, šalje se obaveštenje o završetku i WashData uči iz njega. Rad kraći od podešavanja „Min. trajanje ciklusa“ i dalje se čuva kao prekinut, osim ako je uređaj već bio tih i rad je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio i najmanje 2,5 min (kod pumpe 5 s). Pritiskaju ga: {users}.\n\nAko ga neka automatizacija ili skripta pritiska da bi prevremeno zaustavila program, neka umesto toga pritiska dugme „Otkaži ciklus“ uređaja {device}, koje ciklus čuva kao prekinut i ne šalje obaveštenje o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sledećem pokretanju čim dugme više ništa ne pritiska."
+      "description": "Od verzije WashData 0.6.3 dugme {finish} znači „uređaj je završio“: ciklus se čuva kao završen, šalje se obaveštenje o završetku i WashData uči iz njega. Rad kraći od podešavanja „Min. trajanje ciklusa“ i dalje se čuva kao prekinut, osim ako je uređaj već bio tih i rad je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio i najmanje 2,5 min (kod pumpe 5 s). Pritiskaju ga: {users}.\n\nAko ga neka automatizacija ili skripta pritiska da bi prevremeno zaustavila program, neka umesto toga pritiska dugme „Otkaži ciklus“ uređaja {device}, koje ciklus završava kao prekinut i ne šalje obaveštenje o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sledećem pokretanju čim dugme više ništa ne pritiska."
     }
   },
   "exceptions": {

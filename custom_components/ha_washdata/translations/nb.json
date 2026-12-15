@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Likhetsterskel",
-          "description": "Minste likhet (0,50–0,95) for å bruke etiketter. La feltet stå tomt for å bruke enhetens innstilling \"Likhet for auto-merking\"."
+          "description": "Minste likhet for å bruke etiketter (0,50–0,95 med glidebryteren, 0–1 fra YAML). La feltet stå tomt for å bruke enhetens innstilling \"Likhet for auto-merking\"."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Tving sluttsyklus\" heter nå \"Fullfør syklus\"",
-      "description": "Fra WashData 0.6.3 betyr knappen {finish} \"apparatet er ferdig\": syklusen lagres som ferdig, varselet om at den er ferdig sendes, og WashData lærer av syklusen. En syklus som er kortere enn Min. syklusvarighet, lagres fortsatt som avbrutt, med mindre apparatet allerede var stille og den har kjørt minst 55 % av et lært programs vanlige varighet og minst 2,5 min (5 s på en pumpe). Disse trykker på den: {users}.\n\nHvis en av dem trykker på den for å stoppe et program før tiden, så la den heller trykke på knappen \"Avbryt syklus\" for {device}. Den lagrer syklusen som avbrutt og sender ikke noe varsel om at syklusen er ferdig. Hvis det er \"Fullfør syklus\" som menes, kan du se bort fra dette. Dette forsvinner ved neste oppstart når ingenting lenger trykker på knappen."
+      "description": "Fra WashData 0.6.3 betyr knappen {finish} \"apparatet er ferdig\": syklusen lagres som ferdig, varselet om at den er ferdig sendes, og WashData lærer av syklusen. En syklus som er kortere enn Min. syklusvarighet, lagres fortsatt som avbrutt, med mindre apparatet allerede var stille og den har kjørt minst 55 % av et lært programs vanlige varighet og minst 2,5 min (5 s på en pumpe). Disse trykker på den: {users}.\n\nHvis en av dem trykker på den for å stoppe et program før tiden, så la den heller trykke på knappen \"Avbryt syklus\" for {device}. Den avslutter syklusen som avbrutt og sender ikke noe varsel om at syklusen er ferdig. Hvis det er \"Fullfør syklus\" som menes, kan du se bort fra dette. Dette forsvinner ved neste oppstart når ingenting lenger trykker på knappen."
     }
   },
   "exceptions": {

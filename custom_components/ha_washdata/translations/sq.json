@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Pragu i ngjashmërisë",
-          "description": "Ngjashmëria minimale (0,50-0,95) për të aplikuar etiketat. Lëreni bosh për të përdorur cilësimin Ngjashmëria e etiketimit automatik të pajisjes."
+          "description": "Ngjashmëria minimale për të aplikuar etiketat (0,50-0,95 në rrëshqitës, 0-1 nga YAML). Lëreni bosh për të përdorur cilësimin Ngjashmëria e etiketimit automatik të pajisjes."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Forco përfundimin e ciklit\" tani është \"Përfundo ciklin\"",
-      "description": "Që nga WashData 0.6.3, butoni {finish} do të thotë \"pajisja ka përfunduar\": cikli ruhet si i përfunduar, dërgohet njoftimi i përfundimit dhe WashData mëson prej tij. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse pajisja ishte tashmë e qetë dhe cikli ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar dhe të paktën 2,5 min (5 s te një pompë). E shtypin: {users}.\n\nNëse ndonjëri prej tyre e shtyp për të ndaluar një program para kohe, ndryshojeni që të shtypë në vend të tij butonin \"Anulo ciklin\" të pajisjes {device}, i cili e ruan ciklin si të ndërprerë dhe nuk dërgon njoftimin e përfundimit. Nëse vërtet synohet \"Përfundo ciklin\", shpërfilleni këtë mesazh. Ky mesazh zhduket në nisjen e ardhshme, kur asgjë nuk e shtyp më butonin."
+      "description": "Që nga WashData 0.6.3, butoni {finish} do të thotë \"pajisja ka përfunduar\": cikli ruhet si i përfunduar, dërgohet njoftimi i përfundimit dhe WashData mëson prej tij. Një cikël më i shkurtër se \"Kohëzgjatja min. e ciklit\" ruhet ende si i ndërprerë, përveç nëse pajisja ishte tashmë e qetë dhe cikli ka arritur të paktën 55% të kohëzgjatjes së zakonshme të një programi të mësuar dhe të paktën 2,5 min (5 s te një pompë). E shtypin: {users}.\n\nNëse ndonjëri prej tyre e shtyp për të ndaluar një program para kohe, ndryshojeni që të shtypë në vend të tij butonin \"Anulo ciklin\" të pajisjes {device}, i cili e mbyll ciklin si të ndërprerë dhe nuk dërgon njoftimin e përfundimit. Nëse vërtet synohet \"Përfundo ciklin\", shpërfilleni këtë mesazh. Ky mesazh zhduket në nisjen e ardhshme, kur asgjë nuk e shtyp më butonin."
     }
   },
   "exceptions": {

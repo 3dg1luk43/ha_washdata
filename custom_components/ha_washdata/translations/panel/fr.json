@@ -1638,7 +1638,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Nombre maximal de rappels",
-      "doc": "Le nombre maximal de rappels pour une charge. Après autant d'intervalles « Délai du rappel », la charge n'est plus considérée comme en attente de déchargement. 0 signifie sans limite : elle attend jusqu'à ce que le déchargement soit confirmé."
+      "doc": "Le nombre maximal de rappels pour une charge. 0 signifie sans limite : elle attend jusqu'à ce que le déchargement soit confirmé."
     },
     "notify_unload_message": {
       "label": "Message de rappel",
@@ -1825,6 +1825,7 @@
     "cycle_resumed": "Cycle repris",
     "marked_unloaded": "Marqué comme déchargé",
     "unload_nothing_waiting": "Rien n'attend d'être déchargé",
+    "unload_episode_changed": "Cette charge n'est plus en attente. Rien n'a été marqué comme déchargé.",
     "mark_unloaded_failed": "Échec du marquage comme déchargé : {error}",
     "cycle_trimmed": "Cycle rogné",
     "cycles_merged": "Cycles fusionnés",
@@ -1906,6 +1907,7 @@
     "store_already_shared": "Déjà sur la boutique communautaire sous le nom « {program} ».",
     "store_shared": "Partagé sur la boutique communautaire, en attente de révision.",
     "store_share_busy": "Une autre tâche est encore en cours sur cet appareil. Partagez à nouveau une fois qu'elle est terminée.",
+    "store_share_result_unknown": "Le partage est terminé, mais son résultat n'a pas pu être lu. Partagez à nouveau pour le voir : rien n'est envoyé deux fois.",
     "appliance_added": "Appareil ajouté, en attente d'approbation",
     "contrib_device_changed": "Ajouté à la boutique communautaire, mais l'appareil sélectionné a changé pendant que le formulaire était ouvert. Sélectionnez-le dans les Paramètres.",
     "brand_added": "Marque ajoutée, en attente d'approbation",

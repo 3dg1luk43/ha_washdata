@@ -1732,7 +1732,7 @@
     },
     "notify_unload_max_reminders": {
       "label": "Maksymalna Liczba Przypomnień",
-      "doc": "Największa liczba przypomnień dla jednego wsadu. Po tylu okresach „Opóźnienie Przypomnienia” wsad przestaje być uznawany za czekający na rozładunek. 0 oznacza brak limitu: czeka do potwierdzenia rozładunku."
+      "doc": "Największa liczba przypomnień dla jednego wsadu. 0 oznacza brak limitu: czeka do potwierdzenia rozładunku."
     },
     "notify_unload_message": {
       "label": "Wiadomość Przypomnienia",
@@ -1991,6 +1991,7 @@
     "cycle_resumed": "Cykl wznowiony",
     "marked_unloaded": "Oznaczono jako rozładowane",
     "unload_nothing_waiting": "Nic nie czeka na rozładunek",
+    "unload_episode_changed": "Ten wsad już nie czeka na rozładunek. Nic nie zostało oznaczone jako rozładowane.",
     "mark_unloaded_failed": "Nie udało się oznaczyć jako rozładowane: {error}",
     "cycle_trimmed": "Cykl przycięty",
     "cycles_merged": "Cykle połączyły się",
@@ -2072,6 +2073,7 @@
     "store_already_shared": "Już jest w sklepie społecznościowym jako \"{program}\".",
     "store_shared": "Udostępniono w sklepie społecznościowym, oczekuje na weryfikację.",
     "store_share_busy": "Na tym urządzeniu nadal trwa inne zadanie. Udostępnij ponownie, gdy się zakończy.",
+    "store_share_result_unknown": "Udostępnianie się zakończyło, ale nie udało się odczytać jego wyniku. Udostępnij ponownie, aby go zobaczyć: nic nie zostanie przesłane dwa razy.",
     "contrib_device_changed": "Dodano do sklepu społecznościowego, ale wybrane urządzenie zmieniło się, gdy formularz był otwarty. Wybierz je w Ustawieniach.",
     "appliance_added": "Urządzenie dodane, oczekuje na zatwierdzenie",
     "brand_added": "Marka dodana, oczekuje na zatwierdzenie",

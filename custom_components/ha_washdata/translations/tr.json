@@ -180,7 +180,7 @@
         },
         "confidence_threshold": {
           "name": "Benzerlik Eşiği",
-          "description": "Etiketleri uygulamak için minimum benzerlik (0,50-0,95). Cihazın Otomatik Etiket Benzerliği ayarını kullanmak için boş bırakın."
+          "description": "Etiketleri uygulamak için minimum benzerlik (kaydırıcıda 0,50-0,95, YAML'den 0-1). Cihazın Otomatik Etiket Benzerliği ayarını kullanmak için boş bırakın."
         }
       }
     },
@@ -531,7 +531,7 @@
   "issues": {
     "force_stop_is_finish": {
       "title": "{device}: \"Sonlandırma Döngüsünü Zorla\" artık \"Döngüyü Tamamla\" oldu",
-      "description": "WashData 0.6.3'ten itibaren {finish} düğmesi \"cihaz bitirdi\" anlamına gelir: döngü tamamlanmış olarak kaydedilir, bitiş bildirimi gönderilir ve WashData bundan öğrenir. Min. Döngü Süresi'nden kısa bir çalışma yine de kesintiye uğramış olarak kaydedilir; cihaz zaten sessizse ve çalışma WashData'nın öğrendiği bir programın olağan süresinin en az %55'i kadar ve en az 2,5 dk (pompada 5 sn) sürdüyse tamamlanmış sayılır. Bu düğmeye basanlar: {users}.\n\nBunlardan biri düğmeye bir programı erken durdurmak için basıyorsa, onu bunun yerine {device} cihazının \"Döngüyü İptal Et\" düğmesine basacak şekilde değiştirin. Bu düğme döngüyü kesintiye uğramış olarak kaydeder ve bitiş bildirimi göndermez. Amaç gerçekten \"Döngüyü Tamamla\" ise bu mesajı yok sayın. Düğmeye artık hiçbir şey basmadığında bu mesaj bir sonraki başlatmada kaybolur."
+      "description": "WashData 0.6.3'ten itibaren {finish} düğmesi \"cihaz bitirdi\" anlamına gelir: döngü tamamlanmış olarak kaydedilir, bitiş bildirimi gönderilir ve WashData bundan öğrenir. Min. Döngü Süresi'nden kısa bir çalışma yine de kesintiye uğramış olarak kaydedilir; cihaz zaten sessizse ve çalışma WashData'nın öğrendiği bir programın olağan süresinin en az %55'i kadar ve en az 2,5 dk (pompada 5 sn) sürdüyse tamamlanmış sayılır. Bu düğmeye basanlar: {users}.\n\nBunlardan biri düğmeye bir programı erken durdurmak için basıyorsa, onu bunun yerine {device} cihazının \"Döngüyü İptal Et\" düğmesine basacak şekilde değiştirin. Bu düğme döngüyü kesintiye uğramış olarak sonlandırır ve bitiş bildirimi göndermez. Amaç gerçekten \"Döngüyü Tamamla\" ise bu mesajı yok sayın. Düğmeye artık hiçbir şey basmadığında bu mesaj bir sonraki başlatmada kaybolur."
     }
   },
   "exceptions": {

@@ -1682,7 +1682,7 @@
         },
         "notify_unload_max_reminders": {
             "label": "最大提醒次数",
-            "doc": "每个周期最多发送的提醒次数。经过这么多个“提醒延迟”后，物品不再视为等待卸载。0 表示不限制：一直等待，直到卸载被确认。"
+            "doc": "每个周期最多发送的提醒次数。0 表示不限制：一直等待，直到卸载被确认。"
         },
         "notify_unload_message": {
             "label": "提醒消息",
@@ -1869,6 +1869,7 @@
         "cycle_resumed": "周期已恢复",
         "marked_unloaded": "已标记为已卸载",
         "unload_nothing_waiting": "没有等待卸载的物品",
+        "unload_episode_changed": "那批物品已不再等待卸载。没有任何物品被标记为已卸载。",
         "mark_unloaded_failed": "标记为已卸载失败：{error}",
         "cycle_trimmed": "周期已裁剪",
         "cycles_merged": "周期已合并",
@@ -1950,6 +1951,7 @@
         "store_already_shared": "此周期已在社区商店中，程序名为“{program}”。",
         "store_shared": "已分享到社区商店（等待审核）",
         "store_share_busy": "此设备上仍有另一项任务正在运行。请在其完成后重新分享。",
+        "store_share_result_unknown": "分享已完成，但无法读取其结果。重新分享即可查看结果，不会重复上传任何内容。",
         "appliance_added": "已添加家电（等待批准）",
         "brand_added": "已添加品牌（等待批准）",
         "profile_added": "已添加配置文件（等待批准）",
