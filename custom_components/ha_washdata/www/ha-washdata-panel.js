@@ -5376,17 +5376,41 @@ class HaWashdataPanel extends HTMLElement {
     // take over the form still on screen.
     const owner = (qEl || nEl || {}).dataset;
     if (!owner || owner.revCid !== String(m.cycleId)) return;
-    // A copy: m.ml is the shared ML index entry, so writing the draft into it
-    // showed unsaved values as saved after the dialog closed.
-    m.ml = { ...(m.ml || {}), ml_review: { ...((m.ml && m.ml.ml_review) || {}) } };
-    const rv = m.ml.ml_review;
-    if (qEl) rv.quality = qEl.value || '';
-    if (gEl) rv.golden = !!gEl.checked;
-    if (nEl) rv.notes = nEl.value || '';
-    rv.tags = Array.from(sr.querySelectorAll('.wd-cyc-rev-tag')).filter(cb => cb.checked).map(cb => cb.value);
+    // Only what the user changed since the form was painted: code that sets the
+    // dialog's state on purpose (an answer dropping the unsaved label) repaints
+    // next, and an untouched field must not read its old value back over it. A
+    // field written here is marked clean, so the next repaint leaves it to the state.
+    const selDefault = (s) => {
+      const o = Array.from(s.options).find(x => x.defaultSelected) || s.options[0];
+      return o ? o.value : '';
+    };
+    const selClean = (s) => {
+      const v = s.value;
+      Array.from(s.options).forEach(o => { o.defaultSelected = o.value === v; });
+      s.value = v;
+    };
+    const tagEls = Array.from(sr.querySelectorAll('.wd-cyc-rev-tag'));
+    const dirtyQ = !!qEl && qEl.value !== selDefault(qEl);
+    const dirtyG = !!gEl && gEl.checked !== gEl.defaultChecked;
+    const dirtyN = !!nEl && nEl.value !== nEl.defaultValue;
+    const dirtyT = tagEls.some(cb => cb.checked !== cb.defaultChecked);
+    const dirtyL = !!lEl && lEl.value !== selDefault(lEl);
+    if (dirtyQ || dirtyG || dirtyN || dirtyT) {
+      // A copy: m.ml is the shared ML index entry, so writing the draft into it
+      // showed unsaved values as saved after the dialog closed.
+      m.ml = { ...(m.ml || {}), ml_review: { ...((m.ml && m.ml.ml_review) || {}) } };
+      const rv = m.ml.ml_review;
+      if (dirtyQ) { rv.quality = qEl.value || ''; selClean(qEl); }
+      if (dirtyG) { rv.golden = !!gEl.checked; gEl.defaultChecked = gEl.checked; }
+      if (dirtyN) { rv.notes = nEl.value || ''; nEl.defaultValue = nEl.value; }
+      if (dirtyT) {
+        rv.tags = tagEls.filter(cb => cb.checked).map(cb => cb.value);
+        tagEls.forEach(cb => { cb.defaultChecked = cb.checked; });
+      }
+    }
     // The unsaved choice lives apart from curve.profile_name (#469): that field is
     // the label on record, which the save compares against and the tile shows.
-    if (lEl) m.reviewLabel = lEl.value || '';
+    if (dirtyL) { m.reviewLabel = lEl.value || ''; selClean(lEl); }
   }
 
   _buildHtml() {

@@ -30,6 +30,7 @@ test('Notifications holds the Unload Reminder group, in order', async ({ page })
     'notify_unload_enabled',
     'notify_unload_delay_minutes',
     'notify_unload_repeat',
+    'notify_unload_max_reminders',
     'notify_unload_message',
   ]);
   await expect(page.locator('input[data-opt="notify_unload_delay_minutes"]').first()).toHaveAttribute('min', '1');
