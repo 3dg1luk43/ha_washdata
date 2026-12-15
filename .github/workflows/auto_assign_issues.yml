@@ -58,8 +58,11 @@ jobs:
               const withoutFences = text => {
                 const kept = [];
                 let fence = null;
+                let comment = false;
                 for (const line of text.split(/\r?\n/)) {
-                  const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                  // An HTML comment block runs from a line starting `<!--` to the line holding
+                  // `-->`; GitHub does not render it (PR #558 review).
+                  if (comment) { if (line.includes('-->')) comment = false; continue; }
                   if (fence) {
                     // Closed only by a run of the opening character, no shorter, then
                     // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
@@ -67,7 +70,11 @@ jobs:
                     if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
                     continue;
                   }
+                  // A backtick in a backtick opener's info string: not a fence (CommonMark).
+                  const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
                   if (m) { fence = m[1]; continue; }
+                  const open = line.match(/^ {0,3}<!--/);
+                  if (open) { comment = !line.slice(open[0].length).includes('-->'); continue; }
                   kept.push(line);
                 }
                 return kept.join('\n');

@@ -103,8 +103,11 @@ jobs:
             const withoutFences = text => {
               const kept = [];
               let fence = null;
+              let comment = false;
               for (const line of text.split(/\r?\n/)) {
-                const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                // An HTML comment block runs from a line starting `<!--` to the line holding
+                // `-->`; GitHub does not render it (PR #558 review).
+                if (comment) { if (line.includes('-->')) comment = false; continue; }
                 if (fence) {
                   // Closed only by a run of the opening character, no shorter, then
                   // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
@@ -112,7 +115,11 @@ jobs:
                   if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
                   continue;
                 }
+                // A backtick in a backtick opener's info string: not a fence (CommonMark).
+                const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
                 if (m) { fence = m[1]; continue; }
+                const open = line.match(/^ {0,3}<!--/);
+                if (open) { comment = !line.slice(open[0].length).includes('-->'); continue; }
                 kept.push(line);
               }
               return kept.join('\n');
@@ -237,6 +244,21 @@ jobs:
                 }
 
                 let postedNotice = null;
+                // This run's notice, withdrawn whenever the issue is kept after
+                // all: it would still tell the author to open a new issue, and
+                // nothing revisits it (PR #558 review).
+                const withdrawNotice = async () => {
+                  const postedId = postedNotice && postedNotice.data && postedNotice.data.id;
+                  if (!postedId) return;
+                  await github.rest.issues.deleteComment({ owner, repo, comment_id: postedId }).catch(e => {
+                    if (e.status !== 404) console.warn(`#${issue.number}: could not withdraw the notice: ${e.message}`);
+                  });
+                };
+                // A failed duplicate cleanup is reported but must not skip the
+                // checks and the close below (PR #558 review).
+                const dedupe = () => dedupeNotices(issue.number).catch(e => {
+                  core.warning(`#${issue.number}: could not remove duplicate notices: ${e.message}`);
+                });
                 if (!alreadyNoticed) {
                   postedNotice = await github.rest.issues.createComment({
                     owner, repo, issue_number: issue.number,
@@ -256,10 +278,10 @@ jobs:
                   });
                   // The opened-event run and a sweep can both read no notice and both
                   // post one: the older stays (PR #558 review).
-                  await dedupeNotices(issue.number);
+                  await dedupe();
                 } else if (notices.length > 1) {
                   // Copies an earlier cleanup failed to remove (PR #558 review).
-                  await dedupeNotices(issue.number);
+                  await dedupe();
                 }
 
                 if (context.eventName === 'schedule') {
@@ -271,6 +293,7 @@ jobs:
                   });
                   if (last.some(c => EXEMPT.includes(c.author_association) &&
                       (c.user || {}).type !== 'Bot')) {
+                    await withdrawNotice();
                     console.log(`#${issue.number}: a maintainer commented - leaving it.`);
                     continue;
                   }
@@ -282,6 +305,7 @@ jobs:
                   });
                   const author = (issue.user || {}).login;
                   if (lastEvents.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
+                    await withdrawNotice();
                     console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
                     continue;
                   }
@@ -293,6 +317,7 @@ jobs:
                     const lastNoticedAt = Math.min(...lastNotices.map(c => Date.parse(c.created_at) || 0));
                     if (lastEvents.some(e =>
                       e.event === 'closed' && (Date.parse(e.created_at) || 0) >= lastNoticedAt)) {
+                      await withdrawNotice();
                       console.log(`#${issue.number}: closed before and open again - leaving it.`);
                       continue;
                     }
@@ -306,15 +331,9 @@ jobs:
                 })).data;
                 if (final.state !== 'open' || usedTemplate(final).used ||
                     (context.eventName === 'schedule' && labelNames(final).length > 0)) {
-                  // The author restored the form after this run's notice: it would
-                  // still tell them to open a new issue, and neither an edit nor the
-                  // next sweep revisits it. Withdraw it (PR #558 review).
-                  const postedId = postedNotice && postedNotice.data && postedNotice.data.id;
-                  if (postedId && final.state === 'open' && usedTemplate(final).used) {
-                    await github.rest.issues.deleteComment({ owner, repo, comment_id: postedId }).catch(e => {
-                      if (e.status !== 404) console.warn(`#${issue.number}: could not withdraw the notice: ${e.message}`);
-                    });
-                  }
+                  // Kept open (the form restored, a maintainer's label): this run's
+                  // notice goes. Closed by someone else, it stays (PR #558 review).
+                  if (final.state === 'open') await withdrawNotice();
                   console.log(`#${issue.number}: changed before the close - leaving it.`);
                   continue;
                 }
@@ -476,8 +495,11 @@ jobs:
             const withoutFences = text => {
               const kept = [];
               let fence = null;
+              let comment = false;
               for (const line of text.split(/\r?\n/)) {
-                const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+                // An HTML comment block runs from a line starting `<!--` to the line holding
+                // `-->`; GitHub does not render it (PR #558 review).
+                if (comment) { if (line.includes('-->')) comment = false; continue; }
                 if (fence) {
                   // Closed only by a run of the opening character, no shorter, then
                   // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
@@ -485,7 +507,11 @@ jobs:
                   if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
                   continue;
                 }
+                // A backtick in a backtick opener's info string: not a fence (CommonMark).
+                const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
                 if (m) { fence = m[1]; continue; }
+                const open = line.match(/^ {0,3}<!--/);
+                if (open) { comment = !line.slice(open[0].length).includes('-->'); continue; }
                 kept.push(line);
               }
               return kept.join('\n');

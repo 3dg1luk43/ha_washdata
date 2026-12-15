@@ -57,7 +57,7 @@ devtools/verify.sh                      # generated files, docs_check, fast suit
 devtools/verify.sh full                 # pre-push: + slow, E2E min, release_check --skip-tests, end_gate --check, eval gate (~10 min cold; unchanged stages report `cached`)
 devtools/verify.sh full --box           # + the real-HA box, last and alone (never by default; the summary names files that need it)
 devtools/verify.sh full --no-cache      # every stage regardless of the cache (before a release)
-devtools/release_check.sh [--fix] [--skip-tests] [--full] [--tag vX.Y.Z]   # release preflight; what CI runs
+devtools/release_check.sh --full --tag v0.6.3   # release preflight (CI runs it with --tag); also --fix, --skip-tests
 
 node devtools/build_panel.mjs           # REQUIRED after editing www/*.js
 node devtools/build_panel.mjs --check   # read-only: fails if the built files are stale

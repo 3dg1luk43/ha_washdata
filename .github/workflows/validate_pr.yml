@@ -177,9 +177,9 @@ jobs:
               /What problem does this solve, and how\?/i,
               /How did you verify this\? Include HA version/i,
               /must already have the `accepted` label/i,
-              // The Testing section's own checkbox: Description and Testing kept
-              // with it is the template, trimmed (PR #558 review).
-              /^[ \t]*-[ \t]*\[[ xX]\][ \t]*`\.\/run_tests\.sh` passes/im,
+              // The Testing section's own checkboxes: Description and Testing kept
+              // with any of them is the template, trimmed (PR #558 review).
+              /^[ \t]*-[ \t]*\[[ xX]\][ \t]*(`\.\/run_tests\.sh` passes|Tests added or updated|Manually verified)/im,
               // The Notes section's own prompt, kept (PR #558 review).
               /Anything else worth knowing\. Screenshots welcome for UI changes/i,
             ];
@@ -878,6 +878,13 @@ jobs:
                   }
                 }
 
+                // The warning removed and applied again during the lookups above: the
+                // new one has its own grace (PR #558 review). Read before the PR's
+                // last read, so a change made while it runs is still seen below.
+                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
+                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
+                  continue;
+                }
                 // The PR as it is after every lookup above: a description filled in,
                 // a warning removed or the body changed while they ran is not closed
                 // on the older read; a changed body is checked next run (PR #558
@@ -912,13 +919,6 @@ jobs:
                   console.log(`Skipped PR #${pr.number} - its diff changed while its files were read; checked next run.`);
                   continue;
                 }
-                // The warning removed and applied again during the lookups above: the
-                // new one has its own grace (PR #558 review).
-                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
-                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
-                  continue;
-                }
-
                 await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
                 closed.add(pr.number);
                 console.log(`Closed PR #${pr.number} (${pr.title}) - rule: "${rule.label}".`);

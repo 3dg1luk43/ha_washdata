@@ -56,6 +56,9 @@ for (const it of spec.items || []) {
     // GitHub's `since` filters on the last update, not the creation (PR #558 review).
     updated_at: it.updated_at || it.created_at || spec.now || '2026-12-10T00:00:00Z',
     pull_request: it.pull_request || null,
+    // Kept, or a hook setting the same revision looks like a push (PR #558 review).
+    head_sha: it.head_sha,
+    base_sha: it.base_sha,
     files: it.files || [],
     events: (it.events || []).map(e => ({ ...e })),
     comments: (it.comments || []).map(c => ({
