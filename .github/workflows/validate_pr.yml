@@ -531,7 +531,14 @@ jobs:
                 const PING_MARKER = `<!-- washdata-pending-approval-ping:pr-${prNumber} -->`;
                 try {
                   const issueComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issue.number, per_page: 100 });
-                  if (issueComments.some(c => isNotice(c, PING_MARKER))) continue; // pinged already
+                  if (issueComments.some(c => isNotice(c, PING_MARKER))) {
+                    // Pinged already. Two runs can each post one, and a failed
+                    // cleanup left both: retry it here (PR #558 review).
+                    if (issueComments.filter(c => isNotice(c, PING_MARKER)).length > 1) {
+                      await dedupeNotice(issue.number, PING_MARKER);
+                    }
+                    continue;
+                  }
                   await github.rest.issues.createComment({
                     owner,
                     repo,

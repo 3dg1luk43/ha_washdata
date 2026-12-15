@@ -265,6 +265,18 @@ jobs:
                     console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
                     continue;
                   }
+                  // Closed after the notice and open again while the sweep ran (the
+                  // author reopened it on purpose): the same check as before the
+                  // notice, on the latest reads (PR #558 review).
+                  const lastNotices = last.filter(isNotice);
+                  if (lastNotices.length) {
+                    const lastNoticedAt = Math.min(...lastNotices.map(c => Date.parse(c.created_at) || 0));
+                    if (lastEvents.some(e =>
+                      e.event === 'closed' && (Date.parse(e.created_at) || 0) >= lastNoticedAt)) {
+                      console.log(`#${issue.number}: closed before and open again - leaving it.`);
+                      continue;
+                    }
+                  }
                 }
                 // A maintainer may have labelled it, or the author restored the
                 // template, while the notice was posted: the same checks once
