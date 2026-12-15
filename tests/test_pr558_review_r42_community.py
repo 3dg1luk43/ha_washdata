@@ -77,3 +77,57 @@ async def test_an_opt_out_during_the_read_back_sends_no_config_read() -> None:
                        "status": dev["status"]["stringValue"]}, res
         assert _config_reads(s) == [], s.gets
         assert len(s.gets) == 1 and len(_commits(s)) == 1
+
+
+# ── 4. promotion: a device is never approved without its brand's credit (body
+# store_client.py 2121) ──
+
+from tests.test_item_745_store_counters import _bump  # noqa: E402
+
+_PENDING_BOSCH = {"confirmCount": {"integerValue": "5"}, "status": {"stringValue": "pending"},
+                  "brand_lc": {"stringValue": "bosch"}}
+_BOSCH_AT_FOUR = {"status": {"stringValue": "pending"}, "approvedDeviceCount": {"integerValue": "4"}}
+
+
+async def test_a_failed_credited_promotion_leaves_the_device_pending_for_a_retry() -> None:
+    """The combined promote + credit commit fails (a 503) while the brand exists.
+    The device-only fallback approved it without the credit, and no later
+    confirmation can credit an approved device: the brand stayed at four of five.
+    Now the device stays pending, and confirming again commits both."""
+    s = _confirm_session(_PENDING_BOSCH)
+    s.queue_post(_Resp(503, {"error": {"status": "UNAVAILABLE"}}))  # promote + credit
+    s.queue_get(_Resp(200, {"name": ".../brands/bosch", "fields": _BOSCH_AT_FOUR}))
+    c = _client(s)
+    res = await c.confirm_device("rt", "u1", "d1")
+    assert res["status"] == "pending"
+    assert len(_commits(s)) == 2  # the confirmation and the failed combined commit only
+
+    retry = _confirm_session(_PENDING_BOSCH)
+    retry._post_queue[1] = _Resp(409, {"error": {"status": "ALREADY_EXISTS"}})  # noqa: SLF001
+    retry.queue_post(_Resp(200, {}))  # promote + credit
+    c2 = _client(retry)
+    assert (await c2.confirm_device("rt", "u1", "d1"))["status"] == "approved"
+    promote = _commits(retry)[1]
+    assert _bump(promote[1]) == ("brands/bosch", "approvedDeviceCount", "lastApprovedDeviceId", "d1")
+
+
+async def test_a_device_whose_brand_is_missing_is_still_promoted_alone() -> None:
+    """The fallback's own case: no brand document to credit."""
+    s = _confirm_session(_PENDING_BOSCH)
+    s.queue_post(_Resp(403, {"error": {"status": "PERMISSION_DENIED"}}))  # promote + credit
+    s.queue_get(_Resp(404, {}))  # brands/bosch
+    s.queue_post(_Resp(200, {}))  # promote alone
+    s.queue_get(_Resp(404, {}))  # the brand check after promotion
+    c = _client(s)
+    assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "approved"
+    alone = _commits(s)[-1]
+    assert len(alone) == 1 and alone[0]["updateMask"] == {"fieldPaths": ["status"]}
+
+
+async def test_an_unreadable_brand_after_a_failed_promotion_keeps_the_device_pending() -> None:
+    s = _confirm_session(_PENDING_BOSCH)
+    s.queue_post(_Resp(503, {}))  # promote + credit
+    s.queue_get(_Resp(503, {}))   # brands/bosch: no answer
+    c = _client(s)
+    assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "pending"
+    assert len(_commits(s)) == 2

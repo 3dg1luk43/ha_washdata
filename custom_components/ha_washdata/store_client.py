@@ -2102,10 +2102,14 @@ class StoreClient:
             }]
             # Credit the brand in the same commit, as the website does: its approved-device
             # count is what auto-approves the brand, and the rule checks this very device
-            # flips to approved. Missing until 0.6.3 (item 745). If the brand write is
-            # refused (e.g. no brand doc), the device is still promoted on its own.
+            # flips to approved. Missing until 0.6.3 (item 745). The device is promoted on
+            # its own only when there is no brand doc to credit: the rule accepts the
+            # credit whenever the promotion itself is allowed and the brand exists, and
+            # an approved device can never be credited later, so any other failure
+            # leaves it pending for the next confirmation to retry (PR #558 review).
             b_lc = str(dev.get("brand_lc") or "")
             credited = False
+            alone = True
             if b_lc and "/" not in b_lc:
                 credit = {
                     "update": {"name": self._doc_path(f"brands/{b_lc}"),
@@ -2115,7 +2119,11 @@ class StoreClient:
                     "currentDocument": {"exists": True},
                 }
                 credited = _may() and (await self._commit(token, [*promote, credit]))[0]
-            if credited or (_may() and (await self._commit(token, promote))[0]):
+                alone = False
+                if not credited and _may():
+                    brand_doc, reached = await self._fetch_doc(f"brands/{_seg(b_lc)}")
+                    alone = reached and brand_doc is None
+            if credited or (alone and _may() and (await self._commit(token, promote))[0]):
                 status = "approved"
                 self._status_overrides[device_id] = (
                     status, time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"

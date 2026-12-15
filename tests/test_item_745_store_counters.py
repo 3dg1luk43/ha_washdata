@@ -194,22 +194,21 @@ async def test_brand_below_threshold_stays_pending():
     assert len(_commits(s)) == 2  # confirm, promote+credit; no brand flip
 
 
-async def test_refused_brand_credit_still_promotes_the_device_and_checks_the_brand():
-    """The device is promoted alone, and a brand that already qualifies is still
-    approved (website parity: it checks after every device promotion)."""
+async def test_a_refused_brand_credit_on_an_existing_brand_leaves_the_device_pending():
+    """The store rule accepts the credit whenever the promotion itself is allowed
+    and the brand exists, so a refusal there is not a missing brand: the device is
+    not promoted alone (it could never be credited once approved, PR #558 review
+    round 42); the next confirmation retries both. A missing brand still promotes
+    it alone (``tests/test_pr558_review_r42_community.py``)."""
     s = _confirm_session(
         {"confirmCount": {"integerValue": "5"}, "status": {"stringValue": "pending"},
          "brand_lc": {"stringValue": "bosch"}},
         brand_fields={"status": {"stringValue": "pending"}, "approvedDeviceCount": {"integerValue": "6"}},
     )
     s.queue_post(_Resp(403, {"error": {"status": "PERMISSION_DENIED"}}))  # promote + credit
-    s.queue_post(_Resp(200, {}))                                          # promote alone
-    s.queue_post(_Resp(200, {}))                                          # brand status flip
     c = _client(s)
-    assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "approved"
-    promote_alone, flip = _commits(s)[-2:]
-    assert len(promote_alone) == 1 and promote_alone[0]["updateMask"] == {"fieldPaths": ["status"]}
-    assert flip[0]["update"]["name"].endswith("/documents/brands/bosch")
+    assert (await c.confirm_device("rt", "u1", "d1"))["status"] == "pending"
+    assert len(_commits(s)) == 2  # the confirmation and the refused combined commit
 
 
 async def test_a_later_confirm_of_an_approved_device_retries_the_brand_flip():
