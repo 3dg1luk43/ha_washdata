@@ -147,8 +147,11 @@ echo
 echo "== Repairs names an automation that presses Force End Cycle (item 757)"
 # The box loads no automations; this throwaway config does (up.sh --fresh resets it).
 # On --reuse the box's own automations stay loaded beside this run's two, and both
-# files are put back when the check exits (PR #558 review).
+# files are put back when the check exits (PR #558 review). Once the box has loaded
+# them it is restarted on the restored files: Repairs reads the loaded automations,
+# so the two and their warning outlived the check (PR #558 review).
 AUTOMATIONS="$HERE/config/automations.yaml"
+LOADED=0
 CONF_BACKUP=$(mktemp)
 cp "$HERE/config/configuration.yaml" "$CONF_BACKUP"
 AUTO_BACKUP=""
@@ -165,6 +168,11 @@ restore_config() {
     rm -f "$AUTOMATIONS"
   fi
   rm -f "$CONF_BACKUP"
+  if [ "$LOADED" = 1 ]; then
+    # Reported, not failed: under set -e a failing command here sets the run's exit status.
+    "${HACTL[@]}" restart > /dev/null \
+      || echo "  note: the box did not restart; restart it before the next Repairs check"
+  fi
 }
 trap restore_config EXIT
 grep -q '^automation:' "$HERE/config/configuration.yaml" \
@@ -201,6 +209,7 @@ cat >> "$AUTOMATIONS" <<YAML
       entity_id: $REG_F
       type: press
 YAML
+LOADED=1
 "${HACTL[@]}" restart > /dev/null
 # HA rotated the log at the restart: the Finish and Cancel boot is now .log.1.
 "$HERE/log_check.sh" --previous || FAIL=1

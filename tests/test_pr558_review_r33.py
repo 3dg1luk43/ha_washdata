@@ -266,7 +266,8 @@ def test_every_replay_skipped_keeps_its_rows(tmp_path, monkeypatch, capsys) -> N
                         lambda _job: [{"device_type": "dryer", "skipped": True}])
     out = tmp_path / "rows.json"
     assert dme.main(["--switching", "--json", str(out)]) == 2
-    assert "every replay skipped: 1 (dryer 1)" in capsys.readouterr().err
+    # Round 42: each reason named apart (an undetected run is not a skipped one).
+    assert "replays skipped: 1 (dryer 1)" in capsys.readouterr().err
     assert json.loads(out.read_text()) == [{"device_type": "dryer", "skipped": True}]
 
 

@@ -530,22 +530,29 @@ def _print_bypass(total: Counter, loo: bool) -> None:
     )
 
 
+def _unscored_lines(rows: list[dict[str, Any]]) -> list[str]:
+    """One line per reason a replay gave nothing to score, with its count per
+    device type: a failed replay, every piece discarded, no cycle detected."""
+    out: list[str] = []
+    for key, text in (
+        ("skipped", "replays skipped"),
+        ("no_kept", "replays with no kept piece (every piece discarded)"),
+        ("undetected", "replays never detected (no cycle started)"),
+    ):
+        per = Counter(str(r.get("device_type")) for r in rows if r.get(key))
+        if per:
+            out.append(f"{text}: {sum(per.values())} ("
+                       + ", ".join(f"{k} {v}" for k, v in sorted(per.items())) + ")")
+    return out
+
+
 def _print_switching(rows: list[dict[str, Any]], loo: bool) -> None:
-    skipped = Counter(str(r.get("device_type")) for r in rows if r.get("skipped"))
-    no_kept = Counter(str(r.get("device_type")) for r in rows if r.get("no_kept"))
-    undetected = Counter(str(r.get("device_type")) for r in rows if r.get("undetected"))
+    unscored = _unscored_lines(rows)
     rows = [r for r in rows if not (r.get("skipped") or r.get("no_kept") or r.get("undetected"))]
     print(f"live switching replay ({'LOO' if loo else 'IN-SAMPLE (flattering)'}),"
           " labelled cycles")
-    if skipped:
-        per = ", ".join(f"{k} {v}" for k, v in sorted(skipped.items()))
-        print(f"replays skipped: {sum(skipped.values())} ({per})")
-    if no_kept:
-        per = ", ".join(f"{k} {v}" for k, v in sorted(no_kept.items()))
-        print(f"replays with no kept piece (every piece discarded): {sum(no_kept.values())} ({per})")
-    if undetected:
-        per = ", ".join(f"{k} {v}" for k, v in sorted(undetected.items()))
-        print(f"replays never detected (no cycle started): {sum(undetected.values())} ({per})")
+    for line in unscored:
+        print(line)
     hdr = (f"{'scope':<18}{'n':>5}{'commit':>8}{'1st right':>11}{'end right':>11}"
            f"{'notify':>8}{'sw/cyc':>8}{'rev/cyc':>9}{'rec/cyc':>9}{'w->r':>6}{'r->w':>6}{'commit@':>9}"
            f"{'min':>6}")
@@ -644,12 +651,12 @@ def main(argv: list[str] | None = None) -> int:
             not (r.get("skipped") or r.get("no_kept") or r.get("undetected")) for r in rows
         ):
             if rows:
-                # Every replay failed: said as such, and its rows kept, not taken
-                # for a corpus with nothing to replay (PR #558 review).
-                per = Counter(str(r.get("device_type")) for r in rows)
-                print(f"every replay skipped: {len(rows)} ("
-                      + ", ".join(f"{k} {v}" for k, v in sorted(per.items())) + ")",
-                      file=sys.stderr)
+                # Nothing to score: why, per reason (a replay that ran and detected
+                # no cycle is not a skipped one), and its rows kept, not taken for
+                # a corpus with nothing to replay (PR #558 review).
+                print(f"no replay scored: {len(rows)}", file=sys.stderr)
+                for line in _unscored_lines(rows):
+                    print(line, file=sys.stderr)
                 if args.json:
                     Path(args.json).write_text(json.dumps(rows, indent=1), encoding="utf-8")
             else:

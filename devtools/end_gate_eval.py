@@ -516,6 +516,37 @@ def _halt_level(stop: float, level: str) -> float:
     return min(max(4.5, stop + 0.5), standby_near_stop_ceiling(stop) - 0.5)
 
 
+def _source_synthetic(cycle: dict[str, Any]) -> list[float] | None:
+    """``cycle``'s watchdog rows (``synthetic_offsets``) as offsets on its trace's
+    clock, or None when it does not list them (provenance unknown)."""
+    from custom_components.ha_washdata import time_utils  # noqa: PLC0415
+
+    start = cycle.get("start_time")
+    return time_utils.normalize_synthetic_offsets(
+        cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
+        start if isinstance(start, str) else None,
+    )
+
+
+def _keep_synthetic(
+    out: dict[str, Any], src: list[float] | None, kept: list[tuple[float, float]],
+) -> None:
+    """List as ``out``'s watchdog rows the source's ``src`` among ``kept``, given
+    as ``(source offset, new offset)`` pairs; the rows an arm adds are the plug's.
+    A source that does not list its rows leaves ``out`` without the list
+    (provenance unknown). Dropped, a later ``--cadence`` pass read a watchdog 0 W
+    as a plug report (PR #558 review)."""
+    from custom_components.ha_washdata import time_utils  # noqa: PLC0415
+
+    if src is None:
+        out.pop(time_utils.SYNTHETIC_OFFSETS_KEY, None)
+        return
+    keys = {time_utils.offset_key(t) for t in src}
+    out[time_utils.SYNTHETIC_OFFSETS_KEY] = sorted(
+        new for old, new in kept if time_utils.offset_key(old) in keys
+    )
+
+
 def _with_halt(
     cycle: dict[str, Any], pts: list[tuple[float, float]], stop: float,
     at: float, length: str, level: float,
@@ -535,11 +566,13 @@ def _with_halt(
         t0 = active[-1] + step
         head = [[float(t), float(p)] for t, p in pts if t <= active[-1]]
         tail = [[t0 + length_s, 0.0], [t0 + length_s + 600.0, 0.0]]
+        moved: list[tuple[float, float]] = []
         yard = span
     else:
         t0 = active[0] + at * span
         head = [[float(t), float(p)] for t, p in pts if t < t0]
         tail = [[float(t) + length_s, float(p)] for t, p in pts if t >= t0]
+        moved = [(float(t), float(t) + length_s) for t, _p in pts if t >= t0]
         yard = span + length_s
     plateau = []
     t, k = t0, 0
@@ -549,7 +582,8 @@ def _with_halt(
         k += 1
     out = dict(cycle)
     out["power_data"] = head + plateau + tail
-    out.pop("synthetic_offsets", None)  # rows moved and added: provenance unknown
+    # The kept rows keep their marks, moved with the rows the plateau shifted.
+    _keep_synthetic(out, _source_synthetic(cycle), [(t, t) for t, _p in head] + moved)
     return out, t0, t0 + length_s, yard
 
 
@@ -579,7 +613,7 @@ def _with_tumble_tail(
         t += 37.0
     tailed = dict(cycle)
     tailed["power_data"] = out
-    tailed.pop("synthetic_offsets", None)  # rows added: provenance unknown
+    _keep_synthetic(tailed, _source_synthetic(cycle), [(t, t) for t, _p in out[: end + 1]])
     return tailed
 
 
@@ -631,11 +665,7 @@ def _with_cadence(
     # report the replay's own watchdog emulation fills the silence.
     from custom_components.ha_washdata import time_utils  # noqa: PLC0415
 
-    start = cycle.get("start_time")
-    synthetic = time_utils.normalize_synthetic_offsets(
-        cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
-        start if isinstance(start, str) else None,
-    ) or []
+    synthetic = _source_synthetic(cycle) or []
     if synthetic:
         keys = {time_utils.offset_key(t) for t in synthetic}
         pts = [p for p in pts if time_utils.offset_key(p[0]) not in keys]
@@ -768,11 +798,7 @@ def _with_standby_tail(
     out["power_data"] = head + tail + [[t1, 0.0], [t1 + 600.0, 0.0]]
     from custom_components.ha_washdata import time_utils  # noqa: PLC0415
 
-    start = cycle.get("start_time")
-    src = time_utils.normalize_synthetic_offsets(
-        cycle.get(time_utils.SYNTHETIC_OFFSETS_KEY), cycle.get("power_data") or [],
-        start if isinstance(start, str) else None,
-    )
+    src = _source_synthetic(cycle)
     if cadence == "keepalive" or src is not None:
         # Also with nothing injected: the head's provenance is still known (PR #558
         # review). Items 742 / 744: the keepalives are the watchdog's rows, not the plug's,
@@ -941,7 +967,8 @@ def _simulate(
     0 W report (PR #558 review: 0 W reports every 30 s were a plug that never went
     silent), until it closes or ``_TAIL_VERIFIED_PAUSE_CAP_S`` (the watchdog's
     longest silence) after its last reading, where it is force-ended, at that
-    deadline. Neither stage runs past it. A cycle the tail closes replays exactly
+    deadline (``deadline_flush``: no measured close, :func:`_measured_close`).
+    Neither stage runs past it. A cycle the tail closes replays exactly
     as before.
     """
     # Every event of this replay: the Playground keeps 300 per cycle, and a replay
@@ -1021,6 +1048,7 @@ def _simulate_all_events(
         sim.run_tail()
     finally:
         del sim.tail_step, det.force_end
+    deadline = False
     if det.state in _RUN_STATES and not sim._aborted:  # noqa: SLF001
         # The plug then falls silent, as live: the watchdog's own ticks on their
         # phase (flat power, standby band, ghost) and its keepalives of the last
@@ -1046,11 +1074,36 @@ def _simulate_all_events(
             # Open at the deadline: force-ended there, no step past it (PR #558 review).
             sim.cursor["t"] = (cap - sim.base).total_seconds()
             det.force_end(cap, gate=EndGate.REPLAY_FLUSH)
+            deadline = True
     elif flush:
         end = min(flush[0], cap)
         sim.cursor["t"] = (end - sim.base).total_seconds()
         det.force_end(end, gate=EndGate.REPLAY_FLUSH)
-    return sim.finalize()
+    payload = sim.finalize()
+    if deadline:
+        # The harness closed it, not an end gate: no measured close (PR #558 review).
+        payload["deadline_flush"] = True
+    # Each kept end and the programme displayed there, in order: the outcome's
+    # match is the longest piece's (PR #558 review).
+    kept = [
+        {"t": ce.get("t"), "program": ce.get("program"),
+         "expected": ce.get("expected"), "confidence": ce.get("confidence")}
+        for ce, why in zip(getattr(sim, "cycle_ends", ()), getattr(sim, "discarded", ()))
+        if why is None
+    ]
+    if kept:
+        payload["kept_ends"] = kept
+    return payload
+
+
+def _measured_close(sim: dict[str, Any]) -> float | None:
+    """The detector's close of the replay's last piece (:func:`_end_offset`), or
+    None when the replay was still open at the watchdog deadline: its
+    ``REPLAY_FLUSH`` there is the harness's, and live a watchdog force-end this
+    replay does not model would close it at another time (PR #558 review)."""
+    if sim.get("deadline_flush"):
+        return None
+    return _end_offset(sim.get("events") or [])
 
 
 def _active_span(points: list[tuple[float, float]], stop: float) -> float:
@@ -1443,7 +1496,7 @@ def _replay_export(
         out = sim.get("outcome") or {}
         final = out.get("final_duration_s")
         events = sim.get("events") or []
-        end_t = _end_offset(events)
+        end_t = _measured_close(sim)
         first_end = next(
             (float(ev.get("t") or 0.0) for ev in events if ev.get("type") == "finished"),
             None,
@@ -1586,6 +1639,9 @@ def _replay_export(
             "aw_restarts": aw_restarts,
             "finishes_s": [round(t, 1) for t in finishes],
             "finish_reasons": finish_reasons,
+            # Still open at the watchdog deadline: its last finish is the harness's
+            # flush, so the row has no close (PR #558 review).
+            "deadline_flush": bool(sim.get("deadline_flush")),
             "sb_via": (_AC.get("sb_via") or [None])[0],
             "user_pause": bool(user_pause and halt_s is not None),
             # The cycle-end label verdict of the longest detected piece (item 514).

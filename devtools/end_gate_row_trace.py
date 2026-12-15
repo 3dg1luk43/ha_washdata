@@ -253,12 +253,29 @@ def _print_row(
         "aw_entry", "aw_restarts", "last_high_s", "label_profile", "label_reason",
     )
     print(json.dumps({k: row.get(k) for k in keys}))
-    for name in {row.get("label"), row.get("matched_profile")} - {None}:
+    # The row's match and label are the longest kept piece's (``playground.finalize``);
+    # the first finish this trace explains may be another piece's (PR #558 review).
+    ends = captured["out"].get("kept_ends") or []
+    first_prog = ends[0].get("program") if ends else None
+    if ends:
+        e = ends[0]
+        print(f"first finish at {float(e.get('t') or 0.0) / 60:.2f}m: programme {first_prog!r} "
+              f"(expected {e.get('expected')}, confidence {e.get('confidence')})")
+    if int(row.get("detected_count") or 0) > 1:
+        print("matched_profile, confidence, final_duration_s, label_profile, label_reason: "
+              "the longest kept piece's, not the first finish's")
+    roles: dict[str, list[str]] = {}
+    for role, name in (("label", row.get("label")),
+                       ("longest kept piece", row.get("matched_profile")),
+                       ("first finish", first_prog)):
+        if name is not None:
+            roles.setdefault(name, []).append(role)
+    for name, named in roles.items():
         prof = (store.get_profiles() or {}).get(name) or {}
         env = store.get_envelope(name) if hasattr(store, "get_envelope") else None
         env = env or {}
         print(
-            f"profile {name!r}: avg_duration {prof.get('avg_duration')}  "
+            f"profile {name!r} ({', '.join(named)}): avg_duration {prof.get('avg_duration')}  "
             f"tail_ref {bool(env.get('tail_ref'))}  spin_ref {bool(env.get('spin_ref'))}"
         )
     base_t = eg.playground._cycle_base_time(captured["cycle"])  # noqa: SLF001

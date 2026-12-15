@@ -469,15 +469,10 @@ def _live_end(
         pieces = 1
     if pieces > 1:
         return LIVE_SPLIT
-    try:
-        kept_s = float(outcome.get("final_duration_s") or 0.0)
-        stored_s = float(cycle.get("duration") or 0.0)
-    except (TypeError, ValueError, OverflowError):
-        kept_s = stored_s = 0.0
-    # A non-finite length is a missing one: inf made every piece "another length"
-    # and NaN skipped the span stand-in (PR #558 review).
-    kept_s = kept_s if math.isfinite(kept_s) else 0.0
-    stored_s = stored_s if math.isfinite(stored_s) else 0.0
+    # Each on its own: an unreadable stored length cleared the kept piece's too,
+    # so a short piece went uncaught (PR #558 review).
+    kept_s = _length_s(outcome.get("final_duration_s"))
+    stored_s = _length_s(cycle.get("duration"))
     if stored_s <= 0:
         # No stored length: the trace's own span stands in, so a short piece is
         # still caught and the arm does not learn the whole export (PR #558 review).
@@ -489,6 +484,17 @@ def _live_end(
         return LIVE_STATUS
     name = outcome.get("matched_profile")
     return (name, outcome.get("expected_s")) if name else (None, None)
+
+
+def _length_s(value: Any) -> float:
+    """``value`` as seconds; 0.0 (missing) when unreadable or not finite: inf made
+    every piece "another length" and NaN skipped the span stand-in (PR #558
+    review)."""
+    try:
+        out = float(value or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return out if math.isfinite(out) else 0.0
 
 
 def _trace_span_s(cycle: dict) -> float:

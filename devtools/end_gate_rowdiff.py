@@ -77,11 +77,12 @@ def _cut(r: dict[str, Any]) -> bool:
     return EG._prog_cut(r)  # noqa: SLF001
 
 
-def _reasons(r: dict[str, Any]) -> list[str]:
+def _reasons(r: dict[str, Any], legacy: bool = False) -> list[str]:
     """Each finish's reason; the first one named by its closer when the probes saw
     it: ``anticrease`` (the #296 finalise) or ``standby/tick`` / ``standby/reading``
-    (the standby-band finalise on the watchdog tick, item 611, or on a reading)."""
-    got = r.get("finish_reasons")
+    (the standby-band finalise on the watchdog tick, item 611, or on a reading).
+    ``legacy``: the final ``termination_reason`` only, as an older row records it."""
+    got = None if legacy else r.get("finish_reasons")
     out = [str(r.get("termination_reason"))] if got is None else [str(x) for x in got]
     first = r.get("first_end_s")
     if out and first is not None:
@@ -92,14 +93,30 @@ def _reasons(r: dict[str, Any]) -> list[str]:
     return out
 
 
+def _both_have(b: dict[str, Any], a: dict[str, Any], key: str) -> bool:
+    return b.get(key) is not None and a.get(key) is not None
+
+
+def _reasons_differ(b: dict[str, Any], a: dict[str, Any]) -> bool:
+    """The finish reasons, compared as both rows record them: an older row without
+    ``finish_reasons`` against a newer one is compared on the final reason, so a
+    format upgrade is no change (PR #558 review)."""
+    legacy = not _both_have(b, a, "finish_reasons")
+    return _reasons(b, legacy) != _reasons(a, legacy)
+
+
 def _changed(b: dict[str, Any], a: dict[str, Any]) -> bool:
     keys = (
         "first_end_s", "end_offset_s", "detected_count", "final_duration_s",
-        "termination_reason", "finish_reasons", "finishes_s", "detected",
+        "termination_reason", "detected",
     )
+    # The per-finish lists only when both rows record them; else the common
+    # timing and reason fields above decide (PR #558 review: an older row read as
+    # "pieces changed" against the same row with the lists added).
+    lists = [k for k in ("finish_reasons", "finishes_s") if _both_have(b, a, k)]
     # _reasons names the first finish's closer, which no stored field compares.
     return (
-        any(b.get(k) != a.get(k) for k in keys) or _reasons(b) != _reasons(a)
+        any(b.get(k) != a.get(k) for k in (*keys, *lists)) or _reasons_differ(b, a)
         or _gate_changed(b, a) or _restarts_changed(b, a) or _truth(b) != _truth(a)
     )
 
@@ -160,12 +177,12 @@ def verdict(b: dict[str, Any], a: dict[str, Any]) -> str | None:
         return "sooner" if float(fa) < float(fb) else "later"
     if (fb is None) != (fa is None):
         return "sooner" if fa is not None else "later"
-    if _reasons(b) != _reasons(a):
+    if _reasons_differ(b, a):
         return "reason changed"
     if _gate_changed(b, a):
         return "gate changed"
-    if _restarts_changed(b, a) and all(
-        b.get(k) == a.get(k) for k in ("detected_count", "finishes_s")
+    if _restarts_changed(b, a) and b.get("detected_count") == a.get("detected_count") and (
+        not _both_have(b, a, "finishes_s") or b["finishes_s"] == a["finishes_s"]
     ):
         return "aw restarts changed"
     if _truth(b) != _truth(a):
