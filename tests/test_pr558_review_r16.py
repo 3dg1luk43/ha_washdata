@@ -17,11 +17,12 @@ from custom_components.ha_washdata.profile_store import raw_cycle_durations
 
 def test_the_raw_duration_fallback_skips_an_overflowing_duration() -> None:
     """A JSON integer too big for a float (an imported or hand-edited store) raised
-    out of the fallback and so out of the rebuild."""
+    out of the fallback and so out of the rebuild. Such a correction leaves the run's
+    own duration (PR #558 review round 42)."""
     assert raw_cycle_durations(
         [{"manual_duration": 10**400, "duration": 300}, {"duration": 120},
          {"duration": float("inf")}]
-    ) == [120.0]
+    ) == [300.0, 120.0]
 
 
 # --- Usage line -----------------------------------------------------------------------

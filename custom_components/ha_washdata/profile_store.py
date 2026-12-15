@@ -1583,13 +1583,18 @@ class StoreRetiredError(RuntimeError):
 def raw_cycle_durations(cycles: Iterable[CycleDict]) -> list[float]:
     """The lengths a rebuild with no envelope falls back to: each run's duration
     correction, else its duration, runs over a minute only. Shared with the
-    Playground's replay (PR #558 review)."""
+    Playground's replay (PR #558 review). A correction that is no positive length
+    (an imported or hand-edited store) leaves the run's duration, as the envelope
+    build reads it (PR #558 review)."""
     out: list[float] = []
     for c in cycles:
-        try:
-            d = float(c.get("manual_duration") or c.get("duration", 0))
-        except (TypeError, ValueError, OverflowError):
-            continue  # a value no float holds: an imported or hand-edited store
+        manual = c.get("manual_duration")
+        d = _sane_manual_duration(manual, 0.0) if manual else None
+        if d is None:
+            try:
+                d = float(c.get("duration", 0) or 0)
+            except (TypeError, ValueError, OverflowError):
+                continue  # a value no float holds: an imported or hand-edited store
         if math.isfinite(d) and d > 60:
             out.append(d)
     return out
@@ -3672,6 +3677,7 @@ class ProfileStore:
         # #565: the shortest anomaly mark in seconds, pushed in by the manager from
         # the entry options. 0 = the built-in minimums of detect_cycle_artifacts.
         self._artifact_min_duration_s: float = 0.0
+        self._artifact_settings_revision = 0  # bumped by every change of it
         self._save_debug_traces = save_debug_traces
         # One summary per stored trace (keyed by its power_data object) and the stop
         # levels each carries its pauses at, pinned by the manager: what the profile
@@ -4616,6 +4622,12 @@ class ProfileStore:
             seconds = 0.0
         if isinstance(value, bool) or not math.isfinite(seconds) or seconds < 0:
             seconds = 0.0
+        if seconds != getattr(self, "_artifact_min_duration_s", 0.0):
+            # A refresh this change straddled measured on the old minimum: its
+            # marks are discarded (`_async_refresh_cycle_artifacts`).
+            self._artifact_settings_revision = (
+                getattr(self, "_artifact_settings_revision", 0) + 1
+            )
         self._artifact_min_duration_s = seconds
 
     async def async_refresh_all_cycle_artifacts(self) -> int:
@@ -4625,12 +4637,24 @@ class ProfileStore:
         the cycles and otherwise refreshed only nightly or for the profile a cycle
         end touched.
         """
-        changed = self._apply_cycle_artifact_updates(
-            await self.hass.async_add_executor_job(self._collect_cycle_artifact_updates, None)
-        )
+        changed = await self._async_refresh_cycle_artifacts(None)
         if changed:
             await self.async_save()
         return changed
+
+    async def _async_refresh_cycle_artifacts(self, profiles: frozenset[str] | None) -> int:
+        """Collect in the executor, then apply on the loop, unless the minimum
+        length changed meanwhile: the marks were measured on the old one, and the
+        refresh that change started writes the current ones (a mark kept after the
+        minimum was set back, PR #558 review). The number of cycles updated."""
+        revision = getattr(self, "_artifact_settings_revision", 0)
+        pending = await self.hass.async_add_executor_job(
+            self._collect_cycle_artifact_updates, profiles
+        )
+        if getattr(self, "_artifact_settings_revision", 0) != revision:
+            self._logger.debug("Discarding anomaly marks measured on a changed minimum")
+            return 0
+        return self._apply_cycle_artifact_updates(pending)
 
     @property
     def evidence_sources(self) -> tuple[str, ...]:
@@ -8283,11 +8307,7 @@ class ProfileStore:
         # support (the whole back catalogue of the proportional-stretch false
         # positives, register item 324). Recomputed together so badge and graph
         # cannot disagree.
-        stats["refreshed_artifacts"] = self._apply_cycle_artifact_updates(
-            await self.hass.async_add_executor_job(
-                self._collect_cycle_artifact_updates
-            )
-        )
+        stats["refreshed_artifacts"] = await self._async_refresh_cycle_artifacts(None)
 
         # 4. Save if any changes made (smart process saves internally if needed, but explicit save safe)
         if any(stats.values()):
@@ -8318,11 +8338,7 @@ class ProfileStore:
             "refreshed_artifacts": 0,
         }
         if names:
-            stats["refreshed_artifacts"] = self._apply_cycle_artifact_updates(
-                await self.hass.async_add_executor_job(
-                    self._collect_cycle_artifact_updates, names
-                )
-            )
+            stats["refreshed_artifacts"] = await self._async_refresh_cycle_artifacts(names)
         if any(stats.values()):
             await self.async_save()
         return stats
@@ -15445,6 +15461,16 @@ class ProfileStore:
         # was about a local run the replace removed, which is not the file's run
         # (pruned below) (PR #558 review).
         pending = self._data.get("pending_feedback")
+        if replaced_past and isinstance(pending, dict):
+            # A local request was about a local run the replace removed. It stays
+            # only on a run the file brought back under its own id; a row with no id
+            # can hash to the removed run's id (300 and 300.0 s normalise alike) and
+            # is not shown to be that run (PR #558 review).
+            for key in [
+                k for k in pending
+                if k not in backup_pending and real_id_map.get(k) != k
+            ]:
+                del pending[key]
         if isinstance(pending, dict) and real_id_map:
             before = dict(pending)
             moves = {

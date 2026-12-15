@@ -217,8 +217,9 @@ def _whole_count(value: Any) -> int | None:
 
 def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
     """:func:`programme_tail_s`'s habit test on one ``tail_ref``'s figures. Raises
-    ValueError on counts that are not whole (:func:`_whole_count`) or more tails
-    than members: unreadable, not a valid vote against a habit (PR #558 review)."""
+    ValueError on counts that are not whole (:func:`_whole_count`), more tails
+    than members or a median that is not finite: unreadable, not a valid vote
+    against a habit (PR #558 review)."""
     n = _whole_count(ref.get("n"))
     with_tail = _whole_count(ref.get(with_key))
     if n is None or with_tail is None or with_tail > n:
@@ -226,7 +227,11 @@ def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
     if n < ETA_TAIL_MIN_MEMBERS or with_tail < ETA_TAIL_MIN_SHARE * n:
         return False
     tail = float(ref.get(median_key) or 0.0)
-    return math.isfinite(tail) and tail >= ETA_TAIL_MIN_S
+    if not math.isfinite(tail):
+        # NaN or infinity (an import): unreadable as "bad" is, not a vote against a
+        # habit, which let the shape clock run (PR #558 review).
+        raise ValueError("unreadable tail median")
+    return tail >= ETA_TAIL_MIN_S
 
 
 def _hr_tail_habit(ref: Any) -> bool:

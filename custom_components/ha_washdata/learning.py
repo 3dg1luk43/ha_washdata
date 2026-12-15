@@ -1111,12 +1111,16 @@ class LearningManager:
             owner=OWNER_START_THRESHOLD,
         )
 
-    def _strict_job(self) -> Any:
+    def _strict_job(self, *, hold_off_delay: bool = False) -> Any:
         """A job whose correction check raises when it cannot run, so the pass
         fails (logged) and keeps what is stored instead of reading the failure
-        as "no correction" and withdrawing it (PR #558 review)."""
+        as "no correction" and withdrawing it (PR #558 review). ``hold_off_delay``
+        (a background operational pass): a pump's Off Delay check that cannot run
+        keeps the stored Off Delay alone, and the cadence values still go out
+        (PR #558 review)."""
         job = self.suggestion_engine.for_job()
         job._raise_check_errors = True  # noqa: SLF001
+        job._hold_off_delay_on_check_error = hold_off_delay  # noqa: SLF001
         return job
 
     def _update_operational_suggestions(self) -> None:
@@ -1137,7 +1141,7 @@ class LearningManager:
 
         # Bind the config snapshot here, on the loop, not inside the executor job.
         # Strict: a pump's Off Delay check that cannot run keeps the stored one.
-        engine = self._strict_job()
+        engine = self._strict_job(hold_off_delay=True)
         self._dispatch_scan_and_apply(
             lambda: engine.generate_operational_suggestions(p95, median),
             "Operational",
@@ -1384,9 +1388,10 @@ class LearningManager:
             if cad is not None:
                 p95, median = cad
                 # A pump's Off Delay goes through the same correction check, strict
-                # on a refresh too: a check that cannot run fails the pass and
-                # keeps the stored Off Delay (PR #558 review).
-                job = self._strict_job()
+                # on a refresh too: a check that cannot run keeps the stored Off
+                # Delay (PR #558 review). A refresh still publishes the cadence
+                # values; the manual analysis reports the error.
+                job = self._strict_job(hold_off_delay=not raise_errors)
                 await self._run_pass(
                     job.generate_operational_suggestions, OWNER_OPERATIONAL, gen, p95, median,
                 )

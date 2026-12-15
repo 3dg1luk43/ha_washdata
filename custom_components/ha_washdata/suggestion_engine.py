@@ -2447,6 +2447,10 @@ class SuggestionEngine:
     # of reading as a failed check, which would withdraw the selection and write
     # the rest (PR #558 review). Every other pass withholds on an error.
     _raise_check_errors: bool = False
+    # Set with it on a background operational job: an Off Delay check that cannot
+    # run keeps the stored Off Delay and still publishes the cadence values, which
+    # do not depend on it (PR #558 review). The manual analysis raises.
+    _hold_off_delay_on_check_error: bool = False
 
     @callback
     def for_job(self, options: dict[str, Any] | None = None) -> "SuggestionEngine":
@@ -2486,6 +2490,24 @@ class SuggestionEngine:
             return True, unit
         except Exception:  # pylint: disable=broad-exception-caught
             return False, None
+
+    def _held_off_delay(self) -> dict[str, Any] | None:
+        """The stored Off Delay this pass proposed, as the pass would propose it
+        again (so its withdrawal of what it no longer proposes keeps it), else
+        None. Never raises."""
+        try:
+            entry = (self.profile_store.get_suggestions() or {}).get(CONF_OFF_DELAY)
+            if not isinstance(entry, dict) or entry.get("owner") != OWNER_OPERATIONAL:
+                return None
+            if entry.get("value") is None:
+                return None
+            return {
+                k: copy.deepcopy(entry[k])
+                for k in ("value", "reason", "reason_key", "reason_params")
+                if k in entry
+            }
+        except Exception:  # pylint: disable=broad-exception-caught
+            return None
 
     def generate_operational_suggestions(self, p95_dt: float, median_dt: float) -> dict[str, Any]:
         """Generate suggestions for operational parameters based on cadence."""
@@ -2589,10 +2611,25 @@ class SuggestionEngine:
         # 5 of their cycles minutes later and preventing no split.
 
         if CONF_OFF_DELAY in suggestions:
-            verdict = self.check_correction({CONF_OFF_DELAY: suggestions[CONF_OFF_DELAY]["value"]})
-            if not verdict.ok:
-                _LOGGER.debug("Off Delay suggestion withheld: %s (%d new splits)", verdict.reason, verdict.splits)
+            try:
+                verdict = self.check_correction(
+                    {CONF_OFF_DELAY: suggestions[CONF_OFF_DELAY]["value"]}
+                )
+            except Exception:  # pylint: disable=broad-exception-caught
+                if not self._hold_off_delay_on_check_error:
+                    raise
+                _LOGGER.debug("Off Delay check failed: the stored one stays", exc_info=True)
                 suggestions.pop(CONF_OFF_DELAY, None)
+                held = self._held_off_delay()
+                if held is not None:
+                    suggestions[CONF_OFF_DELAY] = held
+            else:
+                if not verdict.ok:
+                    _LOGGER.debug(
+                        "Off Delay suggestion withheld: %s (%d new splits)",
+                        verdict.reason, verdict.splits,
+                    )
+                    suggestions.pop(CONF_OFF_DELAY, None)
 
         # 4. Profile Match Interval
         #
