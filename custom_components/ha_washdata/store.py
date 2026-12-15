@@ -356,6 +356,10 @@ class StoreBridge:
         if not acct.get("refresh_token"):
             return {"error": "not_connected"}
         async with self._client.write_lock:  # writes _last_error; see connect()
+            # Asked under the lock before the client signs in, as a share does: an
+            # opt-out while Confirm waited sends no token exchange (PR #558 review).
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
             # Consent is asked before each write: an opt-out meanwhile sends no
             # promotion (PR #558 review).
             res = await self._client.confirm_device(

@@ -1817,8 +1817,17 @@ def _store_share_target(
     )
 
 
+def _store_account_uid(hass: HomeAssistant) -> str:
+    """The Store account a share is asked under: its uid only, never the token."""
+    from . import store_account  # pylint: disable=import-outside-toplevel
+
+    ident = store_account.get_identity(hass)
+    return str(ident.get("uid") or "") if ident.get("connected") else ""
+
+
 def _store_share_recheck(
     hass: HomeAssistant, entry_id: str, confirmed: tuple[Any, dict[str, Any], str, str, str],
+    account_uid: str,
 ) -> tuple[tuple[Any, dict[str, Any], str, str, str] | None, str | None]:
     """``(target, None)``: the share target read again under the write lock, else
     ``(None, reason)``.
@@ -1828,7 +1837,10 @@ def _store_share_recheck(
     what is shared (``entry_reloaded``, PR #558 review). Nor is another appliance:
     a settings save meanwhile (same manager) that changed the brand, model or type
     is refused, for the user to confirm the new destination
-    (``share_target_changed``, PR #558 review)."""
+    (``share_target_changed``, PR #558 review). Nor under another Store account:
+    one connected meanwhile in place of the one that asked is refused
+    (``store_account_changed``); a disconnect is the bridge's ``not_connected``
+    (PR #558 review)."""
     target = _store_share_target(hass, entry_id)
     if target is None or target[0] is not confirmed[0]:
         return None, "entry_reloaded"
@@ -1836,6 +1848,9 @@ def _store_share_recheck(
         return None, "no_appliance_declared"
     if target[2:] != confirmed[2:]:
         return None, "share_target_changed"
+    live = _store_account_uid(hass)
+    if live and live != account_uid:
+        return None, "store_account_changed"
     return target, None
 
 
@@ -1872,7 +1887,7 @@ async def ws_store_upload_cycle(hass, connection, msg):
     )
     raw = hass.async_create_task(_store_upload_cycle_task(
         hass, task, msg["entry_id"], target, msg["local_cycle_id"], msg["program"],
-        msg.get("description") or "",
+        msg.get("description") or "", _store_account_uid(hass),
     ))
     if raw is not None:
         reg.link_asyncio_task(task.id, raw)
@@ -1882,17 +1897,18 @@ async def ws_store_upload_cycle(hass, connection, msg):
 async def _store_upload_cycle_task(
     hass: HomeAssistant, task: Any, entry_id: str,
     confirmed: tuple[Any, dict[str, Any], str, str, str], local_cycle_id: str,
-    program: str, description: str,
+    program: str, description: str, account_uid: str,
 ) -> None:
     """The one-cycle share of :func:`ws_store_upload_cycle`, under the write lock
-    (see :func:`_store_upload_task`), the destination checked again inside it."""
+    (see :func:`_store_upload_task`), the destination and the Store account that
+    asked (``account_uid``) checked again inside it."""
     reg = task_registry.get_registry(hass)
     try:
         async with _write_lock_unless_cancelled(hass, entry_id, task) as held:
             if not held or task.cancel_requested:
                 reg.finish(task, state=task_registry.STATE_CANCELLED, result={"cancelled": True})
                 return
-            target, reason = _store_share_recheck(hass, entry_id, confirmed)
+            target, reason = _store_share_recheck(hass, entry_id, confirmed, account_uid)
             if target is None:
                 reg.finish(task, state=task_registry.STATE_DONE, result={"error": reason})
                 return
@@ -1945,6 +1961,7 @@ async def ws_store_upload_device(hass, connection, msg):
     raw = hass.async_create_task(_store_upload_task(
         hass, task, msg["entry_id"], target, list(msg["items"]),
         msg.get("include_phases"), bool(msg.get("include_settings")),
+        _store_account_uid(hass),
     ))
     if raw is not None:
         reg.link_asyncio_task(task.id, raw)
@@ -1972,11 +1989,11 @@ async def _write_lock_unless_cancelled(
 async def _store_upload_task(
     hass: HomeAssistant, task: Any, entry_id: str,
     confirmed: tuple[Any, dict[str, Any], str, str, str], items: list[dict[str, Any]],
-    include_phases: list[str] | None, include_settings: bool,
+    include_phases: list[str] | None, include_settings: bool, account_uid: str,
 ) -> None:
     """The bundle share of :func:`ws_store_upload_device`, under the write lock
-    imports and reprocess hold (see ws_store_upload_cycle), the destination checked
-    again inside it."""
+    imports and reprocess hold (see ws_store_upload_cycle), the destination and the
+    Store account that asked (``account_uid``) checked again inside it."""
     from .const import sanitize_shared_settings  # pylint: disable=import-outside-toplevel
 
     reg = task_registry.get_registry(hass)
@@ -1994,7 +2011,7 @@ async def _store_upload_task(
             if not held or task.cancel_requested:
                 reg.finish(task, state=task_registry.STATE_CANCELLED)
                 return
-            target, reason = _store_share_recheck(hass, entry_id, confirmed)
+            target, reason = _store_share_recheck(hass, entry_id, confirmed, account_uid)
             if target is None:
                 reg.finish(task, state=task_registry.STATE_DONE, result={"error": reason})
                 return

@@ -3289,6 +3289,9 @@ class HaWashdataPanel extends HTMLElement {
       if (snap && snap.result === undefined && snap.state !== 'error') {
         try { snap = (await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId })) || snap; } catch (_) {
           if (++failedReads < 30) { await new Promise(res => setTimeout(res, 1000)); continue; }
+          // Finished, its result never read: marked, so a caller does not read the
+          // missing result as a failure (PR #558 review).
+          snap = { ...snap, result_unread: true };
         }
       }
       if (!snap) {
@@ -16713,6 +16716,8 @@ class HaWashdataPanel extends HTMLElement {
             // A registry task now (PR #558 review); its result is the old reply.
             const snap = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}) : null;
             if (snap && snap.state === 'cancelled') return;
+            // The upload finished but its result could not be read: not a failure.
+            if (snap && snap.result_unread) { this._showToast(this._t('toast.store_share_result_unknown', {}, 'The share finished, but its result could not be read. Share again to see it: nothing is uploaded twice.'), 'info'); return; }
             const r = snap ? (snap.result || { error: 'upload_failed' }) : started;
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
@@ -16913,6 +16918,8 @@ class HaWashdataPanel extends HTMLElement {
             const r = snap ? snap.result : started;
             // Cancelled from its task pill: nothing to report unless some cycles went up.
             const cancelled = !!(snap && snap.state === 'cancelled');
+            // The upload finished but its result could not be read: not a failure.
+            if (!cancelled && snap && snap.result_unread) { this._showToast(this._t('toast.store_share_result_unknown', {}, 'The share finished, but its result could not be read. Share again to see it: nothing is uploaded twice.'), 'info'); return; }
             // Pre-flight gate error (not connected / no appliance): keep the modal open.
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');

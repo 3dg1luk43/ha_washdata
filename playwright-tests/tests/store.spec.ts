@@ -520,6 +520,46 @@ test('a share whose result read fails once is still reported as shared (PR #558 
   await expect(page.locator('.wd-toast-error')).toHaveCount(0);
 });
 
+test('a share whose result is never read is not reported as failed (PR #558 review)', async ({ page }) => {
+  // The upload finished, but every result read failed: the bare event read as
+  // "Share failed: upload_failed".
+  await page.goto('/');
+  await bootPanel(page, {
+    ...storeHandlers(),
+    'ha_washdata/get_shareable_cycles': SHAREABLE,
+    'ha_washdata/store_upload_device': { ok: true, cycle_ids: ['a', 'b', 'c'], created: 3, duplicates: 0, errors: [] },
+  });
+  await page.evaluate(() => {
+    const w = window as any;
+    const el = document.querySelector('ha-washdata-panel') as any;
+    const show = el._showToast.bind(el);
+    w.__toasts = [];
+    el._showToast = (msg: string, type = 'success', opts = {}) => {
+      w.__toasts.push(`${type}|${msg}`);
+      return show(msg, type, opts);
+    };
+    // The panel's 1 s retry waits, shortened so 30 failed reads take well under a second.
+    const st = window.setTimeout.bind(window);
+    (window as any).setTimeout = (fn: any, ms?: number, ...a: any[]) => st(fn, ms === 1000 ? 5 : ms, ...a);
+    const emit = w.__emit_task;
+    w.__emit_task = (t: any) => {
+      const { result, ...bare } = t;
+      if (t.state === 'done') {
+        w.__ws_errors['ha_washdata/get_task_result'] = { code: 'disconnected', message: 'Connection lost' };
+      }
+      emit(bare);
+    };
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="store-share-device"]').click();
+  await expect(page.locator('.wd-sd-group')).toHaveCount(2, { timeout: 8_000 });
+  await page.locator('[data-maction="sd-toggle-consent"]').click();
+  await page.locator('[data-maction="store-share-device-ok"]').click();
+  const toasts = () => page.evaluate(() => ((window as any).__toasts || []).join('\n'));
+  await expect.poll(toasts, { timeout: 8_000 }).toContain('info|The share finished, but its result could not be read.');
+  expect(await toasts()).not.toContain('error|');
+});
+
 test('a share whose running-task poll fails during a reconnect is still reported as shared (PR #558 review)', async ({ page }) => {
   // The upload is still running when the connection drops: one rejected poll
   // reported the share failed although the detached upload went on to finish.

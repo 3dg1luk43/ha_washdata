@@ -474,6 +474,11 @@ class StoreClient:
         # field)]): an indexed row keeps its old count until the next build, and the
         # delta only carries new entries (PR #558 review). See _with_count_bumps.
         self._count_bumps: dict[str, list[tuple[str, str]]] = {}
+        # Parent counts read from the store after a counted create whose reply was lost
+        # and whose retry found the child ("devices/<id>" -> {field: (the document's
+        # updateTime, value)}): that create may have moved them, and only a read can
+        # tell (PR #558 review). See _with_count_bumps.
+        self._count_reads: dict[str, dict[str, tuple[str, Any]]] = {}
         # Bumped on every catalog invalidation; a read captures it before its query and only
         # caches the result if it is unchanged afterwards, so an in-flight read that spans an
         # invalidation cannot re-cache a pre-write snapshot.
@@ -1188,6 +1193,13 @@ class StoreClient:
 
         dev_id = device_id(appliance_type, brand, model) if (brand and model and appliance_type) else ""
         brand_doc, device_doc = await asyncio.gather(_brand(), _device())
+        # A brand typed straight (``De'Longhi``) misses a brand stored curly, while its
+        # appliance resolves (the device id is the same): the badge reads the brand the
+        # appliance names. Display only; an upload's brand id is not changed by this
+        # (PR #558 review).
+        stored = device_doc.get("brand_lc") if isinstance(device_doc, dict) else None
+        if brand_doc is None and isinstance(stored, str) and stored:
+            brand_doc = await self._get_doc(f"brands/{_seg(stored)}", cache_key=f"brand:{stored}")
         return {"device_id": dev_id, "brand": brand_doc, "device": device_doc}
 
     async def get_config(self) -> dict[str, Any]:
@@ -1420,25 +1432,74 @@ class StoreClient:
         moved after the index was built (a first programme shared to an indexed
         device showed no programme until the next build, PR #558 review), at no
         read. Rows in ``fresh`` (the delta, read from Firestore after the write)
-        already carry them; bumps the index has caught up with are dropped."""
+        already carry them; bumps the index has caught up with are dropped. A count
+        read after a lost reply (:meth:`_refresh_counts`) replaces the row's, and
+        only the bumps made after that read are added to it."""
         built = _instant(generated_at)
-        for rel in list(self._count_bumps):
+
+        def _after(at: str, ref: float | None) -> bool:
             # As instants, not text: "54Z" sorts after "54.111Z" (PR #558 review).
-            later = [
-                (at, f) for at, f in self._count_bumps[rel]
-                if built is None or (_instant(at) or math.inf) > built
-            ]
-            if not later:
+            return ref is None or (_instant(at) or math.inf) > ref
+
+        for rel in list(self._count_reads):
+            kept = {f: r for f, r in self._count_reads[rel].items() if _after(r[0], built)}
+            if kept:
+                self._count_reads[rel] = kept
+            else:
+                self._count_reads.pop(rel, None)
+        for rel in list(self._count_bumps):
+            later = [(at, f) for at, f in self._count_bumps[rel] if _after(at, built)]
+            if later:
+                self._count_bumps[rel] = later
+            else:
                 self._count_bumps.pop(rel, None)
-                continue
-            self._count_bumps[rel] = later
+        for rel in set(self._count_bumps) | set(self._count_reads):
             coll, _sep, rid = rel.partition("/")
             if coll != collection or rid not in rows or rid in fresh:
                 continue
             row = dict(rows[rid])
-            for _at, field in later:
+            reads = self._count_reads.get(rel, {})
+            for field, (_at, value) in reads.items():
+                row[field] = value
+            for at, field in self._count_bumps.get(rel, []):
+                if field in reads and not _after(at, _instant(reads[field][0])):
+                    continue  # the read already counts it
                 row[field] = _favorite_count(row.get(field)) + 1
             rows[rid] = row
+
+    async def _refresh_counts(
+        self, counters: list[dict[str, Any]], may_publish: Callable[[], bool] | None,
+    ) -> None:
+        """Read the indexed parents (devices, brands) of ``counters`` again, for
+        :meth:`_with_count_bumps`: a counted create whose reply was lost may have
+        moved them, or the child was there before; only the store knows (PR #558
+        review). A programme list is read live, so profiles are skipped. Each read
+        asks for consent first; never raises."""
+        for write in counters:
+            try:
+                rel = str(write["update"]["name"]).split("/documents/", 1)[1]
+                field = str(write["updateTransforms"][0]["fieldPath"])
+            except (KeyError, IndexError, TypeError):
+                continue
+            coll, _sep, rid = rel.partition("/")
+            if coll not in ("devices", "brands") or not rid:
+                continue
+            if may_publish is not None and not may_publish():
+                return
+            try:
+                async with self._sess().get(f"{self._base}/{coll}/{_seg(rid)}", timeout=15) as resp:
+                    if resp.status != 200:
+                        continue
+                    doc = await resp.json()
+                stamp = doc.get("updateTime")
+                value = _decode((doc.get("fields") or {}).get(field) or {})
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug("Store count read %s error: %s", rel, exc)
+                continue
+            if _instant(stamp) is None or isinstance(value, bool) \
+                    or not isinstance(value, (int, float)):
+                continue
+            self._count_reads.setdefault(rel, {})[field] = (str(stamp), value)
 
     async def _commit_create_ex(
         self, id_token: str, path: str, fields: dict[str, Any], server_ts_field: str = "createdAt",
@@ -1521,27 +1582,34 @@ class StoreClient:
                     return (True, True)
                 body = await resp.text()
                 # Precondition failure => the doc already exists; that is fine (no-op).
-                if resp.status == 409 or "ALREADY_EXISTS" in body or "FAILED_PRECONDITION" in body:
-                    # After an unanswered counted commit the document may be that
-                    # commit's: it exists, but who created it is unknown (PR #558 review).
-                    self._create_unconfirmed = unknown
-                    return (True, False)
-                _LOGGER.warning("Store create %s failed: HTTP %s %s", path, resp.status, body[:300])
-                # A server error does not say whether the commit landed; a refusal of
-                # the retry does not say the counted commit failed (PR #558 review).
-                self._create_unconfirmed = unknown or resp.status >= 500
-                coll = path.split("/", 1)[0]
-                if resp.status == 403 or "PERMISSION_DENIED" in body:
-                    self._last_error = f"{coll} rejected by the store rules (HTTP 403) - the community catalog rules may be out of date"
-                else:
-                    self._last_error = f"{coll} create failed (HTTP {resp.status})"
-                return (False, False)
+                conflict = resp.status == 409 or "ALREADY_EXISTS" in body \
+                    or "FAILED_PRECONDITION" in body
+                if not conflict:
+                    _LOGGER.warning("Store create %s failed: HTTP %s %s", path, resp.status, body[:300])
+                    # A server error does not say whether the commit landed; a refusal of
+                    # the retry does not say the counted commit failed (PR #558 review).
+                    self._create_unconfirmed = unknown or resp.status >= 500
+                    coll = path.split("/", 1)[0]
+                    if resp.status == 403 or "PERMISSION_DENIED" in body:
+                        self._last_error = f"{coll} rejected by the store rules (HTTP 403) - the community catalog rules may be out of date"
+                    else:
+                        self._last_error = f"{coll} create failed (HTTP {resp.status})"
+                    return (False, False)
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Store create %s error: %s", path, exc)
             self._last_error = f"{path.split('/', 1)[0]} create error: {exc}"
             # Sent, no answer: the store may have taken it (PR #558 review).
             self._create_unconfirmed = True
             return (False, False)
+        # After an unanswered counted commit the document may be that commit's: it
+        # exists, but who created it is unknown (PR #558 review). The parents' counts
+        # are read again rather than bumped here: the child may have been there before
+        # (PR #558 review).
+        self._create_unconfirmed = unknown
+        if unknown and counters:
+            self._invalidate_catalog_cache()
+            await self._refresh_counts(counters, may_publish)
+        return (True, False)
 
     async def upload_reference_cycle(
         self, refresh_token: str, uid: str,
@@ -2052,9 +2120,9 @@ class StoreClient:
         batch that creates confirmations/{uid}, then best-effort promotes to approved
         once the threshold is reached (the rule is the real guard). Returns state.
         ``may_publish``: the caller's consent check, asked before each write and each
-        read after the confirmation's read-back; once False nothing more is sent and
-        a confirmation already made stands (an opt-out during the reads between
-        them, PR #558 review)."""
+        read after the confirmation, its read-back included; once False nothing more
+        is sent and a confirmation already made stands (an opt-out during the reads
+        between them, PR #558 review)."""
         def _may() -> bool:
             return may_publish is None or may_publish()
 
@@ -2087,7 +2155,12 @@ class StoreClient:
         # warmed. Without dropping it here the read-back returns the pre-increment doc,
         # so the count shown is one behind and `count >= threshold` never becomes true --
         # community auto-promotion would silently never fire.
+        known = self._cache_get(f"device:{device_id}") or {}
         self._invalidate_catalog_cache()
+        if not _may():
+            # An opt-out during the commit: the confirmation stands, its read-back is
+            # not sent; the status is the one known before it (PR #558 review).
+            return {"confirmed": True, "confirmCount": None, "status": known.get("status")}
         dev = await self.get_device(device_id) or {}
         count = int(dev.get("confirmCount") or 0)
         status = dev.get("status")

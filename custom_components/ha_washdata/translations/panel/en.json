@@ -2111,6 +2111,7 @@
     "store_already_shared": "Already in the community store as \"{program}\".",
     "store_shared": "Shared to the community store - pending review.",
     "store_share_busy": "Another job is still running on this device. Share again when it has finished.",
+    "store_share_result_unknown": "The share finished, but its result could not be read. Share again to see it: nothing is uploaded twice.",
     "store_unavailable": "The community store is not available.",
     "suggestions_applied": "Suggestions applied; integration reloading",
     "suggestions_none_applied": "No setting changed: the selected suggestions no longer apply",
