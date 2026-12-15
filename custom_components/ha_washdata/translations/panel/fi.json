@@ -1703,6 +1703,10 @@
       "label": "Purkamismuistutus",
       "doc": "Muistuttaa syklin päätyttyä ottamaan kuorman pois. Vahvistukseksi käy ilmoituksen ”Purettu” (mobiilisovellus), ”Merkitse puretuksi” -painike, ”Ovianturin entiteetti” tai ”Purkamisen vahvistusentiteetti” (Käynnistysimpulssit ja ovet)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Muistutusten enimmäismäärä",
+      "doc": "Yhden kuorman muistutusten enimmäismäärä. Kun näin monta ”Muistutuksen viive” -jaksoa on kulunut, kuormaa ei enää lasketa purkamista odottavaksi. 0 tarkoittaa, ettei rajaa ole: odotetaan, kunnes purkaminen vahvistetaan."
+    },
     "notify_unload_message": {
       "label": "Muistutusviesti",
       "doc": "Muistutuksen teksti, jossa voi käyttää muuttujia {device}, {duration} (minuuttia päättymisestä), {duration_hm} (1 h 05 min) ja {delay} (Muistutuksen viive). Muulla muuttujalla käytetään oletustekstiä."

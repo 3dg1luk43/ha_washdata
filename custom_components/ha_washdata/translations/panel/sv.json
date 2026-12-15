@@ -1703,6 +1703,10 @@
       "label": "Lossningspåminnelse",
       "doc": "Påminner dig om att tömma maskinen efter en avslutad cykel. Bekräfta med \"Tömd\" i aviseringen (mobilappen), knappen \"Markera som lossad\", en Dörrsensorentitet eller en Lossningsbekräftelse-entitet (Utlösare och dörrar)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Högsta antal påminnelser",
+      "doc": "Det högsta antalet påminnelser för en tvätt. Efter så många \"Påminnelsefördröjning\"-intervall räknas tvätten inte längre som väntande på lossning. 0 betyder ingen gräns: den väntar tills lossningen är bekräftad."
+    },
     "notify_unload_message": {
       "label": "Påminnelsemeddelande",
       "doc": "Texten i påminnelsen, med {device}, {duration} (minuter sedan slutet), {duration_hm} (1 h 05 min) och {delay} (Påminnelsefördröjning). Med någon annan variabel används standardtexten."

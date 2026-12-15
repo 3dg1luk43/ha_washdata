@@ -1684,6 +1684,10 @@
             "label": "Kirakodási emlékeztető",
             "doc": "Egy befejezett ciklus után emlékeztet az adag kivételére. Megerősítheti az értesítés „Kirakva” gombjával (mobilalkalmazás), a „Megjelölés kirakodottként” gombbal, egy Ajtóérzékelő entitással vagy egy Kirakodást megerősítő entitással (Triggerek és ajtók)."
         },
+        "notify_unload_max_reminders": {
+            "label": "Emlékeztetők maximális száma",
+            "doc": "Egy adaghoz küldött emlékeztetők legnagyobb száma. Ennyi „Emlékeztető késleltetése” után az adag már nem számít kirakodásra várónak. 0 esetén nincs korlát: a kirakodás megerősítéséig vár."
+        },
         "notify_unload_message": {
             "label": "Emlékeztető üzenet",
             "doc": "Az emlékeztető szövege a következőkkel: {device}, {duration} (percek a befejezés óta), {duration_hm} (1 h 05 min) és {delay} (az Emlékeztető késleltetése). Más változóval az alapértelmezett szöveget küldi."

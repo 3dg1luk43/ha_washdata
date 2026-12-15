@@ -1703,6 +1703,10 @@
       "label": "Entladeerinnerung",
       "doc": "Erinnert nach einem fertigen Zyklus daran, die Ladung zu entnehmen. Bestätigen mit „Ausgeräumt“ in der Benachrichtigung (mobile App), der Schaltfläche „Als entladen markieren“, einer Türsensor-Entität oder einer Entladebestätigungs-Entität (Auslöser & Türen)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maximale Anzahl Erinnerungen",
+      "doc": "Höchstzahl der Erinnerungen pro Ladung. Nach so vielen „Erinnerungsverzögerung“-Intervallen gilt die Ladung nicht mehr als wartend. 0 bedeutet unbegrenzt: Die Ladung wartet, bis die Entladung bestätigt ist."
+    },
     "notify_unload_message": {
       "label": "Erinnerungsnachricht",
       "doc": "Text der Erinnerung, mit {device}, {duration} (Minuten seit dem Ende), {duration_hm} (1 h 05 min) und {delay} (die Erinnerungsverzögerung). Bei jeder anderen Variable wird der Standardtext verwendet."

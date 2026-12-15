@@ -1730,6 +1730,10 @@
       "label": "Pripomienka vyloženia",
       "doc": "Po dokončenom cykle vám pripomenie vybrať náplň. Potvrďte to voľbou „Vyložené“ v oznámení (mobilná aplikácia), tlačidlom „Označiť ako vyložené“, Entitou senzora dverí alebo Entitou potvrdenia vyloženia (Spúšte a dvere)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maximálny počet pripomienok",
+      "doc": "Najvyšší počet pripomienok pre jednu náplň. Po toľkých intervaloch „Oneskorenie pripomienky“ sa náplň už nepovažuje za čakajúcu na vyloženie. 0 znamená bez obmedzenia: čaká sa, kým sa vyloženie nepotvrdí."
+    },
     "notify_unload_message": {
       "label": "Správa pripomienky",
       "doc": "Text pripomienky s premennými {device}, {duration} (minúty od konca), {duration_hm} (1 h 05 min) a {delay} („Oneskorenie pripomienky“). Pri akejkoľvek inej premennej sa použije predvolený text."

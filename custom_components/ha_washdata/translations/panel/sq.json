@@ -1676,6 +1676,10 @@
             "label": "Kujtues shkarkimi",
             "doc": "Pas një cikli të përfunduar, ju kujton të nxirrni ngarkesën. Konfirmohet me \"U shkarkua\" te njoftimi (aplikacioni celular), me butonin \"Shëno si të shkarkuar\", ose nga Entiteta e sensorit të derës ose Entiteti i konfirmimit të shkarkimit (Aktivizues dhe dera)."
         },
+        "notify_unload_max_reminders": {
+            "label": "Numri maksimal i kujtesave",
+            "doc": "Numri më i madh i kujtesave për një ngarkesë. Pas kaq intervalesh \"Vonesa e kujtesës\", ngarkesa nuk konsiderohet më në pritje. 0 do të thotë pa kufi: pret derisa shkarkimi të konfirmohet."
+        },
         "notify_unload_message": {
             "label": "Mesazhi i kujtesës",
             "doc": "Teksti i kujtesës, me {device}, {duration} (minuta që nga përfundimi), {duration_hm} (1 h 05 min) dhe {delay} (Vonesa e kujtesës). Me çdo variabël tjetër përdoret teksti i paracaktuar."

@@ -1730,6 +1730,10 @@
       "label": "Připomínka vyložení",
       "doc": "Po dokončeném cyklu vám připomene vyjmout náplň. Potvrďte to volbou „Vyloženo“ v oznámení (mobilní aplikace), tlačítkem „Označit jako vyložené“, Entitou senzoru dveří nebo Entitou potvrzení vyložení (Spouštěče a dveře)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maximální počet připomínek",
+      "doc": "Nejvyšší počet připomínek pro jednu náplň. Po tolika intervalech „Zpoždění připomínky“ se náplň už nepovažuje za čekající na vyložení. 0 znamená bez omezení: čeká se, dokud není vyložení potvrzeno."
+    },
     "notify_unload_message": {
       "label": "Zpráva připomínky",
       "doc": "Text připomínky s proměnnými {device}, {duration} (minuty od konce), {duration_hm} (1 h 05 min) a {delay} („Zpoždění připomínky“). U jakékoli jiné proměnné se použije výchozí text."

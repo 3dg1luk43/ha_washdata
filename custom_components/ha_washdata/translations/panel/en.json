@@ -1592,6 +1592,10 @@
       "doc": "After a finished cycle, remind you to take the load out. Confirm with \"Unloaded\" on the notification (mobile app), the Mark Unloaded button, a Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors).",
       "label": "Unload Reminder"
     },
+    "notify_unload_max_reminders": {
+      "doc": "The most reminders for one load. After this many Reminder Delays the load no longer counts as waiting. 0 means no limit: it waits until the unload is confirmed.",
+      "label": "Maximum Reminders"
+    },
     "notify_unload_message": {
       "doc": "Body of the reminder, with {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min) and {delay} (the Reminder Delay). Any other variable falls back to the default text.",
       "label": "Reminder Message"

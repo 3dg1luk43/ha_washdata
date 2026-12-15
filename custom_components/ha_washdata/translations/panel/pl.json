@@ -1730,6 +1730,10 @@
       "label": "Przypomnienie o Rozładunku",
       "doc": "Po zakończonym cyklu przypomina o wyjęciu wsadu. Potwierdź przyciskiem „Rozładowane” w powiadomieniu (aplikacja mobilna), przyciskiem „Oznacz jako rozładowane”, Encją Czujnika Drzwi lub Encją Potwierdzenia Rozładunku (Wyzwalacze i Drzwi)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maksymalna Liczba Przypomnień",
+      "doc": "Największa liczba przypomnień dla jednego wsadu. Po tylu okresach „Opóźnienie Przypomnienia” wsad przestaje być uznawany za czekający na rozładunek. 0 oznacza brak limitu: czeka do potwierdzenia rozładunku."
+    },
     "notify_unload_message": {
       "label": "Wiadomość Przypomnienia",
       "doc": "Treść przypomnienia ze zmiennymi {device}, {duration} (minuty od zakończenia), {duration_hm} (1 h 05 min) i {delay} („Opóźnienie Przypomnienia”). Przy każdej innej zmiennej używany jest tekst domyślny."

@@ -1636,6 +1636,10 @@
       "label": "Rappel de déchargement",
       "doc": "Après un cycle terminé, vous rappelle de sortir la charge. Confirmez avec « Déchargé » dans la notification (application mobile), le bouton Marquer comme déchargé, une Entité capteur de porte ou une Entité de confirmation de déchargement (Déclencheurs et portes)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Nombre maximal de rappels",
+      "doc": "Le nombre maximal de rappels pour une charge. Après autant d'intervalles « Délai du rappel », la charge n'est plus considérée comme en attente de déchargement. 0 signifie sans limite : elle attend jusqu'à ce que le déchargement soit confirmé."
+    },
     "notify_unload_message": {
       "label": "Message de rappel",
       "doc": "Corps du rappel, avec {device}, {duration} (minutes depuis la fin), {duration_hm} (1 h 05 min) et {delay} (le Délai du rappel). Avec toute autre variable, le texte par défaut est utilisé."

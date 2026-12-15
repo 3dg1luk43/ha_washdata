@@ -1707,6 +1707,10 @@
       "label": "Podsetnik za istovar",
       "doc": "Posle završenog ciklusa podseća vas da izvadite sadržaj. Potvrdite sa \"Istovareno\" u obaveštenju (mobilna aplikacija), dugmetom \"Označi kao istovareno\", Entitetom senzora vrata ili Entitetom potvrde istovara (Okidači i vrata)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maksimalan broj podsetnika",
+      "doc": "Najviše podsetnika za jedan završeni ciklus. Posle toliko intervala \"Kašnjenje podsetnika\" smatra se da sadržaj više ne čeka na istovar. 0 znači bez ograničenja: čeka dok se istovar ne potvrdi."
+    },
     "notify_unload_message": {
       "label": "Poruka podsetnika",
       "doc": "Tekst podsetnika sa promenljivama {device}, {duration} (minuti od završetka), {duration_hm} (1 h 05 min) i {delay} (\"Kašnjenje podsetnika\"). Za svaku drugu promenljivu koristi se podrazumevani tekst."

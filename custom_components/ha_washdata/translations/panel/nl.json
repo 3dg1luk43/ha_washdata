@@ -1703,6 +1703,10 @@
       "label": "Uitlaadherinnering",
       "doc": "Herinnert u na een voltooide cyclus eraan de lading uit te halen. Bevestig met \"Uitgeladen\" in de melding (mobiele app), de knop \"Markeren als uitgeladen\", een Deursensorentiteit of een Uitlaadbevestigingsentiteit (Triggers & Deuren)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maximaal aantal herinneringen",
+      "doc": "Het maximale aantal herinneringen per lading. Na zoveel keer de \"Herinneringsvertraging\" telt de lading niet meer als wachtend. 0 betekent geen limiet: er wordt gewacht tot het uitladen is bevestigd."
+    },
     "notify_unload_message": {
       "label": "Herinneringsbericht",
       "doc": "Tekst van de herinnering, met {device}, {duration} (minuten sinds het einde), {duration_hm} (1 h 05 min) en {delay} (de Herinneringsvertraging). Bij elke andere variabele wordt de standaardtekst gebruikt."

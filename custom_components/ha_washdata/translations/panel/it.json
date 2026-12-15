@@ -1636,6 +1636,10 @@
       "label": "Promemoria scarico",
       "doc": "Dopo un ciclo terminato, ti ricorda di togliere il carico. Conferma con \"Scaricato\" nella notifica (app mobile), il pulsante Segna come scaricato, un'Entità sensore porta o un'Entità di conferma scarico (Trigger e porte)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Numero massimo di promemoria",
+      "doc": "Il numero massimo di promemoria per un carico. Dopo altrettanti intervalli di \"Ritardo promemoria\", il carico non risulta più in attesa di scarico. 0 significa nessun limite: attende finché lo scarico non viene confermato."
+    },
     "notify_unload_message": {
       "label": "Messaggio promemoria",
       "doc": "Testo del promemoria, con {device}, {duration} (minuti dalla fine), {duration_hm} (1 h 05 min) e {delay} (il Ritardo promemoria). Con qualsiasi altra variabile si usa il testo predefinito."

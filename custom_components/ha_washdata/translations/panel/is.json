@@ -1703,6 +1703,10 @@
       "label": "Losunaráminning",
       "doc": "Minnir þig á að tæma vélina eftir lokna lotu. Staðfestu með \"Tæmt\" í tilkynningunni (farsímaforrit), hnappinum \"Merkja sem losað\", Dyraskynjareiningu eða Losunarstaðfestingareiningu (Kveikjar og dyr)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Hámarksfjöldi áminninga",
+      "doc": "Hámarksfjöldi áminninga fyrir hvern þvott. Eftir svo mörg \"Seinkun áminningar\" bil telst þvotturinn ekki lengur bíða losunar. 0 þýðir engin takmörk: beðið er þar til losunin er staðfest."
+    },
     "notify_unload_message": {
       "label": "Áminningarskilaboð",
       "doc": "Meginmál áminningarinnar, með {device}, {duration} (mínútur frá lokum), {duration_hm} (1 h 05 min) og {delay} (Seinkun áminningar). Ef önnur breyta er notuð gildir sjálfgefni textinn."

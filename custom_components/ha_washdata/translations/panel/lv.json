@@ -1707,6 +1707,10 @@
       "label": "Izkraušanas atgādinājums",
       "doc": "Pēc pabeigta cikla atgādina izņemt saturu. Apstipriniet ar „Izkrauts“ paziņojumā (mobilajā lietotnē), pogu „Atzīmēt kā izkrautu“, Durvju sensora entītiju vai Izkraušanas apstiprinājuma entītiju (Aktivatori un durvis)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maksimālais atgādinājumu skaits",
+      "doc": "Lielākais atgādinājumu skaits vienam ciklam. Pēc tik daudziem „Atgādinājuma aizkave“ intervāliem saturs vairs netiek uzskatīts par izkraušanu gaidošu. 0 nozīmē bez ierobežojuma: gaida, līdz izkraušana ir apstiprināta."
+    },
     "notify_unload_message": {
       "label": "Atgādinājuma ziņojums",
       "doc": "Atgādinājuma teksts ar {device}, {duration} (minūtes kopš beigām), {duration_hm} (1 h 05 min) un {delay} (Atgādinājuma aizkave). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts."

@@ -1703,6 +1703,10 @@
             "label": "Boşaltma Hatırlatıcısı",
             "doc": "Biten bir döngüden sonra yükü çıkarmanızı hatırlatır. Bildirimdeki \"Boşaltıldı\" (mobil uygulama), \"Boşaltıldı Olarak İşaretle\" düğmesi, Kapı Sensörü Varlığı veya Boşaltma Onay Varlığı (Tetikleyiciler & Kapılar) ile onaylayın."
         },
+        "notify_unload_max_reminders": {
+            "label": "Maksimum Hatırlatıcı Sayısı",
+            "doc": "Bir yük için en fazla hatırlatıcı sayısı. Bu kadar \"Hatırlatıcı Gecikmesi\" süresi geçtikten sonra yük artık bekliyor sayılmaz. 0 sınır yok demektir: boşaltma onaylanana kadar bekler."
+        },
         "notify_unload_message": {
             "label": "Hatırlatıcı Mesajı",
             "doc": "Hatırlatıcının metni; {device}, {duration} (bitişten bu yana dakika), {duration_hm} (1 h 05 min) ve {delay} (Hatırlatıcı Gecikmesi) kullanılabilir. Başka bir değişken kullanılırsa varsayılan metin gönderilir."

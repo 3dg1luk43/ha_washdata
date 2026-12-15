@@ -196,6 +196,7 @@ from .const import (
     CONF_SWITCH_ENTITY,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_UNLOAD_MESSAGE,
+    CONF_NOTIFY_UNLOAD_MAX_REMINDERS,
     CONF_NOTIFY_UNLOAD_REPEAT,
     CONF_NOTIFY_RECORDING,
     CONF_NOTIFY_RECORDING_MESSAGE,
@@ -210,7 +211,7 @@ from .const import (
     DEFAULT_NOTIFY_RECORDING_WARN_HOURS,
     RECORDING_CARD_CHECK_S,
     coerce_numeric_option,
-    NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS,
+    DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS,
     CONF_UNLOAD_CONFIRM_ENTITY,
     UNLOAD_CONFIRM_REPLAY_GRACE_S,
     CONF_NOTIFY_MILESTONES,
@@ -739,6 +740,20 @@ def _emit_rule_log(logger: Any, log: list[match_rules.LogLine]) -> None:
         logger.log(level, msg, *args)
 
 
+def _unload_reminder_cap(options: Any) -> int:
+    """Maximum Reminders (#566): a whole number >= 0, else the default (48)."""
+    raw = options.get(CONF_NOTIFY_UNLOAD_MAX_REMINDERS) if isinstance(options, Mapping) else None
+    if isinstance(raw, bool):
+        return DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS
+    try:
+        number = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS
+    if not math.isfinite(number) or number < 0 or not number.is_integer():
+        return DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS
+    return int(number)
+
+
 def _option_then_data(config_entry: Any, key: str, default: Any) -> Any:
     """``options[key]``, else ``data[key]``, else ``default``.
 
@@ -938,6 +953,10 @@ class WashDataManager:
             config_entry.options.get(
                 CONF_NOTIFY_UNLOAD_REPEAT, DEFAULT_NOTIFY_UNLOAD_REPEAT
             )
+        )
+        # Most reminders for one load, and the bound on its wait (#566); 0 = none.
+        self._notify_unload_max_reminders: int = _unload_reminder_cap(
+            config_entry.options
         )
         # Manual recording card and long-recording warning (#563).
         self._notify_recording_enabled = False
@@ -3658,6 +3677,7 @@ class WashDataManager:
                 CONF_NOTIFY_UNLOAD_REPEAT, DEFAULT_NOTIFY_UNLOAD_REPEAT
             )
         )
+        self._notify_unload_max_reminders = _unload_reminder_cap(config_entry.options)
         recording_was = (self._notify_recording_enabled, self._notify_recording_warn_hours)
         self._read_recording_options(config_entry.options)
         self._unload_confirm_entity = config_entry.options.get(
@@ -5823,7 +5843,7 @@ class WashDataManager:
             repeat_due = (
                 self._notify_unload_repeat
                 and self._notified_clean_laundry
-                and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
+                and not self._unload_reminder_cap_reached()
                 and self._last_unload_nag_time is not None
                 and (now - self._last_unload_nag_time).total_seconds() >= delay_s
             )
@@ -11018,13 +11038,14 @@ class WashDataManager:
             # Only hold while a delivery channel exists; otherwise no reminder (and
             # no dismiss button) is ever sent (dispatch is gated on the same
             # condition), so the hold would strand the Clean state forever.
-            # Also bounded by NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS: the "Stop
+            # Also bounded by Maximum Reminders (#566, default 48): the "Stop
             # reminding" button is mobile_app-only, so a non-mobile target leaves
             # the door sensor as the only escape, and a sensor that never reports
             # open would pin Clean state (and suppress power-based Off) forever.
+            # 0 is the user's choice to hold until the load is confirmed.
             and channel
             and not self._unload_nag_dismissed
-            and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
+            and not self._unload_reminder_cap_reached()
         ):
             return True
         if self._notified_clean_laundry and channel and isinstance(start, datetime):
@@ -11037,9 +11058,11 @@ class WashDataManager:
             # tick drifts each repeat later), so an unanswered reminder cannot pin
             # Clean forever and the last one's buttons stay live.
             delay_s = self._notify_unload_delay_minutes * 60
-            if (now - start).total_seconds() < delay_s * (
-                NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS + 1
-            ):
+            cap = self._notify_unload_max_reminders
+            if cap <= 0:
+                # No limit (#566): the load waits until it is confirmed.
+                return True
+            if (now - start).total_seconds() < delay_s * (cap + 1):
                 return True
             last = self._last_unload_nag_time
             return isinstance(last, datetime) and (now - last).total_seconds() < delay_s
@@ -11050,6 +11073,11 @@ class WashDataManager:
             and (now - self._cycle_completed_time).total_seconds()
             < self._notify_unload_delay_minutes * 60
         )
+
+    def _unload_reminder_cap_reached(self) -> bool:
+        """Whether this load had its Maximum Reminders (#566); never with 0."""
+        cap = self._notify_unload_max_reminders
+        return cap > 0 and self._unload_nag_count >= cap
 
     def _ensure_unload_action_listener(self) -> None:
         """Register the listener for the reminder's actions (once).

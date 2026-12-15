@@ -320,6 +320,8 @@ CONF_NOTIFY_UNLOAD_MESSAGE = "notify_unload_message"  # Template for the clean-l
 # Repeat the unload reminder every delay-minutes until the door opens or the user
 # taps the notification's "stop reminding" action (opt-in, #374).
 CONF_NOTIFY_UNLOAD_REPEAT = "notify_unload_repeat"
+# #566: the most unload reminders for one load; 0 = no limit.
+CONF_NOTIFY_UNLOAD_MAX_REMINDERS = "notify_unload_max_reminders"
 # The unload reminder's on switch (item 752). On by itself it tracks the load after
 # every finished cycle, with no door sensor or confirmation entity: each reminder
 # carries an "Unloaded" action, and the Mark Unloaded button and service confirm too.
@@ -434,9 +436,12 @@ RECORDING_CARD_CHECK_S = 900.0
 # user whose only notify target is non-mobile has the door sensor as their sole
 # escape. If that sensor never reports open (offline, or nobody home), the reminder
 # would re-fire forever AND pin the entity in Clean state, blocking the power-based
-# Off detection indefinitely. 48 reminders is ~2 days at the 60-minute default, far
-# past any legitimate reminder window, so normal use never reaches it.
+# Off detection indefinitely. 48 reminders is ~2 days at the 60-minute default,
+# past most reminder windows. #566: it is the default of Maximum Reminders
+# (CONF_NOTIFY_UNLOAD_MAX_REMINDERS), which sets it per device; 0 removes the
+# limit, and the door sensor or a confirmation then ends the wait.
 NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS = 48
+DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS = NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
 DEFAULT_PEAK_RATE_MESSAGE = "Running at peak rate ({price}/kWh)."
 
 # Milestone notification defaults.

@@ -1618,6 +1618,10 @@
       "label": "Reamintire Descărcare",
       "doc": "După un ciclu încheiat, vă reamintește să scoateți încărcătura. Confirmați cu „Descărcat” în notificare (aplicația mobilă), butonul Marcați ca descărcat, o Entitate Senzor Ușă sau o Entitate Confirmare Descărcare (Declanșatoare și Uși)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Număr Maxim de Mementouri",
+      "doc": "Numărul maxim de mementouri pentru o încărcătură. După atâtea intervale „Întârziere Reamintire”, încărcătura nu mai este considerată în așteptare. 0 înseamnă fără limită: se așteaptă până când descărcarea este confirmată."
+    },
     "notify_unload_message": {
       "label": "Mesaj Reamintire",
       "doc": "Corpul mementoului, cu {device}, {duration} (minute de la final), {duration_hm} (1 h 05 min) și {delay} (valoarea Întârziere Reamintire). Cu orice altă variabilă se folosește textul implicit."

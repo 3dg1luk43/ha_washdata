@@ -1703,6 +1703,10 @@
       "label": "Aflæsningspåmindelse",
       "doc": "Minder dig om at tømme maskinen efter en færdig cyklus. Bekræft med \"Tømt\" i notifikationen (mobilapp), knappen \"Markér som aflæsset\", en Dørsensorenhed eller en Aflæsningsbekræftelsesenhed (Udløsere og døre)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maks. antal påmindelser",
+      "doc": "Det største antal påmindelser for én vask. Efter så mange \"Påmindelsesforsinkelse\"-intervaller regnes vasken ikke længere som ventende på at blive aflæsset. 0 betyder ingen grænse: den venter, indtil aflæsningen er bekræftet."
+    },
     "notify_unload_message": {
       "label": "Påmindelsesbesked",
       "doc": "Teksten i påmindelsen, med {device}, {duration} (minutter siden afslutningen), {duration_hm} (1 h 05 min) og {delay} (Påmindelsesforsinkelse). Med enhver anden variabel bruges standardteksten."

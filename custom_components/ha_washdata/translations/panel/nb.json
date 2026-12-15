@@ -1703,6 +1703,10 @@
       "label": "Utlastingspåminnelse",
       "doc": "Minner deg på å tømme maskinen etter en ferdig syklus. Bekreft med \"Tømt\" i varselet (mobilapp), knappen \"Merk som utlastet\", en Dørsensorenhet eller en Utlastingsbekreftelsesenhet (Utløsere og dører)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maks. antall påminnelser",
+      "doc": "Det høyeste antallet påminnelser for én vask. Etter så mange \"Påminnelsesforsinkelse\"-intervaller regnes vasken ikke lenger som ventende på utlasting. 0 betyr ingen grense: den venter til utlastingen er bekreftet."
+    },
     "notify_unload_message": {
       "label": "Påminnelsesmelding",
       "doc": "Teksten i påminnelsen, med {device}, {duration} (minutter siden slutt), {duration_hm} (1 h 05 min) og {delay} (Påminnelsesforsinkelse). Med andre variabler brukes standardteksten."

@@ -1703,6 +1703,10 @@
       "label": "Mahalaadimise Meeldetuletus",
       "doc": "Tuletab pärast tsükli lõppu meelde sisu välja võtta. Kinnitage teavitusel „Maha laaditud“ (mobiilirakendus), nupuga „Märgi mahalaadituks“, Ukse Anduri Olemiga või Mahalaadimise Kinnituse Olemiga (Päästikud ja Uksed)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Maksimaalne Meeldetuletuste Arv",
+      "doc": "Suurim meeldetuletuste arv pärast ühte tsüklit. Pärast nii mitut „Meeldetuletuse Viivitus“ intervalli ei loeta sisu enam mahalaadimist ootavaks. 0 tähendab piiranguta: ootab, kuni mahalaadimine on kinnitatud."
+    },
     "notify_unload_message": {
       "label": "Meeldetuletuse Sõnum",
       "doc": "Meeldetuletuse tekst, muutujatega {device}, {duration} (minutid lõpust), {duration_hm} (1 h 05 min) ja {delay} (Meeldetuletuse Viivitus). Muu muutuja korral kasutatakse vaiketeksti."

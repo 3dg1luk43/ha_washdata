@@ -1617,6 +1617,10 @@
       "label": "Lembrete de Descarga",
       "doc": "Depois de um ciclo terminado, lembra você de retirar a carga. Confirme com \"Descarregado\" na notificação (aplicativo móvel), o botão Marcar como descarregado, uma Entidade do Sensor de Porta ou uma Entidade de Confirmação de Descarga (Gatilhos e Portas)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Número Máximo de Lembretes",
+      "doc": "O número máximo de lembretes para uma carga. Depois de tantos intervalos de \"Atraso do Lembrete\", a carga deixa de contar como pendente. 0 significa sem limite: aguarda até a descarga ser confirmada."
+    },
     "notify_unload_message": {
       "label": "Mensagem do Lembrete",
       "doc": "Corpo do lembrete, com {device}, {duration} (minutos desde o fim), {duration_hm} (1 h 05 min) e {delay} (o Atraso do Lembrete). Com qualquer outra variável, é usado o texto padrão."

@@ -1730,6 +1730,10 @@
       "label": "Iškrovimo priminimas",
       "doc": "Pasibaigus ciklui, primena išimti turinį. Patvirtinkite pranešimo veiksmu „Iškrauta“ (mobilioji programėlė), mygtuku „Pažymėti kaip iškrautą“, Durų jutiklio objektu arba Iškrovimo patvirtinimo objektu (Trigeriai ir durys)."
     },
+    "notify_unload_max_reminders": {
+      "label": "Didžiausias priminimų skaičius",
+      "doc": "Didžiausias priminimų skaičius vienam ciklui. Praėjus tiek „Priminimo delsimas“ intervalų, turinys nebelaikomas laukiančiu iškrovimo. 0 reiškia be apribojimų: laukiama, kol iškrovimas patvirtinamas."
+    },
     "notify_unload_message": {
       "label": "Priminimo žinutė",
       "doc": "Priminimo tekstas su {device}, {duration} (minutės nuo pabaigos), {duration_hm} (1 h 05 min) ir {delay} (Priminimo delsimas). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas."
