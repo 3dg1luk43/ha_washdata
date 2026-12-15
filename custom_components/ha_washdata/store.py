@@ -23,6 +23,7 @@ brand/model stay per-device. Nothing here runs unless online features are enable
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections.abc import Callable
@@ -31,8 +32,16 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import store_account
-from .const import QC_EDITED, QC_MANUAL, QC_RECORDING
-from .store_client import STORE_UNREACHABLE, device_id, get_client, profile_id, trace_hash
+from .const import DOMAIN, QC_EDITED, QC_MANUAL, QC_RECORDING
+from .store_client import (
+    STORE_UNREACHABLE,
+    device_id,
+    get_client,
+    legacy_profile_id,
+    profile_id,
+    store_cycle_id,
+    trace_hash,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,6 +186,38 @@ def _cycle_upload_stats(cyc: dict[str, Any], pts: list[list[float]]) -> dict[str
     return stats
 
 
+_LOCK_CANCEL_POLL_S = 0.5
+
+
+async def _acquire_unless_cancelled(
+    lock: asyncio.Lock, should_cancel: Callable[[], bool] | None
+) -> bool:
+    """Take ``lock``, giving up when ``should_cancel`` turns true while waiting or
+    right after taking it (then released). True when held."""
+    while True:
+        if should_cancel is not None and should_cancel():
+            return False
+        try:
+            await asyncio.wait_for(lock.acquire(), _LOCK_CANCEL_POLL_S)
+        except TimeoutError:
+            continue
+        if should_cancel is not None and should_cancel():
+            lock.release()
+            return False
+        return True
+
+
+def _consent_holds(hass: HomeAssistant, acct: dict[str, Any]) -> bool:
+    """Online features still on and the account an upload started under still
+    connected, checked under the client lock right before the write (PR #558
+    review): an opt-out or a disconnect during the prior-copy lookup or the lock
+    wait left the upload to go out on the copied account."""
+    if not store_account.online_enabled(hass):
+        return False
+    live = store_account.get_account(hass)
+    return bool(live.get("refresh_token")) and live.get("uid", "") == acct.get("uid", "")
+
+
 class StoreBridge:
     """Orchestrates store browse/import/share/catalog against a ProfileStore.
 
@@ -238,7 +279,9 @@ class StoreBridge:
 
     def _uploader_name(self, acct: dict[str, Any]) -> str | None:
         """The name published on a shared cycle: the account's display name only when
-        the user opted in (``share_name``), else None (audit STORE-14)."""
+        the user opted in (``share_name``), else None (audit STORE-14). The uploads
+        take it as a function, read at each cycle's send: an opt-out during an upload
+        holds (PR #558 review)."""
         if not store_account.get_pref(self._hass, "share_name"):
             return None
         name = acct.get("name")
@@ -313,7 +356,18 @@ class StoreBridge:
         if not acct.get("refresh_token"):
             return {"error": "not_connected"}
         async with self._client.write_lock:  # writes _last_error; see connect()
-            res = await self._client.confirm_device(acct["refresh_token"], acct.get("uid", ""), device_id)
+            # Asked under the lock before the client signs in, as a share does: an
+            # opt-out while Confirm waited sends no token exchange (PR #558 review).
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
+            # Consent is asked before each write: an opt-out meanwhile sends no
+            # promotion (PR #558 review).
+            res = await self._client.confirm_device(
+                acct["refresh_token"], acct.get("uid", ""), device_id,
+                may_publish=lambda: _consent_holds(self._hass, acct),
+            )
+        if not res and not _consent_holds(self._hass, acct):
+            return {"error": "not_connected"}
         return res if res else {"error": "confirm_failed"}
 
     async def rate_device(self, device_id: str, rating: int) -> dict[str, Any]:
@@ -364,7 +418,10 @@ class StoreBridge:
     async def share_cycle(
         self, local_cycle_id: str, program: str, brand: str, model: str, appliance_type: str,
         sample_interval_sec: float = 0.0, description: str = "",
+        should_cancel: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
+        """Upload one recording. ``should_cancel`` (the share task's flag) ends a wait
+        for the client lock, and nothing is sent after it (PR #558 review)."""
         acct = store_account.get_account(self._hass)
         if not acct.get("refresh_token"):
             return {"error": "not_connected"}
@@ -379,31 +436,197 @@ class StoreBridge:
             for c in (list(self._ps.get_reference_cycles()) + list(self._ps.get_past_cycles()))
         }
         cyc = by_id.get(local_cycle_id, {})
-        stats = _cycle_upload_stats(cyc, pts)
-        meta = {
-            "applianceType": store_appliance_type(appliance_type), "brand": brand, "model": model, "program": program,
-            "sampleIntervalSec": float(sample_interval_sec or cyc.get("sampling_interval") or 0.0),
-            "description": description,
-        }
+        store_type = store_appliance_type(appliance_type)
         # LTTB downsampling is O(N) pure Python; offload it so a long trace never
         # blocks the event loop while a user shares a cycle.
         downsampled = await self._hass.async_add_executor_job(
             _downsample, [[p[0], p[1]] for p in pts]
         )
+        # A cancel asked for meanwhile starts no lookup, which can wait on the
+        # store (PR #558 review), nor does an opt-out: a lookup is a request too.
+        if should_cancel is not None and should_cancel():
+            return {"cancelled": True}
+        if not _consent_holds(self._hass, acct):
+            return {"error": "not_connected"}
+        p_id = profile_id(device_id(store_type, brand, model), program)
+        prior = await self._already_shared(
+            local_cycle_id, p_id, store_cycle_id(p_id, downsampled),
+            legacy_profile_id(store_type, brand, model, program), downsampled, program.strip(),
+        )
+        # A cancel asked for during the lookup stands whatever it found: a copy
+        # or an error (PR #558 review).
+        if should_cancel is not None and should_cancel():
+            return {"cancelled": True}
+        if prior and prior.get("error"):
+            return {"error": prior["error"]}
+        if prior:
+            return {"store_cycle_id": prior["cycle_id"], "already_shared": True,
+                    "program": str(prior.get("program") or "")}
+        stats = _cycle_upload_stats(cyc, pts)
+        meta = {
+            "applianceType": store_type, "brand": brand, "model": model, "program": program,
+            "sampleIntervalSec": float(sample_interval_sec or cyc.get("sampling_interval") or 0.0),
+            "description": description,
+        }
         # The client is shared install-wide, and last_error() is a single slot, so the
         # write and the read that interprets it have to be one critical section.
-        async with self._client.write_lock:
-            new_id = await self._client.upload_reference_cycle(
-                acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct),
-                meta, downsampled, stats, derive_qc(cyc),
-            )
-            if not new_id:
-                return {"error": "upload_failed", "detail": self._client.last_error()}
+        lock = self._client.write_lock
+        if not await _acquire_unless_cancelled(lock, should_cancel):
+            return {"cancelled": True}
+        cancelled = False
+
+        def _may_publish() -> bool:
+            # The client's own lookups can wait too: asked again before it writes,
+            # for consent and for a cancel asked for meanwhile (PR #558 review).
+            nonlocal cancelled
+            if should_cancel is not None and should_cancel():
+                cancelled = True
+                return False
+            return _consent_holds(self._hass, acct)
+
+        intended: list[str] = []
+        unconfirmed_id = ""
+        try:
+            try:
+                if not _consent_holds(self._hass, acct):
+                    return {"error": "not_connected"}
+                res = await self._client.upload_reference_cycle(
+                    acct["refresh_token"], acct.get("uid", ""), lambda: self._uploader_name(acct),
+                    meta, downsampled, stats, derive_qc(cyc), return_status=True,
+                    may_publish=_may_publish, _intended=intended,
+                )
+                new_id = res.get("id") if isinstance(res, dict) else res
+                # The store refused the first write as a copy it has: a re-share, not
+                # a new upload pending review (PR #558 review). One whose first write
+                # went unanswered reads as shared, as in a bundle.
+                existed = isinstance(res, dict) and not res.get("created") \
+                    and not res.get("unconfirmed")
+                if not new_id and intended and self._client.last_create_unconfirmed():
+                    # Sent, no answer: the store may hold it. Its marker stays, not
+                    # reported as shared, as on a cancel below (PR #558 review).
+                    unconfirmed_id = intended[-1]
+                # A cancel wins over a failure it followed, a failed sign-in's
+                # included, where no consent check ran to see it (PR #558 review).
+                if not new_id and (cancelled or (should_cancel is not None and should_cancel())):
+                    return {"cancelled": True}
+                if not new_id:
+                    # A name outside the store's English rule (item 751) gets its own message.
+                    return self._client.last_refusal() or {
+                        "error": "upload_failed", "detail": self._client.last_error()}
+            finally:
+                lock.release()
+                if unconfirmed_id:
+                    await self._mark_shared(
+                        [(local_cycle_id, unconfirmed_id, p_id, program.strip())])
+        except asyncio.CancelledError:
+            # A reload while the store's reply was awaited: the cycle may be in. Its
+            # marker stays (not reported as shared), so a renamed program does not
+            # share it again; a lookup clears it if the copy is absent (PR #558 review).
+            if intended:
+                await self._mark_shared([(local_cycle_id, intended[-1], p_id, program.strip())])
+            raise
+        await self._mark_shared([(local_cycle_id, new_id, p_id, program.strip())])
+        if existed:
+            return {"store_cycle_id": new_id, "already_shared": True, "program": program.strip()}
         return {"store_cycle_id": new_id}
+
+    async def _already_shared(
+        self, local_cycle_id: str, p_id: str, new_cid: str, legacy_pid: str,
+        points: list[list[float]], program: str,
+    ) -> dict[str, Any] | None:
+        """The store copy this cycle already has, when uploading would make a second
+        one (``new_cid`` is the id this upload would get); None to go ahead;
+        ``{"error": STORE_UNREACHABLE}`` when a lookup went unanswered.
+
+        The store cycle id hashes the program id, so sharing a recording again after
+        renaming its program, or after changing the appliance's brand, model or type,
+        made a second store copy: 44 by 2026-12 (item 746). A cycle shared before 0.6.3
+        has no marker, and when its name carries accents or non-Latin letters its id
+        was made by the old rule (item 747), so that id is looked up once and recorded.
+        A known copy that is gone from the store (deleted or removed) no longer
+        blocks; when the store cannot be reached it does.
+        """
+        cyc, _origin = self._ps.find_stored_cycle(local_cycle_id)
+        share = (cyc or {}).get("store_share")
+        if isinstance(share, dict) and share.get("cycle_id"):
+            if share["cycle_id"] == new_cid:
+                return None  # same id: the upload is an idempotent no-op
+            known = await self._client.cycle_exists(str(share["cycle_id"]))
+            if known is False:
+                # Saved now: a failed upload after it leaves no save to carry it.
+                await self._save_markers([(local_cycle_id, None)])
+                return None
+            if known is None:
+                # Unanswered: the marker stays, nothing is uploaded, and it is not
+                # reported as confirmed (PR #558 review), as the old-id lookup.
+                return {"error": STORE_UNREACHABLE}
+            return share
+        if legacy_pid == p_id:
+            return None  # same id rule as before: a re-upload collides on the same id
+        legacy_cid = store_cycle_id(legacy_pid, points)
+        exists = await self._client.cycle_exists(legacy_cid)
+        if exists is None:
+            # Unanswered: an old copy may exist, so no upload (as a marker's lookup).
+            return {"error": STORE_UNREACHABLE}
+        if exists is not True:
+            return None
+        await self._mark_shared([(local_cycle_id, legacy_cid, legacy_pid, program)])
+        return {"cycle_id": legacy_cid, "profile_id": legacy_pid, "program": program}
+
+    async def _mark_shared(self, marks: list[tuple[str, str, str, str]]) -> None:
+        """Record ``(local id, store cycle id, store program id, program)`` on each
+        shared local cycle, then save once. The share already succeeded, so a failed
+        save is not reported; it stays pending for a later write."""
+        await self._save_markers([
+            (local_id, {"cycle_id": store_id, "profile_id": p_id, "program": program})
+            for local_id, store_id, p_id, program in marks
+        ])
+
+    async def _save_markers(self, marks: list[tuple[str, dict[str, str] | None]]) -> None:
+        """Set (or with None clear) each local cycle's share marker in the store
+        :meth:`_marker_store` picks, then save once: a clear held only in memory came
+        back after a restart (PR #558 review)."""
+        ps = self._marker_store()
+        changed = False
+        for local_id, share in marks:
+            changed |= ps.set_cycle_store_share(local_id, share)
+        if not changed:
+            return
+        try:
+            await ps.async_save()
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Could not save the store-share markers: %s", exc)
+            # Kept pending, or a reload loses the marker and a renamed program
+            # shares the cycle again; the share itself stands (PR #558 review).
+            schedule = getattr(ps, "schedule_save", None)
+            if callable(schedule):
+                schedule()
+
+    def _marker_store(self) -> Any:
+        """The store a share's markers belong in: this bridge's, or when its entry
+        reloaded during the upload the replacement's, whose save lands (the retired
+        one's writes nothing and a rename could share the cycle again, PR #558
+        review). A replacement still loading holds none of the cycles, so the marker
+        is skipped there rather than lost to its load. Never raises."""
+        try:
+            if getattr(self._ps, "retired", False) is not True:
+                return self._ps
+            managers = self._hass.data.get(DOMAIN)
+            mgr = managers.get(self._ps.entry_id) if isinstance(managers, dict) else None
+            live = getattr(mgr, "profile_store", None)
+            if live is None or live is self._ps or getattr(live, "retired", False) is True:
+                return self._ps
+            return live
+        except Exception:  # noqa: BLE001 - the share itself already succeeded
+            return self._ps
 
     async def share_device(
         self, brand: str, model: str, appliance_type: str, items: list[dict[str, Any]],
         include_phases: list[str] | None = None, settings: dict[str, Any] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
+        committed: list[str | None] | None = None,
+        committed_duplicates: set[int] | None = None,
+        committed_unconfirmed: set[int] | None = None,
     ) -> dict[str, Any]:
         """Share a device bundle. ``items`` = ``[{local_cycle_id, program}]`` (the
         panel's tree selection). Resolves each local cycle's trace + stats and uploads
@@ -411,6 +634,9 @@ class StoreBridge:
         ``include_phases`` that has local phase ranges, the phase map (seconds) is
         attached to that program's bundle items so it lands on the store profile doc.
         Returns ``{ok, cycle_ids, created, duplicates, errors}`` or ``{error}``.
+        ``should_cancel`` (the registry task's flag) is read before the upload and
+        between its items; a cancelled share returns ``{cancelled: True}`` with what
+        was already committed, which is marked shared as usual.
         """
         acct = store_account.get_account(self._hass)
         if not acct.get("refresh_token"):
@@ -421,12 +647,33 @@ class StoreBridge:
             c.get("id"): c
             for c in (list(self._ps.get_past_cycles()) + list(self._ps.get_reference_cycles()))
         }
+        d_id = device_id(store_type, brand, model)
         bundle_items: list[dict[str, Any]] = []
+        local_refs: list[tuple[str, str, str]] = []  # (local id, store program id, program) per item
+        already_ids: list[str] = []  # store copies of cycles shared before under another name
+        # One local cycle is one store copy: named under two programs in one bundle it
+        # would upload twice, before any marker is written (PR #558 review).
+        programs_of: dict[str, set[str]] = {}
         for it in items or []:
             cid = it.get("local_cycle_id")
             program = str(it.get("program") or "").strip()
-            if not cid or not program:
+            if cid and program:
+                programs_of.setdefault(str(cid), set()).add(program)
+        if any(len(p) > 1 for p in programs_of.values()):
+            return {"error": "invalid_selection"}
+        seen: set[str] = set()
+        cancelled = {"cancelled": True, "ok": False, "cycle_ids": [], "created": 0,
+                     "duplicates": 0, "errors": []}
+        for it in items or []:
+            # Each existing-copy lookup can wait on the store under the entry's
+            # write lock: a cancel stops the preparation here (PR #558 review).
+            if should_cancel is not None and should_cancel():
+                return dict(cancelled)
+            cid = it.get("local_cycle_id")
+            program = str(it.get("program") or "").strip()
+            if not cid or not program or str(cid) in seen:
                 continue
+            seen.add(str(cid))
             pts = self._ps.get_cycle_power_data(cid)
             if not pts:
                 continue
@@ -436,6 +683,26 @@ class StoreBridge:
             downsampled = await self._hass.async_add_executor_job(
                 _downsample, [[p[0], p[1]] for p in pts]
             )
+            if should_cancel is not None and should_cancel():
+                return dict(cancelled)
+            # Each lookup asks for consent first: an opt-out during the last one
+            # sends no more (PR #558 review).
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
+            p_id = profile_id(d_id, program)
+            prior = await self._already_shared(
+                cid, p_id, store_cycle_id(p_id, downsampled),
+                legacy_profile_id(store_type, brand, model, program), downsampled, program,
+            )
+            if prior and prior.get("error"):
+                # A lookup that failed after a cancel was asked for reports the cancel
+                # (PR #558 review).
+                if should_cancel is not None and should_cancel():
+                    return dict(cancelled)
+                return {"error": prior["error"]}
+            if prior:
+                already_ids.append(str(prior["cycle_id"]))
+                continue
             bundle_items.append({
                 "program": program,
                 "points": downsampled,
@@ -443,12 +710,19 @@ class StoreBridge:
                 "qc": derive_qc(cyc),
                 "sampleIntervalSec": float(cyc.get("sampling_interval") or 0.0),
             })
+            local_refs.append((cid, p_id, program))
+        if should_cancel is not None and should_cancel():
+            return dict(cancelled)
         if not bundle_items:
+            if already_ids:
+                # Everything selected is already in the store under an earlier name: the
+                # panel reports these as "already in the community store".
+                return {"ok": True, "cycle_ids": already_ids, "created": 0,
+                        "duplicates": len(already_ids), "errors": []}
             return {"error": "nothing_to_share"}
         # Stage 2: attach each requested program's phase map to its items. The store
         # cycle id is deterministic (trace_hash), so phaseSourceCycleId can point at
         # the program's first shared cycle for the Stage-4 web editor.
-        d_id = device_id(store_type, brand, model)
         for program in want_phases:
             ranges = self._ps.get_profile_phase_ranges(program)
             if not ranges:
@@ -466,15 +740,51 @@ class StoreBridge:
         # to the allow-list by the WS layer, which owns entry.options).
         if isinstance(settings, dict) and settings:
             device_meta["settings"] = dict(settings)
-        async with self._client.write_lock:  # see share_cycle
-            res = await self._client.upload_device_bundle(
-                acct["refresh_token"], acct.get("uid", ""), self._uploader_name(acct), device_meta, bundle_items,
-            )
-            # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
-            # tell a partial upload (some cycle_ids present) from a total failure.
-            # Only a pre-flight gate short-circuits with an {"error": ...} marker above.
-            if not res.get("ok") and not res.get("cycle_ids"):
-                res = {**res, "detail": self._client.last_error()}
+        if should_cancel is not None and should_cancel():
+            return dict(cancelled)
+        taken: list[str | None] = committed if committed is not None else []
+        lock = self._client.write_lock  # see share_cycle
+        # Another appliance's upload may hold the client for a while: a cancel ends
+        # the wait, and nothing is asked of the store after one (PR #558 review).
+        if not await _acquire_unless_cancelled(lock, should_cancel):
+            return dict(cancelled)
+        try:
+            if not _consent_holds(self._hass, acct):
+                return {"error": "not_connected"}
+            try:
+                res = await self._client.upload_device_bundle(
+                    acct["refresh_token"], acct.get("uid", ""), lambda: self._uploader_name(acct),
+                    device_meta, bundle_items, should_cancel=should_cancel, committed=taken,
+                    committed_duplicates=committed_duplicates,
+                    may_publish=lambda: _consent_holds(self._hass, acct),
+                    **({} if committed_unconfirmed is None
+                       else {"committed_unconfirmed": committed_unconfirmed}),
+                )
+                # Return the raw bundle result ({ok, cycle_ids, errors}) so the caller can
+                # tell a partial upload (some cycle_ids present) from a total failure.
+                # Only a pre-flight gate short-circuits with an {"error": ...} marker above.
+                if not res.get("ok") and not res.get("cycle_ids"):
+                    res = {**res, "detail": self._client.last_error()}
+            finally:
+                lock.release()
+        except asyncio.CancelledError:
+            # An entry unload cancels the task mid-bundle (PR #558 review): what the
+            # store already took keeps its marker, or a renamed program shares it again.
+            await self._mark_shared([
+                (local_id, store_id, p_id, program)
+                for (local_id, p_id, program), store_id in zip(local_refs, taken)
+                if store_id
+            ])
+            raise
+        await self._mark_shared([
+            (local_id, store_id, p_id, program)
+            for (local_id, p_id, program), store_id in zip(local_refs, res.get("results") or [])
+            if store_id
+        ])
+        if already_ids:
+            # Counted as "already in the store", not as shared: cycle_ids is what the
+            # panel reports as uploaded when part of the bundle fails.
+            res = {**res, "duplicates": int(res.get("duplicates") or 0) + len(already_ids)}
         return res
 
     async def download_device(

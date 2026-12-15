@@ -15,7 +15,8 @@ at 91 min, the last 21 min of tumbling became cycle two).
 Fix: while the anti-wrinkle state was entered by the #296 finalise, the burst
 length that means "a new wash" is at least ``ANTI_CREASE_CONFIRM_WINDOW_S``, the
 window the finalise itself accepted as tail. The power test is unchanged, so a
-next wash's heating still leaves at once; other entries keep the configured value.
+next wash's heating still leaves at once. Since item 560 every entry into
+anti-wrinkle gets it, not only the finalise.
 """
 from __future__ import annotations
 
@@ -167,8 +168,11 @@ def test_a_tail_whose_baseline_sits_above_stop_threshold_is_absorbed() -> None:
     assert det._current_cycle_start >= BASE + timedelta(seconds=nxt - 2 * PERIOD)
 
 
-def test_other_anti_wrinkle_entries_keep_the_configured_burst_length() -> None:
-    """A dryer finished by the ordinary end gates is not on a recognised tail."""
+def test_other_anti_wrinkle_entries_get_the_window_too() -> None:
+    """Register item 560: a dryer finished by the ordinary end gates used to keep
+    the configured burst length, and a tail reading over the exit level more than
+    that after the previous one opened a second cycle on the tail. Every entry now
+    gets the floor: a 100 s pulse is absorbed, one longer than the window leaves."""
     det = CycleDetector(
         config=_config(device_type="dryer"),
         on_state_change=lambda _o, _n: None,
@@ -184,7 +188,11 @@ def test_other_anti_wrinkle_entries_keep_the_configured_burst_length() -> None:
         if det.state == STATE_ANTI_WRINKLE:
             break
     assert det.state == STATE_ANTI_WRINKLE
-    assert det._anticrease_tail_floor_w is None
+    assert det._anticrease_tail_floor_w is not None
+    for _ in range(10):
+        det.process_reading(80.0, BASE + timedelta(seconds=t))
+        t += 10.0
+    assert det.state == STATE_ANTI_WRINKLE
     for _ in range(10):
         det.process_reading(80.0, BASE + timedelta(seconds=t))
         t += 10.0

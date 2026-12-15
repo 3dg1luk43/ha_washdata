@@ -76,8 +76,9 @@ def _make_entry(device_type="washing_machine", power_sensor="sensor.power", min_
 
 
 @pytest.mark.asyncio
-async def test_options_flow_shows_form_on_none():
+async def test_options_flow_shows_form_on_none(hass):
     handler = OptionsFlowHandler(_make_entry())
+    handler.hass = hass  # the form reads the global sidebar setting (#547)
     handler.async_show_form = MagicMock(return_value={"type": "form"})
     result = await handler.async_step_init(None)
     assert handler.async_show_form.called
@@ -86,9 +87,23 @@ async def test_options_flow_shows_form_on_none():
 
 
 @pytest.mark.asyncio
-async def test_options_flow_saves_merged_options():
+def _apply_updates(hass, entry):
+    """The options flow writes the options itself before recording them (PR #558
+    review): apply them to this unregistered entry as HA would."""
+    from unittest.mock import patch as _patch
+
+    def _update(_entry, **kw):
+        if "options" in kw:
+            entry.options = kw["options"]
+        return True
+
+    return _patch.object(hass.config_entries, "async_update_entry", side_effect=_update)
+
+
+async def test_options_flow_saves_merged_options(hass):
     entry = _make_entry()
     handler = OptionsFlowHandler(entry)
+    handler.hass = hass  # the save takes the per-entry options lock (PR #558 review)
     handler.async_create_entry = MagicMock(return_value={"type": "create_entry"})
 
     user_input = {
@@ -96,7 +111,8 @@ async def test_options_flow_saves_merged_options():
         CONF_POWER_SENSOR: "sensor.dryer_power",
         CONF_MIN_POWER: 3.0,
     }
-    result = await handler.async_step_init(user_input)
+    with _apply_updates(hass, entry):
+        result = await handler.async_step_init(user_input)
     assert handler.async_create_entry.called
     saved = handler.async_create_entry.call_args[1]["data"]
     # The three structural tunables are saved into options.
@@ -118,7 +134,7 @@ def _schema_default(schema, key):
 
 
 @pytest.mark.asyncio
-async def test_options_flow_uses_options_over_data_for_defaults():
+async def test_options_flow_uses_options_over_data_for_defaults(hass):
     # data (creation-time) says washing_machine; options (a later edit) says
     # dishwasher. The manager reads options-first, so the form default MUST too,
     # otherwise a later device-type change silently appears reverted (and, after
@@ -126,6 +142,7 @@ async def test_options_flow_uses_options_over_data_for_defaults():
     entry = _make_entry()  # data device_type == "washing_machine"
     entry.options = {CONF_DEVICE_TYPE: "dishwasher", CONF_MIN_POWER: 10.0}
     handler = OptionsFlowHandler(entry)
+    handler.hass = hass  # the form reads the global sidebar setting (#547)
     handler.async_show_form = MagicMock(return_value={"type": "form"})
     await handler.async_step_init(None)
     schema = handler.async_show_form.call_args[1]["data_schema"]
@@ -134,11 +151,12 @@ async def test_options_flow_uses_options_over_data_for_defaults():
 
     # And saving reflects the same options-first resolution.
     handler.async_create_entry = MagicMock(return_value={"type": "create_entry"})
-    await handler.async_step_init({
-        CONF_DEVICE_TYPE: "dishwasher",
-        CONF_POWER_SENSOR: "sensor.power",
-        CONF_MIN_POWER: 10.0,
-    })
+    with _apply_updates(hass, entry):
+        await handler.async_step_init({
+            CONF_DEVICE_TYPE: "dishwasher",
+            CONF_POWER_SENSOR: "sensor.power",
+            CONF_MIN_POWER: 10.0,
+        })
     saved = handler.async_create_entry.call_args[1]["data"]
     assert saved[CONF_DEVICE_TYPE] == "dishwasher"
     assert saved[CONF_MIN_POWER] == 10.0

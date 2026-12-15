@@ -229,6 +229,7 @@ def test_constant_zombie_stops_at_the_window_and_does_not_restart() -> None:
     stop = rig.cycles[0]
     assert stop["flat_power_stop"] is True
     assert stop["flat_power_w"] == pytest.approx(120.0)
+    assert stop["end_gate"] == "flat_power"  # item 753
     # Flat from its first reading: nothing of it is kept, so nothing finished.
     assert stop["duration"] == pytest.approx(0.0, abs=10.0)
     assert stop["status"] == "interrupted"

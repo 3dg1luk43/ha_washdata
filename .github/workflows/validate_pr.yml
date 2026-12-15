@@ -1,51 +1,127 @@
 name: Validate Pull Request
 
+# A sweep of the open PRs, not a pull_request_target trigger: since 2026-12-02 GitHub
+# blocks pull_request_target on public repositories without an Actions policy, and
+# every run here ended in startup_failure, so no PR was checked (register item 766).
+# A fork PR's own `pull_request` run gets a read-only token (it cannot comment, label
+# or close) and waits for approval from a first-time contributor, so the checks run
+# from the default branch on a schedule instead. Every write is idempotent (bot
+# markers, labels), so a sweep repeats nothing already done. Run by hand for one PR
+# with the `pr` input.
 on:
-  pull_request_target:
-    types: [opened, edited, reopened, synchronize]
+  schedule:
+    - cron: '7,37 * * * *'
+    # The daily close: the same checks first, then close-stale on what they found.
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to check now (blank: every open PR)"
+        required: false
+        default: ""
+      # A rerun of a failed daily close (PR #558 review): every PR, both checks first.
+      close:
+        description: "Also close PRs past their grace period (only with PR blank)"
+        type: boolean
+        required: false
+        default: false
 
-# Default to read-only; the jobs below opt into the write scopes they need so
-# the elevated pull_request_target token is not granted to every step.
+# Default to read-only; the jobs below opt into the write scopes they need.
 permissions:
   contents: read
 
-# pull_request_target re-fires on every edit/synchronize. Bots (e.g. CodeRabbit
-# editing the PR body) can trigger several events in quick succession, which
-# previously produced overlapping runs that each posted a duplicate comment.
-# Serialize per PR and cancel superseded runs so only the latest state is acted on.
+# One sweep at a time; a newer one supersedes a slow one. The daily close has its own
+# group: a sweep that superseded it could not close (PR #558 review). So does a check
+# of one PR by hand: in the sweep's group it cancelled the sweep and checked only
+# that PR (PR #558 review), also with `close` set: the closer runs only without a PR
+# (PR #558 review).
 concurrency:
-  group: validate-pr-${{ github.event.pull_request.number }}
+  group: validate-pr-${{ (github.event.schedule == '0 11 * * *' || (github.event.inputs.close == 'true' && github.event.inputs.pr == '')) && 'daily' || github.event.inputs.pr && format('pr-{0}', github.event.inputs.pr) || 'sweep' }}
   cancel-in-progress: true
 
 jobs:
   check-completeness:
     name: Check PR Description
     runs-on: ubuntu-latest
+    # The PRs this check failed on, and whether it got through the list at all:
+    # close-stale skips only those PRs, not every stale one (PR #558 review).
+    outputs:
+      failed: ${{ steps.check.outputs.failed }}
+      done: ${{ steps.check.outputs.done }}
     # Comments and labels the PR (issues API) and closes it when template is absent (pulls API).
     permissions:
       issues: write
       pull-requests: write
     steps:
       - name: Validate PR template completeness
+        id: check
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const pr = context.payload.pull_request;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            // A notice is the workflow's own comment carrying the marker: a contributor
+            // quoting the marker is neither read, rewritten nor deleted (PR #558 review).
+            const isNotice = (c, marker) => !!c.body && c.body.includes(marker) &&
+              (c.user || {}).login === 'github-actions[bot]';
+            // The open PRs (or the one asked for by hand), checked one by one so one
+            // failing PR does not stop the rest.
+            const wanted = String(((context.payload || {}).inputs || {}).pr || '').trim();
+            const prs = wanted
+              ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
+              : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+            const failures = [];
+            const failed = [];
+            for (const pr of prs) {
+              try {
+                await checkCompleteness(pr);
+              } catch (e) {
+                failures.push(`#${pr.number}: ${e.message}`);
+                failed.push(pr.number);
+              }
+            }
+            core.setOutput('failed', JSON.stringify(failed));
+            core.setOutput('done', 'true');
+            if (failures.length) core.setFailed(`Completeness check failed for ${failures.join('; ')}`);
+
+            // A manual sweep can run beside the daily one: both read no notice and
+            // both post one. Whoever posts reads the comments again and keeps the
+            // oldest copy, so the two converge on one (PR #558 review).
+            async function dedupeNotice(issueNumber, marker) {
+              const all = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
+              const copies = all.filter(c => isNotice(c, marker)).sort((a, b) => a.id - b.id);
+              for (const extra of copies.slice(1)) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id }).catch(e => {
+                  if (e.status !== 404) throw e;
+                });
+              }
+            }
+            // Every copy, for the same reason.
+            async function deleteNotices(comments, marker) {
+              for (const c of comments.filter(x => isNotice(x, marker))) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id }).catch(e => {
+                  if (e.status !== 404) throw e;
+                });
+              }
+            }
+
+            async function checkCompleteness(pr) {
             const prNumber = pr.number;
             const prAuthor = pr.user.login;
-            const prBody = pr.body || '';
 
             const GITLOCALIZE_BOT = 'gitlocalize-app[bot]';
-            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT) {
-              console.log(`Author is repo owner or GitLocalize bot (${prAuthor}), skipping completeness check.`);
+            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT || pr.user.type === 'Bot') {
+              console.log(`#${prNumber}: author is the repo owner or a bot (${prAuthor}), skipping completeness check.`);
               return;
             }
 
-            if (pr.state === 'closed') {
-              console.log('PR is closed - skipping completeness check.');
+            // The listing is minutes old by now: the author may have completed the
+            // template or closed the PR since (PR #558 review).
+            const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+            const prBody = current.body || '';
+            if (current.state === 'closed') {
+              console.log(`#${prNumber}: closed - skipping completeness check.`);
               return;
             }
 
@@ -68,17 +144,19 @@ jobs:
 
             // Find existing bot comment (paginate so the marker is not missed on busy PRs)
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: prNumber, per_page: 100 });
-            const existing = comments.find(c => c.body && c.body.includes(BOT_MARKER));
+            const existing = comments.find(c => isNotice(c, BOT_MARKER));
 
             if (isComplete) {
-              // Remove warning label if present
+              // Remove warning label if present. Only "not there" is fine: a label
+              // left on the PR keeps it on the closer's track, so the warning stays
+              // and the next sweep retries (PR #558 review).
               try {
                 await github.rest.issues.removeLabel({ owner, repo, issue_number: prNumber, name: LABEL });
-              } catch (_) {}
-              // Remove warning comment if present
-              if (existing) {
-                await github.rest.issues.deleteComment({ owner, repo, comment_id: existing.id });
+              } catch (e) {
+                if (e.status !== 404) throw e;
               }
+              // Remove the warning comment, every copy of it.
+              await deleteNotices(comments, BOT_MARKER);
               console.log('PR description is complete.');
               return;
             }
@@ -86,8 +164,33 @@ jobs:
             // Distinguish "template deleted wholesale" from "template present but
             // incomplete". If none of the template's section headings survive, the
             // contributor removed the template entirely - a firmer, distinct message.
-            const TEMPLATE_HEADINGS = [/##\s*Description/i, /##\s*Type of Change/i, /##\s*Checklist/i, /##\s*Testing/i];
-            const templatePresent = TEMPLATE_HEADINGS.some(re => re.test(prBody));
+            // Only what is the template's own: its Type of Change heading, or a line of
+            // its checklist. "## Description" or "## Testing" alone is how many
+            // free-form PR bodies are written, and counted as the template.
+            const TEMPLATE_MARKS = [
+              /^#{2,3}[ \t]*Type of Change\b/im,
+              /The linked issue already had the `accepted` label/i,
+              /Rebuilt panel artifacts if I touched/i,
+              /No hardcoded UI strings/i,
+              /Docs and CHANGELOG updated if the change is user-visible/i,
+              /Breaking change\? Describe it and the migration path/i,
+              /What problem does this solve, and how\?/i,
+              /How did you verify this\? Include HA version/i,
+              /must already have the `accepted` label/i,
+              // The caution at the top, kept (PR #558 review).
+              /Do not open this PR unless your linked issue already carries the `accepted` label/i,
+              // The Testing section's own checkboxes: Description and Testing kept
+              // with any of them is the template, trimmed (PR #558 review).
+              /^[ \t]*-[ \t]*\[[ xX]\][ \t]*(`\.\/run_tests\.sh` passes|Tests added or updated|Manually verified)/im,
+              // The Notes section's own prompt, kept (PR #558 review).
+              /Anything else worth knowing\. Screenshots welcome for UI changes/i,
+            ];
+            // Three of the template's five headings kept are the template, trimmed
+            // (PR #558 review); one or two generic ones are a free-form body.
+            const TEMPLATE_HEADINGS = ['Description', 'Type of Change', 'Testing', 'Checklist', 'Notes for reviewers'];
+            const keptHeadings = TEMPLATE_HEADINGS.filter(h =>
+              new RegExp(`^#{2,3}[ \\t]*${h}[ \\t]*$`, 'im').test(prBody)).length;
+            const templatePresent = TEMPLATE_MARKS.some(re => re.test(prBody)) || keptHeadings >= 3;
 
             if (!templatePresent) {
               // Template deleted entirely: close immediately, no grace period.
@@ -99,6 +202,13 @@ jobs:
                 '',
                 `Non-translation PRs also need a link to an issue that **already** carries the \`accepted\` label. See [CONTRIBUTING.md](https://github.com/${owner}/${repo}/blob/main/CONTRIBUTING.md#contributor-pr-flow-non-translation-prs).`,
               ].join('\n');
+              // The author may have put the template back while the comments were
+              // read: read the PR once more right before the close (PR #558 review).
+              const { data: last } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (last.state !== 'open' || (last.body || '') !== prBody) {
+                console.log(`#${prNumber}: changed before the close - checked next run.`);
+                return;
+              }
               // Close FIRST, then post the notice. The notice text asserts the PR
               // was closed, so if the close call failed after the comment landed the
               // PR would sit open carrying a false "has been automatically closed"
@@ -108,6 +218,7 @@ jobs:
                 await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
               } else {
                 await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
+                await dedupeNotice(prNumber, BOT_MARKER);
               }
               console.log(`PR #${prNumber} closed immediately - template removed entirely.`);
               return;
@@ -128,47 +239,107 @@ jobs:
             ].join('\n');
 
             if (existing) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              // The sweep repeats every half hour: rewrite the notice only when it changed.
+              if (existing.body !== body) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              }
+              // Two copies a failed cleanup left are reduced to one (PR #558 review).
+              if (comments.filter(c => isNotice(c, BOT_MARKER)).length > 1) {
+                await dedupeNotice(prNumber, BOT_MARKER);
+              }
+              // A label lost after the notice (a failed addLabels, a cancelled run)
+              // is added again: close-stale selects by it (PR #558 review).
+              if (!(current.labels || []).some(l => (typeof l === 'string' ? l : l.name) === LABEL)) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [LABEL] });
+              }
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
+              await dedupeNotice(prNumber, BOT_MARKER);
               try {
                 await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [LABEL] });
               } catch (e) {
                 console.warn(`Could not add label "${LABEL}": ${e.message}. Make sure the label exists in the repo.`);
               }
             }
+            }  // checkCompleteness
 
   check-issue-link:
     name: Check Linked Accepted Issue
     runs-on: ubuntu-latest
+    outputs:
+      failed: ${{ steps.check.outputs.failed }}
+      done: ${{ steps.check.outputs.done }}
     # Reads PR files/issues and may comment on and close the PR.
     permissions:
       issues: write
       pull-requests: write
     steps:
       - name: Verify PR is linked to an accepted issue
+        id: check
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const pr = context.payload.pull_request;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            // As check-completeness: only the workflow's own comment is a notice.
+            const isNotice = (c, marker) => !!c.body && c.body.includes(marker) &&
+              (c.user || {}).login === 'github-actions[bot]';
+            const wanted = String(((context.payload || {}).inputs || {}).pr || '').trim();
+            const prs = wanted
+              ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(wanted) })).data]
+              : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+            const failures = [];
+            const failed = [];
+            for (const pr of prs) {
+              try {
+                await checkIssueLink(pr);
+              } catch (e) {
+                failures.push(`#${pr.number}: ${e.message}`);
+                failed.push(pr.number);
+              }
+            }
+            core.setOutput('failed', JSON.stringify(failed));
+            core.setOutput('done', 'true');
+            if (failures.length) core.setFailed(`Issue link check failed for ${failures.join('; ')}`);
+
+            // A manual sweep can run beside the daily one: both read no notice and
+            // both post one. Whoever posts reads the comments again and keeps the
+            // oldest copy, so the two converge on one (PR #558 review).
+            async function dedupeNotice(issueNumber, marker) {
+              const all = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
+              const copies = all.filter(c => isNotice(c, marker)).sort((a, b) => a.id - b.id);
+              for (const extra of copies.slice(1)) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id }).catch(e => {
+                  if (e.status !== 404) throw e;
+                });
+              }
+            }
+            // Every copy, for the same reason.
+            async function deleteNotices(comments, marker) {
+              for (const c of comments.filter(x => isNotice(x, marker))) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id }).catch(e => {
+                  if (e.status !== 404) throw e;
+                });
+              }
+            }
+
+            async function checkIssueLink(pr) {
             const prNumber = pr.number;
             const prAuthor = pr.user.login;
             const prBody = pr.body || '';
 
             const GITLOCALIZE_BOT = 'gitlocalize-app[bot]';
-            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT) {
-              console.log(`Author is repo owner or GitLocalize bot (${prAuthor}), skipping issue link check.`);
+            if (prAuthor === owner || prAuthor === GITLOCALIZE_BOT || pr.user.type === 'Bot') {
+              console.log(`#${prNumber}: author is the repo owner or a bot (${prAuthor}), skipping issue link check.`);
               return;
             }
 
-            // Re-fetch current state: the event payload's state may be stale if
-            // another job (check-pr-template, close_incomplete_prs) ran first.
+            // Re-fetch current state: the completeness job of the same sweep may have
+            // closed it moments ago.
             const { data: currentPr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             if (currentPr.state === 'closed') {
-              console.log('PR is currently closed - skipping issue link check.');
+              console.log(`#${prNumber}: closed - skipping issue link check.`);
               return;
             }
 
@@ -199,7 +370,9 @@ jobs:
                 exemptReason = 'Localization-only PR (translations/strings.json)';
               }
             } catch (e) {
-              console.warn(`Could not fetch changed files: ${e.message}`);
+              // Unknown is not "not exempt": this sweep leaves the PR as it is and
+              // reports the failure (PR #558 review).
+              throw new Error(`could not fetch changed files: ${e.message}`);
             }
 
             if (exemptReason) {
@@ -228,14 +401,10 @@ jobs:
                 if (!removed) labelsCleared = false;
               }
               if (!labelsCleared) {
-                core.setFailed('Could not remove the auto-close label from this exempt PR. The notice is kept; re-run this check.');
-                return;
+                throw new Error('could not remove the auto-close label from this exempt PR; the notice is kept, the next sweep retries');
               }
               const prComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: prNumber, per_page: 100 });
-              const notice = prComments.find(c => c.body && c.body.includes(BOT_MARKER));
-              if (notice) {
-                await github.rest.issues.deleteComment({ owner, repo, comment_id: notice.id });
-              }
+              await deleteNotices(prComments, BOT_MARKER);
               console.log(`${exemptReason} - skipping issue link check.`);
               return;
             }
@@ -245,7 +414,7 @@ jobs:
             // edited the description to add the issue reference after the event
             // fired, and scanning the stale copy would warn about a link that is
             // already there.
-            const bodyForExtraction = currentPr.body || prBody;
+            const bodyForExtraction = currentPr.body ?? '';
             const issueNums = new Set();
             const patterns = [
               /(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi,
@@ -260,18 +429,42 @@ jobs:
             }
 
             // Resolve referenced issues: keep those that exist and are real issues
-            // (not PRs). Track whether any carries the 'accepted' label.
+            // (not PRs). One API call per reference on every sweep, so at most
+            // MAX_REFERENCE_LOOKUPS, spent in the order above: a closing keyword or
+            // an issue URL before an incidental #N. The first accepted issue ends the
+            // lookups; a failed lookup decides only when none is confirmed (PR #558
+            // review).
+            const MAX_REFERENCE_LOOKUPS = 20;
             const referencedIssues = [];
             let hasAccepted = false;
+            let lookupError = null;
+            let looked = 0;
             for (const num of issueNums) {
+              if (looked >= MAX_REFERENCE_LOOKUPS) break;
+              looked += 1;
               try {
                 const issue = await github.rest.issues.get({ owner, repo, issue_number: num });
                 if (issue.data.pull_request) continue; // skip PR references
                 referencedIssues.push(issue.data);
                 if (issue.data.labels.some(l => l.name === 'accepted')) {
                   hasAccepted = true;
+                  break;
                 }
-              } catch (_) {}
+              } catch (e) {
+                // 404: not a real issue; 410: deleted, for good. Anything else is
+                // unknown, not "no issue".
+                if (e.status !== 404 && e.status !== 410 && !lookupError) {
+                  lookupError = new Error(`could not read #${num}: ${e.message}`);
+                }
+              }
+            }
+            if (!hasAccepted) {
+              // Unknown is not "no accepted issue": this sweep leaves the PR as it is.
+              if (lookupError) throw lookupError;
+              if (issueNums.size > looked) {
+                console.log(`#${prNumber}: ${issueNums.size} references, no accepted issue in the first ${looked} - not decided.`);
+                return;
+              }
             }
 
             // Labels: NEEDS_ISSUE drives the scheduled 3-day auto-close; AWAITING parks
@@ -280,12 +473,18 @@ jobs:
             const NEEDS_ISSUE_LABEL = 'needs accepted issue';
             const AWAITING_LABEL = 'awaiting maintainer';
 
+            // Only real changes: the sweep repeats every half hour.
+            const hasLabel = new Set((currentPr.labels || []).map(l => (typeof l === 'string' ? l : l.name)));
             const removeLabelSafe = async (name) => {
+              if (!hasLabel.has(name)) return;
               try {
                 await github.rest.issues.removeLabel({ owner, repo, issue_number: prNumber, name });
-              } catch (_) {}
+              } catch (e) {
+                if (e.status !== 404) throw e; // the closer reads the label: retry next sweep
+              }
             };
             const addLabelSafe = async (name) => {
+              if (hasLabel.has(name)) return;
               try {
                 await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [name] });
               } catch (e) {
@@ -295,12 +494,20 @@ jobs:
 
             // Existing bot notice on the PR (paginate so it is not missed on busy PRs).
             const prComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: prNumber, per_page: 100 });
-            const existingNotice = prComments.find(c => c.body && c.body.includes(BOT_MARKER));
+            const existingNotice = prComments.find(c => isNotice(c, BOT_MARKER));
             const upsertNotice = async (body) => {
               if (existingNotice) {
-                await github.rest.issues.updateComment({ owner, repo, comment_id: existingNotice.id, body });
+                // Rewritten only when it changed: the sweep repeats every half hour.
+                if (existingNotice.body !== body) {
+                  await github.rest.issues.updateComment({ owner, repo, comment_id: existingNotice.id, body });
+                }
+                // Two copies a failed cleanup left are reduced to one (PR #558 review).
+                if (prComments.filter(c => isNotice(c, BOT_MARKER)).length > 1) {
+                  await dedupeNotice(prNumber, BOT_MARKER);
+                }
               } else {
                 await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
+                await dedupeNotice(prNumber, BOT_MARKER);
               }
             };
 
@@ -309,9 +516,7 @@ jobs:
               console.log('PR is linked to an accepted issue. ✓');
               await removeLabelSafe(NEEDS_ISSUE_LABEL);
               await removeLabelSafe(AWAITING_LABEL);
-              if (existingNotice) {
-                await github.rest.issues.deleteComment({ owner, repo, comment_id: existingNotice.id });
-              }
+              await deleteNotices(prComments, BOT_MARKER);
               return;
             }
 
@@ -338,7 +543,14 @@ jobs:
                 const PING_MARKER = `<!-- washdata-pending-approval-ping:pr-${prNumber} -->`;
                 try {
                   const issueComments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issue.number, per_page: 100 });
-                  if (issueComments.some(c => c.body && c.body.includes(PING_MARKER))) continue; // pinged already
+                  if (issueComments.some(c => isNotice(c, PING_MARKER))) {
+                    // Pinged already. Two runs can each post one, and a failed
+                    // cleanup left both: retry it here (PR #558 review).
+                    if (issueComments.filter(c => isNotice(c, PING_MARKER)).length > 1) {
+                      await dedupeNotice(issue.number, PING_MARKER);
+                    }
+                    continue;
+                  }
                   await github.rest.issues.createComment({
                     owner,
                     repo,
@@ -350,6 +562,7 @@ jobs:
                       'If you approve this work, add the `accepted` label to this issue and the PR check will pass automatically.',
                     ].join('\n'),
                   });
+                  await dedupeNotice(issue.number, PING_MARKER);
                   console.log(`Pinged @${owner} on issue #${issue.number} for PR #${prNumber}.`);
                 } catch (e) {
                   console.warn(`Could not ping on issue #${issue.number}: ${e.message}`);
@@ -377,3 +590,355 @@ jobs:
               '> ⏳ This PR will be **automatically closed in 3 days** if no issue is linked. Linking an issue moves it off the auto-close track, but note the issue must reach the `accepted` label before the PR is reviewed - a PR opened in parallel with a brand-new issue is not considered until then.',
             ].join('\n'));
             console.log(`PR #${prNumber} flagged - no accepted issue linked (3-day grace started).`);
+            }  // checkIssueLink
+
+  # Closes PRs past their grace period. A job of this sweep, after both checks, so
+  # it closes on labels refreshed seconds ago: run on its own it closed a PR whose
+  # template was completed, or whose issue was linked, after the last sweep
+  # (PR #558 review). A PR either check failed on is skipped and retried the next
+  # day; the others still close. Skipped whole when a check did not get through
+  # the PR list (no `done`), since then no label is known to be fresh.
+  close-stale:
+    name: Close PRs past their grace period
+    needs: [check-completeness, check-issue-link]
+    if: >-
+      ${{ !cancelled()
+      && ((github.event_name == 'schedule' && github.event.schedule == '0 11 * * *')
+        || (github.event_name == 'workflow_dispatch' && github.event.inputs.close == 'true'
+            && github.event.inputs.pr == ''))
+      && needs.check-completeness.outputs.done == 'true'
+      && needs.check-issue-link.outputs.done == 'true' }}
+    runs-on: ubuntu-latest
+    # Comments via the issues API (issues: write) and closes PRs (pull-requests: write).
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Find and close stale PRs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          COMPLETENESS_FAILED: ${{ needs.check-completeness.outputs.failed }}
+          ISSUE_LINK_FAILED: ${{ needs.check-issue-link.outputs.failed }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            // The PRs a check failed on this run: their labels may be stale.
+            const checkFailed = new Set([
+              ...JSON.parse(process.env.COMPLETENESS_FAILED || '[]'),
+              ...JSON.parse(process.env.ISSUE_LINK_FAILED || '[]'),
+            ].map(Number));
+
+            // Each rule closes PRs carrying `label`, `graceDays` after the label was applied.
+            // NOTE: `awaiting maintainer` is intentionally NOT here -- check-issue-link documents
+            // that the auto-closer ignores AWAITING PRs so the maintainer can review a
+            // linked-but-unapproved issue at their own pace without the PR being force-closed.
+            const RULES = [
+              {
+                label: 'needs description',
+                graceDays: 5,
+                message: (pr) => [
+                  `Hi @${pr.user.login}! This PR has been automatically closed because the required template was not filled in within 5 days of the warning.`,
+                  '',
+                  "You're welcome to open a new PR once the template is complete (a real Description and at least one Type of Change box). See the PR template for what's required.",
+                ].join('\n'),
+              },
+              {
+                label: 'needs accepted issue',
+                graceDays: 3,
+                requiresAcceptedIssue: true,
+                message: (pr) => [
+                  `Hi @${pr.user.login}! This PR has been automatically closed because it was not linked to an issue carrying the \`accepted\` label within 3 days.`,
+                  '',
+                  'The correct flow is: open an issue, **wait** for the maintainer to add the `accepted` label (do not open a PR in parallel with a fresh issue), then open a PR referencing it. See [CONTRIBUTING.md](https://github.com/3dg1luk43/ha_washdata/blob/main/CONTRIBUTING.md#contributor-pr-flow-non-translation-prs) for the full flow. Thanks for contributing!',
+                ].join('\n'),
+              },
+            ];
+
+            // Fetch all open PRs once (paginate to be safe).
+            const prs = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+            });
+
+            // When the label was applied - the grace runs from this, NOT from PR
+            // creation. A PR can be labeled long after it was opened, and measuring from
+            // creation would close it earlier than the warning comment promises.
+            const labelAppliedAt = async (prNumber, label) => {
+              let appliedAt = null;
+              try {
+                const events = await github.paginate(github.rest.issues.listEvents, {
+                  owner,
+                  repo,
+                  issue_number: prNumber,
+                  per_page: 100,
+                });
+                // Events are chronological; keep the most recent time the label was added.
+                for (const ev of events) {
+                  if (ev.event === 'labeled' && ev.label && ev.label.name === label) {
+                    appliedAt = ev.created_at;
+                  }
+                }
+              } catch (e) {
+                console.warn(`Could not fetch events for PR #${prNumber}: ${e.message}`);
+                return undefined; // lookup FAILED - distinct from "no label event" (null)
+              }
+              return appliedAt;
+            };
+
+            // Does the PR body link an issue that carries `accepted` RIGHT NOW? A
+            // last check before the close, kept though check-issue-link ran just
+            // before: the accept can land in between. Extraction mirrors that job's
+            // patterns.
+            const acceptedIssueLinked = async (prBody) => {
+              const issueNums = new Set();
+              const patterns = [
+                /(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi,
+                new RegExp(`github\\.com/${owner}/${repo}/issues/(\\d+)`, 'gi'),
+                /#(\d+)/g,
+              ];
+              for (const pat of patterns) {
+                let m;
+                while ((m = pat.exec(prBody || '')) !== null) issueNums.add(Number(m[1]));
+              }
+              // As check-issue-link: at most 20 lookups, explicit links first; past
+              // them nothing is decided, so its old label must not close the PR
+              // (PR #558 review).
+              let lookupFailed = false;
+              let linked = false;
+              let looked = 0;
+              for (const num of issueNums) {
+                if (looked >= 20) break;
+                looked += 1;
+                try {
+                  const issue = await github.rest.issues.get({ owner, repo, issue_number: num });
+                  if (issue.data.pull_request) continue; // a PR reference, not an issue
+                  if (issue.data.labels.some(l => l.name === 'accepted')) return true;
+                  linked = true;
+                } catch (e) {
+                  // 404 = not a real issue, 410 = deleted for good (fine). Anything
+                  // else is an API failure and must not be read as "definitely not
+                  // accepted".
+                  if (e.status !== 404 && e.status !== 410) lookupFailed = true;
+                }
+              }
+              // An existing issue not yet accepted waits for the maintainer, as
+              // check-issue-link decides (it moves the PR to awaiting maintainer on
+              // its next sweep): never closed here (PR #558 review).
+              if (lookupFailed || issueNums.size > looked) return undefined;
+              return linked ? 'pending' : false;
+            };
+
+            // As check-completeness decides it, on the body read just before the
+            // close: a template completed after that check is not closed on its old
+            // label (PR #558 review). Kept in sync with that job.
+            const templateComplete = (body) => {
+              const desc = ((body || '').match(/## Description\s*([\s\S]*?)(?=\n##|$)/i) || [])[1] || '';
+              const descClean = desc.replace(/<!--[\s\S]*?-->/g, '').replace(/\bCloses?\s+#\s*<!--.*?-->/gi, '').trim();
+              const type = ((body || '').match(/## Type of Change\s*([\s\S]*?)(?=\n##|$)/i) || [])[1] || '';
+              return descClean.length > 10 && /- \[x\]/i.test(type);
+            };
+
+            // The checks skip these authors without clearing a label an older
+            // workflow left: the closer skips them too (PR #558 review).
+            const exemptAuthor = (pr) => {
+              const user = pr.user || {};
+              return user.login === owner || user.login === 'gitlocalize-app[bot]' || user.type === 'Bot';
+            };
+
+            // Kept in sync with check-issue-link: the two labels its accepted branch
+            // clears, and the marker on the notice comment it posts and deletes.
+            const ACCEPTED_ISSUE_LABELS = ['needs accepted issue', 'awaiting maintainer'];
+            const ISSUE_LINK_BOT_MARKER = '<!-- pr-validator-issue-link-bot -->';
+            // Its localisation exemption too: a PR narrowed to translation files after
+            // the check read its files needs no issue (PR #558 review). True, false,
+            // or undefined when the file list could not be read (retried next run).
+            const isLocalizationFile = (f) => f.startsWith('custom_components/ha_washdata/translations/') ||
+              f === 'custom_components/ha_washdata/strings.json';
+            async function localizationOnly(number) {
+              try {
+                const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: number, per_page: 100 });
+                const names = files.flatMap(f => [f.filename, f.previous_filename].filter(Boolean));
+                return names.length > 0 && names.every(isLocalizationFile);
+              } catch (e) {
+                console.warn(`Could not list the files of PR #${number}: ${e.message}`);
+                return undefined;
+              }
+            }
+
+            const closed = new Set();
+            for (const rule of RULES) {
+              const cutoff = new Date(Date.now() - rule.graceDays * 24 * 60 * 60 * 1000);
+              for (const pr of prs) {
+                if (closed.has(pr.number)) continue; // already closed under an earlier rule
+                if (exemptAuthor(pr)) continue;
+                if (checkFailed.has(pr.number)) {
+                  console.log(`Skipped PR #${pr.number} - a check failed on it this run; retry next run.`);
+                  continue;
+                }
+                if (!pr.labels.some(l => l.name === rule.label)) continue;
+
+                const appliedAt = await labelAppliedAt(pr.number, rule.label);
+                if (appliedAt === undefined) continue; // events lookup failed - skip, retry next run
+                const anchor = appliedAt ? new Date(appliedAt) : new Date(pr.created_at);
+                if (anchor >= cutoff) continue; // still within grace
+
+                // Last check before an irreversible close: re-fetch the PR to avoid
+                // acting on the stale pulls.list snapshot taken at the top of the run.
+                // The contributor may have edited the description, had the label removed,
+                // or already closed the PR themselves - all rules benefit from this.
+                let currentPr;
+                try {
+                  ({ data: currentPr } = await github.rest.pulls.get({
+                    owner, repo, pull_number: pr.number,
+                  }));
+                } catch (e) {
+                  console.warn(`Could not re-fetch PR #${pr.number}: ${e.message} - skipping, retry next run.`);
+                  continue;
+                }
+                if (currentPr.state !== 'open'
+                    || !currentPr.labels.some(l => l.name === rule.label)) {
+                  console.log(`Skipped PR #${pr.number} - no longer open or no longer carries "${rule.label}".`);
+                  continue;
+                }
+                // The label seen now may be a new warning: removed and applied again
+                // after the time read above. Its own grace runs (PR #558 review).
+                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
+                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
+                  continue;
+                }
+
+                if (rule.label === 'needs description' && templateComplete(currentPr.body)) {
+                  console.log(`Skipped PR #${pr.number} - its template is complete now; the next sweep clears the label.`);
+                  continue;
+                }
+
+                let checkedBody = null;
+                if (rule.requiresAcceptedIssue) {
+                  const exempt = await localizationOnly(pr.number);
+                  if (exempt !== false) {
+                    console.log(`Skipped PR #${pr.number} - ${exempt ? 'translation-only now' : 'file list unreadable, retrying next run'}.`);
+                    continue;
+                  }
+                  // The body as it is after the file listing: a link to an accepted
+                  // issue added while that call ran counts (PR #558 review).
+                  let latest;
+                  try {
+                    ({ data: latest } = await github.rest.pulls.get({
+                      owner, repo, pull_number: pr.number,
+                    }));
+                  } catch (e) {
+                    console.warn(`Could not re-fetch PR #${pr.number}: ${e.message} - skipping, retry next run.`);
+                    continue;
+                  }
+                  checkedBody = latest.body ?? '';
+                  const accepted = await acceptedIssueLinked(latest.body);
+                  if (accepted === undefined) {
+                    console.log(`Skipped PR #${pr.number} - issue lookup failed, retrying next run.`);
+                    continue;
+                  }
+                  if (accepted === 'pending') {
+                    console.log(`Skipped PR #${pr.number} - it links an issue waiting for the maintainer.`);
+                    continue;
+                  }
+                  if (accepted) {
+                    // Mirror validate_pr.yml's accepted branch exactly: BOTH
+                    // accepted-issue labels come off and the stale "not yet
+                    // accepted" notice is deleted. Clearing only rule.label would
+                    // leave the other label to trip a later rule, and leave a
+                    // comment on the PR that now contradicts its state.
+                    // Only a 404 means the label is gone: on any other failure the
+                    // warning label stays, so its notice stays too and the next
+                    // sweep retries (PR #558 review).
+                    let labelsCleared = true;
+                    for (const name of ACCEPTED_ISSUE_LABELS) {
+                      await github.rest.issues.removeLabel({
+                        owner, repo, issue_number: pr.number, name,
+                      }).catch(e => {
+                        if (e.status === 404) return;
+                        labelsCleared = false;
+                        console.warn(`Could not remove "${name}" from PR #${pr.number}: ${e.message} - retry next run.`);
+                      });
+                    }
+                    if (!labelsCleared) {
+                      console.log(`Skipped PR #${pr.number} - linked issue is now accepted, but a label could not be cleared; retry next run.`);
+                      continue;
+                    }
+                    try {
+                      const prComments = await github.paginate(github.rest.issues.listComments, {
+                        owner, repo, issue_number: pr.number, per_page: 100,
+                      });
+                      // Every copy: overlapping runs can each have posted one (PR #558 review).
+                      const notices = prComments.filter(c => c.body && c.body.includes(ISSUE_LINK_BOT_MARKER) &&
+                        (c.user || {}).login === 'github-actions[bot]');
+                      for (const notice of notices) {
+                        await github.rest.issues.deleteComment({ owner, repo, comment_id: notice.id }).catch(e => {
+                          if (e.status !== 404) throw e;
+                        });
+                      }
+                    } catch (e) {
+                      console.warn(`Could not clear the issue-link notice on PR #${pr.number}: ${e.message}`);
+                    }
+                    console.log(`Skipped PR #${pr.number} - linked issue is now accepted; cleared labels + notice.`);
+                    continue;
+                  }
+                }
+
+                // The warning removed and applied again during the lookups above: the
+                // new one has its own grace (PR #558 review). Read before the PR's
+                // last read, so a change made while it runs is still seen below.
+                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
+                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
+                  continue;
+                }
+                // The PR as it is after every lookup above: a description filled in,
+                // a warning removed or the body changed while they ran is not closed
+                // on the older read; a changed body is checked next run (PR #558
+                // review).
+                let final;
+                try {
+                  ({ data: final } = await github.rest.pulls.get({
+                    owner, repo, pull_number: pr.number,
+                  }));
+                } catch (e) {
+                  console.warn(`Could not re-fetch PR #${pr.number}: ${e.message} - skipping, retry next run.`);
+                  continue;
+                }
+                if (final.state !== 'open' || !final.labels.some(l => l.name === rule.label)) {
+                  console.log(`Skipped PR #${pr.number} - no longer open or no longer carries "${rule.label}".`);
+                  continue;
+                }
+                if (rule.label === 'needs description' && templateComplete(final.body)) {
+                  console.log(`Skipped PR #${pr.number} - its template is complete now; the next sweep clears the label.`);
+                  continue;
+                }
+                if (checkedBody !== null && (final.body ?? '') !== checkedBody) {
+                  console.log(`Skipped PR #${pr.number} - its description changed while its issues were read; checked next run.`);
+                  continue;
+                }
+                // A push during the file check: the files judged are not the PR's
+                // now (a translation-only diff needs no issue). Checked next run
+                // (PR #558 review).
+                if (rule.requiresAcceptedIssue && (
+                  (final.head || {}).sha !== (currentPr.head || {}).sha
+                  || (final.base || {}).sha !== (currentPr.base || {}).sha)) {
+                  console.log(`Skipped PR #${pr.number} - its diff changed while its files were read; checked next run.`);
+                  continue;
+                }
+                // Once more after that read: a warning removed and applied again
+                // while it ran has its own grace (PR #558 review).
+                if (await labelAppliedAt(pr.number, rule.label) !== appliedAt) {
+                  console.log(`Skipped PR #${pr.number} - "${rule.label}" was applied again meanwhile, or its time is unreadable; retry next run.`);
+                  continue;
+                }
+                await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
+                closed.add(pr.number);
+                console.log(`Closed PR #${pr.number} (${pr.title}) - rule: "${rule.label}".`);
+                await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: rule.message(pr) });
+              }
+            }
+
+            console.log(`Closed ${closed.size} PR(s).`);

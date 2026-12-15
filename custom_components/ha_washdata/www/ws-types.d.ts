@@ -56,12 +56,19 @@ export interface BlueprintItem {
   yaml: string;
   one_click: boolean;
   inputs: BlueprintInput[];
+  installed?: string;
 }
 
 export interface BlueprintsListResponse {
   blueprints: BlueprintItem[];
   disabled?: boolean;
   error?: string;
+}
+
+export interface CancelCycleResponse {
+  ok: boolean;
+  error?: string;
+  outcome?: string;
 }
 
 export interface CancelTaskResponse {
@@ -99,6 +106,10 @@ export interface DeviceInfo {
   feedback_count: number;
   recording: boolean;
   is_user_paused: boolean;
+  unload_pending: boolean;
+  unload_episode: number | null;
+  end_label_pending: boolean;
+  cycle_token: string | null;
   manual_program: boolean;
   armed_program: string | null;
   options: Record<string, unknown>;
@@ -209,6 +220,7 @@ export interface GetMaintenanceLogResponse {
   programs_available: string[];
   programs: Record<string, string[]>;
   lifetime_cycle_count: number;
+  usage: Record<string, UsageWindow>;
   limits: MaintenanceLimits;
 }
 
@@ -275,6 +287,7 @@ export interface GetPowerHistoryResponse {
   raw: number[][];
   restart_gaps: unknown[];
   cycle_start_iso?: string;
+  cycle_token?: string;
 }
 
 export interface GetProfileCyclesResponse {
@@ -314,6 +327,7 @@ export interface GetRecordingStateResponse {
 
 export interface GetSettingsChangelogResponse {
   changelog: Record<string, unknown>[];
+  sources: Record<string, unknown>;
 }
 
 export interface GetSetupStatusResponse {
@@ -401,6 +415,11 @@ export interface MaintenanceTask {
 export interface MaintenanceTaskResponse {
   success: boolean;
   task: MaintenanceTask;
+}
+
+export interface MarkUnloadedResponse {
+  ok: boolean;
+  error?: string;
 }
 
 export interface MatchUncertainty {
@@ -497,6 +516,12 @@ export interface StoreDeviceProfilesResponse {
   disabled?: boolean;
 }
 
+export interface StoreDeviceTaskResponse {
+  task_id?: string;
+  disabled?: boolean;
+  error?: string;
+}
+
 export interface StoreDownloadDeviceResponse {
   profiles_adopted?: number;
   cycles_imported?: number;
@@ -564,16 +589,28 @@ export interface StoreStatusResponse {
 export interface StoreUploadDeviceResponse {
   ok?: boolean;
   cycle_ids?: unknown[];
+  created?: number;
+  duplicates?: number;
+  results?: unknown[];
   errors?: unknown[];
+  cancelled?: boolean;
+  unconfirmed?: unknown[];
   error?: string;
   detail?: string | null;
+  value?: string;
+  max?: number;
   disabled?: boolean;
 }
 
 export interface StoreUploadResponse {
+  cancelled?: boolean;
   store_cycle_id?: string;
+  already_shared?: boolean;
+  program?: string;
   error?: string;
   detail?: string | null;
+  value?: string;
+  max?: number;
   disabled?: boolean;
 }
 
@@ -602,9 +639,24 @@ export interface TaskSnapshot {
   result?: unknown;
 }
 
+export interface TerminateCycleResponse {
+  ok: boolean;
+  error?: string;
+  outcome?: string;
+}
+
 export interface UndoImportResponse {
   success: boolean;
   summary: Record<string, unknown>;
+}
+
+export interface UsageWindow {
+  window_days: number | null;
+  count: number;
+  span_days: number;
+  per_week: number | null;
+  per_month: number | null;
+  median_gap_days: number | null;
 }
 
 // ── Request parameters ─────────────────────────────────────────────────────
@@ -1020,6 +1072,17 @@ export interface ResumeCycleRequest {
 
 export interface TerminateCycleRequest {
   entry_id: string;
+  cycle_token?: string | null;
+}
+
+export interface CancelCycleRequest {
+  entry_id: string;
+  cycle_token?: string | null;
+}
+
+export interface MarkUnloadedRequest {
+  entry_id: string;
+  episode?: number | null;
 }
 
 export interface GetPlaygroundSettingsRequest {
@@ -1296,6 +1359,8 @@ export interface WashDataWsRequests {
   "ha_washdata/pause_cycle": PauseCycleRequest;
   "ha_washdata/resume_cycle": ResumeCycleRequest;
   "ha_washdata/terminate_cycle": TerminateCycleRequest;
+  "ha_washdata/cancel_cycle": CancelCycleRequest;
+  "ha_washdata/mark_unloaded": MarkUnloadedRequest;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsRequest;
   "ha_washdata/save_playground_preset": SavePlaygroundPresetRequest;
   "ha_washdata/delete_playground_preset": DeletePlaygroundPresetRequest;
@@ -1412,7 +1477,9 @@ export interface WashDataWsResponses {
   "ha_washdata/set_ml_review": SuccessResponse;
   "ha_washdata/pause_cycle": OkResponse;
   "ha_washdata/resume_cycle": OkResponse;
-  "ha_washdata/terminate_cycle": OkResponse;
+  "ha_washdata/terminate_cycle": TerminateCycleResponse;
+  "ha_washdata/cancel_cycle": CancelCycleResponse;
+  "ha_washdata/mark_unloaded": MarkUnloadedResponse;
   "ha_washdata/get_playground_settings": GetPlaygroundSettingsResponse;
   "ha_washdata/save_playground_preset": PlaygroundPresetsResponse;
   "ha_washdata/delete_playground_preset": PlaygroundPresetsResponse;
@@ -1436,19 +1503,21 @@ export interface WashDataWsResponses {
   "ha_washdata/store_confirm_device": StoreConfirmResponse;
   "ha_washdata/store_rate_device": StoreOnlineResponse;
   "ha_washdata/store_import_cycle": StoreImportResponse;
-  "ha_washdata/store_upload_cycle": StoreUploadResponse;
+  "ha_washdata/store_upload_cycle": StoreDeviceTaskResponse;
   "ha_washdata/store_list_brands": StoreItemsResponse;
   "ha_washdata/store_set_online": StoreOnlineResponse;
   "ha_washdata/store_set_prefs": StorePrefsResponse;
   "ha_washdata/store_get_device_profiles": StoreDeviceProfilesResponse;
   "ha_washdata/store_get_catalog_entry": StoreCatalogEntryResponse;
   "ha_washdata/store_refresh_catalog": StoreRefreshCatalogResponse;
-  "ha_washdata/store_upload_device": StoreUploadDeviceResponse;
-  "ha_washdata/store_download_device": StartTaskResponse;
+  "ha_washdata/store_upload_device": StoreDeviceTaskResponse;
+  "ha_washdata/store_download_device": StoreDeviceTaskResponse;
   "ha_washdata/get_shareable_cycles": GetShareableCyclesResponse;
   "ha_washdata/blueprints/list": BlueprintsListResponse;
 }
 
 export interface WashDataTaskResults {
   "store_download": StoreDownloadDeviceResponse;
+  "store_upload": StoreUploadDeviceResponse;
+  "store_upload_cycle": StoreUploadResponse;
 }

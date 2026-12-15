@@ -20,8 +20,10 @@ manager feeds it:
   ``sampling_interval`` of the last processed one is dropped unless it is a low
   reading during a cycle or a genuine drop from at/above ``min_power``;
 * ``unavailable``/``unknown`` rows -> ``mark_sensor_unavailable``;
-* the watchdog's low-power keepalives, the same rule as the Playground replay
-  (``playground._DetailSim._watchdog_keepalives``, item 390);
+* the watchdog's low-power keepalives (item 390), half an interval into each
+  period after the last reading: the Playground's earlier schedule. The Playground
+  now ticks on the watchdog timer's own phase (``_DetailSim._watchdog_ticks``),
+  not yet ported here, so an end within one interval can differ (PR #558 review);
 * the timer-based Finished -> Off expiry after ``progress_reset_delay``.
 
 Unmatched, like ``history_import`` and ``min_off_gap_eval``: the start path never
@@ -657,7 +659,7 @@ def replay(readings: list[Reading], config: CycleDetectorConfig, manager: dict[s
         # The watchdog's flat-power tick (manager._watchdog_check_stuck_cycle asks
         # the detector on every tick): in a report-free stretch at one level nothing
         # else reaches it. One call at the first tick on or after the due time, on
-        # the keepalives' phase, as the Playground does. Absent on an older ref.
+        # the keepalives' phase. Absent on an older ref.
         due_at = getattr(det, "flat_power_due_at", None)
         due = due_at() if last_real is not None and watchdog > 0 and due_at else None
         if due is not None and due < ts:

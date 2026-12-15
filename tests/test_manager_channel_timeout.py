@@ -208,6 +208,7 @@ async def test_clean_nag_uses_separate_tag(
     mgr.detector.state = STATE_CLEAN
     mgr._progress_reset_delay = 1800
     mgr._notify_unload_delay_minutes = 60
+    mgr._notify_unload_enabled = True  # the reminder's switch (item 752)
     mgr._is_clean_state = True
     mgr._notified_clean_laundry = False
 

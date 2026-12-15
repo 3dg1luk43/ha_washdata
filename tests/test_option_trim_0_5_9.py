@@ -11,9 +11,9 @@ Dead: ``duration_tolerance``. Merged: the
 external end trigger is on whenever its entity is set. Leftovers of features
 removed earlier go too. One set, ``RETIRED_OPTION_KEYS``, extended into the
 unreleased 3.11 -> 3.12 step; the import, the undo-import and ``ws_set_options``
-strip the same set. ``notify_only_when_home`` / ``notify_people`` are NOT merged:
-the people list also fills the ``person_entity_id`` / ``person_name`` variables
-of the notification actions, whatever the flag.
+strip the same set. ``notify_only_when_home`` was merged into ``notify_people``
+later, by the 3.15 -> 3.16 step (0.6.3, item 544,
+``tests/test_item_544_only_when_home_merge.py``): the 3.12 step leaves it for that.
 """
 from __future__ import annotations
 
@@ -39,6 +39,7 @@ from custom_components.ha_washdata.const import (
     CONF_NOTIFY_SERVICE,
     CONF_OFF_DELAY,
     CONF_POWER_SENSOR,
+    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEFAULT_PROFILE_UNMATCH_THRESHOLD,
@@ -72,12 +73,12 @@ OLD_VALUES: dict[str, Any] = {
     "auto_merge_lookback_hours": 3.0,
     "notify_fire_events": True,
 }
-# Settings that stay, including the pair item 8 leaves alone.
+# Settings that stay. (A people list with Notify Only When Home off is cleared at
+# 3.16, item 544; one with it on stays.)
 KEPT: dict[str, Any] = {
     CONF_OFF_DELAY: 120,
     CONF_MIN_POWER: 2.0,
     CONF_NOTIFY_PEOPLE: ["person.alex"],
-    CONF_NOTIFY_ONLY_WHEN_HOME: False,
     CONF_EXTERNAL_END_TRIGGER_INVERTED: True,
 }
 
@@ -111,6 +112,8 @@ def test_the_retired_set_is_exactly_the_trimmed_keys() -> None:
     """Guards against a key slipping in (or out) of the one set every path strips."""
     assert RETIRED_OPTION_KEYS == set(OLD_VALUES) | {
         CONF_NOTIFY_SERVICE, CONF_NOTIFY_EVENTS, CONF_EXTERNAL_END_TRIGGER_ENABLED,
+        CONF_NOTIFY_ONLY_WHEN_HOME,  # 0.6.3, item 544
+        CONF_UNLOAD_TRACK_WITHOUT_DOOR,  # 0.6.3, item 752
     }
     assert not RETIRED_OPTION_KEYS & set(KEPT)
     assert CONF_EXTERNAL_END_TRIGGER not in RETIRED_OPTION_KEYS
@@ -121,13 +124,13 @@ def test_the_retired_set_is_exactly_the_trimmed_keys() -> None:
 
 async def test_every_retired_key_goes_from_options_and_data(hass: HomeAssistant) -> None:
     entry = _entry(
-        hass, {**OLD_VALUES, **KEPT},
+        hass, {**OLD_VALUES, **KEPT, CONF_NOTIFY_ONLY_WHEN_HOME: True},
         data={"name": "Washer", "sampling_interval": 30.0, "duration_tolerance": 0.1},
     )
 
     assert await async_migrate_entry(hass, entry) is True
 
-    assert (entry.version, entry.minor_version) == (3, 15) == (
+    assert (entry.version, entry.minor_version) == (3, 17) == (
         CONFIG_ENTRY_VERSION, CONFIG_ENTRY_MINOR_VERSION,
     )
     _no_retired_keys(entry)
@@ -168,7 +171,7 @@ async def test_the_trigger_flag_folds_into_the_entity(
 
 async def test_the_migration_is_idempotent(hass: HomeAssistant) -> None:
     entry = _entry(hass, {
-        **OLD_VALUES, **KEPT,
+        **OLD_VALUES, **KEPT, CONF_NOTIFY_ONLY_WHEN_HOME: True,
         CONF_EXTERNAL_END_TRIGGER_ENABLED: True, CONF_EXTERNAL_END_TRIGGER: TRIGGER,
     })
     assert await async_migrate_entry(hass, entry) is True
@@ -185,7 +188,7 @@ async def test_the_migration_is_idempotent(hass: HomeAssistant) -> None:
 
 
 async def test_a_clean_3_11_entry_only_advances(hass: HomeAssistant) -> None:
-    entry = _entry(hass, dict(KEPT))
+    entry = _entry(hass, {**KEPT, CONF_NOTIFY_ONLY_WHEN_HOME: True})
     assert await async_migrate_entry(hass, entry) is True
     assert entry.minor_version == CONFIG_ENTRY_MINOR_VERSION
     assert dict(entry.options) == KEPT
@@ -217,9 +220,9 @@ async def test_the_one_pass_path_strips_and_seeds_no_retired_key(hass: HomeAssis
         )
         _no_retired_keys(entry)
     assert CONF_EXTERNAL_END_TRIGGER not in legacy.options
-    # The people pair is still seeded (item 8 not merged).
+    # The people list is still seeded; its old flag no longer is (item 544).
     assert bare.options[CONF_NOTIFY_PEOPLE] == []
-    assert bare.options[CONF_NOTIFY_ONLY_WHEN_HOME] is False
+    assert CONF_NOTIFY_ONLY_WHEN_HOME not in bare.options
 
 
 # ── Import, undo-import and save cannot bring a key back ─────────────────────

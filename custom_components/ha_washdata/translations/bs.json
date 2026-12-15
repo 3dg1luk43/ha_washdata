@@ -42,22 +42,34 @@
     "step": {
       "init": {
         "title": "Postavke WashData",
-        "description": "Preimenujte uređaj ili promijenite njegove osnovne postavke. Sve ostalo je u [WashData panelu](/ha-washdata) na bočnoj traci.",
+        "description": "Preimenujte uređaj ili promijenite njegove osnovne postavke. Sve ostalo je u [WashData panelu](/ha-washdata).",
         "data": {
           "name": "Naziv uređaja",
           "device_type": "Tip uređaja",
           "power_sensor": "Senzor snage",
-          "min_power": "Minimalni prag snage (W)"
+          "min_power": "Minimalni prag snage (W)",
+          "show_in_sidebar": "Prikaži WashData na bočnoj traci"
+        },
+        "data_description": {
+          "show_in_sidebar": "Vrijedi za sve WashData uređaje i sve korisnike. Kad je isključeno, otvorite WashData sa stranice WashData uređaja (Posjeta) ili na /ha-washdata i ovdje ponovo uključite ovu opciju."
         }
       }
     },
     "error": {
+      "unknown": "Neočekivana greška",
       "timer_default_message": "{device}: tajmer od {minutes} min",
       "timer_pause_action_title": "Nastavi ciklus",
       "timer_pause_body_suffix": "Ciklus je pauziran. Otvorite WashData panel da biste nastavili.",
       "unload_dismiss_action_title": "Prestani podsjećati",
+      "unload_done_action_title": "Istovareno",
+      "unload_home_action_title": "Podsjeti me kod kuće",
       "review_action_title": "To je bio {program}",
       "notify_live_waiting_message": "{device}: Nijedan profil još nije podudaran.",
+      "recording_stop_action_title": "Zaustavi snimanje",
+      "recording_activity_running": "radi",
+      "recording_activity_idle": "miruje",
+      "recording_warning_message": "{device}: snimanje traje već {elapsed}. Zaustavite ga ako je uređaj završio.",
+      "recording_warning_sidebar": "{device}: snimanje traje već {elapsed}. Otvorite [WashData]({url}) da ga zaustavite i sačuvate.",
       "vs_typical_longer": "{pct}% duže nego obično",
       "vs_typical_shorter": "{pct}% kraće nego obično",
       "invalid_power": "Prag snage mora biti veći od 0",
@@ -167,8 +179,8 @@
           "description": "Uređaj za pranje veša."
         },
         "confidence_threshold": {
-          "name": "Prag povjerenja",
-          "description": "Minimalna pouzdanost podudaranja (0,50-0,95) za primjenu oznaka. Ostavite prazno da se koristi postavka uređaja „Pouzdanost automatskog označavanja“."
+          "name": "Prag sličnosti",
+          "description": "Minimalna sličnost za primjenu oznaka (0,50-0,95 na klizaču, 0-1 u YAML-u). Ostavite prazno da se koristi postavka uređaja „Sličnost za automatsko označavanje“."
         }
       }
     },
@@ -367,6 +379,9 @@
           "due_task_ids": {
             "name": "ID-ovi dospjelih zadataka"
           },
+          "tasks": {
+            "name": "Svi zadaci"
+          },
           "due_tasks": {
             "name": "Dospjeli zadaci",
             "state": {
@@ -491,7 +506,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Prisilno završi ciklus"
+        "name": "Završi ciklus"
+      },
+      "cancel_cycle": {
+        "name": "Otkaži ciklus"
       },
       "pause_cycle": {
         "name": "Pauziraj ciklus"
@@ -508,6 +526,12 @@
       "mark_unloaded": {
         "name": "Označi kao istovareno"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Prisilno završi ciklus“ je sada „Završi ciklus“",
+      "description": "Od verzije WashData 0.6.3 dugme {finish} znači „uređaj je završio“: ciklus se sprema kao završen, šalje se obavještenje o završetku i WashData uči iz njega. Rad kraći od postavke „Min trajanje ciklusa“ i dalje se sprema kao prekinut, osim ako je uređaj već bio tih i rad je trajao najmanje 55% uobičajenog trajanja programa koji je WashData naučio i najmanje 2,5 min (kod pumpe 5 s). Pritiskaju ga: {users}.\n\nAko ga neka automatizacija ili skripta pritiska da bi prijevremeno zaustavila program, neka umjesto toga pritiska dugme „Otkaži ciklus“ uređaja {device}, koje ciklus završava kao prekinut i ne šalje obavještenje o završetku. Ako se misli na „Završi ciklus“, zanemarite ovo. Ova poruka nestaje pri sljedećem pokretanju čim dugme više ništa ne pritiska."
     }
   },
   "exceptions": {

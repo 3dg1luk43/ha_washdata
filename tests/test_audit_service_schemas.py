@@ -42,7 +42,7 @@ def test_an_undeclared_key_an_automation_already_sends_is_kept() -> None:
 
 
 def test_auto_label_accepts_an_empty_threshold() -> None:
-    # services.yaml says "Leave empty to use the device's Auto-Label Confidence";
+    # services.yaml says "Leave empty to use the device's Auto-Label Similarity";
     # an automation passing null must reach the handler's None fallback.
     out = _SERVICE_SCHEMAS["auto_label_cycles"]({"device_id": "d", "confidence_threshold": None})
     assert out["confidence_threshold"] is None

@@ -68,10 +68,20 @@ class FakeClient:
     async def ensure_id_token(self, rt):
         self.last_refresh_token = rt  # record so tests can assert the token is forwarded
         return self.token
+    def last_error(self):
+        return None
+    def last_refusal(self):
+        return None
+    def last_create_unconfirmed(self):
+        return False
     def verified_uid(self, rt):
         return self.token_uid if rt == self.last_refresh_token else None
     async def get_cycle(self, cid):
         return self.cycle
+    async def cycle_exists(self, cid):
+        # This fake uploads under a fixed id, not the content hash the bridge predicts,
+        # so a re-share looks like a copy elsewhere (item 746); "gone" lets it proceed.
+        return False
     async def search_devices(self, brand, appliance_type, model_query=None, include_pending=False):
         self.last_search = {"brand": brand, "appliance_type": appliance_type, "model_query": model_query, "include_pending": include_pending}
         return [{"id": "d1", "brand": "Bosch", "status": "pending", "confirmCount": 2}]
@@ -88,17 +98,17 @@ class FakeClient:
         return getattr(self, "cycles", [{"id": "c1"}])
     async def get_device_quality(self, did):
         return {"avg": 4.5, "count": 2}
-    async def confirm_device(self, rt, uid, did):
+    async def confirm_device(self, rt, uid, did, may_publish=None):
         self.confirmed = {"rt": rt, "uid": uid, "did": did}
         return {"confirmed": True, "confirmCount": 3, "status": "pending"}
     async def rate_device(self, rt, uid, did, rating):
         self.rated = {"rt": rt, "uid": uid, "did": did, "rating": rating}
         return True
-    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc):
-        self.uploaded = {"uid": uid, "name": name, "meta": meta, "points": points, "stats": stats, "qc": qc}
+    async def upload_reference_cycle(self, rt, uid, name, meta, points, stats, qc, may_publish=None, _intended=None, return_status=False):
+        self.uploaded = {"uid": uid, "name": name() if callable(name) else name, "meta": meta, "points": points, "stats": stats, "qc": qc}
         return "newcycle"
-    async def upload_device_bundle(self, rt, uid, name, device_meta, items):
-        self.uploaded_bundle = {"rt": rt, "uid": uid, "name": name, "device_meta": device_meta, "items": items}
+    async def upload_device_bundle(self, rt, uid, name, device_meta, items, should_cancel=None, committed=None, committed_duplicates=None, may_publish=None):
+        self.uploaded_bundle = {"rt": rt, "uid": uid, "name": name() if callable(name) else name, "device_meta": device_meta, "items": items}
         return {"ok": True, "cycle_ids": [f"c{i}" for i in range(len(items))], "errors": []}
     async def get_device_bundle(self, device_id, include_pending=True):
         return getattr(self, "bundle", {"device_id": device_id, "profiles": []})

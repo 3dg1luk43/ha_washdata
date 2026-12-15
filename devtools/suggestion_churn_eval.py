@@ -14,6 +14,11 @@ cycle end at a time.
 
 **Walk** (per corpus device, stored cycles in start order, all production code):
 
+* at every stored cycle end, whatever its status, the threshold correctives run
+  first (``LearningManager.run_threshold_correctives``: the standby floor, then the
+  steady-load start threshold), as ``LearningManager.process_cycle_end`` runs them.
+  These and the operational pass run on a strict job, as live: a pass whose check
+  cannot run leaves the stored entries alone (counted in ``scan_errors``);
 * every cycle that ended on its own commits its update intervals (``0.1 < dt < 1800``
   s from each real reading to the real reading before it, keepalives skipped, as
   the live clock runs: ``suggestion_loop_eval.stored_cycle_intervals``;
@@ -21,14 +26,9 @@ cycle end at a time.
   committed at least one (or its trace was pruned from the export: live it had
   them), the operational pass runs on the cadence model (``suggestion_loop_eval.cadence``: one ``learning.cycle_cadence``
   summary per cycle, the median over the last ``CADENCE_RECENT_CYCLES``);
-* at every stored cycle end, whatever its status, the threshold correctives run
-  (``LearningManager.run_threshold_correctives``: the standby floor, then the
-  steady-load start threshold);
 * when the labelled cycles that ended on their own grew, the model and then the
-  detection pass run (``LearningManager.process_cycle_end``'s evidence rule), before
-  the batch, so what they leave pending is part of the set the batch is judged with;
-* each time 5 more labelled cycles have ended on their own, the batch pass runs
-  (``_maybe_run_batch_simulation``'s own rule) on ``LearningManager._batch_cycles``;
+  detection pass run (``LearningManager.process_cycle_end``'s evidence rule); the
+  batch pass is retired (register item 720);
 * each proposal goes through ``LearningManager._apply_suggestions_and_notify`` (noise
   gates, cooldown, reconcile) and the stored set is judged as a whole, as
   ``LearningManager._run_pass`` does, on a manager built from the device's options as
@@ -37,11 +37,12 @@ cycle end at a time.
   (``suggestion_loop_eval.apply_all``: every visible key, the handler's own end-gate
   check, nothing on an inverted Stop / Start pair), every key, not only the counted
   ones, so the next cycle runs on the settings Apply all left; the post-apply
-  cooldown (``MIN_SUGGESTION_COOLDOWN_CYCLES`` on the odometer) runs from there. An
-  Apply all that writes nothing leaves the stored set as it is, as the handler does;
+  cooldown (``MIN_SUGGESTION_COOLDOWN_CYCLES`` on the odometer) runs from there. Apply
+  all clears only the keys it wrote, as the handler does: a hidden correction or a
+  withheld value stays stored for the next cycle;
 * the profiles are the history prefix's (``prefix_profile``): a programme exists
-  from its first stored run (``ProfileStore.create_profile``) and each later run
-  rebuilds it (``async_rebuild_envelope``), so the shortest programme that caps
+  from its first stored run (the record ``ProfileStore.create_profile`` writes, the
+  run's label and status left as exported) and each later run rebuilds it (``async_rebuild_envelope``), so the shortest programme that caps
   Profile Match Interval is one already run. Reference cycles count from the start
   only when imported before the walk; backfill cycles not at all;
 * the settings changelog is the export's rows recorded by the newest end so far
@@ -54,8 +55,7 @@ Start Threshold; the other keys applied are summed under ``applies_other``.
 **Legacy arm** (0.6.0, before item 637), the rest of the code as shipped: the cadence
 from the newest 200 committed intervals (0.6.0's ``StatisticalModel(max_samples=200)``),
 the noise gate's ``MIN_SUGGESTION_REL_DELTA`` relative bar on every key without the
-seconds rule (``learning.CADENCE_HOLD_REL`` and ``learning._SECONDS_SUFFIXES`` patched),
-and no batch stop hold band (``suggestion_engine.STOP_HOLD_BAND`` patched to infinity).
+seconds rule (``learning.CADENCE_HOLD_REL`` and ``learning._SECONDS_SUFFIXES`` patched).
 The cadence-key formulas and ``_suggestion_min_abs_delta`` are unchanged since 0.6.0.
 
 **Held fixed**: the stored traces (not re-detected under the applied values; that is
@@ -76,12 +76,11 @@ import argparse  # noqa: E402
 import contextlib  # noqa: E402
 import importlib.util  # noqa: E402
 import json  # noqa: E402
-import math  # noqa: E402
 import sys  # noqa: E402
 from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 from datetime import datetime, timedelta, timezone  # noqa: E402
 from pathlib import Path  # noqa: E402
-from typing import Any, Iterator  # noqa: E402
+from typing import Any, Callable, Iterator  # noqa: E402
 
 import numpy as np  # noqa: E402
 
@@ -97,7 +96,6 @@ from custom_components.ha_washdata.const import (  # noqa: E402
 )
 from custom_components.ha_washdata.profile_store import _parse_start_dt  # noqa: E402
 from custom_components.ha_washdata.suggestion_engine import (  # noqa: E402
-    OWNER_BATCH,
     OWNER_DETECTION,
     OWNER_MODEL,
     OWNER_OPERATIONAL,
@@ -114,27 +112,23 @@ ev = sle.ev
 
 KEYS = (*learning.CADENCE_KEYS, CONF_STOP_THRESHOLD_W, CONF_START_THRESHOLD_W)
 ARMS = ("shipped", "legacy")
-#: ``LearningManager._maybe_run_batch_simulation``: first run and re-run step.
-BATCH_MIN = 5
-BATCH_RERUN_DELTA = 5
 #: 0.6.0's cadence model: the newest 200 committed intervals.
 LEGACY_WINDOW = 200
 
 
 @contextlib.contextmanager
 def legacy_patch(on: bool) -> Iterator[None]:
-    """The 0.6.0 noise gate and batch stop rule on the shipped code (see module doc)."""
+    """The 0.6.0 noise gate on the shipped code (see module doc)."""
     if not on:
         yield
         return
-    saved = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND)  # noqa: SLF001
+    saved = (learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES)  # noqa: SLF001
     learning.CADENCE_HOLD_REL = MIN_SUGGESTION_REL_DELTA
     learning._SECONDS_SUFFIXES = ()  # noqa: SLF001 - str.endswith(()) is False
-    suggestion_engine.STOP_HOLD_BAND = math.inf
     try:
         yield
     finally:
-        learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES, suggestion_engine.STOP_HOLD_BAND = saved  # noqa: SLF001
+        learning.CADENCE_HOLD_REL, learning._SECONDS_SUFFIXES = saved  # noqa: SLF001
 
 
 def legacy_cadence(per_cycle: list[list[float]]) -> tuple[float, float] | None:
@@ -163,13 +157,6 @@ def _new_evidence(cycle: dict[str, Any]) -> bool:
     return (
         isinstance(cycle, dict) and bool(cycle.get("profile_name"))
         and cycle.get("profile_name") != "noise" and learning._ended_on_its_own(cycle)  # noqa: SLF001
-    )
-
-
-def _labelled_own(cycle: dict[str, Any]) -> bool:
-    return (
-        bool(cycle.get("profile_name")) and cycle.get("profile_name") != "noise"
-        and bool(cycle.get("power_data")) and learning._ended_on_its_own(cycle)  # noqa: SLF001
     )
 
 
@@ -210,21 +197,23 @@ def changelog_until(changelog: Any, cutoff: datetime | None) -> list[dict[str, A
 def prefix_profile(store: Any, name: str, cycle: dict[str, Any]) -> None:
     """``cycle`` (now stored) reaches programme ``name`` the way the store puts it there.
 
-    The first run of a programme creates it (``ProfileStore.create_profile``); every
-    later one rebuilds it (``async_rebuild_envelope``), which re-derives its duration
-    stats, sample and envelope from the evidence stored so far. Only that programme's
+    The first run of a programme seeds the record ``ProfileStore.create_profile``
+    writes (its length copied from the run, the run as its sample); every run then
+    rebuilds it (``async_rebuild_envelope``), which re-derives its duration stats,
+    sample and envelope from the evidence stored so far. Only that programme's
     evidence changed, so the other profiles are what a full rebuild would give.
+    ``create_profile`` itself is not called: it marks the run's label as the user's
+    and may promote an interrupted natural finish, a status the export never had,
+    which later passes would count as completed evidence (PR #558 review).
     """
-    if name in (store.get_profiles() or {}):
-        ev.run_coro(store.async_rebuild_envelope(name))
-        return
-    cid = cycle.get("id")
-    if cid and isinstance(cycle.get("duration"), (int, float)) \
-            and store.find_stored_cycle(cid)[0] is cycle:
-        ev.run_coro(store.create_profile(name, cid))
-        return
-    # No id to create it from (or a duplicate one): create_profile's own record.
-    store.get_profiles()[name] = {"avg_duration": cycle.get("duration")}
+    profiles = store.get_profiles()
+    if name not in (profiles or {}):
+        cid = cycle.get("id")
+        record: dict[str, Any] = {"avg_duration": cycle.get("duration")}
+        if cid and isinstance(cycle.get("duration"), (int, float)) \
+                and store.find_stored_cycle(cid)[0] is cycle:
+            record.update(duration_from_run=True, sample_cycle_id=cid)
+        profiles[name] = record
     ev.run_coro(store.async_rebuild_envelope(name))
 
 
@@ -258,18 +247,19 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
     applies: dict[str, list[list[float]]] = {k: [] for k in KEYS}
     applied_other: dict[str, int] = {}
     per_cycle: list[list[float]] = []
-    ends = labelled = last_batch = last_apply = last_evidence = refused = 0
+    ends = last_apply = last_evidence = refused = scan_errors = 0
     # The newest end so far: the changelog rows recorded by then are the store's.
     cutoff: datetime | None = None
     changelog = base.get("settings_changelog")
-    # What the store still holds after an Apply all that wrote nothing (it clears
-    # the store only when it writes, ``ws_apply_suggestions``).
+    # What the store still holds after Apply all: it clears only the keys it wrote
+    # (``ws_apply_suggestions``), so a hidden correction stays (PR #558 review).
     pending: dict[str, Any] = {}
     cadence_of = legacy_cadence if arm == "legacy" else sle.cadence
     with legacy_patch(arm == "legacy"):
         for i, cycle in enumerate(past):
             cad = None
-            if learning._ended_on_its_own(cycle):  # noqa: SLF001
+            # Live close_cycle_cadence's rule: a Finish's intervals never count.
+            if learning.counts_for_cadence(cycle):
                 # The newest _CYCLE_MAX_INTERVALS, as LearningManager._pending_intervals keeps.
                 intervals = _intervals(cycle)[-learning._CYCLE_MAX_INTERVALS:]  # noqa: SLF001
                 per_cycle.append(intervals)
@@ -280,9 +270,6 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
                 # missing from the export, so its pass still runs.
                 if intervals or not suggestion_engine._cycle_readings(cycle):  # noqa: SLF001
                     cad = cadence_of(per_cycle)
-            if _labelled_own(cycle):
-                labelled += 1
-            run_batch = labelled >= BATCH_MIN and labelled - last_batch >= BATCH_RERUN_DELTA
             # LearningManager.process_cycle_end: the model and detection passes run
             # when the labelled cycles that ended on their own grew (new evidence).
             evidence = sum(1 for c in past[: i + 1] if _new_evidence(c))
@@ -309,27 +296,38 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
 
             def gate(sug: dict[str, Any], owner: str) -> None:
                 lm._apply_suggestions_and_notify(sug, owner=owner)  # noqa: SLF001
-                stored = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                          if isinstance(v, dict)}
-                lm._withdraw_joint_drops(stored, eng.for_job().joint_end_gate_drops(stored))  # noqa: SLF001
 
+            def strict(scan: Callable[[Any], dict[str, Any]], owner: str,
+                       hold_off_delay: bool = False) -> None:
+                # Live runs these passes on a strict job: a check that cannot run
+                # fails the pass (logged) and the stored entries stay; read as an
+                # empty proposal, ``gate`` withdrew them (PR #558 review).
+                nonlocal scan_errors
+                try:
+                    sug = scan(lm._strict_job(hold_off_delay=hold_off_delay))  # noqa: SLF001
+                except Exception:  # pylint: disable=broad-exception-caught
+                    scan_errors += 1
+                    return
+                gate(sug, owner)
+
+            # LearningManager.run_threshold_correctives: every cycle end, whatever
+            # its status (PR #529 review: the start pass proposes Start Threshold
+            # with no cadence and no batch), then the operational pass, as
+            # LearningManager.process_cycle_end runs them: a correction still
+            # stored holds back a pump's Off Delay (PR #558 review).
+            strict(lambda job: job.generate_standby_floor_suggestions(), OWNER_STANDBY_FLOOR)
+            strict(lambda job: job.generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
             if cad is not None:
                 ends += 1
-                gate(eng.for_job().generate_operational_suggestions(*cad), OWNER_OPERATIONAL)
-            # LearningManager.run_threshold_correctives: every cycle end, whatever
-            # its status, after the operational pass (PR #529 review: the start
-            # pass proposes Start Threshold with no cadence and no batch).
-            gate(eng.for_job().generate_standby_floor_suggestions(), OWNER_STANDBY_FLOOR)
-            gate(eng.for_job().generate_start_threshold_suggestions(), OWNER_START_THRESHOLD)
+                # As LearningManager._update_operational_suggestions: a pump's Off
+                # Delay check that cannot run keeps the stored Off Delay, and the
+                # cadence offers still go out (PR #558 review).
+                strict(lambda job, c=cad: job.generate_operational_suggestions(*c),
+                       OWNER_OPERATIONAL, hold_off_delay=True)
             if run_model:
-                # Before the batch, as production spawns them: a value they leave
-                # pending is part of the set the batch's proposals are judged with.
                 last_evidence = evidence
                 gate(eng.for_job().generate_model_suggestions(), OWNER_MODEL)
                 gate(eng.for_job().generate_detection_suggestions(), OWNER_DETECTION)
-            if run_batch:
-                last_batch = labelled
-                gate(eng.for_job().run_batch_simulation(lm._batch_cycles()), OWNER_BATCH)  # noqa: SLF001
             # Apply all, as the handler writes it (every visible key, its own
             # end-gate check and threshold-pair refusal): what is judged is what is
             # carried forward. Only the counted keys are reported.
@@ -344,15 +342,15 @@ def walk(corpus: str, path: str, arm: str) -> dict[str, Any] | None:
                 options[key] = value
             if updates:
                 last_apply = i + 1  # the odometer: one stored cycle per run here
-                pending = {}
-            else:
-                pending = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
-                           if isinstance(v, dict)}
+            pending = {k: dict(v) for k, v in (mgr.profile_store.get_suggestions() or {}).items()
+                       if isinstance(v, dict) and k not in updates}
     return {
         "device": ev.public_key(dev.path), "device_type": options.get("device_type")
         or entry_data.get("device_type"), "arm": arm, "cycles": len(past), "cycle_ends": ends,
         "applies": {k: len(v) for k, v in applies.items()}, "history": applies,
         "applies_other": applied_other, "refused": refused,
+        # Correction passes whose check could not run: their stored entries stayed.
+        "scan_errors": scan_errors,
     }
 
 
@@ -403,7 +401,8 @@ def main(argv: list[str] | None = None) -> int:
             for k, n in (r.get("applies_other") or {}).items():
                 other[k] = other.get(k, 0) + n
         print("  also applied " + (" ".join(f"{k}={n}" for k, n in sorted(other.items())) or "nothing")
-              + f"; Apply all refused (inverted Stop / Start) {sum(r.get('refused', 0) for r in mine)}")
+              + f"; Apply all refused (inverted Stop / Start) {sum(r.get('refused', 0) for r in mine)}"
+              + f"; correction scans that could not run {sum(r.get('scan_errors', 0) for r in mine)}")
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1, default=str))
     return 0

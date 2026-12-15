@@ -496,6 +496,12 @@ class _MockProfileStoreForLearning:
     def get_profile_labeled_count(self, profile_name: str) -> int:
         return self._labeled_count
 
+    def keep_entered_length(self, profile_name: str, cycle_id: str):
+        return None
+
+    def note_label_change(self) -> None:
+        pass
+
     def profile_has_reference_cycles(self, profile_name: str) -> bool:
         return False
 
@@ -531,6 +537,9 @@ class _MockProfileStoreForLearning:
 
     async def async_rebuild_envelope(self, profile_name: str) -> None:
         self.rebuilt_profiles.append(profile_name)
+
+    def settle_promotion(self, cycle, *, may_promote, keep=False, filed_duration_s=None):  # noqa: ARG002
+        return None  # register item 727a; its own tests use the real store
 
 
 def _learning_manager(mock_hass, labeled_count: int, auto_label_conf: float = 0.9):

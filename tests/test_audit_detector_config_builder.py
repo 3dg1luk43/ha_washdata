@@ -76,6 +76,7 @@ async def test_reload_lands_on_the_builder_and_keeps_the_config_object(device: s
     mgr = _manager(_entry(device, {}, {}))
     mgr.profile_store.get_duration_ratio_limits = MagicMock(return_value=(0.1, 1.8))
     mgr.profile_store.async_rebuild_all_envelopes = AsyncMock()
+    mgr.profile_store.async_traced_evidence_profiles = AsyncMock(return_value=[])
     mgr._setup_maintenance_scheduler = AsyncMock()
     live_config = mgr.detector.config
     for opts, data in _option_sets()[:8]:

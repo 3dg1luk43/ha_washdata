@@ -46,6 +46,16 @@ def test_cancelling_a_task_needs_the_level_that_started_it() -> None:
     assert _ok(editor, "cancel_task", task_id=job.id)
 
 
+def test_an_editor_cannot_cancel_a_store_upload() -> None:
+    """Store uploads are admin-only, so cancelling one is too (PR #558 review): an
+    editor of the device saw the task and could stop a queued upload or a bundle."""
+    editor = _hass("edit")
+    reg = task_registry.get_registry(editor)
+    for kind in ("store_upload_cycle", "store_upload"):
+        task = reg.create("e1", kind, "x")
+        assert not _ok(editor, "cancel_task", task_id=task.id), kind
+
+
 def test_store_publishing_is_admin_only_even_with_rbac_off() -> None:
     hass = MagicMock()
     hass.data = {}

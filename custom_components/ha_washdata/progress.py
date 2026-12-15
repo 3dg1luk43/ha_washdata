@@ -47,9 +47,12 @@ from .const import (
     ETA_TAIL_MIN_MEMBERS,
     ETA_TAIL_MIN_S,
     ETA_TAIL_MIN_SHARE,
+    MAX_ALIGN_GRID_POINTS,
     STATE_ENDING,
     STATE_PAUSED,
     STATE_RUNNING,
+    TAIL_PULSE_HABIT_MIN_TAILS,
+    TAIL_PULSE_HABIT_SHARE,
 )
 from .profile_store import _envelope_y, decompress_power_data
 from .time_utils import power_data_to_offsets
@@ -74,6 +77,10 @@ EndExpCache = tuple[str, dict[str, float]] | None
 
 # How many of a profile's most recent traces its end expectation is taken from.
 _END_EXPECTATION_CYCLES = 20
+
+# Live phase scan: at most this many (candidate x reading) cells per block of rows
+# (PR #558 review); a block of the three bands and its temporaries stays near 5 MB.
+_PHASE_SCAN_BLOCK_CELLS = 65_536
 
 
 @dataclass
@@ -195,6 +202,136 @@ def anticrease_programme_tail(
         return None
 
 
+# A pulse tally above this is no count an envelope build wrote (no float holds it
+# exactly): two imported 1e308 tallies overflowed the device-wide share test, and
+# the handler then dropped every reference's tail evidence (PR #558 review).
+_MAX_TAIL_TALLY = 2**53
+
+
+def _whole_count(value: Any) -> int | None:
+    """A stored tally as a count: a whole, non-negative number (missing is 0),
+    else None. A bool (``int(True)`` is 1) or a fraction from an import is no
+    count (PR #558 review)."""
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not (math.isfinite(value) and value.is_integer()):
+        return None
+    return int(value) if value >= 0 else None
+
+
+def _tail_habit(ref: dict[str, Any], with_key: str, median_key: str) -> bool:
+    """:func:`programme_tail_s`'s habit test on one ``tail_ref``'s figures. Raises
+    ValueError on counts that are not whole (:func:`_whole_count`), more tails
+    than members or a median that is not finite: unreadable, not a valid vote
+    against a habit (PR #558 review)."""
+    n = _whole_count(ref.get("n"))
+    with_tail = _whole_count(ref.get(with_key))
+    if n is None or with_tail is None or with_tail > n:
+        raise ValueError("unreadable tail counts")
+    if n < ETA_TAIL_MIN_MEMBERS or with_tail < ETA_TAIL_MIN_SHARE * n:
+        return False
+    tail = float(ref.get(median_key) or 0.0)
+    if not math.isfinite(tail):
+        # NaN or infinity (an import): unreadable as "bad" is, not a vote against a
+        # habit, which let the shape clock run (PR #558 review).
+        raise ValueError("unreadable tail median")
+    return tail >= ETA_TAIL_MIN_S
+
+
+def _hr_tail_habit(ref: Any) -> bool:
+    """Whether one ``tail_ref``'s heater-relative tails (``hr_with_tail`` /
+    ``hr_median_s``; an envelope built before #541 holds only those, as
+    ``with_tail`` / ``median_s``) make a habit, as :func:`programme_tail_s` reads it.
+    Raises ValueError on unreadable counts (:func:`_tail_habit`)."""
+    if not isinstance(ref, dict):
+        return False
+    return _tail_habit(
+        ref,
+        "hr_with_tail" if "hr_with_tail" in ref else "with_tail",
+        "hr_median_s" if "hr_median_s" in ref else "median_s",
+    )
+
+
+def anticrease_tail_evidence(
+    store: Any, device_type: str | None, program: str | None = None
+) -> tuple[bool, bool] | None:
+    """MatchContext element 19 (#541): ``(pulsed, item9_armed)`` for the match.
+
+    ``pulsed``: the device's stored tails carry the anti-crease rhythm, at least
+    ``TAIL_PULSE_HABIT_SHARE`` of at least ``TAIL_PULSE_HABIT_MIN_TAILS`` member
+    tails (``tail_ref`` "tails5" / "pulsed", summed over its envelopes) showing drum
+    pulses; the detector then asks a sparse plug's tail for them. ``item9_armed``:
+    the heater-relative tails alone arm element 18 for this match, by either of its
+    halves: the matched ``program``'s own tail, or the device's habit. The shape
+    rule then adds nothing to how item 9 finalises it (no quiet-trace clock). None
+    off, for other device types, or on any error. Shared by the manager and the
+    Playground; never raises.
+    """
+    try:
+        if not ETA_PROGRAMME_END or device_type not in ETA_TAIL_DEVICE_TYPES:
+            return None
+        rated = habit = tails5 = pulsed = 0
+        for name in store.get_profiles() or {}:
+            env = store.get_envelope(name)
+            ref = env.get("tail_ref") if isinstance(env, dict) else None
+            if not isinstance(ref, dict):
+                continue
+            # Each half on its own: an unreadable or impossible pulse count (three
+            # pulsed tails of two, from an import) adds no pulses, and an
+            # unreadable heater-relative figure no habit, without costing the
+            # reference its other half or the others theirs (PR #558 review).
+            # Nor more tails than members, when the member count is there (PR #558
+            # review).
+            ref_n = _whole_count(ref.get("n")) if ref.get("n") is not None else None
+            ref_tails5 = _whole_count(ref.get("tails5"))
+            ref_pulsed = _whole_count(ref.get("pulsed"))
+            if (
+                ref_tails5 is not None and ref_pulsed is not None
+                and ref_pulsed <= ref_tails5 <= _MAX_TAIL_TALLY
+                and ("n" not in ref or ref.get("n") is None
+                     or (ref_n is not None and ref_tails5 <= ref_n))
+            ):
+                tails5 += ref_tails5
+                pulsed += ref_pulsed
+            # A device-wide vote needs whole counts and no more heater-relative
+            # tails than members: an import's "3 of 2" is no habit, nor a rated
+            # reference (PR #558 review). The matched programme's own test below
+            # keeps its conservative reading of unreadable data.
+            hr_with = _whole_count(
+                ref.get("hr_with_tail" if "hr_with_tail" in ref else "with_tail")
+            )
+            if ref_n is None or hr_with is None or hr_with > (ref_n or 0):
+                continue
+            try:
+                ref_rated = int(ref.get("n") or 0) >= ETA_TAIL_MIN_MEMBERS
+                ref_habit = _hr_tail_habit(ref) if ref_rated else False
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if ref_rated:
+                rated += 1
+                habit += ref_habit
+        has_pulses = (
+            tails5 >= TAIL_PULSE_HABIT_MIN_TAILS and pulsed >= TAIL_PULSE_HABIT_SHARE * tails5
+        )
+        armed = bool(habit and habit >= ETA_TAIL_MIN_SHARE * rated)
+        if not armed and program:
+            try:
+                env = store.get_envelope(program)
+            except Exception:  # noqa: BLE001 - an unknown program arms nothing
+                env = None
+            try:
+                armed = _hr_tail_habit(env.get("tail_ref") if isinstance(env, dict) else None)
+            except (TypeError, ValueError, OverflowError):
+                # Unreadable: armed, so bad data cannot open the shape clock, and
+                # the pulse evidence above still stands (PR #558 review).
+                armed = True
+        return (bool(has_pulses), armed)
+    except Exception:  # noqa: BLE001 - a guard input must never break matching
+        return None
+
+
 def ml_energy_total(
     store: Any,
     options: Any,
@@ -256,13 +393,40 @@ def ml_energy_total(
         return None
 
 
-_PHASE_ENVELOPE_CACHE: dict[tuple[Any, int, Any], tuple[Any, tuple[dict[str, Any], Any, float]]] = {}
+_PHASE_ENVELOPE_CACHE: dict[tuple[Any, int, Any], tuple[Any, tuple[dict[str, Any], Any, float] | None]] = {}
+
+
+def _grid_in_order(time_grid: Any) -> bool:
+    """An envelope time grid ``np.interp`` can read: one axis, finite, strictly
+    increasing. A build makes one with ``np.linspace``; an imported or hand-edited
+    envelope can carry any list: an unsorted one read its bands from the wrong
+    places, and a repeated knot read a jump as the appliance's shape, without an
+    error (PR #558 review). No longer than a build makes one
+    (``MAX_ALIGN_GRID_POINTS``): the phase scan's cost grows with it (PR #558
+    review)."""
+    return bool(
+        time_grid.ndim == 1
+        and time_grid.size <= MAX_ALIGN_GRID_POINTS
+        and np.all(np.isfinite(time_grid))
+        and (time_grid.size < 2 or np.all(np.diff(time_grid) > 0))
+    )
 
 
 def _parse_phase_envelope(
     envelope: dict[str, Any], profile_name: str, logger: logging.Logger
 ) -> tuple[dict[str, Any], Any, float] | None:
     """``(arrays, time_grid, target_duration)`` of a stored envelope, read-only."""
+    # Lengths first: an imported envelope can carry bands of 200,000 points, and
+    # converting them only to reject them cost that work on every estimate (PR
+    # #558 review). The bands need this too: one with no time grid gets a grid
+    # rebuilt at their length, outside the grid's own limit. Such an envelope
+    # leaves the estimate to the linear fallback.
+    if any(
+        isinstance(raw, (list, tuple)) and len(raw) > MAX_ALIGN_GRID_POINTS
+        for raw in (envelope.get(k) for k in ("min", "max", "avg", "std", "time_grid"))
+    ):
+        logger.debug("Envelope of %s is longer than a build makes, not read", profile_name)
+        return None
     try:
         env_min = envelope.get("min", [])
         env_max = envelope.get("max", [])
@@ -297,14 +461,17 @@ def _parse_phase_envelope(
     except (KeyError, ValueError, TypeError, IndexError, OverflowError) as e:
         logger.warning("Invalid envelope format for %s: %s", profile_name, e)
         return None
+    if not _grid_in_order(time_grid):
+        logger.debug("Envelope time grid of %s is out of order, not read", profile_name)
+        return None
     for _arr in (*envelope_arrays.values(), time_grid):
         _arr.setflags(write=False)
     return envelope_arrays, time_grid, target_duration
 
 
 def _window_values(
-    power_data: Any, window_s: float
-) -> np.ndarray[Any, np.dtype[np.float64]] | None:
+    power_data: Any, window_s: float, with_offsets: bool = False
+) -> Any:
     """Powers of the trailing ``window_s`` of a ``(datetime, power)`` trace.
 
     Exactly what ``power_data_to_offsets`` + the ``offsets >= last - window``
@@ -347,9 +514,11 @@ def _window_values(
                 anchor = kept[0].timestamp()
                 break
         if anchor is None:
-            return np.array([], dtype=float)
+            empty = np.array([], dtype=float)
+            return (empty, empty.copy()) if with_offsets else empty
         window_start: float | None = None
         tail: list[float] = []
+        tail_t: list[float] = []
         for row in reversed(power_data):
             kept = _row(row)
             if kept is None:
@@ -360,8 +529,10 @@ def _window_values(
             if offset < window_start:
                 break
             tail.append(kept[1])
+            tail_t.append(offset)
         tail.reverse()
-        return np.array(tail)
+        tail_t.reverse()
+        return (np.array(tail), np.array(tail_t)) if with_offsets else np.array(tail)
     except Exception:  # pylint: disable=broad-exception-caught
         return None
 
@@ -405,12 +576,14 @@ def estimate_phase_progress(
         _parsed = _hit[1]
     else:
         _parsed = _parse_phase_envelope(envelope, profile_name, logger)
-        if _parsed is None:
-            return None
         if len(_PHASE_ENVELOPE_CACHE) > 32:
             _PHASE_ENVELOPE_CACHE.clear()
         # The envelope itself is held, so its id cannot be recycled while cached.
+        # A rejection is cached too: it is the same envelope next time (PR #558
+        # review).
         _PHASE_ENVELOPE_CACHE[_key] = (envelope, _parsed)
+    if _parsed is None:
+        return None
     envelope_arrays, time_grid, target_duration = _parsed
 
     if len(time_grid) == 0 or target_duration <= 0:
@@ -433,7 +606,7 @@ def estimate_phase_progress(
     # only those (audit PROGRESS-17: the whole trace was converted on every 5 s
     # estimate, on the event loop). `_window_values` returns exactly what the
     # full conversion + time mask selects, or None to take that full path.
-    _windowed = _window_values(current_power_data, window_duration)
+    _windowed = _window_values(current_power_data, window_duration, True)
     if _windowed is None:
         # Extract power offsets from current cycle (any format -> [offset, power])
         current_offsets_list = power_data_to_offsets(
@@ -449,11 +622,12 @@ def estimate_phase_progress(
 
         window_mask = current_offsets >= window_start_time
         current_window_values = current_values[window_mask]
-    elif _windowed.size == 0:
+        current_window_offsets = current_offsets[window_mask]
+    elif _windowed[0].size == 0:
         logger.debug("No valid current power offsets, cannot estimate phase")
         return None
     else:
-        current_window_values = _windowed
+        current_window_values, current_window_offsets = _windowed
 
     if len(current_window_values) < 3:
         logger.debug("Insufficient data in current window for phase estimation")
@@ -504,7 +678,22 @@ def estimate_phase_progress(
         len(envelope_arrays["min"]),
         len(envelope_arrays["max"]),
     )
+    active_len = min(active_len, len(time_grid))
     scan_n = min(len(time_grid) - 1, active_len)
+    rel_t = np.asarray(current_window_offsets, dtype=float)
+    rel_t = rel_t - rel_t[0]
+    active_t = np.asarray(time_grid[:active_len], dtype=float)
+    t_last = float(active_t[-1]) if active_t.size else 0.0
+
+    # #551: the envelope is read at the live window's own reading times from each
+    # candidate start, so both sides cover the same span. It used to take as many
+    # grid POINTS as the window had readings: 12 readings 5 s apart (55 s) were
+    # scored against ~300 s of a 30.9 s grid (an envelope learned from a 30 s plug),
+    # which at the true position spanned the next heater block, so a dryer's heater
+    # pause matched the flat cool-down and its remaining time fell to ~10 min.
+    def _bands_at(starts: Any, keys: tuple[str, ...] = ('avg', 'min', 'max')) -> tuple[Any, ...]:
+        x = np.minimum(np.asarray(starts, dtype=float)[..., None] + rel_t, t_last)
+        return tuple(np.interp(x, active_t, envelope_arrays[k][:active_len]) for k in keys)
     if scan_n <= 0:
         logger.debug("Envelope has no active offsets, cannot estimate phase")
         return None
@@ -522,19 +711,7 @@ def estimate_phase_progress(
         b_tws: float | None = None
         for i in range(scan_n):
             time_window_start = float(time_grid[i])
-            envelope_window_start = i
-            envelope_window_end = min(i + len(current_window_values), active_len)
-            if envelope_window_end <= envelope_window_start:
-                continue
-            avg_window = envelope_arrays["avg"][envelope_window_start:envelope_window_end]
-            min_window = envelope_arrays["min"][envelope_window_start:envelope_window_end]
-            max_window = envelope_arrays["max"][envelope_window_start:envelope_window_end]
-            if len(avg_window) != len(current_window_values):
-                x_old = np.linspace(0, 1, len(avg_window))
-                x_new = np.linspace(0, 1, len(current_window_values))
-                avg_window = np.interp(x_new, x_old, avg_window)
-                min_window = np.interp(x_new, x_old, min_window)
-                max_window = np.interp(x_new, x_old, max_window)
+            avg_window, min_window, max_window = _bands_at(time_window_start)
             within_bounds = np.all(
                 (current_window_values >= min_window * 0.8)
                 & (current_window_values <= max_window * 1.2)
@@ -569,14 +746,8 @@ def estimate_phase_progress(
         return b_progress, b_score, b_in_bounds, b_tws
 
     def _scan_vectorized() -> tuple[float | None, float, bool, float | None]:
-        from numpy.lib.stride_tricks import sliding_window_view
-
         cur = np.asarray(current_window_values, dtype=float)
         w = len(cur)
-        avg_arr = envelope_arrays["avg"]
-        min_arr = envelope_arrays["min"]
-        max_arr = envelope_arrays["max"]
-        length = active_len
         n = scan_n
         if n <= 0 or w == 0:
             return _scan_scalar()
@@ -592,13 +763,16 @@ def estimate_phase_progress(
         tg = np.asarray(time_grid[:n], dtype=float)
         time_penalty = np.minimum(1.0, np.abs(tg - current_duration) / (target_duration * 0.3))
 
-        # Interior: full-width windows (no interpolation). i in [0, hi].
-        hi = min(length - w, n - 1)
-        if hi >= 0 and length >= w:
-            rows = hi + 1
-            A = sliding_window_view(avg_arr, w)[:rows]
-            Mn = sliding_window_view(min_arr, w)[:rows]
-            Mx = sliding_window_view(max_arr, w)[:rows]
+        # Candidates are scored in blocks of rows: a dense window (a plug reporting
+        # several times a second) times a long grid otherwise built three
+        # candidates x readings band matrices at once, ~29 MB for 2,000 x 601
+        # (PR #558 review). Each row's score depends on its own row only, so the
+        # result and the first-max tie-break are unchanged.
+        block = max(1, _PHASE_SCAN_BLOCK_CELLS // max(w, 1))
+        for lo in range(0, n, block):
+            hi = min(n, lo + block)
+            rows = hi - lo
+            A, Mn, Mx = _bands_at(tg[lo:hi])
             row_mean = A.mean(axis=1)
             A_c = A - row_mean[:, None]
             row_ss = np.einsum("ij,ij->i", A_c, A_c)
@@ -611,35 +785,11 @@ def estimate_phase_progress(
             max_power = np.maximum(np.maximum(row_max, cur_max), 1.0)
             mae_norm = 1.0 - np.minimum(mae / max_power, 1.0)
             bounds_score = np.mean((cur[None, :] >= Mn) & (cur[None, :] <= Mx), axis=1)
-            within[:rows] = np.all(
+            within[lo:hi] = np.all(
                 (cur[None, :] >= Mn * 0.8) & (cur[None, :] <= Mx * 1.2), axis=1
             )
             sc = 0.4 * np.maximum(corr, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
-            scores[:rows] = sc * (1.0 - 0.4 * time_penalty[:rows])
-
-        # Tail: partial windows (i + w > length) need the same interp as the scalar
-        # path; there are at most w-1 of these, so a small loop is fine.
-        for i in range(max(hi + 1, 0), min(length, n)):
-            avg_window = np.interp(
-                np.linspace(0, 1, w), np.linspace(0, 1, length - i), avg_arr[i:length]
-            )
-            min_window = np.interp(
-                np.linspace(0, 1, w), np.linspace(0, 1, length - i), min_arr[i:length]
-            )
-            max_window = np.interp(
-                np.linspace(0, 1, w), np.linspace(0, 1, length - i), max_arr[i:length]
-            )
-            within[i] = bool(np.all((cur >= min_window * 0.8) & (cur <= max_window * 1.2)))
-            bounds_score = float(np.mean((cur >= min_window) & (cur <= max_window)))
-            if cur_std_pos and np.std(avg_window) > 0:
-                correlation = float(np.corrcoef(cur, avg_window)[0, 1])
-            else:
-                correlation = 0.0
-            mae = float(np.mean(np.abs(cur - avg_window)))
-            max_power = max(float(np.max(avg_window)), cur_max, 1.0)
-            mae_norm = 1.0 - min(mae / max_power, 1.0)
-            score = 0.4 * max(correlation, 0.0) + 0.3 * mae_norm + 0.3 * bounds_score
-            scores[i] = score * (1.0 - 0.4 * float(time_penalty[i]))
+            scores[lo:hi] = sc * (1.0 - 0.4 * time_penalty[lo:hi])
 
         best_i = int(np.argmax(scores))          # first max -> matches scalar `>` tie-break
         b_score = float(scores[best_i])
@@ -658,16 +808,22 @@ def estimate_phase_progress(
         logger.debug("Phase detection failed: best_score=%.3f", best_score)
         return None
 
+    # The std band only sizes the variance: a short or missing one (an imported
+    # envelope) leaves it 0.0 rather than failing the estimate.
     best_variance = 0.0
-    if best_time_window_start is not None:
-        idx_start = int((best_time_window_start / target_duration) * len(time_grid))
-        idx_end = min(
-            idx_start + len(current_window_values), len(envelope_arrays["std"])
-        )
-        if idx_end > idx_start:
-            window_std = envelope_arrays["std"][idx_start:idx_end]
-            if len(window_std) > 0:
-                best_variance = float(np.mean(window_std))
+    std_band = envelope_arrays.get("std")
+    if best_time_window_start is not None and std_band is not None:
+        if len(std_band) >= active_len:
+            best_variance = float(np.mean(_bands_at(best_time_window_start, ('std',))[0]))
+        elif len(std_band) >= 1:
+            # A band shorter than the envelope still sizes the variance where it
+            # covers the winning window's own reading times (PR #558 review).
+            n_std = min(len(std_band), active_len)
+            x = np.minimum(best_time_window_start + rel_t, t_last)
+            if n_std >= 1 and float(np.max(x)) <= float(active_t[n_std - 1]):
+                best_variance = float(
+                    np.mean(np.interp(x, active_t[:n_std], std_band[:n_std]))
+                )
 
     best_progress = max(0.0, min(best_progress, 99.0))
 
@@ -1037,7 +1193,10 @@ def envelope_energy_fraction(
         try:
             tg = np.asarray(env.get("time_grid") or [], dtype=float)
             avg = _envelope_y(env.get("avg"))
-            if tg.size >= 2 and avg.size == tg.size and np.all(np.isfinite(avg)):
+            if (
+                tg.size >= 2 and avg.size == tg.size and np.all(np.isfinite(avg))
+                and _grid_in_order(tg)
+            ):
                 cum = np.concatenate(
                     ([0.0], np.cumsum(np.diff(tg) * (avg[1:] + avg[:-1]) / 2.0))
                 )

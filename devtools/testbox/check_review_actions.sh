@@ -27,7 +27,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 SENSOR="sensor.washdata_power"
 CAPTURE="$HERE/config/notify_capture.jsonl"
 EVENT="mobile_app_notification_action"
@@ -49,7 +50,7 @@ NAME="Review $RUN"
 SLUG="review_$RUN"
 
 # The log position at the start: only lines after it are judged at the end.
-LOG_MARK=$($PY - "$HERE/config" <<'EOF'
+LOG_MARK=$("$PY" - "$HERE/config" <<'EOF'
 import pathlib, sys
 log = pathlib.Path(sys.argv[1]) / "home-assistant.log"
 mark = ""
@@ -61,26 +62,27 @@ print(mark)
 EOF
 )
 
-now_utc() { $PY -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat())'; }
+now_utc() { "$PY" -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat())'; }
 
 FAIL=0
 pass() { echo "  PASS  $1"; }
 fail() { echo "  FAIL  $1"; FAIL=1; }
 
 echo "== device: $NAME"
-ENTRY=$($HACTL setup-device --name "$NAME" --type washing_machine | tail -1)
+ENTRY=$("${HACTL[@]}" setup-device --name "$NAME" --type washing_machine | tail -1)
 PREFIX="REVIEW_WD_$(echo "${ENTRY:0:8}" | tr '[:lower:]' '[:upper:]')_"
 echo "entry_id: $ENTRY (action prefix $PREFIX)"
 
 # smoke.sh's timing options, for the same reason (README, "Time compression"),
 # with the finish notification on a mobile AND a plain target. Start and live
 # notifications are off so the capture holds only what this check reads.
-# match_persistence=1: a cycle the live matcher never committed is not asked
-# about (learning._maybe_request_feedback has no expected duration then), and at
-# the default of 3 a 75 s cycle can end before its third winning tick.
+# match_persistence=1: at the default of 3 a 75 s cycle can end before its third
+# winning tick, and the check reads the question about the program it showed (a
+# cycle never committed live is asked too since item 581, with the program's
+# usual length as its expected duration).
 # learning_confidence=0.3: a synthetic square-wave cycle scores lower against
 # its own programme than a real trace; under the floor no request is raised.
-$HACTL set-options "$ENTRY" \
+"${HACTL[@]}" set-options "$ENTRY" \
   learning_confidence=0.3 \
   auto_label_confidence=0.95 \
   power_sensor="$SENSOR" \
@@ -99,14 +101,14 @@ echo "options written"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 newest_cycle_id() {
-  $HACTL ws ha_washdata/get_device_cycles entry_id="$ENTRY" limit=1 | $PY -c '
+  "${HACTL[@]}" ws ha_washdata/get_device_cycles entry_id="$ENTRY" limit=1 | "$PY" -c '
 import json, sys
 cycles = json.load(sys.stdin).get("cycles") or []
 print(cycles[0]["id"] if cycles else "")'
 }
 
 cycle_label() {  # cycle_label <cycle_id> -> "<profile_name>|<label_source>"
-  $HACTL ws ha_washdata/get_device_cycles entry_id="$ENTRY" limit=50 | $PY -c '
+  "${HACTL[@]}" ws ha_washdata/get_device_cycles entry_id="$ENTRY" limit=50 | "$PY" -c '
 import json, sys
 cid = sys.argv[1]
 cyc = next((c for c in json.load(sys.stdin).get("cycles") or [] if c.get("id") == cid), {})
@@ -114,7 +116,7 @@ print("%s|%s" % (cyc.get("profile_name"), cyc.get("label_source")))' "$1"
 }
 
 pending_for() {  # pending_for <cycle_id> -> the waiting request as JSON, or null
-  $HACTL ws ha_washdata/get_feedbacks entry_id="$ENTRY" | $PY -c '
+  "${HACTL[@]}" ws ha_washdata/get_feedbacks entry_id="$ENTRY" | "$PY" -c '
 import json, sys
 cid = sys.argv[1]
 reqs = json.load(sys.stdin).get("feedbacks") or []
@@ -122,18 +124,18 @@ print(json.dumps(next((r for r in reqs if r.get("cycle_id") == cid), None)))' "$
 }
 
 pending_total() {
-  $HACTL ws ha_washdata/get_feedbacks entry_id="$ENTRY" \
-    | $PY -c 'import json, sys; print(len(json.load(sys.stdin).get("feedbacks") or []))'
+  "${HACTL[@]}" ws ha_washdata/get_feedbacks entry_id="$ENTRY" \
+    | "$PY" -c 'import json, sys; print(len(json.load(sys.stdin).get("feedbacks") or []))'
 }
 
 fire() {  # fire <action id>: what the companion app sends when a button is tapped
-  $HACTL ws fire_event event_type="$EVENT" event_data="{\"action\": \"$1\"}" > /dev/null
+  "${HACTL[@]}" ws fire_event event_type="$EVENT" event_data="{\"action\": \"$1\"}" > /dev/null
 }
 
 drive() {  # drive <watts> <seconds>: a reading every ~2 s, jittered so each is a state change
   local end=$(( $(date +%s) + $2 )) i=0
   while [ "$(date +%s)" -lt "$end" ]; do
-    $HACTL set "$SENSOR" $(( $1 + (i % 2) * 7 )) > /dev/null
+    "${HACTL[@]}" set "$SENSOR" $(( $1 + (i % 2) * 7 )) > /dev/null
     i=$((i + 1))
     sleep 2
   done
@@ -150,7 +152,7 @@ run_cycle() {
   prev=$(newest_cycle_id)
   fin_prev=$(finish_count)
   for step in "$@"; do drive "${step%%:*}" "${step##*:}"; done
-  $HACTL set "$SENSOR" 0 > /dev/null
+  "${HACTL[@]}" set "$SENSOR" 0 > /dev/null
   CID=""
   for _ in $(seq 1 60); do
     CID=$(newest_cycle_id)
@@ -173,7 +175,7 @@ run_cycle() {
 }
 
 finish_count() {  # finish notifications delivered so far, every target
-  $PY - "$CAPTURE" "$NAME" <<'EOF'
+  "$PY" - "$CAPTURE" "$NAME" <<'EOF'
 import json, sys
 path, name = sys.argv[1:3]
 n = 0
@@ -199,7 +201,7 @@ wait_request() {  # wait_request <cycle_id>: the request is queued just after th
 }
 
 new_programme() {  # new_programme <cycle_id> <name>: the panel's "label as new programme"
-  $HACTL ws ha_washdata/label_cycle entry_id="$ENTRY" cycle_id="$1" \
+  "${HACTL[@]}" ws ha_washdata/label_cycle entry_id="$ENTRY" cycle_id="$1" \
     profile_name=__create_new__ new_profile_name="$2" > /dev/null
   echo "  $1 -> new programme $2 ($(cycle_label "$1"))"
 }
@@ -209,7 +211,7 @@ new_programme() {  # new_programme <cycle_id> <name>: the panel's "label as new 
 # cycle, titled after the request's detected programme and its ranking[1], on
 # the mobile target only.
 check_actions() {
-  $PY - "$CAPTURE" "$1" "$NAME" "$PREFIX" "$2" "$3" "$4" "$5" <<'EOF'
+  "$PY" - "$CAPTURE" "$1" "$NAME" "$PREFIX" "$2" "$3" "$4" "$5" <<'EOF'
 import json, sys
 path, since, name, prefix, cid, req_raw, want_detected, runners = sys.argv[1:9]
 req = json.loads(req_raw)
@@ -253,7 +255,7 @@ EOF
 # answer_round <cycle_id> <request-json>: tap the correction, then tap again.
 answer_round() {
   local cid=$1 want got
-  want=$(echo "$2" | $PY -c 'import json, sys; print(json.load(sys.stdin)["ranking"][1]["name"])')
+  want=$(echo "$2" | "$PY" -c 'import json, sys; print(json.load(sys.stdin)["ranking"][1]["name"])')
   fire "${PREFIX}R1_${cid}"
   for _ in $(seq 1 10); do
     got=$(cycle_label "$cid")
@@ -265,7 +267,7 @@ answer_round() {
     || fail "the R1 tap left the cycle at $got (expected $want|manual)"
   [ "$(pending_for "$cid")" = "null" ] && [ "$(pending_total)" = 0 ] \
     && pass "get_feedbacks is empty" \
-    || fail "a request is still waiting: $($HACTL ws ha_washdata/get_feedbacks entry_id="$ENTRY")"
+    || fail "a request is still waiting: $("${HACTL[@]}" ws ha_washdata/get_feedbacks entry_id="$ENTRY")"
 
   # Both buttons again: the request is answered, so nothing may change.
   fire "${PREFIX}R1_${cid}"
@@ -278,7 +280,7 @@ answer_round() {
 }
 
 # ── round one: a waiting request, answered from the notification ─────────────
-$HACTL set "$SENSOR" 0 > /dev/null
+"${HACTL[@]}" set "$SENSOR" 0 > /dev/null
 sleep 2
 
 # Bravo is a near-twin of Alpha, so an Alpha-like cycle matches both closely and
@@ -289,7 +291,7 @@ run_cycle "2 (Bravo shape, Alpha's twin)" 1750:25 270:50
 new_programme "$CID" Bravo
 # Labelling resolves a cycle's own request (#331); anything else left over would
 # make "get_feedbacks is empty" below a statement about an older cycle.
-$HACTL ws ha_washdata/dismiss_all_feedbacks entry_id="$ENTRY" > /dev/null
+"${HACTL[@]}" ws ha_washdata/dismiss_all_feedbacks entry_id="$ENTRY" > /dev/null
 
 SINCE=$(now_utc)
 run_cycle "3 (Alpha-like)" 1800:25 250:50
@@ -317,13 +319,13 @@ else
   check_actions "$SINCE" "$CID" "$REQ" Alpha,Bravo Alpha,Bravo || FAIL=1
   echo
   echo "== restart with the request waiting (the setup must re-register the listener)"
-  $HACTL restart > /dev/null
+  "${HACTL[@]}" restart > /dev/null
   "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
   # A REST-pushed state is not restored across a restart (check_unload_confirm.sh).
-  $HACTL set "$SENSOR" 0 > /dev/null
+  "${HACTL[@]}" set "$SENSOR" 0 > /dev/null
   for _ in $(seq 1 30); do
-    STATE=$($HACTL state "sensor.${SLUG}_state" 2> /dev/null \
-      | $PY -c 'import json, sys; print(json.load(sys.stdin)["state"])' 2> /dev/null || echo unavailable)
+    STATE=$("${HACTL[@]}" state "sensor.${SLUG}_state" 2> /dev/null \
+      | "$PY" -c 'import json, sys; print(json.load(sys.stdin)["state"])' 2> /dev/null || echo unavailable)
     [ "$STATE" != "unavailable" ] && [ "$STATE" != "unknown" ] && break
     sleep 2
   done
@@ -337,7 +339,7 @@ fi
 # are not judged: every restart logs the custom-integration warning.
 echo
 echo "== the log since the start of this run"
-if $PY - "$HERE/config" "$LOG_MARK" <<'EOF'
+if "$PY" - "$HERE/config" "$LOG_MARK" <<'EOF'
 import pathlib, sys
 cfg, mark = pathlib.Path(sys.argv[1]), sys.argv[2]
 bad = []
@@ -364,6 +366,6 @@ else
   fail "the log has errors since the start of this run (above)"
 fi
 
-$HACTL set "$SENSOR" 0 > /dev/null
+"${HACTL[@]}" set "$SENSOR" 0 > /dev/null
 echo
 [ "$FAIL" = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

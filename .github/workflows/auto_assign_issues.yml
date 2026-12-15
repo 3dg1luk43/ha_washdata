@@ -37,11 +37,55 @@ jobs:
                 'Problem or Motivation', 'Proposed Solution', 'Related Device Type',
                 'Alternatives Considered', 'Contributing an Implementation',
                 'Page / Section', 'What is Wrong or Missing?', 'Suggested Change',
+                'No Evidence Needed', 'Export / Diagnostics / Log File',
+                'No Device Data Needed', 'Device Data',
               ];
               const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
               const hasTemplateLabel = labels.some(l => TEMPLATE_LABELS.includes(l));
-              const hasTemplateHeading = KNOWN_HEADINGS.some(
-                h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
+              // Two headings, as the close gate needs (register item 766): one
+              // generic heading is how many free-form reports are written, and the
+              // gate closes those (PR #558 review).
+              // Or one heading only our forms carry, exactly as the form renders it,
+              // as the close gate keeps it: it restores the label, which does not
+              // run this again (PR #558 review).
+              const FORM_HEADINGS = [
+                'Describe the Bug', 'WashData Integration Version', 'Logs / Error Evidence',
+                'Before You Submit', 'Contributing a Fix', 'No Evidence Needed',
+                'Export / Diagnostics / Log File', 'Related Device Type',
+                'Contributing an Implementation', 'No Device Data Needed', 'Device Data',
+                'Page / Section', 'What is Wrong or Missing?',
+              ];
+              const withoutFences = text => {
+                const kept = [];
+                let fence = null;
+                let comment = false;
+                for (const line of text.split(/\r?\n/)) {
+                  // An HTML comment block runs from a line starting `<!--` to the line holding
+                  // `-->`; GitHub does not render it (PR #558 review).
+                  if (comment) { if (line.includes('-->')) comment = false; continue; }
+                  if (fence) {
+                    // Closed only by a run of the opening character, no shorter, then
+                    // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
+                    const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+                    if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+                    continue;
+                  }
+                  // A backtick in a backtick opener's info string: not a fence (CommonMark).
+                  const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
+                  if (m) { fence = m[1]; continue; }
+                  const open = line.match(/^ {0,3}<!--/);
+                  if (open) { comment = !line.includes('-->'); continue; }
+                  kept.push(line);
+                }
+                return kept.join('\n');
+              };
+              // A heading quoted in a code fence is an example, as the close gate and
+              // the label restoration read it (PR #558 review).
+              const text = withoutFences(body);
+              const hasTemplateHeading = KNOWN_HEADINGS.filter(
+                h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(text)
+              ).length >= 2 || FORM_HEADINGS.some(
+                h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm').test(text)
               );
               if (!hasTemplateLabel && !hasTemplateHeading) {
                 console.log(`#${issue.number}: templateless issue - skipping assignment (will be auto-closed).`);

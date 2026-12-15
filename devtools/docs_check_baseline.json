@@ -11,7 +11,7 @@
     "custom_components/ha_washdata/cycle_detector.py": 10,
     "custom_components/ha_washdata/frontend.py": 6,
     "custom_components/ha_washdata/learning.py": 6,
-    "custom_components/ha_washdata/manager.py": 27,
+    "custom_components/ha_washdata/manager.py": 25,
     "custom_components/ha_washdata/ml/cycle_end_detector_model.py": 1,
     "custom_components/ha_washdata/ml/hybrid_curve_quality_model.py": 1,
     "custom_components/ha_washdata/playground.py": 1,

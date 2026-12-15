@@ -1,5 +1,6 @@
 /**
- * Unload confirmation without a door sensor (#451).
+ * Unload confirmation without a door sensor (#451; since item 752 the reminder's
+ * own switch replaces "Confirm Unload Manually").
  *
  * The reporter cannot fit a contact sensor on the machine door and has a Zigbee
  * button instead, so the two new settings have to be reachable and the
@@ -31,7 +32,8 @@ test('the unload confirmation settings render in Triggers & Door', async ({ page
   await openTriggersSection(page);
 
   await expect(page.locator('.wd-field[data-field="unload_confirm_entity"]')).toBeVisible({ timeout: 8_000 });
-  await expect(page.locator('input[data-opt="unload_track_without_door"]')).toHaveCount(1);
+  // "Confirm Unload Manually" folded into the reminder's switch (item 752).
+  await expect(page.locator('input[data-opt="unload_track_without_door"]')).toHaveCount(0);
 });
 
 test('the confirmation picker offers button-ish domains, not just binary_sensor', async ({ page }) => {

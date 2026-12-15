@@ -264,6 +264,7 @@ async def test_power_off_defers_while_unload_nag_pending(mock_hass, mock_entry):
     manager._clean_state_start = NOW - timedelta(minutes=5)
     manager._notified_clean_laundry = False
     manager._notify_unload_delay_minutes = 60  # nag due at 60 min, not yet
+    manager._notify_unload_enabled = True  # the reminder's switch (item 752)
 
     await manager._handle_state_expiry(NOW)
     await manager._handle_state_expiry(NOW + timedelta(seconds=35))

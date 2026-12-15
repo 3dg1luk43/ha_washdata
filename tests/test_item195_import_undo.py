@@ -455,3 +455,24 @@ async def test_the_energy_rebuild_goes_again_after_an_import_replaced_the_store(
         await ps.async_rebuild_envelopes_after_energy_fix()
     assert "Theirs" in rebuilt
     assert CYCLE_ENERGY_REBUILD_KEY not in ps._data  # noqa: SLF001
+
+
+async def test_a_wholesale_import_keeps_this_devices_settings_sources(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Who wrote each setting (0.6.3) is this device's own record: a file's map
+    describes the exporting device's values and is never taken; the import's own
+    option write stamps what it changes (`import_config`)."""
+    ps, _before = await _store(hass)
+    ps._data["settings_sources"] = {  # noqa: SLF001
+        "off_delay": {"source": "user", "timestamp": "t0", "value": 120}
+    }
+    payload = _payload()
+    payload["data"]["settings_sources"] = {
+        "off_delay": {"source": "apply_suggestions", "timestamp": "t9", "value": 300},
+        "min_off_gap": {"source": "apply_suggestions", "timestamp": "t9", "value": 1647},
+    }
+    await ps.async_import_data(payload, entry_options={"off_delay": 120})
+    assert ps.get_settings_sources() == {
+        "off_delay": {"source": "user", "timestamp": "t0", "value": 120}
+    }

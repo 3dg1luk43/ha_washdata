@@ -1705,6 +1705,90 @@ def compute_dtw_path(
 
     return path
 
+def _envelope_member(
+    curve: Any,
+) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """One member of :func:`compute_envelope_worker` as it reads it: finite,
+    duplicate offsets collapsed, strictly increasing, at least three readings and
+    a positive finite length; None when the build skips it."""
+    # Unpack curve tuple: (offsets, values) or (offsets, values, duration)
+    # Backward compatible with 2-tuple (offsets, values) format
+    try:
+        offsets_list, values_list, *rest = curve
+        curve_duration = rest[0] if rest else None
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+    if not offsets_list or not values_list:
+        return None
+
+    if len(offsets_list) != len(values_list):
+        min_len = min(len(offsets_list), len(values_list))
+        if min_len < 3:
+            return None
+        offsets_list = offsets_list[:min_len]
+        values_list = values_list[:min_len]
+
+    if len(offsets_list) < 3 or len(values_list) < 3:
+        return None
+
+    try:
+        offsets = np.asarray(offsets_list, dtype=float)
+        values = np.asarray(values_list, dtype=float)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+    # Drop paired entries where either coordinate is non-finite.
+    finite_mask = np.isfinite(offsets) & np.isfinite(values)
+    offsets = offsets[finite_mask]
+    values = values[finite_mask]
+    if len(offsets) < 3:
+        return None
+
+    # Stored offsets are rounded to 0.1s, so two readings less than 0.1s apart
+    # collapse onto the same offset.  A single such duplicate must not discard the
+    # whole trace (#377): drop the duplicate sample(s) instead of the cycle.  Only
+    # exact duplicates are collapsed here; a genuinely out-of-order (decreasing)
+    # offset - which sorted storage never produces - is left for the strict check
+    # below to reject, exactly as before.
+    if offsets.size > 1:
+        diffs = np.diff(offsets)
+        if np.any(diffs == 0):
+            keep = np.concatenate(([True], diffs != 0))
+            dropped = int((~keep).sum())
+            offsets = offsets[keep]
+            values = values[keep]
+            _LOGGER.debug(
+                "compute_envelope_worker: dropped %d duplicate sample offset(s) "
+                "from a cycle trace (0.1s offset rounding)",
+                dropped,
+            )
+        if len(offsets) < 3:
+            return None
+
+    if not np.all(np.diff(offsets) > 0):
+        return None
+
+    try:
+        dur = float(curve_duration) if curve_duration is not None else float(offsets[-1])
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+    # A positive, finite length.
+    if not (dur > 0 and np.isfinite(dur)):
+        return None
+    return offsets, values, dur
+
+
+def envelope_makes_curve(raw_cycles_data: Any) -> bool:
+    """Whether :func:`compute_envelope_worker` makes a curve of these members (at
+    least one it reads). Never raises."""
+    try:
+        return any(_envelope_member(curve) is not None for curve in raw_cycles_data or ())
+    except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        return False
+
+
 def compute_envelope_worker(
     raw_cycles_data: list[tuple[list[float], list[float], Optional[float]]] | list[tuple[list[float], list[float]]],
     dtw_bandwidth: float,
@@ -1737,73 +1821,10 @@ def compute_envelope_worker(
 
     # 1. Pre-process input
     for idx, curve in enumerate(raw_cycles_data):
-        # Unpack curve tuple: (offsets, values) or (offsets, values, duration)
-        # Backward compatible with 2-tuple (offsets, values) format
-        try:
-            offsets_list, values_list, *rest = curve
-            curve_duration = rest[0] if rest else None
-        except (ValueError, TypeError, OverflowError):
+        member = _envelope_member(curve)
+        if member is None:
             continue
-
-        if not offsets_list or not values_list:
-            continue
-
-        if len(offsets_list) != len(values_list):
-            min_len = min(len(offsets_list), len(values_list))
-            if min_len < 3:
-                continue
-            offsets_list = offsets_list[:min_len]
-            values_list = values_list[:min_len]
-
-        if len(offsets_list) < 3 or len(values_list) < 3:
-            continue
-
-        try:
-            offsets = np.asarray(offsets_list, dtype=float)
-            values = np.asarray(values_list, dtype=float)
-        except (TypeError, ValueError, OverflowError):
-            continue
-
-        # Drop paired entries where either coordinate is non-finite.
-        finite_mask = np.isfinite(offsets) & np.isfinite(values)
-        offsets = offsets[finite_mask]
-        values = values[finite_mask]
-        if len(offsets) < 3:
-            continue
-
-        # Stored offsets are rounded to 0.1s, so two readings less than 0.1s apart
-        # collapse onto the same offset.  A single such duplicate must not discard the
-        # whole trace (#377): drop the duplicate sample(s) instead of the cycle.  Only
-        # exact duplicates are collapsed here; a genuinely out-of-order (decreasing)
-        # offset - which sorted storage never produces - is left for the strict check
-        # below to reject, exactly as before.
-        if offsets.size > 1:
-            diffs = np.diff(offsets)
-            if np.any(diffs == 0):
-                keep = np.concatenate(([True], diffs != 0))
-                dropped = int((~keep).sum())
-                offsets = offsets[keep]
-                values = values[keep]
-                _LOGGER.debug(
-                    "compute_envelope_worker: dropped %d duplicate sample offset(s) "
-                    "from a cycle trace (0.1s offset rounding)",
-                    dropped,
-                )
-            if len(offsets) < 3:
-                continue
-
-        if not np.all(np.diff(offsets) > 0):
-            continue
-
-        try:
-            dur = float(curve_duration) if curve_duration is not None else float(offsets[-1])
-        except (TypeError, ValueError, OverflowError):
-            continue
-
-        # Validate duration is positive and finite before appending.
-        if not (dur > 0 and np.isfinite(dur)):
-            continue
-
+        offsets, values, dur = member
         normalized_curves.append((offsets, values, dur))
         golden_flags.append(bool(reference_mask[idx]) if reference_mask and idx < len(reference_mask) else False)
 

@@ -69,6 +69,7 @@ def _run_to_quiet(detector: CycleDetector, expected: float, quiet_seconds: float
     for t in range(60, int(expected) + 1, 30):
         detector.process_reading(120.0, _dt(t))
     # Matched profile with expected duration == our run length.
+    detector.set_match_committed(True)  # committed by the manager (item 722)
     detector.update_match(("dishwasher_program", 0.6, expected, None, False))
     # Genuinely-off tail (0 W so the energy end-gate clears); no pump-out spike.
     for t in range(int(expected) + 30, int(expected + quiet_seconds) + 1, 30):
@@ -92,6 +93,7 @@ def test_outage_gap_does_not_satisfy_quiet_release():
     det.process_reading(120.0, _dt(30))
     for t in range(60, int(expected) + 1, 30):
         det.process_reading(120.0, _dt(t))
+    det.set_match_committed(True)  # committed by the manager (item 722)
     det.update_match(("dishwasher_program", 0.6, expected, None, False))
 
     # Telemetry outage: the plug goes silent for 900 s (>> the 600 s release),

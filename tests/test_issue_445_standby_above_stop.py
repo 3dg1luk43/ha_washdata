@@ -126,6 +126,7 @@ def test_the_idle_plateau_is_trimmed_off_the_stored_cycle() -> None:
     # ...so the level it trimmed is kept with the cycle (#525): the one TIMEOUT
     # end that did not see the power below the threshold.
     assert data["standby_band_w"] == pytest.approx(IDLE_W)
+    assert data["end_gate"] == "standby_band"  # item 753
 
 
 def test_a_loose_tier_finish_carries_no_standby_level() -> None:
@@ -138,6 +139,7 @@ def test_a_loose_tier_finish_carries_no_standby_level() -> None:
     # Its level is kept apart, and the standby evidence reads it as unknown, not
     # as an end that saw the power below the threshold (PR #529 round 2).
     assert data["loose_plateau_w"] == pytest.approx(15.0)
+    assert data["end_gate"] == "standby_band_loose"  # item 753
     assert _idle_evidence_w(data, 2.56) is None
     assert _idle_evidence_w({**data, "loose_plateau_w": 0.0}, 2.56) == 0.0
 

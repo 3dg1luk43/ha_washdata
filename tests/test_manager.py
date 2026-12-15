@@ -27,7 +27,7 @@ from custom_components.ha_washdata.const import (
     CONF_MIN_POWER, CONF_COMPLETION_MIN_SECONDS, CONF_NOTIFY_BEFORE_END_MINUTES,
     CONF_POWER_SENSOR, STATE_RUNNING, STATE_OFF, NOTIFY_EVENT_FINISH, NOTIFY_EVENT_START,
     STATE_STARTING, STATE_PAUSED, STATE_USER_PAUSED, STATE_ENDING, STATE_ANTI_WRINKLE,
-    CONF_NOTIFY_ACTIONS, CONF_NOTIFY_PEOPLE, CONF_NOTIFY_ONLY_WHEN_HOME, EVENT_CYCLE_STARTED,
+    CONF_NOTIFY_ACTIONS, CONF_NOTIFY_PEOPLE, EVENT_CYCLE_STARTED,
     CONF_WATCHDOG_INTERVAL, MATCH_AMBIGUOUS_COMMIT_FACTOR,
 )
 
@@ -757,8 +757,7 @@ def test_legacy_notify_service_still_dispatched_as_service(
 def test_notification_is_deferred_when_no_person_home(
     manager: WashDataManager, mock_hass: Any
 ) -> None:
-    """Notifications should queue when home-gating is enabled and nobody is home."""
-    manager._notify_only_when_home = True
+    """Notifications should queue when a people list is set and nobody is home."""
     manager._notify_people = ["person.alice"]
     manager._notify_actions = []
     manager._notify_finish_services = ["notify.mobile_app_test"]
@@ -774,7 +773,6 @@ def test_pending_notifications_release_on_person_home(
     manager: WashDataManager, mock_hass: Any
 ) -> None:
     """Pending notifications should deliver when a tracked person arrives home."""
-    manager._notify_only_when_home = True
     manager._notify_people = ["person.alice"]
     manager._notify_actions = []
     manager._notify_finish_services = ["notify.mobile_app_test"]

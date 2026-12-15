@@ -157,7 +157,7 @@ class WasherMaintenanceDueBinarySensor(BinarySensorEntity):
             "manufacturer": "WashData",
         }
         self._attr_is_on = False
-        self._attr_extra_state_attributes = {"due_task_ids": [], "due_tasks": []}
+        self._attr_extra_state_attributes = {"due_task_ids": [], "due_tasks": [], "tasks": []}
 
     def _builtin_names(self) -> dict[str, str]:
         """Home Assistant's loaded entity strings for this integration ({} if none)."""
@@ -174,14 +174,15 @@ class WasherMaintenanceDueBinarySensor(BinarySensorEntity):
         The update signal fires on every power reading, so the state is written
         only when it changes (audit PERF-08 counts entity writes per reading).
         """
-        due = [row for row in self._manager.maintenance_status if row.get("due")]
-        strings = self._builtin_names() if any(not r.get("custom") for r in due) else {}
+        rows = list(self._manager.maintenance_status)
+        due = [row for row in rows if row.get("due")]
+        strings = self._builtin_names() if any(not r.get("custom") for r in rows) else {}
         prefix = (
             f"component.{DOMAIN}.entity.binary_sensor.maintenance_due"
             ".state_attributes.due_tasks.state."
         )
-        tasks = [
-            {
+        def _task(row: dict[str, Any]) -> dict[str, Any]:
+            return {
                 "id": row["id"],
                 "name": (
                     row["name"] if row.get("custom")
@@ -192,9 +193,13 @@ class WasherMaintenanceDueBinarySensor(BinarySensorEntity):
                 "days_since": row.get("days_since"),
                 "days_interval": row.get("days_interval"),
             }
-            for row in due
-        ]
-        attrs = {"due_task_ids": [t["id"] for t in tasks], "due_tasks": tasks}
+
+        tasks = [_task(row) for row in due]
+        # #544: every active reminder with its progress, for the card's Maintenance
+        # layout ("all tasks"); small (at most the task limit), changes at a cycle
+        # end, a "done" or once a day.
+        every = [{**_task(row), "due": bool(row.get("due"))} for row in rows]
+        attrs = {"due_task_ids": [t["id"] for t in tasks], "due_tasks": tasks, "tasks": every}
         is_on = bool(tasks)
         if is_on == self._attr_is_on and attrs == self._attr_extra_state_attributes:
             return False

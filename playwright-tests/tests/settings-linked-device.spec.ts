@@ -159,35 +159,35 @@ test('an off-screen cascade fix still reaches the save payload (#406 guard)', as
   // against the mutated _opts would call it unchanged and silently drop it, so the
   // diff must use the untouched _preCascadeOpts baseline.
   //
-  // Stop Threshold (5 W) at or above Start Threshold (4 W) conflicts. Taking the
-  // offered stop fix (3.2) runs the cascade, which also fixes the Off Delay (300 s)
-  // over Min Off Gap (200 s) conflict through Off Delay, which lives in the Basic
-  // section. (Until 0.6.2 this used the Min Power <= Stop rule, removed for #535.)
+  // Stop Threshold (4 W) above Start Threshold (3 W) conflicts. Taking the offered
+  // Start fix (5 W) runs the cascade, which also fixes the Anti-Wrinkle Max Power
+  // (5 W) at or under Start conflict through Anti-Wrinkle Max Power (10 W), which
+  // lives in the Anti-Wrinkle section. (Until 0.6.2 this used the Min Power <= Stop
+  // rule, removed for #535; then Off Delay over Min Off Gap, a note since PR #558.)
   await bootSettingsRaw(page, {
     ...CADENCE,
-    start_threshold_w: 4,
-    stop_threshold_w: 5,
-    off_delay: 300,
-    min_off_gap: 200,
+    start_threshold_w: 3,
+    stop_threshold_w: 4,
+    anti_wrinkle_max_power: 5,
   }, {});
 
   await page.locator('.wd-sec-btn', { hasText: 'Detection' }).click();
-  const fix = page.locator('.wd-conflict-fix[data-ckey="stop_threshold_w"]').first();
+  const fix = page.locator('.wd-conflict-fix[data-ckey="start_threshold_w"]').first();
   await expect(fix).toBeVisible({ timeout: 5_000 });
   await fix.click();
 
-  // The off-screen cascade landed on off_delay.
+  // The off-screen cascade landed on anti_wrinkle_max_power.
   await expect.poll(async () => page.evaluate(() =>
     JSON.stringify((document.querySelector('#wd-panel') as any)._cascadePending),
-  )).toContain('off_delay');
+  )).toContain('anti_wrinkle_max_power');
 
   await page.locator('#wd-settings-save').click();
   await expect.poll(async () =>
     (await page.evaluate(() => (window as any).__get_calls('ha_washdata/set_options'))).length,
   ).toBe(1);
   const [call] = await page.evaluate(() => (window as any).__get_calls('ha_washdata/set_options'));
-  expect(call.options.stop_threshold_w).toBe(3.2);
-  expect(call.options.off_delay).toBe(200);
+  expect(call.options.start_threshold_w).toBe(5);
+  expect(call.options.anti_wrinkle_max_power).toBe(10);
 });
 
 /**

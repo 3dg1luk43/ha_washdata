@@ -31,8 +31,6 @@ from unittest.mock import MagicMock
 from tests.benchmarks.parameter_optimizer import DataLoader, ParameterOptimizer
 from custom_components.ha_washdata.suggestion_engine import SuggestionEngine
 from custom_components.ha_washdata.const import (
-    CONF_STOP_THRESHOLD_W,
-    CONF_START_THRESHOLD_W,
     CONF_END_ENERGY_THRESHOLD,
     CONF_RUNNING_DEAD_ZONE,
     CONF_MIN_OFF_GAP,
@@ -150,48 +148,11 @@ class TestParameterOptimizer:
 
 
 # ---------------------------------------------------------------------------
-# SuggestionEngine.run_batch_simulation tests
-# ---------------------------------------------------------------------------
-
-class TestBatchSimulation:
-    """Validate run_batch_simulation output plausibility with real data."""
-
-    def test_batch_simulation_returns_suggestions(self, all_cycles, mock_hass):
-        store = _build_mock_store(all_cycles)
-        engine = SuggestionEngine(mock_hass, "test", store, device_type="washing_machine")
-        result = engine.run_batch_simulation(all_cycles)
-
-        assert isinstance(result, dict)
-        assert len(result) >= 2, f"Expected multiple suggestions, got: {list(result.keys())}"
-
-    def test_batch_stop_threshold_plausible(self, all_cycles, mock_hass):
-        store = _build_mock_store(all_cycles)
-        engine = SuggestionEngine(mock_hass, "test", store)
-        result = engine.run_batch_simulation(all_cycles)
-
-        stop = result.get(CONF_STOP_THRESHOLD_W, {}).get("value")
-        start = result.get(CONF_START_THRESHOLD_W, {}).get("value")
-        if stop is not None and start is not None:
-            assert 0 < stop < start, f"threshold inversion: stop={stop}, start={start}"
-
-    def test_empty_input_returns_empty(self, mock_hass):
-        store = _build_mock_store([])
-        engine = SuggestionEngine(mock_hass, "test", store)
-        assert engine.run_batch_simulation([]) == {}
-
-    def test_insufficient_cycles_returns_empty(self, mock_hass):
-        store = _build_mock_store([])
-        engine = SuggestionEngine(mock_hass, "test", store)
-        sparse = [{"profile_name": "X", "power_data": [[0, 100], [60, 100]]}] * 3
-        assert engine.run_batch_simulation(sparse) == {}
-
-
-# ---------------------------------------------------------------------------
 # SuggestionEngine.generate_model_suggestions - min_off_gap tests
 # ---------------------------------------------------------------------------
 
 class TestModelSuggestionsMinOffGap:
-    """Verify min_off_gap is emitted when enough timestamp data exists."""
+    """Min Off Gap is no longer suggested (register item 720): never emitted."""
 
     def _make_cycle(self, start_iso: str, end_iso: str, profile: str = "Eco") -> dict:
         return {

@@ -261,7 +261,8 @@ def test_task_start_commands_return_start_task_response():
     wrong = {
         key: ws_schema.WS_RESPONSE_TYPES.get(key.removeprefix(_PREFIX))
         for key in _task_start_map()
-        if ws_schema.WS_RESPONSE_TYPES.get(key.removeprefix(_PREFIX)) is not ws_schema.StartTaskResponse
+        if ws_schema.WS_RESPONSE_TYPES.get(key.removeprefix(_PREFIX))
+        not in (ws_schema.StartTaskResponse, ws_schema.StoreDeviceTaskResponse)
     }
     assert wrong == {}
 

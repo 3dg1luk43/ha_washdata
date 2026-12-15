@@ -15,7 +15,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 
 # A washing machine on purpose. Dishwashers carry a hardcoded 30 min floor
 # (DISHWASHER_MIN_CYCLE_DURATION_S, not an option), so a compressed dishwasher
@@ -79,7 +80,7 @@ fi
 
 echo
 echo "== 1. config entry (real config flow)"
-ENTRY=$($HACTL setup-device --name "$NAME" --type "$TYPE" | tail -1)
+ENTRY=$("${HACTL[@]}" setup-device --name "$NAME" --type "$TYPE" | tail -1)
 echo "entry_id: $ENTRY"
 
 echo
@@ -90,8 +91,8 @@ echo "== 2. seed profiles (real import + storage migration)"
 # wrong premise. Shapes are untouched; only the clock moves. (hactl.py
 # compress-export)
 COMPRESSED="$HERE/config/.compressed_export.json"
-$HACTL compress-export "$EXPORT" "$COMPRESSED" --speedup "$SPEEDUP"
-$HACTL import "$ENTRY" "$COMPRESSED" | head -20
+"${HACTL[@]}" compress-export "$EXPORT" "$COMPRESSED" --speedup "$SPEEDUP"
+"${HACTL[@]}" import "$ENTRY" "$COMPRESSED" | head -20
 
 echo
 echo "== 3. options: notify targets + timings compressed by ${SPEEDUP}x"
@@ -114,7 +115,7 @@ echo "== 3. options: notify targets + timings compressed by ${SPEEDUP}x"
 # inside a 133 s replay, so every live update stays on the "no profile matched
 # yet" branch and the matched payload (progress, chronometer, when) is never
 # exercised - which is exactly the payload users see for most of a cycle.
-$HACTL set-options "$ENTRY" \
+"${HACTL[@]}" set-options "$ENTRY" \
   power_sensor=sensor.washdata_power \
   notify_start_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
   notify_finish_services='["notify.mobile_app_testbox","notify.plain_testbox"]' \
@@ -135,9 +136,9 @@ echo "options written"
 echo
 echo "== 4. baseline"
 BASELINE="$HERE/config/.baseline.json"
-CYCLES_BEFORE=$($HACTL ws ha_washdata/get_device_cycles entry_id="$ENTRY" \
-  | $PY -c 'import json,sys; d=json.load(sys.stdin); print(d.get("total", len(d.get("cycles", []))))')
-$PY - "$BASELINE" "$CYCLES_BEFORE" <<'EOF'
+CYCLES_BEFORE=$("${HACTL[@]}" ws ha_washdata/get_device_cycles entry_id="$ENTRY" \
+  | "$PY" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("total", len(d.get("cycles", []))))')
+"$PY" - "$BASELINE" "$CYCLES_BEFORE" <<'EOF'
 import json, sys
 from datetime import datetime, timezone
 path, count = sys.argv[1], int(sys.argv[2])
@@ -147,7 +148,7 @@ EOF
 
 echo
 echo "== 5. replay"
-$HACTL replay "$EXPORT" --cycle "$CYCLE" --speedup "$SPEEDUP" --tail 45
+"${HACTL[@]}" replay "$EXPORT" --cycle "$CYCLE" --speedup "$SPEEDUP" --tail 45
 
 echo
 echo "== 6. let the cycle close"
@@ -155,7 +156,7 @@ echo "== 6. let the cycle close"
 # unchanged states), which is exactly the report-on-change plug that #424/#427
 # were about: from here on the watchdog is the only thing driving the detector.
 for _ in $(seq 1 150); do
-  STATE=$($HACTL state "sensor.${SLUG}_state" | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+  STATE=$("${HACTL[@]}" state "sensor.${SLUG}_state" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["state"])')
   echo "   state: $STATE"
   case "$STATE" in
     finished|clean|off) break ;;
@@ -182,4 +183,4 @@ done
 
 echo
 echo "== 7. acceptance"
-cd "$HERE" && $PY assert_run.py "$ENTRY" --slug "$SLUG" --baseline "$BASELINE"
+cd "$HERE" && "$PY" assert_run.py "$ENTRY" --slug "$SLUG" --baseline "$BASELINE"

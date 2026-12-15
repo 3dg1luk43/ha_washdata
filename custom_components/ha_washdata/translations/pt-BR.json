@@ -42,22 +42,34 @@
     "step": {
       "init": {
         "title": "Configurações do WashData",
-        "description": "Renomeie o dispositivo ou altere suas configurações principais. Todo o resto fica no [painel WashData](/ha-washdata) na barra lateral.",
+        "description": "Renomeie o dispositivo ou altere suas configurações principais. Todo o resto fica no [painel WashData](/ha-washdata).",
         "data": {
           "name": "Nome do dispositivo",
           "device_type": "Tipo de dispositivo",
           "power_sensor": "Sensor de potência",
-          "min_power": "Limite Mínimo de Potência (W)"
+          "min_power": "Limite Mínimo de Potência (W)",
+          "show_in_sidebar": "Mostrar o WashData na barra lateral"
+        },
+        "data_description": {
+          "show_in_sidebar": "Vale para todos os dispositivos WashData e todos os usuários. Quando desligado, abra o WashData pela página de um dispositivo WashData (Visitar) ou em /ha-washdata e ative-o novamente aqui."
         }
       }
     },
     "error": {
+      "unknown": "Erro inesperado",
       "timer_default_message": "{device}: timer de {minutes} min",
       "timer_pause_action_title": "Retomar ciclo",
       "timer_pause_body_suffix": "O ciclo está pausado. Abra o painel WashData para retomar.",
       "unload_dismiss_action_title": "Parar de lembrar",
+      "unload_done_action_title": "Descarregado",
+      "unload_home_action_title": "Me lembrar em casa",
       "review_action_title": "Era {program}",
       "notify_live_waiting_message": "{device}: Nenhum perfil identificado ainda.",
+      "recording_stop_action_title": "Parar gravação",
+      "recording_activity_running": "em funcionamento",
+      "recording_activity_idle": "ocioso",
+      "recording_warning_message": "{device} está gravando há {elapsed}. Pare a gravação se o aparelho já terminou.",
+      "recording_warning_sidebar": "{device} está gravando há {elapsed}. Abra o [WashData]({url}) para parar a gravação e salvá-la.",
       "vs_typical_longer": "{pct}% mais longo que o normal",
       "vs_typical_shorter": "{pct}% mais curto que o normal",
       "invalid_power": "O limite de potência deve ser maior que 0",
@@ -167,8 +179,8 @@
           "description": "O dispositivo da máquina de lavar."
         },
         "confidence_threshold": {
-          "name": "Limite de confiança",
-          "description": "Confiança mínima de correspondência (0,50–0,95) para aplicar rótulos. Deixe vazio para usar a configuração Confiança de Rotulagem Automática do dispositivo."
+          "name": "Limite de semelhança",
+          "description": "Semelhança mínima para aplicar rótulos (0,50–0,95 no controle deslizante, 0–1 via YAML). Deixe vazio para usar a configuração Semelhança de Rotulagem Automática do dispositivo."
         }
       }
     },
@@ -367,6 +379,9 @@
           "due_task_ids": {
             "name": "IDs das tarefas pendentes"
           },
+          "tasks": {
+            "name": "Todas as tarefas"
+          },
           "due_tasks": {
             "name": "Tarefas pendentes",
             "state": {
@@ -491,7 +506,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Forçar fim do ciclo"
+        "name": "Concluir ciclo"
+      },
+      "cancel_cycle": {
+        "name": "Cancelar ciclo"
       },
       "pause_cycle": {
         "name": "Pausar ciclo"
@@ -508,6 +526,12 @@
       "mark_unloaded": {
         "name": "Marcar como descarregado"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: “Forçar fim do ciclo” agora é “Concluir ciclo”",
+      "description": "Desde o WashData 0.6.3, o botão {finish} significa “o aparelho terminou”: o ciclo é salvo como concluído, a notificação de término é enviada e o WashData aprende com ele. Um ciclo mais curto que a “Duração Mínima do Ciclo” ainda é salvo como interrompido, a menos que o aparelho já estivesse em silêncio e o ciclo tivesse atingido pelo menos 55% da duração normal de um programa aprendido e pelo menos 2,5 min (5 s em uma bomba). Ele é pressionado por: {users}.\n\nSe algum deles o pressiona para parar um programa antes da hora, altere-o para pressionar, em vez dele, o botão “Cancelar ciclo” de {device}, que encerra o ciclo como interrompido e não envia a notificação de término. Se a intenção for mesmo “Concluir ciclo”, ignore este aviso. O aviso desaparece na próxima inicialização, quando nada mais pressionar o botão."
     }
   },
   "exceptions": {

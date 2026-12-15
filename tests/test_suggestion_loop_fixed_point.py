@@ -223,11 +223,13 @@ def test_revert_check_the_removed_completion_minimum_erases_its_own_evidence():
 
     Each apply stores the shortest runs interrupted, which drops them from the next
     p05, so the value climbs until the shortest programme is gone. The loop stops
-    there, so it is not a ladder; it is caught as erased evidence.
+    there, so it is not a ladder; it is caught as erased evidence. Measured on the
+    0.6.0 manager it was removed from: item 725 now keeps a short programme run
+    completed, which stops the climb (next test).
     """
     res = loop.run(
         _CORPUS, rounds=ROUNDS, jobs=_jobs(), only=[_RATCHET_DEVICE],
-        legacy=("completion_min",), lock_probe=False,
+        legacy=("completion_min",), lock_probe=False, promote=False,
     )
     if not res:
         pytest.skip("contributed dishwasher export not in cycle_data/")
@@ -235,6 +237,21 @@ def test_revert_check_the_removed_completion_minimum_erases_its_own_evidence():
     assert len(values) >= 3 and all(b > a for a, b in zip(values, values[1:])), values
     assert res[0]["erased"], res[0]["keys"]
     assert any("erased" in line for line in loop.failures(res))
+
+
+@needs_corpus
+def test_a_promoted_short_programme_keeps_the_removed_minimum_from_climbing():
+    """The same legacy rule with item 725: the shortest programme's runs end
+    promoted to completed, so they stay in the p05 and nothing is erased."""
+    res = loop.run(
+        _CORPUS, rounds=ROUNDS, jobs=_jobs(), only=[_RATCHET_DEVICE],
+        legacy=("completion_min",), lock_probe=False,
+    )
+    if not res:
+        pytest.skip("contributed dishwasher export not in cycle_data/")
+    values = res[0]["keys"]["completion_min_seconds"]["values"]
+    assert values[-1] < values[0], values
+    assert res[0]["erased"] == [], res[0]["erased"]
 
 
 @needs_corpus

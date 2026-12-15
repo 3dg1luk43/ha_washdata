@@ -24,18 +24,20 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_washdata import ws_api
 from custom_components.ha_washdata.const import (
-    CONF_END_ENERGY_THRESHOLD,
     CONF_MIN_POWER,
+    CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_OFF_DELAY,
     CONF_START_THRESHOLD_W,
     CONF_STOP_THRESHOLD_W,
+    CONF_WATCHDOG_INTERVAL,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     STORAGE_VERSION,
 )
 from custom_components.ha_washdata.suggestion_engine import (
-    OWNER_BATCH,
+    OWNER_OPERATIONAL,
+    OWNER_STANDBY_FLOOR,
     _stop_at_end,
     stop_threshold_changes,
 )
@@ -157,50 +159,55 @@ async def test_a_non_finite_suggestion_is_refused_before_anything_changes(
     nothing cleared."""
     entry = await setup_washdata_entry(options={
         CONF_MIN_POWER: 0.5, CONF_START_THRESHOLD_W: 10.0, CONF_STOP_THRESHOLD_W: 3.0,
-        CONF_OFF_DELAY: 60,
+        CONF_WATCHDOG_INTERVAL: 60,
     })
     store = hass.data[DOMAIN][entry.entry_id].profile_store
     client = await hass_ws_client(hass)
     for bad in ("Infinity", "NaN", "-inf"):
-        store.set_suggestion(CONF_STOP_THRESHOLD_W, bad, reason="r", flags={"owner": OWNER_BATCH})
-        store.set_suggestion(CONF_OFF_DELAY, 120, reason="r", flags={"owner": OWNER_BATCH})
+        store.set_suggestion(
+            CONF_STOP_THRESHOLD_W, bad, reason="r", flags={"owner": OWNER_STANDBY_FLOOR}
+        )
+        store.set_suggestion(
+            CONF_WATCHDOG_INTERVAL, 120, reason="r", flags={"owner": OWNER_OPERATIONAL}
+        )
         res = await _apply(
-            hass, client, entry.entry_id, [CONF_STOP_THRESHOLD_W, CONF_OFF_DELAY],
+            hass, client, entry.entry_id, [CONF_STOP_THRESHOLD_W, CONF_WATCHDOG_INTERVAL],
         )
         assert res["success"] is False and res["error"]["code"] == "invalid_suggestion", res
-        assert entry.options[CONF_STOP_THRESHOLD_W] == 3.0 and entry.options[CONF_OFF_DELAY] == 60
-        assert set(store.get_suggestions()) == {CONF_STOP_THRESHOLD_W, CONF_OFF_DELAY}
+        assert entry.options[CONF_STOP_THRESHOLD_W] == 3.0
+        assert entry.options[CONF_WATCHDOG_INTERVAL] == 60
+        assert set(store.get_suggestions()) == {CONF_STOP_THRESHOLD_W, CONF_WATCHDOG_INTERVAL}
 
 
 async def test_an_apply_that_writes_nothing_says_so(
     hass: HomeAssistant, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """The joint check withdrew every selected key: nothing was written, yet the
+    """The write-time check withdrew every selected key: nothing was written, yet the
     reply was the success the panel reads as "applied, reloading". A selection
     still written keeps it."""
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(options={CONF_WATCHDOG_INTERVAL: 60})
     store = hass.data[DOMAIN][entry.entry_id].profile_store
     client = await hass_ws_client(hass)
 
-    async def withdraw_all(_hass: Any, _manager: Any, _visible: Any, updates: dict) -> bool:
+    async def withdraw_all(_hass: Any, _manager: Any, _visible: Any, updates: dict) -> list:
         updates.clear()
-        return True
+        return []
 
-    store.set_suggestion(CONF_OFF_DELAY, 120, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_WATCHDOG_INTERVAL, 120, reason="r", flags={"owner": OWNER_OPERATIONAL})
     with patch.object(ws_api, "_drop_unsafe_end_gate_updates", side_effect=withdraw_all):
-        res = await _apply(hass, client, entry.entry_id, [CONF_OFF_DELAY])
+        res = await _apply(hass, client, entry.entry_id, [CONF_WATCHDOG_INTERVAL])
     assert res["success"], res
     assert res["result"] == {"success": False, "applied": []}
-    assert entry.options[CONF_OFF_DELAY] == 60
-    assert CONF_OFF_DELAY in store.get_suggestions()  # not cleared
+    assert entry.options[CONF_WATCHDOG_INTERVAL] == 60
+    assert CONF_WATCHDOG_INTERVAL in store.get_suggestions()  # not cleared
 
     # A key no longer offered (dismissed meanwhile) writes nothing either.
-    res = await _apply(hass, client, entry.entry_id, [CONF_MIN_POWER])
+    res = await _apply(hass, client, entry.entry_id, [CONF_NO_UPDATE_ACTIVE_TIMEOUT])
     assert res["result"] == {"success": False, "applied": []}
 
-    res = await _apply(hass, client, entry.entry_id, [CONF_OFF_DELAY])
-    assert res["result"] == {"success": True, "applied": [CONF_OFF_DELAY]}
-    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_OFF_DELAY] == 120
+    res = await _apply(hass, client, entry.entry_id, [CONF_WATCHDOG_INTERVAL])
+    assert res["result"] == {"success": True, "applied": [CONF_WATCHDOG_INTERVAL]}
+    assert hass.config_entries.async_get_entry(entry.entry_id).options[CONF_WATCHDOG_INTERVAL] == 120
 
 
 async def test_apply_does_not_refresh_a_retired_manager(
@@ -209,7 +216,7 @@ async def test_apply_does_not_refresh_a_retired_manager(
     """A full unload replaced the manager while Apply awaited the settings
     history: the retired one still refreshed, which can fire a device trigger
     (unload_pending) for an entry it no longer runs. The live one still does."""
-    entry = await setup_washdata_entry(options={CONF_END_ENERGY_THRESHOLD: 0.01, CONF_OFF_DELAY: 60})
+    entry = await setup_washdata_entry(options={CONF_WATCHDOG_INTERVAL: 60})
     manager = hass.data[DOMAIN][entry.entry_id]
     store = manager.profile_store
     client = await hass_ws_client(hass)
@@ -224,20 +231,20 @@ async def test_apply_does_not_refresh_a_retired_manager(
         await real_record(*args, **kwargs)
         retired["on"] = True
 
-    store.set_suggestion(CONF_OFF_DELAY, 120, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_WATCHDOG_INTERVAL, 120, reason="r", flags={"owner": OWNER_OPERATIONAL})
     with (
         patch.object(ws_api, "_get_manager", side_effect=get_manager),
         patch.object(ws_api, "_record_option_changes", side_effect=record_then_unload),
         patch.object(manager, "notify_update") as notify,
     ):
-        res = await _apply(hass, client, entry.entry_id, [CONF_OFF_DELAY])
-    assert res["result"] == {"success": True, "applied": [CONF_OFF_DELAY]}
+        res = await _apply(hass, client, entry.entry_id, [CONF_WATCHDOG_INTERVAL])
+    assert res["result"] == {"success": True, "applied": [CONF_WATCHDOG_INTERVAL]}
     assert notify.call_count == 0
 
-    store.set_suggestion(CONF_OFF_DELAY, 180, reason="r", flags={"owner": OWNER_BATCH})
+    store.set_suggestion(CONF_WATCHDOG_INTERVAL, 180, reason="r", flags={"owner": OWNER_OPERATIONAL})
     with patch.object(manager, "notify_update") as notify:
-        res = await _apply(hass, client, entry.entry_id, [CONF_OFF_DELAY])
-    assert res["result"] == {"success": True, "applied": [CONF_OFF_DELAY]}
+        res = await _apply(hass, client, entry.entry_id, [CONF_WATCHDOG_INTERVAL])
+    assert res["result"] == {"success": True, "applied": [CONF_WATCHDOG_INTERVAL]}
     assert notify.call_count == 1
 
 

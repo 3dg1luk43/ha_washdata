@@ -138,6 +138,13 @@ async def _apply(
     manager.profile_store.get_locked_suggestions.return_value = []
     manager.profile_store.get_lifetime_cycle_count.return_value = 10
     manager.profile_store.clear_suggestions = AsyncMock()
+    # Apply all re-runs the correction's own pass before it writes (register item
+    # 720): here it still proposes the stored pair.
+    engine = manager.learning_manager.suggestion_engine.for_job.return_value
+    engine.generate_standby_floor_suggestions.return_value = {
+        k: v for k, v in suggestions.items() if not v.get("cascade")
+    }
+    engine._with_cascades.side_effect = lambda _proposed: dict(suggestions)
     connection = MagicMock()
     with patch.object(ws_api, "_get_manager", return_value=manager), patch.object(
         ws_api, "_record_option_changes", AsyncMock()
@@ -152,7 +159,7 @@ async def test_applying_one_threshold_of_a_pair_alone_is_refused(hass: HomeAssis
     """A standby-floor stop suggestion (#458) with its cascaded start left out."""
     entry = _entry(hass, {CONF_START_THRESHOLD_W: 2.3, CONF_STOP_THRESHOLD_W: 1.8})
     suggestions = {
-        CONF_STOP_THRESHOLD_W: {"value": 6.0},
+        CONF_STOP_THRESHOLD_W: {"value": 6.0, "owner": "standby_floor"},
         CONF_START_THRESHOLD_W: {"value": 7.5, "cascade": True},
     }
     connection = await _apply(hass, entry, suggestions, [CONF_STOP_THRESHOLD_W])

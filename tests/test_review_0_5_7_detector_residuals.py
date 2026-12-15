@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.ha_washdata.const import DEVICE_TYPE_DISHWASHER
+from custom_components.ha_washdata.const import DEVICE_TYPE_DISHWASHER, EndGate
 from custom_components.ha_washdata.cycle_detector import CycleDetector, CycleDetectorConfig
 
 
@@ -107,6 +107,7 @@ def test_a_capped_tail_does_not_end_at_active_power() -> None:
         (T0 + timedelta(minutes=150), 0.3),   # the drop, reported late
     ]
     det._finish_cycle(T0 + timedelta(minutes=150), status="completed", keep_tail=True,
+                     end_gate=EndGate.SMART,
                       tail_cap=T0 + timedelta(minutes=130))
     pts = captured[0]["power_data"]
     assert pts[-1] == [7800.0, 0.3]

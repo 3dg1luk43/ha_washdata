@@ -261,11 +261,35 @@ test('notification fields are present in settings', async ({ page }) => {
   const notifSec = page.locator('button[data-sec="notifications"]').first();
   await expect(notifSec).toBeVisible({ timeout: 8_000 });
   await notifSec.click();
-  // notify_only_when_home is a checkbox switch; target the visible field container
-  const notifyField = page.locator('.wd-field-switch:has(input[data-opt="notify_only_when_home"])').first();
-  await expect(notifyField).toBeVisible({ timeout: 8_000 });
+  // Item 544: the people list is the presence setting; the Notify Only When Home
+  // checkbox is gone.
+  const peopleField = page.locator('.wd-field[data-field="notify_people"]').first();
+  await expect(peopleField).toBeVisible({ timeout: 8_000 });
+  await expect(peopleField.locator('.wd-label-row label')).toHaveText('Notify Only When One of These People Is Home');
+  await expect(peopleField.locator('.wd-pillbox[data-opt="notify_people"]')).toBeVisible();
+  await expect(page.locator('[data-opt="notify_only_when_home"]')).toHaveCount(0);
   // #478 retired "Fire HA Events for Notifications": the bus events always fire.
   await expect(page.locator('input[data-opt="notify_fire_events"]')).toHaveCount(0);
+});
+
+test('settings history: a retired setting keeps its row but offers no Revert', async ({ page }) => {
+  // Item 544: a save drops a retired key, so its Revert would do nothing.
+  await bootPanel(page, {
+    'ha_washdata/get_settings_changelog': {
+      changelog: [
+        { key: 'notify_only_when_home', old: false, new: true, timestamp: '2026-11-29T10:00:00+00:00' },
+        { key: 'off_delay', old: 180, new: 373, timestamp: '2026-11-28T10:00:00+00:00' },
+      ],
+      sources: {},
+    },
+  });
+  await clickTab(page, 'settings');
+  await page.locator('[data-action="toggle-settings-history"]').click();
+  const rows = page.locator('table.wd-table tbody tr');
+  await expect(rows).toHaveCount(2, { timeout: 8_000 });
+  await expect(rows.first()).toContainText('off → on');
+  await expect(rows.first().locator('[data-action="settings-revert-key"]')).toHaveCount(0);
+  await expect(rows.nth(1).locator('[data-action="settings-revert-key"]')).toHaveCount(1);
 });
 
 test('revert button appears when changes have been staged', async ({ page }) => {

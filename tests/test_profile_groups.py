@@ -298,3 +298,28 @@ async def test_async_match_profile_no_prefix_ambiguous_when_only_short_runner_up
         result = await ps.async_match_profile(power_data, 2760.0)
 
     assert result.is_prefix_ambiguous_full_shape is False
+
+
+def test_a_read_does_not_rewrite_the_stored_members(store):
+    """PR #558 review: the Playground and the match snapshots read the groups from
+    the executor, and every read assigned a new members list, racing a panel edit
+    of the same key. Only a dropped member rewrites it."""
+    store._data["profile_groups"] = {"G": {"members": ["A", "B"]}}
+    members = store._data["profile_groups"]["G"]["members"]
+    store.get_profile_groups()
+    assert store._data["profile_groups"]["G"]["members"] is members
+    store._data["profile_groups"]["G"]["members"].append("Gone")
+    assert store.get_profile_groups()["G"]["members"] == ["A", "B"]
+
+
+def test_executor_reads_leave_a_stale_member_in_place(store):
+    """PR #558 review: a read from the executor (the Playground, the replay's
+    snapshots) still rewrote a list holding a deleted profile, so it could replace
+    a panel edit made meanwhile. Those reads take a copy and never write."""
+    store._data["profile_groups"] = {"G": {"members": ["A", "B", "Gone"]}}
+    members = store._data["profile_groups"]["G"]["members"]
+    snap = store.profile_groups_snapshot()
+    assert snap["G"]["members"] == ["A", "B"]
+    store._grouped_snapshots([{"name": "A"}, {"name": "B"}])
+    assert store._data["profile_groups"]["G"]["members"] is members
+    assert members == ["A", "B", "Gone"]

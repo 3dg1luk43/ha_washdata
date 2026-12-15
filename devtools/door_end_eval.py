@@ -74,9 +74,10 @@ sys.path.insert(0, str(_REPO_ROOT / "devtools"))
 
 RATIOS = (0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95)
 _T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
-# Ends the appliance reached: every stored reason but a hand stop and a force
-# stop (the External End Trigger is one, `TerminationReason.EXTERNAL`).
-_NATURAL = ("timeout", "smart", "terminal_drop", "door", "external", None, "")
+# Ends the appliance reached: every stored reason but a hand stop, a Cancel and a
+# force stop (the External End Trigger is one, `TerminationReason.EXTERNAL`; so is
+# a trusted Finish, `TerminationReason.USER_FINISH`, item 753).
+_NATURAL = ("timeout", "smart", "terminal_drop", "door", "external", "user_finish", None, "")
 
 
 def _device(dev: Any) -> tuple[str, Any]:

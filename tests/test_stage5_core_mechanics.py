@@ -37,11 +37,10 @@ from custom_components.ha_washdata.const import (
     TerminationReason,
     CONF_AUTO_LABEL_CONFIDENCE,
     CONF_LEARNING_CONFIDENCE,
-    CONF_MIN_OFF_GAP,
-    CONF_MIN_POWER,
     CONF_END_ENERGY_THRESHOLD,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_OFF_DELAY,
+    CONF_POWER_OFF_THRESHOLD_W,
     CONF_PROFILE_MATCH_THRESHOLD,
     CONF_START_DURATION_THRESHOLD,
     CONF_START_THRESHOLD_W,
@@ -123,36 +122,10 @@ def test_reconcile_start_above_stop() -> None:
     assert out[CONF_START_THRESHOLD_W]["value"] > out[CONF_STOP_THRESHOLD_W]["value"]
 
 
-def test_reconcile_min_power_below_stop() -> None:
-    s = {CONF_STOP_THRESHOLD_W: _sug(5.0), CONF_MIN_POWER: _sug(9.0)}
-    out, changed = reconcile_suggestions(s, {})
-    assert CONF_MIN_POWER in changed
-    assert out[CONF_MIN_POWER]["value"] <= out[CONF_STOP_THRESHOLD_W]["value"]
-
-
-def test_reconcile_gap_raised_to_off_delay() -> None:
-    s = {CONF_MIN_OFF_GAP: _sug(60.0)}
-    out, changed = reconcile_suggestions(s, {CONF_OFF_DELAY: 180})
-    assert out[CONF_MIN_OFF_GAP]["value"] == 180.0
-
-
-def test_reconcile_gap_raised_when_off_delay_suggested() -> None:
-    # off_delay is suggested (300) and min_off_gap is a fixed current value (120).
-    # Rule 2 must NEVER lower off_delay (that makes end/pause detection more
-    # aggressive and can split a genuine soak pause); it cascade-raises the gap
-    # to the off delay instead. off_delay stays 300.
-    s = {CONF_OFF_DELAY: _sug(300.0)}
-    out, changed = reconcile_suggestions(s, {CONF_MIN_OFF_GAP: 120})
-    assert out[CONF_OFF_DELAY]["value"] == 300.0
-    assert out[CONF_MIN_OFF_GAP]["value"] == 300.0
-    assert CONF_MIN_OFF_GAP in changed
-
-
 def test_reconcile_no_longer_raises_end_energy() -> None:
     # Rule 12 (#376) cascade-raised end_energy to stop x off_delay / 3600 whenever
     # stop moved. Under that floor is what holds a dishwasher's sub-stop drying
-    # together on an unmatched run, so it is gone (audit 2026-11-16); the batch's
-    # own floor is checked against the device's pauses instead.
+    # together on an unmatched run, so it is gone (audit 2026-11-16).
     s = {CONF_STOP_THRESHOLD_W: _sug(2.0)}
     out, changed = reconcile_suggestions(
         s, {CONF_OFF_DELAY: 1800, CONF_END_ENERGY_THRESHOLD: 0.05}
@@ -160,13 +133,6 @@ def test_reconcile_no_longer_raises_end_energy() -> None:
     assert CONF_END_ENERGY_THRESHOLD not in out
     assert CONF_END_ENERGY_THRESHOLD not in changed
     assert out[CONF_STOP_THRESHOLD_W]["value"] == 2.0
-
-
-def test_reconcile_end_energy_consistent_pair_unchanged() -> None:
-    # end_energy already clears the implied floor (2.0*180/3600 = 0.1); no change.
-    s = {CONF_STOP_THRESHOLD_W: _sug(2.0), CONF_END_ENERGY_THRESHOLD: _sug(0.2)}
-    out, changed = reconcile_suggestions(s, {CONF_OFF_DELAY: 180})
-    assert CONF_END_ENERGY_THRESHOLD not in changed
 
 
 def test_reconcile_watchdog_and_timeout() -> None:
@@ -208,19 +174,24 @@ def test_reconcile_direction_start_is_anchor() -> None:
 
 
 def test_reconcile_cascade_chain() -> None:
-    # start suggested lower → stop cascades down → min_power cascades down.
+    # start suggested lower → stop cascades down → power-off threshold cascades down.
     s = {CONF_START_THRESHOLD_W: _sug(15.0)}
-    out, changed = reconcile_suggestions(s, {CONF_STOP_THRESHOLD_W: 30.0, CONF_MIN_POWER: 25.0})
+    out, changed = reconcile_suggestions(
+        s, {CONF_STOP_THRESHOLD_W: 30.0, CONF_POWER_OFF_THRESHOLD_W: 25.0}
+    )
     assert CONF_STOP_THRESHOLD_W in changed
-    assert CONF_MIN_POWER in changed
+    assert CONF_POWER_OFF_THRESHOLD_W in changed
     assert out[CONF_STOP_THRESHOLD_W]["value"] < 15.0
-    assert out[CONF_MIN_POWER]["value"] < out[CONF_STOP_THRESHOLD_W]["value"]
-    assert out[CONF_MIN_POWER].get("cascade") is True
+    assert out[CONF_POWER_OFF_THRESHOLD_W]["value"] < out[CONF_STOP_THRESHOLD_W]["value"]
+    assert out[CONF_POWER_OFF_THRESHOLD_W].get("cascade") is True
 
 
 def test_reconcile_fixpoint_converges() -> None:
     # A coherent set produces an empty changed set regardless of iteration count.
-    s = {CONF_START_THRESHOLD_W: _sug(30.0), CONF_STOP_THRESHOLD_W: _sug(10.0), CONF_MIN_POWER: _sug(5.0)}
+    s = {
+        CONF_START_THRESHOLD_W: _sug(30.0), CONF_STOP_THRESHOLD_W: _sug(10.0),
+        CONF_POWER_OFF_THRESHOLD_W: _sug(5.0),
+    }
     out, changed = reconcile_suggestions(s, {})
     assert changed == set()
 

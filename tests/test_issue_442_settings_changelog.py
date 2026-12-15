@@ -51,8 +51,8 @@ def _hass() -> tuple[MagicMock, MagicMock]:
     manager.profile_store.get_suggestions.return_value = {}
     hass = MagicMock()
     hass.data = {DOMAIN: {"e1": manager}}
-    # Apply all's joint end-gate check runs in the executor and fails closed
-    # (PR #529 review): a job that cannot be awaited would refuse every apply.
+    # Apply all's correction check runs in the executor and fails closed (PR #529
+    # review): a job that cannot be awaited would refuse every apply.
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     return hass, manager
 
@@ -72,18 +72,17 @@ def _recorded(manager: MagicMock) -> dict[str, dict[str, Any]]:
 
 
 async def test_apply_all_suggestions_is_recorded_and_revertible() -> None:
-    """The reporter's case, with their own before/after values."""
-    # (The reporter's third key, smoothing_window, is no longer suggested - it sizes
-    # a buffer nothing reads, audit SUGGEST-12 - so min_off_gap stands in for it.)
-    # Explicit thresholds: Min Power alone is not applied while Start/Stop follow
-    # it (PR #529 review), and this test is about recording, not that rule.
-    entry = _entry({"off_delay": 1780, "min_power": 1.2, "min_off_gap": 2000,
-                    "start_threshold_w": 5.0, "stop_threshold_w": 2.0})
+    """The reporter's case: several tunables at once, each with old and new.
+
+    The reporter's keys (Off Delay, Min Power, Min Off Gap) are no longer suggested
+    on a washer (register item 720), so three still-suggested keys stand in."""
+    entry = _entry({"watchdog_interval": 60, "no_update_active_timeout": 900,
+                    "profile_match_min_duration_ratio": 0.3})
     hass, manager = _hass()
     manager.profile_store.get_suggestions.return_value = {
-        "off_delay": {"value": 1327},
-        "min_power": {"value": 1.0},
-        "min_off_gap": {"value": 2400},
+        "watchdog_interval": {"value": 35, "owner": "operational"},
+        "no_update_active_timeout": {"value": 1200, "owner": "operational"},
+        "profile_match_min_duration_ratio": {"value": 0.2, "owner": "model"},
     }
 
     ws_fn = ws_api.ws_apply_suggestions.__wrapped__
@@ -94,16 +93,20 @@ async def test_apply_all_suggestions_is_recorded_and_revertible() -> None:
             {
                 "id": 1,
                 "entry_id": "e1",
-                "keys": ["off_delay", "min_power", "min_off_gap"],
+                "keys": ["watchdog_interval", "no_update_active_timeout",
+                         "profile_match_min_duration_ratio"],
             },
         )
 
     rec = _recorded(manager)
-    assert set(rec) == {"off_delay", "min_power", "min_off_gap"}
+    assert set(rec) == {"watchdog_interval", "no_update_active_timeout",
+                        "profile_match_min_duration_ratio"}
     # old/new must both be present, or "revert to previous value" has no target.
-    assert rec["off_delay"]["old"] == 1780 and rec["off_delay"]["new"] == 1327
-    assert rec["min_power"]["old"] == 1.2 and rec["min_power"]["new"] == 1.0
-    assert rec["min_off_gap"]["old"] == 2000 and rec["min_off_gap"]["new"] == 2400
+    assert rec["watchdog_interval"]["old"] == 60 and rec["watchdog_interval"]["new"] == 35
+    assert (rec["no_update_active_timeout"]["old"] == 900
+            and rec["no_update_active_timeout"]["new"] == 1200)
+    assert (rec["profile_match_min_duration_ratio"]["old"] == 0.3
+            and rec["profile_match_min_duration_ratio"]["new"] == 0.2)
     for ch in rec.values():
         assert ch["timestamp"]
 
@@ -114,9 +117,11 @@ async def test_recording_happens_right_after_the_entry_update() -> None:
     before the detector ran with it, and an Apply that stopped before the update
     left a change it never made. The reload the update schedules is in place
     (``async_reload_entry``) and keeps the store the row is written to."""
-    entry = _entry({"off_delay": 1780})
+    entry = _entry({"watchdog_interval": 60})
     hass, manager = _hass()
-    manager.profile_store.get_suggestions.return_value = {"off_delay": {"value": 1327}}
+    manager.profile_store.get_suggestions.return_value = {
+        "watchdog_interval": {"value": 35, "owner": "operational"}
+    }
 
     order: list[str] = []
     manager.profile_store.async_record_settings_changes = AsyncMock(
@@ -129,7 +134,7 @@ async def test_recording_happens_right_after_the_entry_update() -> None:
     ws_fn = ws_api.ws_apply_suggestions.__wrapped__
     with patch.object(ws_api, "_get_entry", return_value=entry):
         await ws_fn(
-            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": ["off_delay"]}
+            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": ["watchdog_interval"]}
         )
 
     assert order.index("update") < order.index("record"), order
@@ -137,9 +142,11 @@ async def test_recording_happens_right_after_the_entry_update() -> None:
 
 async def test_a_changelog_failure_does_not_block_the_apply() -> None:
     """Recording is best-effort: the write it describes must still happen."""
-    entry = _entry({"off_delay": 1780})
+    entry = _entry({"watchdog_interval": 60})
     hass, manager = _hass()
-    manager.profile_store.get_suggestions.return_value = {"off_delay": {"value": 1327}}
+    manager.profile_store.get_suggestions.return_value = {
+        "watchdog_interval": {"value": 35, "owner": "operational"}
+    }
     manager.profile_store.async_record_settings_changes = AsyncMock(
         side_effect=RuntimeError("disk full")
     )
@@ -147,11 +154,11 @@ async def test_a_changelog_failure_does_not_block_the_apply() -> None:
     ws_fn = ws_api.ws_apply_suggestions.__wrapped__
     with patch.object(ws_api, "_get_entry", return_value=entry):
         await ws_fn(
-            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": ["off_delay"]}
+            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": ["watchdog_interval"]}
         )
 
     saved = hass.config_entries.async_update_entry.call_args.kwargs["options"]
-    assert saved["off_delay"] == 1327
+    assert saved["watchdog_interval"] == 35
 
 
 # ---------------------------------------------------------------------------
@@ -210,10 +217,13 @@ async def _drive_set_options(hass, manager, entry):
 
 
 async def _drive_apply_suggestions(hass, manager, entry):
-    manager.profile_store.get_suggestions.return_value = {"min_power": {"value": 3.5}}
+    # Min Power is no longer suggested (register item 720): a timing key stands in.
+    manager.profile_store.get_suggestions.return_value = {
+        "watchdog_interval": {"value": 35, "owner": "operational"}
+    }
     with patch.object(ws_api, "_get_entry", return_value=entry):
         await ws_api.ws_apply_suggestions.__wrapped__(
-            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": ["min_power"]}
+            hass, MagicMock(), {"id": 1, "entry_id": "e1", "keys": ["watchdog_interval"]}
         )
 
 
@@ -283,7 +293,8 @@ async def test_every_option_writer_records_when_it_writes(drive) -> None:
     before it (PR #529 review: stamped when it took effect). Two of them (store
     download, selective import) had no test of it until this replaced a
     source-text count (audit TESTING-13)."""
-    entry = _entry({"min_power": 1.2, "start_threshold_w": 5.0, "stop_threshold_w": 2.0})
+    entry = _entry({"min_power": 1.2, "start_threshold_w": 5.0, "stop_threshold_w": 2.0,
+                    "watchdog_interval": 60})
     hass, manager = _hass()
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     order: list[str] = []
@@ -303,8 +314,24 @@ async def test_every_option_writer_records_when_it_writes(drive) -> None:
     assert "record" in order, "the write was not recorded in the changelog"
     assert order.index("update") < order.index("record"), order
     rec = _recorded(manager)
-    assert rec["min_power"]["old"] == 1.2
-    assert rec["min_power"]["new"] == 3.5
+    key, old, new = _WRITTEN.get(drive.__name__, ("min_power", 1.2, 3.5))
+    assert rec[key]["old"] == old
+    assert rec[key]["new"] == new
+    # 0.6.3: the row says who wrote it (a Settings save is the user's own).
+    assert rec[key]["source"] == _EXPECTED_SOURCE[drive.__name__]
+
+
+# The key a writer changes, when it is not Min Power 1.2 -> 3.5.
+_WRITTEN = {"_drive_apply_suggestions": ("watchdog_interval", 60, 35)}
+
+_EXPECTED_SOURCE = {
+    "_drive_set_options": "user",
+    "_drive_apply_suggestions": "apply_suggestions",
+    "_drive_import": "import_config",
+    "_drive_selective_import": "import_config_selective",
+    "_drive_undo_import": "undo_import",
+    "_drive_store_download": "store_download",
+}
 
 
 async def test_no_seventh_option_writer_bypasses_the_helper() -> None:

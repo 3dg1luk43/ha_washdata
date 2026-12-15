@@ -154,6 +154,26 @@ test('detail: action buttons are state-gated (pause enabled, resume disabled whi
   expect(gated.terminateDisabled).toBe(false);
 });
 
+test('detail: Finish and Cancel are disabled while the ended run waits for its label', async ({ page }) => {
+  // Shown as ending while the held end waits (item 725); the detector ignores both
+  // presses there, so the card offered two buttons that did nothing (PR #558 review).
+  const data = withState('ending');
+  (data as any).states['sensor.wm_state'].attributes.end_label_pending = true;
+  (data as any).states['button.wm_cancel'] = { state: '2026-01-01T00:00:00+00:00', attributes: {} };
+  (data as any).entities['button.wm_cancel'] = { device_id: 'd1', platform: 'ha_washdata', translation_key: 'cancel_cycle' };
+  const gated = async () => page.evaluate(() => {
+    const sr = (window as any).__card.shadowRoot;
+    const q = (b: string) => sr.querySelector(`.wd-act[data-btn="${b}"]`);
+    return { terminate: q('terminate').hasAttribute('disabled'), cancel: q('cancel').hasAttribute('disabled') };
+  });
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['terminate', 'cancel'] }, data);
+  expect(await gated()).toEqual({ terminate: true, cancel: true });
+  // A cycle still in its own ENDING keeps both.
+  delete (data as any).states['sensor.wm_state'].attributes.end_label_pending;
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['terminate', 'cancel'] }, data);
+  expect(await gated()).toEqual({ terminate: false, cancel: false });
+});
+
 test('detail: pressing Pause calls button.press on the discovered pause entity', async ({ page }) => {
   await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['pause'] }, RUN);
   await page.evaluate(() => (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="pause"]').click());
@@ -356,4 +376,65 @@ test('tile: an editor tap_action change rebuilds the keyboard binding', async ({
   expect(await count()).toBe(1);
   await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.wm_state', layout: 'tile', tap_action: { action: 'none' } }));
   expect(await count()).toBe(0);
+});
+
+test('detail: Pause is disabled while the ended run waits for its label (PR #558 review)', async ({ page }) => {
+  // Shown as Ending while the held end waits; the Pause entity is unavailable
+  // there, so the card offered a button that paused nothing.
+  const data = withState('ending');
+  (data as any).states['sensor.wm_state'].attributes.end_label_pending = true;
+  const pauseOff = async () => page.evaluate(() =>
+    (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="pause"]').hasAttribute('disabled'));
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['pause'] }, data);
+  expect(await pauseOff()).toBe(true);
+  // A live Ending keeps it.
+  delete (data as any).states['sensor.wm_state'].attributes.end_label_pending;
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['pause'] }, data);
+  expect(await pauseOff()).toBe(false);
+});
+
+test('detail: button titles follow the catalogue once it loads (PR #558 review)', async ({ page }) => {
+  // Built before the German catalogue arrived, the titles stayed English until
+  // the shell was rebuilt.
+  const data = JSON.parse(JSON.stringify(RUN));
+  data.language = 'de';
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', buttons: ['pause', 'terminate'] }, data);
+  await expect.poll(async () => page.evaluate(() =>
+    (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="pause"]').title)).toBe('Pausieren');
+  const t = await page.evaluate(() =>
+    (window as any).__card.shadowRoot.querySelector('.wd-act[data-btn="terminate"]').title);
+  expect(t).toBe('Abschließen');
+});
+
+test('detail: a missing primary entity disables the controls (PR #558 review)', async ({ page }) => {
+  // Rebound to a device whose state is missing, the kept shell left Pause and
+  // Finish enabled: a press reached the new device's buttons under "Entity not found".
+  const cfg = { entity: 'sensor.wm_state', layout: 'detail', buttons: ['pause', 'terminate'] };
+  await mount(page, cfg, RUN);
+  const off = async () => page.evaluate(() => {
+    const sr = (window as any).__card.shadowRoot;
+    return ['pause', 'terminate'].map((b) => sr.querySelector(`.wd-act[data-btn="${b}"]`).hasAttribute('disabled'));
+  });
+  expect(await off()).toEqual([false, false]);
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.gone', layout: 'detail', buttons: ['pause', 'terminate'] }));
+  await expect(page.locator('ha-washdata-card').locator('#title')).toContainText('Entity not found');
+  expect(await off()).toEqual([true, true]);
+  // Back on a present device: the normal update enables them again.
+  await page.evaluate((c: any) => (window as any).__card.setConfig(c), cfg);
+  await expect.poll(off).toEqual([false, false]);
+});
+
+test('detail: the program select comes back with its entity (PR #558 review)', async ({ page }) => {
+  // The missing-entity branch disabled the select, and the recovery path refreshed
+  // its options but never enabled it again.
+  const cfg = { entity: 'sensor.wm_state', layout: 'detail', buttons: ['program'] };
+  await mount(page, cfg, RUN);
+  const off = async () => page.evaluate(() =>
+    (window as any).__card.shadowRoot.getElementById('prog-select').hasAttribute('disabled'));
+  expect(await off()).toBe(false);
+  await page.evaluate(() => (window as any).__card.setConfig({ entity: 'sensor.gone', layout: 'detail', buttons: ['program'] }));
+  await expect(page.locator('ha-washdata-card').locator('#title')).toContainText('Entity not found');
+  expect(await off()).toBe(true);
+  await page.evaluate((c: any) => (window as any).__card.setConfig(c), cfg);
+  await expect.poll(off).toBe(false);
 });

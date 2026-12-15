@@ -421,3 +421,27 @@ def test_the_validator_reads_fields_the_forms_have():
     for label in bug | fr:
         key = label.split(" (")[0]
         assert f"'{key}'" in known, label
+
+
+@pytest.mark.parametrize(
+    "version",
+    ["ha_washdata 0.5.5", "WashData v0.5.5", "Version 0.5.5 (HACS)", "0.5.5"],
+)
+def test_a_current_version_after_a_word_is_not_outdated(version):
+    """#560: "ha_washdata 0.6.2" read the word as the version (0.0.0), so the
+    current release looked newer and the report was flagged outdated."""
+    res = _run([_scenario("cur", _bug_body("###", version=version), ["bug"])])["cur"]
+    assert res["validate"]["comments"] == []
+
+
+def test_an_old_version_after_a_word_is_still_outdated():
+    res = _run([_scenario("old", _bug_body("###", version="ha_washdata 0.5.4"), ["bug"])])["old"]
+    assert "Outdated version" in res["validate"]["comments"][0]
+
+
+def test_a_version_field_without_a_number_is_flagged():
+    """"latest" was never compared, and no one asked for the number."""
+    res = _run([_scenario("word", _bug_body("###", version="latest"), ["bug"])])["word"]
+    comment = res["validate"]["comments"][0]
+    assert "WashData Integration Version" in comment
+    assert "Outdated version" not in comment

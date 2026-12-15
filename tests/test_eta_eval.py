@@ -174,16 +174,17 @@ def test_a_fold_matches_against_a_store_without_the_replayed_cycle(corpus, monke
     assert len(seen[0]["past_cycles"]) == len(ctx["base"]["past_cycles"]) - 1
 
 
-def test_pre_404_arm_pins_the_commit_flag_and_restores_it():
+def test_pre_404_arm_stops_halving_and_restores_it():
+    from custom_components.ha_washdata import cycle_detector
     from custom_components.ha_washdata.cycle_detector import CycleDetector
 
     det = CycleDetector.__new__(CycleDetector)
     with eta._pre_404_cadence(True):  # noqa: SLF001
+        assert cycle_detector.HALVE_UNCOMMITTED_MATCH_INTERVAL is False
+        # The commit flag stays real: the end holds read it (register item 722).
         det.set_match_committed(False)
-        assert det._match_committed is True  # noqa: SLF001
-    assert "_match_committed" not in CycleDetector.__dict__
-    det.set_match_committed(False)
-    assert det._match_committed is False  # noqa: SLF001
+        assert det._match_committed is False  # noqa: SLF001
+    assert cycle_detector.HALVE_UNCOMMITTED_MATCH_INTERVAL is True
 
 
 def test_pre_404_arm_keeps_the_terminal_drop_gate_on_the_real_commit():

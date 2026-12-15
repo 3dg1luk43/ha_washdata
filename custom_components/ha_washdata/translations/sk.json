@@ -42,22 +42,34 @@
     "step": {
       "init": {
         "title": "Nastavenia WashData",
-        "description": "Premenujte zariadenie alebo zmeňte jeho základné nastavenia. Všetko ostatné je v [paneli WashData](/ha-washdata) v bočnom paneli.",
+        "description": "Premenujte zariadenie alebo zmeňte jeho základné nastavenia. Všetko ostatné je v [paneli WashData](/ha-washdata).",
         "data": {
           "name": "Názov zariadenia",
           "device_type": "Typ zariadenia",
           "power_sensor": "Snímač výkonu",
-          "min_power": "Minimálny prah výkonu (W)"
+          "min_power": "Minimálny prah výkonu (W)",
+          "show_in_sidebar": "Zobraziť WashData v bočnom paneli"
+        },
+        "data_description": {
+          "show_in_sidebar": "Platí pre všetky zariadenia WashData a všetkých používateľov. Keď je vypnuté, otvorte WashData zo stránky zariadenia WashData (Navštíviť) alebo na adrese /ha-washdata a znova to tu zapnite."
         }
       }
     },
     "error": {
+      "unknown": "Neočakávaná chyba",
       "timer_default_message": "{device}: časovač {minutes} min",
       "timer_pause_action_title": "Obnoviť cyklus",
       "timer_pause_body_suffix": "Cyklus je pozastavený. Otvorte panel WashData na obnovenie.",
       "unload_dismiss_action_title": "Prestať pripomínať",
+      "unload_done_action_title": "Vyložené",
+      "unload_home_action_title": "Pripomenúť doma",
       "review_action_title": "Bol to {program}",
       "notify_live_waiting_message": "{device}: Zatiaľ nebol rozpoznaný žiadny profil.",
+      "recording_stop_action_title": "Zastaviť nahrávanie",
+      "recording_activity_running": "beží",
+      "recording_activity_idle": "v pokoji",
+      "recording_warning_message": "{device}: nahrávanie beží už {elapsed}. Ak spotrebič dokončil prácu, nahrávanie zastavte.",
+      "recording_warning_sidebar": "{device}: nahrávanie beží už {elapsed}. Na zastavenie a uloženie otvorte [WashData]({url}).",
       "vs_typical_longer": "o {pct}% dlhšie než zvyčajne",
       "vs_typical_shorter": "o {pct}% kratšie než zvyčajne",
       "invalid_power": "Prah výkonu musí byť väčší ako 0",
@@ -167,8 +179,8 @@
           "description": "Zariadenie práčky."
         },
         "confidence_threshold": {
-          "name": "Prah spoľahlivosti",
-          "description": "Minimálna spoľahlivosť zhody (0,50–0,95) na použitie štítkov. Ak ju necháte prázdnu, použije sa nastavenie zariadenia „Spoľahlivosť autooznačovania“."
+          "name": "Prah podobnosti",
+          "description": "Minimálna podobnosť na použitie štítkov (0,50–0,95 na posuvníku, 0–1 v YAML). Ak ju necháte prázdnu, použije sa nastavenie zariadenia „Podobnosť pre autooznačovanie“."
         }
       }
     },
@@ -367,6 +379,9 @@
           "due_task_ids": {
             "name": "ID úloh na rade"
           },
+          "tasks": {
+            "name": "Všetky úlohy"
+          },
           "due_tasks": {
             "name": "Úlohy na rade",
             "state": {
@@ -491,7 +506,10 @@
     },
     "button": {
       "force_end_cycle": {
-        "name": "Vynútiť koniec cyklu"
+        "name": "Dokončiť cyklus"
+      },
+      "cancel_cycle": {
+        "name": "Zrušiť cyklus"
       },
       "pause_cycle": {
         "name": "Pozastaviť cyklus"
@@ -508,6 +526,12 @@
       "mark_unloaded": {
         "name": "Označiť ako vyložené"
       }
+    }
+  },
+  "issues": {
+    "force_stop_is_finish": {
+      "title": "{device}: „Vynútiť koniec cyklu“ je teraz „Dokončiť cyklus“",
+      "description": "Od verzie WashData 0.6.3 znamená tlačidlo {finish} „spotrebič dokončil“: cyklus sa uloží ako dokončený, odošle sa oznámenie o dokončení a WashData sa z neho učí. Beh kratší ako „Min. trvanie cyklu“ sa aj tak uloží ako prerušený, s výnimkou prípadu, keď bol spotrebič už v pokoji a beh dosiahol aspoň 55 % obvyklej dĺžky programu, ktorý sa WashData naučilo, a aspoň 2,5 min (pri čerpadle 5 s). Stláčajú ho: {users}.\n\nAk ho niektorá automatizácia alebo skript stláča na predčasné zastavenie programu, nech namiesto neho stláča tlačidlo „Zrušiť cyklus“ zariadenia {device}, ktoré cyklus ukončí ako prerušený a neodošle oznámenie o dokončení. Ak ide naozaj o „Dokončiť cyklus“, toto ignorujte. Upozornenie zmizne pri ďalšom spustení, keď už tlačidlo nič nestláča."
     }
   },
   "exceptions": {

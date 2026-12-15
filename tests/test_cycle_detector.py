@@ -20,6 +20,7 @@ from unittest.mock import Mock
 import pytest
 from custom_components.ha_washdata.cycle_detector import CycleDetector, CycleDetectorConfig
 from custom_components.ha_washdata.const import (
+    EndGate,
     STATE_OFF,
     STATE_RUNNING,
     STATE_STARTING,
@@ -260,7 +261,7 @@ def test_force_end(detector_config, mock_callbacks):
     
     detector.process_reading(100.0, dt(0))
     detector.process_reading(100.0, dt(1200))
-    detector.force_end(dt(1200))
+    detector.force_end(dt(1200), gate=EndGate.WATCHDOG_ZOMBIE)
     
     assert detector.state == STATE_FORCE_STOPPED
     cycle_data = mock_callbacks["on_cycle_end"].call_args[0][0]

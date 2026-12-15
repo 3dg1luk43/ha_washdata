@@ -46,9 +46,10 @@ import subprocess
 import sys
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiohttp
 
@@ -577,6 +578,72 @@ async def cmd_notifications(args: argparse.Namespace) -> int:
     return 0
 
 
+# The box's Home Assistant logs in its own time zone (docker-compose.yml TZ,
+# configuration.yaml time_zone), as "YYYY-MM-DD HH:MM:SS.mmm"; since 2026.11 with
+# the UTC offset appended ("...SS.mmm+01:00"), which then decides the instant.
+BOX_TZ = "Europe/Prague"
+_STAMP_LEN = len("YYYY-MM-DD HH:MM:SS.mmm")
+_OFFSET_LEN = len("+HH:MM")
+
+
+def _parse_since(raw: str | None) -> datetime | None:
+    """``--since`` as an aware datetime; an ISO stamp without an offset is UTC
+    (the scripts take it from ``date -u``)."""
+    if not raw:
+        return None
+    when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _log_stamp(line: str, zone: tzinfo | None = None, fold: int = 1) -> datetime | None:
+    """A log line's own time, aware, or None for a line without one. The log
+    prefix and an ISO ``--since`` cannot be compared as text: "2026-12-07 14:00"
+    sorts before "2026-12-07T13:00", so every line of the day was dropped."""
+    offset = line[_STAMP_LEN:_STAMP_LEN + _OFFSET_LEN]
+    if offset[:1] in ("+", "-"):
+        # The log's own offset: the repeated DST hour needs no guess (PR #558 review).
+        try:
+            return datetime.strptime(
+                line[:_STAMP_LEN] + offset, "%Y-%m-%d %H:%M:%S.%f%z"
+            )
+        except ValueError:
+            pass
+    try:
+        # fold=1 by default: an older log carries no offset, so the repeated DST hour
+        # reads as its later instant; an error check may then keep extra lines,
+        # never drop one (PR #558 review). ``_log_folds`` passes 0 for a line the
+        # log itself places in the first pass.
+        return datetime.strptime(line[:_STAMP_LEN], "%Y-%m-%d %H:%M:%S.%f").replace(
+            tzinfo=zone or ZoneInfo(BOX_TZ), fold=fold
+        )
+    except ValueError:
+        return None
+
+
+def _log_folds(lines: list[str], zone: tzinfo) -> list[int]:
+    """Each line's DST fold: 0 for a line of a repeated hour that the clock later
+    steps back over (its first pass), else 1. With both passes in the log, an
+    error of the first one is no longer read an hour late and kept as this run's
+    (PR #558 review); a lone ambiguous line stays the later instant."""
+    folds = [1] * len(lines)
+    latest: datetime | None = None
+    first_pass: list[int] = []
+    for i, line in enumerate(lines):
+        stamp = _log_stamp(line, zone, fold=0)
+        if stamp is None:
+            continue
+        naive = stamp.replace(tzinfo=None)
+        ambiguous = stamp.utcoffset() != stamp.replace(fold=1).utcoffset()
+        if latest is not None and naive < latest and ambiguous:
+            for j in first_pass:
+                folds[j] = 0   # the clock stepped back: those were the first pass
+            first_pass = []
+        elif ambiguous and (latest is None or naive >= latest):
+            first_pass.append(i)
+        latest = naive if latest is None or naive > latest else latest
+    return folds
+
+
 async def cmd_errors(args: argparse.Namespace) -> int:
     """ERROR/WARNING lines from the box's log, including validation failures.
 
@@ -588,8 +655,26 @@ async def cmd_errors(args: argparse.Namespace) -> int:
         print(f"no log at {LOG_FILE}")
         return 0
     interesting = []
-    for line in LOG_FILE.read_text(errors="replace").splitlines():
-        if args.since and line[:23] < args.since:
+    since = _parse_since(args.since)
+    keep = since is None
+    zone: tzinfo | None = None
+    if since is not None:
+        try:
+            zone = ZoneInfo(BOX_TZ)
+        except ZoneInfoNotFoundError:
+            # The log's stamps are local to the box (PR #558 review).
+            print(f"errors --since needs time-zone data for {BOX_TZ}: install the "
+                  "system tzdata package or `pip install tzdata`", file=sys.stderr)
+            return 2
+    lines = LOG_FILE.read_text(errors="replace").splitlines()
+    folds = _log_folds(lines, zone) if zone is not None else [1] * len(lines)
+    for line, fold in zip(lines, folds):
+        if since is not None:
+            stamp = _log_stamp(line, zone, fold)
+            if stamp is not None:
+                keep = stamp >= since
+            # A line without a stamp (a traceback's) goes with the line before it.
+        if not keep:
             continue
         if ("ERROR" in line or "WARNING" in line or "MultipleInvalid" in line
                 or "Traceback" in line):

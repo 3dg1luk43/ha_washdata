@@ -40,6 +40,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.ha_washdata.const import (
+    EndGate,
     CONF_DOOR_SENSOR_ENTITY,
     CONF_NOTIFY_FINISH_SERVICES,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
@@ -48,7 +49,7 @@ from custom_components.ha_washdata.const import (
     CONF_POWER_OFF_THRESHOLD_W,
     CONF_PROGRESS_RESET_DELAY,
     CONF_STOP_THRESHOLD_W,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
+    CONF_NOTIFY_UNLOAD_ENABLED,
     DOMAIN,
     STATE_CLEAN,
     STATE_FINISHED,
@@ -71,7 +72,7 @@ FAST = {
     CONF_PROGRESS_RESET_DELAY: 3600,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES: 0,
 }
-NO_DOOR = {**FAST, CONF_UNLOAD_TRACK_WITHOUT_DOOR: True}
+NO_DOOR = {**FAST, CONF_NOTIFY_UNLOAD_ENABLED: True}
 
 
 def _manager(hass: HomeAssistant, entry: Any) -> Any:
@@ -401,7 +402,7 @@ async def test_a_force_stopped_clean_state_with_power_off_survives_a_restart(
     entry = await setup_washdata_entry(power_sensor=POWER, options=options)
     await _feed(hass, freezer, 500, 900)
     manager = _manager(hass, entry)
-    manager.detector.force_end(dt_util.utcnow())   # the watchdog's force-end
+    manager.detector.force_end(dt_util.utcnow(), gate=EndGate.WATCHDOG_ZOMBIE)   # the watchdog's force-end
     await hass.async_block_till_done()
     await _feed(hass, freezer, 1.5, 300)
     assert manager.detector.state == STATE_FORCE_STOPPED and manager.is_clean_state

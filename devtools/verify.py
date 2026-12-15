@@ -71,7 +71,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 REPO = Path(__file__).resolve().parent.parent
 TIMINGS_FILE = (
@@ -178,7 +178,10 @@ def _need_corpus() -> str | None:
 
 
 def _pytest_workers(cores: int) -> list[str]:
-    return ["-n", str(cores)] if cores > 1 else ["--serial"]
+    """Always xdist, at least two workers: the suites are run and kept green on
+    xdist, and a 1-core grant used to run one process (``--serial``), where a test
+    hung after ~3600 others and grew to 17 GB (PR #558 round 13)."""
+    return ["-n", str(max(2, cores))]
 
 
 def _e2e(build: str) -> Callable[[int, Path], list[Command]]:
@@ -268,18 +271,197 @@ def _stages() -> list[Stage]:
     ]
 
 
-#: pgrep -f patterns of the box scripts that drive the shared container (the bracket
-#: keeps pgrep from matching its own command line). One pattern for every
-#: devtools/testbox/check_*.sh, so a new check cannot be left out of the list.
-_BOX_SCRIPT_PATTERNS = ("[s]moke\\.sh", "[c]heck_[a-z_]+\\.sh")
+#: File names of the box scripts that drive the shared container: up.sh (a box still
+#: starting is in use: another run's ``up.sh --fresh`` would reset it, PR #558
+#: review), smoke.sh and every devtools/testbox/check_*.sh, so a new check cannot be
+#: left out of the list.
+_BOX_SCRIPT_RE = re.compile(r"up\.sh|smoke\.sh|check_[a-z_]+\.sh")
+#: The shells a box script runs under (its shebang is ``#!/usr/bin/env bash``).
+_SHELLS = frozenset({"bash", "sh", "dash", "zsh", "ksh"})
+#: Shell options whose value is the next argument, not the script.
+_SHELL_VALUE_OPTS = frozenset({"--rcfile", "--init-file"})
+
+
+def _box_script_of(argv: list[str]) -> str | None:
+    """The box script this process runs, or None.
+
+    A script runs as ``bash ./smoke.sh ...`` (the kernel turns its shebang into
+    that) or under its own name. A process whose command line only MENTIONS one is
+    not running it: ``bash -c "... smoke.sh ..."`` (a harness shell), ``grep``, an
+    editor or an agent's prompt. ``pgrep -f`` matched those too and skipped the box
+    stage with no box running (register item 736).
+    """
+    if not argv:
+        return None
+    name = os.path.basename(argv[0]).lstrip("-")   # "-bash": a login shell
+    if _BOX_SCRIPT_RE.fullmatch(name):
+        return name
+    if name not in _SHELLS:
+        return None
+    args = iter(argv[1:])
+    for arg in args:
+        if arg in ("--", "-"):
+            arg = next(args, "")
+        elif arg in _SHELL_VALUE_OPTS:
+            next(args, None)
+            continue
+        elif arg.startswith("--") or (arg[:1] in "-+" and len(arg) > 1):
+            flags = arg[1:] if not arg.startswith("--") else ""
+            if arg[0] == "-" and ("c" in flags or "s" in flags):
+                return None   # a command string or stdin: no script operand
+            if "o" in flags or "O" in flags:
+                next(args, None)   # -o pipefail, -eo pipefail, -O extglob
+            continue
+        script = os.path.basename(arg)
+        return script if _BOX_SCRIPT_RE.fullmatch(script) else None
+    return None
+
+
+class ProcessListError(RuntimeError):
+    """The process list could not be read: no evidence that nothing is running."""
+
+
+def _process_argvs() -> Iterator[tuple[int, list[str]]]:
+    """``(pid, argv)`` of every visible process: exact argv from /proc, else ``ps``
+    (split on whitespace, so an argument with a space reads as two). Raises
+    :class:`ProcessListError` when ``ps`` cannot start or fails: an empty listing
+    then would read as an idle box (PR #558 review)."""
+    proc = Path("/proc")
+    if (proc / "self" / "cmdline").exists():
+        for entry in proc.iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                raw = (entry / "cmdline").read_bytes()
+            except OSError:
+                continue   # exited, or not ours to read
+            if raw:
+                yield int(entry.name), raw.rstrip(b"\0").decode(errors="replace").split("\0")
+        return
+    try:
+        done = subprocess.run(["ps", "-A", "-o", "pid=,args="], capture_output=True,
+                              text=True, check=False)
+    except OSError as err:
+        raise ProcessListError(f"ps could not run: {err}") from err
+    if done.returncode != 0:
+        detail = (done.stderr or "").strip().splitlines()
+        raise ProcessListError(
+            f"ps exited {done.returncode}" + (f": {detail[0]}" if detail else "")
+        )
+    out = done.stdout
+    for line in out.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if pid.isdigit():
+            yield int(pid), _ps_argv(args)
+
+
+def _ps_argv(args: str) -> list[str]:
+    """``ps`` args split on whitespace, a box script's path rejoined when it has a
+    space (``bash /tmp/wash data/devtools/testbox/smoke.sh``): the shortest run of
+    words ending in the script's name that is a file on disk becomes one word."""
+    words = _rejoin_option_values(args.split())
+    j = _script_operand_index(words)
+    for k in range(1, len(words)):
+        if not _BOX_SCRIPT_RE.fullmatch(os.path.basename(words[k])):
+            continue
+        if j is not None and k < j:
+            # An option's value (``--rcfile /tmp/check_env.sh``), not the script:
+            # the search goes on to the operand (PR #558 review).
+            continue
+        if j is not None:
+            joined = " ".join(words[j:k + 1])
+            if j < k and os.path.isfile(joined):
+                # An existing joined path wins over the ".sh" guess below: a
+                # directory may end in .sh ("/tmp/wash.sh checkout/...", PR #558 review).
+                return [*words[:j], joined, *words[k + 1:]]
+            # A relative fragment ending in the box's own directory, after an
+            # operand not on disk here, is a path with a space launched from another
+            # directory (``bash 'wash.sh checkout/devtools/testbox/smoke.sh'``):
+            # read as the box script, so the ambiguity never resets an active box
+            # (PR #558 review).
+            split_box_path = (
+                not os.path.isfile(words[j]) and not words[k].startswith("/")
+                and words[k].endswith("devtools/testbox/" + os.path.basename(words[k]))
+            )
+            if j < k and not split_box_path and (
+                os.path.isfile(words[j]) or words[j].endswith(".sh")
+            ):
+                # The operand is a whole script already (``bash /tmp/driver.sh
+                # ./check_x.sh``): the box script is its argument, not part of its
+                # path (PR #558 review).
+                break
+            # The shell's script operand starts at ``j``: a path with a space is every
+            # word from it to the script's name, never a shorter suffix that happens to
+            # exist here and leaves part of the operand behind (PR #558 review). A
+            # relative path launched from another directory is not on disk here, so a
+            # path fragment ("tree/devtools/testbox/smoke.sh") joins back too.
+            if j < k and "/" in words[k]:
+                return [*words[:j], joined, *words[k + 1:]]
+            break
+        for i in range(k - 1, 0, -1):
+            if os.path.isfile(" ".join(words[i:k + 1])):
+                return [*words[:i], " ".join(words[i:k + 1]), *words[k + 1:]]
+        break
+    return words
+
+
+def _rejoin_option_values(words: list[str]) -> list[str]:
+    """A shell's ``--rcfile`` / ``--init-file`` value with a space, rejoined: the
+    shortest run of words after the option that is a path on disk. ``ps`` prints
+    it unquoted, and its second half read as the script operand (PR #558 review)."""
+    if not words or os.path.basename(words[0]).lstrip("-") not in _SHELLS:
+        return words
+    out = list(words)
+    i = 1
+    while i < len(out) - 1:
+        if out[i] in _SHELL_VALUE_OPTS and not os.path.exists(out[i + 1]):
+            for m in range(i + 2, len(out)):
+                joined = " ".join(out[i + 1:m + 1])
+                if os.path.exists(joined):
+                    out[i + 1:m + 1] = [joined]
+                    break
+        i += 1
+    return out
+
+
+def _script_operand_index(words: list[str]) -> int | None:
+    """Index of a shell's script operand in ``words``, None if not a shell running
+    a script (the option walk of ``_box_script_of``)."""
+    if not words or os.path.basename(words[0]).lstrip("-") not in _SHELLS:
+        return None
+    i = 1
+    while i < len(words):
+        arg = words[i]
+        if arg in ("--", "-"):
+            return i + 1 if i + 1 < len(words) else None
+        if arg in _SHELL_VALUE_OPTS:
+            i += 2
+            continue
+        if arg.startswith("--") or (arg[:1] in "-+" and len(arg) > 1):
+            flags = arg[1:] if not arg.startswith("--") else ""
+            if arg[0] == "-" and ("c" in flags or "s" in flags):
+                return None
+            i += 2 if ("o" in flags or "O" in flags) else 1
+            continue
+        return i
+    return None
+
+
+def _box_scripts_running() -> list[tuple[int, str]]:
+    """``(pid, script)`` of every running box script."""
+    return [(pid, script) for pid, argv in _process_argvs()
+            if (script := _box_script_of(argv)) is not None]
 
 
 def _box_busy() -> str | None:
-    for pat in _BOX_SCRIPT_PATTERNS:
-        found = subprocess.run(["pgrep", "-af", pat], capture_output=True, text=True)
-        if found.returncode == 0:
-            hit = re.search(pat, found.stdout or "")
-            return f"another test box run is active ({hit.group(0) if hit else pat})"
+    try:
+        hits = _box_scripts_running()
+    except ProcessListError as err:
+        # Unknown is not idle: up.sh --fresh would reset a box another check uses.
+        return f"cannot tell whether another test box run is active ({err})"
+    if hits:
+        pid, script = hits[0]
+        return f"another test box run is active ({script}, pid {pid})"
     return None
 
 

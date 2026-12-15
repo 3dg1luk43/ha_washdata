@@ -371,6 +371,30 @@ class WasherStateSensor(WasherBaseSensor):
         maintenance_due = self._manager.maintenance_due
         if maintenance_due:
             attrs["maintenance_due"] = maintenance_due
+        # The "ending" shown while the run that ended waits for its final label
+        # (item 725): Finish and Cancel act on nothing there, so the card disables
+        # them (PR #558 review).
+        # Read as the state shows it: a hidden start probe on that ending keeps it
+        # (PR #558 review).
+        detector = getattr(self._manager, "detector", None)
+        shows = getattr(detector, "shows_pending_end", None)
+        if callable(shows) and shows() is True:
+            attrs["end_label_pending"] = True
+        # When the latest user pause or shown stall ended: a card opened after it
+        # counts the remaining time from there, as one that saw it does (PR #558
+        # review). Not before a power-cut Resume has its power back.
+        resumed_at = getattr(self._manager, "countdown_resumed_at", None)
+        if isinstance(resumed_at, datetime):
+            attrs["resumed_at"] = resumed_at.isoformat()
+        # When the open run started: with ``resumed_at`` the only moments its
+        # countdown restarts, so a card opened mid-run counts a reading from before
+        # the start from there and never takes a return from an ordinary pause for a
+        # restart (PR #558 review).
+        started = self._manager.cycle_start_time
+        if isinstance(started, datetime) and self._manager.check_state() not in (
+            STATE_OFF, STATE_IDLE
+        ):
+            attrs["started_at"] = started.isoformat()
         return attrs
 
 
@@ -1145,8 +1169,28 @@ class WasherCycleCountSensor(WasherBaseSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:  # type: ignore[override]
-        """Expose the retained-history count the state used to report."""
-        return {"stored_cycles": self._manager.cycle_count}
+        """The retained-history count the state used to report, and how often the
+        appliance runs (#542): ``cycles_last_30_days``, ``cycles_last_365_days``,
+        ``cycles_per_week_90d``, ``median_days_between_cycles_90d``."""
+        return {"stored_cycles": self._manager.cycle_count, **self._manager.usage_attributes()}
+
+    async def async_added_to_hass(self) -> None:
+        """Also refresh every hour: the rolling windows move without a cycle, and a
+        silent plug sends no power event to refresh on (PR #558 review). An
+        unchanged state and attributes write nothing."""
+        await super().async_added_to_hass()
+        from homeassistant.helpers.event import async_track_time_change  # pylint: disable=import-outside-toplevel
+
+        self.async_on_remove(async_track_time_change(
+            self.hass, self._window_refresh, minute=0, second=30
+        ))
+
+    @callback
+    def _window_refresh(self, _now: Any) -> None:
+        # Recompute, not reuse: the cache's hourly deadline can fall a moment
+        # after this tick (PR #558 review).
+        self._manager.refresh_usage_attributes()
+        self.async_write_ha_state()
 
 
 class WasherEnergyTotalSensor(WasherBaseSensor):

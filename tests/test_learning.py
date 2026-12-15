@@ -34,6 +34,12 @@ from custom_components.ha_washdata.const import (
 
 # Mock ProfileStore
 class MockProfileStore:
+    def keep_entered_length(self, profile_name, cycle_id):
+        return None
+
+    def note_label_change(self):
+        pass
+
     def __init__(self):
         self.feedback = {}
         self.pending = {}
@@ -89,6 +95,9 @@ class MockProfileStore:
 
     async def async_rebuild_envelope(self, profile_name: str) -> None:
         self.rebuilt_profiles.append(profile_name)
+
+    def settle_promotion(self, cycle, *, may_promote, keep=False, filed_duration_s=None):  # noqa: ARG002
+        return None  # register item 727a; its own tests use the real store
 
 @pytest.fixture
 def mock_entry():

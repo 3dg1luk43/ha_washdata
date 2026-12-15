@@ -229,6 +229,7 @@ def test_tuned_ratio_gives_the_early_finish_the_default_withholds():
     assert end_low.called
     cycle = end_low.call_args[0][0]
     assert cycle.get("termination_reason") == TerminationReason.SMART
+    assert cycle.get("end_gate") == "smart"  # item 753
     assert cycle["duration"] < 9800  # ended before 98% of expected
 
     # Shipped default 0.98: the same cycle is still waiting at 90% - the exact

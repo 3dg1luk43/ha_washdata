@@ -523,7 +523,8 @@ async def test_concurrent_corrections_are_serialized(store):
     # Q-09). Without it B read A's never-committed 4000 as its `previous` and
     # recorded a changelog step from a value the store never held.
     assert in_flight["max"] == 1, "the two corrections' saves overlapped"
-    assert recorded == [{"key": "lifetime_cycle_count", "old": 10, "new": 5000}]
+    assert recorded == [{"key": "lifetime_cycle_count", "old": 10, "new": 5000,
+                         "source": "user"}]
 
 
 async def test_a_reload_during_the_save_does_not_notify_a_detached_manager(store):
@@ -726,3 +727,46 @@ def test_legacy_date_scan_is_cached_until_the_history_changes(store):
         del store._data["past_cycles"][-2]  # a deleted record
         assert store.cycles_since_maintenance("drum_clean") == 4
         assert scan.call_count == 3
+
+
+async def test_legacy_date_scan_follows_a_trimmed_start(store):
+    """PR #558 review: a trim moved a run's start past an old entry's date, and
+    the cached count stayed at 0 (its key read no start-time edit)."""
+    now = dt_util.now().replace(microsecond=0)
+    logged = now - timedelta(days=1)
+    store._data["past_cycles"] = [{
+        "id": "c1", "status": "completed", "duration": 600.0,
+        "start_time": (logged - timedelta(seconds=60)).isoformat(),
+        "power_data": [[float(t), 300.0] for t in range(0, 601, 30)],
+    }]
+    store._data["lifetime_cycle_count"] = 1
+    store._data["maintenance_log"] = [
+        {"id": "old", "date": logged.isoformat(), "event_type": "drum_clean", "notes": ""}
+    ]
+    assert store.cycles_since_maintenance("drum_clean") == 0
+    assert await store.trim_cycle_power_data("c1", 120.0, 600.0)
+    assert store.cycles_since_maintenance("drum_clean") == 1
+
+
+async def test_legacy_date_scan_follows_a_split_and_a_delete(store):
+    """PR #558 review: a split then a delete leaves the record count, the odometer
+    and every edit counter where they were, and the cached count stayed at 1."""
+    now = dt_util.now().replace(microsecond=0)
+    logged = now - timedelta(days=2)
+
+    def run(cid: str, start) -> dict:
+        return {"id": cid, "status": "completed", "duration": 3600.0, "start_time": start.isoformat(),
+                "power_data": [[float(t), 300.0] for t in range(0, 3601, 60)]}
+
+    store._data["past_cycles"] = [run("before", logged - timedelta(hours=3)), run("after", logged + timedelta(hours=3))]
+    store._data["lifetime_cycle_count"] = 100
+    store._data["maintenance_log"] = [
+        {"id": "old", "date": logged.isoformat(), "event_type": "drum_clean", "notes": ""}
+    ]
+    assert store.cycles_since_maintenance("drum_clean") == 1
+    assert await store.apply_split_interactive(
+        "after", [{"start": 0.0, "end": 1800.0, "profile": None}, {"start": 1800.0, "end": 3600.0, "profile": None}]
+    )
+    assert await store.delete_cycle("before")
+    assert len(store.get_past_cycles()) == 2
+    assert store.cycles_since_maintenance("drum_clean") == 2

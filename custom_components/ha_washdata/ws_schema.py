@@ -64,6 +64,30 @@ class OkResponse(TypedDict):
     ok: bool
 
 
+class CancelCycleResponse(OkResponse, total=False):
+    """``error`` is ``cycle_changed`` when ``cycle_token`` named another cycle
+    (Cancel and Finish). ``outcome`` is ``recording`` when the press only stopped
+    a manual recording."""
+
+    error: str
+    outcome: str
+
+
+class TerminateCycleResponse(CancelCycleResponse, total=False):
+    """``outcome`` on a press that acted: ``finished`` (the appliance was quiet, a
+    finished run), ``ended`` (quiet, but shorter than the Completion Minimum: filed
+    interrupted unless its programme's length promotes it), ``stopped`` (a hand
+    end: WashData could not confirm the programme had ended, its length is not
+    learned) or ``recording`` (only a manual recording was stopped)."""
+
+
+class MarkUnloadedResponse(OkResponse, total=False):
+    """``error`` is ``episode_changed`` when ``episode`` named a load that no
+    longer waits while another one does."""
+
+    error: str
+
+
 # ─── Devices ────────────────────────────────────────────────────────────────────
 
 class MatchUncertainty(TypedDict):
@@ -124,6 +148,17 @@ class DeviceInfo(TypedDict):
     feedback_count: int
     recording: bool
     is_user_paused: bool
+    # A finished load waits to be taken out (item 752): Mark Unloaded applies.
+    unload_pending: bool
+    # That load's Clean episode (its start, whole seconds), which Mark Unloaded
+    # sends back; None when nothing waits.
+    unload_episode: int | None
+    # The run that ended waits for its final label (item 725): shown as ending,
+    # with nothing for Finish or Cancel to act on.
+    end_label_pending: bool
+    # The open cycle's (and a running recording's) id, which a Cancel confirmation
+    # sends back; None when neither runs.
+    cycle_token: str | None
     manual_program: bool
     armed_program: str | None
     options: dict[str, Any]
@@ -165,7 +200,14 @@ class GetOptionsResponse(TypedDict):
 
 
 class GetSettingsChangelogResponse(TypedDict):
+    # Rows carry ``source`` since 0.6.3 (user, apply_suggestions, store_download,
+    # import_config, import_config_selective, import_config_service,
+    # undo_import); older rows have none.
     changelog: list[dict[str, Any]]
+    # Setting key -> {"source", "timestamp", "value"} of the last recorded write;
+    # not capped with the changelog. A missing key, or a "value" that differs from
+    # the option in force (a write that records nothing): source unknown.
+    sources: dict[str, Any]
 
 
 # ─── Profiles ──────────────────────────────────────────────────────────────────
@@ -246,6 +288,17 @@ class MaintenanceLimits(TypedDict):
     days_max: int
 
 
+class UsageWindow(TypedDict):
+    """How often the appliance ran over one window (#542, ``usage_stats``)."""
+
+    window_days: int | None
+    count: int
+    span_days: float
+    per_week: float | None
+    per_month: float | None
+    median_gap_days: float | None
+
+
 class GetMaintenanceLogResponse(TypedDict):
     log: list[dict[str, Any]]
     due: list[str]
@@ -257,6 +310,7 @@ class GetMaintenanceLogResponse(TypedDict):
     programs_available: list[str]
     programs: dict[str, list[str]]
     lifetime_cycle_count: int
+    usage: dict[str, UsageWindow]
     limits: MaintenanceLimits
 
 
@@ -550,9 +604,11 @@ class _GetPowerHistoryBase(TypedDict):
 
 
 class GetPowerHistoryResponse(_GetPowerHistoryBase, total=False):
-    """Base keys are always present; ``cycle_start_iso`` only while a cycle runs."""
+    """Base keys are always present; ``cycle_start_iso`` and ``cycle_token`` only
+    while a cycle runs."""
 
     cycle_start_iso: str
+    cycle_token: str
 
 
 # ─── Logs ──────────────────────────────────────────────────────────────────────
@@ -656,6 +712,16 @@ class StartTaskResponse(TypedDict):
     task_id: str
 
 
+class StoreDeviceTaskResponse(TypedDict, total=False):
+    """A store share (one cycle or a device) or a device download: ``task_id`` once
+    it starts, else the reason it did not (``disabled`` offline, ``error`` e.g.
+    no_appliance_declared or device_busy). What it did is the task's result."""
+
+    task_id: str
+    disabled: bool
+    error: str
+
+
 class HistoryImportBeginResponse(TypedDict):
     """Staging slot opened for a CSV upload (issue #344)."""
 
@@ -723,10 +789,21 @@ class StoreImportResponse(TypedDict, total=False):
 
 
 class StoreUploadResponse(TypedDict, total=False):
-    """Result of sharing (uploading) a local cycle."""
+    """The ``store_upload_cycle`` task's result: sharing (uploading) a local cycle.
+    The command's own reply is a :class:`StoreDeviceTaskResponse` (PR #558 review)."""
+    # Cancelled from its task pill before anything was sent, or by an entry unload.
+    cancelled: bool
     store_cycle_id: str
+    # Already in the store under another name (item 746), or the store refused the
+    # upload as a copy it has (PR #558 review): that copy and its program.
+    already_shared: bool
+    program: str
     error: str
     detail: str | None
+    # With error "not_english" (item 751): the name or text the store refused, and its
+    # cap; with "no_letter_or_digit" (item 747): the name, which has neither.
+    value: str
+    max: int
     disabled: bool
 
 
@@ -793,12 +870,25 @@ class StoreRefreshCatalogResponse(TypedDict, total=False):
 
 
 class StoreUploadDeviceResponse(TypedDict, total=False):
-    """Result of sharing a whole-device bundle (multi-profile, multi-cycle)."""
+    """Result of sharing a whole-device bundle (multi-profile, multi-cycle): the
+    ``store_upload`` task's result."""
     ok: bool
     cycle_ids: list
+    # New uploads, cycles the store already had, and the per-item results.
+    created: int
+    duplicates: int
+    results: list
     errors: list
+    # Cancelled from its task pill or by an entry unload: cycle_ids is what went up.
+    cancelled: bool
+    # Cancelled by an unload while the store's reply to a cycle was awaited: that
+    # cycle's id, which the store may not have taken (not in cycle_ids).
+    unconfirmed: list
     error: str
     detail: str | None
+    # With error "not_english" (item 751): the name or text the store refused, and its cap.
+    value: str
+    max: int
     disabled: bool
 
 
@@ -853,16 +943,7 @@ class BlueprintInput(TypedDict):
     has_default: bool
 
 
-class BlueprintItem(TypedDict):
-    """A template from the automation library (#478), a Home Assistant blueprint.
-
-    ``path`` is where HA's ``blueprint/save`` puts it (under
-    ``blueprints/automation/``); ``one_click`` is true when every input but
-    ``washdata_device`` has a default, so the automation can be saved with only
-    the device filled in. ``compatible`` is false when the template needs a newer
-    WashData than this one. ``icon`` is one of the panel's template icons or empty.
-    """
-
+class _BlueprintItemBase(TypedDict):
     id: str
     name: str
     description: str
@@ -877,6 +958,22 @@ class BlueprintItem(TypedDict):
     yaml: str
     one_click: bool
     inputs: list[BlueprintInput]
+
+
+class BlueprintItem(_BlueprintItemBase, total=False):
+    """A template from the automation library (#478), a Home Assistant blueprint.
+
+    ``path`` is where HA's ``blueprint/save`` puts it (under
+    ``blueprints/automation/``); ``one_click`` is true when every input but
+    ``washdata_device`` has a default, so the automation can be saved with only
+    the device filled in. ``compatible`` is false when the template needs a newer
+    WashData than this one. ``icon`` is one of the panel's template icons or empty.
+    ``installed`` (administrators only, item 545): ``same`` when HA's copy at
+    ``path`` is exactly what saving ``yaml`` would store, ``different`` for any
+    other copy, ``none`` for no copy; left out when it could not be judged.
+    """
+
+    installed: str
 
 
 class _BlueprintsListBase(TypedDict):
@@ -972,7 +1069,9 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "set_ml_review": SuccessResponse,
     "pause_cycle": OkResponse,
     "resume_cycle": OkResponse,
-    "terminate_cycle": OkResponse,
+    "terminate_cycle": TerminateCycleResponse,
+    "cancel_cycle": CancelCycleResponse,
+    "mark_unloaded": MarkUnloadedResponse,
     "get_playground_settings": GetPlaygroundSettingsResponse,
     "save_playground_preset": PlaygroundPresetsResponse,
     "delete_playground_preset": PlaygroundPresetsResponse,
@@ -996,15 +1095,15 @@ WS_RESPONSE_TYPES: dict[str, type] = {
     "store_confirm_device": StoreConfirmResponse,
     "store_rate_device": StoreOnlineResponse,
     "store_import_cycle": StoreImportResponse,
-    "store_upload_cycle": StoreUploadResponse,
+    "store_upload_cycle": StoreDeviceTaskResponse,
     "store_list_brands": StoreItemsResponse,
     "store_set_online": StoreOnlineResponse,
     "store_set_prefs": StorePrefsResponse,
     "store_get_device_profiles": StoreDeviceProfilesResponse,
     "store_get_catalog_entry": StoreCatalogEntryResponse,
     "store_refresh_catalog": StoreRefreshCatalogResponse,
-    "store_upload_device": StoreUploadDeviceResponse,
-    "store_download_device": StartTaskResponse,
+    "store_upload_device": StoreDeviceTaskResponse,
+    "store_download_device": StoreDeviceTaskResponse,
     "get_shareable_cycles": GetShareableCyclesResponse,
     "blueprints/list": BlueprintsListResponse,
 }
@@ -1014,6 +1113,8 @@ WS_RESPONSE_TYPES: dict[str, type] = {
 #: kinds whose result the panel reads by key are listed; the rest stay ``Any``.
 WS_TASK_RESULT_TYPES: dict[str, type] = {
     "store_download": StoreDownloadDeviceResponse,
+    "store_upload": StoreUploadDeviceResponse,
+    "store_upload_cycle": StoreUploadResponse,
 }
 
 #: Commands whose response splats an upstream summary dict and therefore has an
@@ -1260,7 +1361,9 @@ WS_COMMANDS: dict[str, dict] = {
     ]},
     "pause_cycle": {"params": [_entry()]},
     "resume_cycle": {"params": [_entry()]},
-    "terminate_cycle": {"params": [_entry()]},
+    "terminate_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
+    "cancel_cycle": {"params": [_entry(), _p("cycle_token", "str|null", False)]},
+    "mark_unloaded": {"params": [_entry(), _p("episode", "int|null", False)]},
     "get_playground_settings": {"params": [
         _entry(),
         _p("include_suggestions", "bool", False),

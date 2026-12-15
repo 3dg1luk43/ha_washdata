@@ -335,18 +335,18 @@ async def test_the_one_time_rebuild_stays_pending_after_a_failure_or_a_swap(
     store._data.pop(CUT_SHORT_REBUILD_KEY, None)  # noqa: SLF001
     real = store.async_rebuild_envelope
 
-    async def flaky(name: str) -> bool:
+    async def flaky(name: str, **kwargs: Any) -> bool:
         if name == "B":
             raise RuntimeError("boom")
-        return await real(name)
+        return await real(name, **kwargs)
 
     with patch.object(store, "async_rebuild_envelope", side_effect=flaky):
         assert await store.async_rebuild_for_cut_short_rule() == 1  # A rebuilt
     assert store.cut_short_rebuild_pending()
 
-    async def swapped(name: str) -> bool:
+    async def swapped(name: str, **kwargs: Any) -> bool:
         store._data_generation = getattr(store, "_data_generation", 0) + 1  # noqa: SLF001 - an undo
-        return await real(name)
+        return await real(name, **kwargs)
 
     with patch.object(store, "async_rebuild_envelope", side_effect=swapped):
         await store.async_rebuild_for_cut_short_rule()
@@ -664,9 +664,9 @@ async def test_the_sweep_stops_when_an_undo_replaces_the_store(
     real = store.async_rebuild_envelope
     rebuilt: list[str] = []
 
-    async def undo_during_a(name: str) -> bool:
+    async def undo_during_a(name: str, **kwargs: Any) -> bool:
         rebuilt.append(name)
-        out = await real(name)
+        out = await real(name, **kwargs)
         if name == "A":  # the undo lands: B is now known only by its envelope
             store._data_generation = getattr(store, "_data_generation", 0) + 1  # noqa: SLF001
             store._data["past_cycles"] = []  # noqa: SLF001
@@ -702,9 +702,9 @@ async def test_a_rename_during_the_sweep_is_rebuilt_before_it_is_marked_done(
     real = store.async_rebuild_envelope
     rebuilt: list[str] = []
 
-    async def rename_during_a(name: str) -> bool:
+    async def rename_during_a(name: str, **kwargs: Any) -> bool:
         rebuilt.append(name)
-        out = await real(name)
+        out = await real(name, **kwargs)
         if name == "A":  # the user renames B to C meanwhile
             store._data["profiles"]["C"] = store._data["profiles"].pop("B")  # noqa: SLF001
             for c in store._data["past_cycles"]:  # noqa: SLF001
@@ -740,7 +740,7 @@ async def test_a_superseded_rebuild_stays_pending_in_the_sweep(
     store._data.pop(CUT_SHORT_REBUILD_KEY, None)  # noqa: SLF001
     calls = {"n": 0}
 
-    async def superseded_every_time(name: str) -> bool:
+    async def superseded_every_time(name: str, **_kwargs: Any) -> bool:
         calls["n"] += 1
         gens = store.__dict__.setdefault("_envelope_rebuild_generation", {})
         gens[name] = gens.get(name, 0) + 2  # this build, then a newer one started

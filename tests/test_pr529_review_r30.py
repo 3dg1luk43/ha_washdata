@@ -22,9 +22,18 @@ from custom_components.ha_washdata.suggestion_engine import OWNER_OPERATIONAL
 
 
 class _FailingEngine:
-    """A suggestion engine snapshot whose every scan raises."""
+    """A suggestion engine snapshot whose every scan after the two corrections
+    raises: they run first (PR #558 review), then the operational pass withdraws,
+    then a later pass fails."""
 
-    def __getattr__(self, _name: str) -> Any:
+    _CORRECTIONS = frozenset(
+        {"generate_standby_floor_suggestions", "generate_start_threshold_suggestions"}
+    )
+
+    def __getattr__(self, name: str) -> Any:
+        if name in self._CORRECTIONS:
+            return lambda *_a, **_k: {}
+
         def fail(*_a: Any, **_k: Any) -> Any:
             raise RuntimeError("scan failed")
 

@@ -139,7 +139,7 @@ const _WD_TRIGGERS = [
 ];
 
 // Detector states that mean "a cycle is in flight". Single source for the device
-// bar dot, the status header and the pause/resume/force-stop controls -- these
+// bar dot, the status header and the pause/resume/finish/cancel controls -- these
 // used to be three hand-copied lists and the controls one had drifted (it was
 // missing 'paused', so an auto-paused cycle showed no buttons at all).
 const _ACTIVE_STATES = ['running', 'starting', 'paused', 'user_paused', 'ending', 'anti_wrinkle'];
@@ -218,7 +218,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'min_power', label: 'Minimum Power', unit: 'W', type: 'number', step: 0.1, min: 0, def: 2.0, basic: true,
         doc: 'The idle floor. Unless you set them, the Start Threshold defaults just above it and the Stop Threshold to 60% of it, so readings below it do not start a cycle. Raise it if the idle draw of the plug or standby LEDs starts cycles.' },
       { key: 'off_delay', label: 'Off Delay', unit: 's', type: 'number', min: 0, def: 180, basic: true,
-        doc: 'How long power must stay low before the cycle is finished. Power coming back within this time continues the cycle. Dishwashers can be idle 20-60 min while drying, so set it longer than that.' },
+        doc: 'The shortest time power must stay low before the cycle is finished; power coming back sooner continues it. Unmatched cycles wait for the longer of this and Min Off Gap; on a matched program, its learned pauses can shorten that wait to as little as this.' },
       { key: 'linked_device', label: 'Group Under Device', type: 'device',
         doc: 'Optional. Show this WashData device under another device (e.g. the smart plug) in Home Assistant, as "Connected via ...".' },
     ] },
@@ -242,7 +242,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'stop_threshold_w', label: 'Stop Threshold', unit: 'W', type: 'number', step: 0.1, min: 0, clearable: true,
         doc: 'Power must fall below this before the off delay starts counting. Keep it below the Start Threshold. Too high, and low-power phases (rinse holds, anti-crease) start the end countdown by mistake.' },
       { key: 'min_off_gap', label: 'Min Off Gap', unit: 's', type: 'number', min: 0,
-        doc: 'An off period shorter than this does not split a cycle, so soak pauses stay in one wash. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.' },
+        doc: 'Unmatched cycles wait this long in a quiet period (or Off Delay, if longer) before finishing, so soak pauses stay in one wash; on a matched program, its learned pauses can end it as soon as Off Delay. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.' },
     ] },
     { sub: 'Cycle Start', fields: [
       { key: 'start_duration_threshold', label: 'Start Duration', internal: true, unit: 's', type: 'number', min: 0, def: 5,
@@ -250,7 +250,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'start_energy_threshold', label: 'Start Energy', internal: true, unit: 'Wh', type: 'number', step: 0.01, min: 0, def: 0.2,
         doc: 'Energy the appliance must use before the cycle counts as running. A short power spike uses little energy, so it does not start a cycle.' },
       { key: 'completion_min_seconds', label: 'Min Cycle Duration', unit: 's', type: 'number', min: 0, def: 600,
-        doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification.' },
+        doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length and at least 2.5 min (5 s on a pump).' },
       { key: 'curve_preroll_seconds', label: 'Curve Pre-roll', unit: 's', type: 'number', step: 10, min: 0, max: 600, def: 0,
         doc: 'Adds readings from failed start attempts to the front of a cycle, for machines that probe before starting (door lock, first fill). 300 s covers most; 0 = off. Recorded starts move earlier, so learned durations drift for a while.' },
     ] },
@@ -270,7 +270,7 @@ const _SETTINGS_SECTIONS = [
   { id: 'matching', label: 'Matching', intro: 'How finished cycles are matched to learned profiles and labelled.', notDeviceTypes: ['other'], groups: [
     { sub: 'Match Scoring', fields: [
       { key: 'profile_match_threshold', label: 'Match Threshold', type: 'number', step: 0.01, min: 0, max: 1, def: 0.4,
-        doc: 'Live match score a cycle needs before Smart Termination or the anti-crease finish may end it early. It does not change the shown program. Raise it if weak matches end cycles early; lower it if clear matches wait the off delay.' },
+        doc: 'Similarity a live match needs before Smart Termination or the anti-crease finish may end the cycle early; the shown program is not affected. Raise it if weak matches end cycles early, lower it if clear matches wait the off delay.' },
       { key: 'profile_match_interval', label: 'Match Interval', internal: true, unit: 's', type: 'number', min: 0,
         doc: 'How often to match a running cycle against profiles. Default 300 s (5 min).' },
     ] },
@@ -286,10 +286,15 @@ const _SETTINGS_SECTIONS = [
         doc: 'Which kinds of cycles shape each program\'s curve and matching. Unticking a kind deletes nothing; useful if you do not trust imported data. Statistics always count only this machine\'s cycles. Unticking all is ignored.' },
     ] },
     { sub: 'Auto-Labeling', fields: [
-      { key: 'auto_label_confidence', label: 'Auto-Label Confidence', type: 'number', step: 0.01, min: 0, max: 1, def: 0.9,
-        doc: 'Match score at cycle end at or above which the program is labelled without asking. Raise it for more certainty; lower it to label more cycles automatically. Keep it above Learning Confidence.' },
-      { key: 'learning_confidence', label: 'Learning Confidence', internal: true, type: 'number', step: 0.01, min: 0, max: 1, def: 0.6,
-        doc: 'Lowest match score for labelling a finished cycle. A clear winner is labelled; a close call goes to the review queue in Cycles. Below this, nothing is labelled or asked. Keep it below Auto-Label Confidence.' },
+      { key: 'auto_label_confidence', label: 'Auto-Label Similarity', type: 'number', step: 0.01, min: 0, max: 1, def: 0.9,
+        doc: 'At or above this similarity at cycle end, the program is labelled without asking; raise it for more certainty, lower it to label more cycles. Keep it above Learning Similarity.' },
+      { key: 'learning_confidence', label: 'Learning Similarity', internal: true, type: 'number', step: 0.01, min: 0, max: 1, def: 0.6,
+        doc: 'Lowest similarity at which a finished cycle is labelled (a clear winner) or sent to the review queue in Cycles (a close call); below it, nothing is labelled or asked. Keep it below Auto-Label Similarity.' },
+    ] },
+    // #565: anomaly marks compare a cycle with its program's curve.
+    { sub: 'Anomaly Marks', fields: [
+      { key: 'artifact_min_duration', label: 'Minimum Anomaly Length', unit: 's', type: 'number', min: 0, max: 1800, def: 0,
+        doc: 'Shortest pause, dip or spike marked as an anomaly on a cycle. 0 keeps the built-in 25 to 45 s; raise it (for example to 120 s) if normal short pauses get marked.' },
     ] },
   ] },
   { id: 'timing', label: 'Timing & Watchdog', intro: 'Background cadence, the offline watchdog and housekeeping.', groups: [
@@ -338,7 +343,7 @@ const _SETTINGS_SECTIONS = [
     { key: 'delay_timeout_hours', label: 'Timeout Hours', unit: 'h', type: 'number', step: 0.5, min: 0, def: 8.0,
       doc: 'Give up waiting for a delayed start after this many hours and return to idle.' },
   ] },
-  { id: 'triggers', label: 'Triggers & Door', intro: 'Optional extras: end trigger, door sensor, pause switch and unload reminder.', groups: [
+  { id: 'triggers', label: 'Triggers & Door', intro: 'Optional extras: end trigger, door sensor, pause switch and unload confirmation.', groups: [
     { sub: 'External End Trigger', fields: [
       { key: 'external_end_trigger', label: 'External Trigger Entity', type: 'entity', domain: 'binary_sensor',
         doc: 'Optional binary sensor that ends the cycle when it turns on, in addition to power-based detection (e.g. a "finished" contact or another integration). Leave empty to turn it off.' },
@@ -357,16 +362,13 @@ const _SETTINGS_SECTIONS = [
       { key: 'switch_entity', label: 'Switch Entity', type: 'entity', domain: 'switch',
         doc: 'Optional switch turned off on pause and back on when resuming, with "Pause Also Cuts Power".' },
     ] },
-    { sub: 'Unload Reminder', fields: [
-      { key: 'notify_unload_delay_minutes', label: 'Unload Nag Delay', unit: 'min', type: 'number', min: 0, def: 60, basic: true,
-        doc: 'Minutes after a cycle ends before the "unload the machine" reminder. 0 disables it.' },
-      { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
-        doc: 'Resend the unload reminder every "Unload Nag Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app). Needs a Door Sensor Entity, an Unload Confirmation Entity, or "Confirm Unload Manually".' },
+    // Item 752: the reminder itself moved to Notifications > Unload Reminder.
+    { sub: 'Unload Confirmation', fields: [
       { key: 'unload_confirm_entity', label: 'Unload Confirmation Entity', type: 'entity',
         domains: ['event', 'button', 'input_button', 'binary_sensor', 'sensor', 'input_boolean', 'switch', 'scene', 'tag'],
-        doc: 'Optional. Any entity that confirms the load was taken out, for machines without a door sensor (a button, input_button, motion sensor, scene). Every state change counts except turning off or unavailable. Also enables the unload reminder.' },
-      { key: 'unload_track_without_door', label: 'Confirm Unload Manually', type: 'checkbox',
-        doc: 'Run the unload reminder without a door sensor or confirmation entity. Confirm the unload from your own automation with the "Mark Unloaded" button or the ha_washdata.mark_unloaded service. Ignored when a Door Sensor Entity is set.' },
+        doc: 'Optional entity that confirms the load was taken out on machines without a door sensor, such as a button, input_button, motion sensor or scene. Any state change counts except to off or unavailable.' },
+    ] },
+    { sub: 'Pump', fields: [
       { key: 'pump_stuck_duration', label: 'Pump Stuck Duration', unit: 's', type: 'number', min: 0, def: 1800,
         onlyDeviceType: 'pump', doc: 'How long a pump may run nonstop before the stuck-pump event fires.' },
     ] },
@@ -379,10 +381,12 @@ const _SETTINGS_SECTIONS = [
         doc: 'notify.* services to call when a cycle finishes. Leave empty for none.' },
       { key: 'notify_live_services', label: 'Live Progress Services', basic: true, type: 'entitylist', domain: 'notify', placeholder: 'add a notify service…',
         doc: 'notify.* services for live progress updates while a cycle runs. Leave empty to turn them off.' },
-      { key: 'notify_people', label: 'People (for Only When Home)', type: 'entitylist', domain: 'person', placeholder: 'add a person…',
-        doc: 'person.* entities that "Notify Only When Home" checks.' },
-      { key: 'notify_only_when_home', label: 'Notify Only When Home', type: 'checkbox',
-        doc: 'Only notify when at least one of the people above is home.' },
+      // #555: one notification per cycle on a Live Progress phone instead of three.
+      { key: 'notify_live_replaces_cards', label: 'Live Progress Replaces Start/Finish Cards', type: 'checkbox', basic: true,
+        doc: 'Phones in Live Progress Services get the live notification instead of separate start and finished ones: its first update alerts, and at the end it alerts again with the finished message and stays. Other services keep theirs, and the start notification still goes out until the appliance has a program.' },
+      // Item 544: a set list alone turns the presence check on (the checkbox went in 0.6.3).
+      { key: 'notify_people', label: 'Notify Only When One of These People Is Home', type: 'entitylist', domain: 'person', placeholder: 'add a person…',
+        doc: 'Notifications wait until at least one of these people is home. Leave empty to always notify.' },
     ] },
     { sub: 'Timing', fields: [
       { key: 'notify_before_end_minutes', label: 'Pre-End Alert', unit: 'min', type: 'number', min: 0, def: 0,
@@ -427,6 +431,29 @@ const _SETTINGS_SECTIONS = [
         doc: 'If the price per kWh is at or above this when a cycle starts, add a peak-rate tip to the start notification. 0 or blank disables it.' },
       { key: 'peak_rate_message', label: 'Peak-Rate Message', type: 'text', def: '', placeholder: 'Running at peak rate ({price}/kWh).',
         doc: 'Custom text for the peak-rate tip. Template variables: {device}, {price}. Blank uses the default.' },
+    ] },
+    // Item 752: works on its own; the door sensor and the confirmation entity
+    // (Triggers & Door) confirm the unload too.
+    { sub: 'Unload Reminder', fields: [
+      { key: 'notify_unload_enabled', label: 'Unload Reminder', type: 'checkbox', basic: true,
+        doc: 'After a finished cycle, remind you to take the load out. Confirm with "Unloaded" on the notification (mobile app), the Mark Unloaded button, a Door Sensor Entity or an Unload Confirmation Entity (Triggers & Doors).' },
+      { key: 'notify_unload_delay_minutes', label: 'Reminder Delay', unit: 'min', type: 'number', min: 1, def: 60, basic: true,
+        doc: 'Minutes after a cycle ends before the reminder, and between repeats.' },
+      { key: 'notify_unload_repeat', label: 'Repeat Until Unloaded', type: 'checkbox',
+        doc: 'Resend the reminder every "Reminder Delay" minutes until the unload is confirmed or you tap "Stop reminding" (mobile app). If the phone\'s owner is away, it shows "Remind me at home" instead: their phones go quiet and get one reminder when they arrive.' },
+      { key: 'notify_unload_max_reminders', label: 'Maximum Reminders', type: 'number', min: 0, def: 48,
+        doc: 'The most reminders for one load. 0 means no limit: it waits until the unload is confirmed.' },
+      { key: 'notify_unload_message', label: 'Reminder Message', type: 'textarea', def: '{device} finished {duration} min ago - laundry is still inside.',
+        doc: 'Body of the reminder, with {device}, {duration} (minutes since the end), {duration_hm} (1 h 05 min) and {delay} (the Reminder Delay). Any other variable falls back to the default text.' },
+    ] },
+    // #563: a card while a manual recording runs, and a warning when one is forgotten.
+    { sub: 'Manual Recording', fields: [
+      { key: 'notify_recording_enabled', label: 'Recording Notification', type: 'checkbox',
+        doc: 'While a manual recording runs, keep a notification on the Live Progress phones (mobile app) with the time recorded, what the appliance is doing and a Stop Recording button. Android counts the time up on its own; the text is updated only when the appliance starts or stops drawing power.' },
+      { key: 'notify_recording_warn_hours', label: 'Warn After', unit: 'h', type: 'number', min: 0, def: 8,
+        doc: 'When a recording runs this long, and again after each further period, post a reminder in the Home Assistant sidebar and alert the phones: the recording notification, or the Finish phones when it is off. 0 turns the warning off.' },
+      { key: 'notify_recording_message', label: 'Recording Message', type: 'textarea', def: '{device} is recording: {activity}, {power} W.',
+        doc: 'Text of the recording notification, with {device}, {activity} (running or idle), {power} (watts at the update) and {elapsed} (1 h 05 min; iOS shows no running clock). Any other variable falls back to the default text.' },
     ] },
     { sub: 'Cycle Timers', fields: [
       { key: 'notify_cycle_timers', label: 'Cycle Timers', type: 'timerlist',
@@ -478,7 +505,47 @@ const _PG_MATCH_DEFAULTS = {
 // DERIVES from more than one setting. They are not violations - nothing here is
 // misconfigured - so they render as a neutral note rather than an error with a
 // fix button, and they never contribute to the section conflict dots.
+// The keys a safety fix writes (register item 720, const.CORRECTION_KEYS): never muted.
+const _CORRECTION_KEYS = new Set(['stop_threshold_w', 'start_threshold_w', 'power_off_threshold_w', 'anti_wrinkle_max_power']);
+// const.RETIRED_OPTION_KEYS (tests/test_item_544_only_when_home_merge.py pins the copy):
+// a save drops them, so a settings-history row for one offers no Revert.
+const _RETIRED_OPTION_KEYS = new Set([
+  'notify_service', 'notify_events', 'notify_fire_events', 'duration_tolerance',
+  'anti_wrinkle_exit_power', 'profile_unmatch_threshold', 'sampling_interval',
+  'ml_training_hour', 'ml_training_min_cycles', 'ml_training_interval_days',
+  'external_end_trigger_enabled', 'notify_only_when_home', 'end_repeat_count',
+  'smoothing_window', 'profile_duration_tolerance', 'max_past_cycles',
+  'max_full_traces_per_profile', 'max_full_traces_unlabeled', 'enable_phase_matching',
+  'auto_merge_gap_seconds', 'auto_merge_lookback_hours', 'unload_track_without_door',
+]);
+
+// Register item 720: end settings are no longer suggested, so a value changed from
+// its default (often by an earlier Apply all) shows the default under the field.
+// Stop and Start follow Min Power when unset, Power-Off is learned, and Min Power's
+// default is the value the entry was set up with: no note.
+const _END_DEFAULT_NOTE_KEYS = ['off_delay', 'min_off_gap', 'end_energy_threshold', 'anti_wrinkle_max_power'];
+function _endDefault(key, ctx) {
+  const d = ctx && ctx.defaults && ctx.defaults[key] != null ? ctx.defaults[key] : (_FIELD_BY_KEY[key] || {}).def;
+  return d == null || d === '' ? null : d;
+}
+function _endChanged(key, v, ctx) {
+  const d = _endDefault(key, ctx);
+  const cur = v[key];
+  if (d == null || cur == null || cur === '') return false;
+  const a = parseFloat(cur), b = parseFloat(d);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.abs(a - b) > 1e-9 : String(cur) !== String(d);
+}
+
 const _SETTING_NOTES = [
+  {
+    keys: _END_DEFAULT_NOTE_KEYS,
+    check: (v, ctx) => _END_DEFAULT_NOTE_KEYS.some(k => _endChanged(k, v, ctx)),
+    fieldNotes: (v, ctx) => Object.fromEntries(_END_DEFAULT_NOTE_KEYS.filter(k => _endChanged(k, v, ctx)).map(k => {
+      const unit = (_FIELD_BY_KEY[k] || {}).unit;
+      const value = `${_endDefault(k, ctx)}${unit ? ` ${unit}` : ''}`;
+      return [k, { msgKey: 'note.end_setting.default', msgVars: { value }, msgFb: `Default: ${value}` }];
+    })),
+  },
   {
     // #445: the detector waits max(off_delay, min_off_gap), so a min_off_gap
     // above off_delay silently governs the end of the cycle. The reporter set
@@ -491,6 +558,21 @@ const _SETTING_NOTES = [
         msgKey: 'note.off_delay.effective',
         msgVars: { eff: v.min_off_gap, gap: v.min_off_gap, delay: v.off_delay },
         msgFb: `A finished cycle actually waits ${v.min_off_gap} s, not ${v.off_delay} s: Min Off Gap (${v.min_off_gap} s) is longer and takes precedence.`,
+      },
+    }),
+  },
+  {
+    // The mirror case: the detector waits max(off_delay, min_off_gap), so an Off
+    // Delay above Min Off Gap governs, and cycles closer than it are joined. A
+    // legitimate setting (a pump's and a Threshold Device's defaults, the pump's
+    // Off Delay suggestion), so a note, not a conflict (PR #558 review).
+    keys: ['off_delay', 'min_off_gap'],
+    check: v => v.off_delay != null && v.min_off_gap != null && v.off_delay > v.min_off_gap,
+    fieldNotes: v => ({
+      off_delay: {
+        msgKey: 'conflict.off_delay.off_delay',
+        msgVars: { off_delay: v.off_delay, gap: v.min_off_gap },
+        msgFb: `Off Delay (${v.off_delay} s) exceeds Min Off Gap (${v.min_off_gap} s); consecutive cycles may merge`,
       },
     }),
   },
@@ -586,15 +668,9 @@ const _SETTING_CONFLICTS = [
       stop_threshold_w:      { msgKey: 'conflict.power_off.stop',      msgVars: {pot: v.power_off_threshold_w}, msgFb: `Must be above Power Off Threshold (${v.power_off_threshold_w} W)`, fixVal: +(v.power_off_threshold_w * 1.67).toFixed(1) },
     }),
   },
-  {
-    // off_delay <= min_off_gap (effective_off_delay = max(off_delay, min_off_gap))
-    keys: ['off_delay', 'min_off_gap'],
-    check: v => v.off_delay != null && v.min_off_gap != null && v.off_delay > v.min_off_gap,
-    fieldErrors: v => ({
-      off_delay:  { msgKey: 'conflict.off_delay.off_delay', msgVars: {gap: v.min_off_gap},  msgFb: `Off Delay (${v.off_delay} s) overrides Min Off Gap (${v.min_off_gap} s); cycles within the gap may merge`, fixVal: v.min_off_gap },
-      min_off_gap: { msgKey: 'conflict.off_delay.gap',     msgVars: {delay: v.off_delay},  msgFb: `Min Off Gap should be at least Off Delay (${v.off_delay} s)`, fixVal: v.off_delay },
-    }),
-  },
+  // (Off Delay above Min Off Gap is a note, _SETTING_NOTES: the detector waits the
+  // longer of the two, and a pump's or Threshold Device's defaults are 180 s over
+  // 60 s, PR #558 review.)
   {
     // watchdog_interval >= 2 * sampling_interval (avoid false-zero injections). The
     // sampling interval is the device type's cadence, not a setting since 0.5.9: it
@@ -632,7 +708,7 @@ const _SETTING_CONFLICTS = [
     check: v => v.learning_confidence != null && v.profile_match_threshold != null && v.learning_confidence < v.profile_match_threshold,
     fieldErrors: v => ({
       learning_confidence:    { msgKey: 'conflict.confidence.learning',  msgVars: {match: v.profile_match_threshold}, msgFb: `Must be at or above Match Threshold (${v.profile_match_threshold})`, fixVal: +(v.profile_match_threshold).toFixed(2) },
-      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_learning', msgVars: {lc: v.learning_confidence}, msgFb: `Must be at or below Learning Confidence (${v.learning_confidence})`, fixVal: +(v.learning_confidence).toFixed(2) },
+      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_learning', msgVars: {lc: v.learning_confidence}, msgFb: `Must be at or below Learning Similarity (${v.learning_confidence})`, fixVal: +(v.learning_confidence).toFixed(2) },
     }),
   },
   {
@@ -640,7 +716,7 @@ const _SETTING_CONFLICTS = [
     keys: ['profile_match_threshold', 'auto_label_confidence'],
     check: v => v.profile_match_threshold != null && v.auto_label_confidence != null && v.profile_match_threshold > v.auto_label_confidence,
     fieldErrors: v => ({
-      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_auto', msgVars: {alc: v.auto_label_confidence}, msgFb: `Must be at or below Auto-Label Confidence (${v.auto_label_confidence})`, fixVal: +(v.auto_label_confidence).toFixed(2) },
+      profile_match_threshold: { msgKey: 'conflict.confidence.match_for_auto', msgVars: {alc: v.auto_label_confidence}, msgFb: `Must be at or below Auto-Label Similarity (${v.auto_label_confidence})`, fixVal: +(v.auto_label_confidence).toFixed(2) },
       auto_label_confidence:   { msgKey: 'conflict.confidence.auto',           msgVars: {match: v.profile_match_threshold}, msgFb: `Must be at or above Match Threshold (${v.profile_match_threshold})`, fixVal: +(v.profile_match_threshold).toFixed(2) },
     }),
   },
@@ -1111,6 +1187,7 @@ a.wd-btn { text-decoration: none; }
   padding: 2px 7px; border-radius: 10px; white-space: nowrap;
 }
 .wd-sug-chip-obs { background: rgba(255,152,0,.22); }
+.wd-sug-chip-fix { background: rgba(244,67,54,.18); }
 .wd-sug-val { font-weight: 700; flex-shrink: 0; }
 .wd-sug-impact-line { flex-basis: 100%; font-size: .86em; opacity: .70; font-style: italic; margin-top: 2px; }
 .wd-confirm-list { margin: 0 0 12px; padding-left: 18px; max-height: 50vh; overflow-y: auto; }
@@ -1818,25 +1895,16 @@ function _haErrText(e) {
   return _wsErrText(e);
 }
 
-// HA's blueprint/list returns only an installed blueprint's metadata, so "the same
-// version" is judged on what that carries: name, description, source and the
-// inputs (keys, and which have a default). A trigger- or action-only change
-// between two versions is not visible from here (#478).
-function _bpSameMetadata(md, b) {
-  const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-  if (norm(md.name) !== norm(b.name) || norm(md.description) !== norm(b.description)
-      || norm(md.source_url) !== norm(b.source_url)) return false;
-  const theirs = [];
-  const walk = inputs => {
-    for (const [k, v] of Object.entries(inputs || {})) {
-      const spec = (v && typeof v === 'object') ? v : {};
-      if (spec.input && typeof spec.input === 'object') walk(spec.input);  // a section
-      else theirs.push(k + ('default' in spec ? '=' : ''));
-    }
-  };
-  walk(md.input);
-  const ours = (b.inputs || []).map(i => i.key + (i.has_default ? '=' : ''));
-  return theirs.sort().join('|') === ours.sort().join('|');
+// The characters a store upload converts (store_client.clean_english, item 751):
+// phone keyboards' quotes, dashes and spaces, the ellipsis and the degree sign.
+function _cleanStoreName(s) {
+  return String(s)
+    .replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2103/g, '\u00b0C');
 }
 
 function _esc(s) {
@@ -2172,13 +2240,22 @@ function _field(f, value, extra) {
     const reason = sugReason ? _tip(sugReason) : '';
     const nowNote = value != null && value !== '' ? ` <span style="opacity:.6;font-size:.9em">${t('suggestion.now_value', {v: `${value}${_u}`}, '(now {v})')}</span>` : '';
     const impact = _sugImpact(t, key, classicVal, value);
-    const useBtn = `<button type="button" class="wd-sug-use" data-sugkey="${key}" data-sugval="${_esc(classicVal)}">${extra.useBtnLabel || 'Use'}</button>`;
+    // A safety fix (#458 / #527, register item 720): "Apply fix" writes it with its
+    // pair through the Apply preview; it cannot be muted.
+    const isFix = !!sug.correction;
+    const fixTip = _esc(extra.tText ? extra.tText('tip.sug_safety_fix', {}, "Fixes a setting that keeps this appliance's cycles from ending or starting, and cannot be muted.") : '');
+    const useBtn = isFix
+      ? `<button type="button" class="wd-sug-use" data-action="sug-apply-fix">${_esc(t('btn.apply_fix', {}, 'Apply fix'))}</button>`
+      : `<button type="button" class="wd-sug-use" data-sugkey="${key}" data-sugval="${_esc(classicVal)}">${extra.useBtnLabel || 'Use'}</button>`;
     // #343: a "mute" button on each suggestion card so the user can tell the
     // auto-tuner to stop proposing this setting (e.g. a threshold that breaks an
     // anti-crease-tuned device).
     const lockTitle = _esc(t('btn.mute_suggestion', {}, "Stop suggesting this setting"));
-    const lockBtn = key ? `<button type="button" class="wd-sug-lock" data-suglock="${key}" title="${lockTitle}" aria-label="${lockTitle}">🔕</button>` : '';
-    sugHtml = `<div class="wd-sug"><span class="wd-sug-chip wd-sug-chip-obs">💡 ${_esc(t('suggestion.observed_label', {}, 'Observed'))}</span><span class="wd-sug-val">${_esc(classicVal)}${_u}</span>${nowNote}${useBtn}${reason}${lockBtn}${impact ? `<div class="wd-sug-impact-line">${_esc(impact)}</div>` : ''}</div>`;
+    const lockBtn = key && !isFix && !_CORRECTION_KEYS.has(key) ? `<button type="button" class="wd-sug-lock" data-suglock="${key}" title="${lockTitle}" aria-label="${lockTitle}">🔕</button>` : '';
+    const chip = isFix
+      ? `<span class="wd-sug-chip wd-sug-chip-fix" title="${fixTip}">🛠 ${_esc(t('lbl.sug_safety_fix', {}, 'Required fix'))}</span>`
+      : `<span class="wd-sug-chip wd-sug-chip-obs">💡 ${_esc(t('suggestion.observed_label', {}, 'Observed'))}</span>`;
+    sugHtml = `<div class="wd-sug">${chip}<span class="wd-sug-val">${_esc(classicVal)}${_u}</span>${nowNote}${useBtn}${reason}${lockBtn}${impact ? `<div class="wd-sug-impact-line">${_esc(impact)}</div>` : ''}</div>`;
   }
   // Accessible name for the control: the <label> is not tied to it (audit UI-05).
   if (labelText && input) {
@@ -2701,6 +2778,16 @@ class HaWashdataPanel extends HTMLElement {
       if (this._unsavedSettingsCount()) { e.preventDefault(); e.returnValue = ''; }
     };
     window.addEventListener('beforeunload', this._onBeforeUnload);
+    // A reload or a closed tab never reaches disconnectedCallback, so a delete still
+    // in its Undo window was dropped and the row came back (#552). Only the
+    // synchronous part of a commit runs here, so each commit sends its requests
+    // before its first await.
+    this._onPageHide = () => { this._flushPendingDeletes(); };
+    window.addEventListener('pagehide', this._onPageHide);
+    // The Companion app can be killed without a pagehide; a hidden page commits too
+    // (Undo is lost only when the page is hidden inside its 10 s window).
+    this._onVisibilityHidden = () => { if (document.visibilityState === 'hidden') this._flushPendingDeletes(); };
+    document.addEventListener('visibilitychange', this._onVisibilityHidden);
     // Rotating a phone or opening the on-screen keyboard changes the usable height
     // without always firing a window resize.
     if (window.visualViewport) window.visualViewport.addEventListener('resize', this._onResize);
@@ -2745,6 +2832,8 @@ class HaWashdataPanel extends HTMLElement {
     }
     if (this._onOutboundClick) { window.removeEventListener('click', this._onOutboundClick, true); this._onOutboundClick = null; }
     if (this._onBeforeUnload) { window.removeEventListener('beforeunload', this._onBeforeUnload); this._onBeforeUnload = null; }
+    if (this._onPageHide) { window.removeEventListener('pagehide', this._onPageHide); this._onPageHide = null; }
+    if (this._onVisibilityHidden) { document.removeEventListener('visibilitychange', this._onVisibilityHidden); this._onVisibilityHidden = null; }
     this._stopPoll();
     if (this._hassUpdateThrottle) { clearTimeout(this._hassUpdateThrottle); this._hassUpdateThrottle = null; }
     if (this._pgRestartRetryTimer) { clearTimeout(this._pgRestartRetryTimer); this._pgRestartRetryTimer = null; }
@@ -3189,10 +3278,31 @@ class HaWashdataPanel extends HTMLElement {
   // one-shot jobs whose WS command now starts a task instead of holding the
   // request open (audit PLATFORM-05 / STORE-10); the header pill shows progress.
   async _awaitTask(taskId) {
+    // A failed result read (a reconnect) is retried for ~30 s before the bare
+    // event is returned, so a finished job is not reported failed for a lost read;
+    // a failed poll of a running job likewise before it is reported.
+    let failedReads = 0;
     for (let i = 0; i < 7200 && taskId; i++) {
       const known = (this._tasks || {})[taskId];
       let snap = known && known.state !== 'running' ? known : null;
-      if (!snap) snap = await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId });
+      // A subscription event carries no result: fetch the stored one (PR #558 review).
+      if (snap && snap.result === undefined && snap.state !== 'error') {
+        try { snap = (await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId })) || snap; } catch (_) {
+          if (++failedReads < 30) { await new Promise(res => setTimeout(res, 1000)); continue; }
+          // Finished, its result never read: marked, so a caller does not read the
+          // missing result as a failure (PR #558 review).
+          snap = { ...snap, result_unread: true };
+        }
+      }
+      if (!snap) {
+        // The running-task poll is retried the same way: a detached job keeps
+        // going through a reconnect (PR #558 review).
+        // A task the registry no longer knows is not waited for.
+        try { snap = await this._ws({ type: `${_DOMAIN}/get_task_result`, task_id: taskId }); failedReads = 0; } catch (e) {
+          if ((e && e.code) !== 'not_found' && ++failedReads < 30) { await new Promise(res => setTimeout(res, 1000)); continue; }
+          throw e;
+        }
+      }
       if (snap && snap.state && snap.state !== 'running') {
         if (snap.state === 'error') throw new Error(snap.error || 'error');
         return snap;
@@ -3289,12 +3399,6 @@ class HaWashdataPanel extends HTMLElement {
         // A manual analysis superseded on every run (options saved, data replaced).
         e.message = this._tText('msg.analysis_superseded', {},
           'Settings or cycle data changed during the analysis. Run it again.');
-      } else if (e && e.code === 'analysis_check_failed') {
-        // The manual analysis's joint timing check could not run (PR #529
-        // review). Unlike end_gate_check_failed, earlier passes may have stored
-        // suggestions, so this does not say nothing was saved.
-        e.message = this._tText('msg.analysis_check_failed', {},
-          'The suggested timing settings could not be checked against this appliance\'s pauses. Run it again.');
       } else if (e && e.code === 'cycles_changed') {
         // Apply refused after it had cleared the suggestions (PR #529 review): the
         // next Apply finds none, so the user has to analyse again.
@@ -3576,10 +3680,22 @@ class HaWashdataPanel extends HTMLElement {
   // D3: fetch the next page and append (deduping by id so optimistic removals or
   // overlaps never double up). Preserves the current client-side sort/filter.
   async _loadMoreCycles(entryId) {
-    // One request advances both cursors; a list with nothing left just gets an
-    // empty window back.
-    const res = await this._ws({ type: `${_DOMAIN}/get_device_cycles`, entry_id: entryId, limit: _CYCLE_PAGE_SIZE, offset: this._cycleOffset, imported_offset: this._importedOffset });
-    if (!this._isActiveEntry(entryId)) return;
+    let res;
+    for (;;) {
+      // A delete batch moves rows up server-side before its cursor step lands:
+      // wait for it (PR #558 review).
+      while (this._cycleDeletes && this._cycleDeletes.size) {
+        await Promise.allSettled([...this._cycleDeletes]);
+      }
+      const epoch = this._cycleDeleteEpoch || 0;
+      // One request advances both cursors; a list with nothing left just gets an
+      // empty window back.
+      res = await this._ws({ type: `${_DOMAIN}/get_device_cycles`, entry_id: entryId, limit: _CYCLE_PAGE_SIZE, offset: this._cycleOffset, imported_offset: this._importedOffset });
+      if (!this._isActiveEntry(entryId)) return;
+      // A batch sent while this page was read may or may not be in it: read again
+      // from the stepped cursor (the id dedup keeps any overlap out).
+      if ((this._cycleDeleteEpoch || 0) === epoch) break;
+    }
     const more = res.cycles || [];
     const have = new Set(this._cycles.map(c => c.id));
     for (const c of more) if (!have.has(c.id)) this._cycles.push(c);
@@ -3625,6 +3741,8 @@ class HaWashdataPanel extends HTMLElement {
   async _fetchSettingsChangelog(entryId) {
     try {
       const r = await this._ws({ type: `${_DOMAIN}/get_settings_changelog`, entry_id: entryId });
+      // Another device's log does not replace the one on screen (PR #558 review).
+      if (!this._isActiveEntry(entryId)) return;
       this._settingsChangelog = r.changelog || [];
     } catch (_) { this._settingsChangelog = this._settingsChangelog || []; }
     const byKey = {};
@@ -3660,6 +3778,14 @@ class HaWashdataPanel extends HTMLElement {
     if (!e) return;
     this._undoBuffer.delete(token);
     if (e.timer) clearTimeout(e.timer);
+    // Committed early (the page was hidden, #552): its Undo can no longer work, so
+    // the toast offering it goes too.
+    if (this._toast && this._toast.actionToken === token) {
+      if (this._toastTimer) { clearTimeout(this._toastTimer); this._toastTimer = null; }
+      this._toast = null;
+      // Settings edits still only in the form DOM survive this repaint.
+      this._renderPreservingFormEdits();
+    }
     // Only mutate the visible list when we are still on the device the delete
     // belonged to — a stale outgoing-device response must never splice records
     // back into a different (newly selected) device's list.
@@ -3737,19 +3863,35 @@ class HaWashdataPanel extends HTMLElement {
       this._cycles = real; this._refCycles = ref;
     };
     // commit(): delete each record, tracking only the ones that actually failed
-    // so a mid-batch failure never resurrects successfully-deleted cycles.
+    // so a mid-batch failure never resurrects successfully-deleted cycles. Every
+    // request is sent before the first await: on pagehide nothing after it runs,
+    // and a sequential loop sent only the first of a bulk delete (#552).
     const commit = async () => {
       const failed = [];
-      for (const item of removed) {
-        try {
-          await this._ws({ type: `${_DOMAIN}/delete_cycle`, entry_id: eid, cycle_id: item.rec.id });
+      // "Load more" waits for this batch, and reads again if one overlapped its page
+      // (PR #558 review). The deletes are still all sent before the first await.
+      this._cycleDeleteEpoch = (this._cycleDeleteEpoch || 0) + 1;
+      const sent = Promise.allSettled(removed.map(item =>
+        this._ws({ type: `${_DOMAIN}/delete_cycle`, entry_id: eid, cycle_id: item.rec.id })));
+      let settle = () => {};
+      const batch = new Promise(r => { settle = r; });
+      (this._cycleDeletes ??= new Set()).add(batch);
+      let results;
+      try {
+        results = await sent;
+        results.forEach((r, i) => {
+          const item = removed[i];
+          if (r.status === 'rejected') { failed.push(item); return; }
           // A deleted row was inside the loaded window, so everything after it moved
           // up one place server-side; step the cursor back or "Load more" skips a row.
           if (this._isActiveEntry(eid)) {
             if (item.ref) this._importedOffset = Math.max(0, this._importedOffset - 1);
             else this._cycleOffset = Math.max(0, this._cycleOffset - 1);
           }
-        } catch (_) { failed.push(item); }
+        });
+      } finally {
+        this._cycleDeletes.delete(batch);
+        settle();
       }
       // The server rebuilt affected envelopes on delete; refresh the profile list
       // so the card power-signature curve reflects the removed cycle(s).
@@ -3983,6 +4125,50 @@ class HaWashdataPanel extends HTMLElement {
     return this._profileGroups;
   }
 
+  // #542: how often the appliance runs, one quiet line under the lifetime total.
+  _usageLine(mt) {
+    const usage = mt && mt.usage;
+    if (!usage || typeof usage !== 'object') return '';
+    const keys = ['30', '90', '365', 'all'];
+    // Kept in memory too: a browser that refuses storage keeps the choice for
+    // the session instead of snapping back (PR #558 review).
+    let range = keys.includes(this._usageRange) ? this._usageRange : '90';
+    if (!keys.includes(this._usageRange)) {
+      try { const r = localStorage.getItem('wd-usage-range'); if (keys.includes(r)) range = r; } catch (_) { /* private mode */ }
+      this._usageRange = range;
+    }
+    const u = usage[range] || {};
+    // One decimal, none when it is a whole number ("every 2 days", not "2.0"). The
+    // plural form is chosen from the same rounded value the text shows.
+    const shown = (v) => { const n = Number(v); return Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n) : Math.round(n * 10) / 10; };
+    const num = (v) => _fmtNum(shown(v), Number.isInteger(shown(v)) ? 0 : 1);
+    let text;
+    if (u.per_week == null) {
+      text = this._t('msg.usage_too_short', {}, 'Not enough history yet to show how often it runs.');
+    } else if (!u.count) {
+      text = this._t('msg.usage_none', {}, 'No cycles in this period.');
+    } else {
+      text = this._t('msg.usage_rate', { per_week: num(u.per_week), per_month: num(u.per_month), count: shown(u.per_week) },
+        `About ${num(u.per_week)} ${shown(u.per_week) === 1 ? 'cycle' : 'cycles'} a week (${num(u.per_month)} a month)`);
+      if (u.median_gap_days != null) {
+        // The gap is a median, so "typically", not "on average".
+        text += this._t('msg.usage_gap', { count: shown(u.median_gap_days), days: num(u.median_gap_days) },
+          `, typically every ${num(u.median_gap_days)} days`);
+      }
+    }
+    const labels = {
+      '30': this._t('lbl.usage_range_30', {}, 'last 30 days'),
+      '90': this._t('lbl.usage_range_90', {}, 'last 90 days'),
+      '365': this._t('lbl.usage_range_365', {}, 'last year'),
+      all: this._t('lbl.usage_range_all', {}, 'all history'),
+    };
+    const opts = keys.map(k => `<option value="${k}" ${k === range ? 'selected' : ''}>${labels[k]}</option>`).join('');
+    return `<div class="wd-usage-line" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">
+      <span class="wd-info">${text}</span>
+      <select id="wd-usage-range" class="wd-filter-select" aria-label="${_esc(this._tText('lbl.usage_range', {}, 'Period'))}">${opts}</select>
+    </div>`;
+  }
+
   // ── Device deep linking (#428) ────────────────────────────────────────────
   // `/ha-washdata?device=<entry_id|name>` opens the panel with that appliance
   // selected, so an automation's notification can link to the device it is about
@@ -4035,7 +4221,11 @@ class HaWashdataPanel extends HTMLElement {
   _unsavedSettingsCount() {
     if (this._tab !== 'settings' || !this.shadowRoot) return 0;
     this._snapshotFormToPending(this.shadowRoot);
-    return Object.keys(this._changedOptions(this._pendingSettings || {})).length;
+    // A staged off-screen cascade value is unsaved too: with the edits that caused
+    // it put back it was all that was left, and Save wrote it (PR #558 review).
+    return Object.keys(this._changedOptions({
+      ...(this._cascadePending || {}), ...(this._pendingSettings || {}),
+    })).length;
   }
 
   // Run `go` now, or once the user confirms discarding unsaved Settings edits.
@@ -4048,7 +4238,14 @@ class HaWashdataPanel extends HTMLElement {
       title: this._t('modal.discard_settings_title', {}, 'Discard unsaved changes?'),
       message: this._tText('modal.discard_settings_msg', {n}, `${n} setting change(s) are not saved yet. Leave Settings and discard them?`),
       okLabel: this._t('btn.discard', {}, 'Discard'),
-      onOk: () => { this._pendingSettings = {}; this._dirtyOptKeys = new Set(); go(); },
+      onOk: () => {
+        this._pendingSettings = {}; this._dirtyOptKeys = new Set();
+        // The off-screen cascade edits go too, and the saved baseline comes back:
+        // kept, a later Save from another section wrote them (PR #558 review).
+        if (this._preCascadeOpts) this._opts = this._preCascadeOpts;
+        this._cascadePending = {}; this._preCascadeOpts = null;
+        go();
+      },
     };
     this._render();
   }
@@ -4261,7 +4458,9 @@ class HaWashdataPanel extends HTMLElement {
           });
         } catch (_) { this._setupStatus = null; }
       } else if (this._tab === 'history' && this._historySub === 'maintenance') {
-        if (!this._maintenance) await this._fetchMaintenance(eid);
+        // Always fresh: usage is computed at request time, so a cached copy goes
+        // stale (PR #558 review). The page re-renders here anyway.
+        await this._fetchMaintenance(eid);
       } else if (this._tab === 'history') {
         await this._fetchCycles(eid);
         if (!this._profiles.length) await this._fetchProfiles(eid);
@@ -4327,7 +4526,7 @@ class HaWashdataPanel extends HTMLElement {
           this._autoLoading = false;
           if (this._tab === 'automations') this._render();
         });
-        await Promise.all([this._loadBlueprintCatalog(), this._loadInstalledBlueprints()]);
+        await this._loadBlueprintCatalog();
       } else if (this._tab === 'store') {
         try { const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid }); if (!this._isActiveEntry(eid)) return; this._opts = r.options || {}; } catch (_) {}
         if (!this._profiles.length) this._fetchProfiles(eid);  // needed for the import "merge into existing" dropdown
@@ -4414,10 +4613,14 @@ class HaWashdataPanel extends HTMLElement {
   }
 
   async _fetchMaintenance(eid) {
+    // A reply for a device the user has since left is dropped: with no cache, a slow
+    // one replaced the current device's records (PR #558 review).
     try {
       const r = await this._ws({ type: `${_DOMAIN}/get_maintenance_log`, entry_id: eid });
+      if (!this._isActiveEntry(eid)) return;
       this._maintenance = r || {};
     } catch (err) {
+      if (!this._isActiveEntry(eid)) return;
       console.warn('[WashData panel] maintenance fetch error -', _wsErrText(err), err);
       this._maintenance = { _error: String(err && err.message || err) };
     }
@@ -4789,6 +4992,20 @@ class HaWashdataPanel extends HTMLElement {
 
   // ── Busy / spinner infrastructure ───────────────────────────────────────────
 
+  // A store name needs a letter or a digit, or its id would be empty (item 747).
+  _showStoreNoLetterOrDigit(r) {
+    const vars = {value: r.value || ''};
+    this._showToast(this._tText('toast.store_no_letter_or_digit', vars,
+      `A name in the community store needs at least one letter or digit. Change "${vars.value}" and share again.`), 'error');
+  }
+
+  // The store takes a new brand, appliance or program only with English names (item 751).
+  _showStoreNotEnglish(r) {
+    const vars = {value: r.value || '', max: r.max || 60};
+    this._showToast(this._tText('toast.store_not_english', vars,
+      `The community store takes English only: letters A-Z, digits and ordinary punctuation, at most ${vars.max} characters. Change "${vars.value}" and share again.`), 'error');
+  }
+
   async _busyRun(key, fn) {
     this._busy.add(key);
     this._render();
@@ -4973,6 +5190,10 @@ class HaWashdataPanel extends HTMLElement {
     // keyboard focus to <body> (audit UI-04). Remember the control by its identity
     // so the matching control in the new DOM can take it back.
     const focusKeyBefore = (!this._modalFocusActive && sr0 && sr0.activeElement) ? _focusKey(sr0.activeElement) : null;
+    // The cycle dialog's Review form lives only in the DOM until Save Review: a
+    // repaint the user did not cause (a toast, a cycle event) rebuilt it from the
+    // saved review and wiped what was typed. Keep it first.
+    if (sr0) this._snapshotCycleReviewForm(sr0);
     // A Settings value being typed lives only in the field until the form is
     // snapshotted, so a re-render (a toast, a poll) put the rendered value back
     // under the user's cursor. Carry the focused field's typed text across. Only
@@ -5135,6 +5356,15 @@ class HaWashdataPanel extends HTMLElement {
     this._render();
   }
 
+  // A user edit of a setting: dirty, and counted per key, so an Apply in flight
+  // can tell an edit made while it ran from one it sent (PR #558 review).
+  _markOptEdited(key) {
+    if (!key) return;
+    this._dirtyOptKeys.add(key);
+    this._optEditRev = this._optEditRev || {};
+    this._optEditRev[key] = (this._optEditRev[key] || 0) + 1;
+  }
+
   // Snapshot the cycle-detail Review form into the modal state so any re-render
   // (e.g. toggling a comparison overlay, which triggers an async envelope fetch)
   // keeps unsaved profile/quality/golden/tags/notes. Mirrors the reads in the
@@ -5147,16 +5377,45 @@ class HaWashdataPanel extends HTMLElement {
     const nEl = sr.getElementById('wd-cyc-rev-notes');
     const lEl = sr.getElementById('wd-cyc-rev-label');
     if (!qEl && !gEl && !nEl && !lEl) return;  // review form not mounted
-    if (!m.ml) m.ml = {};
-    if (!m.ml.ml_review) m.ml.ml_review = {};
-    const rv = m.ml.ml_review;
-    if (qEl) rv.quality = qEl.value || '';
-    if (gEl) rv.golden = !!gEl.checked;
-    if (nEl) rv.notes = nEl.value || '';
-    rv.tags = Array.from(sr.querySelectorAll('.wd-cyc-rev-tag')).filter(cb => cb.checked).map(cb => cb.value);
+    // Only the dialog's own cycle: a dialog opened for another cycle must not
+    // take over the form still on screen.
+    const owner = (qEl || nEl || {}).dataset;
+    if (!owner || owner.revCid !== String(m.cycleId)) return;
+    // Only what the user changed since the form was painted: code that sets the
+    // dialog's state on purpose (an answer dropping the unsaved label) repaints
+    // next, and an untouched field must not read its old value back over it. A
+    // field written here is marked clean, so the next repaint leaves it to the state.
+    const selDefault = (s) => {
+      const o = Array.from(s.options).find(x => x.defaultSelected) || s.options[0];
+      return o ? o.value : '';
+    };
+    const selClean = (s) => {
+      const v = s.value;
+      Array.from(s.options).forEach(o => { o.defaultSelected = o.value === v; });
+      s.value = v;
+    };
+    const tagEls = Array.from(sr.querySelectorAll('.wd-cyc-rev-tag'));
+    const dirtyQ = !!qEl && qEl.value !== selDefault(qEl);
+    const dirtyG = !!gEl && gEl.checked !== gEl.defaultChecked;
+    const dirtyN = !!nEl && nEl.value !== nEl.defaultValue;
+    const dirtyT = tagEls.some(cb => cb.checked !== cb.defaultChecked);
+    const dirtyL = !!lEl && lEl.value !== selDefault(lEl);
+    if (dirtyQ || dirtyG || dirtyN || dirtyT) {
+      // A copy: m.ml is the shared ML index entry, so writing the draft into it
+      // showed unsaved values as saved after the dialog closed.
+      m.ml = { ...(m.ml || {}), ml_review: { ...((m.ml && m.ml.ml_review) || {}) } };
+      const rv = m.ml.ml_review;
+      if (dirtyQ) { rv.quality = qEl.value || ''; selClean(qEl); }
+      if (dirtyG) { rv.golden = !!gEl.checked; gEl.defaultChecked = gEl.checked; }
+      if (dirtyN) { rv.notes = nEl.value || ''; nEl.defaultValue = nEl.value; }
+      if (dirtyT) {
+        rv.tags = tagEls.filter(cb => cb.checked).map(cb => cb.value);
+        tagEls.forEach(cb => { cb.defaultChecked = cb.checked; });
+      }
+    }
     // The unsaved choice lives apart from curve.profile_name (#469): that field is
     // the label on record, which the save compares against and the tile shows.
-    if (lEl) m.reviewLabel = lEl.value || '';
+    if (dirtyL) { m.reviewLabel = lEl.value || ''; selClean(lEl); }
   }
 
   _buildHtml() {
@@ -5778,15 +6037,23 @@ class HaWashdataPanel extends HTMLElement {
 
     const cycleCtrlHtml = (() => {
       if (!this._canEdit()) return '';
-      const cycleActive = _ACTIVE_STATES.includes(state);
+      // A run that ended and waits for its final label shows as ending; Finish and
+      // Cancel act on nothing there (PR #558 review).
+      const cycleActive = _ACTIVE_STATES.includes(state) && !dev.end_label_pending;
       const showPause = cycleActive && !isUserPaused;
       const showResume = isUserPaused;
       const showStop = cycleActive || isUserPaused;
-      if (!showPause && !showResume && !showStop) return '';
+      // Cancel never ends an anti-crease watch (the backend ignores it there, item 753).
+      const showCancel = showStop && state !== 'anti_wrinkle';
+      // The finished load waits to be taken out (item 752).
+      const showUnload = !!dev.unload_pending;
+      if (!showPause && !showResume && !showStop && !showUnload) return '';
       return `<div class="wd-cycle-ctrl" style="margin-top:0">
         ${showResume ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="resume-cycle" title="${_esc(this._t('btn.resume_cycle_tip', {}, 'Resume the paused cycle'))}">${this._t('btn.resume_cycle', {}, 'Resume')}</button>` : ''}
         ${showPause ? `<button class="wd-btn wd-btn-sm" data-action="pause-cycle" title="${_esc(this._t('btn.pause_cycle_tip', {}, 'Pause the running cycle – the appliance will resume where it left off'))}">${this._t('btn.pause_cycle', {}, 'Pause')}</button>` : ''}
-        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="terminate-cycle" title="${_esc(this._t('btn.force_stop_tip', {}, 'Immediately end the current cycle and mark it as force-stopped'))}">${this._t('btn.force_stop', {}, 'Force Stop')}</button>` : ''}
+        ${showStop ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="terminate-cycle" data-recording="${dev.recording ? '1' : ''}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.force_stop_tip', {}, 'The appliance has finished but WashData missed it: end the cycle now as finished'))}">${this._t('btn.force_stop', {}, 'Finish')}</button>` : ''}
+        ${showCancel ? `<button class="wd-btn wd-btn-sm wd-btn-danger" data-action="cancel-cycle" data-state="${_esc(state)}" data-recording="${dev.recording ? '1' : ''}" data-cycle-token="${_esc(dev.cycle_token || '')}" title="${_esc(this._tText('btn.cancel_cycle_tip', {}, 'You stopped the program early: end the cycle without a finish notification and without learning from it'))}">${this._t('btn.cancel_cycle', {}, 'Cancel')}</button>` : ''}
+        ${showUnload ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-action="mark-unloaded" data-unload-episode="${_esc(dev.unload_episode == null ? '' : String(dev.unload_episode))}" title="${_esc(this._tText('btn.mark_unloaded_tip', {}, 'You took the load out: stop the unload reminder and clear its notification'))}">${this._t('btn.mark_unloaded', {}, 'Mark unloaded')}</button>` : ''}
       </div>`;
     })();
 
@@ -6157,7 +6424,7 @@ class HaWashdataPanel extends HTMLElement {
     };
     const rows = cycles.map(c => {
       const prog = c.profile_name || c.matched_profile;
-      const conf = c.match_confidence != null ? c.match_confidence * 100 : null;
+      const sim = c.match_confidence != null ? c.match_confidence : null;
       const st = c.status || 'completed';
       const kwh = c.energy_kwh != null ? c.energy_kwh : (c.energy_wh != null ? c.energy_wh / 1000 : null);
       const rowSel = selMode;  // imported cycles are selectable too (delete/compare/relabel)
@@ -6175,7 +6442,7 @@ class HaWashdataPanel extends HTMLElement {
         <td class="wd-tc-num">${_fmtDuration(c.duration)}</td>
         <td class="wd-tc-num">${kwh != null ? _fmtEnergy(kwh) : '-'}</td>
         <td class="wd-tc-num">${costCell(c)}</td>
-        <td class="wd-tc-num">${conf != null ? _fmtNum(conf, 0) + '%' : '-'}</td>
+        <td class="wd-tc-num">${sim != null ? _fmtNum(sim, 2) : '-'}</td>
       </tr>`;
     }).join('');
 
@@ -6183,12 +6450,12 @@ class HaWashdataPanel extends HTMLElement {
       <th style="width:26px;padding:6px 4px 6px 8px"></th>
       ${_th(this._t('lbl.profile', {}, 'Profile'), 'profile', col === 'profile', dir, 'cycsort', '', this._t('col.profile_tip', {}, 'Matched program name. Unlabelled means no profile matched at end of cycle.'))}
       <th class="wd-tc-flags" title="${_esc(this._t('col.flags_tip', {}, 'Review, anomaly and source flags for the cycle. Hover an icon for detail.'))}">${this._t('lbl.flags', {}, 'Flags')}</th>
-      ${_th(this._t('lbl.status', {}, 'Status'), 'status', col === 'status', dir, 'cycsort', '', this._t('col.status_tip', {}, 'Cycle outcome: Completed (natural end), Interrupted (abrupt power drop), Force Stopped (manual), or Needs Review (feedback pending).'))}
+      ${_th(this._t('lbl.status', {}, 'Status'), 'status', col === 'status', dir, 'cycsort', '', this._t('col.status_tip', {}, 'Cycle outcome: Completed (finished on its own or by Finish), Interrupted (an abrupt power drop or Cancel), Force Stopped (ended by a safety limit or the watchdog), or Needs Review (feedback pending).'))}
       ${_th(this._t('lbl.date', {}, 'Date'), 'date', col === 'date', dir, 'cycsort', '', this._t('col.date_tip', {}, 'Date and time the cycle started.'))}
       ${_th(this._t('lbl.duration', {}, 'Duration'), 'duration', col === 'duration', dir, 'cycsort', 'right', this._t('col.duration_tip', {}, 'Total cycle run time from start to end.'))}
       ${_th(this._t('lbl.energy', {}, 'Energy'), 'energy', col === 'energy', dir, 'cycsort', 'right', this._t('col.energy_tip', {}, 'Total energy used (kWh), computed from power over time.'))}
       ${_th(this._t('lbl.cost', {}, 'Cost'), 'cost', col === 'cost', dir, 'cycsort', 'right', this._t('col.cost_tip', {}, 'Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.'))}
-      ${_th(this._t('lbl.confidence', {}, 'Confidence'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.confidence_tip', {}, 'Profile match confidence (0-100%). How closely the cycle power curve matched the identified program.'))}
+      ${_th(this._t('lbl.similarity', {}, 'Similarity'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.similarity_tip', {}, 'How closely the cycle\'s power curve, length and energy resemble the program\'s, from 0 to 1 (not the chance that the program is right).'))}
     </tr></thead>`;
 
     const filterBar = `<div class="wd-filter-bar">
@@ -6211,7 +6478,7 @@ class HaWashdataPanel extends HTMLElement {
     const title = this._t('lbl.cycles_title', {n: `${realCycles.length}${impNote}${shown}`}, `Cycles (${realCycles.length}${impNote}${shown})`);
 
     const toolbar = canEdit ? `<div class="wd-card-actions" style="margin:0 0 4px;justify-content:flex-end">
-      <button class="wd-btn wd-btn-secondary wd-btn-sm" data-action="cyc-auto-open" title="${_esc(this._t('btn.auto_label_cycles_tip', {}, 'Name unlabelled cycles whose match confidence clears the threshold.'))}">${this._t('btn.auto_label_cycles', {}, 'Auto-label cycles')}</button>
+      <button class="wd-btn wd-btn-secondary wd-btn-sm" data-action="cyc-auto-open" title="${_esc(this._t('btn.auto_label_cycles_tip', {}, 'Name unlabelled cycles whose similarity clears the threshold.'))}">${this._t('btn.auto_label_cycles', {}, 'Auto-label cycles')}</button>
       <button class="wd-btn ${selMode ? 'wd-btn-primary' : 'wd-btn-secondary'} wd-btn-sm" data-action="cyc-select-toggle">${selMode ? this._t('btn.done', {}, 'Done') : this._t('btn.select', {}, 'Select')}</button>
     </div>` : '';
 
@@ -6710,12 +6977,19 @@ class HaWashdataPanel extends HTMLElement {
     const open = this._settingsHistoryOpen;
     const canEdit = this._canEdit();
     const rows = log.slice(0, 100).map(c => {
-      const revertBtn = canEdit
+      const revertBtn = canEdit && !_RETIRED_OPTION_KEYS.has(c.key)
         ? `<button class="wd-btn wd-btn-secondary wd-btn-xs" data-action="settings-revert-key" data-key="${_esc(c.key)}" data-val="${_esc(JSON.stringify(c.old))}" title="${_esc(this._t('btn.revert_to_previous', {}, 'Restore this setting to its previous value'))}">${this._t('btn.revert', {}, 'Revert')}</button>`
         : '';
+      // Who wrote it (rows from 0.6.3 on): a hand edit shows nothing extra.
+      const src = c.source === 'apply_suggestions' ? this._t('lbl.chg_src_suggestions', {}, 'applied from suggestions')
+        : c.source === 'store_download' ? this._t('lbl.chg_src_store', {}, 'from the Community Store')
+        : c.source === 'undo_import' ? this._t('lbl.chg_src_undo_import', {}, 'restored by Undo import')
+        : (c.source === 'import_config' || c.source === 'import_config_selective' || c.source === 'import_config_service') ? this._t('lbl.chg_src_import', {}, 'from an import')
+        : '';
+      const srcNote = src ? `<div style="font-size:.8em;color:var(--secondary-text-color)">${src}</div>` : '';
       return `<tr>
         <td>${_esc(this._t('setting.' + c.key + '.label', {}, c.key))}</td>
-        <td>${_esc(_chgVal(c.old))} → ${_esc(_chgVal(c.new))}</td>
+        <td>${_esc(_chgVal(c.old))} → ${_esc(_chgVal(c.new))}${srcNote}</td>
         <td class="wd-tc-date">${_fmtDate(c.timestamp)}</td>
         <td style="text-align:right">${revertBtn}</td>
       </tr>`;
@@ -6791,7 +7065,7 @@ class HaWashdataPanel extends HTMLElement {
       // substitute it for the server's English {excl} placeholder before rendering.
       const rp = Object.assign({}, sug.reason_params || {});
       if (sug.exclusions && sug.exclusions.total) rp.excl = this._exclNote(sug.exclusions);
-      extra.suggestion = { suggested: sug.suggested, current: sug.current, reason: sug.reason, reason_key: sug.reason_key, reason_params: rp };
+      extra.suggestion = { suggested: sug.suggested, current: sug.current, reason: sug.reason, reason_key: sug.reason_key, reason_params: rp, correction: !!sug.correction };
     }
 
     extra.useBtnLabel = this._t('btn.use', {}, 'Use');
@@ -7006,7 +7280,10 @@ class HaWashdataPanel extends HTMLElement {
     const rec = which === 'brand' ? e.brand : e.device;
     if (!rec) return null;
     const field = which === 'brand' ? rec.brand : rec.model;
-    return String(field || '').toLowerCase() === String(val || '').trim().toLowerCase() ? rec : null;
+    // Compared as the store names them: an upload cleans curly quotes and the like
+    // (store_client.clean_english), so "De’Longhi" is the store's "De'Longhi".
+    const norm = (x) => _cleanStoreName(String(x || '')).trim().toLowerCase();
+    return norm(field) === norm(val) ? rec : null;
   }
 
   async _loadCatalogEntry(wantKey) {
@@ -7365,11 +7642,12 @@ class HaWashdataPanel extends HTMLElement {
   // Its own repository (washdata-automations), downloaded by the backend only
   // while online features are on, so a template PR never touches the integration.
 
-  // Fetched once per session; `refresh` asks the backend to look again (it holds
-  // a cached copy). A failure or "online features off" is not kept, so the next
-  // visit asks again.
+  // Asked on every visit and after a save: the backend holds a cached copy, and
+  // for an administrator each template carries whether Home Assistant has this
+  // exact version installed (`installed`, item 545), which changes outside the
+  // panel. `refresh` asks the backend to download again. "Online features off"
+  // is not kept; a failed call keeps a list already shown.
   async _loadBlueprintCatalog(refresh = false) {
-    if (Array.isArray(this._bpCatalog) && !refresh && !this._bpError) return;
     if (!this._onlineEnabled()) { this._bpCatalog = null; this._bpDisabled = true; return; }
     try {
       const r = await this._ws(refresh ? { type: `${_DOMAIN}/blueprints/list`, refresh: true } : { type: `${_DOMAIN}/blueprints/list` });
@@ -7378,17 +7656,16 @@ class HaWashdataPanel extends HTMLElement {
       this._bpError = !!(r && r.error);
       this._bpCatalog = this._bpDisabled || (this._bpError && !list.length) ? null : list;
       this._bpCatalogError = this._bpError && !list.length;
-    } catch (_) { this._bpCatalog = null; this._bpCatalogError = true; this._bpError = true; }
-  }
-
-  // HA's blueprint/list (admin-only): path -> {metadata} | {error}. Null when it
-  // is unknown (non-admin, or the call failed); the cards then show no status.
-  async _loadInstalledBlueprints() {
-    if (!this._isAdmin()) { this._bpInstalled = null; return; }
-    try {
-      const r = await this._ws({ type: 'blueprint/list', domain: 'automation' });
-      this._bpInstalled = (r && typeof r === 'object') ? r : {};
-    } catch (_) { this._bpInstalled = null; }
+    } catch (_) {
+      if (Array.isArray(this._bpCatalog)) {
+        // Kept, but the installed copies may have changed since: unknown, so Add
+        // reviews and confirms a replacement again (PR #558 review).
+        this._bpCatalog = this._bpCatalog.map(b => ({ ...b, installed: null }));
+        this._bpError = true;
+        return;
+      }
+      this._bpCatalog = null; this._bpCatalogError = true; this._bpError = true;
+    }
   }
 
   _bpById(id) { return (this._bpCatalog || []).find(b => b.id === id) || null; }
@@ -7403,13 +7680,12 @@ class HaWashdataPanel extends HTMLElement {
   // The tile shows the first paragraph; Details shows all of it.
   _bpSummary(b) { return this._bpDesc(b).split(/\n\s*\n/)[0].trim(); }
 
-  // 'same' | 'different' | 'none', or null when the installed list is unknown.
+  // 'same' | 'different' | 'none', or null when it is unknown (non-admin, or the
+  // backend could not judge it). The backend compares the installed file with
+  // what saving b.yaml stores; HA's blueprint/list carries only the metadata, so
+  // a version that changed only its triggers or actions read as installed (item 545).
   _bpInstalledState(b) {
-    const all = this._bpInstalled;
-    if (!all || !b.path) return null;
-    const hit = all[b.path];
-    if (!hit) return 'none';
-    return (hit.metadata && _bpSameMetadata(hit.metadata, b)) ? 'same' : 'different';
+    return ['same', 'different', 'none'].includes(b && b.installed) ? b.installed : null;
   }
 
   // GitHub's "new file" page in the library, prefilled with a template skeleton.
@@ -7656,7 +7932,7 @@ class HaWashdataPanel extends HTMLElement {
           this._showToast(this._tText('toast.bp_install_failed', {error: _haErrText(e)}, 'Could not install the template: {error}'), 'error');
           return;
         }
-        this._loadInstalledBlueprints().then(() => { if (this._tab === 'automations') this._render(); });
+        this._loadBlueprintCatalog().then(() => { if (this._tab === 'automations') this._render(); });
       }
       // No device registry entry to fill in: hand the inputs to HA's own form.
       if (mode !== 'use' || !deviceId) {
@@ -8558,7 +8834,7 @@ class HaWashdataPanel extends HTMLElement {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: { [key]: val } });
         if (!this._isActiveEntry(dev.entry_id)) return;
-        this._opts = { ...this._opts, [key]: val };
+        this._foldSavedOpts({ [key]: val });
         // The published value IS the live baseline now: fold it into the effective
         // map and drop the staged edit, so the field reads "matches live" without
         // waiting for the entry reload to come back around.
@@ -8751,10 +9027,11 @@ class HaWashdataPanel extends HTMLElement {
     const alertRows = alerts.length
       ? alerts.map(a => `<div class="wd-pg-alert" style="border-left-color:${sevColor[a.severity] || sevColor.info}">
           <span style="font-weight:600">${_esc(this._pgAlertLabel(a.code))}</span>
-          <div style="font-size:.78em;color:var(--secondary-text-color)">${_esc(a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || ''))}</div>
+          <div style="font-size:.78em;color:var(--secondary-text-color)">${_esc(this._alertDetail(a))}</div>
         </div>`).join('')
       : `<div style="font-size:.82em;color:var(--success-color,#4caf50)">✓ ${this._t('msg.pg_no_alerts', {}, 'No issues detected in this run.')}</div>`;
-    const term = o.termination_reason ? String(o.termination_reason) : '—';
+    // The reason, then the gate that ended it (item 753), e.g. "timeout · quiet_wait".
+    const term = o.termination_reason ? String(o.termination_reason) + (o.end_gate ? ' · ' + String(o.end_gate) : '') : '—';
     const dur = o.final_duration_s ? Math.round(o.final_duration_s / 60) + ' min' : '—';
     const proj = o.projected_energy_wh != null
       ? (o.projected_energy_wh >= 1000 ? _fmtNum(o.projected_energy_wh / 1000, 2) + ' kWh' : _fmtNum(Math.round(o.projected_energy_wh), 0) + ' Wh')
@@ -8793,14 +9070,22 @@ class HaWashdataPanel extends HTMLElement {
     }
     const reasons = {
       no_winner: this._tText('pg_label_reason.no_winner', {}, 'No program fit'),
-      below_floor: this._tText('pg_label_reason.below_floor', {}, 'Below the learning confidence'),
+      below_floor: this._tText('pg_label_reason.below_floor', {}, 'Below the Learning Similarity'),
       ambiguous: this._tText('pg_label_reason.ambiguous', {}, 'Flagged ambiguous'),
       margin: this._tText('pg_label_reason.margin', {}, 'Too close to the runner-up'),
       unknown_profile: this._tText('pg_label_reason.unknown_profile', {}, 'Program no longer exists'),
     };
     const why = reasons[o.label_reason] || this._tText('pg_label_reason.not_evaluated', {}, 'Not evaluated');
-    return { ok: false, short: this._tText('lbl.pg_label_review', {}, 'Asks for review'),
-      tip: this._tText('msg.pg_label_no', {reason: why}, `Would ask for review: ${why}`) };
+    // Live asks for review only when the label gate refuses a close call; a weak
+    // or missing fit is left unlabelled without a question (learning.py).
+    if (o.label_reason !== 'ambiguous' && o.label_reason !== 'margin') {
+      return { ok: false, short: this._tText('lbl.pg_label_none', {}, 'Not labelled'),
+        tip: this._tText('msg.pg_label_skip', {reason: why}, `Not labelled and not asked: ${why}`) };
+    }
+    // Even then live asks only while the program's review budget lasts
+    // (learning.py), which a replay cannot know: promise no review.
+    return { ok: false, short: this._tText('lbl.pg_label_review', {}, 'May ask for review'),
+      tip: this._tText('msg.pg_label_no', {reason: why}, `Not labelled: ${why}. Asks for review unless enough reviews of this program are already waiting or answered`) };
   }
 
   _pgAlertLabel(code) {
@@ -8848,7 +9133,9 @@ class HaWashdataPanel extends HTMLElement {
       </div>`;
     }
     const s = h.summary || {};
-    const summaryLine = `<div style="font-size:.82em;color:var(--secondary-text-color);margin-bottom:8px">${this._t('msg.pg_history_summary', {detected: s.detected, correct: s.match_correct, total: s.cycles}, `${s.detected}/${s.cycles} detected · ${s.match_correct} matched correctly`)}</div>`;
+    const omittedN = Array.isArray(h.omitted) ? h.omitted.length : 0;
+    const omittedNote = omittedN ? ` · ${this._t('msg.pg_history_omitted', {count: omittedN}, `${omittedN} could not be replayed and are left out`)}` : '';
+    const summaryLine = `<div style="font-size:.82em;color:var(--secondary-text-color);margin-bottom:8px">${this._t('msg.pg_history_summary', {detected: s.detected, correct: s.match_correct, total: s.cycles}, `${s.detected}/${s.cycles} detected · ${s.match_correct} matched correctly`)}${omittedNote}</div>`;
     const cyc = id => (this._cycles || []).find(c => c.id === id);
     const baseById = {};
     (h.baseline_rows || []).forEach(r => { baseById[r.cycle_id] = r; });
@@ -8874,7 +9161,7 @@ class HaWashdataPanel extends HTMLElement {
       return `<tr class="wd-pg-hrow${sel}" data-action="pg-open-cycle" data-cid="${_esc(r.cycle_id)}" title="${_esc(this._t('msg.pg_row_load_hint', {}, 'Load this cycle in the graph above'))}">
         <td>${_esc(when)}</td>
         <td><span style="color:${okColor};font-weight:700">${ok}</span> ${_esc(match)}${labelGlyph}</td>
-        <td>${_esc(String(r.termination_reason || '—'))}</td>
+        <td>${_esc(r.termination_reason ? String(r.termination_reason) + (r.end_gate ? ' · ' + String(r.end_gate) : '') : '—')}</td>
         <td style="font-variant-numeric:tabular-nums">${durM}${over}${alertGlyph}</td>
         ${h.diff ? `<td>${deltaCol}</td>` : ''}
       </tr>`;
@@ -9106,7 +9393,7 @@ class HaWashdataPanel extends HTMLElement {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: opts });
         if (!this._isActiveEntry(dev.entry_id)) return;
-        this._opts = { ...this._opts, ...opts };
+        this._foldSavedOpts(opts);
         // The published values ARE the live baseline now; clear only those staged
         // edits. Sandbox-only matcher edits are deliberately left in place - they
         // were not published, so dropping them would lose the user's tuning.
@@ -9132,7 +9419,9 @@ class HaWashdataPanel extends HTMLElement {
     await this._busyRun('pg-sweep-apply', async () => {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: { [paramKey]: +val } });
-        this._opts = { ...this._opts, [paramKey]: +val };
+        // Another appliance shown by now: its saved baseline is not this one's (PR #558 review).
+        if (!this._isActiveEntry(dev.entry_id)) return;
+        this._foldSavedOpts({ [paramKey]: +val });
         // Reflect the applied value in the graph above immediately (the live
         // reload is async), so Optimize -> Apply drives the same single graph.
         if (paramKey === 'start_threshold_w') this._pgThreshStart = +val;
@@ -9154,7 +9443,7 @@ class HaWashdataPanel extends HTMLElement {
       </span>
       <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase" title="${_esc(this._t('lbl.pg_time_left_model_tip', {}, 'Estimated from the program\'s phases, not a fixed countdown'))}">${this._t('lbl.pg_time_left_model', {}, 'Time left (model)')} <span id="wd-pg-rem" style="color:var(--primary-text-color,inherit)">—</span></span>
       <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.energy', {}, 'Energy')} <span id="wd-pg-energy" style="color:var(--primary-text-color,inherit)">—</span></span>
-      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.match', {}, 'Match')} <span id="wd-pg-conf" style="color:var(--primary-text-color,inherit)">—</span></span>
+      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.similarity', {}, 'Similarity')} <span id="wd-pg-conf" style="color:var(--primary-text-color,inherit)">—</span></span>
       <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.phase', {}, 'Phase')} <span id="wd-pg-phase" style="color:var(--primary-text-color,inherit)">—</span></span>
     </div>`;
   }
@@ -9168,20 +9457,27 @@ class HaWashdataPanel extends HTMLElement {
     const matchedName = (oc && oc.matched_profile) || this._pgProfileName || (this._cycles || []).find(c => c.id === this._pgCycleId)?.profile_name || '';
     const conf = oc && oc.confidence;
     if (!oc) return `<div><p class="wd-info" style="margin:0">${this._t('msg.pg_analysis_hint2', {}, 'Pick a cycle and press Run to load match analysis.')}</p></div>`;
+    // The verdict is the cycle-end label verdict the live integration runs
+    // (margin to the runner-up, ambiguity, the learning floor), not a cut on the
+    // raw score: on real installs that score predicts a right program barely
+    // better than chance mid-cycle (AUC 0.52) while the margin reaches 0.71
+    // (assessment of #549/#550). Until 0.6.3 it read 0.7 / 0.4 as Strong / Weak.
     let verdict = '—', vColor = 'var(--secondary-text-color)';
-    if (conf != null) {
-      if (conf >= 0.7) { verdict = '✅ ' + this._t('lbl.pg_strong_match', {}, 'Strong match'); vColor = 'var(--success-color, #4caf50)'; }
-      else if (conf >= 0.4) { verdict = '⚠ ' + this._t('lbl.pg_weak_match', {}, 'Weak match'); vColor = 'var(--warning-color, #ff9800)'; }
-      else { verdict = '❌ ' + this._t('lbl.pg_poor_match', {}, 'Poor match'); vColor = 'var(--error-color, #f44336)'; }
+    // A run that never finished (or could not be evaluated) reaches no label
+    // decision, so it shows none rather than "would ask for review".
+    if (oc.label_reason && !['no_cycle', 'no_store', 'error'].includes(oc.label_reason)) {
+      const lv = this._pgLabelVerdict(oc);
+      verdict = (lv.ok ? '✅ ' : '⚠ ') + _esc(lv.tip);
+      vColor = lv.ok ? 'var(--success-color, #4caf50)' : 'var(--warning-color, #ff9800)';
     }
     let html = `<div style="font-weight:700;font-size:.9em;color:${vColor};margin-bottom:8px">${verdict}</div>`;
     if (matchedName && conf != null) {
-      const pctC = Math.round(Math.max(0, Math.min(1, conf)) * 100);
-      html += `<div class="wd-subhead" style="margin:0 0 4px">${_esc(this._t('lbl.pg_match_confidence', {}, 'Match confidence'))}</div>`;
+      const fill = Math.round(Math.max(0, Math.min(1, conf)) * 100);
+      html += `<div class="wd-subhead" style="margin:0 0 4px">${_esc(this._t('lbl.pg_similarity', {}, 'Similarity'))}</div>`;
       html += `<div class="wd-pg-cand-row">
         <span class="wd-pg-cand-name" title="${_esc(matchedName)}">${_esc(matchedName)}</span>
-        <div class="wd-pg-cand-track"><div class="wd-pg-cand-fill" style="width:${pctC}%;background:var(--primary-color)"></div></div>
-        <span class="wd-pg-cand-pct">${pctC}%</span>
+        <div class="wd-pg-cand-track"><div class="wd-pg-cand-fill" style="width:${fill}%;background:var(--primary-color)"></div></div>
+        <span class="wd-pg-cand-pct">${_fmtNum(conf, 2)}</span>
       </div>`;
     }
     return `<div>${html}</div>`;
@@ -9339,7 +9635,8 @@ class HaWashdataPanel extends HTMLElement {
               resolve(rr && rr.result);
             } catch (_) { resolve(null); }
           } else {
-            resolve(null);  // error / lost
+            // A failed replay is reported below; a lost task stays silent.
+            resolve(t.state === 'error' ? {_failed: true} : null);
           }
         };
         // Race guard: task may have finished before the callback was registered.
@@ -9350,7 +9647,12 @@ class HaWashdataPanel extends HTMLElement {
       if (this._pgDetailTaskId === tid) this._pgDetailTaskId = null;
       if (!this._isActiveEntry(entryId)) return;  // device switched mid-flight - drop stale result
       if (seq != null && seq !== this._pgLoadSeq) return;  // cancelled or superseded
-      this._pgDetail = (result && !result.error) ? result : null;
+      if (result && result._failed) {
+        // The replay stopped on an error: its partial result is not shown (PR #558 review).
+        this._showToast(this._tText('msg.pg_detail_failed', {},
+          'The replay of this cycle failed. Try again.'), 'error');
+      }
+      this._pgDetail = (result && !result.error && !result._failed) ? result : null;
       this._pgDetailSig = this._pgDetail ? sig : null;
       this._pgNeedsRestart = false;
     } catch (e) {
@@ -9813,7 +10115,8 @@ class HaWashdataPanel extends HTMLElement {
     const pct = sp && sp.progress != null ? Math.round(sp.progress) : null;
     const remaining = sp && sp.remaining_s != null ? sp.remaining_s : null;
     const energy = sp && sp.energy_wh != null ? sp.energy_wh : this._pgTrapEnergy(pts, elapsed);
-    const confDisp = sp && sp.confidence != null ? Math.round(sp.confidence * 100) + '%' : '—';
+    // The raw match score is a resemblance, not a probability (assessment of #549/#550).
+    const confDisp = sp && sp.confidence != null ? _fmtNum(sp.confidence, 2) : '—';
     const phase = sp && sp.phase ? sp.phase : '—';
     const fmtTime = s => { const m = Math.floor(s/60); return m + ':' + String(Math.round(s%60)).padStart(2,'0'); };
     const fmtE = wh => wh >= 1000 ? _fmtNum(wh / 1000, 2) + ' kWh' : _fmtNum(wh, 0) + ' Wh';
@@ -10174,6 +10477,7 @@ class HaWashdataPanel extends HTMLElement {
         <span style="font-size:26px;font-weight:700">${odometer}</span>
         <span class="wd-info">${this._t('lbl.total_cycles_run', {}, 'cycles run in total')}</span>
       </div>
+      ${this._usageLine(mt)}
       <p class="wd-info" style="margin-top:6px">${this._t('msg.odometer_intro', {}, 'This total only goes up. Deleting a cycle does not lower it, so service reminders stay correct.')}</p>
       ${progressRows || `<p class="wd-info" style="margin-top:10px">${this._t('msg.no_reminders_set', {}, 'No service reminders are set yet.')}</p>`}
       ${odometerEditor}
@@ -10829,7 +11133,7 @@ class HaWashdataPanel extends HTMLElement {
       // those keys and a later save would never send them. Same entry guard the
       // other post-await writers use.
       if (!this._isActiveEntry(eid)) return true;
-      this._opts = { ...this._opts, ...patch };
+      this._foldSavedOpts(patch);
       // The value is saved now, so a stale pending copy must not shadow it on the
       // next render of the Settings form.
       for (const k of Object.keys(patch)) {
@@ -11409,7 +11713,7 @@ class HaWashdataPanel extends HTMLElement {
     // Anomaly detail when hovering inside a detected artifact span.
     (wd.artifacts || []).forEach(a => {
       if (x >= a.start_s && x <= a.end_s) {
-        const detail = a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || '');
+        const detail = this._alertDetail(a);
         lines.push(`<span style="color:var(--warning-color,#ff9800)">⚠ ${_esc(_artifactLabel(a.type, (k, v, f) => this._t(k, v, f)))}</span>: ${_esc(detail)}`);
       }
     });
@@ -11640,7 +11944,7 @@ class HaWashdataPanel extends HTMLElement {
       // `items`: optional [{text, sub}] rows listed under the message (Apply-all preview).
       const items = (m.items || []).map(i => `<li>${_esc(i.text)}${i.sub ? `<div class="wd-sug-impact-line">${_esc(i.sub)}</div>` : ''}</li>`).join('');
       body = `<h2>${_esc(m.title)}</h2><p class="wd-info">${_esc(m.message)}</p>${items ? `<ul class="wd-confirm-list">${items}</ul>` : ''}
-        <div class="wd-modal-actions"><button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.cancel', {}, 'Cancel')}</button>
+        <div class="wd-modal-actions"><button class="wd-btn wd-btn-secondary" data-maction="cancel">${m.dismissLabel ? _esc(m.dismissLabel) : this._t('btn.cancel', {}, 'Cancel')}</button>
         <button class="wd-btn ${m.okPrimary ? 'wd-btn-primary' : 'wd-btn-danger'}" data-maction="ok">${_esc(m.okLabel || this._t('btn.confirm', {}, 'Confirm'))}</button></div>`;
     } else if (m.type === 'label-cycle') {
       body = `<h2>${this._t('modal.label_cycle', {}, 'Label Cycle')}</h2>
@@ -11696,8 +12000,8 @@ class HaWashdataPanel extends HTMLElement {
         <button class="wd-btn wd-btn-primary" data-maction="correct-fb-ok">${this._t('btn.submit_correction', {}, 'Submit Correction')}</button></div>`;
     } else if (m.type === 'auto-label') {
       body = `<h2>${this._t('modal.auto_label', {}, 'Auto-Label Cycles')}</h2>
-        <p class="wd-info" style="margin-bottom:12px">${this._t('msg.auto_label_intro', {}, 'Assign profiles to unlabelled cycles whose match confidence clears the threshold.')}</p>
-        <div class="wd-field"><label>${this._t('lbl.confidence_threshold', {}, 'Confidence threshold')}</label><input type="number" id="wd-al-thr" value="${_esc(String(m.threshold != null ? m.threshold : 0.9))}" min="0.5" max="0.95" step="0.01"></div>
+        <p class="wd-info" style="margin-bottom:12px">${this._t('msg.auto_label_intro', {}, 'Assign profiles to unlabelled cycles whose similarity clears the threshold.')}</p>
+        <div class="wd-field"><label>${this._t('lbl.confidence_threshold', {}, 'Similarity threshold')}</label><input type="number" id="wd-al-thr" value="${_esc(String(m.threshold != null ? m.threshold : 0.9))}" min="0.5" max="0.95" step="0.01"></div>
         <div class="wd-modal-actions"><button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.cancel', {}, 'Cancel')}</button>
         <button class="wd-btn wd-btn-primary" data-maction="auto-run">${this._t('btn.run_auto_label', {}, 'Run Auto-Label')}</button></div>`;
     } else if (m.type === 'merge-cycles') {
@@ -12470,7 +12774,7 @@ class HaWashdataPanel extends HTMLElement {
             <select id="wd-cyc-rev-label" class="wd-filter-select"><option value="">${this._t('lbl.unlabelled_paren', {}, '(unlabelled)')}</option>${this._profileOptions(m.reviewLabel !== undefined ? m.reviewLabel : cur.profile_name)}</select>
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px">${this._t('lbl.quality', {}, 'Quality')}${tQuality}
-            <select id="wd-cyc-rev-quality" class="wd-filter-select">${qOpt('', '-')}${qOpt('good', this._t('quality.good', {}, 'Good'))}${qOpt('bad', this._t('quality.bad', {}, 'Bad'))}${qOpt('unusable', this._t('quality.unusable', {}, 'Unusable'))}</select>
+            <select id="wd-cyc-rev-quality" class="wd-filter-select" data-rev-cid="${_esc(String(m.cycleId))}">${qOpt('', '-')}${qOpt('good', this._t('quality.good', {}, 'Good'))}${qOpt('bad', this._t('quality.bad', {}, 'Bad'))}${qOpt('unusable', this._t('quality.unusable', {}, 'Unusable'))}</select>
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="wd-cyc-rev-golden" ${rv.golden ? 'checked' : ''}> ${this._t('badge.golden_cycle', {}, 'Recorded reference cycle')}${tRecorded}</label>
           ${reviewedBadge}
@@ -12484,7 +12788,7 @@ class HaWashdataPanel extends HTMLElement {
         <div class="wd-rev-sub">${this._t('lbl.tags', {}, 'Tags')}${tTags}</div>
         <div class="wd-rev-tags">${tagChecks}</div>
         <div class="wd-rev-sub">${this._t('lbl.notes', {}, 'Notes')}${tNotes}</div>
-        <textarea id="wd-cyc-rev-notes" class="wd-rev-notes" rows="3" placeholder="${this._t('msg.review_notes_placeholder', {}, 'Notes (optional)')}">${_esc(rv.notes || '')}</textarea>
+        <textarea id="wd-cyc-rev-notes" class="wd-rev-notes" data-rev-cid="${_esc(String(m.cycleId))}" rows="3" placeholder="${this._t('msg.review_notes_placeholder', {}, 'Notes (optional)')}">${_esc(rv.notes || '')}</textarea>
         <div class="wd-modal-actions" style="margin-top:16px">
           <button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.close', {}, 'Close')}</button>
           <button class="wd-btn wd-btn-primary" data-maction="cyc-review-save" ${busy ? 'disabled' : ''}>${busy ? ('<span class="wd-spin"></span> ' + this._t('status.saving', {}, 'Saving…')) : this._t('btn.save_review', {}, 'Save Review')}</button>
@@ -12497,7 +12801,7 @@ class HaWashdataPanel extends HTMLElement {
     const arts = (m.mode === 'view' || m.mode === 'review') ? (cur.artifacts || []) : [];
     if (arts.length) {
       const items = arts.map(a => {
-        const detail = a.detail_key ? this._tText(a.detail_key, a.detail_params || {}, a.detail || '') : (a.detail || '');
+        const detail = this._alertDetail(a);
         return `<li><b>${_esc(_artifactLabel(a.type, (k, v, f) => this._t(k, v, f)))}</b> ${this._t('lbl.at', {}, 'at')} ${_fmtClock(a.start_s)}–${_fmtClock(a.end_s)}: ${_esc(detail)}</li>`;
       }).join('');
       artifactBox = `<div class="wd-card" style="margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--warning-color,#ff9800)">
@@ -12513,7 +12817,7 @@ class HaWashdataPanel extends HTMLElement {
       const items = gaps.map(g => {
         const mins = Math.round((g.gap_seconds || 0) / 60);
         const dur = mins >= 1 ? `${mins}m` : `${Math.round(g.gap_seconds || 0)}s`;
-        const conf = g.match_confidence != null ? ` · ${this._t('lbl.pct_match_confidence', {pct: Math.round(g.match_confidence * 100)}, `${Math.round(g.match_confidence * 100)}% match confidence`)}` : '';
+        const conf = g.match_confidence != null ? ` · ${this._t('lbl.match_similarity', {value: _fmtNum(g.match_confidence, 2)}, `similarity ${_fmtNum(g.match_confidence, 2)}`)}` : '';
         const prof = g.profile ? ` (${_esc(g.profile)})` : '';
         return `<li>${this._t('msg.restart_gap_item', {dur}, `${dur} gap`)}: ${this._t('lbl.ha_restarted', {}, 'HA restarted')}${prof}${conf}</li>`;
       }).join('');
@@ -12610,7 +12914,7 @@ class HaWashdataPanel extends HTMLElement {
         const [col, bg] = statusColors[ph.health_status] || statusColors.fair;
         const pct = Math.round((ph.health_score || 0) * 100);
         const cvPct = ph.duration_cv != null ? ` · ${this._t('stat.duration_cv', {pct: Math.round(ph.duration_cv * 100)}, `duration CV ${Math.round(ph.duration_cv * 100)}%`)}` : '';
-        const confPct = ph.confidence_mean != null ? ` · ${this._t('stat.avg_confidence', {pct: Math.round(ph.confidence_mean * 100)}, `avg confidence ${Math.round(ph.confidence_mean * 100)}%`)}` : '';
+        const confPct = ph.confidence_mean != null ? ` · ${this._t('stat.avg_similarity', {value: _fmtNum(ph.confidence_mean, 2)}, `avg similarity ${_fmtNum(ph.confidence_mean, 2)}`)}` : '';
         return `<div style="margin:8px 0 4px;padding:8px 12px;border-radius:6px;background:${bg};border:1px solid color-mix(in srgb, ${col} 13%, transparent);display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-weight:600;color:${col}">${ph.health_status === 'poor' ? this._t('health.poor', {}, '⚠ Poor match fit') : ph.health_status === 'fair' ? this._t('health.fair', {}, 'Fair match fit') : this._t('health.good', {}, '✓ Good match fit')}</span>
           <span style="font-size:.85em;opacity:.8">${this._t('stat.score', {pct: pct}, `score ${pct}%`)}${cvPct}${confPct}</span>
@@ -13136,7 +13440,7 @@ class HaWashdataPanel extends HTMLElement {
     // _snapshotFormToPending keep them across a section switch.
     const stageAppliance = (key, value) => {
       this._pendingSettings[key] = value;
-      this._dirtyOptKeys.add(key);
+      this._markOptEdited(key);
     };
     const brandInput = sr.getElementById('wd-store-brand');
     if (brandInput) brandInput.addEventListener('change', () => {
@@ -13411,6 +13715,25 @@ class HaWashdataPanel extends HTMLElement {
         requestAnimationFrame(() => this._pgDrawCanvas());
       });
     });
+
+    // #542: the usage line's period, remembered per browser.
+    const usageSel = sr.getElementById('wd-usage-range');
+    const onUsageRange = (sel) => sel.addEventListener('change', () => {
+      this._usageRange = sel.value;
+      try { localStorage.setItem('wd-usage-range', sel.value); } catch (_) { /* private mode */ }
+      // Repaint only this line: a full _render() would wipe unsaved maintenance
+      // notes and reminder intervals on the same page (PR #558 review).
+      const line = sel.closest('.wd-usage-line');
+      const html = this._usageLine(this._maintenance);
+      if (!line || !html) { this._render(); return; }
+      const tpl = document.createElement('template');
+      tpl.innerHTML = html.trim();
+      const fresh = tpl.content.firstElementChild;
+      line.replaceWith(fresh);
+      const next = fresh.querySelector('#wd-usage-range');
+      if (next) { onUsageRange(next); next.focus({ preventScroll: true }); }
+    });
+    if (usageSel) onUsageRange(usageSel);
 
     // F3: Cycle selector
     const pgCycSel = sr.getElementById('wd-pg-cyc-sel');
@@ -13937,7 +14260,14 @@ class HaWashdataPanel extends HTMLElement {
     // mistaken for one the user chose.
     const markDirty = (e) => {
       const el = e.target && e.target.closest ? e.target.closest('[data-opt]') : null;
-      if (el && el.dataset.opt) this._dirtyOptKeys.add(el.dataset.opt);
+      if (el && el.dataset.opt) {
+        // Counted per key: Apply keeps an edit typed while it ran even when the
+        // value ends where it started (0.5 -> 0.6 -> 0.5, PR #558 review).
+        this._markOptEdited(el.dataset.opt);
+        // The user's edit is newer than a cascade fix of the same key: Save merges
+        // the cascade last and would submit the older value (PR #558 review).
+        this._dropCascade(el.dataset.opt);
+      }
     };
     // Colour field (#454): the swatch and the text box are two views of one value.
     // Neither is inside the other, so the swatch has no data-opt for markDirty to
@@ -13953,7 +14283,7 @@ class HaWashdataPanel extends HTMLElement {
       if (!txt || !sw) return;
       if (t === sw) {
         txt.value = String(sw.value).toUpperCase();
-        this._dirtyOptKeys.add(txt.dataset.opt);
+        this._markOptEdited(txt.dataset.opt);
       } else if (t === txt && _COLOR_HEX_RE.test(txt.value.trim())) {
         sw.value = txt.value.trim().toLowerCase();
       }
@@ -13976,7 +14306,7 @@ class HaWashdataPanel extends HTMLElement {
         // clear not having worked.
         const sw = btn.parentElement.querySelector('.wd-color-sw');
         if (sw) sw.value = _colorSwatchDefault(txt.placeholder);
-        this._dirtyOptKeys.add(txt.dataset.opt);
+        this._markOptEdited(txt.dataset.opt);
         this._liveValidateSettings(sr);
       });
       // Conflict fix-button delegation: apply the fix then cascade any downstream conflicts.
@@ -13987,7 +14317,12 @@ class HaWashdataPanel extends HTMLElement {
         const inp = settingsForm.querySelector(`[data-opt="${key}"]`);
         // Setting .value fires no event, so mark it dirty explicitly - the user
         // clicking "Use X" is an edit and must survive the next re-render.
-        if (inp && !isNaN(val)) { inp.value = val; this._dirtyOptKeys.add(key); this._cascadeConflictFix(sr, settingsForm, key); }
+        // Newer than a cascade value kept for the key: that one goes (PR #558 review).
+        if (inp && !isNaN(val)) {
+          inp.value = val; this._markOptEdited(key);
+          this._dropCascade(key);
+          this._cascadeConflictFix(sr, settingsForm, key);
+        }
       });
       // Run initial validation in case the current saved opts already conflict.
       this._liveValidateSettings(sr);
@@ -14100,7 +14435,8 @@ class HaWashdataPanel extends HTMLElement {
       // baseline) — the render overlays pending over opts, and _saveSettings picks
       // it up, so Revert can still restore the untouched saved values.
       this._pendingSettings[k] = isNaN(numV) ? v : numV;
-      this._dirtyOptKeys.add(k);   // #406: staging a suggestion is a user edit
+      this._markOptEdited(k);   // #406: staging a suggestion is a user edit
+      this._dropCascade(k);
       this._stagedSuggestions = true;
       // Live-only: drop the accepted suggestion so the category dot and the
       // "N tuning suggestions" count update immediately. Not persisted - a
@@ -14891,7 +15227,22 @@ class HaWashdataPanel extends HTMLElement {
       const eid = dev.entry_id;
       this._ws({ type: `${_DOMAIN}/set_options`, entry_id: eid, options: { [key]: val } })
         .then(() => this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid }))
-        .then(r => { this._opts = r.options || {}; this._optDefaults = r.defaults || {}; return this._fetchSettingsChangelog(eid); })
+        .then(r => {
+          // Another device selected meanwhile: its settings stay as they are (PR #558
+          // review).
+          if (!this._isActiveEntry(eid)) return;
+          // An off-screen cascade staged before stays staged, unsaved, over the new
+          // saved values, which are its baseline now; the reverted key's goes (PR
+          // #558 review).
+          const saved = r.options || {};
+          const keptCascade = Object.fromEntries(
+            Object.entries(this._cascadePending || {}).filter(([k]) => k !== key));
+          this._opts = {...saved, ...keptCascade};
+          this._optDefaults = r.defaults || {};
+          this._cascadePending = keptCascade;
+          this._preCascadeOpts = Object.keys(keptCascade).length ? JSON.parse(JSON.stringify(saved)) : null;
+          return this._fetchSettingsChangelog(eid);
+        })
         .then(() => {
           this._showToast(this._tText('msg.toast_reverted', { key: this._t('setting.' + key + '.label', {}, key) }, '{key} reverted'), 'success');
           this._render();
@@ -14988,6 +15339,20 @@ class HaWashdataPanel extends HTMLElement {
         })
         .catch(e => this._showToast(this._tText('toast.pause_failed', {error: e.message || e}, 'Pause failed: ' + (e.message || e)), 'error'));
 
+    } else if (a === 'mark-unloaded') {
+      // The load this button was rendered for: a newer one is refused (PR #558 review).
+      const shown = btn && btn.dataset.unloadEpisode ? Number(btn.dataset.unloadEpisode) : null;
+      const req = { type: `${_DOMAIN}/mark_unloaded`, entry_id: eid };
+      if (Number.isInteger(shown)) req.episode = shown;
+      this._ws(req)
+        .then(r => {
+          if (r && r.ok === false && r.error === 'episode_changed') { this._showToast(this._tText('toast.unload_episode_changed', {}, 'That load is no longer waiting. Nothing was marked unloaded.'), 'error'); return this._fetchAll(); }
+          if (r && r.ok === false) { this._showToast(this._t('toast.unload_nothing_waiting', {}, 'Nothing is waiting to be unloaded')); return this._fetchAll(); }
+          this._showToast(this._t('toast.marked_unloaded', {}, 'Marked as unloaded'));
+          return this._fetchAll();
+        })
+        .catch(e => this._showToast(this._tText('toast.mark_unloaded_failed', {error: e.message || e}, 'Mark unloaded failed: ' + (e.message || e)), 'error'));
+
     } else if (a === 'resume-cycle') {
       this._ws({ type: `${_DOMAIN}/resume_cycle`, entry_id: eid })
         .then(r => {
@@ -14998,17 +15363,71 @@ class HaWashdataPanel extends HTMLElement {
         .catch(e => this._showToast(this._tText('msg.toast_resume_failed', {error: e.message || e}, 'Resume failed: ' + (e.message || e)), 'error'));
 
     } else if (a === 'terminate-cycle') {
+      // The cycle this button was rendered for, as Cancel sends it (PR #558 review).
+      const cycleToken = (btn && btn.dataset.cycleToken) || (this._powerData && this._powerData.cycle_token) || null;
+      // Only a manual recording running: the press stops it and keeps it for review
+      // (PR #558 review).
+      const recording = !!(btn && btn.dataset.recording);
       this._modal = {
         type: 'confirm',
-        title: this._t('modal.force_stop_title', {}, 'Force Stop Cycle'),
-        message: this._t('modal.force_stop_msg', {}, 'Force-stop the active cycle now? The cycle will be saved as interrupted.'),
-        okLabel: this._t('btn.force_stop', {}, 'Force Stop'),
+        title: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('modal.force_stop_title', {}, 'Finish Cycle'),
+        message: recording
+          ? this._tText('btn.rec_stop_tip', {}, 'Stop recording and hold the captured trace for review')
+          : this._tText('modal.force_stop_msg', {}, 'Finish saves the cycle as finished and sends the finish notification; if you stopped the program early, use Cancel instead. A run under Min Cycle Duration is saved as interrupted unless the appliance was already quiet and the run reached 55% of a learned program\'s usual length and 2.5 min (5 s on a pump).'),
+        okLabel: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('btn.force_stop', {}, 'Finish'),
+        okPrimary: true,
         onOk: async () => {
           try {
-            await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid });
-            this._showToast(this._t('toast.cycle_force_stopped', {}, 'Cycle force-stopped'));
+            const r = await this._ws({ type: `${_DOMAIN}/terminate_cycle`, entry_id: eid, cycle_token: cycleToken });
+            // An ended run still waiting for its label keeps its own end (PR #558 review).
+            if (r && r.ok === false) {
+              this._showToast(this._tText('toast.finish_already_ended', {}, 'That cycle has already ended. Nothing was finished.'), 'error');
+              await this._fetchAll();
+              return;
+            }
+            // Only a finished run reads "Cycle finished": a press WashData could
+            // not confirm as the program's end is a hand end, and a quiet run under
+            // Min Cycle Duration is filed interrupted unless promoted (PR #558 review).
+            if (r && r.outcome === 'stopped') this._showToast(this._tText('toast.cycle_finish_hand_end', {}, 'Cycle ended by hand. WashData could not confirm the program had ended, so its length is not learned.'), 'info');
+            else if (r && r.outcome === 'ended') this._showToast(this._tText('toast.cycle_finish_ended', {}, "Cycle ended. It ran shorter than Min Cycle Duration, so it is saved as interrupted unless it reached 55% of a learned program's usual length and 2.5 min (5 s on a pump)."), 'info');
+            else if (r && r.outcome === 'recording') this._showToast(this._tText('toast.recording_stopped', {}, 'Recording stopped'));
+            else this._showToast(this._tText('toast.cycle_force_stopped', {}, 'Cycle finished'));
             await this._fetchAll();
-          } catch (e) { this._showToast(this._tText('msg.toast_force_stop_failed', {error: e.message || e}, 'Force stop failed: ' + (e.message || e)), 'error'); }
+          } catch (e) { this._showToast(this._tText('msg.toast_force_stop_failed', {error: e.message || e}, 'Finish failed: ' + (e.message || e)), 'error'); }
+        },
+      };
+      this._render();
+
+    } else if (a === 'cancel-cycle') {
+      // The cycle on screen now: a confirmation that comes after it ended must not
+      // cancel the next one (PR #558 review).
+      // The token rendered with this button, not the newest poll's: a row that
+      // already names the next cycle must not let this button cancel it. The
+      // chart's copy only when the row had none (its read failed) (PR #558 review).
+      const cycleToken = (btn && btn.dataset.cycleToken) || (this._powerData && this._powerData.cycle_token) || null;
+      // Only a manual recording running: the press stops it and keeps it for review
+      // (PR #558 review).
+      const recording = !!(btn && btn.dataset.recording);
+      this._modal = {
+        type: 'confirm',
+        title: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
+        // A start still being confirmed is dropped, not saved (PR #558 review).
+        message: recording ? this._tText('btn.rec_stop_tip', {}, 'Stop recording and hold the captured trace for review')
+          : (btn && btn.dataset.state === 'starting')
+          ? this._tText('modal.cancel_start_msg', {}, 'Cancel the start? Nothing is saved: no finish notification, no unload reminder, and WashData does not learn from it.')
+          : this._tText('modal.cancel_cycle_msg', {}, 'Cancel the cycle? It ends as interrupted: no finish notification, no unload reminder, and WashData does not learn from it.'),
+        okLabel: recording ? this._tText('card.btn.record_stop', {}, 'Stop recording') : this._tText('modal.cancel_cycle_title', {}, 'Cancel Cycle'),
+        dismissLabel: recording ? undefined : this._tText('btn.keep_cycle', {}, 'Keep Cycle'),
+        onOk: async () => {
+          try {
+            const r = await this._ws({ type: `${_DOMAIN}/cancel_cycle`, entry_id: eid, cycle_token: cycleToken });
+            if (r && r.ok === false && r.error === 'cycle_changed') { this._showToast(this._tText('toast.cancel_cycle_changed', {}, 'That cycle has already ended. Nothing was cancelled.'), 'error'); await this._fetchAll(); return; }
+            if (r && r.ok === false) { this._showToast(this._tText('toast.cancel_no_cycle', {}, 'No active cycle to cancel'), 'error'); return; }
+            // Only a recording stopped: no cycle was cancelled (PR #558 review).
+            if (r && r.outcome === 'recording') this._showToast(this._tText('toast.recording_stopped', {}, 'Recording stopped'));
+            else this._showToast(this._tText('toast.cycle_cancelled', {}, 'Cycle cancelled'));
+            await this._fetchAll();
+          } catch (e) { this._showToast(this._tText('msg.toast_cancel_failed', {error: e.message || e}, 'Cancel failed: ' + (e.message || e)), 'error'); }
         },
       };
       this._render();
@@ -15036,7 +15455,14 @@ class HaWashdataPanel extends HTMLElement {
   _applyAllSuggestions(eid, keys, values) {
     this._busyRun('save-settings', async () => {
       try {
+        // The edits as sent: one typed while Apply runs is newer than the applied value.
+        const sentPending = JSON.parse(JSON.stringify(this._pendingSettings || {}));
+        const sentRev = { ...(this._optEditRev || {}) };
+        const sentCascadeRev = { ...(this._cascadeRev || {}) };
         const res = await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys, values });
+        // Every toast below repaints the form on screen, which may be another
+        // device's by now: keep its edits as pending first (PR #558 review).
+        this._snapshotFormToPending(this.shadowRoot);
         if (res && res.success === false && (res.changed || []).length) {
           // A suggestion changed after the preview: nothing was written. Show the
           // list as it now stands so the next Apply previews the new values.
@@ -15054,14 +15480,71 @@ class HaWashdataPanel extends HTMLElement {
           return;
         }
         this._showToast(this._t('toast.suggestions_applied', {}, 'Suggestions applied; integration reloading'));
+        // A key Apply wrote is saved now: an unsaved edit of it would show over the
+        // new value and the next Save would write it back (PR #558 review).
+        if (this._isActiveEntry(eid)) {
+          for (const k of (res && res.applied) || []) {
+            const pending = this._pendingSettings || {};
+            const editedSince = ((this._optEditRev || {})[k] || 0) !== (sentRev[k] || 0);
+            // Only an edit made while Apply ran is newer than the applied value: a
+            // key first staged after the response from a stale form is not.
+            if (k in pending && (editedSince || ((k in sentPending)
+                && JSON.stringify(pending[k]) !== JSON.stringify(sentPending[k])))) continue;
+            delete this._pendingSettings[k];
+            this._dirtyOptKeys.delete(k);
+          }
+          // The saved baseline holds what Apply wrote now: when the settings fetch
+          // below fails, a Save must still compare with the saved value (PR #558
+          // review). Apply writes the previewed values or nothing.
+          const wrote = Object.fromEntries(
+            ((res && res.applied) || []).filter(k => k in (values || {})).map(k => [k, values[k]])
+          );
+          this._opts = {...(this._opts || {}), ...wrote};
+          // With an off-screen cascade staged, Save and Discard read the baseline
+          // in _preCascadeOpts: it holds what Apply wrote too, and a cascade value
+          // Apply replaced goes unless a cascade staged it again since (PR #558 review).
+          if (this._preCascadeOpts) {
+            this._preCascadeOpts = {...this._preCascadeOpts, ...wrote};
+            const revNow = this._cascadeRev || {};
+            for (const k of Object.keys(wrote)) {
+              if (this._cascadePending && k in this._cascadePending
+                  && (revNow[k] || 0) === (sentCascadeRev[k] || 0)) {
+                delete this._cascadePending[k];
+              }
+            }
+            if (!Object.keys(this._cascadePending || {}).length) this._preCascadeOpts = null;
+          }
+          // A cascade kept over a key Apply wrote (staged again while Apply ran) is
+          // what Save sends: shown, not the written value, also when the settings
+          // fetch below fails (PR #558 review).
+          this._opts = {...this._opts, ...(this._cascadePending || {})};
+        }
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });
-        this._opts = r.options || {};
+        // Another device selected meanwhile: its settings stay as they are (PR #558).
+        if (!this._isActiveEntry(eid)) return;
+        // An edit typed while the settings were fetched again is only in the form:
+        // keep it before the repaint (dirty keys only, PR #558 review).
+        this._snapshotFormToPending(this.shadowRoot);
+        // A cascade edit Apply did not write stays staged over the new saved values,
+        // or the next Save would lose it (PR #558 review).
+        // A key the user edited since is theirs: its cascade value goes (PR #558 review).
+        // One Apply wrote goes too, unless a cascade staged it again since (PR #558 review).
+        const applied = new Set((res && res.applied) || []);
+        const cascadeRev = this._cascadeRev || {};
+        const keptCascade = Object.fromEntries(
+          Object.entries(this._cascadePending || {})
+            .filter(([k]) => (!applied.has(k) || (cascadeRev[k] || 0) !== (sentCascadeRev[k] || 0))
+              && !(k in (this._pendingSettings || {})))
+        );
+        const saved = r.options || {};
+        this._opts = {...saved, ...keptCascade};
         this._optDefaults = r.defaults || {};  // #396
         this._prevOpts = null;
-        this._cascadePending = {};
-        this._preCascadeOpts = null;
+        this._cascadePending = keptCascade;
+        this._preCascadeOpts = Object.keys(keptCascade).length ? JSON.parse(JSON.stringify(saved)) : null;
       } catch (e) {
+        this._snapshotFormToPending(this.shadowRoot);
         this._showToast(this._tText('toast.apply_failed', {error: e.message || e}, 'Apply failed: ' + (e.message || e)), 'error');
         // A refusal can come after the suggestions were cleared (cycles_changed):
         // show the list as it stands, not the one a second Apply finds empty.
@@ -15070,13 +15553,33 @@ class HaWashdataPanel extends HTMLElement {
     });
   }
 
+  // A replay alert's detail in the user's language. A discard alert names its
+  // reasons by code, each translated here (PR #558 review).
+  _alertDetail(a) {
+    if (!a || !a.detail_key) return (a && a.detail) || '';
+    const params = { ...(a.detail_params || {}) };
+    if (Array.isArray(params.reason_codes)) {
+      const names = {
+        ghost: this._tText('lbl.pg_discard_ghost', {}, 'ghost'),
+        pump_out: this._tText('lbl.pg_discard_pump_out', {}, 'pump-out'),
+      };
+      params.reasons = params.reason_codes.map(c => names[c] || String(c)).join(', ');
+      delete params.reason_codes;
+    }
+    return this._tText(a.detail_key, params, a.detail || '');
+  }
+
   _onActSuggestions(a, btn, dev, eid, sr) {
-    if (a === 'sug-apply-all') {
-      const keys = this._suggestions.map(s => s.key);
+    if (a === 'sug-apply-all' || a === 'sug-apply-fix') {
+      // "Apply fix" (register item 720): only the safety fix's rows (a #458 Stop
+      // and Start written together), through the same preview and Apply command.
+      const list = a === 'sug-apply-fix' ? this._suggestions.filter(s => s.correction) : this._suggestions;
+      if (!list.length) return;
+      const keys = list.map(s => s.key);
       // The values the preview shows: Apply writes nothing if one changed since.
-      const values = Object.fromEntries(this._suggestions.map(s => [s.key, s.suggested]));
+      const values = Object.fromEntries(list.map(s => [s.key, s.suggested]));
       // Preview first: up to 17 coupled changes used to land on one click.
-      const items = this._suggestions.map(sg => {
+      const items = list.map(sg => {
         const f = _FIELD_BY_KEY[sg.key] || {};
         const u = f.unit ? ` ${f.unit}` : '';
         const cur = sg.current == null || sg.current === '' ? '-' : `${sg.current}${u}`;
@@ -15089,10 +15592,11 @@ class HaWashdataPanel extends HTMLElement {
         type: 'confirm', okPrimary: true, items,
         title: this._t('modal.apply_suggestions_title', {}, 'Apply suggestions'),
         message: this._tText('modal.apply_suggestions_msg', {n: items.length}, `Change these ${items.length} settings? The integration reloads after saving.`),
-        okLabel: this._t('btn.apply_all', {}, 'Apply all'),
+        okLabel: a === 'sug-apply-fix' ? this._t('btn.apply_fix', {}, 'Apply fix') : this._t('btn.apply_all', {}, 'Apply all'),
         onOk: () => this._applyAllSuggestions(eid, keys, values),
       };
-      this._render();
+      // The preview repaints the form: keep an edit only it holds (PR #558 review).
+      this._renderPreservingFormEdits();
 
     } else if (a === 'sug-show-all') {
       this._settingsSugOnly = false; this._render();
@@ -15100,7 +15604,7 @@ class HaWashdataPanel extends HTMLElement {
     } else if (a === 'sug-dismiss') {
       this._settingsSugOnly = false;
       this._busyRun('save-settings', async () => {
-        try { await this._ws({ type: `${_DOMAIN}/clear_suggestions`, entry_id: eid }); this._suggestions = []; this._showToast(this._t('toast.suggestions_dismissed', {}, 'Suggestions dismissed')); }
+        try { await this._ws({ type: `${_DOMAIN}/clear_suggestions`, entry_id: eid }); this._suggestions = this._suggestions.filter(s => s.correction); this._showToast(this._t('toast.suggestions_dismissed', {}, 'Suggestions dismissed')); }
         catch (e) { this._showToast(this._tText('toast.error', {error: e.message || e}, 'Error: ' + (e.message || e)), 'error'); }
       });
 
@@ -16213,14 +16717,27 @@ class HaWashdataPanel extends HTMLElement {
         if (!program) { this._showToast(this._t('toast.store_pick_profile_share', {}, 'Pick a profile to share into'), 'error'); return; }
         await this._busyRun('store-share', async () => {
           try {
-            const r = await this._ws({ type: `${_DOMAIN}/store_upload_cycle`, entry_id: eid, local_cycle_id: m.cycleId, program, description });
+            const started = await this._ws({ type: `${_DOMAIN}/store_upload_cycle`, entry_id: eid, local_cycle_id: m.cycleId, program, description });
+            // A registry task now (PR #558 review); its result is the old reply.
+            const snap = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}) : null;
+            if (snap && snap.state === 'cancelled') return;
+            // The upload finished but its result could not be read: not a failure.
+            if (snap && snap.result_unread) { this._showToast(this._t('toast.store_share_result_unknown', {}, 'The share finished, but its result could not be read. Share again to see it: nothing is uploaded twice.'), 'info'); return; }
+            const r = snap ? (snap.result || { error: 'upload_failed' }) : started;
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
+              else if (r.error === 'not_english') this._showStoreNotEnglish(r);
+              else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
+              else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
+              // Online sharing off or the account gone (PR #558 review): the code's own message.
+              else if (r.error === 'not_connected') this._showToast(this._t('store.not_connected', {}, 'Not connected. Connect a GitHub account to confirm appliances and share your own cycles.'), 'error');
+              else if (r.error === 'device_busy') this._showToast(this._t('toast.store_share_busy', {}, 'Another job is still running on this device. Share again when it has finished.'), 'error');
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }
             this._modal = null;
-            this._showToast(this._t('toast.store_shared', {}, 'Shared to the community store - pending review.'));
+            if (r && r.already_shared) this._showToast(this._tText('toast.store_already_shared', {program: r.program || ''}, `Already in the community store as "${r.program || ''}".`), 'info');
+            else this._showToast(this._t('toast.store_shared', {}, 'Shared to the community store - pending review.'));
           } catch (e) { this._showToast(this._tText('toast.store_share_failed', {error: e.message || e}, 'Share failed: ' + (e.message || e)), 'error'); }
         });
         return;
@@ -16400,10 +16917,22 @@ class HaWashdataPanel extends HTMLElement {
         const includePhases = Array.from(m.includePhases || []).filter(p => selectedProgs.has(p));
         await this._busyRun('store-share-device', async () => {
           try {
-            const r = await this._ws({ type: `${_DOMAIN}/store_upload_device`, entry_id: eid, items, include_phases: includePhases, include_settings: !!m.includeSettings });
+            const started = await this._ws({ type: `${_DOMAIN}/store_upload_device`, entry_id: eid, items, include_phases: includePhases, include_settings: !!m.includeSettings });
+            // A registry task now (PR #558 review); its result is the old reply.
+            const snap = started && started.task_id ? ((await this._awaitTask(started.task_id)) || {}) : null;
+            const r = snap ? snap.result : started;
+            // Cancelled from its task pill: nothing to report unless some cycles went up.
+            const cancelled = !!(snap && snap.state === 'cancelled');
+            // The upload finished but its result could not be read: not a failure.
+            if (!cancelled && snap && snap.result_unread) { this._showToast(this._t('toast.store_share_result_unknown', {}, 'The share finished, but its result could not be read. Share again to see it: nothing is uploaded twice.'), 'info'); return; }
             // Pre-flight gate error (not connected / no appliance): keep the modal open.
             if (r && r.error) {
               if (r.error === 'no_appliance_declared') this._showToast(this._t('toast.store_no_appliance', {}, 'Set your appliance brand and model in Settings first.'), 'error');
+              else if (r.error === 'not_english') this._showStoreNotEnglish(r);
+              else if (r.error === 'store_unreachable') this._showToast(this._t('store.unreachable', {}, "Couldn't reach the community store. Check your connection and try again."), 'error');
+              else if (r.error === 'no_letter_or_digit') this._showStoreNoLetterOrDigit(r);
+              // Online sharing off or the account gone (PR #558 review): the code's own message.
+              else if (r.error === 'not_connected') this._showToast(this._t('store.not_connected', {}, 'Not connected. Connect a GitHub account to confirm appliances and share your own cycles.'), 'error');
               else { const why = r.detail ? `${r.error} - ${r.detail}` : r.error; this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error'); }
               return;
             }
@@ -16412,6 +16941,7 @@ class HaWashdataPanel extends HTMLElement {
             const dup = (r && r.duplicates) || 0;
             const created = (r && r.created != null) ? r.created : n;
             if (!n) {
+              if (cancelled) return;
               // Nothing uploaded: surface the first error and keep the modal for retry.
               const why = (r && r.errors && r.errors[0]) || (r && r.detail) || 'upload_failed';
               this._showToast(this._tText('toast.store_share_failed', {error: why}, 'Share failed: ' + why), 'error');
@@ -16741,7 +17271,7 @@ class HaWashdataPanel extends HTMLElement {
   // Entity lookups for rules that judge a chosen entity rather than a number (#439).
   _conflictCtx() {
     const states = (this._hass && this._hass.states) ? this._hass.states : {};
-    return { stateOf: (id) => (id ? states[id] || null : null) };
+    return { stateOf: (id) => (id ? states[id] || null : null), defaults: this._optDefaults || {} };
   }
 
   _conflictCountForOpts(opts, defaults) { return this._conflictKeysForOpts(opts, defaults).size; }
@@ -16884,15 +17414,14 @@ class HaWashdataPanel extends HTMLElement {
         const inp = form.querySelector(`[data-opt="${key}"]`);
         if (inp) {
           inp.value = fixErr.fixVal;
-          this._dirtyOptKeys.add(key);  // programmatic write: no event to mark it
+          this._markOptEdited(key);  // programmatic write: no event to mark it
+          this._dropCascade(key);  // the form's is newer
         } else {
           // Off-screen: mutate this._opts so validation fallback sees the new value.
           // But snapshot the untouched last-saved baseline FIRST (once), so Revert
           // restores the real pre-save values rather than these off-screen cascade
           // adjustments — _saveSettings prefers _preCascadeOpts for its undo snapshot.
-          if (this._preCascadeOpts == null) this._preCascadeOpts = JSON.parse(JSON.stringify(this._opts || {}));
-          this._opts = {...this._opts, [key]: fixErr.fixVal};
-          (this._cascadePending ??= {})[key] = fixErr.fixVal;
+          this._stageCascade(key, fixErr.fixVal);
         }
         autoChanged.add(key);
         anyFixed = true;
@@ -16908,6 +17437,43 @@ class HaWashdataPanel extends HTMLElement {
       const n = autoChanged.size, s = n > 1 ? 's' : '';
       this._showToast(this._tText('conflict.cascade_toast', {n}, `Other settings adjusted for consistency: ${n}`), 'success');
     }
+  }
+
+  // An off-screen cascade value: into _opts so validation sees it, and staged for the
+  // next Save. Counted per key, so an Apply in flight can tell a value staged while it
+  // ran (PR #558 review).
+  _stageCascade(key, val) {
+    if (this._preCascadeOpts == null) this._preCascadeOpts = JSON.parse(JSON.stringify(this._opts || {}));
+    this._opts = {...this._opts, [key]: val};
+    (this._cascadePending ??= {})[key] = val;
+    (this._cascadeRev ??= {})[key] = ((this._cascadeRev || {})[key] || 0) + 1;
+  }
+
+  // A kept cascade value the user's own edit replaces goes, and the saved baseline
+  // gets that key's saved value back: an off-screen cascade wrote it into _opts, so a
+  // save that sends nothing for it (the edit matches the saved value) showed the
+  // cascade value as saved (PR #558 review). Other cascade keys stay.
+  _dropCascade(key) {
+    if (!this._cascadePending || !(key in this._cascadePending)) return;
+    delete this._cascadePending[key];
+    const base = this._preCascadeOpts;
+    if (!base) return;
+    const opts = { ...(this._opts || {}) };
+    if (key in base) opts[key] = base[key]; else delete opts[key];
+    this._opts = opts;
+    // The last one gone, the baseline goes too: kept, a later write outside Settings
+    // (a Playground publish) left it stale and Save dropped a valid edit (PR #558
+    // review). Other cascade keys keep it.
+    if (!Object.keys(this._cascadePending).length) this._preCascadeOpts = null;
+  }
+
+  // Values saved by a write outside the Settings form (a Playground publish, the
+  // store popup): into _opts, and into the staged cascade baseline Save and Discard
+  // diff against, so an edit back to the earlier value is still sent; the cascade
+  // stays staged (PR #558 review).
+  _foldSavedOpts(patch) {
+    this._opts = { ...this._opts, ...patch };
+    if (this._preCascadeOpts) this._preCascadeOpts = { ...this._preCascadeOpts, ...patch };
   }
 
   // #406: reduce a collected form payload to the keys that actually differ from the
@@ -17027,9 +17593,29 @@ class HaWashdataPanel extends HTMLElement {
       this._pendingSettings = { ...this._pendingSettings, ...heldBack };
       if (Object.keys(safe).length) {
         await this._busyRun('save-settings', async () => {
+          // Which cascade values this request carries, as Apply counts them: one
+          // staged again while it runs is newer than what it wrote (PR #558 review).
+          const sentCascadeRev = { ...(this._cascadeRev || {}) };
           try {
             await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: safe });
             this._opts = { ...this._opts, ...safe };
+            // With a cascade still staged, the next Save diffs against
+            // _preCascadeOpts: it takes what this one wrote, so a later edit back to
+            // an earlier value is still sent, and a cascade this one wrote is done
+            // unless one staged it again since (PR #558 review).
+            if (this._preCascadeOpts) {
+              this._preCascadeOpts = { ...this._preCascadeOpts, ...safe };
+              const revNow = this._cascadeRev || {};
+              for (const k of Object.keys(safe)) {
+                if (this._cascadePending && k in this._cascadePending
+                    && (revNow[k] || 0) === (sentCascadeRev[k] || 0)) {
+                  delete this._cascadePending[k];
+                }
+              }
+              if (!Object.keys(this._cascadePending || {}).length) this._preCascadeOpts = null;
+            }
+            // A cascade kept over a key this wrote is what the next Save sends: shown.
+            this._opts = { ...this._opts, ...(this._cascadePending || {}) };
             this._showToast(this._t('toast.saved_except_conflicts', {}, 'Saved. Fix the highlighted conflicts to save the rest.'), 'info');
           } catch (e) { this._showToast(this._tText('msg.toast_save_failed', {error: e.message || e}, 'Save failed: ' + (e.message || e)), 'error'); }
         });
@@ -17067,7 +17653,10 @@ class HaWashdataPanel extends HTMLElement {
         this._dirtyOptKeys = new Set();
         if (this._stagedSuggestions) {
           try { await this._ws({ type: `${_DOMAIN}/clear_suggestions`, entry_id: dev.entry_id }); } catch (_) { /* non-fatal */ }
-          this._stagedSuggestions = false; this._suggestions = [];
+          // The backend keeps a correction this save did not write, as Dismiss
+          // does (PR #558 review).
+          this._stagedSuggestions = false;
+          this._suggestions = this._suggestions.filter(s => s.correction && !(s.key in changed));
         }
         this._showToast(this._t('toast.settings_saved', {}, 'Settings saved; integration reloading'));
       } catch (e) { this._showToast(this._tText('msg.toast_save_failed', {error: e.message || e}, 'Save failed: ' + (e.message || e)), 'error'); }

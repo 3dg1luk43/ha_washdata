@@ -17,6 +17,7 @@
 """Frontend card and panel registration for WashData."""
 
 import asyncio
+import inspect
 import logging
 import os
 from pathlib import Path
@@ -48,7 +49,11 @@ PANEL_JS_NAME = "ha-washdata-panel.js"
 PANEL_JS_URL = f"/{LOCAL_SUBDIR}/{PANEL_JS_NAME}"
 PANEL_ELEMENT = "ha-washdata-panel"
 PANEL_URL_PATH = "ha-washdata"
+# #547: the registration arguments, kept to show / hide the sidebar entry live.
+PANEL_KWARGS_KEY = "ha_washdata_panel_kwargs"
 PANEL_REGISTERED_KEY = "ha_washdata_panel_registered"
+# A removal of HA's own sidebar setting not yet read back from its file (PR #558).
+_HA_OVERRIDE_SAVE_OWED_KEY = "ha_washdata_ha_sidebar_override_save_owed"
 # Per-language panel translations are served straight from the integration's
 # translations/panel/ directory (one {lang}.json per language). The panel fetches
 # only the user's language + en fallback, instead of one monolithic bundle.
@@ -700,13 +705,22 @@ async def _do_register_panel(hass: HomeAssistant, src: Path) -> bool:
         # loading parameters (name, module_url, etc.).  Flat config keys at the
         # top level are NOT read by the frontend — only _panel_custom is.
         # This matches what panel_custom.async_register_panel() produces.
-        frontend.async_register_built_in_panel(
-            hass,
-            component_name="custom",
-            sidebar_title="WashData",
-            sidebar_icon="mdi:washing-machine",
-            frontend_url_path=PANEL_URL_PATH,
-            config={
+        # #547: shown in the sidebar unless turned off in a WashData device's
+        # options flow. Hidden, it is registered without a sidebar title: the route
+        # keeps working (/ha-washdata, every WashData device page's Visit link) and
+        # the options flow brings it back. Not `sidebar_default_visible=False`: HA
+        # still shows such a panel to anyone whose saved sidebar order lists it,
+        # i.e. everyone who ever rearranged the sidebar.
+        from .ws_api import (  # pylint: disable=import-outside-toplevel
+            async_load_panel_config,
+            panel_in_sidebar,
+        )
+
+        await async_load_panel_config(hass)
+        hass.data[PANEL_KWARGS_KEY] = {
+            "component_name": "custom",
+            "frontend_url_path": PANEL_URL_PATH,
+            "config": {
                 "_panel_custom": {
                     "name": PANEL_ELEMENT,
                     "module_url": f"{PANEL_JS_URL}?v={panel_version}",
@@ -714,13 +728,259 @@ async def _do_register_panel(hass: HomeAssistant, src: Path) -> bool:
                     "trust_external": False,
                 }
             },
-            require_admin=False,
+            "require_admin": False,
+        }
+        register = frontend.async_register_built_in_panel
+        register(
+            hass, **_sidebar_kwargs(panel_in_sidebar(hass), register),
+            **hass.data[PANEL_KWARGS_KEY],
         )
         hass.data[PANEL_REGISTERED_KEY] = True
         _LOGGER.debug("WashData sidebar panel registered at /%s", PANEL_URL_PATH)
         return True
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.warning("Failed to register WashData panel: %s", exc)
+        return False
+
+
+# #548 / GHSA-6c4x-j74c-7523: WashData 0.4.x wrote SVG charts into the config's
+# ``www/ha_washdata/`` folder, which Home Assistant serves at ``/local/`` WITHOUT
+# authentication; 0.5.0 stopped writing them but never removed them, so a profile
+# chart (``profile_<program>.svg``, a guessable name) stayed downloadable by anyone
+# who can reach the instance. Only these generated names, in these folders.
+LEGACY_SVG_PATTERNS: dict[str, tuple[str, ...]] = {
+    "feedback": ("comparison_",),
+    "preview": ("preview_",),
+    "profiles": ("cleanup_", "profile_"),
+}
+
+
+def _warn_linked_charts(path: str, folders: dict[str, tuple[str, ...]]) -> None:
+    """Name a link that holds old charts: never deleted through it (PR #558 review).
+    Each folder on its own: one that cannot be listed left the rest unchecked (PR
+    #558 review)."""
+    found = False
+    for sub, prefixes in folders.items():
+        folder = os.path.join(path, sub) if sub else path
+        try:
+            names = os.listdir(folder) if os.path.isdir(folder) else []
+        except OSError:
+            continue
+        if any(name.endswith(".svg") and name.startswith(prefixes) for name in names):
+            found = True
+            break
+    if found:
+        _LOGGER.warning(
+            "%s is a link, so WashData left the old charts in it, which Home "
+            "Assistant may serve without a login (#548); delete them by hand", path,
+        )
+
+
+def remove_legacy_svgs(config_dir: str) -> int:
+    """Delete the 0.4.x SVG charts under ``<config>/www/ha_washdata``; return how many.
+
+    Regular files only, never through a link below ``www`` (``www`` itself may be one:
+    it is what ``/local/`` serves); a folder is removed once empty, and
+    ``www/ha_washdata`` too. Anything else (a user's own file) is left alone.
+    Blocking: run in the executor. Never raises.
+    """
+    removed = 0
+    base = os.path.join(config_dir, "www", "ha_washdata")
+    try:
+        if os.path.islink(base):
+            _warn_linked_charts(base, LEGACY_SVG_PATTERNS)
+            return 0
+        if not os.path.isdir(base):
+            return 0
+        for sub, prefixes in LEGACY_SVG_PATTERNS.items():
+            folder = os.path.join(base, sub)
+            if os.path.islink(folder):
+                _warn_linked_charts(folder, {"": prefixes})
+                continue
+            if not os.path.isdir(folder):
+                continue
+            try:
+                names = os.listdir(folder)
+            except OSError as err:
+                # One folder failing must not leave the others' charts served.
+                _LOGGER.warning(
+                    "Could not list %s for the old WashData charts Home Assistant "
+                    "serves without a login (#548); check it by hand: %s", folder, err,
+                )
+                continue
+            for name in names:
+                path = os.path.join(folder, name)
+                if (
+                    name.endswith(".svg")
+                    and name.startswith(prefixes)
+                    and os.path.isfile(path)
+                    and not os.path.islink(path)
+                ):
+                    try:
+                        os.remove(path)
+                        removed += 1
+                    except OSError as err:
+                        _LOGGER.warning(
+                            "Could not delete %s, an old WashData chart Home Assistant "
+                            "serves without a login (#548); delete it by hand: %s", path, err,
+                        )
+            try:
+                os.rmdir(folder)  # only succeeds when empty
+            except OSError:
+                pass
+        try:
+            os.rmdir(base)
+        except OSError:
+            pass
+    except OSError:
+        pass
+    return removed
+
+
+def _sidebar_kwargs(shown: bool, register: Any = None) -> dict[str, Any]:
+    """#547: the sidebar entry, or none (the panel stays routable without one).
+
+    Where ``register`` (HA's ``async_register_built_in_panel``) takes
+    ``show_in_sidebar`` (HA 2026.5+), that too: HA then reapplies an admin's saved
+    title after registration, so a null title alone left the entry in the sidebar
+    (PR #558 review).
+    """
+    if shown:
+        out: dict[str, Any] = {"sidebar_title": "WashData", "sidebar_icon": "mdi:washing-machine"}
+    else:
+        out = {"sidebar_title": None, "sidebar_icon": None}
+    try:
+        takes_show = register is not None and (
+            "show_in_sidebar" in inspect.signature(register).parameters
+        )
+    except (TypeError, ValueError):
+        takes_show = False
+    if takes_show:
+        out["show_in_sidebar"] = bool(shown)
+    return out
+
+
+def _clear_ha_sidebar_override(hass: HomeAssistant, frontend: Any) -> None:
+    """Drop Home Assistant's own saved sidebar setting for the WashData panel.
+
+    HA 2026.5+ keeps an admin's per-panel settings and applies them over the
+    registration, so a panel hidden there stayed hidden whatever WashData's choice
+    said, while WashData reported it shown (PR #558 review). A WashData change is
+    the newer choice: only ``show_in_sidebar`` is dropped, as HA's own panel editor
+    drops a cleared field, and saved the same way; a title, icon or admin flag set
+    there stays. Older HA has no such settings: nothing to do.
+    """
+    config_key = getattr(frontend, "DATA_PANELS_CONFIG", None)
+    panels_config = hass.data.get(config_key) if config_key is not None else None
+    if not isinstance(panels_config, dict):
+        return
+    current = panels_config.get(PANEL_URL_PATH)
+    if not isinstance(current, dict) or "show_in_sidebar" not in current:
+        return
+    kept = {k: v for k, v in current.items() if k != "show_in_sidebar"}
+    if kept:
+        panels_config[PANEL_URL_PATH] = kept
+    else:
+        panels_config.pop(PANEL_URL_PATH, None)
+    store_key = getattr(frontend, "DATA_PANELS_STORE", None)
+    store = hass.data.get(store_key) if store_key is not None else None
+    if store is not None:
+        store.async_delay_save(
+            lambda: hass.data[config_key], getattr(frontend, "PANELS_SAVE_DELAY", 10)
+        )
+        # Owed until a save is read back: the delayed one alone could be lost to a
+        # crash after the change was reported applied (PR #558 review).
+        hass.data[_HA_OVERRIDE_SAVE_OWED_KEY] = True
+
+
+def ha_sidebar_override(hass: HomeAssistant) -> bool | None:
+    """Home Assistant's own saved sidebar setting for the WashData panel, which it
+    applies over the registration (HA 2026.5+); None when there is none. A hide
+    whose removal never reached the disk is back after a restart, while WashData's
+    own choice says Show (PR #558 review). Never raises."""
+    try:
+        from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
+
+        config_key = getattr(frontend, "DATA_PANELS_CONFIG", None)
+        panels_config = hass.data.get(config_key) if config_key is not None else None
+        current = panels_config.get(PANEL_URL_PATH) if isinstance(panels_config, dict) else None
+        shown = current.get("show_in_sidebar") if isinstance(current, dict) else None
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+    return shown if isinstance(shown, bool) else None
+
+
+async def async_persist_ha_sidebar_override(hass: HomeAssistant) -> bool:
+    """Write HA's panel settings now and read them back, when a removal of its
+    sidebar setting is owed (``_clear_ha_sidebar_override``). False when the file
+    still carries WashData's ``show_in_sidebar`` or is missing (HA's Store logs a
+    failed write and returns normally); the removal stays owed for the retry.
+    Never raises."""
+    if not hass.data.get(_HA_OVERRIDE_SAVE_OWED_KEY):
+        return True
+    try:
+        from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
+        from homeassistant.helpers.storage import Store  # pylint: disable=import-outside-toplevel
+
+        config_key = getattr(frontend, "DATA_PANELS_CONFIG", None)
+        store_key = getattr(frontend, "DATA_PANELS_STORE", None)
+        store = hass.data.get(store_key) if store_key is not None else None
+        panels_config = hass.data.get(config_key) if config_key is not None else None
+        if store is None or not isinstance(panels_config, dict):
+            hass.data.pop(_HA_OVERRIDE_SAVE_OWED_KEY, None)
+            return True
+        await store.async_save(panels_config)
+        on_disk = await Store(
+            hass, store.version, store.key, minor_version=getattr(store, "minor_version", 1)
+        ).async_load()
+        if not isinstance(on_disk, dict):
+            # No file: the write that should have made it failed, and replaced HA's
+            # own delayed save of the same settings (PR #558 review). A saved empty
+            # mapping reads back as {}.
+            raise RuntimeError("HA's panel settings were not written")
+        ours = on_disk.get(PANEL_URL_PATH)
+        if isinstance(ours, dict) and "show_in_sidebar" in ours:
+            raise RuntimeError("HA's panel settings did not reach the disk")
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _LOGGER.warning("Could not save Home Assistant's WashData sidebar setting: %s", exc)
+        return False
+    hass.data.pop(_HA_OVERRIDE_SAVE_OWED_KEY, None)
+    return True
+
+
+def async_update_panel_sidebar(
+    hass: HomeAssistant, shown: bool, *, keep_ha_setting: bool = False
+) -> bool | None:
+    """#547: show or hide the registered panel in the sidebar, without a restart.
+
+    Re-registers the same panel with ``update=True``; HA fires ``panels_updated``
+    so open browsers redraw the sidebar. True when applied; None when no panel is
+    registered (the choice is stored and applied at the next registration); False
+    when the re-registration failed (PR #558 review). Never raises.
+
+    ``keep_ha_setting``: HA's own sidebar setting is left as it is, and a save of
+    its earlier removal is no longer owed: set in HA after that removal, it is the
+    newer choice, and HA saves it itself (PR #558 review).
+    """
+    kwargs = hass.data.get(PANEL_KWARGS_KEY)
+    registered = bool(hass.data.get(PANEL_REGISTERED_KEY)) and isinstance(kwargs, dict)
+    try:
+        from homeassistant.components import frontend  # pylint: disable=import-outside-toplevel
+
+        # Also with no panel registered (the sole entry disabled): the next
+        # registration applies the saved choice, which HA's own setting would
+        # override again (PR #558 review).
+        if keep_ha_setting:
+            hass.data.pop(_HA_OVERRIDE_SAVE_OWED_KEY, None)
+        else:
+            _clear_ha_sidebar_override(hass, frontend)
+        if not registered:
+            return None
+        register = frontend.async_register_built_in_panel
+        register(hass, **_sidebar_kwargs(bool(shown), register), update=True, **kwargs)
+        return True
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _LOGGER.warning("Could not change the WashData sidebar entry: %s", exc)
         return False
 
 
@@ -814,3 +1074,4 @@ async def async_unregister_panel(hass: HomeAssistant) -> None:
     # setup is handled by _async_register_path) rather than leaving stale flags.
     hass.data.pop(PANEL_REGISTERED_KEY, None)
     hass.data.pop(BRAND_ICON_REGISTERED_KEY, None)
+    hass.data.pop(PANEL_KWARGS_KEY, None)

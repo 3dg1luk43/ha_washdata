@@ -320,8 +320,20 @@ def _manager(hass, entry):
         return WashDataManager(hass, entry)
 
 
+def _spawned_rebuilds(hass) -> int:
+    """The envelope rebuilds the reload spawned (the mocked hass runs none: it
+    closes each coroutine, so they are counted by name)."""
+    return sum(
+        1 for c in hass.async_create_task.call_args_list
+        if getattr(c.args[0], "__name__", "") == "_async_rebuild_envelopes_and_save"
+    )
+
+
 async def _reload(mgr, entry):
     mgr.profile_store.get_duration_ratio_limits.return_value = (0.1, 1.5)
+    # The stop levels are unchanged (a MagicMock's return would read as a change,
+    # which rebuilds a washer's envelopes for its quiet tail, #541).
+    mgr.profile_store.set_trace_summary_levels.return_value = False
     with patch.object(mgr, "_setup_external_end_trigger", AsyncMock()), \
          patch.object(mgr, "_setup_door_sensor_listener", AsyncMock()), \
          patch.object(mgr, "_setup_notify_people_listener", AsyncMock()), \
@@ -349,7 +361,7 @@ async def test_changing_the_option_forces_a_full_envelope_rebuild(mgr_hass):
     entry.options[CONF_PROFILE_EVIDENCE_SOURCES] = [EVIDENCE_REAL_CYCLES]
     await _reload(mgr, entry)
 
-    assert mgr.profile_store.async_rebuild_all_envelopes.called
+    assert _spawned_rebuilds(mgr_hass) == 1
 
 
 @pytest.mark.asyncio
@@ -360,6 +372,7 @@ async def test_an_unchanged_option_does_not_rebuild(mgr_hass):
     mgr = _manager(mgr_hass, entry)
     mgr.profile_store.evidence_sources = [EVIDENCE_REAL_CYCLES]
 
+    mgr_hass.async_create_task.reset_mock()
     await _reload(mgr, entry)
 
-    assert not mgr.profile_store.async_rebuild_all_envelopes.called
+    assert _spawned_rebuilds(mgr_hass) == 0

@@ -9,7 +9,7 @@
 # so only the write-through can carry the state).
 #
 # Two devices on one power sensor, both reaching Clean together:
-#   "Clean Restart"  no door sensor, unload_track_without_door, a 1 min reminder
+#   "Clean Restart"  no door sensor, the reminder's switch alone (item 752), a 1 min reminder
 #   "Clean Door"     a door sensor, no reminder
 #
 #   ./check_clean_restart.sh          rebuild the box first (default)
@@ -19,7 +19,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PY="$REPO/.venv/bin/python3"
-HACTL="$PY $HERE/hactl.py"
+# An array: a checkout path with a space stays one word (PR #558 review).
+HACTL=("$PY" "$HERE/hactl.py")
 SENSOR="sensor.washdata_power"
 DOOR="binary_sensor.testbox_door"
 CAPTURE="$HERE/config/notify_capture.jsonl"
@@ -37,7 +38,7 @@ fi
 
 # Time compression, as in check_unload_confirm.sh (README, "Time compression").
 common_options() {
-  $HACTL set-options "$1" \
+  "${HACTL[@]}" set-options "$1" \
     power_sensor="$SENSOR" \
     start_duration_threshold=1 \
     watchdog_interval=5 \
@@ -49,11 +50,11 @@ common_options() {
 }
 
 state_of() {
-  $HACTL state "$1" | $PY -c 'import json,sys; print(json.load(sys.stdin)["state"])'
+  "${HACTL[@]}" state "$1" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["state"])'
 }
 
 clean_record() {  # clean_record <entry> <field>: from the device's active file
-  $PY - "$HERE/config/.storage/ha_washdata.$1.active" "$2" <<'PYR'
+  "$PY" - "$HERE/config/.storage/ha_washdata.$1.active" "$2" <<'PYR'
 import json, pathlib, sys
 path = pathlib.Path(sys.argv[1])
 data = json.loads(path.read_text()).get("data", {}) if path.exists() else {}
@@ -77,7 +78,7 @@ FAIL=0
 # read before the next restart and kept here for the final check.
 ERRLOG=$(mktemp)
 trap 'rm -f "$ERRLOG"' EXIT
-scan_errors() { $HACTL errors >> "$ERRLOG" 2>/dev/null || true; }
+scan_errors() { "${HACTL[@]}" errors >> "$ERRLOG" 2>/dev/null || true; }
 check() {  # check <label> <got> <expected>
   if [ "$2" = "$3" ]; then
     echo "  PASS  $1 ($2)"
@@ -88,33 +89,33 @@ check() {  # check <label> <got> <expected>
 }
 
 echo "== two devices on one power sensor"
-ENTRY_A=$($HACTL setup-device --name "Clean Restart" --type washing_machine | tail -1)
-ENTRY_B=$($HACTL setup-device --name "Clean Door" --type washing_machine | tail -1)
+ENTRY_A=$("${HACTL[@]}" setup-device --name "Clean Restart" --type washing_machine | tail -1)
+ENTRY_B=$("${HACTL[@]}" setup-device --name "Clean Door" --type washing_machine | tail -1)
 common_options "$ENTRY_A"
-$HACTL set-options "$ENTRY_A" \
-  unload_track_without_door=true \
+"${HACTL[@]}" set-options "$ENTRY_A" \
+  notify_unload_enabled=true \
   notify_finish_services='["notify.plain_testbox"]' \
   notify_unload_delay_minutes=1 \
   notify_unload_message="$NAG {device} {duration}" > /dev/null
 common_options "$ENTRY_B"
-$HACTL set-options "$ENTRY_B" \
+"${HACTL[@]}" set-options "$ENTRY_B" \
   door_sensor_entity="$DOOR" \
   notify_unload_delay_minutes=0 > /dev/null
 scan_errors
-$HACTL restart > /dev/null
+"${HACTL[@]}" restart > /dev/null
 "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 # A state pushed through the REST API is not restored across a restart, so the
 # door is seeded after it (closed: only a closed door enters Clean).
-$HACTL set-state "$DOOR" off device_class=door > /dev/null
+"${HACTL[@]}" set-state "$DOOR" off device_class=door > /dev/null
 
 NAG0=$(nag_count)
 
 echo
 echo "== one cycle through both"
-$HACTL set "$SENSOR" 0
+"${HACTL[@]}" set "$SENSOR" 0
 sleep 2
-for w in 250 300 320 310 300 280; do $HACTL set "$SENSOR" "$w"; sleep 3; done
-$HACTL set "$SENSOR" 0
+for w in 250 300 320 310 300 280; do "${HACTL[@]}" set "$SENSOR" "$w"; sleep 3; done
+"${HACTL[@]}" set "$SENSOR" 0
 for _ in $(seq 1 24); do
   SA=$(state_of sensor.clean_restart_state)
   SB=$(state_of sensor.clean_door_state)
@@ -139,7 +140,7 @@ check "written while HA runs (no unload on a restart)" \
 echo
 echo "== graceful restart (SIGTERM, the stop path)"
 scan_errors
-$HACTL restart > /dev/null
+"${HACTL[@]}" restart > /dev/null
 "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 check "no door sensor: still Clean" "$(state_of sensor.clean_restart_state)" clean
@@ -155,7 +156,7 @@ echo "== crash (SIGKILL, nothing written at stop)"
 scan_errors
 docker compose kill -s SIGKILL ha > /dev/null
 docker compose start ha > /dev/null
-$HACTL wait > /dev/null
+"${HACTL[@]}" wait > /dev/null
 "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 check "no door sensor: Clean after a crash" "$(state_of sensor.clean_restart_state)" clean
@@ -168,10 +169,10 @@ echo
 echo "== the unload is still confirmable after the restarts"
 # The door entity is absent after the restart (REST state), so this is a
 # None -> on change: the door listener reads it as opened.
-$HACTL set-state "$DOOR" on device_class=door > /dev/null
+"${HACTL[@]}" set-state "$DOOR" on device_class=door > /dev/null
 sleep 3
 check "door open cleared Clean" "$(state_of sensor.clean_door_state)" finished
-$HACTL call button.press entity_id=button.clean_restart_mark_unloaded > /dev/null
+"${HACTL[@]}" call button.press entity_id=button.clean_restart_mark_unloaded > /dev/null
 sleep 3
 check "Mark Unloaded cleared Clean" "$(state_of sensor.clean_restart_state)" finished
 check "record dropped" "$(clean_record "$ENTRY_A" start)" none
@@ -179,7 +180,7 @@ check "record dropped" "$(clean_record "$ENTRY_A" start)" none
 echo
 echo "== a restart after the unload stays unloaded"
 scan_errors
-$HACTL restart > /dev/null
+"${HACTL[@]}" restart > /dev/null
 "$HERE/log_check.sh" --previous || FAIL=1  # the boot before the restart
 sleep 5
 GOT=$(state_of sensor.clean_restart_state)
@@ -196,6 +197,6 @@ else
   echo "  PASS  no Clean-state error in the log"
 fi
 
-$HACTL set "$SENSOR" 0 > /dev/null
+"${HACTL[@]}" set "$SENSOR" 0 > /dev/null
 echo
 [ "$FAIL" = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

@@ -171,7 +171,7 @@ def test_every_cycle_end_closes_the_cadence_buffer_even_a_ghost() -> None:
     ghost = {"duration": 20.0, "max_power": 3.0, "status": "completed",
              "termination_reason": "timeout", "power_data": [[0.0, 3.0], [20.0, 3.0]]}
     mgr._on_cycle_end(ghost)
-    mgr.learning_manager.close_cycle_cadence.assert_called_once_with(ghost)
+    mgr.learning_manager.close_cycle_cadence.assert_called_once_with(ghost, hold_key=None)
     # Nothing is stored for a ghost, so the operational pass it left due runs now.
     mgr.learning_manager.run_due_operational_pass.assert_called_once_with()
 

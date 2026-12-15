@@ -5,6 +5,10 @@ on:
     types: [opened, edited, reopened]
   issue_comment:
     types: [created]
+  # The template gate only: a run lost on GitHub's side (#521: a run with no jobs) left
+  # a templateless issue open for good (register item 766).
+  schedule:
+    - cron: '23 */6 * * *'
   workflow_dispatch:
     inputs:
       issue_body:
@@ -26,34 +30,72 @@ jobs:
     # the chooser). Issues that DID use a template but tweaked or omitted a field still
     # carry a template label and its section headings, so they fall through to the
     # completeness validators below, not here. Maintainers, members, collaborators and
-    # bots are exempt.
+    # bots are exempt. On a schedule it sweeps the open issues of the last week, so a
+    # run GitHub lost does not leave one open (register item 766).
     if: >
-      github.event_name == 'issues' &&
-      (github.event.action == 'opened' || github.event.action == 'reopened') &&
-      github.event.issue.author_association != 'OWNER' &&
-      github.event.issue.author_association != 'MEMBER' &&
-      github.event.issue.author_association != 'COLLABORATOR' &&
-      github.event.issue.user.type != 'Bot'
+      github.event_name == 'schedule' ||
+      (github.event_name == 'issues' &&
+       (github.event.action == 'opened' || github.event.action == 'reopened') &&
+       github.event.issue.author_association != 'OWNER' &&
+       github.event.issue.author_association != 'MEMBER' &&
+       github.event.issue.author_association != 'COLLABORATOR' &&
+       github.event.issue.user.type != 'Bot')
     steps:
       - name: Close issue when no template was used
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const issue = context.payload.issue;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const body = issue.body || '';
+            const MARKER = '<!-- templateless-issue-autoclose -->';
+            // A notice is this workflow's own comment carrying the marker: a
+            // contributor quoting it is neither counted nor deleted (PR #558 review).
+            const isNotice = c => !!c.body && c.body.includes(MARKER) &&
+              (c.user || {}).login === 'github-actions[bot]';
+            // Every copy but the oldest goes: two runs, or a cleanup that failed,
+            // can leave more than one (PR #558 review).
+            async function dedupeNotices(number) {
+              const all = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const copies = all.filter(isNotice).sort((a, b) => a.id - b.id);
+              for (const extra of copies.slice(1)) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: extra.id })
+                  .catch(e => { if (e.status !== 404) throw e; });
+              }
+            }
+            // A notice from an attempt that never closed the issue (a read failed
+            // after it was posted) is withdrawn once the issue is kept: it still
+            // tells the author to open a new one. One followed by a close stays
+            // (PR #558 review).
+            async function withdrawStaleNotices(number) {
+              const all = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const stale = all.filter(isNotice);
+              if (!stale.length) return;
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const firstAt = Math.min(...stale.map(c => Date.parse(c.created_at) || 0));
+              if (events.some(e => e.event === 'closed' && (Date.parse(e.created_at) || 0) >= firstAt)) return;
+              for (const c of stale) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id })
+                  .catch(e => { if (e.status !== 404) throw e; });
+              }
+            }
+            const EXEMPT = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+            const SWEEP_DAYS = 7;
 
             // Signal 1: a label one of our templates auto-applies. At `opened` time the
             // only labels present are those the chosen template set, so a missing label
             // is strong evidence no template was used.
             const TEMPLATE_LABELS = ['bug', 'feature request', 'documentation'];
-            const labels = (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
-            const hasTemplateLabel = labels.some(l => TEMPLATE_LABELS.includes(l));
-
-            // Signal 2: a section heading GitHub renders from one of our issue-form
-            // field labels (rendered as `### Label`). Prefix match, so trailing text
-            // (e.g. "(if device-specific)") still counts.
+            // Signal 2: section headings GitHub renders from our issue-form field labels
+            // (rendered as `### Label`). Prefix match, so trailing text (e.g. "(if
+            // device-specific)") still counts. TWO are needed, as restore-template-label
+            // needs to label: one generic heading ("## Expected Behavior") is how many
+            // free-form reports are written (register item 766).
             const KNOWN_HEADINGS = [
               'Describe the Bug', 'Device Type', 'Device Brand & Model',
               'WashData Integration Version', 'Home Assistant Version',
@@ -65,51 +107,270 @@ jobs:
               'No Evidence Needed', 'Export / Diagnostics / Log File',
               'No Device Data Needed', 'Device Data',
             ];
+            // One heading is enough when it is one only our forms carry, exactly as
+            // the form renders it (`### Label`, its case): a partly filled template
+            // pasted over the API keeps that much (PR #558 review). A generic one
+            // ("Expected Behavior") or a hand-written variant still needs a second.
+            const FORM_HEADINGS = [
+              'Describe the Bug', 'WashData Integration Version', 'Logs / Error Evidence',
+              'Before You Submit', 'Contributing a Fix', 'No Evidence Needed',
+              'Export / Diagnostics / Log File', 'Related Device Type',
+              'Contributing an Implementation', 'No Device Data Needed', 'Device Data',
+              'Page / Section', 'What is Wrong or Missing?',
+            ];
             const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const hasTemplateHeading = KNOWN_HEADINGS.some(
-              h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
-            );
+            const labelNames = issue => (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
+            const withoutFences = text => {
+              const kept = [];
+              let fence = null;
+              let comment = false;
+              for (const line of text.split(/\r?\n/)) {
+                // An HTML comment block runs from a line starting `<!--` to the line holding
+                // `-->`; GitHub does not render it (PR #558 review).
+                if (comment) { if (line.includes('-->')) comment = false; continue; }
+                if (fence) {
+                  // Closed only by a run of the opening character, no shorter, then
+                  // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
+                  const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+                  if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+                  continue;
+                }
+                // A backtick in a backtick opener's info string: not a fence (CommonMark).
+                const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
+                if (m) { fence = m[1]; continue; }
+                const open = line.match(/^ {0,3}<!--/);
+                if (open) { comment = !line.includes('-->'); continue; }
+                kept.push(line);
+              }
+              return kept.join('\n');
+            };
+            // Headings quoted in a code fence are an example, not the form: the
+            // label restoration ignores them too (PR #558 review).
+            const usedTemplate = issue => {
+              const body = withoutFences(issue.body || '');
+              const hasTemplateLabel = labelNames(issue).some(l => TEMPLATE_LABELS.includes(l));
+              const headings = KNOWN_HEADINGS.filter(
+                h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im').test(body)
+              ).length;
+              const formHeading = FORM_HEADINGS.some(
+                h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm').test(body)
+              );
+              return { hasTemplateLabel, headings, used: hasTemplateLabel || headings >= 2 || formHeading };
+            };
 
-            // Only close when BOTH signals are absent. Requiring both protects real
-            // template issues from ever being closed (a renamed field the heading list
-            // misses is still caught by its label, and vice-versa).
-            if (hasTemplateLabel || hasTemplateHeading) {
-              console.log(`#${issue.number}: template detected (label=${hasTemplateLabel}, heading=${hasTemplateHeading}) - leaving open.`);
-              return;
-            }
-
-            const MARKER = '<!-- templateless-issue-autoclose -->';
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner, repo, issue_number: issue.number, per_page: 100,
-            });
-            const alreadyNoticed = comments.some(c => c.body && c.body.includes(MARKER));
-
-            if (!alreadyNoticed) {
-              await github.rest.issues.createComment({
-                owner, repo, issue_number: issue.number,
-                body: [
-                  MARKER,
-                  `Hi @${issue.user.login}, this issue was opened **without using one of our issue templates**, so it has been closed automatically.`,
-                  '',
-                  'Free-form issues cannot be triaged: the templates collect the details we need (version, device, logs, reproduction steps) before anything can be investigated. **Issues that skip the template entirely are not dealt with.**',
-                  '',
-                  'Please open a new issue using one of the templates and fill it in:',
-                  `- [🐛 Bug Report](https://github.com/${owner}/${repo}/issues/new?template=bug_report.yml)`,
-                  `- [✨ Feature Request](https://github.com/${owner}/${repo}/issues/new?template=feature_request.yml)`,
-                  `- [📚 Documentation](https://github.com/${owner}/${repo}/issues/new?template=documentation.yml)`,
-                  '',
-                  `> Just have a question or want to float an idea? Use [Discussions](https://github.com/${owner}/${repo}/discussions) instead. Translation fixes go to [GitLocalize](https://gitlocalize.com/repo/10819).`,
-                ].join('\n'),
+            let candidates;
+            if (context.eventName === 'schedule') {
+              // Open issues of the last week that no maintainer has touched: no label
+              // at all (a template label, or one a maintainer added, keeps it) and no
+              // notice from this gate yet (once noticed, a reopen is deliberate).
+              const since = new Date(Date.now() - SWEEP_DAYS * 86400000).toISOString();
+              const open = await github.paginate(github.rest.issues.listForRepo, {
+                owner, repo, state: 'open', since, per_page: 100,
               });
+              candidates = open.filter(i =>
+                !i.pull_request &&
+                i.created_at >= since &&
+                !EXEMPT.includes(i.author_association) &&
+                (i.user || {}).type !== 'Bot' &&
+                labelNames(i).length === 0
+              );
+            } else {
+              const issue = context.payload.issue;
+              // Reopened by someone other than its author: a maintainer keeping it.
+              const sender = (context.payload.sender || {}).login;
+              if (context.payload.action === 'reopened' && sender && sender !== issue.user.login) {
+                console.log(`#${issue.number}: reopened by ${sender} - leaving open.`);
+                return;
+              }
+              candidates = [issue];
             }
 
-            if (issue.state === 'open') {
-              await github.rest.issues.update({
-                owner, repo, issue_number: issue.number,
-                state: 'closed', state_reason: 'not_planned',
-              });
+            // One issue's API failure must not end the sweep: the rest are still
+            // checked, and the run fails at the end, naming it (PR #558 review).
+            const failures = [];
+            for (const issue of candidates) {
+              try {
+                const verdict = usedTemplate(issue);
+                if (verdict.used) {
+                  console.log(`#${issue.number}: template detected (label=${verdict.hasTemplateLabel}, headings=${verdict.headings}) - leaving open.`);
+                  if (context.eventName === 'schedule') await withdrawStaleNotices(issue.number);
+                  continue;
+                }
+
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner, repo, issue_number: issue.number, per_page: 100,
+                });
+                let notices = comments.filter(isNotice);
+                let alreadyNoticed = notices.length > 0;
+                if (context.eventName === 'schedule') {
+                  // The listing is minutes old by now: a maintainer may have labelled
+                  // it, the author restored the template or closed it (PR #558 review).
+                  // Read first, events after: a reopen that left it open is then in
+                  // the events read below (PR #558 review).
+                  const fresh = (await github.rest.issues.get({
+                    owner, repo, issue_number: issue.number,
+                  })).data;
+                  if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
+                    console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
+                    if (fresh.state === 'open') await withdrawStaleNotices(issue.number);
+                    continue;
+                  }
+                  // A maintainer's comment is a touch too: /fine clears the only label
+                  // and says it is queued for review (PR #558 review). Read after the
+                  // issue, so one posted while the sweep ran is seen.
+                  const freshComments = await github.paginate(github.rest.issues.listComments, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  if (freshComments.some(c => EXEMPT.includes(c.author_association) &&
+                      (c.user || {}).type !== 'Bot')) {
+                    console.log(`#${issue.number}: a maintainer commented - leaving it.`);
+                    continue;
+                  }
+                  // A notice the opened-event run posted while the sweep ran counts:
+                  // no second one (PR #558 review).
+                  notices = freshComments.filter(isNotice);
+                  alreadyNoticed = notices.length > 0;
+                  const events = await github.paginate(github.rest.issues.listEvents, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  // Reopened by someone other than its author: a maintainer keeping
+                  // it, as the event path decides, notice or not (PR #558 review).
+                  const author = (issue.user || {}).login;
+                  if (events.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
+                    console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
+                    continue;
+                  }
+                  // Noticed, closed and open again: someone reopened it on purpose. A
+                  // notice with no close after it (the close failed) is retried,
+                  // without a second notice; a close from before the notice does not
+                  // count (PR #558 review).
+                  const noticedAt = alreadyNoticed
+                    ? Math.min(...notices.map(c => Date.parse(c.created_at) || 0)) : null;
+                  if (alreadyNoticed && events.some(e =>
+                    e.event === 'closed' && (Date.parse(e.created_at) || 0) >= noticedAt)) {
+                    console.log(`#${issue.number}: closed before and open again - leaving it.`);
+                    continue;
+                  }
+                }
+
+                // The author may have restored the template while the reads above
+                // ran: the issue is read once more right before the notice and the
+                // close (PR #558 review).
+                const latest = (await github.rest.issues.get({
+                  owner, repo, issue_number: issue.number,
+                })).data;
+                if (latest.state !== 'open' || usedTemplate(latest).used ||
+                    (context.eventName === 'schedule' && labelNames(latest).length > 0)) {
+                  console.log(`#${issue.number}: changed before the close - leaving it.`);
+                  continue;
+                }
+
+                let postedNotice = null;
+                // This run's notice, withdrawn whenever the issue is kept after
+                // all: it would still tell the author to open a new issue, and
+                // nothing revisits it (PR #558 review).
+                const withdrawNotice = async () => {
+                  const postedId = postedNotice && postedNotice.data && postedNotice.data.id;
+                  if (!postedId) return;
+                  await github.rest.issues.deleteComment({ owner, repo, comment_id: postedId }).catch(e => {
+                    if (e.status !== 404) console.warn(`#${issue.number}: could not withdraw the notice: ${e.message}`);
+                  });
+                };
+                // A failed duplicate cleanup is reported but must not skip the
+                // checks and the close below (PR #558 review).
+                const dedupe = () => dedupeNotices(issue.number).catch(e => {
+                  core.warning(`#${issue.number}: could not remove duplicate notices: ${e.message}`);
+                });
+                if (!alreadyNoticed) {
+                  postedNotice = await github.rest.issues.createComment({
+                    owner, repo, issue_number: issue.number,
+                    body: [
+                      MARKER,
+                      `Hi @${issue.user.login}, this issue was opened **without using one of our issue templates**. Issues opened that way are closed automatically.`,
+                      '',
+                      'Free-form issues cannot be triaged: the templates collect the details we need (version, device, logs, reproduction steps) before anything can be investigated. **Issues that skip the template entirely are not dealt with.**',
+                      '',
+                      'Please open a new issue using one of the templates and fill it in:',
+                      `- [🐛 Bug Report](https://github.com/${owner}/${repo}/issues/new?template=bug_report.yml)`,
+                      `- [✨ Feature Request](https://github.com/${owner}/${repo}/issues/new?template=feature_request.yml)`,
+                      `- [📚 Documentation](https://github.com/${owner}/${repo}/issues/new?template=documentation.yml)`,
+                      '',
+                      `> Just have a question or want to float an idea? Use [Discussions](https://github.com/${owner}/${repo}/discussions) instead. Translation fixes go to [GitLocalize](https://gitlocalize.com/repo/10819).`,
+                    ].join('\n'),
+                  });
+                  // The opened-event run and a sweep can both read no notice and both
+                  // post one: the older stays (PR #558 review).
+                  await dedupe();
+                } else if (notices.length > 1) {
+                  // Copies an earlier cleanup failed to remove (PR #558 review).
+                  await dedupe();
+                }
+
+                if (context.eventName === 'schedule') {
+                  // A maintainer may have commented (/fine) since the reads above:
+                  // read once more right before the close, notice or not (PR #558
+                  // review).
+                  const last = await github.paginate(github.rest.issues.listComments, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  if (last.some(c => EXEMPT.includes(c.author_association) &&
+                      (c.user || {}).type !== 'Bot')) {
+                    await withdrawNotice();
+                    console.log(`#${issue.number}: a maintainer commented - leaving it.`);
+                    continue;
+                  }
+                  // A maintainer's reopen after the events were read above (the
+                  // author closed it, a maintainer opened it again) keeps it, as it
+                  // does when read first (PR #558 review).
+                  const lastEvents = await github.paginate(github.rest.issues.listEvents, {
+                    owner, repo, issue_number: issue.number, per_page: 100,
+                  });
+                  const author = (issue.user || {}).login;
+                  if (lastEvents.some(e => e.event === 'reopened' && e.actor && e.actor.login !== author)) {
+                    await withdrawNotice();
+                    console.log(`#${issue.number}: reopened by a maintainer - leaving it.`);
+                    continue;
+                  }
+                  // Closed after the notice and open again while the sweep ran (the
+                  // author reopened it on purpose): the same check as before the
+                  // notice, on the latest reads (PR #558 review).
+                  const lastNotices = last.filter(isNotice);
+                  if (lastNotices.length) {
+                    const lastNoticedAt = Math.min(...lastNotices.map(c => Date.parse(c.created_at) || 0));
+                    if (lastEvents.some(e =>
+                      e.event === 'closed' && (Date.parse(e.created_at) || 0) >= lastNoticedAt)) {
+                      await withdrawNotice();
+                      console.log(`#${issue.number}: closed before and open again - leaving it.`);
+                      continue;
+                    }
+                  }
+                }
+                // A maintainer may have labelled it, or the author restored the
+                // template, while the notice was posted: the same checks once
+                // more right before the close (PR #558 review).
+                const final = (await github.rest.issues.get({
+                  owner, repo, issue_number: issue.number,
+                })).data;
+                if (final.state !== 'open' || usedTemplate(final).used ||
+                    (context.eventName === 'schedule' && labelNames(final).length > 0)) {
+                  // Kept open (the form restored, a maintainer's label): this run's
+                  // notice goes. Closed by someone else, it stays (PR #558 review).
+                  if (final.state === 'open') await withdrawNotice();
+                  console.log(`#${issue.number}: changed before the close - leaving it.`);
+                  continue;
+                }
+                await github.rest.issues.update({
+                  owner, repo, issue_number: issue.number,
+                  state: 'closed', state_reason: 'not_planned',
+                });
+                console.log(`#${issue.number}: closed - no issue template used.`);
+              } catch (e) {
+                failures.push(`#${issue.number}: ${e.message}`);
+              }
             }
-            console.log(`#${issue.number}: closed - no issue template used.`);
+            if (failures.length) {
+              core.setFailed(`Template gate failed for ${failures.join('; ')}`);
+            }
 
   handle-fine-command:
     runs-on: ubuntu-latest
@@ -238,15 +499,58 @@ jobs:
             const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const headingRe = h => new RegExp('^#{1,6}[ \\t]+' + escapeRe(h) + '(?=[ \\t]|$)', 'im');
 
+            // As close-templateless-issues: one heading only that template's form
+            // carries, exactly as it renders it, is that template (PR #558 review).
+            const FORM_ONLY = {
+              'bug': ['Describe the Bug', 'WashData Integration Version', 'Logs / Error Evidence',
+                      'Contributing a Fix', 'No Evidence Needed', 'Export / Diagnostics / Log File'],
+              'feature request': ['Related Device Type', 'Contributing an Implementation',
+                                  'No Device Data Needed', 'Device Data'],
+              'documentation': ['Page / Section', 'What is Wrong or Missing?'],
+            };
+            const formRe = h => new RegExp('^### ' + escapeRe(h) + '[ \\t]*$', 'm');
+
+            // A heading quoted inside a code fence is an example, not the form: an
+            // unlabelled issue quoting `### Describe the Bug` got the bug label and
+            // its completeness check (PR #558 review). An unclosed fence runs to the
+            // end, as Markdown renders it.
+            const withoutFences = text => {
+              const kept = [];
+              let fence = null;
+              let comment = false;
+              for (const line of text.split(/\r?\n/)) {
+                // An HTML comment block runs from a line starting `<!--` to the line holding
+                // `-->`; GitHub does not render it (PR #558 review).
+                if (comment) { if (line.includes('-->')) comment = false; continue; }
+                if (fence) {
+                  // Closed only by a run of the opening character, no shorter, then
+                  // nothing but spaces (CommonMark): `~~~` then a backtick stays open.
+                  const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+                  if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+                  continue;
+                }
+                // A backtick in a backtick opener's info string: not a fence (CommonMark).
+                const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
+                if (m) { fence = m[1]; continue; }
+                const open = line.match(/^ {0,3}<!--/);
+                if (open) { comment = !line.includes('-->'); continue; }
+                kept.push(line);
+              }
+              return kept.join('\n');
+            };
+            const text = withoutFences(body);
+
             const scored = Object.entries(DISTINCTIVE)
-              .map(([label, hs]) => [label, hs.filter(h => headingRe(h).test(body)).length])
+              .map(([label, hs]) => [label, hs.filter(h => headingRe(h).test(text)).length])
               .sort((a, b) => b[1] - a[1]);
             const [best, bestHits] = scored[0];
             const runnerUpHits = scored[1] ? scored[1][1] : 0;
+            const formHit = (FORM_ONLY[best] || []).some(h => formRe(h).test(text));
 
-            // Need at least two distinctive headings, and a clear winner, before
-            // labelling. A single stray heading must never mislabel a report.
-            if (bestHits < 2 || bestHits === runnerUpHits) {
+            // Need at least two distinctive headings (or one form-only one), and a
+            // clear winner, before labelling. A single stray heading must never
+            // mislabel a report.
+            if ((bestHits < 2 && !formHit) || bestHits === runnerUpHits) {
               console.log(`#${issue.number}: no clear template (${JSON.stringify(scored)}) - leaving unlabelled.`);
               return;
             }
@@ -389,8 +693,16 @@ jobs:
 
             // 2. WashData version - must not be blank or placeholder; warn if outdated
             const version = fieldLine('WashData Integration Version');
+            // The first version number in the field, wherever it sits: "ha_washdata
+            // 0.6.2" read the word as the version (0.0.0), so the current release
+            // looked newer and the report was flagged outdated (#560). A full stop
+            // ending the sentence is not part of it; "0.6.x" is no version.
+            const VERSION_RE = /(?:^|[^\w.])v?(\d+(?:\.\d+)+(?:-[0-9a-z]+(?:\.[0-9a-z]+)*)?)(?!\w|\.\w)/i;
+            const versionMatch = (version || '').match(VERSION_RE);
             if (!version || version === 'vX.Y.Z' || version === '_No response_') {
               problems.push('**WashData Integration Version** is missing. You can find it in HACS or Settings → Integrations.');
+            } else if (!versionMatch) {
+              problems.push(`**WashData Integration Version** (\`${version}\`) has no version number. Enter the number HACS or Settings → Integrations shows, for example \`0.6.2\`.`);
             } else {
               try {
                 const releasesResp = await github.rest.repos.listReleases({
@@ -403,12 +715,13 @@ jobs:
                 const latestPre = published.find(r => r.prerelease);
 
                 // Parse "1.2.3" or "1.2.3-alpha" into { parts: [1,2,3], isPre: bool }.
-                // Only the first token: a version copied from the CHANGELOG or the
-                // update dialog carries its date ("0.6.0 - 2026-11-12"), whose " - "
-                // read as a pre-release suffix and flagged the current release as
-                // outdated (#534).
+                // Only the version number itself: a version copied from the CHANGELOG
+                // or the update dialog carries its date ("0.6.0 - 2026-11-12"), whose
+                // " - " read as a pre-release suffix and flagged the current release
+                // as outdated (#534); a leading word read as version 0 (#560).
                 const parseVer = v => {
-                  const s = v.replace(/^v/i, '').trim().toLowerCase().split(/[\s(]/)[0];
+                  const m = String(v).match(VERSION_RE);
+                  const s = (m ? m[1] : '').toLowerCase();
                   const [base, ...rest] = s.split('-');
                   return { parts: base.split('.').map(Number), isPre: rest.length > 0 };
                 };

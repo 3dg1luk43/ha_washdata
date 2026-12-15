@@ -1099,7 +1099,7 @@ async def test_migrate_3_14_to_3_15_lowers_a_dryer_s_coarse_debounce(
     )
     hass.config_entries.async_update_entry = MagicMock(side_effect=_apply_opts_ver)
     assert await async_migrate_entry(hass, entry) is True
-    assert entry.minor_version == 15 == CONFIG_ENTRY_MINOR_VERSION
+    assert entry.minor_version == 17 == CONFIG_ENTRY_MINOR_VERSION  # 3.16, 3.17 follow (items 544, 752)
     got = {k: entry.options.get(k) for k in (CONF_START_DURATION_THRESHOLD, CONF_WATCHDOG_INTERVAL)}
     assert got == {k: expected.get(k) for k in got}
     assert await async_migrate_entry(hass, entry) is True  # idempotent

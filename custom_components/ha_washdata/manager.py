@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import hashlib
 import json
+from pathlib import Path
 import math
 import re
 import traceback
@@ -30,7 +31,7 @@ import uuid
 import asyncio
 import functools
 from asyncio import Task
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Collection, Coroutine, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 import numpy as np
@@ -51,6 +52,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_HOME
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 import voluptuous as vol
 
 import homeassistant.helpers.event as evt
@@ -64,12 +66,14 @@ from homeassistant.helpers.storage import Store
 from .const import NOTIFY_QUEUE_STORE_SUFFIX, STORAGE_KEY
 from .const import (
     DEVICE_TYPE_DISHWASHER,
+    EndGate,
     TerminationReason,
     automation_termination_reason,
     resolve_off_delay_default,
     CADENCE_RESET_FROM_STATES,
     DOMAIN,
     CONF_POWER_SENSOR,
+    CONF_ARTIFACT_MIN_DURATION,
     CONF_PROFILE_EVIDENCE_SOURCES,
     CONF_MIN_POWER,
     CONF_OFF_DELAY,
@@ -79,7 +83,7 @@ from .const import (
     CONF_NOTIFY_LIVE_SERVICES,
     CONF_NOTIFY_CYCLE_TIMERS,
     CONF_NOTIFY_PEOPLE,
-    CONF_NOTIFY_ONLY_WHEN_HOME,
+    CONF_NOTIFY_ACTION_PEOPLE,
     CONF_NO_UPDATE_ACTIVE_TIMEOUT,
     CONF_LOW_POWER_NO_UPDATE_TIMEOUT, # Import new constant
     CONF_PROGRESS_RESET_DELAY,
@@ -101,13 +105,16 @@ from .const import (
     DEFAULT_PUMP_STUCK_DURATION,
     EVENT_PUMP_STUCK,
     DEVICE_TYPE_PUMP,
+    DEVICE_TYPE_WASHING_MACHINE,
     SIGNAL_WASHER_UPDATE,
     NOTIFY_EVENT_START,
+    START_CARD_MIN_VISIBLE_S,
     NOTIFY_EVENT_FINISH,
     NOTIFY_ACTIONS_MAX_QUEUED,
     NOTIFY_EVENT_LIVE,
     NOTIFY_EVENT_CLEAN,
     NOTIFY_EVENT_TIMER,
+    NOTIFY_EVENT_RECORDING,
     EVENT_CYCLE_STARTED,
     EVENT_CYCLE_ENDED,
     EVENT_CYCLE_STALLED,
@@ -142,6 +149,7 @@ from .const import (
     DEFAULT_NOTIFY_BEFORE_END_MINUTES,
     DEFAULT_PROFILE_UNMATCH_THRESHOLD,
     DEFAULT_PROGRESS_RESET_DELAY,
+    DEFAULT_ARTIFACT_MIN_DURATION,
     DEFAULT_PROFILE_EVIDENCE_SOURCES,
     DEFAULT_LEARNING_CONFIDENCE,
     DEFAULT_AUTO_MAINTENANCE,
@@ -160,9 +168,11 @@ from .const import (
     CONF_NOTIFY_LIVE_STICKY,
     CONF_NOTIFY_LIVE_CLICK_ACTION,
     CONF_NOTIFY_LIVE_SILENT,
+    CONF_NOTIFY_LIVE_REPLACES_CARDS,
     DEFAULT_NOTIFY_LIVE_STICKY,
     DEFAULT_NOTIFY_LIVE_CLICK_ACTION,
     DEFAULT_NOTIFY_LIVE_SILENT,
+    DEFAULT_NOTIFY_LIVE_REPLACES_CARDS,
     CONF_NOTIFY_REMINDER_MESSAGE,
     CONF_NOTIFY_TIMEOUT_SECONDS,
     CONF_NOTIFY_CHANNEL,
@@ -186,15 +196,24 @@ from .const import (
     CONF_SWITCH_ENTITY,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_UNLOAD_MESSAGE,
+    CONF_NOTIFY_UNLOAD_MAX_REMINDERS,
     CONF_NOTIFY_UNLOAD_REPEAT,
+    CONF_NOTIFY_RECORDING,
+    CONF_NOTIFY_RECORDING_MESSAGE,
+    CONF_NOTIFY_RECORDING_WARN_HOURS,
+    CONF_NOTIFY_UNLOAD_ENABLED,
+    DEFAULT_NOTIFY_UNLOAD_ENABLED,
     DEFAULT_NOTIFY_UNLOAD_DELAY_MINUTES,
     DEFAULT_NOTIFY_UNLOAD_MESSAGE,
     DEFAULT_NOTIFY_UNLOAD_REPEAT,
-    NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS,
+    DEFAULT_NOTIFY_RECORDING,
+    DEFAULT_NOTIFY_RECORDING_MESSAGE,
+    DEFAULT_NOTIFY_RECORDING_WARN_HOURS,
+    RECORDING_CARD_CHECK_S,
+    coerce_numeric_option,
+    DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS,
     CONF_UNLOAD_CONFIRM_ENTITY,
-    CONF_UNLOAD_TRACK_WITHOUT_DOOR,
     UNLOAD_CONFIRM_REPLAY_GRACE_S,
-    DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR,
     CONF_NOTIFY_MILESTONES,
     CONF_NOTIFY_MILESTONE_MESSAGE,
     DEFAULT_NOTIFY_MILESTONES,
@@ -208,7 +227,6 @@ from .const import (
     DEFAULT_NOTIFY_FINISH_MESSAGE,
     DEFAULT_NOTIFY_PRE_COMPLETE_MESSAGE,
     DEFAULT_NOTIFY_LIVE_WAITING_MESSAGE,
-    DEFAULT_NOTIFY_ONLY_WHEN_HOME,
     DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS,
     DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT,
     DEFAULT_NOTIFY_LIVE_CHRONOMETER,
@@ -230,7 +248,6 @@ from .const import (
     DEFAULT_UNMATCHED_WATCHDOG_CEILING,
     DEFAULT_UNMATCHED_WATCHDOG_CEILING_BY_DEVICE,
     DEFAULT_MAX_DEFERRAL_SECONDS,
-    CYCLE_UNDERRUN_ANOMALY_RATIO,
     ENERGY_ANOMALY_Z_THRESHOLD,
     STATE_RUNNING,
     STATE_OFF,
@@ -260,7 +277,7 @@ from .cycle_detector import (
     standby_near_stop_ceiling,
     terminal_high_for_guards,
 )
-from .learning import LearningManager, resolve_review_answer, review_answer_choices
+from .learning import LearningManager, resolve_review_answer, review_answer_choices, review_expected_duration
 from .suggestion_engine import recorded_stop_changes
 from .profile_store import (
     MatchResult,
@@ -300,6 +317,58 @@ _LOGGER = logging.getLogger(__name__)
 # The start message's typical run (#540): this many recent completed runs.
 _TYPICAL_RUN_CYCLES = 20
 
+# The long-recording warning period's bounds, in hours (#563).
+_RECORDING_WARN_MIN_H = 0.01
+_RECORDING_WARN_MAX_H = 24.0 * 365
+
+# The options.error.* strings the manager formats itself. Their text is the
+# shipped English catalogue's (translations/en.json, an identical copy of
+# strings.json), read once in an executor job at the first setup (this module can
+# be imported inside the event loop, so never at import): the fallback when no
+# translation loads, with no second copy here (PR #558 review: no UI strings in
+# Python).
+_UI_STRING_KEYS: tuple[str, ...] = (
+    "timer_default_message", "timer_pause_action_title", "timer_pause_body_suffix",
+    "unload_dismiss_action_title", "unload_done_action_title", "unload_home_action_title",
+    "review_action_title", "vs_typical_longer", "vs_typical_shorter",
+    "notify_live_waiting_message", "recording_stop_action_title",
+    "recording_activity_running", "recording_activity_idle",
+    "recording_warning_message", "recording_warning_sidebar",
+)
+
+
+class _UiStrings(dict):
+    """A key the catalogue lacks stands in for its text, never a KeyError."""
+
+    def __missing__(self, key: str) -> str:
+        return key
+
+
+def _english_ui_strings(path: Path | None = None) -> _UiStrings:
+    """``_UI_STRING_KEYS``' text from the English catalogue at ``path`` (the shipped
+    translations/en.json by default); an unreadable one leaves every key to stand in."""
+    path = path or Path(__file__).parent / "translations" / "en.json"
+    try:
+        errors = json.loads(path.read_text(encoding="utf-8"))["options"]["error"]
+    except (OSError, ValueError, KeyError, TypeError):
+        errors = {}
+    if not isinstance(errors, dict):
+        errors = {}
+    return _UiStrings({
+        k: v for k in _UI_STRING_KEYS if isinstance(v := errors.get(k), str) and v
+    })
+
+
+# Filled in place by _async_load_ui_string_fallbacks; until then a key stands in.
+UI_STRING_FALLBACKS: _UiStrings = _UiStrings()
+
+
+async def _async_load_ui_string_fallbacks(hass: HomeAssistant) -> None:
+    """Read the English fallbacks once, off the event loop."""
+    if set(UI_STRING_FALLBACKS) >= set(_UI_STRING_KEYS):
+        return
+    UI_STRING_FALLBACKS.update(await hass.async_add_executor_job(_english_ui_strings))
+
 # Sentinel "message" understood by the Home Assistant companion app as "dismiss the
 # card carrying this tag" rather than as text to display. It is only meaningful
 # alongside a `tag`, and only on mobile_app targets - see _send_notification_service,
@@ -320,16 +389,25 @@ _QUIET_HOURS_EVENT_TYPES = frozenset(
 
 # Held notifications persisted across a restart (audit MANAGER-16). Not persisted:
 # a live update (the next tick replaces it), a cycle timer (its Resume action is
-# wired for one session) and the unload nag (the Clean state it belongs to is not
-# restored, and the door may have opened meanwhile). Start and pre-complete belong
+# wired for one session) and the unload nag: the Clean record says one was held
+# (``held``), and the restored Clean state sends it again through the current
+# gates, so a door opened or a switch turned off meanwhile is honoured. Start and pre-complete belong
 # to the cycle under way, so they are restored only while one still is.
 _NOTIFY_QUEUE_TRANSIENT_EVENTS = frozenset(
-    {NOTIFY_EVENT_LIVE, NOTIFY_EVENT_TIMER, NOTIFY_EVENT_CLEAN}
+    {NOTIFY_EVENT_LIVE, NOTIFY_EVENT_TIMER, NOTIFY_EVENT_CLEAN, NOTIFY_EVENT_RECORDING}
 )
+# Cards updated in place under one tag, for mobile_app targets only: the live
+# progress card and the manual recording card (#563). They carry the live-only keys
+# (chronometer, when, alert_once, ...), skip other platforms and never fall back
+# to a sidebar card.
+_LIVE_CLASS_EVENTS = frozenset({NOTIFY_EVENT_LIVE, NOTIFY_EVENT_RECORDING})
 _NOTIFY_QUEUE_CYCLE_EVENTS = frozenset({NOTIFY_EVENT_START, "pre_complete"})
 # A saved queue older than this is dropped on restore instead of delivered: a
 # "finished" from days ago is noise. Longer than any quiet window.
 _NOTIFY_QUEUE_MAX_AGE_S = 24 * 3600
+# An arrival after a restart waits this long for the door sensor's first usable
+# state (an open door means the load is out) before it reminds anyway.
+_ARRIVAL_DOOR_WAIT_S = 600
 
 
 # Detector states in which the power sensor must not be swapped out. Every state
@@ -493,6 +571,28 @@ def _sanitize_ranking(raw_list: list[dict[str, Any]], limit: int = 5) -> list[di
     return out
 
 
+def _cycle_end_time(cycle_data: dict[str, Any]) -> datetime | None:
+    """A stored cycle's end as an aware UTC datetime, else None."""
+    raw = cycle_data.get("end_time")
+    parsed = dt_util.parse_datetime(raw) if isinstance(raw, str) else raw
+    if not isinstance(parsed, datetime) or parsed.tzinfo is None:
+        return None
+    return dt_util.as_utc(parsed)
+
+
+def _held_skip(skip_services: Collection[str]) -> dict[str, list[str]]:
+    """A held notification's ``skip_services`` field, absent when it skips none: it
+    must skip the same notify services when released (PR #558 review)."""
+    return {"skip_services": sorted(skip_services)} if skip_services else {}
+
+
+def _held_skip_of(entry: dict[str, Any]) -> list[str]:
+    """The notify services a held (or restored) entry skips; a malformed field
+    skips none."""
+    raw = entry.get("skip_services")
+    return [s for s in raw if isinstance(s, str)] if isinstance(raw, list) else []
+
+
 def _apply_post_cycle_anomalies(cycle_data: dict[str, Any], store: Any) -> None:
     """Stamp the post-cycle A1 underrun and A2 energy anomalies onto ``cycle_data``.
 
@@ -513,8 +613,7 @@ def _apply_post_cycle_anomalies(cycle_data: dict[str, Any], store: Any) -> None:
                 if (
                     isinstance(_uc_median, (int, float))
                     and not isinstance(_uc_median, bool)
-                    and _uc_median > 0
-                    and _uc_dur < _uc_median * CYCLE_UNDERRUN_ANOMALY_RATIO
+                    and match_rules.is_underrun(_uc_dur, _uc_median)
                 ):
                     cycle_data["anomaly"] = "underrun"
                     cycle_data["underrun_ratio"] = round(_uc_dur / _uc_median, 3)
@@ -641,6 +740,20 @@ def _emit_rule_log(logger: Any, log: list[match_rules.LogLine]) -> None:
         logger.log(level, msg, *args)
 
 
+def _unload_reminder_cap(options: Any) -> int:
+    """Maximum Reminders (#566): a whole number >= 0, else the default (48)."""
+    raw = options.get(CONF_NOTIFY_UNLOAD_MAX_REMINDERS) if isinstance(options, Mapping) else None
+    if isinstance(raw, bool):
+        return DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS
+    try:
+        number = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS
+    if not math.isfinite(number) or number < 0 or not number.is_integer():
+        return DEFAULT_NOTIFY_UNLOAD_MAX_REMINDERS
+    return int(number)
+
+
 def _option_then_data(config_entry: Any, key: str, default: Any) -> Any:
     """``options[key]``, else ``data[key]``, else ``default``.
 
@@ -650,6 +763,9 @@ def _option_then_data(config_entry: Any, key: str, default: Any) -> Any:
     defaults at the first unrelated settings save (register item 388a).
     """
     return config_entry.options.get(key, config_entry.data.get(key, default))
+
+
+_notify_key = notif_rules.notify_key
 
 
 class WashDataManager:
@@ -698,20 +814,24 @@ class WashDataManager:
         self._notify_actions: list[dict[str, Any]] = []
         self._warned_notify_templates: set[str] = set()
         self._notify_script: Any = None  # cached Script; invalidated on options reload
+        # Presence gating (item 544): a set list holds notifications until one of
+        # these people is home. The hidden list only names the person in the legacy
+        # notify_actions' variables (see CONF_NOTIFY_ACTION_PEOPLE).
         self._notify_people: list[str] = []
+        self._notify_action_people: list[str] = []
         self._notify_cycle_timers: list[dict[str, Any]] = []
         self._fired_cycle_timers: set[int] = set()
         self._timer_pause_pn_id: str | None = None
         self._timer_pause_mobile_tag: str | None = None
         self._remove_timer_action_listener: Any | None = None
-        self._timer_ui_strings: dict[str, str] = {}
-        self._notify_only_when_home = DEFAULT_NOTIFY_ONLY_WHEN_HOME
+        self._timer_ui_strings: dict[str, str] = dict(UI_STRING_FALLBACKS)
         self._notify_live_interval_seconds = DEFAULT_NOTIFY_LIVE_INTERVAL_SECONDS
         self._notify_live_overrun_percent = DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT
         self._notify_live_chronometer = DEFAULT_NOTIFY_LIVE_CHRONOMETER
         self._notify_live_sticky = DEFAULT_NOTIFY_LIVE_STICKY
         self._notify_live_click_action = DEFAULT_NOTIFY_LIVE_CLICK_ACTION
         self._notify_live_silent = DEFAULT_NOTIFY_LIVE_SILENT
+        self._notify_live_replaces_cards = DEFAULT_NOTIFY_LIVE_REPLACES_CARDS
         self._notify_timeout_seconds = DEFAULT_NOTIFY_TIMEOUT_SECONDS
         self._pending_notifications: list[dict[str, Any]] = []
         # Quiet-hours (do-not-disturb) hold queue + release timer. Finish-type
@@ -767,6 +887,9 @@ class WashDataManager:
         # a Resume (put back when the Resume rolls back). A Pause whose power cut
         # fails rolls back only while it is still its own (PR #529 review).
         self._user_pause_token: object | None = None
+        # The Resume whose power restore (switch.turn_on) is still pending: no
+        # ``resumed_at`` until it succeeds (PR #558 review).
+        self._resume_power_pending: object | None = None
         self._total_user_paused_seconds: float = 0.0
         self._user_paused_flag: bool = False
         self._pause_cuts_power: bool = bool(
@@ -796,20 +919,34 @@ class WashDataManager:
         self._unload_confirm_entity: str | None = config_entry.options.get(
             CONF_UNLOAD_CONFIRM_ENTITY
         ) or None
-        self._unload_track_without_door: bool = bool(
+        # The unload reminder's on switch (item 752): on by itself it also tracks
+        # the load on a device with no door sensor or confirmation entity.
+        self._notify_unload_enabled: bool = bool(
             config_entry.options.get(
-                CONF_UNLOAD_TRACK_WITHOUT_DOOR, DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR
+                CONF_NOTIFY_UNLOAD_ENABLED, DEFAULT_NOTIFY_UNLOAD_ENABLED
             )
         )
         self._remove_unload_confirm_listener = None
         self._is_clean_state: bool = False
         self._clean_state_start: datetime | None = None
         self._notified_clean_laundry: bool = False
+        # A reminder reached the user (sent, or a held one released): only then
+        # does its card hold the load (PR #558 review). Queueing one sets
+        # _notified_clean_laundry alone.
+        self._unload_reminder_delivered: bool = False
         # A Clean state restored at setup re-reads the door once HA has started
         # (#500): it may have been opened while HA was down.
         self._remove_clean_door_recheck: Callable[[], None] | None = None
         # The restored-Clean door check waiting for the sensor's first usable state.
         self._clean_door_recheck_pending = False
+        # When that check began: a held reminder restored with it waits for the
+        # door at most _ARRIVAL_DOOR_WAIT_S, as arrivals do (PR #558 review).
+        self._clean_door_recheck_since: datetime | None = None
+        # Finish presses, for a Cancel of the same call (one device-targeted
+        # button.press presses both): the latest one's context and number, and how
+        # many of each context are still running (PR #558 review).
+        self._finish_press_last: tuple[str | None, int] = (None, 0)
+        self._finish_press_running: dict[str, int] = {}
         # Set by _dispatch_notification when a call is queued for later (quiet
         # hours / presence) rather than sent; read by dedup-flag callers.
         self._last_dispatch_deferred: bool = False
@@ -824,13 +961,44 @@ class WashDataManager:
                 CONF_NOTIFY_UNLOAD_REPEAT, DEFAULT_NOTIFY_UNLOAD_REPEAT
             )
         )
+        # Most reminders for one load, and the bound on its wait (#566); 0 = none.
+        self._notify_unload_max_reminders: int = _unload_reminder_cap(
+            config_entry.options
+        )
+        # Manual recording card and long-recording warning (#563).
+        self._notify_recording_enabled = False
+        self._notify_recording_warn_hours = float(DEFAULT_NOTIFY_RECORDING_WARN_HOURS)
+        self._read_recording_options(config_entry.options)
+        self._recording_card_services: list[str] = []
+        self._recording_warned_k = 0
+        self._recording_sent_activity: str | None = None
+        self._recording_resend_due = False
+        self._remove_recording_timer: Callable[[], None] | None = None
+        self._remove_recording_action_listener: Callable[[], None] | None = None
+        self._remove_recording_at_started: Callable[[], None] | None = None
         # Set when the user taps the reminder's "stop reminding" action; timestamp of
         # the last reminder sent, used to pace the repeats; and the mobile action
         # listener remover (mirrors the timer-pause interactive-notification wiring).
         self._unload_nag_dismissed: bool = False
+        # The waiting load was restored from a record written before 0.6.3, whose
+        # cards carry the device-wide "Stop reminding" id: only that load takes it.
+        self._unload_legacy_dismiss: bool = False
         self._last_unload_nag_time: datetime | None = None
         self._unload_nag_count: int = 0  # repeat-mode safety bound (#374)
+        # A reminder held for quiet hours or presence when HA restarted: the held
+        # copy is not saved, so it is sent again through the current gates.
+        self._held_reminder_resend: bool = False
+        # The phones an arrival reminded while that resend was owed: it is not sent
+        # to them again (PR #558 review).
+        self._held_resend_reached: set[str] = set()
         self._remove_unload_action_listener: Any | None = None
+        # Register item 760: people who tapped "Remind me at home", with when, and
+        # the listener on their presence.
+        self._unload_home_waits: dict[str, datetime] = {}
+        # Arrivals held until the door reports after a restart (PR #558 review).
+        self._arrivals_awaiting_door: dict[str, datetime] = {}
+        self._remove_unload_home_listener: Any | None = None
+        self._remove_home_wait_recheck: Callable[[], None] | None = None
         # The finish notification's review answers (one listener per device).
         self._remove_review_action_listener: Any | None = None
         self._live_notification_cap = 0
@@ -840,6 +1008,27 @@ class WashDataManager:
         # iOS Live Activity: whether the "start" lifecycle marker has been emitted on
         # the first live notification of the current cycle. Reset per cycle.
         self._live_activity_started = False
+        # #553: when the start card reached the lifecycle tag (None: another card
+        # replaced it, or none was sent this cycle), and whether the #446 handover
+        # clear is waiting for it to have been on the phone START_CARD_MIN_VISIBLE_S.
+        self._start_card_sent_at: datetime | None = None
+        # Live phones whose start card another card already replaced this cycle:
+        # the handover clears only the others (PR #558 review).
+        self._lifecycle_replaced_phones: set[str] = set()
+        # The phones the start card reached this cycle: a Cancel clears it there,
+        # also after a later card cleared ``_start_card_sent_at`` (PR #558 review).
+        self._start_card_phones: set[str] = set()
+        self._lifecycle_handover_pending = False
+        # The start card's clear on the phones a finish left it on (PR #558 review).
+        self._remove_start_card_end_clear: Callable[[], None] | None = None
+        # What the last Finish did (async_terminate_cycle), for its WS reply.
+        self.last_finish_outcome: str | None = None
+        # The same for Cancel (async_cancel_cycle): "recording" when it only
+        # stopped a manual recording, else None.
+        self.last_cancel_outcome: str | None = None
+        # The timer that runs a waiting handover on a plug that reports nothing
+        # more (the watchdog never runs the live-progress check).
+        self._remove_lifecycle_handover_timer: Any | None = None
         # Single per-device identity shared by start/live/reminder/finished so each
         # replaces the previous on the mobile app (and collapses to one entry on the
         # persistent-notification fallback). The clean-laundry nag uses its own tag
@@ -882,6 +1071,10 @@ class WashDataManager:
         # tasks, re-read at most every TRIGGER_MAINTENANCE_RECHECK_S.
         self._live_triggers = trigger_rules.LiveTriggerTracker()
         self._tumble_tracker = trigger_rules.TumbleTracker()
+        # Raw readings seen while an interrupted end waits for its final label: a
+        # promotion replays them into the tracker it arms only then (PR #558 review).
+        self._end_tumble_buffer: list[tuple[float, datetime]] | None = None
+        self._end_tumble_token: str | None = None  # the held end the buffer is for
         self._maintenance_triggers = trigger_rules.MaintenanceDueTracker()
         self._maintenance_checked: tuple[datetime, int] | None = None
         self._tumble_held: dict[str, Any] | None = None
@@ -902,6 +1095,9 @@ class WashDataManager:
         # a second-resolution start_time. (Named for the live_match ranking
         # snapshots it first keyed; those were removed in 0.5.8.)
         self._ranking_snapshot_cycle_id: str = ""
+        # A start probe's Cancel token: minted when it opens, kept as the cycle id
+        # when it commits, dropped when it aborts (PR #558 review).
+        self._probe_cycle_token: str = ""
 
         # State
         self._current_power = 0.0
@@ -987,6 +1183,9 @@ class WashDataManager:
         self.profile_store.evidence_sources = config_entry.options.get(
             CONF_PROFILE_EVIDENCE_SOURCES, DEFAULT_PROFILE_EVIDENCE_SOURCES
         )
+        self.profile_store.artifact_min_duration_s = config_entry.options.get(
+            CONF_ARTIFACT_MIN_DURATION, DEFAULT_ARTIFACT_MIN_DURATION
+        )
         self.learning_manager = LearningManager(
             hass, self.entry_id, self.profile_store, self.device_type,
             device_name=config_entry.title,
@@ -1039,14 +1238,7 @@ class WashDataManager:
         self._notify_actions = list(
             cast(list[dict[str, Any]], config_entry.options.get(CONF_NOTIFY_ACTIONS, []) or [])
         )
-        self._notify_people = list(
-            config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or []
-        )
-        self._notify_only_when_home = bool(
-            config_entry.options.get(
-                CONF_NOTIFY_ONLY_WHEN_HOME, DEFAULT_NOTIFY_ONLY_WHEN_HOME
-            )
-        )
+        self._load_notify_people(config_entry)
         self._notify_live_interval_seconds = int(
             config_entry.options.get(
                 CONF_NOTIFY_LIVE_INTERVAL_SECONDS,
@@ -1079,6 +1271,11 @@ class WashDataManager:
         self._notify_live_silent = bool(
             config_entry.options.get(
                 CONF_NOTIFY_LIVE_SILENT, DEFAULT_NOTIFY_LIVE_SILENT
+            )
+        )
+        self._notify_live_replaces_cards = bool(
+            config_entry.options.get(
+                CONF_NOTIFY_LIVE_REPLACES_CARDS, DEFAULT_NOTIFY_LIVE_REPLACES_CARDS
             )
         )
         self._notify_timeout_seconds = int(
@@ -1184,6 +1381,10 @@ class WashDataManager:
                     progress_mod.anticrease_programme_tail(
                         self.profile_store, self._current_program, self.device_type
                     ),
+                    # Element 19 (#541): the device's tail evidence, as below.
+                    progress_mod.anticrease_tail_evidence(
+                        self.profile_store, self.device_type, self._current_program
+                    ),
                 )
                 # #530: rank the trace in the background against the pick. It
                 # changes nothing above: the tuple stays the pin's.
@@ -1217,19 +1418,24 @@ class WashDataManager:
             # replay can tell a plug re-reporting a value from a silent one.
             record_synthetic_offsets=True,
         )
+        # The Completion Minimum and the false-start floor a short run the user
+        # labels is promoted against (register item 727a). The same object: a
+        # reload updates it in place (apply_detector_config).
+        self.profile_store.detector_config = self.detector.config
         # The stop levels the detector's statistics ask at, so the trace summaries
         # computed off the loop carry them (see _pin_trace_summary_levels).
         self._pin_trace_summary_levels()
         self._ml_end_expectation_cache: tuple[str, dict[str, float]] | None = None
-        # (cycle_count, earliest_quiet_offset|None, peak_range|None) for the
-        # terminal-drop baselines; keyed by cycle count so it auto-invalidates
-        # when history grows.
+        # ((cycle_count, status_generation), earliest_quiet_offset|None,
+        # peak_range|None) for the terminal-drop baselines; keyed by cycle count so
+        # it auto-invalidates when history grows, and by the store's status
+        # generation since it reads completed cycles only (register item 727a).
         self._terminal_drop_cache: (
-            tuple[int, float | None, tuple[float, float] | None] | None
+            tuple[tuple[int, int], float | None, tuple[float, float] | None] | None
         ) = None
-        # Cycle count an executor refresh of the baseline is in-flight/done for, so
+        # The key an executor refresh of the baseline is in-flight/done for, so
         # the loop never recomputes it (issue #311) and never double-schedules.
-        self._terminal_drop_refresh_n: int | None = None
+        self._terminal_drop_refresh_n: tuple[int, int] | None = None
 
         self._remove_listener = None
         self._remove_report_listener = None  # state_reported (unchanged re-reports) #363/#329
@@ -1316,6 +1522,7 @@ class WashDataManager:
         self._match_persistence_counter: dict[str, int] = {}  # Tracks consecutive matches
         self._unmatch_persistence_counter: int = 0  # Tracks consecutive low-confidence matches
         self._current_match_candidate: str | None = None  # Pending profile name
+        self._usage_attr_cache: Any = None  # #542: (key, sensor attributes)
 
     _MATCH_ACTIVE_STATES = (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
 
@@ -1585,9 +1792,7 @@ class WashDataManager:
             # Built by name (audit DETECT-15); see CycleDetector.MatchContext.
             terminal_high = self._terminal_high_for_guards(profile_name)
             # Half-interval matching until the first commit (audit LIVE-17).
-            self.detector.set_match_committed(
-                match_rules.program_is_committed(self._current_program)
-            )
+            self._sync_detector_commit()
             self.detector.update_match(MatchContext(
                 profile_name=profile_name,
                 confidence=gate.confidence,
@@ -1650,6 +1855,16 @@ class WashDataManager:
                 programme_tail_s=progress_mod.anticrease_programme_tail(
                     self.profile_store, profile_name, self.device_type
                 ),
+                # #541: the device's tail evidence (pulsed, item9_armed), element
+                # 19: the pulse rule for a sparse plug and the quiet-trace clock on
+                # a device the tail's shape alone arms. The Playground calls the
+                # same function.
+                tail_evidence=(
+                    progress_mod.anticrease_tail_evidence(
+                        self.profile_store, self.device_type, profile_name
+                    )
+                    if profile_name else None
+                ),
             ))
             # The wait a cleared pick set ends only once the detector holds what
             # this tick named, or has revoked its match: a failed match (no profile,
@@ -1692,37 +1907,7 @@ class WashDataManager:
                     )
 
                 if self._notify_start_services or self._notify_actions:
-                    msg_template = self.config_entry.options.get(
-                        CONF_NOTIFY_START_MESSAGE, DEFAULT_NOTIFY_START_MESSAGE
-                    )
-                    msg = self._safe_format_template(
-                        msg_template,
-                        fallback_template=DEFAULT_NOTIFY_START_MESSAGE,
-                        device=self.config_entry.title,
-                        program=self._current_program,
-                        finish_time=self._start_finish_time(utc_now()),
-                    )
-                    # B4: append a peak-rate advisory tip when the current price is
-                    # at/above the configured threshold. Purely informational.
-                    tip = self._peak_rate_tip(
-                        self.config_entry.options, self._resolve_energy_price()
-                    )
-                    if tip:
-                        msg = f"{msg}\n{tip}"
-
-                    self._dispatch_notification(
-                        msg,
-                        event_type=NOTIFY_EVENT_START,
-                        extra_vars={
-                            "program": self._current_program,
-                            "tag": self._lifecycle_tag,
-                        },
-                    )
-                    self._notified_start = True
-                    self._logger.info("Sent start notification for program '%s'", self._current_program)
-
-                    # Ensure pre-completion notifications never precede cycle-start signaling.
-                    self._check_pre_completion_notification()
+                    self._send_start_card()
 
             self._check_live_progress_notification()
             self._notify_update_deferrable()
@@ -2415,6 +2600,17 @@ class WashDataManager:
                     )
                     return
 
+                # A restored cycle takes no start transition, which mints its id:
+                # without one a Finish or Cancel confirmation carried the same null
+                # as no cycle (PR #558 review). A restored probe keeps its id when
+                # it commits, as a live one does.
+                if self.detector.state == STATE_STARTING:
+                    self._probe_cycle_token = self._probe_cycle_token or str(uuid.uuid4())
+                elif self.detector.state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+                    self._ranking_snapshot_cycle_id = (
+                        self._ranking_snapshot_cycle_id or str(uuid.uuid4())
+                    )
+
                 # Anti-wrinkle keepalive anchor (#339). The keepalive in
                 # _handle_state_expiry needs a "sensor last spoke" timestamp, but
                 # _last_real_reading_time is only ever set by a live reading, so a
@@ -2544,6 +2740,11 @@ class WashDataManager:
                                 manual_name,
                             )
 
+                    # The commit flag is not in the detector snapshot: without this the
+                    # dishwasher drying hold stayed off until the next match tick
+                    # (register item 722).
+                    self._sync_detector_commit()
+
                     # Restore persisted start-notification/event flags from snapshot.
                     self._notified_start = bool(
                         active_snapshot_to_restore.get("notified_start", False)
@@ -2580,6 +2781,11 @@ class WashDataManager:
                     self._live_activity_started = bool(
                         active_snapshot_to_restore.get("live_activity_started", False)
                     )
+                    _phones = active_snapshot_to_restore.get("start_card_phones")
+                    self._start_card_phones = {
+                        p for p in (_phones if isinstance(_phones, list) else [])
+                        if isinstance(p, str) and p
+                    }
 
                     # Restore user-pause state from snapshot.
                     self._is_user_paused = bool(
@@ -2859,6 +3065,31 @@ class WashDataManager:
             self._async_cut_backfill_tails()
         )
 
+    async def _async_rebuild_envelopes_and_save(self, *, traced_only: bool = False) -> None:
+        """Rebuild every envelope after a reload changed what shapes them, then
+        save: the rebuild changes the store in memory only, so without a write a
+        restart read the old envelopes back (PR #558 review). Saved even when none
+        was rebuilt: a profile left with no evidence loses its envelope then.
+        ``traced_only`` (a Stop change, where the evidence is unchanged): only the
+        profiles with traced runs, so an imported envelope with no runs is kept."""
+        if traced_only:
+            store = self.profile_store
+            generation = getattr(store, "_data_generation", 0)
+            # Listed on the loop, decoded in the executor (PR #558 review).
+            for name in sorted(await store.async_traced_evidence_profiles()):
+                # A store replaced meanwhile (an import) is not this sweep's: its
+                # programmes were listed from the old one, and one imported with an
+                # envelope and no runs lost it here (PR #558 review).
+                if getattr(store, "_data_generation", 0) != generation:
+                    break
+                # Its runs are unchanged: a build that made no curve of them (offsets
+                # that collapse, say) is no reason to lose the one it had. Decided in
+                # the build, so a newer one that removed it wins (PR #558 review).
+                await self.profile_store.async_rebuild_envelope(name, keep_saved=True)
+        else:
+            await self.profile_store.async_rebuild_all_envelopes()
+        await self.profile_store.async_save()
+
     def _pin_trace_summary_levels(self) -> bool:
         """Pin the stop levels the live statistics ask at onto the store: the stop
         threshold (pause catalogue, hazard gate, prefix term) and the near-stop
@@ -2959,30 +3190,27 @@ class WashDataManager:
     async def async_setup(self) -> None:
         """Set up the manager."""
         await self.profile_store.async_load()
-        try:
-            _trans = await translation.async_get_translations(
-                self.hass, self.hass.config.language, "options", {DOMAIN}
-            )
-            # Cache of manager-side fixed UI-string templates resolved from the
-            # options.error.* translation namespace (timer notifications, the
-            # duration-vs-typical finish variable, and the live "waiting" message).
-            # The inline English mirrors the strings.json values so the fallback is
-            # never the sole source and the code stays behaviour-identical in English.
+        await _async_load_ui_string_fallbacks(self.hass)
+        # Register item 720: entries of retired passes (and the cascades they left)
+        # go before the entities and the panel read the store; no pass runs here.
+        self.learning_manager.purge_stale_suggestions()
+        # Manager-side fixed UI strings (timer notifications, the duration-vs-
+        # typical finish variable, the live "waiting" message, action labels) from
+        # the options.error.* catalogue; the English catalogue when the language's
+        # cannot be read (PR #558 review). UI_STRING_FALLBACKS (the shipped English
+        # catalogue's text) only when neither loads.
+        for language in dict.fromkeys((self.hass.config.language, "en")):
+            try:
+                _trans = await translation.async_get_translations(
+                    self.hass, language, "options", {DOMAIN}
+                )
+            except Exception:  # noqa: BLE001
+                continue
             self._timer_ui_strings = {
-                k: _trans.get(f"component.{DOMAIN}.options.error.{k}", v)
-                for k, v in {
-                    "timer_default_message": "{device}: {minutes} min timer",
-                    "timer_pause_action_title": "Resume Cycle",
-                    "timer_pause_body_suffix": "The cycle is paused. Open the WashData panel to resume.",
-                    "unload_dismiss_action_title": "Stop reminding",
-                    "review_action_title": "It was {program}",
-                    "vs_typical_longer": "{pct}% longer than usual",
-                    "vs_typical_shorter": "{pct}% shorter than usual",
-                    "notify_live_waiting_message": "{device}: No profile matched yet.",
-                }.items()
+                k: _trans.get(f"component.{DOMAIN}.options.error.{k}", UI_STRING_FALLBACKS[k])
+                for k in _UI_STRING_KEYS
             }
-        except Exception:  # noqa: BLE001
-            pass
+            break
 
         # Re-scope custom phases stranded under another device type (#450). Cheap,
         # idempotent and saves only on a change, so it runs on every setup rather
@@ -3129,6 +3357,10 @@ class WashDataManager:
         self._remove_notify_queue_restore = async_at_started(
             self.hass, self._schedule_notify_queue_restore
         )
+        # A recording that survived the restart or reload: its card and warning (#563).
+        self._remove_recording_at_started = async_at_started(
+            self.hass, self._restore_recording_notification
+        )
         # Every stored trace's summary, once HA has started (not billed to the
         # startup time, #408): what the first match tick's statistics read.
         self._remove_trace_warm_at_started = async_at_started(
@@ -3258,6 +3490,14 @@ class WashDataManager:
         _stop_level_changed = self._pin_trace_summary_levels()
         if _stop_level_changed:
             self._spawn_tracked(self.profile_store.async_warm_trace_summaries())
+            if self.device_type == DEVICE_TYPE_WASHING_MACHINE:
+                # A washer's quiet tail (`tail_ref`) is also found by the Stop
+                # Threshold (#541): built at the old one, the countdown would keep
+                # subtracting the old tail until the next cycle rebuilt it. The new
+                # type, not the store's, which is set below (PR #558 review). Only
+                # the profiles with traced runs: one known only by its imported
+                # envelope has nothing to rebuild from and would lose it.
+                self._spawn_tracked(self._async_rebuild_envelopes_and_save(traced_only=True))
 
         self.profile_store.dtw_bandwidth = float(
             config_entry.options.get(CONF_DTW_BANDWIDTH, DEFAULT_DTW_BANDWIDTH)
@@ -3299,7 +3539,16 @@ class WashDataManager:
             # Tracked, not fire-and-forget: this writes to the ProfileStore, so a
             # reload/unload mid-rebuild must be able to cancel it before the store is
             # swapped out (see _spawn_tracked).
-            self._spawn_tracked(self.profile_store.async_rebuild_all_envelopes())
+            self._spawn_tracked(self._async_rebuild_envelopes_and_save())
+
+        # #565: the stored anomaly marks follow a new minimum length now, not at the
+        # nightly maintenance.
+        _prev_artifact_min = self.profile_store.artifact_min_duration_s
+        self.profile_store.artifact_min_duration_s = config_entry.options.get(
+            CONF_ARTIFACT_MIN_DURATION, DEFAULT_ARTIFACT_MIN_DURATION
+        )
+        if self.profile_store.artifact_min_duration_s != _prev_artifact_min:
+            self._spawn_tracked(self.profile_store.async_refresh_all_cycle_artifacts())
 
         # Pump Monitor setting
         self._pump_stuck_duration = int(
@@ -3370,14 +3619,7 @@ class WashDataManager:
             cast(list[dict[str, Any]], config_entry.options.get(CONF_NOTIFY_ACTIONS, []) or [])
         )
         self._notify_script = None
-        self._notify_people = list(
-            config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or []
-        )
-        self._notify_only_when_home = bool(
-            config_entry.options.get(
-                CONF_NOTIFY_ONLY_WHEN_HOME, DEFAULT_NOTIFY_ONLY_WHEN_HOME
-            )
-        )
+        self._load_notify_people(config_entry)
         self._notify_before_end_minutes = int(
             config_entry.options.get(
                 CONF_NOTIFY_BEFORE_END_MINUTES, DEFAULT_NOTIFY_BEFORE_END_MINUTES
@@ -3417,6 +3659,11 @@ class WashDataManager:
                 CONF_NOTIFY_LIVE_SILENT, DEFAULT_NOTIFY_LIVE_SILENT
             )
         )
+        self._notify_live_replaces_cards = bool(
+            config_entry.options.get(
+                CONF_NOTIFY_LIVE_REPLACES_CARDS, DEFAULT_NOTIFY_LIVE_REPLACES_CARDS
+            )
+        )
         self._notify_timeout_seconds = int(
             config_entry.options.get(
                 CONF_NOTIFY_TIMEOUT_SECONDS, DEFAULT_NOTIFY_TIMEOUT_SECONDS
@@ -3442,14 +3689,25 @@ class WashDataManager:
                 CONF_NOTIFY_UNLOAD_REPEAT, DEFAULT_NOTIFY_UNLOAD_REPEAT
             )
         )
+        self._notify_unload_max_reminders = _unload_reminder_cap(config_entry.options)
+        recording_was = (self._notify_recording_enabled, self._notify_recording_warn_hours)
+        self._read_recording_options(config_entry.options)
         self._unload_confirm_entity = config_entry.options.get(
             CONF_UNLOAD_CONFIRM_ENTITY
         ) or None
-        self._unload_track_without_door = bool(
+        self._notify_unload_enabled = bool(
             config_entry.options.get(
-                CONF_UNLOAD_TRACK_WITHOUT_DOOR, DEFAULT_UNLOAD_TRACK_WITHOUT_DOOR
+                CONF_NOTIFY_UNLOAD_ENABLED, DEFAULT_NOTIFY_UNLOAD_ENABLED
             )
         )
+        if not self._notify_unload_enabled:
+            # A reminder held for quiet hours or presence must not arrive after
+            # the switch went off (PR #558 review). It was never delivered, so it
+            # is owed again if the switch comes back on for the same load.
+            if self._clean_reminder_held() and self._notified_clean_laundry:
+                self._held_reminder_resend = True
+                self._held_resend_reached = self._queued_clean_skip()
+            self._drop_held_clean_reminders()
 
         # Re-subscribe to external cycle end trigger
         await self._setup_external_end_trigger()
@@ -3482,6 +3740,7 @@ class WashDataManager:
                 # boundary, so the live activity must stay "already started".
                 self._reset_live_notification_state(keep_activity_started=True)
                 self._check_live_progress_notification()
+        self._recording_options_changed(*recording_was)
 
         # Trigger entity updates to reflect any changes
         async_dispatcher_send(self.hass, f"ha_washdata_update_{self.entry_id}")
@@ -3654,7 +3913,7 @@ class WashDataManager:
         for _unsub_name in (
             "_remove_ha_stop_listener", "_remove_notify_queue_restore", "_remove_maintenance_timer",
             "_remove_clean_door_recheck", "_remove_trace_warm_at_started",
-            "_remove_threshold_check_at_started",
+            "_remove_threshold_check_at_started", "_remove_home_wait_recheck",
         ):
             _unsub = getattr(self, _unsub_name, None)
             if _unsub is not None:
@@ -3684,6 +3943,7 @@ class WashDataManager:
         self._cancel_door_end_dwell()
         # Drop the repeat-unload-reminder dismiss action listener (#374).
         self._remove_unload_dismiss_listener()
+        self._remove_unload_home_tracking()
         self._remove_review_answer_listener()
         if self._remove_notify_people_listener:
             self._remove_notify_people_listener()
@@ -3691,6 +3951,8 @@ class WashDataManager:
             self._pending_notifications = []
         # Cancel any pending quiet-hours release timer so it doesn't fire after unload.
         self._cancel_quiet_hours_timer()
+        self._cancel_lifecycle_handover_timer()
+        self._cancel_start_card_end_clear()
         self._quiet_pending_notifications = []
         # Cancel the power-off one-shot reset timer so it can't fire post-unload.
         self._cancel_power_off_timer()
@@ -3719,10 +3981,32 @@ class WashDataManager:
         # Dismiss any active live/progress notification so it doesn't linger on
         # mobile devices across HA restarts or integration unloads with a stale
         # (and eventually negative) chronometer.
+        # Its reset forgets where the start card went; the snapshot below keeps it.
+        start_card_phones = sorted(self._start_card_phones)
         try:
-            self._clear_live_progress_notification()
+            self._clear_live_progress_notification(keep_finish=True)
         except Exception:  # noqa: BLE001
             self._logger.debug("Failed to clear live notification on shutdown", exc_info=True)
+
+        # The recording card and its warning go with the entry; a reload brings them
+        # back. A pending recorder save is written now and the old recorder retired,
+        # or its late save would overwrite what the next setup records (#563).
+        if self._remove_recording_at_started is not None:
+            self._remove_recording_at_started()
+            self._remove_recording_at_started = None
+        try:
+            if self._recording_card_services:
+                self._send_tag_clear(
+                    self._recording_tag, services=list(self._recording_card_services)
+                )
+            _pn_dismiss(self.hass, self._recording_pn_id)
+        except Exception:  # noqa: BLE001
+            self._logger.debug("Failed to clear the recording card on shutdown", exc_info=True)
+        self._reset_recording_notification()
+        try:
+            await self.recorder.async_flush(retire=True)
+        except Exception:  # noqa: BLE001
+            self._logger.warning("Saving the recording on shutdown failed", exc_info=True)
 
         # Save active state before shutdown
         if (
@@ -3730,6 +4014,7 @@ class WashDataManager:
             or self._in_anticrease_tail()
         ):
             snapshot = self._augment_active_snapshot(self.detector.get_state_snapshot())
+            snapshot["start_card_phones"] = start_card_phones
             await self.profile_store.async_save_active_cycle(snapshot)
 
         # A debounced cycle-end write still pending must land before a reload loads
@@ -3958,6 +4243,7 @@ class WashDataManager:
             if new_val == "on" and self._is_clean_state:
                 self.mark_unloaded("door open after restart", how="door")
                 return
+            self._release_arrivals_awaiting_door()
         # Ignore unavailability transitions, except that a door reported open when
         # the sensor comes back may start a fresh end dwell (a lost one was
         # cancelled above), through the same hand-over and eligibility check as an
@@ -4135,7 +4421,8 @@ class WashDataManager:
         no-op, which is what an automation that fires on every button press needs.
 
         ``how`` names the path for the ``unloaded`` trigger (#478): ``door``,
-        ``confirm_entity``, ``button``, ``service`` or ``manual``.
+        ``confirm_entity``, ``button``, ``service``, ``notification``, ``panel``
+        or ``manual``.
 
         Returns True when a Clean state was actually cleared.
         """
@@ -4172,7 +4459,7 @@ class WashDataManager:
         neither option set there would be no way to clear it, so the reminder would
         nag until the progress-reset window expired.
         """
-        return bool(self._unload_confirm_entity) or self._unload_track_without_door
+        return bool(self._unload_confirm_entity) or self._notify_unload_enabled
 
     def _clean_state_record(self) -> dict[str, Any] | None:
         """The Clean overlay as the active file keeps it (#500); None when not Clean.
@@ -4195,6 +4482,8 @@ class WashDataManager:
             "start": dt_util.as_utc(start).isoformat(),
             "completed": dt_util.as_utc(completed).isoformat(),
             "notified": bool(self._notified_clean_laundry),
+            # A reminder reached the user, not only queued (PR #558 review).
+            "delivered": bool(self._unload_reminder_delivered),
             "last_nag": (
                 dt_util.as_utc(last_nag).isoformat()
                 if isinstance(last_nag, datetime)
@@ -4202,6 +4491,24 @@ class WashDataManager:
             ),
             "nag_count": int(self._unload_nag_count),
             "nag_dismissed": bool(self._unload_nag_dismissed),
+            # Its cards carry the device-wide "Stop reminding" (PR #558 review).
+            "legacy_dismiss": bool(self._unload_legacy_dismiss),
+            # Held for quiet hours or presence, not delivered (PR #558 review).
+            "held": bool(
+                self._clean_reminder_held() or self._held_reminder_resend
+            ),
+            # Phones an arrival already gave the held reminder: its resend skips
+            # them after a restart too (PR #558 review).
+            # A resend the presence queue holds keeps them as its skip list, which
+            # the queue does not persist for a Clean reminder (PR #558 review).
+            "held_reached": sorted(
+                self._held_resend_reached if self._held_reminder_resend
+                else self._queued_clean_skip()
+            ),
+            "nag_home_waits": {
+                person: dt_util.as_utc(since).isoformat()
+                for person, since in self._active_home_waits().items()
+            },
             "program": program if isinstance(program, str) else None,
             "detector_state": state if isinstance(state, str) else None,
         }
@@ -4313,6 +4620,37 @@ class WashDataManager:
             else 0
         )
         self._unload_nag_dismissed = record.get("nag_dismissed") is True
+        # A record without the key is from before 0.6.3: its cards carry the
+        # device-wide "Stop reminding" (PR #558 review).
+        self._unload_legacy_dismiss = (
+            "legacy_dismiss" not in record or record.get("legacy_dismiss") is True
+        )
+        # Recorded as sent when it was held; the held copy did not survive. Not a
+        # repeat the user stopped (PR #558 review).
+        self._held_reminder_resend = (
+            record.get("held") is True
+            and self._notified_clean_laundry
+            and not self._unload_nag_dismissed
+        )
+        # A record without the key: a reminder recorded as sent and not held went
+        # out (PR #558 review).
+        self._unload_reminder_delivered = (
+            record.get("delivered") is True if "delivered" in record
+            else self._notified_clean_laundry and record.get("held") is not True
+        )
+        reached = record.get("held_reached")
+        self._held_resend_reached = (
+            {p for p in reached if isinstance(p, str)}
+            if self._held_reminder_resend and isinstance(reached, list) else set()
+        )
+        waits = record.get("nag_home_waits")
+        self._unload_home_waits = {}
+        if isinstance(waits, dict):
+            for person, raw in waits.items():
+                since = _snapshot_time(raw)
+                if isinstance(person, str) and person.startswith("person.") and since:
+                    self._unload_home_waits[person] = since
+        self._unload_home_waits = self._active_home_waits(now)
         since_complete = (now - completed).total_seconds()
         # What the expiry tick would have done by now. It only runs in OFF and
         # the terminal states, and power-based Off ignores the reset delay.
@@ -4343,22 +4681,33 @@ class WashDataManager:
         if self._trigger_ended_program is None and isinstance(program, str):
             self._trigger_ended_program = program
         self._start_state_expiry_timer()
-        if (
-            self._notify_unload_repeat
-            and self._notified_clean_laundry
-            and not self._unload_nag_dismissed
-        ):
-            # The delivered reminder's "Stop reminding" must still work.
-            self._ensure_unload_dismiss_listener()
+        if self._notified_clean_laundry:
+            # The delivered reminder's "Unloaded" (and "Stop reminding") must
+            # still work (item 752), also once the repeats were stopped: a card sent
+            # on an arrival home still offers Unloaded, and the live listener stays
+            # after a dismissal too (PR #558 review). The dismissal keeps the
+            # repeats off.
+            self._ensure_unload_action_listener()
+        # The door first: one opened while HA was down took the load out, so an
+        # arrival read after it reminds nobody (PR #558 review). Pending from here:
+        # an arrival before HA has started waits for that check (PR #558 review).
+        if self._door_sensor_entity:
+            self._clean_door_recheck_pending = True
+            self._clean_door_recheck_since = utc_now()
+            self._remove_clean_door_recheck = async_at_started(
+                self.hass, self._recheck_restored_clean_door
+            )
+        if self._unload_home_waits:
+            # Item 760: arrivals still remind; one while HA was down counts.
+            self._track_unload_home_arrivals()
+            self._remove_home_wait_recheck = async_at_started(
+                self.hass, self._recheck_home_waits
+            )
         self._logger.info(
             "Restored the Clean state: finished %.0f min ago, reminder %s",
             since_complete / 60,
             "sent" if self._notified_clean_laundry else "pending",
         )
-        if self._door_sensor_entity:
-            self._remove_clean_door_recheck = async_at_started(
-                self.hass, self._recheck_restored_clean_door
-            )
         return True
 
     @callback
@@ -4370,16 +4719,25 @@ class WashDataManager:
         reset delay. Read once HA has started, when the sensor has reported.
         """
         self._remove_clean_door_recheck = None
-        if self._is_shutdown or not self._is_clean_state or not self._door_sensor_entity:
+        if self._is_shutdown:
             return
+        if not self._is_clean_state or not self._door_sensor_entity:
+            self._clean_door_recheck_pending = False
+            self._release_arrivals_awaiting_door()
+            return
+        if not self._clean_door_recheck_pending:
+            return  # the door listener already took its first usable state
         door = self.hass.states.get(self._door_sensor_entity)
         if door is None or door.state in ("unavailable", "unknown"):
             # Not reported yet: the door listener ignores the sensor coming back,
             # so it reads this check when the sensor first has a usable state.
-            self._clean_door_recheck_pending = True
             return
+        self._clean_door_recheck_pending = False
         if door.state == "on":  # binary_sensor: on = open
             self.mark_unloaded("door open after restart", how="door")
+            return
+        # Closed: the arrivals held for this check go out (PR #558 review).
+        self._release_arrivals_awaiting_door()
 
     def _maybe_arm_door_end_dwell_if_open(self) -> None:
         """Arm the end-dwell timer in an active state with the door already open.
@@ -4602,31 +4960,63 @@ class WashDataManager:
                 self._is_user_paused,
             )
 
+    def _load_notify_people(self, config_entry: ConfigEntry) -> None:
+        """Read the people lists; the constructor and the options reload share it."""
+        self._notify_people = list(config_entry.options.get(CONF_NOTIFY_PEOPLE, []) or [])
+        self._notify_action_people = list(
+            config_entry.options.get(CONF_NOTIFY_ACTION_PEOPLE, []) or []
+        )
+
+    @property
+    def _presence_gating(self) -> bool:
+        """Hold notifications until someone is home: a set people list (item 544)."""
+        return bool(self._notify_people)
+
+    def _flush_pending_for_home(self, *, end_home_waits: bool = False) -> None:
+        """Deliver the presence queue when someone is home now, as the first such
+        person in the list: the listener (re-)attached, or a start probe that held
+        the unload reminder aborted (PR #558 review). ``end_home_waits``: the
+        "Remind me at home" waits of everyone home end first, as on an arrival."""
+        if not (self._presence_gating and self._pending_notifications):
+            return
+        home = [
+            (eid, state)
+            for eid in self._notify_people
+            if (state := self.hass.states.get(eid)) is not None and state.state == STATE_HOME
+        ]
+        if not home:
+            return
+        if end_home_waits:
+            for eid, _state in home:
+                self._end_home_wait_before_flush(eid)
+        eid, state = home[0]
+        self._flush_pending_notifications(
+            eid, state.name or state.attributes.get("friendly_name", eid)
+        )
+
     async def _setup_notify_people_listener(self) -> None:
         """Set up listener for person presence changes used by notification gating."""
         if self._remove_notify_people_listener:
             self._remove_notify_people_listener()
             self._remove_notify_people_listener = None
 
-        if self._notify_only_when_home and self._notify_people:
+        if self._presence_gating:
             self._remove_notify_people_listener = async_track_state_change_event(
                 self.hass, self._notify_people, self._handle_notify_person_change
             )
             # If someone is already home when (re-)attaching, flush any queued
             # notifications immediately so they aren't stranded.
-            if self._pending_notifications and self._is_any_notify_person_home():
-                person_entity_id: str | None = None
-                person_name: str | None = None
-                for eid in self._notify_people:
-                    state = self.hass.states.get(eid)
-                    if state and state.state == STATE_HOME:
-                        person_entity_id = eid
-                        person_name = state.name or state.attributes.get(
-                            "friendly_name", eid
-                        )
-                        break
-                self._flush_pending_notifications(person_entity_id, person_name)
+            self._flush_pending_for_home()
         else:
+            # The last person removed: a reminder held for presence counted as sent,
+            # so dropping it would lose it. The next tick sends it again through the
+            # gates still set (quiet hours, the reminder switch).
+            if self._notified_clean_laundry and any(
+                n.get("event_type") == NOTIFY_EVENT_CLEAN
+                for n in self._pending_notifications
+            ):
+                self._held_reminder_resend = True
+                self._held_resend_reached = self._queued_clean_skip()
             self._pending_notifications = []
 
     @callback
@@ -4675,7 +5065,9 @@ class WashDataManager:
                 self._logger.info("%s exited via external trigger", self.detector.state)
             elif self.detector.state != STATE_OFF:
                 # A natural end in the statistics, `user` to automations (register 640).
-                self.detector.user_stop(reason=TerminationReason.EXTERNAL)
+                self.detector.user_stop(
+                    gate=EndGate.EXTERNAL, drawing=self._sensor_drawing_now()
+                )
                 self._logger.info("Cycle completed via external trigger")
 
     def _external_end_trigger_available(self) -> bool:
@@ -5152,6 +5544,8 @@ class WashDataManager:
             and self._last_reading_time
             and (now - self._last_reading_time).total_seconds() < self._sampling_interval
         ):
+            # Finish still sees the activity it dropped (PR #558 review).
+            self.detector.note_dropped_report(power, now)
             return
 
         # Track observed power readings for learning - only while a cycle is
@@ -5442,12 +5836,25 @@ class WashDataManager:
 
         time_since_complete = (now - self._cycle_completed_time).total_seconds()
 
+        if self._arrivals_awaiting_door:
+            # The door never reported after the restart: remind anyway.
+            self._release_arrivals_awaiting_door(now)
+
+        if self._unload_home_waits:
+            # A "Remind me at home" wait lapses after a day (item 760).
+            active = self._active_home_waits(now)
+            if len(active) != len(self._unload_home_waits):
+                self._unload_home_waits = active
+                self._track_unload_home_arrivals()
+                self._persist_clean_state()
+
         # Clean laundry nag notification. In repeat mode (#374) the reminder re-fires
         # every delay-minutes and carries a "stop reminding" action; otherwise it is a
         # single one-shot (the default, unchanged).
         if (
             self._is_clean_state
             and self._clean_state_start is not None
+            and self._notify_unload_enabled
             and self._notify_unload_delay_minutes > 0
             and not self._unload_nag_dismissed
         ):
@@ -5459,49 +5866,56 @@ class WashDataManager:
             repeat_due = (
                 self._notify_unload_repeat
                 and self._notified_clean_laundry
-                and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
+                and not self._unload_reminder_cap_reached()
                 and self._last_unload_nag_time is not None
                 and (now - self._last_unload_nag_time).total_seconds() >= delay_s
             )
-            if first_due or repeat_due:
+            # A reminder that was held when HA restarted goes out again, as the
+            # same reminder (not counted twice).
+            # No reminder before the restored door check: one opened while HA was
+            # down took the load out (PR #558 review), and a repeat due meanwhile
+            # went out and cleared the held one (PR #558 review). Bounded, as
+            # arrivals are.
+            door_holds = self._restored_door_holds(now)
+            if door_holds:
+                first_due = repeat_due = False
+            resend_due = (
+                self._held_reminder_resend
+                and self._notified_clean_laundry
+                and not door_holds
+            )
+            # The resend is the held reminder itself, not the next repeat, even on a
+            # tick where one fell due too (PR #558 review): it never takes a slot.
+            bump = 1 if (first_due or repeat_due) and not resend_due else 0
+            # Phones an arrival already reminded do not get the held one again;
+            # with nobody else to reach it is delivered (PR #558 review). Also on
+            # a tick where a repeat fell due: this send is the resend, and the
+            # repeat's clock restarts from it (PR #558 review).
+            reached = set(self._held_resend_reached) if resend_due else set()
+            if reached and not self._notify_actions and set(
+                self._get_services_for_event(NOTIFY_EVENT_CLEAN)
+            ) <= reached:
+                self._held_reminder_resend = resend_due = False
+                self._held_resend_reached.clear()
+                self._persist_clean_state()
+            if first_due or repeat_due or resend_due:
                 if self._notify_finish_services or self._notify_actions:
-                    duration_min = int(time_since_complete / 60)
-                    msg_template = self.config_entry.options.get(
-                        CONF_NOTIFY_UNLOAD_MESSAGE, DEFAULT_NOTIFY_UNLOAD_MESSAGE
-                    )
-                    msg = self._safe_format_template(
-                        msg_template,
-                        fallback_template=DEFAULT_NOTIFY_UNLOAD_MESSAGE,
-                        device=self.config_entry.title,
-                        duration=duration_min,
-                        duration_hm=self._format_duration_hm(duration_min),
-                        delay=self._notify_unload_delay_minutes,
-                    )
-                    extra_vars: dict[str, Any] = {"tag": self._clean_tag}
-                    if self._notify_unload_repeat:
-                        # Actionable "stop reminding" button + sticky so the user can
-                        # end the repeats from the notification (mobile_app targets;
-                        # ignored by other platforms). Door-open still ends it too.
-                        extra_vars["actions"] = [
-                            {
-                                "action": self._unload_dismiss_action_id,
-                                "title": self._timer_ui_strings.get(
-                                    "unload_dismiss_action_title", "Stop reminding"
-                                ),
-                            }
-                        ]
-                        extra_vars["sticky"] = "true"
+                    msg, extra_vars = self._unload_reminder_payload(time_since_complete)
                     sent = self._dispatch_notification(
                         msg,
                         event_type=NOTIFY_EVENT_CLEAN,
                         extra_vars=extra_vars,
+                        skip_services=reached,
                     )
+                    if sent or self._last_dispatch_deferred:
+                        self._held_reminder_resend = False
+                        self._held_resend_reached.clear()
                     if sent:
                         self._notified_clean_laundry = True
+                        self._unload_reminder_delivered = True
                         self._last_unload_nag_time = now
-                        self._unload_nag_count += 1
-                        if self._notify_unload_repeat:
-                            self._ensure_unload_dismiss_listener()
+                        self._unload_nag_count += bump
+                        self._ensure_unload_action_listener()
                         self._logger.info(
                             "Sent clean laundry nag notification (%.0f min after "
                             "cycle end)%s",
@@ -5514,13 +5928,13 @@ class WashDataManager:
                         # enqueue a duplicate nag every minute for the whole window.
                         self._notified_clean_laundry = True
                         self._last_unload_nag_time = now
-                        self._unload_nag_count += 1
-                        if self._notify_unload_repeat:
-                            self._ensure_unload_dismiss_listener()
+                        self._unload_nag_count += bump
+                        self._ensure_unload_action_listener()
                 else:
+                    self._held_reminder_resend = False
                     self._notified_clean_laundry = True
                     self._last_unload_nag_time = now
-                    self._unload_nag_count += 1
+                    self._unload_nag_count += bump
                 # A restart must not send it again (#500).
                 self._persist_clean_state()
 
@@ -5589,6 +6003,11 @@ class WashDataManager:
         self._cancel_power_off_timer()
         if time_since_complete > self._progress_reset_delay:
             if nag_pending:
+                # The hold keeps Clean, not the 100 %: zero it as power-based Off
+                # does (item 752 made the hold common).
+                if self._cycle_progress != 0.0:
+                    self._cycle_progress = 0.0
+                    self._notify_update()
                 return
             # Auto-expire the "Finished" (or other terminal) state
             self._logger.debug(
@@ -5607,6 +6026,11 @@ class WashDataManager:
         """
         self._cycle_progress = 0.0
         self._cycle_completed_time = None
+        if self._is_clean_state and self._notified_clean_laundry:
+            # A delivered reminder goes with the load it tracks: left up, its
+            # Unloaded button has no listener, and the next load's clear skips it
+            # with Clean already off (PR #558 review).
+            self._clear_clean_notification()
         # Clear the Clean overlay too, or check_state() keeps reporting "Clean".
         self._is_clean_state = False
         self._clean_state_start = None
@@ -5722,6 +6146,19 @@ class WashDataManager:
         if not isinstance(report_ts, datetime):
             return None
         return power, report_ts
+
+    def _sensor_drawing_now(self) -> bool:
+        """Whether the power sensor's own state reads at or above Stop now.
+
+        Finish and the External End read it besides the detector's readings: the
+        sampling throttle can drop the report of a draw (PR #558 review). It only
+        takes trust away; a low state adds no quiet.
+        """
+        live = self._live_power_state()
+        try:
+            return live is not None and live[0] >= float(self.detector.config.stop_threshold_w)
+        except (TypeError, ValueError):
+            return False
 
     def power_scale(self, unit: Any = None, *, from_state: bool = True) -> float:
         """Factor from the power sensor's unit to watts (#481): 1000 for a kW sensor.
@@ -5977,6 +6414,18 @@ class WashDataManager:
             self._notify_update()
             return
 
+        # Item 611: the standby-band finalise on the tick, once the plug has been
+        # silent for a watchdog interval. A change-only plug says nothing while it
+        # holds a standby above the stop threshold, and the keepalives below reach
+        # one only at or below Min Power, after off_delay of silence.
+        _last_real = self._last_real_reading_time or self._last_reading_time
+        if (
+            (now - _last_real).total_seconds() > self._watchdog_interval
+            and self.detector.check_standby_band(now) is True
+        ):
+            self._notify_update()
+            return
+
         # Refresh the remaining-time / progress estimate on the watchdog cadence
         # (sampling-derived: max(30, 2*sampling+1)s), independently of incoming power
         # events. A publish-on-change plug emits nothing during a flat low-power tail
@@ -6053,7 +6502,7 @@ class WashDataManager:
                     "Watchdog: Zombie cycle detected (%.0fs net > 300%% of expected %.0fs). Force-ending.",
                     adjusted_elapsed, expected
                 )
-                self.detector.force_end(now)
+                self.detector.force_end(now, gate=EndGate.WATCHDOG_ZOMBIE)
                 self._current_power = 0.0  # Force 0W
                 self._notify_update()
                 return
@@ -6109,7 +6558,7 @@ class WashDataManager:
                 elapsed - self._total_user_paused_seconds,
                 self._current_power,
             )
-            self.detector.force_end(now)
+            self.detector.force_end(now, gate=EndGate.WATCHDOG_UNMATCHED_CEILING)
             self._current_power = 0.0
             self._notify_update()
             return
@@ -6124,7 +6573,7 @@ class WashDataManager:
                 "Watchdog: Ghost cycle suppressed (within suspicious window). Detecting for %.0fs with %.0fs silence.",
                 elapsed, time_since_real_update
             )
-            self.detector.force_end(now)
+            self.detector.force_end(now, gate=EndGate.WATCHDOG_GHOST)
             self._current_power = 0.0
             self._notify_update()
             return
@@ -6146,7 +6595,7 @@ class WashDataManager:
                     time_since_real_update,
                     effective_low_power_timeout
                 )
-                self.detector.force_end(now)
+                self.detector.force_end(now, gate=EndGate.WATCHDOG_STALE_LOW_POWER)
                 self._last_reading_time = now
                 self._current_power = 0.0
                 self._notify_update()
@@ -6339,6 +6788,9 @@ class WashDataManager:
             and self._cycle_completed_time is not None
         ):
             self._cycle_completed_time = None
+            if self._is_clean_state and self._notified_clean_laundry:
+                # The new load supersedes the waiting one (item 752).
+                self._clear_clean_notification()
             self._is_clean_state = False
             self._clean_state_start = None
             self._notified_clean_laundry = False
@@ -6353,6 +6805,14 @@ class WashDataManager:
         ):
             # Item 515: a false start back in its terminal state ended no cycle.
             self._cycle_start_time = None
+        if new_state == STATE_STARTING and old_state != STATE_STARTING:
+            self._probe_cycle_token = str(uuid.uuid4())
+        elif old_state == STATE_STARTING and new_state != STATE_RUNNING:
+            self._probe_cycle_token = ""
+            if self._is_clean_state:
+                # An arrival, or the quiet hours' end, during the probe waited for
+                # its outcome (PR #558 review).
+                self._release_probe_held_reminders()
         if new_state == STATE_RUNNING:
             new_cycle_detected = old_state in (STATE_OFF, STATE_STARTING, STATE_UNKNOWN)
             # Only reset estimates if we are truly starting a NEW cycle (from off or starting)
@@ -6403,7 +6863,10 @@ class WashDataManager:
                 self._start_event_fired = False
                 self._last_cycle_post_anomaly = {}  # Clear previous cycle's anomaly cache
                 self._cycle_start_time = self.detector.current_cycle_start or utc_now()
-                self._ranking_snapshot_cycle_id = str(uuid.uuid4())
+                # The probe's token carries on: a Cancel confirmed on the start
+                # still names this cycle (PR #558 review).
+                self._ranking_snapshot_cycle_id = self._probe_cycle_token or str(uuid.uuid4())
+                self._probe_cycle_token = ""
                 self._reset_live_notification_state()
                 # Snapshot the external energy meter (issue #316) so cycle end can
                 # take an accurate start->end delta. No-op when none is configured.
@@ -6416,6 +6879,11 @@ class WashDataManager:
                 self._is_user_paused = False
                 self._user_pause_start = None
                 self._total_user_paused_seconds = 0.0
+                if self._is_clean_state and self._notified_clean_laundry:
+                    # The new load supersedes the waiting one: its reminder card
+                    # ("still inside", a dead Unloaded) and any queued copy go
+                    # (item 752).
+                    self._clear_clean_notification()
                 self._is_clean_state = False
                 self._fired_cycle_timers = set()
                 self._clear_timer_pause_notification()
@@ -6474,36 +6942,7 @@ class WashDataManager:
 
                 # Fire push notification immediately - do not wait for profile matching.
                 if not self._notified_start and (self._notify_start_services or self._notify_actions):
-                    msg_template = self.config_entry.options.get(
-                        CONF_NOTIFY_START_MESSAGE, DEFAULT_NOTIFY_START_MESSAGE
-                    )
-                    msg = self._safe_format_template(
-                        msg_template,
-                        fallback_template=DEFAULT_NOTIFY_START_MESSAGE,
-                        device=self.config_entry.title,
-                        program=self._current_program,
-                        finish_time=self._start_finish_time(utc_now()),
-                    )
-                    # B4: append a peak-rate advisory tip when the current price is
-                    # at/above the configured threshold. Purely informational.
-                    tip = self._peak_rate_tip(
-                        self.config_entry.options, self._resolve_energy_price()
-                    )
-                    if tip:
-                        msg = f"{msg}\n{tip}"
-                    self._dispatch_notification(
-                        msg,
-                        event_type=NOTIFY_EVENT_START,
-                        extra_vars={
-                            "program": self._current_program,
-                            "tag": self._lifecycle_tag,
-                        },
-                    )
-                    self._notified_start = True
-                    self._logger.info(
-                        "Sent start notification for program '%s'", self._current_program
-                    )
-                    self._check_pre_completion_notification()
+                    self._send_start_card()
             else:
                 self._logger.debug("Cycle resumed from %s, preserving estimates", old_state)
                 # Ensure watchdog is running
@@ -6566,6 +7005,7 @@ class WashDataManager:
                 dt_util.parse_datetime(cycle_start_str) if cycle_start_str else None
             ),
             prev_cycle_end=prev_cycle_end,
+            cancelled=ghost_rules.is_user_end(cycle_data.get("termination_reason")),
         )
 
     def _on_cycle_end(self, cycle_data: dict[str, Any]) -> None:
@@ -6592,8 +7032,18 @@ class WashDataManager:
         # them, so they can never ride into the next cycle (#458). It used to run
         # at the end of the async pipeline, which the ghost and pump-out branches
         # below return before.
+        hold_key: str | None = None
         try:
-            self.learning_manager.close_cycle_cadence(cycle_data)
+            # An end only the Completion Minimum made interrupted keeps its
+            # intervals for the cycle-end label, which can count it as finished
+            # (item 725, PR #558 review); keyed by this cycle's token.
+            promotable = match_rules.interrupted_by_minimum_only(
+                cycle_data,
+                interrupted_min_s=self.detector.config.interrupted_min_seconds,
+                completion_min_s=self.detector.config.completion_min_seconds,
+            )
+            hold_key = self._ranking_snapshot_cycle_id if promotable else None
+            self.learning_manager.close_cycle_cadence(cycle_data, hold_key=hold_key)
         except Exception:  # pylint: disable=broad-exception-caught
             self._logger.debug("Cadence commit failed", exc_info=True)
 
@@ -6620,18 +7070,32 @@ class WashDataManager:
         )
         if discard is not None:
             reason, gap = discard
+            gate = cycle_data.get("end_gate") or "none"  # the gate it would have ended by (item 753)
             if reason == ghost_rules.DISCARD_PUMP_OUT:
                 self._logger.info(
                     "Suppressing dishwasher pump-out ghost: "
-                    "gap=%.0fs, duration=%.0fs, energy=%.3f Wh",
+                    "gap=%.0fs, duration=%.0fs, energy=%.3f Wh, gate %s",
                     gap,
                     duration,
                     cycle_energy_wh,
+                    gate,
+                )
+            else:
+                self._logger.debug(
+                    "Discarding a %s cycle end: duration=%.0fs, energy=%.3f Wh, gate %s",
+                    reason, duration, cycle_energy_wh, gate,
                 )
             if reason != ghost_rules.DISCARD_PUMP_OUT:
                 # A pump-out belongs to the cycle before it, not to noise.
                 self._handle_noise_cycle(max_power)
             self._discard_cycle_cleanup()
+            # Never labelled, so never counted as finished (PR #558 review).
+            if hold_key is not None:
+                self.learning_manager.drop_label_held_cadence(hold_key)
+            # The run is gone, as at a stored end: a Finish or Cancel confirmation
+            # opened on it is refused as cycle_changed (PR #558 review). A probe's
+            # and a recording's own tokens are kept apart and stay.
+            self._ranking_snapshot_cycle_id = ""
             # Nothing is stored, so the pass the cadence commit left due runs now.
             try:
                 self.learning_manager.run_due_operational_pass()
@@ -6670,6 +7134,21 @@ class WashDataManager:
         # cycle that starts during them holds its tumbles (_release_held_tumble).
         if notif_rules.cycle_end_is_finish(cycle_data.get("status")):
             self._arm_tumble_tracker(cycle_data)
+        # Register item 725: an end only the Completion Minimum made interrupted is
+        # shown as ending until the cycle-end label below decides it.
+        # The minima this end was filed by: the promotion below runs after awaits,
+        # and a settings save meanwhile must not judge it by others (PR #558).
+        end_minima = (
+            self.detector.config.interrupted_min_seconds,
+            self.detector.config.completion_min_seconds,
+        )
+        if not self._is_shutdown and match_rules.interrupted_by_minimum_only(
+            cycle_data,
+            interrupted_min_s=end_minima[0],
+            completion_min_s=end_minima[1],
+        ):
+            self.detector.hold_end_for_label()
+            self._hold_tumbles_for_end(end_token)
         if not self._is_shutdown:
             self._cycle_end_task = self._spawn_tracked(
                 self._async_process_cycle_end(
@@ -6677,6 +7156,7 @@ class WashDataManager:
                     cycle_token=end_token,
                     price_timeline=end_price_timeline,
                     fire_ended=fire_ended,
+                    end_minima=end_minima,
                 )
             )
 
@@ -6789,7 +7269,8 @@ class WashDataManager:
 
         Both are learned from the device's completed cycles and used by the
         terminal-drop detector (anomaly + familiarity gates).  Keyed by cycle
-        count so it refreshes as history grows.
+        count so it refreshes as history grows, and by the store's status
+        generation, since a label can promote a stored run in place (item 727a).
 
         The recompute decompresses every completed trace, which is too heavy to run
         on the event loop inside the detector's reading path (issue #311). So this
@@ -6799,34 +7280,42 @@ class WashDataManager:
         lands there is no baseline, so it returns ``(None, None)`` and
         ``is_terminal_drop`` defers to the proven slow end-detection."""
         cycles = self.profile_store.get_past_cycles()
-        n = len(cycles)
+        n = (len(cycles), getattr(self.profile_store, "status_generation", 0))
         cache = self._terminal_drop_cache
         if cache is not None and cache[0] == n:
             return cache[1], cache[2]
         self._schedule_terminal_drop_refresh(n)
-        if cache is not None:
+        # A new cycle leaves the last baseline one cycle stale, which is harmless; a
+        # status change (a promotion undone) can leave it built on runs that no
+        # longer count, so nothing is served until the refresh lands (PR #558 review).
+        if cache is not None and cache[0][1] == n[1]:
             return cache[1], cache[2]
         return None, None
 
-    def _schedule_terminal_drop_refresh(self, n: int) -> None:
+    def _schedule_terminal_drop_refresh(self, n: tuple[int, int]) -> None:
         """Kick a one-shot executor refresh of the terminal-drop baseline for the
-        current cycle count, unless one is already in-flight/done for it."""
+        current (cycle count, status generation), unless one is already
+        in-flight/done for it."""
         if self._terminal_drop_refresh_n == n:
             return
         self._terminal_drop_refresh_n = n
         self.hass.async_create_task(self._async_refresh_terminal_drop_baseline(n))
 
-    async def _async_refresh_terminal_drop_baseline(self, n: int) -> None:
+    async def _async_refresh_terminal_drop_baseline(self, n: tuple[int, int]) -> None:
         """Recompute the baseline off the event loop and cache it. Never raises -
         the anomaly signal must never break detection."""
         try:
             # Snapshot the list on the loop before handing it to the executor.
             cycles = list(self.profile_store.get_past_cycles())
+            key = (len(cycles), getattr(self.profile_store, "status_generation", 0))
             stop_threshold = float(self.detector.config.stop_threshold_w)
             earliest, peak_range = await self.hass.async_add_executor_job(
                 terminal_drop_baseline_for, cycles, stop_threshold
             )
-            self._terminal_drop_cache = (len(cycles), earliest, peak_range)
+            # Only the newest scheduled refresh publishes: an older one finishing
+            # last would stay, as nothing schedules for that key again (PR #558).
+            if self._terminal_drop_refresh_n == n:
+                self._terminal_drop_cache = (key, earliest, peak_range)
         except Exception as err:  # noqa: BLE001 - anomaly signal must never break detection
             self._logger.debug("Terminal-drop baseline refresh failed: %s", err)
             # Allow a later reading to retry the refresh for this count.
@@ -7280,6 +7769,9 @@ class WashDataManager:
         snapshot["program_mismatch"] = self._program_mismatch_snapshot()
         snapshot["restart_gaps"] = list(self._restart_gaps)
         snapshot["live_activity_started"] = bool(self._live_activity_started)
+        # Where the start card went: a Cancel after a restart clears it there
+        # (PR #558 review).
+        snapshot["start_card_phones"] = sorted(self._start_card_phones)
         # When the power sensor last really reported, and the value the manager
         # held for it (register item 266). Without them a restart took the
         # entity's own startup write for a report, so the watchdog's silence
@@ -7364,17 +7856,21 @@ class WashDataManager:
         duration: float,
         median: float | None,
         *,
-        longer_template: str = "{pct}% longer than usual",
-        shorter_template: str = "{pct}% shorter than usual",
+        longer_template: str | None = None,
+        shorter_template: str | None = None,
     ) -> str:
         """Human comparison of a cycle's duration to its profile median.
 
         Returns "" when there is no usable median or the difference is under 1%.
         This fills the ``vs_typical`` variable of the finish-message template. The
         text itself is fixed (not user-editable), so it is localizable: callers pass
-        the resolved ``options.error.vs_typical_*`` templates; the English defaults
-        here mirror strings.json and are used as the resilient fallback.
+        the resolved ``options.error.vs_typical_*`` templates; the shipped English
+        catalogue's (``UI_STRING_FALLBACKS``) is the resilient fallback.
         """
+        en_longer = UI_STRING_FALLBACKS["vs_typical_longer"]
+        en_shorter = UI_STRING_FALLBACKS["vs_typical_shorter"]
+        longer_template = longer_template or en_longer
+        shorter_template = shorter_template or en_shorter
         try:
             if not median or float(median) <= 0:
                 return ""
@@ -7387,11 +7883,14 @@ class WashDataManager:
             if pct <= -1:
                 return shorter_template.format(pct=abs(pct))
         except (KeyError, IndexError, ValueError, OverflowError):
-            # Malformed translation template; fall back to the English default.
-            if pct >= 1:
-                return f"{pct}% longer than usual"
-            if pct <= -1:
-                return f"{abs(pct)}% shorter than usual"
+            # Malformed translation template; fall back to the English one.
+            try:
+                if pct >= 1:
+                    return en_longer.format(pct=pct)
+                if pct <= -1:
+                    return en_shorter.format(pct=abs(pct))
+            except (KeyError, IndexError, ValueError, OverflowError):
+                return ""
         return ""
 
     def _peak_rate_tip(self, options: dict[str, Any], price: float | None) -> str:
@@ -7424,6 +7923,7 @@ class WashDataManager:
         cycle_token: str | None = None,
         price_timeline: list[tuple[float, float]] | None = None,
         fire_ended: bool = True,
+        end_minima: tuple[Any, Any] | None = None,
     ) -> None:
         """Process cycle completion, then close it whatever failed (MANAGER-12).
 
@@ -7443,7 +7943,7 @@ class WashDataManager:
         ended_program = self._trigger_ended_program
         try:
             await self._async_cycle_end_steps(
-                cycle_data, cycle_token, price_timeline, ended
+                cycle_data, cycle_token, price_timeline, ended, end_minima
             )
         except Exception:  # pylint: disable=broad-exception-caught
             failed = True
@@ -7455,10 +7955,15 @@ class WashDataManager:
                     program=ended_program,
                 )
         finally:
+            self._settle_end_hold(cycle_token)  # item 725: never left held
+            # Nor its intervals: the label committed them or they go (a no-op
+            # when it ran; PR #558 review).
+            self.learning_manager.drop_label_held_cadence(cycle_token)
             if not self._is_shutdown:
                 await self._async_close_cycle_end(
                     cycle_token, failed, cycle_status=cycle_data.get("status"),
                     clear_snapshot=bool(ended.get("clear_snapshot")),
+                    ended_at=_cycle_end_time(cycle_data),
                 )
 
     async def _async_cycle_end_steps(
@@ -7467,6 +7972,7 @@ class WashDataManager:
         cycle_token: str | None = None,
         price_timeline: list[tuple[float, float]] | None = None,
         ended: dict[str, bool] | None = None,
+        end_minima: tuple[Any, Any] | None = None,
     ) -> None:
         """Process cycle completion asynchronously (heavy tasks).
 
@@ -7562,7 +8068,12 @@ class WashDataManager:
         profiles = self.profile_store.get_profiles()
         learning_floor = float(self._learning_confidence or 0.0)
         label_gate_ok = False
-        if manual_program and program and program in profiles:
+        if cycle_data.get("termination_reason") == TerminationReason.USER_CANCEL:
+            # Item 753: a Cancel is a programme stopped early. A label would make it
+            # evidence for that programme (its count, health, trends, pauses and
+            # terminal signature), hand-picked or not.
+            self._logger.info("Not labelling the cycle: it was cancelled")
+        elif manual_program and program and program in profiles:
             cycle_data["profile_name"] = program
             cycle_data["label_source"] = "manual"
             label_gate_ok = True
@@ -7611,6 +8122,71 @@ class WashDataManager:
                 self._logger.info(
                     "Not labeling cycle as '%s': that profile no longer exists.", best
                 )
+
+        # Register item 725: the Completion Minimum filed it as interrupted, but it
+        # is a short programme run to its length (a 6.7 min Rinse), so it finished:
+        # stored, announced and counted as such. Before the add and the announce.
+        _promoted = False
+        _floor, _minimum = end_minima or (
+            self.detector.config.interrupted_min_seconds,
+            self.detector.config.completion_min_seconds,
+        )
+        if cycle_data.get("status") == "interrupted":
+            # A later label judges it by the minima it was filed by (PR #558 review).
+            cycle_data["status_minima"] = [_floor, _minimum]
+        own_tumbles = getattr(self, "_end_tumble_token", None) == cycle_token
+        # A promoted end's tumble replay, armed once cycle_finished is out.
+        tumbles_due = False
+        promoted_tumbles: list[tuple[float, datetime]] | None = None
+        if label_gate_ok:
+            _label = cycle_data.get("profile_name")
+            if match_rules.completed_by_programme(
+                cycle_data,
+                match_rules.programme_length_s(self.profile_store, _label, profiles),
+                interrupted_min_s=_floor,
+                completion_min_s=_minimum,
+            ):
+                _promoted = True
+                cycle_data["status"] = "completed"
+                try:
+                    committed = self.learning_manager.commit_label_held_cadence(cycle_token)
+                except Exception:  # noqa: BLE001 - cadence must never break the end
+                    committed = False
+                    self._logger.debug("Cadence commit failed", exc_info=True)
+                if committed is not True:
+                    # Its intervals never reached the model (another sensor since,
+                    # or none held): replay harnesses must not learn from them
+                    # (PR #558 review).
+                    cycle_data["no_cadence"] = True
+                # Register item 727a: a later unlabel, or a relabel to a programme
+                # it is an underrun of, makes it interrupted again.
+                cycle_data["status_promoted"] = "cycle_end"
+                self._logger.info(
+                    "Cycle of %.0fs is under the Completion Minimum (%ss) but ran "
+                    "program '%s' to its length: counted as finished.",
+                    float(cycle_data.get("duration") or 0.0),
+                    _minimum,
+                    _label,
+                )
+                # The detector holds this end as ending (or has not set it yet);
+                # this cycle's, not a newer one's.
+                if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+                    # A finished end arms the still-tumbling tracker (#478) at
+                    # the end; a promoted one once its cycle_finished is out,
+                    # with what it missed until then, so an automation never
+                    # sees its tumble first, or under the programme shown
+                    # before the label (PR #558 review). The buffer keeps
+                    # collecting meanwhile.
+                    tumbles_due = True
+                    promoted_tumbles = self._end_tumble_buffer if own_tumbles else []
+                    self.detector.count_end_as_finished(utc_now())
+                    self._notify_update()
+        # A newer end held meanwhile owns the buffer now (PR #558 review).
+        if own_tumbles and not tumbles_due:
+            self._end_tumble_buffer = None
+        if not _promoted:
+            self.learning_manager.drop_label_held_cadence(cycle_token)
+            self._settle_end_hold(cycle_token)
 
         # Attach extensive debug data if available (and configured). From the
         # complete match, so the stored ranking describes the finished cycle.
@@ -7852,14 +8428,21 @@ class WashDataManager:
         end_vars = self._cycle_end_trigger_vars(cycle_data, label_applied=label_gate_ok)
         if notif_rules.cycle_end_is_finish(cycle_data.get("status")):
             self._fire_device_trigger(TRIGGER_CYCLE_FINISHED, trigger_program, **end_vars)
+        if tumbles_due:
+            if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+                self._arm_tumble_tracker(cycle_data, replay=promoted_tumbles)
+            elif promoted_tumbles is not None and self._end_tumble_buffer is promoted_tumbles:
+                self._end_tumble_buffer = None  # a newer cycle began: not its own
         if ended is None or ended["pending"]:
             if ended is not None:
                 ended["pending"] = False
             self._fire_device_trigger(TRIGGER_CYCLE_ENDED, trigger_program, **end_vars)
-            # A tumble held now belongs to a cycle that started during the awaits
-            # above: that cycle's own end releases it, not this one's.
-            if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
-                self._release_held_tumble(cycle_data.get("status"))
+        # A tumble held now belongs to a cycle that started during the awaits
+        # above: that cycle's own end releases it, not this one's. Released
+        # whether or not this end still owed cycle_ended: one held during its
+        # label wait is decided here (PR #558 review).
+        if cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token:
+            self._release_held_tumble(cycle_data.get("status"))
 
         # Purge pending live entries and reset counters. No service-level clear
         # here: the activity is ended below, AFTER the finished notification has
@@ -7883,6 +8466,13 @@ class WashDataManager:
             cycle_token is None or self._ranking_snapshot_cycle_id == cycle_token
         )
         live_activity_running = _same_cycle and self._live_activity_started
+        # A handover still waiting for the start card's minute: the reset below
+        # drops it, so the phones the finished card does not reach would keep
+        # "started" (PR #558 review).
+        handover_owed = _same_cycle and self._lifecycle_handover_pending
+        replaced_before = set(self._lifecycle_replaced_phones)
+        start_card_sent = self._start_card_sent_at
+        start_card_phones = set(self._start_card_phones)
         if _same_cycle:
             self._clear_live_progress_notification(clear_services=False)
 
@@ -7894,7 +8484,26 @@ class WashDataManager:
         cycle_status = cycle_data.get("status")
         announce_finish = notif_rules.cycle_end_is_finish(cycle_status)
         if not announce_finish and _same_cycle:
-            self._send_tag_clear(self._lifecycle_tag)
+            # Also on the phones the start card went to without Live Progress: the
+            # live list alone left "cycle started" there (PR #558 review). Mobile
+            # only: a clear is a text message on any other service. A card that
+            # replaced the start card on every live phone cleared its time, not
+            # the card on the others: they are known by name (PR #558 review).
+            # Also a phone the card reached that has since left Start Services, and
+            # the phones it reached before a restart (PR #558 review).
+            start_phones = [
+                s for s in self._notify_start_services
+                if self._is_mobile_notify_service(s)
+                and (start_card_sent is not None or _notify_key(s) in start_card_phones)
+            ]
+            listed = {_notify_key(s) for s in [*self._notify_live_services, *start_phones]}
+            start_phones += [
+                p for p in sorted(start_card_phones)
+                if p not in listed and self._is_mobile_notify_service(p)
+            ]
+            self._send_tag_clear(self._lifecycle_tag, services=list(dict.fromkeys(
+                [*self._notify_live_services, *start_phones]
+            )))
 
         # Request user feedback if we had a confident match.
         # AND perform learning analysis on the completed cycle.
@@ -7912,10 +8521,8 @@ class WashDataManager:
                 or getattr(match_result, "best_profile", None)
                 or program
             )
-            feedback_duration = (
-                matched_profile_duration
-                if feedback_profile == program
-                else (profiles.get(feedback_profile) or {}).get("avg_duration")
+            feedback_duration = review_expected_duration(
+                feedback_profile, program, matched_profile_duration, profiles, match_result
             )
             try:
                 self.learning_manager.process_cycle_end(
@@ -7931,6 +8538,9 @@ class WashDataManager:
                 self._logger.exception("Cycle-end learning pass failed")
 
         # Send notification if enabled
+        finish_held = False
+        # #555: phones whose live notification becomes the finished message.
+        live_final: list[str] = []
         if announce_finish and (self._notify_finish_services or self._notify_actions):
             msg_template = self.config_entry.options.get(CONF_NOTIFY_FINISH_MESSAGE, DEFAULT_NOTIFY_FINISH_MESSAGE)
             duration_min = int(cycle_data['duration'] / 60)
@@ -7958,12 +8568,8 @@ class WashDataManager:
                 vs_typical = self._format_vs_typical(
                     cycle_data.get("duration", 0.0),
                     _median,
-                    longer_template=self._timer_ui_strings.get(
-                        "vs_typical_longer", "{pct}% longer than usual"
-                    ),
-                    shorter_template=self._timer_ui_strings.get(
-                        "vs_typical_shorter", "{pct}% shorter than usual"
-                    ),
+                    longer_template=self._ui_string("vs_typical_longer"),
+                    shorter_template=self._ui_string("vs_typical_shorter"),
                 )
 
             msg = self._safe_format_template(
@@ -8007,17 +8613,45 @@ class WashDataManager:
             if review_actions:
                 finish_vars["actions"] = review_actions
                 self._ensure_review_action_listener()
+            # #555: on a phone the live notification is still on, it becomes the
+            # finished message, which then stays (it is not cleared below).
+            live_final = self._live_replaced(
+                self._notify_finish_services, live_card=live_activity_running
+            )
             self._dispatch_notification(
                 msg,
                 event_type=NOTIFY_EVENT_FINISH,
                 extra_vars=finish_vars,
+                live_final_services=live_final,
             )
+            finish_held = self._last_dispatch_deferred
+            if finish_held:
+                # Held, it replaces nothing yet: the live notification is ended as
+                # before, and the finished card follows on the lifecycle tag.
+                live_final = []
 
         # #446: end the iOS Live Activity now that the finished alert has gone out.
         # Only when one was actually started, so a device that never ran an activity
         # gets no stray service call.
         if live_activity_running:
-            self._end_live_activity()
+            self._end_live_activity(keep=live_final)
+        if handover_owed and announce_finish and start_card_sent is not None:
+            # A finished card held (quiet hours, nobody home) replaces nothing yet:
+            # its phones are cleared too, unless it goes out first (PR #558 review).
+            # One that went out on the live tag (#555) left the lifecycle tag alone.
+            finish_phones = {
+                _notify_key(s) for s in self._notify_finish_services
+            } - {_notify_key(s) for s in live_final}
+            rest = [
+                s for s in self._notify_live_services
+                if _notify_key(s) not in replaced_before
+                and (finish_held or _notify_key(s) not in finish_phones)
+            ]
+            if rest:
+                self._schedule_start_card_end_clear(
+                    rest, start_card_sent,
+                    while_held=finish_phones if finish_held else frozenset(),
+                )
 
         # C2: milestone (cycle-count achievement) notification. Fires at most once per
         # cycle, only when the cycle actually persisted (so the lifetime count is real)
@@ -8027,7 +8661,10 @@ class WashDataManager:
             self._fire_milestone_trigger(
                 prev_lifetime_count, cur_lifetime_count, program=trigger_program
             )
-            self._maybe_notify_milestone(prev_lifetime_count, cur_lifetime_count)
+            # A Cancel finished nothing: the count moves, but no finish-type message
+            # goes out for it (PR #558 review).
+            if cycle_data.get("termination_reason") != TerminationReason.USER_CANCEL:
+                self._maybe_notify_milestone(prev_lifetime_count, cur_lifetime_count)
 
     async def _async_close_cycle_end(
         self,
@@ -8035,6 +8672,7 @@ class WashDataManager:
         tail_failed: bool = False,
         cycle_status: str | None = None,
         clear_snapshot: bool = False,
+        ended_at: datetime | None = None,
     ) -> None:
         """The end of the cycle-end tail, run whatever failed before it (MANAGER-12).
 
@@ -8121,10 +8759,24 @@ class WashDataManager:
         self._ranking_snapshot_cycle_id = ""
         self._reset_live_notification_state()
 
-        # Reset pause tracking for the next cycle
-        self._is_user_paused = False
-        self._user_pause_start = None
-        self._total_user_paused_seconds = 0.0
+        # Reset pause tracking for the next cycle, unless a start probe opened after
+        # this end was paused: that pause, and the Resume that turns its switch back
+        # on, are the probe's (PR #558 review). Owned means pressed after the probe
+        # began, not after this end: a Finish backdates the end to the last activity,
+        # so a pause pressed on this run can postdate it (PR #558 review).
+        pause_start = self._user_pause_start
+        probe_start = self.detector.current_cycle_start
+        if not (
+            self._is_user_paused
+            and self.detector.state == STATE_STARTING
+            and isinstance(pause_start, datetime)
+            and isinstance(probe_start, datetime)
+            and ended_at is not None
+            and pause_start >= max(ended_at, probe_start)
+        ):
+            self._is_user_paused = False
+            self._user_pause_start = None
+            self._total_user_paused_seconds = 0.0
 
         # Enter Clean state if door sensor is configured and door is currently closed
         self._is_clean_state = False
@@ -8212,8 +8864,14 @@ class WashDataManager:
         icon: str | None,
         event_type: str | None,
         extra_vars: dict[str, Any] | None,
+        skip_services: Collection[str] = (),
     ) -> None:
-        """Park a finish-type notification until the quiet window ends."""
+        """Park a finish-type notification until the quiet window ends; the notify
+        services it skips are kept with it (PR #558 review)."""
+        if event_type == NOTIFY_EVENT_CLEAN:
+            # One held unload reminder across both holds: each repeat replaces the
+            # last, wherever it waits (PR #558 review).
+            self._drop_held_clean_reminders()
         self._quiet_pending_notifications.append(
             {
                 "message": message,
@@ -8221,6 +8879,7 @@ class WashDataManager:
                 "icon": icon,
                 "event_type": event_type,
                 "extra_vars": extra_vars,
+                **_held_skip(skip_services),
             }
         )
         self._schedule_quiet_hours_flush()
@@ -8250,11 +8909,12 @@ class WashDataManager:
             self._remove_quiet_hours_timer = None
         if not self._quiet_pending_notifications:
             return
-        pending = list(self._quiet_pending_notifications)
-        self._quiet_pending_notifications = []
+        pending, self._quiet_pending_notifications = self._split_probe_held(
+            self._quiet_pending_notifications
+        )
         for entry in pending:
             # Disable ONLY the quiet-hours re-hold (the window is closing), but keep
-            # presence gating on: if nobody is home and notify_only_when_home is set,
+            # presence gating on: if nobody is home and a people list is set,
             # the item must stay queued in the presence queue rather than fire into an
             # empty house. (Previously allow_deferral=False disabled both, delivering
             # to nobody.)
@@ -8266,6 +8926,7 @@ class WashDataManager:
                 extra_vars=entry.get("extra_vars"),
                 allow_deferral=False,
                 allow_presence_deferral=True,
+                skip_services=_held_skip_of(entry),
             )
 
     def _cancel_quiet_hours_timer(self) -> None:
@@ -8351,6 +9012,12 @@ class WashDataManager:
             self._logger.debug("Could not save the active cycle at stop", exc_info=True)
         await self._async_save_clean_state_now()
         await self._async_persist_notification_queues()
+        try:
+            # HA's final write would take a pending recorder save too; this one
+            # does not depend on it (#563).
+            await self.recorder.async_flush()
+        except Exception:  # noqa: BLE001
+            self._logger.debug("Could not save the recording at stop", exc_info=True)
 
     @callback
     def _schedule_trace_summary_warm(self, _hass: HomeAssistant) -> None:
@@ -8423,6 +9090,7 @@ class WashDataManager:
                     icon=entry.get("icon"),
                     event_type=event_type,
                     extra_vars=extra if isinstance(extra, dict) else None,
+                    skip_services=_held_skip_of(entry),
                 )
                 restored += 1
         if restored:
@@ -8659,13 +9327,71 @@ class WashDataManager:
             return f"{device}: {program}"
         return device
 
+    def _live_replaced(self, services: list[str], *, live_card: bool) -> list[str]:
+        """The ``services`` whose start or finished card the live notification
+        replaces (#555); empty with the option off."""
+        return notif_rules.live_replaced_services(
+            services,
+            self._notify_live_services,
+            enabled=self._notify_live_replaces_cards,
+            live_card=live_card,
+        )
+
+    def _send_start_card(self) -> None:
+        """The start notification, on the lifecycle tag, once per cycle.
+
+        #555: a phone whose live notification stands in for it is skipped; the
+        live card's first update alerts there instead. Only once the device has a
+        program: before that live progress sends nothing, and the start card is
+        all the phone would get.
+        """
+        msg_template = self.config_entry.options.get(
+            CONF_NOTIFY_START_MESSAGE, DEFAULT_NOTIFY_START_MESSAGE
+        )
+        msg = self._safe_format_template(
+            msg_template,
+            fallback_template=DEFAULT_NOTIFY_START_MESSAGE,
+            device=self.config_entry.title,
+            program=self._current_program,
+            finish_time=self._start_finish_time(utc_now()),
+        )
+        # B4: append a peak-rate advisory tip when the current price is
+        # at/above the configured threshold. Purely informational.
+        tip = self._peak_rate_tip(
+            self.config_entry.options, self._resolve_energy_price()
+        )
+        if tip:
+            msg = f"{msg}\n{tip}"
+        replaced = self._live_replaced(
+            self._notify_start_services,
+            live_card=bool(
+                self._notify_live_replaces_cards and self.profile_store.has_real_profiles
+            ),
+        )
+        if self._notify_actions or len(replaced) < len(self._notify_start_services):
+            self._dispatch_notification(
+                msg,
+                event_type=NOTIFY_EVENT_START,
+                extra_vars={
+                    "program": self._current_program,
+                    "tag": self._lifecycle_tag,
+                },
+                skip_services=replaced,
+            )
+            self._logger.info(
+                "Sent start notification for program '%s'", self._current_program
+            )
+        self._notified_start = True
+        # Ensure pre-completion notifications never precede cycle-start signaling.
+        self._check_pre_completion_notification()
+
     def _get_services_for_event(self, event_type: str | None) -> list[str]:
         """Return the configured notify service list for the given event type."""
         if event_type == NOTIFY_EVENT_START:
             return self._notify_start_services
         if event_type in (NOTIFY_EVENT_FINISH, "pre_complete", NOTIFY_EVENT_CLEAN):
             return self._notify_finish_services
-        if event_type == NOTIFY_EVENT_LIVE:
+        if event_type in _LIVE_CLASS_EVENTS:
             return self._notify_live_services
         if event_type == NOTIFY_EVENT_TIMER:
             # Cycle timers go to all configured services (start union finish, deduped).
@@ -8726,7 +9452,7 @@ class WashDataManager:
         summary = " ".join(str(message).split())
         if len(summary) > 200:
             summary = summary[:197] + "..."
-        is_live = event_type == NOTIFY_EVENT_LIVE
+        is_live = event_type in _LIVE_CLASS_EVENTS
         if deferred_reason:
             self._logger.debug(
                 "Notification deferred (%s) - %s: %s", label, deferred_reason, summary
@@ -8758,8 +9484,18 @@ class WashDataManager:
         extra_vars: dict[str, Any] | None = None,
         allow_deferral: bool = True,
         allow_presence_deferral: bool = True,
+        only_services: list[str] | None = None,
+        skip_services: Collection[str] = (),
+        live_final_services: Collection[str] = (),
     ) -> bool:
         """Route notification via actions or notify service with optional gating.
+
+        ``only_services`` sends to those notify services alone, without the
+        notification actions (item 760: a reminder for one person's phones).
+        ``skip_services`` leaves those notify services out (actions still run).
+        ``live_final_services`` get it as the live notification's last update
+        (#555, see ``_live_final_extras``) if it is sent now; a held one is not
+        told, and goes out later as the ordinary card.
 
         ``allow_deferral`` gates the quiet-hours (do-not-disturb) hold; a
         quiet-window flush passes ``allow_deferral=False`` so the released item is
@@ -8791,8 +9527,10 @@ class WashDataManager:
         if not icon:
             icon = self.config_entry.options.get(CONF_NOTIFY_ICON)
 
-        if person_entity_id is None and self._notify_people:
-            for candidate in self._notify_people:
+        # The legacy notify_actions' person variables: the presence list, else the
+        # hidden list the 3.16 migration kept for them (item 544).
+        if person_entity_id is None and (self._notify_people or self._notify_action_people):
+            for candidate in self._notify_people or self._notify_action_people:
                 state = self.hass.states.get(candidate)
                 if state and state.state == STATE_HOME:
                     person_entity_id = candidate
@@ -8821,7 +9559,8 @@ class WashDataManager:
         if channel:
             variables["channel"] = channel
             extra_vars = {**(extra_vars or {}), "channel": channel}
-        if self._notify_timeout_seconds > 0:
+        # Not on the recording card: it stays while the recording runs (#563).
+        if self._notify_timeout_seconds > 0 and event_type != NOTIFY_EVENT_RECORDING:
             variables["timeout"] = self._notify_timeout_seconds
             extra_vars = {**(extra_vars or {}), "timeout": self._notify_timeout_seconds}
         tap_target = self._notification_tap_target()
@@ -8839,9 +9578,20 @@ class WashDataManager:
         # wake someone and deliver them at the end of the window. Live-progress ticks
         # and the start notification are never delayed. Guarded by allow_deferral so a
         # quiet-window flush (allow_deferral=False) cannot re-defer.
+        # An unload reminder with nobody home waits for an arrival, which delivers
+        # it inside quiet hours too: nobody is woken, the person just came home
+        # (maintainer decision, PR #558 review). Quiet hours hold it only while
+        # someone is home.
+        clean_waits_for_arrival = (
+            event_type == NOTIFY_EVENT_CLEAN
+            and allow_presence_deferral
+            and self._presence_gating
+            and not self._is_any_notify_person_home()
+        )
         if (
             allow_deferral
             and event_type in _QUIET_HOURS_EVENT_TYPES
+            and not clean_waits_for_arrival
             and self._in_quiet_hours()
         ):
             self._queue_quiet_hours_notification(
@@ -8850,23 +9600,25 @@ class WashDataManager:
                 icon=icon,
                 event_type=event_type,
                 extra_vars=extra_vars,
+                skip_services=skip_services,
             )
             self._last_dispatch_deferred = True
             self._log_notification(event_type, message, deferred_reason="quiet hours")
             return False
 
-        if (
-            allow_presence_deferral
-            and self._notify_only_when_home
-            and self._notify_people
-        ):
+        if allow_presence_deferral and self._presence_gating:
             if not self._is_any_notify_person_home():
+                # One held live card, and one held unload reminder: each repeat
+                # replaces the last, so an arrival gets one, not a burst.
                 if event_type == NOTIFY_EVENT_LIVE:
                     self._pending_notifications = [
                         entry
                         for entry in self._pending_notifications
-                        if entry.get("event_type") != NOTIFY_EVENT_LIVE
+                        if entry.get("event_type") != event_type
                     ]
+                elif event_type == NOTIFY_EVENT_CLEAN:
+                    # One held unload reminder across both holds (PR #558 review).
+                    self._drop_held_clean_reminders()
                 self._pending_notifications.append(
                     {
                         "message": message,
@@ -8874,6 +9626,7 @@ class WashDataManager:
                         "icon": icon,
                         "event_type": event_type,
                         "extra_vars": extra_vars,
+                        **_held_skip(skip_services),
                     }
                 )
                 self._last_dispatch_deferred = True
@@ -8883,14 +9636,22 @@ class WashDataManager:
                 return False
 
         actions_sent = False
-        if self._notify_actions:
+        if self._notify_actions and only_services is None:
             actions_sent = bool(self._run_notification_actions(variables))
 
         # If actions fired and there are no per-event services, skip the
         # service/persistent-notification path entirely.
-        services = self._get_services_for_event(event_type)
+        services = (
+            self._get_services_for_event(event_type)
+            if only_services is None
+            else list(only_services)
+        )
+        if skip_services:
+            services = [s for s in services if s not in skip_services]
         if actions_sent and not services:
             self._log_notification(event_type, message, targets="actions")
+            if not allow_deferral:
+                self._note_held_clean_delivery(event_type, message)
             return True
 
         service_sent = self._send_notification_service(
@@ -8900,7 +9661,15 @@ class WashDataManager:
             icon=icon,
             event_type=event_type,
             extra_vars=extra_vars,
+            live_final_services=live_final_services,
         )
+        if service_sent and (extra_vars or {}).get("tag") == self._lifecycle_tag:
+            final = {_notify_key(s) for s in live_final_services}
+            self._note_lifecycle_card(
+                event_type, [s for s in services if _notify_key(s) not in final]
+            )
+        if (actions_sent or service_sent) and not allow_deferral:
+            self._note_held_clean_delivery(event_type, message)
 
         if actions_sent or service_sent:
             targets: list[str] = []
@@ -8926,9 +9695,15 @@ class WashDataManager:
         icon: str | None = None,
         event_type: str | None = None,
         extra_vars: dict[str, Any] | None = None,
+        live_final_services: Collection[str] = (),
     ) -> bool:
-        """Send a notification to each configured notify service, or fall back to persistent notification."""
+        """Send a notification to each configured notify service, or fall back to persistent notification.
+
+        A phone in ``live_final_services`` gets it as the live notification's last
+        update instead (#555, ``_live_final_extras``).
+        """
         ev = extra_vars or {}
+        live_final = {_notify_key(s) for s in live_final_services}
         # Base payload shared by all notification platforms.
         data: dict[str, Any] = {}
         if icon:
@@ -8938,7 +9713,7 @@ class WashDataManager:
         # Live-progress-only payload keys (countdown, progress bar, throttle markers).
         # Live updates are already gated to mobile_app targets by the guard below,
         # so these keys never reach strict-schema platforms.
-        if event_type == NOTIFY_EVENT_LIVE:
+        if event_type in _LIVE_CLASS_EVENTS:
             for key in (
                 "progress",
                 "progress_max",
@@ -8957,8 +9732,9 @@ class WashDataManager:
                     data[key] = ev[key]
 
         sent = False
+        waiting = False
         for notify_service in services:
-            if event_type == NOTIFY_EVENT_LIVE and not self._is_mobile_notify_service(
+            if event_type in _LIVE_CLASS_EVENTS and not self._is_mobile_notify_service(
                 notify_service
             ):
                 self._logger.debug(
@@ -8974,6 +9750,21 @@ class WashDataManager:
             # the base payload only.
             svc_data = dict(data)
             svc_data.update(self._mobile_service_extras(ev, notify_service))
+            as_live_final = bool(live_final) and (
+                _notify_key(notify_service) in live_final
+                and self._is_mobile_notify_service(notify_service)
+            )
+            if as_live_final:
+                svc_data.update(self._live_final_extras())
+            if event_type == NOTIFY_EVENT_CLEAN and "actions" in svc_data:
+                # Register item 760: each phone answers for its owner.
+                phone_actions = self._unload_actions_for_phone(
+                    notify_service, svc_data["actions"]
+                )
+                if phone_actions is None:
+                    waiting = True
+                    continue
+                svc_data["actions"] = phone_actions
 
             # #435: the companion app reads the notification icon from
             # `notification_icon`, NOT from `icon` - so the configured mdi icon was
@@ -9012,7 +9803,7 @@ class WashDataManager:
             # update carries it; Android falls back to `color` either way.
             if icon_color and self._is_mobile_notify_service(notify_service):
                 svc_data["color"] = icon_color
-                if event_type == NOTIFY_EVENT_LIVE:
+                if event_type == NOTIFY_EVENT_LIVE or as_live_final:
                     svc_data["notification_icon_color"] = icon_color
                 svc_data["progress_bar_color"] = icon_color
 
@@ -9086,7 +9877,11 @@ class WashDataManager:
             sent = True
 
         if not sent:
-            if event_type == NOTIFY_EVENT_LIVE:
+            if waiting:
+                # Every phone it was for belongs to someone waiting to get home
+                # (item 760): handled, not undeliverable, so no sidebar card.
+                return True
+            if event_type in _LIVE_CLASS_EVENTS:
                 return False
             # An empty list means that notification is not sent (the panel's
             # "Leave empty for none", #472). Only a cycle timer, which has no list
@@ -9220,11 +10015,20 @@ class WashDataManager:
         """Handle person state changes to release pending notifications."""
         new_state = event.data.get("new_state")
         if not new_state or new_state.state != STATE_HOME:
+            # A departure, not a tracker going unavailable: its return would read
+            # as an arrival and wake whoever stayed home.
+            if (
+                new_state is not None
+                and new_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+                and not self._is_any_notify_person_home()
+            ):
+                self._hold_quiet_clean_for_arrival()
             return
 
         if not self._pending_notifications:
             return
 
+        self._end_home_wait_before_flush(new_state.entity_id)
         self._flush_pending_notifications(
             new_state.entity_id,
             new_state.name
@@ -9244,8 +10048,9 @@ class WashDataManager:
         `_end_live_activity()`, and the card stayed frozen on the phone (#446).
         One body now, so they cannot disagree again.
         """
-        pending: list[dict[str, Any]] = list(self._pending_notifications)
-        self._pending_notifications = []
+        pending, self._pending_notifications = self._split_probe_held(
+            self._pending_notifications
+        )
 
         # The #446 handover has to run BEFORE the queue is delivered, not after
         # the live entry inside it. It `_send_tag_clear`s `_lifecycle_tag`, and on
@@ -9271,6 +10076,7 @@ class WashDataManager:
                 extra_vars=entry.get("extra_vars"),
                 allow_deferral=False,
                 allow_presence_deferral=False,
+                skip_services=_held_skip_of(entry),
             )
             if sent and entry.get("event_type") == NOTIFY_EVENT_LIVE:
                 ev_raw = entry.get("extra_vars")
@@ -9318,26 +10124,42 @@ class WashDataManager:
             # cleared. Delivering in order gets it right for free: FINISH(A)
             # lands, START(B) replaces it on the same tag, and the handover then
             # clears the one card that is left.
+            # An older cycle's held finished card splits the queue too: with no
+            # start card after it (#555 sends none to a live phone) it is the card
+            # the handover takes over, after the start card's minute (#553), as
+            # when someone was home (PR #558 review).
             _last_start = max(
                 (
                     i
                     for i, e in enumerate(pending)
                     if e.get("event_type") == NOTIFY_EVENT_START
+                    or (
+                        e.get("event_type") == NOTIFY_EVENT_FINISH
+                        and isinstance(e.get("extra_vars"), dict)
+                        and e["extra_vars"].get("tag") == self._lifecycle_tag
+                    )
                 ),
                 default=-1,
+            )
+            _older_finish = (
+                _last_start >= 0
+                and pending[_last_start].get("event_type") == NOTIFY_EVENT_FINISH
             )
             _head = pending[: _last_start + 1]
             for entry in [
                 e for e in _head if e.get("event_type") != NOTIFY_EVENT_LIVE
             ]:
                 _deliver(entry)
+            if _older_finish and self._lifecycle_replaced_phones:
+                self._note_lifecycle_card(NOTIFY_EVENT_START)
             # A LIVE entry sitting before that START (possible across cycles, since
             # the dedup only re-appends within one queue) still belongs after the
             # clear, with the rest of the tail.
             pending = [
                 e for e in _head if e.get("event_type") == NOTIFY_EVENT_LIVE
             ] + pending[_last_start + 1 :]
-            self._hand_over_lifecycle_to_live_activity()
+            # A start card delivered just above makes this wait (#553).
+            self._request_lifecycle_handover()
             handover_done = True
 
         for entry in pending:
@@ -9476,18 +10298,18 @@ class WashDataManager:
         self._live_chronometer_overrun_sent = False
         if not keep_activity_started:
             self._live_activity_started = False
+            # A cycle boundary: a waiting handover belongs to the cycle that ended,
+            # and must never clear the finished card that follows (#553).
+            self._lifecycle_handover_pending = False
+            self._cancel_lifecycle_handover_timer()
+            self._start_card_sent_at = None
+            self._start_card_phones = set()
+            self._lifecycle_replaced_phones = set()
 
     @staticmethod
     def _is_mobile_notify_service(notify_service: str | None) -> bool:
         """Return True when configured notify target is a mobile app service."""
-        if not notify_service:
-            return False
-        _, service = (
-            notify_service.split(".", 1)
-            if "." in notify_service
-            else ("notify", notify_service)
-        )
-        return service.startswith("mobile_app")
+        return notif_rules.is_mobile_notify_service(notify_service)
 
     def _notification_tap_target(self) -> str:
         """Where a tap on this device's notifications should land (#438).
@@ -9573,6 +10395,11 @@ class WashDataManager:
         if self._notify_live_silent and self._live_activity_started:
             extra_vars["silent"] = True
             extra_vars["push"] = {"interruption-level": "passive"}
+        if self._notify_live_replaces_cards and not self._live_activity_started:
+            # #555: the first update stands in for the start card, and the last
+            # cycle's finish is still on this tag: Android's alert_once would keep
+            # it quiet. Later updates keep alert_once.
+            extra_vars.pop("alert_once", None)
 
     def _check_live_progress_notification(self) -> None:
         """Send throttled live progress notifications for compatible mobile targets."""
@@ -9580,6 +10407,7 @@ class WashDataManager:
             return
         if self.detector.state not in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
             return
+        self._maybe_finish_lifecycle_handover()
 
         # #437: a match landing is not the same as an ETA existing.
         # _update_remaining_only() is throttled to one estimate per 5 s, so the tick
@@ -9752,7 +10580,12 @@ class WashDataManager:
                 self._live_notification_sent_count += 1
             self._last_live_notification_time = now
 
-    def _send_tag_clear(self, tag: str) -> None:
+    def _ui_string(self, key: str) -> str:
+        """A manager-formatted UI string: the loaded catalogue's, else the shipped
+        English one (``UI_STRING_FALLBACKS``)."""
+        return self._timer_ui_strings.get(key) or UI_STRING_FALLBACKS[key]
+
+    def _send_tag_clear(self, tag: str, services: list[str] | None = None) -> None:
         """Send the companion app's documented ``clear_notification`` for ``tag``.
 
         This is the ONLY way to end an iOS Live Activity (HA companion docs, "Live
@@ -9761,11 +10594,12 @@ class WashDataManager:
         this. There is no ``activity`` key in that API - the one this integration
         sent on the finished notification was never acted on, which is #446.
         """
-        if not self._notify_live_services:
+        targets = self._notify_live_services if services is None else services
+        if not targets:
             return
         self._send_notification_service(
             _CLEAR_NOTIFICATION_MARKER,
-            services=self._notify_live_services,
+            services=targets,
             event_type=NOTIFY_EVENT_LIVE,
             extra_vars={"tag": tag},
         )
@@ -9782,8 +10616,135 @@ class WashDataManager:
         frozen on the phone: #446's own bug, reached from the other side.
         """
         if not self._live_activity_started:
-            self._hand_over_lifecycle_to_live_activity()
+            self._request_lifecycle_handover()
         self._live_activity_started = True
+
+    def _note_lifecycle_card(
+        self, event_type: str | None, services: list[str] | None = None
+    ) -> None:
+        """Record which card a delivered notification left on the lifecycle tag (#553).
+
+        A start card arms the handover's wait; any other (the pre-completion
+        reminder, the finished notification) replaced the start card in place, so a
+        handover still waiting would now delete THAT card: it is dropped. One sent
+        only to phones the handover does not clear (``services`` outside the live
+        services) replaced nothing there, and the handover still runs (PR #558
+        review); one sent to some of them leaves the handover to the rest.
+        """
+        if event_type == NOTIFY_EVENT_START:
+            self._start_card_sent_at = utc_now()
+            if services is not None:
+                self._start_card_phones |= {_notify_key(s) for s in services}
+            self._lifecycle_replaced_phones = set()
+            self._cancel_start_card_end_clear()  # it would clear this new card
+            return
+        live = {_notify_key(s) for s in self._notify_live_services}
+        hit = live if services is None else {_notify_key(s) for s in services} & live
+        if not hit:
+            return
+        self._lifecycle_replaced_phones |= hit
+        if not live - self._lifecycle_replaced_phones:
+            self._start_card_sent_at = None
+            self._lifecycle_handover_pending = False
+            self._cancel_lifecycle_handover_timer()
+
+    def _request_lifecycle_handover(self) -> None:
+        """The #446 handover, or, while the start card is younger than
+        ``START_CARD_MIN_VISIBLE_S``, a note to run it once it is (#553).
+
+        The first live update leaves on the first running tick, in the same second
+        as the start card, and the companion's pushes are not delivered in order: a
+        clear landing second removed the start card from an iPhone as it arrived.
+        ``_maybe_finish_lifecycle_handover`` runs the waiting clear.
+        """
+        sent = self._start_card_sent_at
+        if sent is not None and (
+            utc_now() - sent
+        ).total_seconds() < START_CARD_MIN_VISIBLE_S:
+            self._lifecycle_handover_pending = True
+            self._schedule_lifecycle_handover(sent)
+            return
+        self._lifecycle_handover_pending = False
+        self._hand_over_lifecycle_to_live_activity()
+
+    def _schedule_lifecycle_handover(self, sent: datetime) -> None:
+        """Run the waiting handover when the start card is old enough, also on a
+        plug that sends nothing more: the live-progress check runs only on
+        readings and the estimate tick, which the watchdog does not reach."""
+        self._cancel_lifecycle_handover_timer()
+        delay = max(
+            0.0, START_CARD_MIN_VISIBLE_S - (utc_now() - sent).total_seconds()
+        ) + 1.0
+
+        @callback
+        def _fire(_now: datetime) -> None:
+            self._remove_lifecycle_handover_timer = None
+            if self.detector.state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
+                self._maybe_finish_lifecycle_handover()
+
+        self._remove_lifecycle_handover_timer = async_call_later(self.hass, delay, _fire)
+
+    def _schedule_start_card_end_clear(
+        self, services: list[str], sent: datetime,
+        while_held: frozenset[str] | set[str] = frozenset(),
+    ) -> None:
+        """Clear the start card on ``services`` once it has been shown
+        ``START_CARD_MIN_VISIBLE_S`` (#553's wait: a clear landing first leaves the
+        card), for a cycle that ended inside that minute with a finished card sent
+        only to other phones (PR #558 review). A newer start card cancels it.
+        ``while_held``: phones whose finished card was held; they are cleared only
+        while it still waits, never after it replaced the start card."""
+        self._cancel_start_card_end_clear()
+        delay = max(
+            0.0, START_CARD_MIN_VISIBLE_S - (utc_now() - sent).total_seconds()
+        ) + 1.0
+
+        @callback
+        def _fire(_now: datetime) -> None:
+            self._remove_start_card_end_clear = None
+            targets = services
+            if while_held and not self._finish_still_held():
+                targets = [s for s in services if _notify_key(s) not in while_held]
+            if targets:
+                self._send_tag_clear(self._lifecycle_tag, services=targets)
+
+        self._remove_start_card_end_clear = async_call_later(self.hass, delay, _fire)
+
+    def _finish_still_held(self) -> bool:
+        """Whether a finished card waits in the quiet-hours or presence hold."""
+        return any(
+            entry.get("event_type") == NOTIFY_EVENT_FINISH
+            for entry in (*self._quiet_pending_notifications, *self._pending_notifications)
+        )
+
+    def _cancel_start_card_end_clear(self) -> None:
+        remove = getattr(self, "_remove_start_card_end_clear", None)
+        if remove is not None:
+            remove()
+        self._remove_start_card_end_clear = None
+
+    def _cancel_lifecycle_handover_timer(self) -> None:
+        remove = getattr(self, "_remove_lifecycle_handover_timer", None)
+        if remove is not None:
+            remove()
+        self._remove_lifecycle_handover_timer = None
+
+    def _maybe_finish_lifecycle_handover(self) -> None:
+        """Run a handover ``_request_lifecycle_handover`` deferred, once the start
+        card has been on the phone ``START_CARD_MIN_VISIBLE_S`` (#553). Called from
+        the live-progress check, which runs only while a cycle is in progress, so it
+        never fires after the cycle ended; a card that replaced the start card, or a
+        cycle boundary, has already dropped it."""
+        if not self._lifecycle_handover_pending:
+            return
+        sent = self._start_card_sent_at
+        if sent is not None and (
+            utc_now() - sent
+        ).total_seconds() < START_CARD_MIN_VISIBLE_S:
+            return
+        self._lifecycle_handover_pending = False
+        self._cancel_lifecycle_handover_timer()
+        self._hand_over_lifecycle_to_live_activity()
 
     def _hand_over_lifecycle_to_live_activity(self) -> None:
         """Drop the lifecycle-tagged card as the live activity takes over (#446).
@@ -9795,20 +10756,46 @@ class WashDataManager:
         fall out of it for free: an Android user still sees one entry rather than
         a stale "cycle started" beside the live one, and a Live Activity left
         running under the OLD shared tag by a pre-0.5.7 build is ended here, so
-        the upgrade heals a frozen card instead of stranding it.
+        the upgrade heals a frozen card instead of stranding it. A phone whose start
+        card another card already replaced keeps that card.
         """
-        self._send_tag_clear(self._lifecycle_tag)
+        replaced = self._lifecycle_replaced_phones
+        if not replaced:
+            self._send_tag_clear(self._lifecycle_tag)
+            return
+        rest = [s for s in self._notify_live_services if _notify_key(s) not in replaced]
+        if rest:
+            self._send_tag_clear(self._lifecycle_tag, services=rest)
 
-    def _end_live_activity(self) -> None:
+    def _end_live_activity(self, keep: Collection[str] = ()) -> None:
         """End the iOS Live Activity at cycle end (#446).
 
         Called AFTER the finished notification has been dispatched, so the lock
         screen is never momentarily empty: the finished alert lands on the
-        lifecycle tag, then the activity on its own tag goes away.
+        lifecycle tag, then the activity on its own tag goes away. Phones in
+        ``keep`` got the finished message as the live notification's last update
+        (#555) and keep it.
         """
-        self._send_tag_clear(self._live_notification_tag)
+        if not keep:
+            self._send_tag_clear(self._live_notification_tag)
+            return
+        kept = {_notify_key(s) for s in keep}
+        rest = [s for s in self._notify_live_services if _notify_key(s) not in kept]
+        if rest:
+            self._send_tag_clear(self._live_notification_tag, services=rest)
 
-    def _clear_live_progress_notification(self, clear_services: bool = True) -> None:
+    def _live_final_extras(self) -> dict[str, Any]:
+        """What turns the finished card into the live notification's last update
+        (#555): the live tag and ``live_update``, so the companion app updates the
+        live notification in place (an iOS Live Activity too) instead of posting a
+        second card. Nothing else of a live update: no progress bar or countdown,
+        and no ``alert_once`` or ``silent``, so it alerts. The finished card's own
+        keys (finish channel, review actions) stay."""
+        return {"tag": self._live_notification_tag, "live_update": True}
+
+    def _clear_live_progress_notification(
+        self, clear_services: bool = True, *, keep_finish: bool = False
+    ) -> None:
         """Clear active live/progress notifications and purge stale deferred alerts.
 
         On cycle finish (``clear_services=False``) the caller ends the activity
@@ -9828,6 +10815,11 @@ class WashDataManager:
         progress and false of one already over - while both tags shared a value
         that could not be distinguished, and now it can. See the comment at the
         clear itself before making this unconditional again.
+
+        ``keep_finish`` (shutdown): with ``notify_live_replaces_cards`` (#555) the
+        live tag carries the finished message once a cycle is over, on the phones
+        that get Finish cards, so outside a cycle it stays there, like the
+        lifecycle tag.
         """
         # Purge queued live-progress entries and stale start/pre-complete entries
         # so a completed cycle cannot replay them later.
@@ -9884,8 +10876,25 @@ class WashDataManager:
         if clear_services:
             # The live tag unconditionally: it carries a Live Activity with a
             # chronometer that goes negative once nothing updates it, so a stale
-            # one is worse than none (#446).
-            self._send_tag_clear(self._live_notification_tag)
+            # one is worse than none (#446). After a cycle with #555 on, the
+            # phones that get Finish cards hold the finished message there
+            # instead, with no chronometer: they keep it. Not while a live
+            # activity is still marked started: the cycle end clears the mark in
+            # the same step that sends the Finish, so the progress card is still
+            # there (a Cancel's end, or one this shutdown cut short, sends no
+            # Finish) (PR #558 review).
+            live_targets: list[str] | None = None
+            if (
+                keep_finish
+                and self._notify_live_replaces_cards
+                and self.detector.state not in _CYCLE_IN_PROGRESS_STATES
+                and not self._live_activity_started
+            ):
+                finish = {_notify_key(s) for s in self._notify_finish_services}
+                live_targets = [
+                    s for s in self._notify_live_services if _notify_key(s) not in finish
+                ]
+            self._send_tag_clear(self._live_notification_tag, services=live_targets)
             # The lifecycle tag only while a cycle is actually running. The
             # finished alert uses this SAME tag, so on the shutdown path - a HA
             # restart or an entry unload after a cycle ended - clearing it
@@ -9899,7 +10908,7 @@ class WashDataManager:
         # Reset live-update state flags and counters.
         self._reset_live_notification_state()
 
-    def _clear_clean_notification(self) -> None:
+    def _clear_clean_notification(self, *, keep_listener: bool = False) -> None:
         """Dismiss a delivered clean-laundry reminder and purge any queued ones.
 
         The clean nag uses its own tag (``_clean_tag``) rather than the lifecycle
@@ -9907,21 +10916,17 @@ class WashDataManager:
         lifecycle clear here so a delivered reminder is removed from the mobile
         app instead of lingering. A clear for a non-existent tag is harmless, so
         this runs whenever the user has any clean/finish delivery configured.
+
+        ``keep_listener``: the load is still inside ("Stop reminding"), so the
+        action listener stays for an Unloaded tapped on another phone's card
+        before it clears (PR #558 review).
         """
         # Drop the repeat-reminder dismiss action listener too, so no stale mobile
         # action stays wired once the reminder is gone (#374).
-        self._remove_unload_dismiss_listener()
-        # Drop any still-queued clean entries so they cannot replay later — from
-        # both the presence-hold queue and the quiet-hours queue (the nag can be
-        # deferred into either).
-        self._pending_notifications = [
-            n for n in self._pending_notifications
-            if n.get("event_type") != NOTIFY_EVENT_CLEAN
-        ]
-        self._quiet_pending_notifications = [
-            n for n in self._quiet_pending_notifications
-            if n.get("event_type") != NOTIFY_EVENT_CLEAN
-        ]
+        if not keep_listener:
+            self._remove_unload_dismiss_listener()
+        # Drop any still-queued clean entries so they cannot replay later.
+        self._drop_held_clean_reminders()
 
         # Only mobile_app targets understand the "clear_notification" marker;
         # non-mobile targets (email, Telegram, etc.) would receive it as a
@@ -9955,10 +10960,93 @@ class WashDataManager:
                 extra_vars={"tag": self._clean_tag},
             )
 
+    def _unload_reminder_payload(self, since_complete_s: float) -> tuple[str, dict[str, Any]]:
+        """The unload reminder's text and extras, as every send of it carries them.
+
+        "Unloaded" confirms the unload from the notification (item 752); its id
+        carries this Clean episode, so a tap on an older reminder cannot clear a
+        newer load. Repeat mode adds "Stop reminding" and sticky (#374); on the
+        phone of someone away, delivery swaps it for "Remind me at home" (item
+        760, ``_unload_actions_for_phone``). mobile_app targets only (`actions` is
+        a mobile-only key); the other routes still work.
+        """
+        duration_min = int(since_complete_s / 60)
+        msg_template = self.config_entry.options.get(
+            CONF_NOTIFY_UNLOAD_MESSAGE, DEFAULT_NOTIFY_UNLOAD_MESSAGE
+        )
+        msg = self._safe_format_template(
+            msg_template,
+            fallback_template=DEFAULT_NOTIFY_UNLOAD_MESSAGE,
+            device=self.config_entry.title,
+            duration=duration_min,
+            duration_hm=self._format_duration_hm(duration_min),
+            delay=self._notify_unload_delay_minutes,
+        )
+        extra_vars: dict[str, Any] = {"tag": self._clean_tag}
+        actions: list[dict[str, str]] = []
+        done_id = self._unload_done_action_id
+        if done_id:
+            actions.append(
+                {
+                    "action": done_id,
+                    "title": self._ui_string("unload_done_action_title"),
+                }
+            )
+        if self._notify_unload_repeat:
+            actions.append(
+                {
+                    "action": self._unload_dismiss_action_id,
+                    "title": self._ui_string("unload_dismiss_action_title"),
+                }
+            )
+            extra_vars["sticky"] = "true"
+        if actions:
+            extra_vars["actions"] = actions
+        return msg, extra_vars
+
+    @property
+    def _unload_dismiss_legacy_id(self) -> str:
+        """The device-wide "Stop reminding" id cards sent before 0.6.3 carry."""
+        return f"UNLOAD_STOP_WD_{self.entry_id[:8].upper()}"
+
     @property
     def _unload_dismiss_action_id(self) -> str:
-        """Stable mobile action ID for the unload-reminder dismiss button, per device."""
-        return f"UNLOAD_STOP_WD_{self.entry_id[:8].upper()}"
+        """The "Stop reminding" action id: names the Clean episode, like "Unloaded",
+        so a tap on an earlier load's card cannot dismiss this one (PR #558 review).
+        The device-wide id outside a Clean state."""
+        done = self._unload_done_action_id
+        if done is None:
+            return self._unload_dismiss_legacy_id
+        return f"{self._unload_dismiss_legacy_id}_{done[len(self._unload_done_action_prefix):]}"
+
+    @property
+    def _unload_done_action_prefix(self) -> str:
+        """Prefix of the reminder's "Unloaded" action ids, per device (item 752)."""
+        return f"UNLOAD_DONE_WD_{self.entry_id[:8].upper()}_"
+
+    @property
+    def _unload_done_action_id(self) -> str | None:
+        """The "Unloaded" action id of the waiting load; None outside a Clean state.
+
+        Carries the Clean episode's start (whole seconds), as the review answers
+        carry the cycle id: the start survives a restart (#500), and a tap on an
+        earlier episode's reminder no longer matches.
+        """
+        episode = self.unload_episode
+        if episode is None:
+            return None
+        return f"{self._unload_done_action_prefix}{episode}"
+
+    @property
+    def unload_episode(self) -> int | None:
+        """The waiting load's Clean episode: its start in whole seconds, as the
+        reminder's "Unloaded" action carries it; None when nothing waits. The
+        panel's Mark Unloaded sends it back, so a stale tab cannot confirm a newer
+        load (PR #558 review)."""
+        start = self._clean_state_start
+        if not self._is_clean_state or not isinstance(start, datetime):
+            return None
+        return int(start.timestamp())
 
     def _unload_nag_active(self, now: datetime) -> bool:
         """Whether the terminal state must be held alive for the unload reminder.
@@ -9967,54 +11055,138 @@ class WashDataManager:
         the 30-min progress reset / power-based Off cannot clear the Clean state before
         the reminder fires. Repeat mode (``CONF_NOTIFY_UNLOAD_REPEAT``, #374): hold
         indefinitely so the reminder keeps re-firing, until the user dismisses it from
-        the notification or opens the door (both release the hold).
+        the notification or opens the door (both release the hold). Once a
+        reminder went out (item 752), hold until the unload is confirmed, bounded at
+        delay x (cap + 1) from the Clean start and one interval after the last
+        reminder. Off while the reminder's switch is off.
         """
         if (
             not self._is_clean_state
+            or not self._notify_unload_enabled
             or self._notify_unload_delay_minutes <= 0
             or self._cycle_completed_time is None
         ):
             return False
-        if self._notify_unload_repeat:
-            # Only hold while a delivery channel exists — otherwise no reminder (and
+        if self._active_home_waits(now):
+            # Someone asked to be reminded at home (item 760).
+            return True
+        if self._restored_door_holds(now) and not self._unload_nag_dismissed:
+            # The restored door check holds a due reminder back: keep the load it
+            # is about until the door answers (PR #558 review), at most
+            # _ARRIVAL_DOOR_WAIT_S. An open door still clears it unreminded.
+            return True
+        start = self._clean_state_start
+        if (
+            isinstance(start, datetime)
+            and (now - start).total_seconds() < _NOTIFY_QUEUE_MAX_AGE_S
+            and (self._clean_reminder_held() or self._held_reminder_resend)
+        ):
+            # A reminder is held for quiet hours or presence: keep the load it is
+            # about until it is delivered (PR #558 review), at most a day. Across a
+            # restart the held copy is gone and the saved flag stands for it.
+            return True
+        channel = bool(self._notify_finish_services or self._notify_actions)
+        if (
+            self._notify_unload_repeat
+            # Only hold while a delivery channel exists; otherwise no reminder (and
             # no dismiss button) is ever sent (dispatch is gated on the same
             # condition), so the hold would strand the Clean state forever.
-            # Also bounded by NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS: the "Stop
+            # Also bounded by Maximum Reminders (#566, default 48): the "Stop
             # reminding" button is mobile_app-only, so a non-mobile target leaves
             # the door sensor as the only escape, and a sensor that never reports
             # open would pin Clean state (and suppress power-based Off) forever.
-            return (
-                bool(self._notify_finish_services or self._notify_actions)
-                and not self._unload_nag_dismissed
-                and self._unload_nag_count < NOTIFY_UNLOAD_REPEAT_MAX_REMINDERS
-            )
+            # 0 is the user's choice to hold until the load is confirmed.
+            and channel
+            and not self._unload_nag_dismissed
+            and not self._unload_reminder_cap_reached()
+        ):
+            return True
+        if self._unload_reminder_delivered and channel and isinstance(start, datetime):
+            # Once a reminder went out (item 752) its "Unloaded" button is a way to
+            # answer, so the load stays inside until it is confirmed (Unloaded, the
+            # door, the entity, Mark Unloaded), past "Stop reminding" and the repeat
+            # cap; otherwise the default reset delay ended Clean on the tick that
+            # sent the reminder and left its button dead. Bounded like the repeats,
+            # and never sooner than one interval after the last reminder (the 60 s
+            # tick drifts each repeat later), so an unanswered reminder cannot pin
+            # Clean forever and the last one's buttons stay live. Delivered, not
+            # only queued: a held one past its day has no card yet, and kept here
+            # it went out a day late (PR #558 review); the load's reset drops it.
+            delay_s = self._notify_unload_delay_minutes * 60
+            cap = self._notify_unload_max_reminders
+            if cap <= 0:
+                # No limit (#566): the load waits until it is confirmed.
+                return True
+            if (now - start).total_seconds() < delay_s * (cap + 1):
+                return True
+            last = self._last_unload_nag_time
+            return isinstance(last, datetime) and (now - last).total_seconds() < delay_s
+        if self._notify_unload_repeat:
+            return False
         return (
             not self._notified_clean_laundry
             and (now - self._cycle_completed_time).total_seconds()
             < self._notify_unload_delay_minutes * 60
         )
 
-    def _ensure_unload_dismiss_listener(self) -> None:
-        """Register the mobile action listener for the reminder's dismiss button (once).
+    def _unload_reminder_cap_reached(self) -> bool:
+        """Whether this load had its Maximum Reminders (#566); never with 0."""
+        cap = self._notify_unload_max_reminders
+        return cap > 0 and self._unload_nag_count >= cap
 
-        Mirrors the timer-pause interactive notification wiring: a single
-        ``mobile_app_notification_action`` listener that matches this device's action
-        ID, marks the reminder dismissed, and clears the delivered card.
+    def _ensure_unload_action_listener(self) -> None:
+        """Register the listener for the reminder's actions (once).
+
+        One ``mobile_app_notification_action`` listener per device for both:
+        "Stop reminding" (#374) marks the reminder dismissed and clears the card;
+        "Unloaded" (item 752) confirms the unload through ``mark_unloaded`` when
+        its token is the waiting load's, and is ignored (logged) otherwise.
         """
         if self._remove_unload_action_listener is not None:
             return
-        action_id = self._unload_dismiss_action_id
+        dismiss_legacy = self._unload_dismiss_legacy_id
+        done_prefix = self._unload_done_action_prefix
+        home_prefix = self._unload_home_action_prefix
 
         @callback
         def _on_unload_action(event: Any) -> None:
-            if event.data.get("action") == action_id:
+            action = event.data.get("action")
+            if not isinstance(action, str):
+                return
+            if (
+                action.startswith(f"{dismiss_legacy}_") and action != self._unload_dismiss_action_id
+            ) or (action == dismiss_legacy and not self._unload_legacy_dismiss):
+                # The device-wide id is a card from before 0.6.3: only the load
+                # restored from such a record sent it (PR #558 review).
+                self._logger.debug(
+                    "Ignoring \"Stop reminding\" from an earlier reminder (%s)", action
+                )
+                return
+            if action == dismiss_legacy or action.startswith(f"{dismiss_legacy}_"):
                 self._logger.debug(
                     "Unload reminder dismissed via notification action"
                 )
                 self._unload_nag_dismissed = True
+                # A repeat held for quiet hours or presence goes with it, before
+                # the save: saved as held, a restart kept Clean a day for a
+                # reminder that never goes out (PR #558 review).
+                self._drop_held_clean_reminders()
+                self._held_reminder_resend = False
                 self._persist_clean_state()
-                self._clear_clean_notification()
+                self._clear_clean_notification(keep_listener=True)
                 self._notify_update()
+                return
+            if action.startswith(home_prefix):
+                self._unload_home_tapped(action[len(home_prefix):])
+                return
+            if not action.startswith(done_prefix):
+                return
+            if action != self._unload_done_action_id:
+                self._logger.debug(
+                    "Ignoring \"Unloaded\" from an earlier reminder (%s)", action
+                )
+                return
+            self.mark_unloaded("notification action", how="notification")
 
         self._remove_unload_action_listener = self.hass.bus.async_listen(
             "mobile_app_notification_action",
@@ -10026,6 +11198,399 @@ class WashDataManager:
         if self._remove_unload_action_listener is not None:
             self._remove_unload_action_listener()
             self._remove_unload_action_listener = None
+
+    def _note_held_clean_delivery(self, event_type: str | None, message: str) -> None:
+        """A held unload reminder delivered now (a flush, or an arrival).
+
+        The repeats and the hold count from here, not from when it was held.
+        """
+        if (
+            event_type == NOTIFY_EVENT_CLEAN
+            and message != _CLEAR_NOTIFICATION_MARKER
+            and self._is_clean_state
+        ):
+            self._last_unload_nag_time = utc_now()
+            self._unload_reminder_delivered = True
+            self._ensure_unload_action_listener()
+            self._persist_clean_state()
+
+    def _hold_quiet_clean_for_arrival(self) -> None:
+        """The house emptied: an unload reminder quiet hours held for whoever was
+        home now waits for an arrival, which delivers it inside quiet hours too,
+        as one held for nobody home does (maintainer decision, PR #558 review).
+        Other held types keep the quiet hold; the presence flush keeps the
+        start-probe guard."""
+        held = [
+            n for n in self._quiet_pending_notifications
+            if n.get("event_type") == NOTIFY_EVENT_CLEAN
+        ]
+        if not (held and self._presence_gating):
+            return
+        self._drop_held_clean_reminders()
+        self._pending_notifications.append(held[-1])
+
+    def _drop_held_clean_reminders(self) -> None:
+        """Drop unload reminders held for quiet hours or presence, from both queues."""
+        self._pending_notifications = [
+            n for n in self._pending_notifications
+            if n.get("event_type") != NOTIFY_EVENT_CLEAN
+        ]
+        self._quiet_pending_notifications = [
+            n for n in self._quiet_pending_notifications
+            if n.get("event_type") != NOTIFY_EVENT_CLEAN
+        ]
+
+    def _probe_holds_clean_reminder(self) -> bool:
+        """A start probe keeps the waiting load's Clean state until it commits, and
+        its unload reminder waits for the outcome too: the commit drops it, an
+        abort releases it (PR #558 review)."""
+        return bool(getattr(self, "_is_clean_state", False)) and (
+            self.detector.state == STATE_STARTING
+        )
+
+    def _split_probe_held(
+        self, queue: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """``(to deliver, to keep)``: a flush during a start probe keeps the unload
+        reminder queued (:meth:`_probe_holds_clean_reminder`)."""
+        if not self._probe_holds_clean_reminder():
+            return list(queue), []
+        return (
+            [n for n in queue if n.get("event_type") != NOTIFY_EVENT_CLEAN],
+            [n for n in queue if n.get("event_type") == NOTIFY_EVENT_CLEAN],
+        )
+
+    def _release_probe_held_reminders(self) -> None:
+        """A start probe aborted: what its outcome held goes through the gates in
+        force now. Someone home since: the reminder held for an empty house; the
+        quiet hours over: the one held for them; then the "Remind me at home"
+        arrivals (PR #558 review)."""
+        if any(n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications):
+            self._flush_pending_for_home(end_home_waits=True)
+        if any(
+            n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._quiet_pending_notifications
+        ):
+            self._schedule_quiet_hours_flush()  # now, unless the window still runs
+        if self._unload_home_waits:
+            self._arrive_waiting_people_home()
+
+    def _clean_reminder_held(self) -> bool:
+        """Whether an unload reminder waits in the quiet-hours or presence queue."""
+        return any(
+            n.get("event_type") == NOTIFY_EVENT_CLEAN
+            for n in (*self._pending_notifications, *self._quiet_pending_notifications)
+        )
+
+    def _queued_clean_skip(self) -> set[str]:
+        """The phones a held unload reminder in the queues skips: those an arrival
+        already gave it (PR #558 review)."""
+        return {
+            service
+            for n in (*self._pending_notifications, *self._quiet_pending_notifications)
+            if n.get("event_type") == NOTIFY_EVENT_CLEAN
+            for service in _held_skip_of(n)
+        }
+
+    # ------------------------------------------------------------------
+    # "Remind me at home" (register item 760)
+    # ------------------------------------------------------------------
+    @property
+    def _unload_home_action_prefix(self) -> str:
+        """Prefix of the reminder's "Remind me at home" action ids, per device."""
+        return f"UNLOAD_HOME_WD_{self.entry_id[:8].upper()}_"
+
+    def _unload_home_action_id(self, person: str) -> str | None:
+        """``<prefix><Clean start>_<person object id>``; None outside a Clean state.
+
+        Names the Clean episode, like "Unloaded", and the person the phone
+        answers for, so a tap acts for its owner whoever's login the app uses.
+        """
+        done = self._unload_done_action_id
+        if done is None or "." not in person:
+            return None
+        token = done[len(self._unload_done_action_prefix):]
+        return f"{self._unload_home_action_prefix}{token}_{person.split('.', 1)[1]}"
+
+    def _recipient_person(self, notify_service: str) -> str | None:
+        """The person who carries the phone a mobile_app notify service reaches.
+
+        The service is ``notify.`` + slugify("mobile_app_" + device name) of a
+        mobile_app entry; the entry provides device trackers; the owner is the one
+        person listing one of them. Not the app's login: a family often shares
+        one. None when any step is not exactly one. Never raises.
+        """
+        try:
+            if not self._is_mobile_notify_service(notify_service):
+                return None
+            target = notify_service.split(".", 1)[-1]
+            entries = [
+                e for e in self.hass.config_entries.async_entries("mobile_app")
+                if slugify(f"mobile_app_{e.data.get('device_name') or ''}") == target
+            ]
+            if len(entries) != 1:
+                return None
+            registry = er.async_get(self.hass)
+            trackers = {
+                ent.entity_id
+                for ent in er.async_entries_for_config_entry(registry, entries[0].entry_id)
+                if ent.domain == "device_tracker"
+            }
+            if not trackers:
+                return None
+            owners = [
+                st.entity_id
+                for st in self.hass.states.async_all("person")
+                if trackers & set(st.attributes.get("device_trackers") or ())
+            ]
+            return owners[0] if len(owners) == 1 else None
+        except Exception:  # noqa: BLE001 - a phone with no owner behaves as before
+            return None
+
+    def _phones_of(self, person: str) -> list[str]:
+        """The reminder's mobile_app services whose phone that person carries."""
+        return [
+            s for s in self._get_services_for_event(NOTIFY_EVENT_CLEAN)
+            if self._is_mobile_notify_service(s) and self._recipient_person(s) == person
+        ]
+
+    def _active_home_waits(self, now: datetime | None = None) -> dict[str, datetime]:
+        """The "Remind me at home" waits younger than a day."""
+        now = now or utc_now()
+        return {
+            person: since
+            for person, since in self._unload_home_waits.items()
+            if (now - since).total_seconds() < _NOTIFY_QUEUE_MAX_AGE_S
+        }
+
+    def _unload_actions_for_phone(
+        self, notify_service: str, actions: Any
+    ) -> list[Any] | None:
+        """The repeating reminder's buttons for one phone; None to skip the phone.
+
+        Its owner waiting to get home: skipped, in either mode (repeats turned
+        off while a wait runs, PR #558 review). Its owner away: "Remind me at
+        home" in place of "Stop reminding". Anyone else, and one-shot mode (no
+        "Stop reminding"), as sent.
+        """
+        if not isinstance(actions, list):
+            return actions
+        person = self._recipient_person(notify_service) if self._unload_home_waits else None
+        if person is not None and person in self._active_home_waits():
+            return None
+        dismiss = self._unload_dismiss_action_id
+        if not any(isinstance(a, dict) and a.get("action") == dismiss for a in actions):
+            return actions
+        person = self._recipient_person(notify_service)
+        if person is None:
+            return actions
+        state = self.hass.states.get(person)
+        home_id = self._unload_home_action_id(person)
+        if (
+            state is None
+            or state.state in (STATE_HOME, STATE_UNAVAILABLE, "unknown")
+            or home_id is None
+        ):
+            return actions
+        title = self._ui_string("unload_home_action_title")
+        return [
+            {"action": home_id, "title": title}
+            if isinstance(a, dict) and a.get("action") == dismiss
+            else a
+            for a in actions
+        ]
+
+    def _unload_home_tapped(self, rest: str) -> None:
+        """"Remind me at home" tapped: clear that person's phones, wait for them."""
+        token, sep, object_id = rest.partition("_")
+        done = self._unload_done_action_id
+        if (
+            not sep
+            or not object_id
+            or done is None
+            or token != done[len(self._unload_done_action_prefix):]
+        ):
+            self._logger.debug("Ignoring \"Remind me at home\" from an earlier reminder")
+            return
+        person = f"person.{object_id}"
+        state = self.hass.states.get(person)
+        if state is None or state.state == STATE_HOME:
+            self._logger.debug(
+                "Ignoring \"Remind me at home\" for %s: %s",
+                person, "already home" if state is not None else "no such person",
+            )
+            return
+        self._unload_home_waits[person] = utc_now()
+        # Person ids stay out of INFO, as the notification log keeps them (PR #558 review).
+        self._logger.info("Unload reminder: waiting for someone to get home")
+        self._logger.debug("Unload reminder: waiting for %s to get home", person)
+        phones = self._phones_of(person)
+        if phones:
+            # This person's phones only; the others keep their card and repeats.
+            self._send_notification_service(
+                _CLEAR_NOTIFICATION_MARKER,
+                services=phones,
+                event_type=NOTIFY_EVENT_CLEAN,
+                extra_vars={"tag": self._clean_tag},
+            )
+        self._track_unload_home_arrivals()
+        self._persist_clean_state()
+        self._notify_update()
+
+    def _track_unload_home_arrivals(self) -> None:
+        """(Re)attach the presence listener to the people waiting to get home."""
+        self._remove_unload_home_tracking()
+        if self._unload_home_waits:
+            self._remove_unload_home_listener = async_track_state_change_event(
+                self.hass, list(self._unload_home_waits), self._on_unload_home_presence
+            )
+
+    def _remove_unload_home_tracking(self) -> None:
+        """Drop the "Remind me at home" presence listener, if attached."""
+        if self._remove_unload_home_listener is not None:
+            self._remove_unload_home_listener()
+            self._remove_unload_home_listener = None
+
+    @callback
+    def _on_unload_home_presence(self, event: Event[evt.EventStateChangedData]) -> None:
+        """A waiting person's state changed: an arrival is not home -> home."""
+        new = event.data.get("new_state")
+        old = event.data.get("old_state")
+        if new is None or new.state != STATE_HOME:
+            return
+        if old is not None and old.state == STATE_HOME:
+            return  # a GPS update while home
+        self._unload_home_arrived(new.entity_id)
+
+    def _unload_home_arrived(self, person: str, *, door_checked: bool = False) -> None:
+        """A waiting person got home: one reminder to their phones (item 760).
+
+        After a restart the door may not have reported yet: one opened while HA
+        was down means the load is out, so the arrival waits for its first usable
+        state, at most ``_ARRIVAL_DOOR_WAIT_S`` (PR #558 review).
+        """
+        if (
+            not door_checked
+            and self._clean_door_recheck_pending
+            and self._is_clean_state
+            and person in self._unload_home_waits
+        ):
+            self._arrivals_awaiting_door.setdefault(person, utc_now())
+            return
+        self._arrivals_awaiting_door.pop(person, None)
+        if door_checked:
+            # Left again while the door was silent: wait for the next arrival
+            # (PR #558 review).
+            state = self.hass.states.get(person)
+            if state is None or state.state != STATE_HOME:
+                return
+        if self._probe_holds_clean_reminder():
+            # A start probe keeps the waiting load's Clean state until it commits:
+            # the commit ends the wait, an abort reminds them (PR #558 review).
+            return
+        since = self._unload_home_waits.pop(person, None)
+        if since is None:
+            return
+        self._track_unload_home_arrivals()
+        self._persist_clean_state()
+        if (
+            not self._is_clean_state
+            or not self._notify_unload_enabled
+            or self._notify_unload_delay_minutes <= 0
+            or (utc_now() - since).total_seconds() >= _NOTIFY_QUEUE_MAX_AGE_S
+        ):
+            return
+        if self._in_quiet_hours():
+            # The held repeat reaches them when the window ends. Known limit (item
+            # 760, PR #558 review): with no repeat left (Stop reminding, or the
+            # reminder cap reached) an arrival in quiet hours reminds nobody.
+            return
+        if person in self._notify_people and any(
+            n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications
+        ):
+            return  # the presence flush on this arrival delivers the held one
+        phones = self._phones_of(person)
+        if not phones:
+            return
+        completed = self._cycle_completed_time
+        since_complete = (
+            (utc_now() - completed).total_seconds() if isinstance(completed, datetime) else 0.0
+        )
+        msg, extra_vars = self._unload_reminder_payload(since_complete)
+        self._logger.info("Unload reminder: someone waiting for it got home")
+        self._logger.debug("Unload reminder: %s got home", person)
+        # Delivery stamps the repeat clock and keeps the action listener.
+        sent = self._dispatch_notification(
+            msg,
+            event_type=NOTIFY_EVENT_CLEAN,
+            extra_vars=extra_vars,
+            allow_deferral=False,
+            allow_presence_deferral=False,
+            only_services=phones,
+        )
+        if sent:
+            self._mark_held_reminder_reached(phones)
+
+    def _mark_held_reminder_reached(self, phones: list[str]) -> None:
+        """An arrival reminded ``phones``: the reminder held now, for presence, for
+        quiet hours or for its resend after a restart, skips them when released.
+        Only that one: the next repeat reaches them again (PR #558 review)."""
+        for entry in (*self._pending_notifications, *self._quiet_pending_notifications):
+            if entry.get("event_type") == NOTIFY_EVENT_CLEAN:
+                entry.update(_held_skip({*_held_skip_of(entry), *phones}))
+        if self._held_reminder_resend:
+            self._held_resend_reached.update(phones)
+            self._persist_clean_state()
+
+    def _end_home_wait_before_flush(self, person: str) -> None:
+        """An arriving person's "Remind me at home" wait ends before the presence
+        flush routes a held reminder, so their phones get it there, once (PR #558
+        review: the flush skipped them, then the arrival stood down for quiet hours).
+        A wait the restored door check still holds is left to the arrival."""
+        if (
+            person not in self._active_home_waits()
+            or (self._clean_door_recheck_pending and self._is_clean_state)
+            # The flush keeps the reminder for the probe's outcome (PR #558 review).
+            or self._probe_holds_clean_reminder()
+            or not any(
+                n.get("event_type") == NOTIFY_EVENT_CLEAN for n in self._pending_notifications
+            )
+        ):
+            return
+        self._unload_home_waits.pop(person, None)
+        self._arrivals_awaiting_door.pop(person, None)
+        self._track_unload_home_arrivals()
+        self._persist_clean_state()
+
+    def _restored_door_holds(self, now: datetime) -> bool:
+        """Whether the restored Clean state's door check still holds what it
+        guards: pending, and younger than ``_ARRIVAL_DOOR_WAIT_S``."""
+        since = self._clean_door_recheck_since
+        return (
+            self._clean_door_recheck_pending
+            and since is not None
+            and (now - since).total_seconds() < _ARRIVAL_DOOR_WAIT_S
+        )
+
+    def _release_arrivals_awaiting_door(self, now: datetime | None = None) -> None:
+        """Deliver the arrivals held for the door; with ``now``, only overdue ones."""
+        for person, since in list(self._arrivals_awaiting_door.items()):
+            if now is None or (now - since).total_seconds() >= _ARRIVAL_DOOR_WAIT_S:
+                self._unload_home_arrived(person, door_checked=True)
+
+    @callback
+    def _recheck_home_waits(self, _hass: HomeAssistant) -> None:
+        """Someone who got home while HA was down counts as arrived."""
+        self._remove_home_wait_recheck = None
+        if self._is_shutdown:
+            return
+        self._arrive_waiting_people_home()
+
+    def _arrive_waiting_people_home(self) -> None:
+        """Count every waiting person who is home now as arrived."""
+        for person in list(self._unload_home_waits):
+            state = self.hass.states.get(person)
+            if state is not None and state.state == STATE_HOME:
+                self._unload_home_arrived(person)
 
     @property
     def _review_action_prefix(self) -> str:
@@ -10051,12 +11616,12 @@ class WashDataManager:
             choices = review_answer_choices(request, self.profile_store.get_profiles())
         except Exception:  # noqa: BLE001
             return []
-        template = self._timer_ui_strings.get("review_action_title", "It was {program}")
+        template = self._ui_string("review_action_title")
         return [
             {
                 "action": f"{self._review_action_prefix}{key}_{cycle_id}",
                 "title": self._safe_format_template(
-                    template, fallback_template="It was {program}", program=name
+                    template, fallback_template=UI_STRING_FALLBACKS["review_action_title"], program=name
                 ),
             }
             for key, name in choices
@@ -10117,12 +11682,29 @@ class WashDataManager:
         """Reset repeat-reminder tracking and drop the dismiss listener.
 
         Called wherever the Clean state is cleared so the next cycle's reminder starts
-        fresh and no stale mobile action listener leaks.
+        fresh and no stale mobile action listener leaks. A reminder still held by
+        quiet hours or presence goes too: delivered later it would remind of a load
+        no longer tracked, with an Unloaded action nothing listens for (item 752).
         """
         self._remove_unload_dismiss_listener()
+        self._drop_held_clean_reminders()
+        self._unload_home_waits = {}
+        self._arrivals_awaiting_door = {}
+        # The restored load's door check goes with it: the next load has its own
+        # door (PR #558 review).
+        self._clean_door_recheck_pending = False
+        self._clean_door_recheck_since = None
+        if self._remove_clean_door_recheck is not None:
+            self._remove_clean_door_recheck()
+            self._remove_clean_door_recheck = None
+        self._remove_unload_home_tracking()
         self._unload_nag_dismissed = False
+        self._unload_legacy_dismiss = False
         self._last_unload_nag_time = None
         self._unload_nag_count = 0
+        self._unload_reminder_delivered = False
+        self._held_reminder_resend = False
+        self._held_resend_reached.clear()
 
     def _check_pre_completion_notification(self) -> None:
         """Check and send pre-completion notification."""
@@ -10400,7 +11982,7 @@ class WashDataManager:
                 "minutes": int(offset),
             }
             msg = self._safe_format_template(
-                raw_msg or self._timer_ui_strings.get("timer_default_message", "{device}: {minutes} min timer"),
+                raw_msg or self._ui_string("timer_default_message"),
                 **fmt_kwargs,
             )
             auto_pause = bool(timer.get("auto_pause", False))
@@ -10459,9 +12041,7 @@ class WashDataManager:
                 "actions": [
                     {
                         "action": self._timer_pause_action_id,
-                        "title": self._timer_ui_strings.get(
-                            "timer_pause_action_title", "Resume Cycle"
-                        ),
+                        "title": self._ui_string("timer_pause_action_title"),
                     }
                 ],
                 "sticky": "true",
@@ -10473,9 +12053,7 @@ class WashDataManager:
         self._timer_pause_pn_id = tag
         self._timer_pause_mobile_tag = tag
 
-        _body_suffix = self._timer_ui_strings.get(
-            "timer_pause_body_suffix", "The cycle is paused. Open the WashData panel to resume."
-        )
+        _body_suffix = self._ui_string("timer_pause_body_suffix")
         _pn_create(
             self.hass,
             f"{msg}\n\n{_body_suffix}",
@@ -10863,8 +12441,15 @@ class WashDataManager:
         if self._has_trigger_listeners():
             self._check_maintenance_triggers()
 
-    def _arm_tumble_tracker(self, cycle_data: dict[str, Any]) -> None:
-        """Watch for tumbles after this finished cycle (still_tumbling, #478)."""
+    def _arm_tumble_tracker(
+        self,
+        cycle_data: dict[str, Any],
+        replay: list[tuple[float, datetime]] | None = None,
+    ) -> None:
+        """Watch for tumbles after this finished cycle (still_tumbling, #478).
+
+        ``replay``: the readings since the end, when it is armed late (a promoted
+        end): they are fed from the end's quiet state, as they arrived."""
         if not trigger_rules.trigger_offered(TRIGGER_STILL_TUMBLING, self.device_type):
             return
         try:
@@ -10872,15 +12457,32 @@ class WashDataManager:
             finished_at = dt_util.as_utc(end) if end is not None else utc_now()
             self._tumble_tracker.arm(
                 finished_at,
-                float(self._current_power),
+                None if replay is not None else float(self._current_power),
                 float(self.detector.config.start_threshold_w),
             )
         except Exception:  # pylint: disable=broad-exception-caught
             self._logger.debug("Could not arm the tumble tracker", exc_info=True)
+            return
+        if replay is not None:
+            if replay is self._end_tumble_buffer:
+                self._end_tumble_buffer = None  # the replay is not buffered again
+            replay = list(replay)
+        for power, at in replay or ():
+            self._track_tumble(power, at)
+
+    def _hold_tumbles_for_end(self, token: str | None = None) -> None:
+        """Keep the raw readings from now until the held end ``token`` is settled."""
+        self._end_tumble_buffer = []
+        self._end_tumble_token = token
 
     def _track_tumble(self, power: float, now: datetime) -> None:
         """Feed a raw reading to the tumble tracker; send still_tumbling at the end
         of a tumble. Passive: detection never sees it. Never raises."""
+        # Buffered for a held end even while an earlier finish is still watched
+        # (PR #558 review): that tracker is not this run's.
+        buffer = getattr(self, "_end_tumble_buffer", None)
+        if buffer is not None and len(buffer) < 4096:
+            buffer.append((power, now))
         tracker = getattr(self, "_tumble_tracker", None)
         if tracker is None or not tracker.armed:
             return
@@ -10894,12 +12496,14 @@ class WashDataManager:
             return
         if variables is None:
             return
-        if getattr(self, "_cycle_ended_pending", False):
+        if getattr(self, "_cycle_ended_pending", False) or buffer is not None:
             # A cycle started since the finish. Without anti-wrinkle a tumble is
             # detected as a false start, so the tumble is held until that cycle
             # ends: sent if it ends interrupted, dropped if it finishes (which
             # re-arms the tracker for its own finish), see _release_held_tumble.
             # Of several, the last is held, crossing from the last one sent.
+            # Also while a held end waits for its label: promoted, it replays
+            # the same readings to its own tracker (PR #558 review).
             held = getattr(self, "_tumble_held", None)
             if held is not None:
                 variables["_prev_minutes"] = held.get("_prev_minutes")
@@ -10947,6 +12551,18 @@ class WashDataManager:
     def is_user_paused(self) -> bool:
         """Return True if cycle is currently user-paused."""
         return self._is_user_paused
+
+    @property
+    def countdown_resumed_at(self) -> datetime | None:
+        """When the open cycle's latest user pause or shown stall ended (the
+        detector's banked spans); None while a Resume's power restore is still
+        pending, so no countdown restarts on a Resume that may roll back (PR #558
+        review)."""
+        if getattr(self, "_resume_power_pending", None) is not None:
+            return None
+        resumed = getattr(self.detector, "last_resume", None)
+        value = resumed() if callable(resumed) else None
+        return value if isinstance(value, datetime) else None
 
     @property
     def _is_user_paused(self) -> bool:
@@ -11251,6 +12867,43 @@ class WashDataManager:
         """What every stored run has cost, for the Total Cost sensor (#501)."""
         return self.profile_store.get_lifetime_cost()
 
+    def usage_attributes(self) -> dict[str, Any]:
+        """The cycle-count sensor's usage attributes (#542), cached per history and day.
+
+        Recomputed only when a cycle is added, removed or edited, the local date
+        changes (a short history's span grows), or a run leaves a window, not on
+        every power event's refresh.
+        """
+        from .usage_stats import (  # pylint: disable=import-outside-toplevel
+            usage_attributes,
+            usage_next_change,
+        )
+
+        cycles = self.profile_store.get_past_cycles()
+        last = cycles[-1].get("id") if cycles and isinstance(cycles[-1], dict) else None
+        now = dt_util.now()
+        # The data generation moves on an import or a wipe, the start-edit one on
+        # an in-place start edit (trim, reprocess, interactive merge), the status
+        # one on a label that promotes a run in place (727a).
+        key = (
+            len(cycles), last, now.date(),
+            getattr(self.profile_store, "_data_generation", None),
+            getattr(self.profile_store, "_start_edit_gen", None),
+            getattr(self.profile_store, "status_generation", None),
+        )
+        cache = getattr(self, "_usage_attr_cache", None)
+        if cache is None or cache[0] != key or (cache[2] is not None and now >= cache[2]):
+            cache = (key, usage_attributes(cycles, now), usage_next_change(cycles, now))
+            self._usage_attr_cache = cache
+        return dict(cache[1])
+
+    def refresh_usage_attributes(self) -> None:
+        """Drop the cached usage attributes, for the cycle-count sensor's hourly
+        tick: a short history's rate ages with the clock, and a cache filled just
+        after one tick was due just after the next, so a silent plug kept it for two
+        hours (PR #558 review). Power-event refreshes keep reusing the cache."""
+        self._usage_attr_cache = None
+
     @property
     def lifetime_cycle_count(self) -> int:
         """Cycles this appliance has run, ever - the odometer behind the count sensor.
@@ -11375,6 +13028,41 @@ class WashDataManager:
         """
         return match_rules.profile_duration(value)
 
+    def _settle_end_hold(self, cycle_token: str | None) -> None:
+        """Item 725: release the ending display of this cycle's interrupted end."""
+        if cycle_token is not None and self._ranking_snapshot_cycle_id != cycle_token:
+            return
+        if getattr(self.detector, "_end_label_pending", False) is True or getattr(
+            self.detector, "_end_hold_requested", False
+        ) is True:
+            self.detector.settle_end_label()
+            self._notify_update()
+
+    def _sync_detector_commit(self) -> None:
+        """Tell the detector whether the matcher committed a program (item 722).
+
+        The dishwasher drying and pump-out holds read it, and a restart restores
+        the program but not the flag, so the restore path calls this too. A program
+        picked by hand is not committed, as in the snapshot: until the pick lands,
+        the detector still holds the old guess, and the holds must judge that guess
+        by its own similarity (the pick's match carries 1.0 once it lands). Clearing
+        the flag on a pick also halves the match interval, so the pick lands sooner.
+        The program is named with its group siblings, so the holds count the commit
+        only for a guess that is that program (register item 723).
+        """
+        program = getattr(self, "_current_program", None)
+        committed = not getattr(
+            self, "_manual_program_active", False
+        ) and match_rules.program_is_committed(program)
+        family = None
+        if committed:
+            try:
+                groups = self.profile_store.get_profile_groups()
+            except Exception:  # pylint: disable=broad-exception-caught
+                groups = None
+            family = match_rules.committed_family(program, groups)
+        self.detector.set_match_committed(committed, programme=family)
+
     def _apply_manual_program(
         self, profile_name: str, profile: dict[str, Any] | None
     ) -> None:
@@ -11388,6 +13076,7 @@ class WashDataManager:
             self._program_pick_generation = getattr(self, "_program_pick_generation", 0) + 1
         self._current_program = profile_name
         self._manual_program_active = True
+        self._sync_detector_commit()
 
         # Update expected duration immediately. A profile with nothing learned yet
         # (hand-created, or imported before its first cycle) must CLEAR the duration
@@ -11605,11 +13294,27 @@ class WashDataManager:
                 self._logger.info(
                     "pause_cuts_power: turning on switch %s", switch_entity
                 )
+                pending = object()
+                self._resume_power_pending = pending
+                cycle_before = self.detector.current_cycle_start
                 try:
                     await self.hass.services.async_call(
                         "switch", "turn_on", {"entity_id": switch_entity}, blocking=True
                     )
                 except HomeAssistantError as err:
+                    if (
+                        self.detector.state not in _CYCLE_IN_PROGRESS_STATES
+                        or self.detector.current_cycle_start != cycle_before
+                    ):
+                        # A Cancel (or an end) closed the run meanwhile: its close
+                        # retired the pause, and putting it back would show
+                        # user_paused for a run that ended (PR #558 review).
+                        self._logger.warning(
+                            "pause_cuts_power: failed to turn on %s: %s - the run "
+                            "ended meanwhile, nothing to roll back",
+                            switch_entity, err,
+                        )
+                        return False
                     self._logger.warning(
                         "pause_cuts_power: failed to turn on %s: %s - rolling back resume state",
                         switch_entity, err,
@@ -11619,7 +13324,13 @@ class WashDataManager:
                     self._user_pause_start = prev_pause_start
                     self._is_user_paused = True
                     self.detector.set_verified_pause(True)
+                    # A reading during the call may have published the resumed
+                    # state: the paused one goes out again (PR #558 review).
+                    self._notify_update()
                     return False
+                finally:
+                    if self._resume_power_pending is pending:
+                        self._resume_power_pending = None
 
         # Dismiss the interactive pause notification only after the resume (incl. the
         # switch turn-on) has actually succeeded — a rolled-back resume above returns
@@ -11631,17 +13342,72 @@ class WashDataManager:
         self._notify_update()
         return True
 
-    async def async_terminate_cycle(self) -> None:
-        """Force terminate the current cycle via user request."""
-        self._logger.warning("Force terminating cycle by user request")
+    def finish_press_mark(self) -> int:
+        """The number of the latest Finish press, for :meth:`finish_pressed_in`."""
+        return self._finish_press_last[1]
+
+    def note_finish_press(self, context_id: str | None) -> None:
+        """A Finish press of the service call ``context_id`` starts (PR #558 review)."""
+        self._finish_press_last = (context_id, self._finish_press_last[1] + 1)
+        if context_id is not None:
+            running = self._finish_press_running
+            running[context_id] = running.get(context_id, 0) + 1
+
+    def finish_press_done(self, context_id: str | None) -> None:
+        """That Finish press returned."""
+        running = self._finish_press_running
+        if context_id is not None and context_id in running:
+            running[context_id] -= 1
+            if running[context_id] <= 0:
+                del running[context_id]
+
+    def finish_pressed_in(self, context_id: str | None, since: int) -> bool:
+        """Whether a Finish of the same press as a Cancel ran beside it: one of
+        ``context_id`` still running, or started after the Cancel's ``since``
+        (:meth:`finish_press_mark`). An automation's actions share one context,
+        so a Finish that returned before a later Cancel does not count."""
+        if context_id is None:
+            return False
+        if self._finish_press_running.get(context_id):
+            return True
+        last_context, number = self._finish_press_last
+        return last_context == context_id and number > since
+
+    async def async_terminate_cycle(self) -> bool:
+        """Finish the current cycle via user request (register item 753): it ended
+        and WashData missed it. False when the press changed nothing: no cycle, a run
+        that already ended, or one still waiting for its label, which the detector
+        keeps (PR #558 review); the panel then says so instead of "Cycle finished"."""
+        self._logger.warning("Finishing cycle by user request")
+        # What this press did, for the panel's reply (PR #558 review): "finished"
+        # (a quiet appliance, a finished run), "stopped" (a hand end: it still
+        # drew power), "recording" (only a manual recording stopped), or None.
+        self.last_finish_outcome = None
 
         # A manual recording pins the shown state at running (check_state) while the
         # detector is fed nothing, so user_stop() alone was a no-op and a forgotten
         # recording kept the device "running" through restarts (#376, #383). Stop it
         # as the Stop Recording button does: the run is kept for processing.
+        stopped_recording = False
         if self.recorder.is_recording:
             self._logger.info("Force terminate: stopping the active manual recording")
-            await self.recorder.stop_recording()
+            if not await self._stop_recording_for_press():
+                self.last_finish_outcome = "recording"
+                self._notify_update()
+                return True
+            stopped_recording = True
+            self.last_finish_outcome = "recording"
+        det_state = self.detector.state
+        if det_state == STATE_OFF or (
+            det_state == STATE_INTERRUPTED and self.detector.end_label_pending
+        ) or (
+            # A run that already ended, shown until the state times out: the
+            # detector has no cycle left to finish (PR #558 review).
+            det_state in (STATE_FINISHED, STATE_INTERRUPTED, STATE_FORCE_STOPPED)
+            and self.detector.current_cycle_start is None
+        ):
+            self._notify_update()
+            return stopped_recording
 
         # Trigger natural cycle end via detector
         # This will call _on_cycle_end callback, which handles:
@@ -11649,7 +13415,30 @@ class WashDataManager:
         # - Clearing active cycle persistence
         # - Post-processing/Merging
         # - Notifications
-        self.detector.user_stop()
+        # The sensor's own state, not only the readings: the sampling throttle can
+        # drop the report of a draw, and a Finish then is no finished run (PR #558
+        # review). It only takes the trust away; a low state adds no quiet.
+        probe = det_state == STATE_STARTING
+        if not self.detector.user_stop(drawing=self._sensor_drawing_now()):
+            # Nothing ended: a delayed-start wait or an anti-crease watch has no
+            # cycle and only resets, and a probe out of an end still waiting for
+            # its label goes back to that end. The press does not answer "Cycle
+            # finished" (PR #558 review); a recording it stopped still does.
+            # That probe's pause and snapshot go as Cancel retires them; the end
+            # keeps its label wait (PR #558 review).
+            if probe and self.detector.state != STATE_STARTING:
+                self._retire_cancelled_probe()
+            self._notify_update()
+            return stopped_recording
+
+        if self.detector.last_user_stop_reason != TerminationReason.USER_FINISH:
+            self.last_finish_outcome = "stopped"
+        elif self.detector.last_user_stop_status == "completed":
+            self.last_finish_outcome = "finished"
+        else:
+            # Filed interrupted by the minima: the cycle end may still promote it
+            # (item 725), so the reply claims no finished run (PR #558 review).
+            self.last_finish_outcome = "ended"
 
         # We DO NOT clear manager state manually here (e.g. self._current_program)
         # because we want the UI to show the "Clean" state with the just-finished
@@ -11658,6 +13447,444 @@ class WashDataManager:
 
         # Force a state update to reflect the change immediately
         self._notify_update()
+        return True
+
+    async def _stop_recording_for_press(self) -> bool:
+        """Stop the manual recording for a Finish / Cancel press; whether the press
+        may still act on the detector's cycle.
+
+        The recorder clears its flag before it awaits the save, so a reading in
+        that window can start a new probe: that cycle is not the one pressed on
+        (PR #558 review)."""
+        cycle_before = self.detector.current_cycle_start
+        await self._stop_recording_and_card()
+        return self.detector.current_cycle_start == cycle_before
+
+    async def _stop_recording_and_card(self) -> None:
+        """Stop the recording, then clear its card and warning, unless a recording
+        started while the stop awaited its save: the card is that one's now (PR
+        #558 review). Also when the save raises: the recorder stopped before it, and
+        a second Stop finds nothing to stop (PR #558 review)."""
+        token = self.recorder.recording_token
+        try:
+            await self.recorder.stop_recording()
+        except Exception:
+            if not self.recorder.is_recording:
+                self._on_recording_stopped()
+            raise
+        if self.recorder.is_recording and self.recorder.recording_token != token:
+            return
+        self._on_recording_stopped()
+
+    # ------------------------------------------------------------------
+    # Manual recording card and long-recording warning (#563)
+    # ------------------------------------------------------------------
+    def _read_recording_options(self, options: Mapping[str, Any]) -> None:
+        """The recording card switch and the warning period (#563)."""
+        self._notify_recording_enabled = bool(
+            options.get(CONF_NOTIFY_RECORDING, DEFAULT_NOTIFY_RECORDING)
+        )
+        hours = coerce_numeric_option(
+            options.get(CONF_NOTIFY_RECORDING_WARN_HOURS, DEFAULT_NOTIFY_RECORDING_WARN_HOURS),
+            float,
+        )
+        if hours is None or not math.isfinite(hours) or hours < 0:
+            hours = DEFAULT_NOTIFY_RECORDING_WARN_HOURS
+        elif hours > 0:
+            # 0 is off; anything else is a period HA can schedule (36 s to a year).
+            hours = min(max(hours, _RECORDING_WARN_MIN_H), _RECORDING_WARN_MAX_H)
+        self._notify_recording_warn_hours = float(hours)
+
+    @property
+    def _recording_tag(self) -> str:
+        return f"ha_washdata_{self.entry_id}_recording"
+
+    @property
+    def _recording_pn_id(self) -> str:
+        return f"ha_washdata_{self.entry_id}_recording_warning"
+
+    @property
+    def _recording_stop_prefix(self) -> str:
+        """Prefix of the card's "Stop recording" action ids, per device."""
+        return f"REC_STOP_WD_{self.entry_id[:8].upper()}_"
+
+    def _recording_stop_action_id(self) -> str | None:
+        """``<prefix><recording token>``; None when not recording. A tap on an
+        earlier recording's card no longer matches, also one that started in the
+        same second (the start time named it until PR #558 review)."""
+        token = self.recorder.recording_token
+        if not self.recorder.is_recording or not isinstance(token, str) or not token:
+            return None
+        return f"{self._recording_stop_prefix}{token}"
+
+    def _recording_power(self) -> float | None:
+        """The recording's last reading; before its first, the plug's current power
+        (its live state: the event cache misses a throttled report, PR #558 review)."""
+        power = self.recorder.last_power
+        return self.current_power if power is None else power
+
+    def _recording_activity(self) -> str:
+        """``running`` at or above the Stop threshold, else ``idle``."""
+        power = self._recording_power()
+        try:
+            running = float(power) >= float(self.detector.config.stop_threshold_w)
+        except (TypeError, ValueError):
+            running = False
+        return "running" if running else "idle"
+
+    def _recording_warn_period_s(self) -> float | None:
+        hours = self._notify_recording_warn_hours
+        return hours * 3600.0 if hours > 0 else None
+
+    def _recording_due_k(self) -> int:
+        """How many warning periods the running recording has passed."""
+        period = self._recording_warn_period_s()
+        if not period or not self.recorder.is_recording:
+            return 0
+        return int(self.recorder.current_duration // period)
+
+    def _recording_payload(self, *, warning: bool, quiet: bool) -> tuple[str, dict[str, Any]]:
+        """The card's text and extras. ``quiet``: a refresh, or a warning in quiet
+        hours: Android keeps it silent (``alert_once``), iOS gets it passive."""
+        device = self.config_entry.title
+        elapsed = self._format_duration_hm(int(self.recorder.current_duration // 60))
+        if warning:
+            msg = self._safe_format_template(
+                self._ui_string("recording_warning_message"),
+                fallback_template=UI_STRING_FALLBACKS["recording_warning_message"],
+                device=device,
+                elapsed=elapsed,
+            )
+        else:
+            activity = self._recording_activity()
+            power = self._recording_power()
+            msg = self._safe_format_template(
+                self.config_entry.options.get(
+                    CONF_NOTIFY_RECORDING_MESSAGE, DEFAULT_NOTIFY_RECORDING_MESSAGE
+                ),
+                fallback_template=DEFAULT_NOTIFY_RECORDING_MESSAGE,
+                device=device,
+                activity=self._ui_string(f"recording_activity_{activity}"),
+                power=f"{float(power):.0f}" if isinstance(power, (int, float)) else "0",
+                elapsed=elapsed,
+            )
+        start = self.recorder.start_time
+        extra: dict[str, Any] = {
+            "tag": self._recording_tag,
+            # Kept on tap; no `timeout` (the dispatch leaves it off this card).
+            "sticky": "true",
+            "priority": "high",
+            "ttl": 0,
+        }
+        if isinstance(start, datetime):
+            # Counts up from the start on Android: the time needs no updates.
+            extra["chronometer"] = True
+            extra["when"] = int(start.timestamp())
+        if quiet or not warning:
+            extra["alert_once"] = True
+        if quiet:
+            extra["silent"] = True
+            extra["push"] = {"interruption-level": "passive"}
+        stop_id = self._recording_stop_action_id()
+        if stop_id:
+            extra["actions"] = [{
+                "action": stop_id,
+                "title": self._ui_string("recording_stop_action_title"),
+            }]
+        return msg, extra
+
+    def _send_recording_card(
+        self, *, warning: bool = False, refresh: bool = False, only: list[str] | None = None
+    ) -> bool:
+        """Send the recording card to the Live Progress phones; with the card off,
+        a warning to the Finish phones. Never held, never to notify_actions.
+        ``only``: just these phones (one added during the recording)."""
+        if not self.recorder.is_recording:
+            return False
+        if self._notify_recording_enabled:
+            services = self._notify_live_services
+        elif warning:
+            services = self._notify_finish_services
+        else:
+            return False
+        services = [
+            s for s in services
+            if self._is_mobile_notify_service(s) and (only is None or s in only)
+        ]
+        if not services:
+            return False
+        quiet = refresh or (warning and self._in_quiet_hours())
+        msg, extra = self._recording_payload(warning=warning, quiet=quiet)
+        sent = self._dispatch_notification(
+            msg,
+            event_type=NOTIFY_EVENT_RECORDING,
+            extra_vars=extra,
+            allow_deferral=False,
+            allow_presence_deferral=False,
+            only_services=services,
+        )
+        if sent:
+            for service in services:
+                if service not in self._recording_card_services:
+                    self._recording_card_services.append(service)
+            self._recording_sent_activity = self._recording_activity()
+            self._ensure_recording_action_listener()
+        return sent
+
+    def _post_recording_warning(self, *, phone: bool = True) -> None:
+        """The long-recording warning: a sidebar card with a link to the panel and,
+        with ``phone``, the card (or the Finish phones) alerting once."""
+        title = self._safe_format_template(
+            self.config_entry.options.get(CONF_NOTIFY_TITLE, DEFAULT_NOTIFY_TITLE),
+            fallback_template=DEFAULT_NOTIFY_TITLE,
+            device=self.config_entry.title,
+        )
+        text = self._safe_format_template(
+            self._ui_string("recording_warning_sidebar"),
+            fallback_template=UI_STRING_FALLBACKS["recording_warning_sidebar"],
+            device=self.config_entry.title,
+            elapsed=self._format_duration_hm(int(self.recorder.current_duration // 60)),
+            url=f"/{PANEL_URL_PATH}?device={self.entry_id}",
+        )
+        _pn_create(self.hass, text, title=title, notification_id=self._recording_pn_id)
+        if phone:
+            self._send_recording_card(warning=True)
+
+    def _arm_recording_timer(self, delay: float | None = None) -> None:
+        """One timer per recording: the next card check or warning, whichever is
+        first. Not driven by readings, so a silent plug still gets its warning."""
+        if self._remove_recording_timer is not None:
+            self._remove_recording_timer()
+            self._remove_recording_timer = None
+        if self._is_shutdown or not self.recorder.is_recording:
+            return
+        if delay is None:
+            delay = RECORDING_CARD_CHECK_S if self._notify_recording_enabled else math.inf
+            period = self._recording_warn_period_s()
+            if period:
+                to_next = (self._recording_warned_k + 1) * period - self.recorder.current_duration
+                delay = min(delay, max(1.0, to_next + 1.0))
+            if not math.isfinite(delay):
+                return
+        self._remove_recording_timer = async_call_later(
+            self.hass, delay, self._recording_tick
+        )
+
+    @callback
+    def _recording_tick(self, _now: Any = None) -> None:
+        self._remove_recording_timer = None
+        if self._is_shutdown or not self.recorder.is_recording:
+            return
+        due = self._recording_due_k()
+        if due > self._recording_warned_k:
+            self._recording_warned_k = due
+            self._recording_resend_due = False
+            self._post_recording_warning()
+            self.recorder.note_warned(self.recorder.current_duration)
+        elif self._recording_resend_due or (
+            self._notify_recording_enabled
+            and self._recording_sent_activity is not None
+            and self._recording_activity() != self._recording_sent_activity
+        ):
+            self._recording_resend_due = False
+            self._send_recording_card(refresh=True)
+        self._arm_recording_timer()
+
+    def _on_recording_started(self) -> None:
+        """A recording began: its card, and the timer for its checks and warning.
+
+        One that stopped while this one started (its save still awaited) left its
+        card and warning to this one: they go here, but not on a phone this card
+        replaces on the same tag, where a clear could land after it (PR #558 review).
+        """
+        left = list(self._recording_card_services)
+        if left or self._recording_warned_k:
+            keep = set(self._notify_live_services) if self._notify_recording_enabled else set()
+            gone = [s for s in left if s not in keep]
+            if gone:
+                self._send_tag_clear(self._recording_tag, services=gone)
+            _pn_dismiss(self.hass, self._recording_pn_id)
+        self._reset_recording_notification()
+        if self._notify_recording_enabled:
+            self._send_recording_card()
+        self._arm_recording_timer()
+
+    def _on_recording_stopped(self) -> None:
+        """The recording ended (any route): the card and the warning go."""
+        if self._recording_card_services:
+            self._send_tag_clear(self._recording_tag, services=list(self._recording_card_services))
+        _pn_dismiss(self.hass, self._recording_pn_id)
+        self._reset_recording_notification()
+
+    def _reset_recording_notification(self) -> None:
+        if self._remove_recording_timer is not None:
+            self._remove_recording_timer()
+            self._remove_recording_timer = None
+        if self._remove_recording_action_listener is not None:
+            self._remove_recording_action_listener()
+            self._remove_recording_action_listener = None
+        self._recording_card_services = []
+        self._recording_warned_k = 0
+        self._recording_sent_activity = None
+        self._recording_resend_due = False
+
+    @callback
+    def _restore_recording_notification(self, _hass: Any = None) -> None:
+        """At setup (HA started): a recording that survived the restart or reload
+        gets its card back and its timer. Periods already announced are not
+        re-announced on the phone; the sidebar card (not kept by HA across a
+        restart) is posted again. A period that passed while HA was down is
+        announced by the first timer check, after the card's resend wait (PR #558
+        review); with no mark saved (a file from before it), every period passed
+        counts as announced."""
+        self._remove_recording_at_started = None
+        if self._is_shutdown or not self.recorder.is_recording:
+            return
+        due = self._recording_due_k()
+        period = self._recording_warn_period_s()
+        mark = self.recorder.warned_s
+        announced = due if mark is None or not period else min(due, int(mark // period))
+        self._recording_warned_k = announced
+        if announced > 0:
+            self._post_recording_warning(phone=False)
+            if not self._notify_recording_enabled:
+                # With the card off, a warning from before the restart may still be
+                # on the Finish phones: a stop clears it there, and its Stop action
+                # still works (PR #558 review). A clear of a tag a phone never got
+                # does nothing.
+                for service in self._notify_finish_services:
+                    if (
+                        self._is_mobile_notify_service(service)
+                        and service not in self._recording_card_services
+                    ):
+                        self._recording_card_services.append(service)
+                if self._recording_card_services:
+                    self._ensure_recording_action_listener()
+        if self._notify_recording_enabled:
+            # After a reload the unload's clear may still be on its way (push order
+            # is not guaranteed, #553): the card comes back after it.
+            self._recording_resend_due = True
+            self._arm_recording_timer(START_CARD_MIN_VISIBLE_S)
+        elif announced < due:
+            # The missed warning waits the same: it rides the tag the unload cleared.
+            self._arm_recording_timer(START_CARD_MIN_VISIBLE_S)
+        else:
+            self._arm_recording_timer()
+
+    def _recording_options_changed(self, was_enabled: bool, old_hours: float) -> None:
+        """A settings save while recording: the card follows its switch, and a new
+        warning period counts from now on, without announcing periods passed."""
+        if not self.recorder.is_recording:
+            return
+        if was_enabled and not self._notify_recording_enabled and self._recording_card_services:
+            self._send_tag_clear(self._recording_tag, services=list(self._recording_card_services))
+            self._recording_card_services = []
+            self._recording_sent_activity = None
+        if old_hours != self._notify_recording_warn_hours:
+            self._recording_warned_k = self._recording_due_k()
+            self.recorder.note_warned(self.recorder.current_duration)
+            if not self._recording_warned_k:
+                _pn_dismiss(self.hass, self._recording_pn_id)
+        if self._notify_recording_enabled and not was_enabled:
+            self._send_recording_card()
+        elif self._notify_recording_enabled:
+            # The phones may have changed (PR #558 review): one taken out has its
+            # card cleared, one added gets it, one kept is not alerted again.
+            live = [s for s in self._notify_live_services if self._is_mobile_notify_service(s)]
+            gone = [s for s in self._recording_card_services if s not in live]
+            if gone:
+                self._send_tag_clear(self._recording_tag, services=gone)
+                self._recording_card_services = [
+                    s for s in self._recording_card_services if s in live
+                ]
+            added = [s for s in live if s not in self._recording_card_services]
+            if added:
+                self._send_recording_card(only=added)
+        self._arm_recording_timer()
+
+    def _ensure_recording_action_listener(self) -> None:
+        """The card's "Stop recording" stops the recording (the run is kept, as
+        with the Stop Recording button) when it names the running recording."""
+        if self._remove_recording_action_listener is not None:
+            return
+        prefix = self._recording_stop_prefix
+
+        @callback
+        def _on_recording_action(event: Any) -> None:
+            action = event.data.get("action")
+            if not isinstance(action, str) or not action.startswith(prefix):
+                return
+            if action != self._recording_stop_action_id():
+                self._logger.debug(
+                    "Ignoring \"Stop recording\" from an earlier recording (%s)", action
+                )
+                return
+            self._logger.info("Recording stopped from the notification")
+            self._spawn_tracked(self.async_stop_recording())
+
+        self._remove_recording_action_listener = self.hass.bus.async_listen(
+            "mobile_app_notification_action", _on_recording_action
+        )
+
+    @property
+    def active_cycle_token(self) -> str:
+        """The open cycle's id ("" when none): minted at its start, cleared at its
+        end, so a confirmation opened on one cycle can tell it from the next. A
+        start probe's own token while it runs (PR #558 review). A running manual
+        recording adds its own id: Cancel stops it too, and a recording from Off
+        has no cycle id (PR #558 review)."""
+        if self.detector.state == STATE_STARTING and self._probe_cycle_token:
+            cycle = self._probe_cycle_token
+        else:
+            cycle = self._ranking_snapshot_cycle_id or ""
+        rec = getattr(self.recorder, "recording_token", "")
+        rec = rec if isinstance(rec, str) else ""
+        return "|".join(part for part in (cycle, rec and f"rec:{rec}") if part)
+
+    async def async_cancel_cycle(self) -> bool:
+        """Cancel the current cycle via user request (register item 753).
+
+        Stored interrupted / ``user_cancel``. A running manual recording is
+        stopped as Finish stops it (#376, #383): the run is kept for processing.
+        Returns whether a cycle (or a recording) was ended.
+        """
+        self._logger.warning("Cancelling cycle by user request")
+        # "recording" when the press only stopped a recording: the panel says so
+        # instead of "Cycle cancelled", as for Finish (PR #558 review).
+        self.last_cancel_outcome = None
+        stopped_recording = False
+        if self.recorder.is_recording:
+            self._logger.info("Cancel: stopping the active manual recording")
+            if not await self._stop_recording_for_press():
+                self.last_cancel_outcome = "recording"
+                self._notify_update()
+                return True
+            stopped_recording = True
+        # An unreadable sensor is no proof the appliance is idle: its last low
+        # reading may be stale, so the restart lockout stays (PR #558 review).
+        drawing = self._live_power_state() is None or self._sensor_drawing_now()
+        probe = self.detector.state == STATE_STARTING
+        ended = self.detector.user_cancel(drawing=drawing)
+        if ended and probe and self.detector.state != STATE_STARTING:
+            self._retire_cancelled_probe()
+        if stopped_recording and not ended:
+            self.last_cancel_outcome = "recording"
+        self._notify_update()
+        return bool(ended or stopped_recording)
+
+    def _retire_cancelled_probe(self) -> None:
+        """A start probe Cancel dropped ends no cycle, so no cycle-end close retires
+        what it owned: its pause (else user_paused and Resume stay, PR #558 review)
+        and its snapshot (a restart restored the paused probe). A switch the pause
+        turned off stays off, as at any end of a paused cycle: turning it on after
+        Cancel could restart the program."""
+        if self._is_user_paused:
+            self._user_pause_token = None
+            self._is_user_paused = False
+            self._user_pause_start = None
+            self._total_user_paused_seconds = 0.0
+            self.detector.set_verified_pause(False)
+        self._spawn_tracked(self.profile_store.async_clear_active_cycle())
 
     async def async_start_recording(self) -> None:
         """Start manual recording of a cycle."""
@@ -11674,6 +13901,8 @@ class WashDataManager:
         if self.detector.state != "off":
             self._logger.info("Forcing detector reset before recording")
             self._end_dropped_cycle()
+            # Its live card goes with it, or the phone shows two (#563).
+            self._clear_live_progress_notification()
             self.detector.reset()
             # The dropped cycle's snapshot too, or a restart would bring it back.
             try:
@@ -11681,7 +13910,22 @@ class WashDataManager:
             except Exception:  # pylint: disable=broad-exception-caught
                 self._logger.debug("Clearing the dropped cycle's snapshot raised", exc_info=True)
 
-        await self.recorder.start_recording()
+        token = uuid.uuid4().hex
+        try:
+            await self.recorder.start_recording(token=token)
+        except Exception:
+            # The recorder starts before its first save: one that raised left this
+            # recording running, and a second Start stops at the guard above. Its
+            # card and timer, unless a Stop (or a Stop and another Start) came in
+            # meanwhile (PR #558 review).
+            if self.recorder.is_recording and self.recorder.recording_token == token:
+                self._on_recording_started()
+                self._notify_update()
+            raise
+        # A Start that waited on the snapshot clear above may find another Start's
+        # recording running: that one sends its own card (PR #558 review).
+        if self.recorder.is_recording and self.recorder.recording_token == token:
+            self._on_recording_started()
         self._notify_update()
 
     async def async_stop_recording(self) -> None:
@@ -11689,7 +13933,7 @@ class WashDataManager:
         if not self.recorder.is_recording:
             return
 
-        await self.recorder.stop_recording()
+        await self._stop_recording_and_card()
         self._notify_update()
 
     def clear_manual_program(self) -> None:
@@ -11719,6 +13963,7 @@ class WashDataManager:
         self._matched_profile_duration = None
         if state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING):
             self._current_program = "detecting..."
+            self._sync_detector_commit()
             self._last_phase_estimate_time = None
             if state == STATE_RUNNING:
                 self._update_estimates()  # Trigger immediate re-detection attempt
