@@ -64,6 +64,26 @@ jobs:
                   .catch(e => { if (e.status !== 404) throw e; });
               }
             }
+            // A notice from an attempt that never closed the issue (a read failed
+            // after it was posted) is withdrawn once the issue is kept: it still
+            // tells the author to open a new one. One followed by a close stays
+            // (PR #558 review).
+            async function withdrawStaleNotices(number) {
+              const all = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const stale = all.filter(isNotice);
+              if (!stale.length) return;
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const firstAt = Math.min(...stale.map(c => Date.parse(c.created_at) || 0));
+              if (events.some(e => e.event === 'closed' && (Date.parse(e.created_at) || 0) >= firstAt)) return;
+              for (const c of stale) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id })
+                  .catch(e => { if (e.status !== 404) throw e; });
+              }
+            }
             const EXEMPT = ['OWNER', 'MEMBER', 'COLLABORATOR'];
             const SWEEP_DAYS = 7;
 
@@ -119,7 +139,7 @@ jobs:
                 const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
                 if (m) { fence = m[1]; continue; }
                 const open = line.match(/^ {0,3}<!--/);
-                if (open) { comment = !line.slice(open[0].length).includes('-->'); continue; }
+                if (open) { comment = !line.includes('-->'); continue; }
                 kept.push(line);
               }
               return kept.join('\n');
@@ -173,6 +193,7 @@ jobs:
                 const verdict = usedTemplate(issue);
                 if (verdict.used) {
                   console.log(`#${issue.number}: template detected (label=${verdict.hasTemplateLabel}, headings=${verdict.headings}) - leaving open.`);
+                  if (context.eventName === 'schedule') await withdrawStaleNotices(issue.number);
                   continue;
                 }
 
@@ -191,6 +212,7 @@ jobs:
                   })).data;
                   if (fresh.state !== 'open' || labelNames(fresh).length > 0 || usedTemplate(fresh).used) {
                     console.log(`#${issue.number}: changed since the sweep listed it - leaving it.`);
+                    if (fresh.state === 'open') await withdrawStaleNotices(issue.number);
                     continue;
                   }
                   // A maintainer's comment is a touch too: /fine clears the only label
@@ -511,7 +533,7 @@ jobs:
                 const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
                 if (m) { fence = m[1]; continue; }
                 const open = line.match(/^ {0,3}<!--/);
-                if (open) { comment = !line.slice(open[0].length).includes('-->'); continue; }
+                if (open) { comment = !line.includes('-->'); continue; }
                 kept.push(line);
               }
               return kept.join('\n');

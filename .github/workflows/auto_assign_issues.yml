@@ -74,7 +74,7 @@ jobs:
                   const m = line.match(/^ {0,3}(`{3,}(?!.*`)|~{3,})/);
                   if (m) { fence = m[1]; continue; }
                   const open = line.match(/^ {0,3}<!--/);
-                  if (open) { comment = !line.slice(open[0].length).includes('-->'); continue; }
+                  if (open) { comment = !line.includes('-->'); continue; }
                   kept.push(line);
                 }
                 return kept.join('\n');

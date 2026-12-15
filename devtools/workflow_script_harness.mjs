@@ -26,6 +26,8 @@
  *         the first): another run, or a maintainer, writing while this one runs.
  *         A ``github.paginate`` call is one listing: both comment hooks apply
  *         after its last page.
+ *   after_comments_set: applied to the item at the same listing (the author edits
+ *         the item while its comments are read).
  *   vanish_after_listing: the item's comments are deleted right after each listing
  *         (another run cleaning up): a later delete of one is a 404.
  *   fail: { method: status } makes that call on the item throw (a 503, say), before
@@ -77,6 +79,7 @@ for (const it of spec.items || []) {
     after_read: it.after_read || null,
     after_comments: it.after_comments || null,
     after_comments_at: it.after_comments_at || 1,
+    after_comments_set: it.after_comments_set || null,
     vanish_after_listing: !!it.vanish_after_listing,
     // Applied right after the script comments on the item: a maintainer labelling
     // the issue while the notice is posted.
@@ -152,6 +155,10 @@ const afterCommentListing = it => {
       });
     }
     it.after_comments = null;
+  }
+  if (it.after_comments_set && it.listings >= it.after_comments_at) {
+    Object.assign(it, it.after_comments_set);
+    it.after_comments_set = null;
   }
 };
 const issueView = it => ({
