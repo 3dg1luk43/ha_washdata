@@ -6137,8 +6137,7 @@ class ProfileStore:
             if not changed:
                 return False
             self._data["maintenance_baselines"] = baselines
-            self._delayed_save_pending = True
-            self._store.async_delay_save(self._data_for_delayed_write, _BURST_SAVE_DELAY_S)
+            self.schedule_save()
             return True
         except Exception:  # noqa: BLE001
             self._logger.debug("Maintenance baseline sync failed", exc_info=True)
@@ -7840,8 +7839,7 @@ class ProfileStore:
         if required and self.retired:
             raise StoreRetiredError
         if time.monotonic() < getattr(self, "_coalesce_until", 0.0):
-            self._delayed_save_pending = True
-            self._store.async_delay_save(self._data_for_delayed_write, _BURST_SAVE_DELAY_S)
+            self.schedule_save()
             return
         self._delayed_save_pending = False
         try:
@@ -7851,6 +7849,14 @@ class ProfileStore:
             # retirement flush writes it before the replacement loads (PR #558 review).
             self._delayed_save_pending = True
             raise
+
+    def schedule_save(self) -> None:
+        """Write the store with a debounced save: after a short delay, by HA's final
+        write at shutdown, and by :meth:`async_flush_saves` and retirement until
+        then. Also what keeps a change whose own save failed from being lost to a
+        reload (PR #558 review)."""
+        self._delayed_save_pending = True
+        self._store.async_delay_save(self._data_for_delayed_write, _BURST_SAVE_DELAY_S)
 
     def _data_for_delayed_write(self) -> JSONDict:
         """What a debounced write serialises: the store as it is when it fires."""

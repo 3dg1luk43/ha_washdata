@@ -572,7 +572,7 @@ class StoreBridge:
     async def _mark_shared(self, marks: list[tuple[str, str, str, str]]) -> None:
         """Record ``(local id, store cycle id, store program id, program)`` on each
         shared local cycle, then save once. The share already succeeded, so a failed
-        save only costs the marker."""
+        save is not reported; it stays pending for a later write."""
         await self._save_markers([
             (local_id, {"cycle_id": store_id, "profile_id": p_id, "program": program})
             for local_id, store_id, p_id, program in marks
@@ -592,6 +592,11 @@ class StoreBridge:
             await ps.async_save()
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Could not save the store-share markers: %s", exc)
+            # Kept pending, or a reload loses the marker and a renamed program
+            # shares the cycle again; the share itself stands (PR #558 review).
+            schedule = getattr(ps, "schedule_save", None)
+            if callable(schedule):
+                schedule()
 
     def _marker_store(self) -> Any:
         """The store a share's markers belong in: this bridge's, or when its entry

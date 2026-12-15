@@ -78,6 +78,11 @@ TAG_MAX = 24
 INPUT_NAME_MAX = 60
 INPUT_DESCRIPTION_MAX = 300
 
+# Values Home Assistant's ``Blueprint`` may visit in one template: it collects the
+# ``!input`` tags by walking every alias again, so a few shared lists nested ten
+# deep are billions of visits. A library template has a few hundred.
+MAX_WALK = 100_000
+
 FETCH_TIMEOUT_S = 15
 CACHE_TTL_S = 6 * 3600
 ERROR_TTL_S = 60
@@ -292,6 +297,36 @@ def _as_saved(data: Any) -> Any:
     return Blueprint(data, expected_domain="automation", schema=BLUEPRINT_SCHEMA).data
 
 
+def _walk_within(data: Any, limit: int = MAX_WALK) -> bool:
+    """Whether walking ``data`` as ``Blueprint`` does (each mapping value and list
+    item, a shared one each time it appears) stays within ``limit`` values. Each
+    shared container is sized once, so this check itself is linear. A container
+    inside itself, or nesting past Python's limit, raises ``RecursionError``, as
+    that walk does (PR #558 review)."""
+    sizes: dict[int, int] = {}
+    open_: set[int] = set()
+
+    def size(obj: Any) -> int:
+        if not isinstance(obj, (dict, list)):
+            return 1
+        key = id(obj)
+        if key in sizes:
+            return sizes[key]
+        if key in open_:
+            raise RecursionError("a container inside itself")
+        open_.add(key)
+        total = 1
+        for child in obj.values() if isinstance(obj, dict) else obj:
+            total += size(child)
+            if total > limit:
+                break
+        open_.discard(key)
+        sizes[key] = total
+        return total
+
+    return size(data) <= limit
+
+
 def installed_state(folder: str, item: dict[str, Any]) -> str | None:
     """Whether HA's copy of a library template is this exact version. Blocking.
 
@@ -310,6 +345,8 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
         want = yaml.load(item.get("yaml") or "", Loader=_TemplateLoader)  # noqa: S506 (a SafeLoader)
         if item.get("source_url"):
             want["blueprint"]["source_url"] = item["source_url"]
+        if not _walk_within(want):
+            return None
         want = _as_saved(want)
     except Exception:  # pylint: disable=broad-exception-caught
         return None
@@ -333,7 +370,13 @@ def installed_state(folder: str, item: dict[str, Any]) -> str | None:
     except UnicodeDecodeError:
         return "different"  # readable, but not a copy HA can load (round 18)
     try:
-        have = _as_saved(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506 (a SafeLoader)
+        have = yaml.load(text, Loader=_TemplateLoader)  # noqa: S506 (a SafeLoader)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return "different"
+    try:
+        if not _walk_within(have):
+            return None  # too costly to judge: this item only (PR #558 review)
+        have = _as_saved(have)
     except Exception:  # pylint: disable=broad-exception-caught
         return "different"
     try:

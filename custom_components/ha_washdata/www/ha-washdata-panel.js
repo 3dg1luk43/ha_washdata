@@ -9416,6 +9416,8 @@ class HaWashdataPanel extends HTMLElement {
     await this._busyRun('pg-sweep-apply', async () => {
       try {
         await this._ws({ type: `${_DOMAIN}/set_options`, entry_id: dev.entry_id, options: { [paramKey]: +val } });
+        // Another appliance shown by now: its saved baseline is not this one's (PR #558 review).
+        if (!this._isActiveEntry(dev.entry_id)) return;
         this._foldSavedOpts({ [paramKey]: +val });
         // Reflect the applied value in the graph above immediately (the live
         // reload is async), so Optimize -> Apply drives the same single graph.

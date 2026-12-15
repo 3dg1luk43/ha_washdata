@@ -1284,7 +1284,8 @@ def panel_in_sidebar(hass: HomeAssistant) -> bool:
 
 
 async def async_set_panel_in_sidebar(
-    hass: HomeAssistant, shown: bool, *, retry: bool = False
+    hass: HomeAssistant, shown: bool, *, retry: bool = False,
+    saved: list[bool] | None = None,
 ) -> bool:
     """#547: store the sidebar choice and apply it to the registered panel now.
 
@@ -1294,6 +1295,9 @@ async def async_set_panel_in_sidebar(
     ``retry``: write the saved choice again if it still failed to apply, read
     under the lock, ``shown`` ignored: a newer save that applied meanwhile is not
     reversed by a choice read before the wait (PR #558 review).
+    ``saved``, when given, gets whether this call's write reached the disk, so a
+    caller tells "not saved" from "saved but not applied" when the saved choice
+    already equalled this one (PR #558 review).
     """
     # One save at a time, through its read-back and registration: an older save
     # resuming after a newer one applied its stale choice to the sidebar (PR
@@ -1304,10 +1308,12 @@ async def async_set_panel_in_sidebar(
             if not sidebar_apply_pending(hass):
                 return True
             shown = panel_in_sidebar(hass)
-        return await _async_set_panel_in_sidebar_locked(hass, shown)
+        return await _async_set_panel_in_sidebar_locked(hass, shown, saved)
 
 
-async def _async_set_panel_in_sidebar_locked(hass: HomeAssistant, shown: bool) -> bool:
+async def _async_set_panel_in_sidebar_locked(
+    hass: HomeAssistant, shown: bool, saved: list[bool] | None = None
+) -> bool:
     await async_load_panel_config(hass)
     # Staged, not published: a panel registering during the save reads the
     # previous choice, and a failed save leaves nothing to restore (PR #558 review).
@@ -1327,9 +1333,13 @@ async def _async_set_panel_in_sidebar_locked(hass: HomeAssistant, shown: bool) -
         # Not saved: the previous choice stays, so a later save of another panel
         # setting cannot persist this one (PR #558 review).
         _LOGGER.warning("Could not save the WashData sidebar choice", exc_info=True)
+        if saved is not None:
+            saved.append(False)
         return False
     finally:
         hass.data.pop(_SIDEBAR_STAGED_KEY, None)
+    if saved is not None:
+        saved.append(True)
     # Published in the panel config as it is now: a panel save during the await
     # may have replaced it (PR #558 review).
     _panel_data(hass).setdefault("panel", {})["show_in_sidebar"] = bool(shown)

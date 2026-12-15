@@ -77,8 +77,12 @@ def _power_sensor_error(hass: Any, entity_id: Any) -> str | None:
     return None
 
 
+_STRUCTURAL_KEYS = (CONF_DEVICE_TYPE, CONF_POWER_SENSOR, CONF_MIN_POWER)
+
+
 def _merge_structural_options(
-    entry: config_entries.ConfigEntry, user_input: dict[str, Any]
+    entry: config_entries.ConfigEntry, user_input: dict[str, Any],
+    at_open: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Merge the three structural tunables into the existing options.
 
@@ -86,13 +90,28 @@ def _merge_structural_options(
     is deliberately NOT spread in. Also strip identity/data-only keys that legacy
     entries may have leaked into options (e.g. ``CONF_NAME`` from the old
     data-spread bug) so they don't persist there.
+
+    ``at_open``: the values the form opened with. A field left as it opened keeps
+    the entry's current value: another flow or a panel save may have changed it
+    since, and a form opened for the sidebar box put the old one back (PR #558
+    review).
     """
     preserved = {k: v for k, v in entry.options.items() if k != CONF_NAME}
+    merged = dict(preserved)
+    for key in _STRUCTURAL_KEYS:
+        if at_open is not None and key in preserved and user_input[key] == at_open.get(key):
+            continue
+        merged[key] = user_input[key]
+    return merged
+
+
+def _structural_at_open(entry: config_entries.ConfigEntry) -> dict[str, Any]:
+    """The structural values a fresh form shows (see :func:`_structural_schema`)."""
     return {
-        **preserved,
-        CONF_DEVICE_TYPE: user_input[CONF_DEVICE_TYPE],
-        CONF_POWER_SENSOR: user_input[CONF_POWER_SENSOR],
-        CONF_MIN_POWER: user_input[CONF_MIN_POWER],
+        CONF_NAME: entry.title,
+        CONF_DEVICE_TYPE: _resolve_options_first(entry, CONF_DEVICE_TYPE, DEFAULT_DEVICE_TYPE),
+        CONF_POWER_SENSOR: _resolve_options_first(entry, CONF_POWER_SENSOR, ""),
+        CONF_MIN_POWER: _resolve_options_first(entry, CONF_MIN_POWER, DEFAULT_MIN_POWER),
     }
 
 
@@ -112,9 +131,8 @@ async def _record_structural_changes(
     # pylint: disable-next=import-outside-toplevel
     from .ws_api import _record_option_changes
 
-    keys = (CONF_DEVICE_TYPE, CONF_POWER_SENSOR, CONF_MIN_POWER)
     await _record_option_changes(
-        hass, entry, {k: new_options[k] for k in keys if k in new_options}, "reconfigure",
+        hass, entry, {k: new_options[k] for k in _STRUCTURAL_KEYS if k in new_options}, "reconfigure",
         before=before,
     )
 
@@ -316,6 +334,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self._config_entry = config_entry
         # The sidebar choice this form showed (#547), set when it is built.
         self._sidebar_at_open: bool | None = None
+        # The name and structural fields it first showed: only a field changed
+        # from these is written (PR #558 review).
+        self._structural_at_open: dict[str, Any] | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -350,16 +371,19 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 # The saved choice is read under the save lock (PR #558 review).
                 shown = user_input.get("show_in_sidebar")
                 applied = True
+                saved: list[bool] = []
                 if isinstance(shown, bool) and shown != self._sidebar_at_open:
-                    applied = await async_set_panel_in_sidebar(self.hass, shown)
+                    applied = await async_set_panel_in_sidebar(self.hass, shown, saved=saved)
                 elif isinstance(shown, bool) and sidebar_apply_pending(self.hass):
                     applied = await async_set_panel_in_sidebar(self.hass, shown, retry=True)
                 if not applied:
                     errors["base"] = "unknown"  # the sidebar did not change (PR #558 review)
-                    # Decided by this submission alone: a pending flag can be an
-                    # earlier choice's. Saved (failed only to apply), the saved
-                    # choice is this one and shows; refused, it stays (PR #558 review).
-                    keep_edit = panel_in_sidebar(self.hass) is not shown
+                    # Decided by this submission's own write: a pending flag can be
+                    # an earlier choice's, and the saved choice may already equal
+                    # this one while HA's own setting hides the panel. Saved (failed
+                    # only to apply), the saved choice is this one and shows;
+                    # refused, it stays (PR #558 review).
+                    keep_edit = saved != [True]
             if not errors:
                 new_name = str(user_input.get(CONF_NAME, "")).strip()
                 # pylint: disable-next=import-outside-toplevel
@@ -372,17 +396,22 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     # Under the lock a panel save takes.
                     before = _options_before(entry)
                     self.hass.config_entries.async_update_entry(
-                        entry, options=_merge_structural_options(entry, user_input)
+                        entry, options=_merge_structural_options(
+                            entry, user_input, self._structural_at_open
+                        )
                     )
                     await _record_structural_changes(self.hass, entry, entry.options, before)
                     # Read after that await: a write landing during it is kept.
                     new_options = dict(entry.options)
-                if new_name and new_name != entry.title:
+                opened_name = (self._structural_at_open or {}).get(CONF_NAME)
+                if new_name and new_name != entry.title and new_name != opened_name:
                     # HA convention: the entry title carries the display name; do NOT
                     # write it into entry.data (matches the reconfigure flow).
                     self.hass.config_entries.async_update_entry(entry, title=new_name)
                 return self.async_create_entry(title="", data=new_options)
 
+        if self._structural_at_open is None:
+            self._structural_at_open = _structural_at_open(entry)
         await async_load_panel_config(self.hass)
         # A sidebar edit kept back by another field's error stays on the form, and
         # its baseline stays the one it was edited against, so the resubmit still

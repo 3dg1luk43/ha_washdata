@@ -1950,6 +1950,11 @@ class StoreClient:
                     committed_unconfirmed.add(len(results) - 1)
             else:
                 results.append(cid or None)
+            if not cid and should_cancel is not None and should_cancel():
+                # Cancelled while the item's last request was pending, which then
+                # failed: no request after it read the cancel, which wins over the
+                # failure as before any other request (PR #558 review).
+                cancel_seen["on"] = True
             if cid:
                 cycle_ids.append(cid)
                 # A cycle whose first write went unanswered and whose retry found it

@@ -371,6 +371,34 @@ test('drawer/optimize: Apply best saves the setting the sweep ran on', async ({ 
   expect(calls[calls.length - 1].options).toEqual({ off_delay: 240 });
 });
 
+// PR #558 review: an Apply that lands after a switch to another appliance wrote its
+// value into that appliance's saved baseline, so a later edit there to the same
+// value was left out of Save.
+test('drawer/optimize: an Apply that lands after a device switch leaves the other device alone', async ({ page }) => {
+  await clickTab(page, 'playground');
+  await page.locator('.wd-pg-subtabs button[data-subtab="sweep"]').click();
+  const after = await page.evaluate(async () => {
+    const el = document.querySelector('ha-washdata-panel') as any;
+    el._pgSweepNew = { param: 'off_delay', objective: 'match_accuracy', points: [], best_value: 180, current_value: 120 };
+    window.confirm = () => true;
+    const real = el._ws.bind(el);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => { release = r; });
+    el._ws = (msg: any) => (msg.type === 'ha_washdata/set_options' ? held.then(() => real(msg)) : real(msg));
+    const run = el._pgApplySweepValue(180);
+    // The user switches to the dryer and stages a cascade fix there.
+    el._devices = [...el._devices, { ...el._devices[0], entry_id: 'test-entry-002', name: 'Dryer' }];
+    el._selIdx = el._devices.length - 1;
+    el._opts = { off_delay: 300 };
+    el._preCascadeOpts = { off_delay: 300 };
+    el._pgParamOverrides = {};
+    release();
+    await run;
+    return { opts: el._opts.off_delay, pre: el._preCascadeOpts.off_delay, sim: el._pgParamOverrides.off_delay ?? null };
+  });
+  expect(after).toEqual({ opts: 300, pre: 300, sim: null });
+});
+
 test('drawer/optimize: a sweep that finishes after the setting changed is not shown under it', async ({ page }) => {
   await clickTab(page, 'playground');
   const kept = await page.evaluate(async () => {

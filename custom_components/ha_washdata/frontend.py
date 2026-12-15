@@ -913,8 +913,9 @@ def ha_sidebar_override(hass: HomeAssistant) -> bool | None:
 async def async_persist_ha_sidebar_override(hass: HomeAssistant) -> bool:
     """Write HA's panel settings now and read them back, when a removal of its
     sidebar setting is owed (``_clear_ha_sidebar_override``). False when the file
-    still carries WashData's ``show_in_sidebar`` (HA's Store logs a failed write and
-    returns normally); the removal stays owed for the retry. Never raises."""
+    still carries WashData's ``show_in_sidebar`` or is missing (HA's Store logs a
+    failed write and returns normally); the removal stays owed for the retry.
+    Never raises."""
     if not hass.data.get(_HA_OVERRIDE_SAVE_OWED_KEY):
         return True
     try:
@@ -932,7 +933,12 @@ async def async_persist_ha_sidebar_override(hass: HomeAssistant) -> bool:
         on_disk = await Store(
             hass, store.version, store.key, minor_version=getattr(store, "minor_version", 1)
         ).async_load()
-        ours = on_disk.get(PANEL_URL_PATH) if isinstance(on_disk, dict) else None
+        if not isinstance(on_disk, dict):
+            # No file: the write that should have made it failed, and replaced HA's
+            # own delayed save of the same settings (PR #558 review). A saved empty
+            # mapping reads back as {}.
+            raise RuntimeError("HA's panel settings were not written")
+        ours = on_disk.get(PANEL_URL_PATH)
         if isinstance(ours, dict) and "show_in_sidebar" in ours:
             raise RuntimeError("HA's panel settings did not reach the disk")
     except Exception as exc:  # pylint: disable=broad-exception-caught
