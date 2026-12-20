@@ -475,6 +475,26 @@ _NON_PRICE_UNITS = frozenset(
     {"w", "kw", "mw", "wh", "kwh", "mwh", "va", "kva", "varh", "a", "ma", "v", "mv"}
 )
 
+# Price units whose amount is a hundredth of the currency: a Tibber sensor in
+# ct/kWh would otherwise cost every cycle 100x (#570).
+_SUBUNIT_PRICE_UNITS = frozenset({"ct", "cent", "cents", "c", "p", "pence", "öre", "øre", "rp"})
+
+
+def _price_per_kwh(state: Any) -> float | None:
+    """A price state's value in currency per kWh, or None when it is not numeric.
+
+    Only the "ct/kWh"-style subunit is rescaled; any other unit is taken as
+    already being currency per kWh, as before.
+    """
+    try:
+        value = float(state.state)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    unit = str(state.attributes.get("unit_of_measurement") or "").strip().lower()
+    if unit.split("/", 1)[0].strip() in _SUBUNIT_PRICE_UNITS:
+        value /= 100.0
+    return value
+
 
 # "Not passed", where None is a real value (an unmatched cycle's program).
 _UNSET: Any = object()
@@ -4189,9 +4209,8 @@ class WashDataManager:
         new_state = event.data.get("new_state")
         if new_state is None:
             return
-        try:
-            price = float(new_state.state)
-        except (ValueError, TypeError, OverflowError):
+        price = _price_per_kwh(new_state)
+        if price is None:
             # unknown/unavailable/non-numeric: carry the last known price forward
             # rather than charging the cycle at zero for the outage.
             return
@@ -7484,16 +7503,12 @@ class WashDataManager:
         if price_entity:
             state = self.hass.states.get(price_entity)
             if state is not None:
-                try:
-                    value = float(state.state)
-                except (ValueError, TypeError, OverflowError):
-                    pass
-                else:
-                    # A non-finite reading is treated as no reading, exactly like an
-                    # unparseable one: returning it would freeze an infinite cost
-                    # onto the cycle (register item 211).
-                    if math.isfinite(value):
-                        return value
+                value = _price_per_kwh(state)
+                # A non-finite reading is treated as no reading, exactly like an
+                # unparseable one: returning it would freeze an infinite cost
+                # onto the cycle (register item 211).
+                if value is not None and math.isfinite(value):
+                    return value
         static = options.get(CONF_ENERGY_PRICE_STATIC)
         if static is not None:
             try:
@@ -7535,9 +7550,8 @@ class WashDataManager:
             start_ts = start.timestamp()
             rows: list[tuple[float, float]] = []
             for state in res.get(entity_id, []) or []:
-                try:
-                    price = float(state.state)
-                except (ValueError, TypeError, OverflowError):
+                price = _price_per_kwh(state)
+                if price is None:
                     # unknown/unavailable: the previous price stays in force.
                     continue
                 ts = state.last_changed.timestamp()

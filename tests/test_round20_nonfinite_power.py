@@ -225,10 +225,11 @@ def test_every_power_reading_site_routes_through_the_helper() -> None:
     bare = [
         m.start() for m in re.finditer(r"float\((?:new_|old_)?state\.state\)", src)
     ]
-    # Four known-and-documented exceptions remain: the energy meter, the spot
-    # price, the dynamic-price listener and the recorder price backfill (#426).
-    assert len(bare) == 4, (
-        f"expected only the 4 energy/price readers to parse a state directly, "
+    # Two known-and-documented exceptions remain: the energy meter and
+    # _price_per_kwh, which the spot price, the dynamic-price listener and the
+    # recorder price backfill (#426) share since #570.
+    assert len(bare) == 2, (
+        f"expected only the 2 energy/price readers to parse a state directly, "
         f"found {len(bare)}; a power reading must go through _finite_power"
     )
 

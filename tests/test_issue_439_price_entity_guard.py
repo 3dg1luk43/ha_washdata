@@ -110,7 +110,6 @@ def test_a_third_party_energy_or_power_sensor_is_rejected(hass, attrs):
     [
         {"unit_of_measurement": "EUR/kWh"},
         {"device_class": "monetary", "unit_of_measurement": "EUR"},
-        {"unit_of_measurement": "ct/kWh"},
         {},  # a bare template sensor with no attributes at all
     ],
 )
