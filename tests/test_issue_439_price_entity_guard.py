@@ -106,20 +106,21 @@ def test_a_third_party_energy_or_power_sensor_is_rejected(hass, attrs):
 
 
 @pytest.mark.parametrize(
-    "attrs",
+    ("attrs", "expected"),
     [
-        {"unit_of_measurement": "EUR/kWh"},
-        {"device_class": "monetary", "unit_of_measurement": "EUR"},
-        {},  # a bare template sensor with no attributes at all
+        ({"unit_of_measurement": "EUR/kWh"}, 0.42),
+        ({"device_class": "monetary", "unit_of_measurement": "EUR"}, 0.42),
+        ({"unit_of_measurement": "ct/kWh"}, 0.0042),  # cents, rescaled (#570)
+        ({}, 0.42),  # a bare template sensor with no attributes at all
     ],
 )
-def test_a_real_tariff_sensor_still_outranks_the_static_price(hass, attrs):
+def test_a_real_tariff_sensor_still_outranks_the_static_price(hass, attrs, expected):
     entry = _entry(energy_price_entity="sensor.tariff")
     mgr = _manager(hass, entry)
     hass.states.async_set("sensor.tariff", "0.42", attrs)
 
     assert mgr._price_entity_id() == "sensor.tariff"
-    assert mgr._resolve_energy_price() == pytest.approx(0.42)
+    assert mgr._resolve_energy_price() == pytest.approx(expected)
 
 
 def test_an_entity_ha_has_not_loaded_yet_is_not_rejected(hass):

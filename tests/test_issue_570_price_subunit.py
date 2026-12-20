@@ -62,7 +62,7 @@ def test_a_currency_price_entity_is_unchanged(hass):
 
 @pytest.mark.parametrize(
     ("unit", "expected"),
-    [("ct/kWh", 0.25), ("c/kWh", 0.25), ("p/kWh", 0.25), ("öre/kWh", 0.25),
+    [("ct/kWh", 0.25), ("c/kWh", 0.25), ("p/kWh", 0.25), ("öre/kWh", 0.25), ("¢/kWh", 0.25),
      ("EUR/kWh", 25.0), (None, 25.0)],
 )
 def test_recorder_and_listener_states_are_rescaled_the_same_way(unit, expected):

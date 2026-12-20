@@ -477,7 +477,7 @@ _NON_PRICE_UNITS = frozenset(
 
 # Price units whose amount is a hundredth of the currency: a Tibber sensor in
 # ct/kWh would otherwise cost every cycle 100x (#570).
-_SUBUNIT_PRICE_UNITS = frozenset({"ct", "cent", "cents", "c", "p", "pence", "öre", "øre", "rp"})
+_SUBUNIT_PRICE_UNITS = frozenset({"ct", "cent", "cents", "c", "p", "pence", "öre", "øre", "rp", "¢"})
 
 
 def _price_per_kwh(state: Any) -> float | None:
