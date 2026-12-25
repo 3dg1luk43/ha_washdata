@@ -237,3 +237,38 @@ async def test_555_final_message_is_cleared_after_a_restart(
     await _open_door(hass)
 
     assert len(_clears(calls, live)) == 1, [c.data for c in calls]
+
+
+async def test_unloaded_in_the_end_wait_clears_the_555_final_message(
+    hass: HomeAssistant, setup_washdata_entry, freezer
+) -> None:
+    """#577: a door opened while the run is quiet means the load is out, so the
+    cycle ends without Clean. There is no later unload to clear the #555 final
+    message, so the end clears it."""
+    hass.states.async_set(DOOR, "off")
+    calls = async_mock_service(hass, "notify", "mobile_app_phone")
+    entry = await setup_washdata_entry(
+        power_sensor=POWER,
+        options={**WITH_DOOR, CONF_NOTIFY_LIVE_REPLACES_CARDS: True},
+    )
+    mgr = hass.data[DOMAIN][entry.entry_id]
+    await _cycle(hass, freezer)
+    cycles = mgr.profile_store.get_past_cycles()
+    await mgr.profile_store.create_profile("Cotton", cycles[-1]["id"])
+    if mgr.is_clean_state:
+        mgr.mark_unloaded("test setup")
+    await hass.async_block_till_done()
+    calls.clear()
+
+    await _feed(hass, freezer, 500, 900)
+    await _feed(hass, freezer, 0, 30)  # quiet: the run has stopped
+    await _open_door(hass)
+    await _feed(hass, freezer, 0, 30)
+    hass.states.async_set(DOOR, "off")
+    await hass.async_block_till_done()
+    await _feed(hass, freezer, 0, 600)
+
+    live = mgr._live_notification_tag
+    assert not mgr.is_clean_state
+    on_live = _on_tag(calls, live)
+    assert on_live and on_live[-1].data.get("message") == CLEAR, [c.data for c in on_live]

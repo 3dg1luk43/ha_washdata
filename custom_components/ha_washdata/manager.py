@@ -907,8 +907,9 @@ class WashDataManager:
         # mid-cycle; closing it ends the pause) or PAUSE_SOURCE_USER (the Pause
         # button; sticky). None while not paused (the setter resets it).
         self._pause_source: str | None = None
-        # #577: the door was opened while the run was quiet (PAUSED or ENDING): at
-        # this cycle's end the load is already out, so no Clean state.
+        # #577: the door was opened while the appliance was quiet (below Stop) and
+        # it has not run since: at this cycle's end the load is already out, so
+        # no Clean state.
         self._door_opened_in_quiet: bool = False
         self._pause_cuts_power: bool = bool(
             config_entry.options.get(CONF_PAUSE_CUTS_POWER, False)
@@ -4343,7 +4344,8 @@ class WashDataManager:
                 self._notify_update()
             elif self.detector.state in (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING):
                 # Door opened during active cycle → soft pause confirmation
-                if self.detector.state in (STATE_PAUSED, STATE_ENDING):
+                if self._current_power < float(self.detector.config.stop_threshold_w):
+                    # Opened on a quiet appliance: unloading, unless it runs again.
                     self._door_opened_in_quiet = True
                 self.detector.set_verified_pause(True)
                 if not self._is_user_paused:
@@ -5627,15 +5629,13 @@ class WashDataManager:
         # tumble may be a single report. Passive, detection never sees it.
         self._track_tumble(power, now)
 
-        if (
-            self._pause_source == PAUSE_SOURCE_DOOR
-            and power >= float(self.detector.config.start_threshold_w)
-        ):
-            # Running again with the door paused: its close was missed (#577). It
-            # drew power with the door shut, so the open was no unload. Ahead of
-            # the throttle, which drops most readings while the run is high.
+        if power >= float(self.detector.config.start_threshold_w):
+            # Running again: the door opened in a quiet spell was no unload, and a
+            # door pause still open missed its close (#577). Ahead of the
+            # throttle, which drops most readings while the run is high.
             self._door_opened_in_quiet = False
-            self._clear_door_pause("power is back")
+            if self._pause_source == PAUSE_SOURCE_DOOR:
+                self._clear_door_pause("power is back")
 
         # Throttle updates to avoid CPU overload on noisy sensors.
         # Low-power readings bypass throttling when:
@@ -8957,6 +8957,9 @@ class WashDataManager:
                 "Cycle ended after the door was opened in its end wait: not entering "
                 "Clean state"
             )
+            if live_phones and not tail_failed:
+                # Already unloaded: what the unload would clear goes now (#573).
+                self._send_tag_clear(self._live_notification_tag, services=list(live_phones))
         elif self._door_sensor_entity:
             door_state = self.hass.states.get(self._door_sensor_entity)
             if door_state and door_state.state == "off":  # binary_sensor: off = closed
