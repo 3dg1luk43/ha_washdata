@@ -1408,7 +1408,7 @@
       "doc": "With a Door Sensor Entity, a door held open for the dwell time below while the power is low ends the cycle instead of pausing it. In a paused cycle this happens only once the recognised program is nearly finished, so a pause mid-program stays a pause."
     },
     "door_sensor_entity": {
-      "doc": "Optional door sensor. Shows when the appliance was opened to unload after a cycle.",
+      "doc": "Optional door sensor. Shows when the appliance was opened to unload after a cycle. Opened during a cycle, it pauses the cycle until the door closes.",
       "label": "Door Sensor Entity"
     },
     "enable_ml_models": {

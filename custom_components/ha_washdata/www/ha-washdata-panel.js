@@ -355,7 +355,7 @@ const _SETTINGS_SECTIONS = [
     ] },
     { sub: 'Door & Pause', fields: [
       { key: 'door_sensor_entity', label: 'Door Sensor Entity', basic: true, type: 'entity', domain: 'binary_sensor',
-        doc: 'Optional door sensor. Shows when the appliance was opened to unload after a cycle.' },
+        doc: 'Optional door sensor. Shows when the appliance was opened to unload after a cycle. Opened during a cycle, it pauses the cycle until the door closes.' },
       { key: 'door_opens_at_end', label: 'Opening the Door Ends the Cycle', type: 'checkbox',
         doc: 'With a Door Sensor Entity, a door held open for the dwell time below while the power is low ends the cycle instead of pausing it. In a paused cycle this happens only once the recognised program is nearly finished, so a pause mid-program stays a pause.' },
       { key: 'door_end_dwell_seconds', label: 'Door-Open End Dwell', unit: 's', type: 'number', min: 1, def: 60,
