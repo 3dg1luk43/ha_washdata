@@ -429,6 +429,12 @@ _SENSOR_SWAP_BLOCKED_STATES = frozenset(
 # (nothing has run yet), so a door opened while loading is a pause as before.
 _DOOR_END_STATES = frozenset({STATE_RUNNING, STATE_PAUSED, STATE_ENDING})
 
+# #577: who set a user pause. The door's ends when the door closes (or power comes
+# back); the Pause button's stays until Resume.
+PAUSE_SOURCE_DOOR = "door"
+PAUSE_SOURCE_USER = "user"
+PAUSE_SOURCES = frozenset({PAUSE_SOURCE_DOOR, PAUSE_SOURCE_USER})
+
 # #478: the live triggers whose announcement the snapshot keeps (trigger_marks).
 _MARKED_TRIGGERS = frozenset({
     TRIGGER_PROGRAM_RECOGNISED, TRIGGER_PHASE_STARTED,
@@ -892,6 +898,13 @@ class WashDataManager:
         self._resume_power_pending: object | None = None
         self._total_user_paused_seconds: float = 0.0
         self._user_paused_flag: bool = False
+        # #577: who set the open pause: PAUSE_SOURCE_DOOR (the door opened
+        # mid-cycle; closing it ends the pause) or PAUSE_SOURCE_USER (the Pause
+        # button; sticky). None while not paused (the setter resets it).
+        self._pause_source: str | None = None
+        # #577: the door was opened while the run was quiet (PAUSED or ENDING): at
+        # this cycle's end the load is already out, so no Clean state.
+        self._door_opened_in_quiet: bool = False
         self._pause_cuts_power: bool = bool(
             config_entry.options.get(CONF_PAUSE_CUTS_POWER, False)
         )
@@ -2788,15 +2801,31 @@ class WashDataManager:
                     }
 
                     # Restore user-pause state from snapshot.
-                    self._is_user_paused = bool(
-                        active_snapshot_to_restore.get("is_user_paused", False)
-                    )
                     _pause_start_raw = active_snapshot_to_restore.get("user_pause_start")
-                    self._user_pause_start = (
+                    _restored_pause_start = (
                         dt_util.parse_datetime(_pause_start_raw)
                         if isinstance(_pause_start_raw, str) and _pause_start_raw
                         else None
                     )
+                    _restored_paused = bool(
+                        active_snapshot_to_restore.get("is_user_paused", False)
+                    )
+                    if (
+                        _restored_paused
+                        and _restored_pause_start is not None
+                        and getattr(self.detector, "_user_pause_since", None) is None
+                    ):
+                        # A snapshot without the detector's pause clock: the pause
+                        # limit (#577) counts from when it began, not from now.
+                        self.detector.set_user_paused(True, _restored_pause_start)
+                    self._is_user_paused = _restored_paused
+                    self._user_pause_start = _restored_pause_start
+                    _source = active_snapshot_to_restore.get("user_pause_source")
+                    if self._is_user_paused:
+                        # Written before #577: every pause was the sticky kind.
+                        self._pause_source = (
+                            _source if _source in PAUSE_SOURCES else PAUSE_SOURCE_USER
+                        )
                     self._total_user_paused_seconds = float(
                         active_snapshot_to_restore.get("total_user_paused_seconds", 0.0)
                     )
@@ -2811,6 +2840,11 @@ class WashDataManager:
                     # with the door already open. _on_state_change is not called
                     # during restoration, so the transition guard there would not fire.
                     self._maybe_arm_door_end_dwell_if_open()
+                    # A door closed while HA was down ends its pause (#577).
+                    self._reconcile_door_pause("door closed at restart")
+                    self._door_opened_in_quiet = bool(
+                        active_snapshot_to_restore.get("door_opened_in_quiet", False)
+                    )
 
                     # Record the restart gap so the Cycles tab can shade it and
                     # anomaly detection can surface it.  Only meaningful when
@@ -3719,6 +3753,7 @@ class WashDataManager:
         self._cancel_door_end_dwell()
         await self._setup_door_sensor_listener()
         self._maybe_arm_door_end_dwell_if_open()
+        self._reconcile_door_pause("door sensor setting changed")
 
         # Re-subscribe to the unload confirmation entity (#451).
         await self._setup_unload_confirm_listener()
@@ -4250,6 +4285,9 @@ class WashDataManager:
         # ordinary open: nothing arms it later in PAUSED once the detector takes a
         # pick with the door still open (PR #529 review).
         if old_val in ("unavailable", "unknown"):
+            if new_val == "off":
+                # It may have closed while the sensor was away (#577).
+                self._clear_door_pause("door closed (sensor back)")
             if (
                 new_val == "on"
                 and not self._is_clean_state
@@ -4294,21 +4332,72 @@ class WashDataManager:
                 self._notify_update()
             elif self.detector.state in (STATE_RUNNING, STATE_STARTING, STATE_PAUSED, STATE_ENDING):
                 # Door opened during active cycle → soft pause confirmation
-                self._logger.debug(
-                    "Door opened during active cycle: setting verified_pause=True"
-                )
+                if self.detector.state in (STATE_PAUSED, STATE_ENDING):
+                    self._door_opened_in_quiet = True
                 self.detector.set_verified_pause(True)
                 if not self._is_user_paused:
+                    self._logger.info(
+                        "Door opened during the cycle (%s): pausing it until the door "
+                        "closes",
+                        self.detector.state,
+                    )
                     self._is_user_paused = True
+                    self._pause_source = PAUSE_SOURCE_DOOR
                     self._user_pause_start = utc_now()
                 self._notify_update()
         else:
             # Door closed: cancel a pending auto-open finalize (it was a brief open,
-            # not the end-of-cycle door pop). No auto-resume otherwise (#342).
+            # not the end-of-cycle door pop), and end a pause the door set (#577).
+            # A Pause-button pause stays until Resume.
             if self._remove_door_end_dwell is not None:
                 self._logger.debug("Door closed before end dwell: cancelling finalize")
                 self._cancel_door_end_dwell()
                 self._notify_update()
+            self._clear_door_pause("door closed")
+
+    def _clear_door_pause(self, reason: str) -> bool:
+        """End a pause the door set (#577), as Resume does but without the Pause
+        Cuts Power switch-on (the door pause never cut it).
+
+        In 0.6.3 a door opened mid-cycle paused it until someone pressed Resume,
+        and a pause holds every end gate: a cycle unloaded during its end wait
+        stayed open for weeks. The banked span is left out of programme time and
+        the quiet clock restarts (``CycleDetector.set_user_paused``), so a dryer
+        restarted within the end wait carries on and one left alone ends after
+        it. A Pause-button pause is not the door's to end. True if it ended one.
+        """
+        if not (self._is_user_paused and self._pause_source == PAUSE_SOURCE_DOOR):
+            return False
+        now = utc_now()
+        if self._user_pause_start is not None:
+            self._total_user_paused_seconds += max(
+                0.0, (now - self._user_pause_start).total_seconds()
+            )
+        self._user_pause_token = None
+        self._user_pause_start = None
+        self._is_user_paused = False
+        self.detector.set_verified_pause(False)
+        self._logger.info(
+            "Door pause ended (%s): the cycle continues (total paused: %.0fs)",
+            reason, self._total_user_paused_seconds,
+        )
+        if not self._is_shutdown:
+            snapshot = self._augment_active_snapshot(self.detector.get_state_snapshot())
+            self._spawn_tracked(self.profile_store.async_save_active_cycle(snapshot))
+        self._notify_update()
+        return True
+
+    def _reconcile_door_pause(self, reason: str) -> None:
+        """End a door pause whose door no longer reads open (#577): at a restore,
+        or after the door sensor was changed or removed. A close nobody saw (the
+        sensor was away, HA was down) left it open until the pause limit."""
+        if not (self._is_user_paused and self._pause_source == PAUSE_SOURCE_DOOR):
+            return
+        entity_id = self._door_sensor_entity
+        door = self.hass.states.get(entity_id) if entity_id else None
+        if entity_id and (door is None or door.state != "off"):
+            return  # open, or not readable yet: a later close ends it
+        self._clear_door_pause(reason)
 
     @callback
     def _handle_unload_confirm_change(self, event: Event[evt.EventStateChangedData]) -> None:
@@ -5512,6 +5601,16 @@ class WashDataManager:
         # still_tumbling (#478) sees every reading, before the throttle: a short
         # tumble may be a single report. Passive, detection never sees it.
         self._track_tumble(power, now)
+
+        if (
+            self._pause_source == PAUSE_SOURCE_DOOR
+            and power >= float(self.detector.config.start_threshold_w)
+        ):
+            # Running again with the door paused: its close was missed (#577). It
+            # drew power with the door shut, so the open was no unload. Ahead of
+            # the throttle, which drops most readings while the run is high.
+            self._door_opened_in_quiet = False
+            self._clear_door_pause("power is back")
 
         # Throttle updates to avoid CPU overload on noisy sensors.
         # Low-power readings bypass throttling when:
@@ -6776,6 +6875,7 @@ class WashDataManager:
         # terminal states' (the cycle end already closed the previous cycle's).
         if new_state == STATE_STARTING and old_state in CADENCE_RESET_FROM_STATES:
             self.learning_manager.discard_cycle_cadence()
+            self._door_opened_in_quiet = False  # #577: the previous cycle's
         # The completed/Clean overlay (the cycle end, Clean, the unload nag, the
         # 100 % progress) is cleared when a new cycle COMMITS, in the RUNNING
         # branch below, not when a probe begins (register item 515): most probes
@@ -7742,6 +7842,8 @@ class WashDataManager:
         snapshot["notified_start"] = self._notified_start
         snapshot["start_event_fired"] = self._start_event_fired
         snapshot["is_user_paused"] = self._is_user_paused
+        snapshot["user_pause_source"] = self._pause_source
+        snapshot["door_opened_in_quiet"] = self._door_opened_in_quiet
         snapshot["user_pause_start"] = (
             self._user_pause_start.isoformat() if self._user_pause_start else None
         )
@@ -8783,10 +8885,19 @@ class WashDataManager:
         self._clean_state_start = None
         self._notified_clean_laundry = False
         self._reset_unload_nag_tracking()
+        door_opened_in_quiet = self._door_opened_in_quiet
+        self._door_opened_in_quiet = False
         if not notif_rules.cycle_end_is_finish(cycle_status):
             # An interrupted cycle finished nothing, so there is nothing to unload
             # and no reminder to nag with (audit MANAGER-10).
             self._logger.debug("Cycle ended %s: not entering Clean state", cycle_status)
+        elif door_opened_in_quiet and self._door_sensor_entity:
+            # The door was opened after the run went quiet (#577): unloaded during
+            # the end wait, so no Clean state and no unload reminder.
+            self._logger.info(
+                "Cycle ended after the door was opened in its end wait: not entering "
+                "Clean state"
+            )
         elif self._door_sensor_entity:
             door_state = self.hass.states.get(self._door_sensor_entity)
             if door_state and door_state.state == "off":  # binary_sensor: off = closed
@@ -12574,6 +12685,8 @@ class WashDataManager:
         # it was the one finisher that did not, and the pause itself carried the
         # elapsed time past the ratio (audit DETECT-05).
         self._user_paused_flag = bool(value)
+        if not self._user_paused_flag:
+            self._pause_source = None
         detector = getattr(self, "detector", None)
         setter = getattr(detector, "set_user_paused", None)
         if callable(setter):
@@ -13201,6 +13314,7 @@ class WashDataManager:
         token = object()
         self._user_pause_token = token
         self._is_user_paused = True
+        self._pause_source = PAUSE_SOURCE_USER
         self._user_pause_start = utc_now()
         self.detector.set_verified_pause(True)
 
@@ -13278,6 +13392,7 @@ class WashDataManager:
 
         self._total_user_paused_seconds += accumulated
         prev_token = getattr(self, "_user_pause_token", None)
+        prev_source = self._pause_source
         self._user_pause_token = None
         self._user_pause_start = None
         self._is_user_paused = False
@@ -13323,6 +13438,7 @@ class WashDataManager:
                     self._user_pause_token = prev_token
                     self._user_pause_start = prev_pause_start
                     self._is_user_paused = True
+                    self._pause_source = prev_source
                     self.detector.set_verified_pause(True)
                     # A reading during the call may have published the resumed
                     # state: the paused one goes out again (PR #558 review).

@@ -44,6 +44,7 @@ from .const import (
     TERMINAL_QUIET_MIN_S,
     DISHWASHER_QUIET_RELEASE_TERMINAL_MARGIN,
     ANTI_WRINKLE_ELIGIBLE_REASONS,
+    USER_PAUSE_MAX_S,
     EndGate,
     TerminationReason,
     STATE_OFF,
@@ -2893,7 +2894,38 @@ class CycleDetector:
                         *self._user_pause_spans,
                         ((begin - start).total_seconds(), length),
                     ])
+            if self._user_paused and self._state in (
+                STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING
+            ):
+                # Not after the cycle closed: ANTI_WRINKLE keeps the idle time
+                # it tracks for its true-off.
+                self._restart_quiet_after_pause()
         self._user_paused = paused
+
+    def _restart_quiet_after_pause(self) -> None:
+        """A resume restarts the quiet clock (#577). The tallies kept accruing
+        through the pause, which holds every end gate only while it lasts: a pause
+        longer than the end wait ended the cycle on the first quiet reading after
+        the Resume (or the door closing), before the appliance had restarted. The
+        pause is banked as a span; the wait after it starts from zero."""
+        self._time_below_threshold = 0.0
+        self._time_below_threshold_gapfree = 0.0
+        self._time_below_unobserved = 0.0
+        self._quiet_pulse = None
+        self._quiet_pulse_spans = []
+
+    def _user_pause_expired(self, timestamp: datetime) -> bool:
+        """Whether the open cycle's user pause has lasted past USER_PAUSE_MAX_S
+        (#577). Read on the detector's own pause clock, which a restart restores
+        with the pause, so a stale restored pause expires on its first reading."""
+        since = self._user_pause_since
+        return (
+            self._user_paused
+            and since is not None
+            and self._current_cycle_start is not None
+            and self._state in (STATE_STARTING, STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
+            and (timestamp - since).total_seconds() > USER_PAUSE_MAX_S
+        )
 
     def last_resume(self) -> datetime | None:
         """When the open cycle's latest stand-still ended: a user pause or a shown
@@ -3738,6 +3770,24 @@ class CycleDetector:
         # included (it only advances the clock of the level carried forward).
         if self._flat_power_due(timestamp):
             self._finish_flat_power(timestamp)
+            return
+
+        # A user pause past USER_PAUSE_MAX_S (#577): the run was abandoned. Ahead of
+        # the states, which all hold a paused cycle open.
+        if self._user_pause_expired(timestamp):
+            self._logger.warning(
+                "User pause held the cycle for %.1f h, past the %.0f h limit: ending "
+                "it as interrupted",
+                (timestamp - cast(datetime, self._user_pause_since)).total_seconds()
+                / 3600.0,
+                USER_PAUSE_MAX_S / 3600.0,
+            )
+            self._finish_cycle(
+                timestamp,
+                status="interrupted",
+                termination_reason=TerminationReason.FORCE_STOPPED,
+                end_gate=EndGate.USER_PAUSE_EXPIRED,
+            )
             return
 
         # 3. State Machine

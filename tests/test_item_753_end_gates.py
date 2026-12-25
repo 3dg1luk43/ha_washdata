@@ -46,7 +46,7 @@ SPEC_GATES = {
     "standby_band", "standby_band_loose", "smart", "anticrease_finalise", "terminal_drop",
     "duration_cap", "flat_power", "watchdog_zombie", "watchdog_unmatched_ceiling",
     "watchdog_ghost", "watchdog_stale_low_power", "watchdog_stale_active", "replay_flush",
-    "door", "external", "user_finish", "user_cancel", "recording",
+    "door", "external", "user_finish", "user_cancel", "recording", "user_pause_expired",
 }
 
 

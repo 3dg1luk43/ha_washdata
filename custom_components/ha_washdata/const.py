@@ -68,6 +68,7 @@ class EndGate(StrEnum):
     WATCHDOG_GHOST = "watchdog_ghost"            # ghost suppressor (ghost_rules)
     WATCHDOG_STALE_LOW_POWER = "watchdog_stale_low_power"
     WATCHDOG_STALE_ACTIVE = "watchdog_stale_active"  # force_end_stuck
+    USER_PAUSE_EXPIRED = "user_pause_expired"    # a user pause past USER_PAUSE_MAX_S (#577)
     REPLAY_FLUSH = "replay_flush"                # a replay that never ended, flushed
     DOOR = "door"                                # door held open at the end
     EXTERNAL = "external"                        # External End Trigger
@@ -1743,6 +1744,14 @@ ANTI_CREASE_PROGRAMME_END_HEAD_FACTOR = 4.0
 # profile's tail: once runs end here the stored tails shrink to ~5 min. Cost: a
 # next wash without a heater is seen from its first spin.
 ANTI_CREASE_PROGRAMME_END_HOLD_S = 2700.0
+
+#: #577: how long a user pause (the Pause button, or the door opened mid-cycle)
+#: may hold a cycle open. A pause holds every end gate and the duration cap, so a
+#: forgotten one kept a cycle open for 39 days, recording every reading. Past this
+#: the run counts as abandoned and ends ``interrupted`` (nothing learns from it, no
+#: Finished notification, no Clean state). 24 h leaves an overnight tariff pause
+#: (Pause cuts power) whole.
+USER_PAUSE_MAX_S = 24 * 3600.0
 # The event is re-read at most this often (it walks the whole trace).
 ANTI_CREASE_PROGRAMME_END_EVAL_S = 30.0
 
