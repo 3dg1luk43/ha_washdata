@@ -8603,6 +8603,22 @@ class HaWashdataPanel extends HTMLElement {
     return out;
   }
 
+  // A numeric Playground value rounded to its setting's step precision (step 0.1 ->
+  // 1 decimal, 1 -> integer; 2 decimals for a field without a step), at least
+  // `minDigits` decimals. A number back, so String() drops trailing zeros. Inputs
+  // show values with minDigits 2: float noise goes (1.7999999999999998 -> 1.8,
+  // #581) but a derived 13.53 is not shown as 14. A dragged line snaps to the step.
+  _pgStepRound(key, val, minDigits = 0) {
+    if (typeof val !== 'number' || !isFinite(val)) return val;
+    const step = (_FIELD_BY_KEY[key] || {}).step;
+    let digits = 2;
+    if (typeof step === 'number' && step > 0) {
+      const frac = String(step).split('.')[1];
+      digits = frac ? frac.length : 0;
+    }
+    return +val.toFixed(Math.min(10, Math.max(digits, minDigits)));
+  }
+
   // A numeric Playground value held to its setting's min/max; anything else as is.
   _pgHeld(key, val) {
     if (typeof val !== 'number' || isNaN(val)) return val;
@@ -9003,7 +9019,7 @@ class HaWashdataPanel extends HTMLElement {
         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
           ${isBool
             ? `<input class="wd-pg-param-chk" type="checkbox" data-pgkey="${_esc(key)}" data-pgtype="bool" aria-label="${_esc(lbl)}" ${curVal ? 'checked' : ''} style="width:18px;height:18px;margin:1px 27px 0 27px">`
-            : `<input class="wd-pg-param-inp" type="text" inputmode="decimal" data-pgkey="${_esc(key)}" value="${curVal !== '' ? _esc(String(curVal)) : ''}" placeholder="${liveVal !== '' ? _esc(String(liveVal)) : ''}" aria-label="${_esc(lbl)}" style="width:72px">`}
+            : `<input class="wd-pg-param-inp" type="text" inputmode="decimal" data-pgkey="${_esc(key)}" value="${curVal !== '' ? _esc(String(this._pgStepRound(key, curVal, 2))) : ''}" placeholder="${liveVal !== '' ? _esc(String(this._pgStepRound(key, liveVal, 2))) : ''}" aria-label="${_esc(lbl)}" style="width:72px">`}
           ${unitTxt ? `<span style="font-size:.75em;color:var(--secondary-text-color);min-width:14px">${_esc(unitTxt)}</span>` : ''}
           ${heldNote}
           ${pubBtn}
@@ -10093,7 +10109,7 @@ class HaWashdataPanel extends HTMLElement {
     const inp = sr && sr.querySelector(`input[data-pgkey="${key}"]`);
     if (!inp) return;
     if (inp.dataset.pgtype === 'bool') inp.checked = !!val;
-    else inp.value = typeof val === 'number' ? Math.round(val) : val;
+    else inp.value = typeof val === 'number' ? String(this._pgStepRound(key, val, 2)) : val;
   }
 
   // Update the readout strip for a hovered time (seconds), or the final state
@@ -13531,12 +13547,12 @@ class HaWashdataPanel extends HTMLElement {
         if (pgPts.has(e.pointerId)) pgPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pgCanvas._wdPinching) { pgPinchFrame(); return; }
         if (this._pgDragging === 'start_thr') {
-          this._pgThreshStart = Math.max(0, yToWatts(e.clientY));
+          this._pgThreshStart = this._pgStepRound('start_threshold_w', Math.max(0, yToWatts(e.clientY)));
           this._pgUpdateParamInput('start_threshold_w', this._pgThreshStart);
           this._pgDrawCanvas(); return;
         }
         if (this._pgDragging === 'stop_thr') {
-          this._pgThreshStop = Math.max(0, yToWatts(e.clientY));
+          this._pgThreshStop = this._pgStepRound('stop_threshold_w', Math.max(0, yToWatts(e.clientY)));
           this._pgUpdateParamInput('stop_threshold_w', this._pgThreshStop);
           this._pgDrawCanvas(); return;
         }

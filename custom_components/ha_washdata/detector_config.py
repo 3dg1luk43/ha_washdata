@@ -117,13 +117,20 @@ def _finite(value: Any, default: float) -> float:
 
 
 def default_start_threshold_w(min_power: float) -> float:
-    """Start threshold when the user has not set one: a little above min_power."""
-    return float(min_power) + max(1.0, 0.1 * float(min_power))
+    """Start threshold when the user has not set one: a little above min_power.
+
+    Rounded to 2 decimals so the derived value carries no float noise (#581: 12.3 W
+    gave 13.530000000000001 in the Playground).
+    """
+    return round(float(min_power) + max(1.0, 0.1 * float(min_power)), 2)
 
 
 def default_stop_threshold_w(min_power: float) -> float:
-    """Stop threshold when the user has not set one: 60 % of min_power."""
-    return float(min_power) * 0.6
+    """Stop threshold when the user has not set one: 60 % of min_power.
+
+    Rounded to 2 decimals (#581: 3 W x 0.6 is 1.7999999999999998).
+    """
+    return round(float(min_power) * 0.6, 2)
 
 
 def build_detector_config(

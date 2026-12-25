@@ -167,6 +167,30 @@ test('control panel: loads the integration\'s live settings on tab entry', async
   await expect(page.locator('.wd-pg-ctrl')).toContainText('Matches live settings');
 });
 
+// #581: Min Power 3 W derived a Stop Threshold of 3 x 0.6 = 1.7999999999999998,
+// written into the field verbatim; a dragged line showed 1.8 as "2".
+test('#581: derived thresholds show at their step precision, and a drag snaps to it', async ({ page }) => {
+  const base = DEFAULT_HANDLERS['ha_washdata/get_playground_settings'] as Record<string, any>;
+  await setHandler(page, 'ha_washdata/get_playground_settings', {
+    ...base,
+    effective: { ...base.effective, min_power: 3, stop_threshold_w: 1.7999999999999998, start_threshold_w: 13.530000000000001 },
+  });
+  await clickTab(page, 'playground');
+  const stop = page.locator('.wd-pg-param-inp[data-pgkey="stop_threshold_w"]');
+  await expect(stop).toHaveValue('1.8', { timeout: 8_000 });
+  await expect(stop).toHaveAttribute('placeholder', '1.8');
+  await expect(page.locator('.wd-pg-param-inp[data-pgkey="start_threshold_w"]')).toHaveValue('13.53');
+  // A dragged value is stored at the step (stop 0.1 W, start 1 W) and shown as stored.
+  const stored = await page.evaluate(() => {
+    const el = document.querySelector('ha-washdata-panel') as any;
+    el._pgThreshStop = el._pgStepRound('stop_threshold_w', 1.8347);
+    el._pgUpdateParamInput('stop_threshold_w', el._pgThreshStop);
+    return { stop: el._pgThreshStop, start: el._pgStepRound('start_threshold_w', 13.47) };
+  });
+  expect(stored).toEqual({ stop: 1.8, start: 13 });
+  await expect(stop).toHaveValue('1.8');
+});
+
 test('control panel: editing a value marks it changed and reveals its publish button', async ({ page }) => {
   await clickTab(page, 'playground');
   const inp = page.locator('.wd-pg-param-inp[data-pgkey="off_delay"]');
