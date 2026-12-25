@@ -227,6 +227,10 @@ CONF_NOTIFY_ICON = "notify_icon"
 # (Android notification accent), `notification_icon_color` (iOS icon glyph tint) and
 # `progress_bar_color` (iOS Live Activity bar). Mobile-only, blank = platform default.
 CONF_NOTIFY_ICON_COLOR = "notify_icon_color"
+# iOS Live Activity Lock Screen background (#572), sent as `background_color` on the
+# live updates and the #555 final update only. Blank = the iOS default. No text
+# colour option: iOS picks one that contrasts with the background.
+CONF_NOTIFY_LIVE_ACTIVITY_BACKGROUND = "notify_live_activity_background"
 CONF_NOTIFY_START_MESSAGE = "notify_start_message"
 CONF_NOTIFY_FINISH_MESSAGE = "notify_finish_message"
 CONF_NOTIFY_PRE_COMPLETE_MESSAGE = "notify_pre_complete_message"
@@ -414,6 +418,7 @@ DEFAULT_NOTIFY_LIVE_OVERRUN_PERCENT = 20
 DEFAULT_NOTIFY_LIVE_CHRONOMETER = False
 DEFAULT_NOTIFY_LIVE_STICKY = False  # #347: off = today's behaviour (tap dismisses)
 DEFAULT_NOTIFY_LIVE_CLICK_ACTION = ""  # #347: empty = no tap target (today's behaviour)
+DEFAULT_NOTIFY_LIVE_ACTIVITY_BACKGROUND = ""  # #572: empty = the iOS default
 # #417: on by default. A progress refresh is not an alert, and every other app with
 # live progress updates silently; the audible per-update buzz was the complaint, not
 # the feature. Turn it off to get a sound/vibration on every update again.

@@ -414,6 +414,9 @@ const _SETTINGS_SECTIONS = [
         doc: 'Small icon on the notification (e.g. mdi:washing-machine). Sent only to mobile_app targets, not notify groups. On iOS it replaces the app icon and needs companion app 2026.8 or newer. Blank: platform default.' },
       { key: 'notify_icon_color', label: 'Notification Colour', type: 'color', def: '', placeholder: '#03A9F4',
         doc: 'Accent colour for this appliance\'s notifications, so washer, dryer and dishwasher are easy to tell apart. On iOS it fills the circle behind the icon and colours the Live Activity bar. Many Android phones (Samsung especially) ignore it. Use hex, e.g. #03A9F4. Blank: platform default.' },
+      // #572: the Lock Screen card of the iOS Live Activity; iOS picks the text colour.
+      { key: 'notify_live_activity_background', label: 'Live Activity Background Colour', type: 'color', def: '', placeholder: '#101820',
+        doc: 'iOS only. Background of this appliance\'s Live Activity on the Lock Screen (Live Progress Services). The text colour adjusts to stay readable; the Dynamic Island keeps its dark style. Use hex, e.g. #101820. Blank: iOS default.' },
       { key: 'notify_start_message', label: 'Start Message', type: 'textarea', def: '{device} started.',
         doc: "Body sent when a cycle starts. Template variables: {device}, {program}, {finish_time} (estimated finish, e.g. 14:30; ~14:30 is the device's typical run, used while no program is known). Any other variable falls back to the default text." },
       { key: 'notify_finish_message', label: 'Finish Message', type: 'textarea', def: '{device} finished. Duration: {duration} min.', basic: true,

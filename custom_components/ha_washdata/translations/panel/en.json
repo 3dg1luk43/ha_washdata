@@ -1505,6 +1505,10 @@
       "doc": "Accent colour for this appliance's notifications, so washer, dryer and dishwasher are easy to tell apart. On iOS it fills the circle behind the icon and colours the Live Activity bar. Many Android phones (Samsung especially) ignore it. Use hex, e.g. #03A9F4. Blank: platform default.",
       "label": "Notification Colour"
     },
+    "notify_live_activity_background": {
+      "doc": "iOS only. Background of this appliance's Live Activity on the Lock Screen (Live Progress Services). The text colour adjusts to stay readable; the Dynamic Island keeps its dark style. Use hex, e.g. #101820. Blank: iOS default.",
+      "label": "Live Activity Background Colour"
+    },
     "notify_live_chronometer": {
       "doc": "Android: adds a countdown to the estimated finish next to the notification text. Use {finish_time} in the Live Update Message to show the finish time instead of a second countdown.",
       "label": "Use Live Chronometer"

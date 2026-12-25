@@ -159,6 +159,8 @@ from .const import (
     CONF_NOTIFY_TITLE,
     CONF_NOTIFY_ICON,
     CONF_NOTIFY_ICON_COLOR,
+    CONF_NOTIFY_LIVE_ACTIVITY_BACKGROUND,
+    DEFAULT_NOTIFY_LIVE_ACTIVITY_BACKGROUND,
     CONF_NOTIFY_START_MESSAGE,
     CONF_NOTIFY_FINISH_MESSAGE,
     CONF_NOTIFY_PRE_COMPLETE_MESSAGE,
@@ -9848,6 +9850,7 @@ class WashDataManager:
         if icon:
             data["icon"] = icon
         icon_color = self._notification_icon_color()
+        live_background = self._live_activity_background()
 
         # Live-progress-only payload keys (countdown, progress bar, throttle markers).
         # Live updates are already gated to mobile_app targets by the guard below,
@@ -9946,6 +9949,18 @@ class WashDataManager:
                 if event_type == NOTIFY_EVENT_LIVE or as_live_final:
                     svc_data["notification_icon_color"] = icon_color
                 svc_data["progress_bar_color"] = icon_color
+
+            # #572: the Live Activity's Lock Screen background, on the same sends
+            # as its icon tint above (the live updates and the #555 final update),
+            # never on a clear or an ordinary card. iOS-only; the text colour is
+            # left to iOS, which picks one that contrasts.
+            if (
+                live_background
+                and (event_type == NOTIFY_EVENT_LIVE or as_live_final)
+                and message != _CLEAR_NOTIFICATION_MARKER
+                and self._is_mobile_notify_service(notify_service)
+            ):
+                svc_data["background_color"] = live_background
 
             state = (
                 self.hass.states.get(notify_service)
@@ -10488,6 +10503,29 @@ class WashDataManager:
         if _HEX_COLOR_RE.fullmatch(configured):
             return f"#{configured}"
         return configured
+
+    def _live_activity_background(self) -> str | None:
+        """The iOS Live Activity Lock Screen background (#572); None when unset.
+
+        The companion app takes a hex value or a CSS colour name, the format of
+        ``notification_icon_color``. Hex is accepted with or without its ``#``; a
+        malformed value (``#12345``, ``#GGG``, ``rgb(...)``) is not sent, so the
+        activity keeps the iOS default rather than a colour iOS cannot read.
+        """
+        configured = str(
+            self.config_entry.options.get(
+                CONF_NOTIFY_LIVE_ACTIVITY_BACKGROUND, DEFAULT_NOTIFY_LIVE_ACTIVITY_BACKGROUND
+            )
+            or ""
+        ).strip()
+        if not configured:
+            return None
+        bare = configured.removeprefix("#")
+        if _HEX_COLOR_RE.fullmatch(bare):
+            return f"#{bare}"
+        if not configured.startswith("#") and configured.isascii() and configured.isalpha():
+            return configured
+        return None
 
     @property
     def _timer_pause_action_id(self) -> str:
