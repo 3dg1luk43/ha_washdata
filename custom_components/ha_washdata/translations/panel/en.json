@@ -1419,7 +1419,7 @@
       "label": "Time-Weighted Cost"
     },
     "energy_price_entity": {
-      "doc": "Sensor with the current price per kWh (e.g. a dynamic tariff). It overrides the static price below, so it must be a price, not the plug's power or energy sensor.",
+      "doc": "Sensor, number or input_number with the current price per kWh (e.g. a dynamic tariff). A price in cents (ct/kWh) or per MWh is converted. It overrides the static price below, so it must be a price, not the plug's power or energy sensor.",
       "label": "Energy Price Entity"
     },
     "energy_price_static": {
@@ -1629,7 +1629,7 @@
       "label": "Peak-Rate Message"
     },
     "peak_rate_threshold": {
-      "doc": "If the price per kWh is at or above this when a cycle starts, add a peak-rate tip to the start notification. 0 or blank disables it.",
+      "doc": "If the price per kWh, in your currency (0.40, not 40 cents), is at or above this when a cycle starts, add a peak-rate tip to the start notification. 0 or blank disables it.",
       "label": "Peak-Rate Threshold (per kWh)"
     },
     "power_off_delay": {

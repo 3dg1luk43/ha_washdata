@@ -227,8 +227,9 @@ const _SETTINGS_SECTIONS = [
     { sub: 'Energy', fields: [
       { key: 'energy_sensor', label: 'Energy Meter Entity', type: 'entity', domain: 'sensor', optional: true,
         doc: 'Optional kWh or Wh counter (total_increasing, e.g. the plug\'s own meter). Cycle energy is then read from it, which is more accurate than computing it from a slow power sensor. If its reading is unusable, the computed value is used.' },
-      { key: 'energy_price_entity', label: 'Energy Price Entity', type: 'entity', domain: 'sensor', basic: true, notPrice: true,
-        doc: 'Sensor with the current price per kWh (e.g. a dynamic tariff). It overrides the static price below, so it must be a price, not the plug\'s power or energy sensor.' },
+      // number / input_number too (#576): an all-in tariff is often a template number.
+      { key: 'energy_price_entity', label: 'Energy Price Entity', type: 'entity', domains: ['sensor', 'number', 'input_number'], basic: true, notPrice: true,
+        doc: 'Sensor, number or input_number with the current price per kWh (e.g. a dynamic tariff). A price in cents (ct/kWh) or per MWh is converted. It overrides the static price below, so it must be a price, not the plug\'s power or energy sensor.' },
       { key: 'energy_price_static', label: 'Static Energy Price (per kWh)', type: 'number', step: 0.001, min: 0, basic: true,
         doc: 'Fixed price per kWh, used when no price entity is set.' },
       { key: 'energy_price_dynamic', label: 'Time-Weighted Cost', type: 'checkbox', def: true, basic: true,
@@ -428,7 +429,7 @@ const _SETTINGS_SECTIONS = [
         placeholder: 'e.g. WashData Finished', suggestions: ['WashData Finished', 'WashData Alerts', 'Appliance Finished'],
         doc: 'Android channel for the finish message. Blank reuses the start/live channel.' },
       { key: 'peak_rate_threshold', label: 'Peak-Rate Threshold (per kWh)', type: 'number', step: 0.001, min: 0, def: 0, clearable: true,
-        doc: 'If the price per kWh is at or above this when a cycle starts, add a peak-rate tip to the start notification. 0 or blank disables it.' },
+        doc: 'If the price per kWh, in your currency (0.40, not 40 cents), is at or above this when a cycle starts, add a peak-rate tip to the start notification. 0 or blank disables it.' },
       { key: 'peak_rate_message', label: 'Peak-Rate Message', type: 'text', def: '', placeholder: 'Running at peak rate ({price}/kWh).',
         doc: 'Custom text for the peak-rate tip. Template variables: {device}, {price}. Blank uses the default.' },
     ] },

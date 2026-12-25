@@ -51,6 +51,42 @@ test('the price picker offers tariff sensors and hides energy/power ones', async
   await expect(drop.locator('.wd-combo-item[data-val="sensor.washer_power"]')).toHaveCount(0);
 });
 
+/**
+ * #576: an all-in tariff often lives in a template `number` or an `input_number`
+ * helper (no unit, no device class), and an EUR/MWh spot sensor is a price too
+ * (#570 converts it). None of them may be filtered out; a text helper is not offered.
+ */
+const ENTITY_STATES = {
+  states: {
+    ...PRICE_STATES.states,
+    'sensor.mwh_tariff': { state: '85', attributes: { unit_of_measurement: 'EUR/MWh' } },
+    'number.allin_tariff': { state: '0.31', attributes: { min: 0, max: 2, step: 0.01 } },
+    'input_number.allin_tariff': { state: '0.27', attributes: { min: 0, max: 2, step: 0.01, mode: 'box' } },
+    'input_text.tariff_note': { state: 'cheap after 22:00', attributes: {} },
+  },
+};
+
+test('the price picker also offers number and input_number entities (#576)', async ({ page }) => {
+  await bootPanel(page, {}, ENTITY_STATES);
+  await openEnergySection(page);
+
+  const inp = page.locator('input[data-opt="energy_price_entity"]').first();
+  await expect(inp).toHaveCount(1, { timeout: 8_000 });
+  await inp.click();
+  await inp.fill('tariff');
+
+  const drop = page.locator('.wd-combo:has(input[data-opt="energy_price_entity"]) .wd-combo-drop');
+  for (const id of ['sensor.spot_tariff', 'sensor.mwh_tariff', 'number.allin_tariff', 'input_number.allin_tariff']) {
+    await expect(drop.locator(`.wd-combo-item[data-val="${id}"]`)).toHaveCount(1, { timeout: 8_000 });
+  }
+  await expect(drop.locator('.wd-combo-item[data-val="input_text.tariff_note"]')).toHaveCount(0);
+
+  // Picking the helper raises no "not a price" conflict.
+  await inp.fill('input_number.allin_tariff');
+  await inp.dispatchEvent('input');
+  await expect(page.locator('[data-cerr="energy_price_entity"]')).toBeHidden();
+});
+
 test('an energy meter typed into the price field is flagged, and clearing it resolves', async ({ page }) => {
   await bootPanel(page, { 'ha_washdata/get_options': { options: { ...options, energy_sensor: 'sensor.washer_energy' } } }, PRICE_STATES);
   await openEnergySection(page);
