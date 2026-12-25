@@ -438,3 +438,46 @@ test('detail: the program select comes back with its entity (PR #558 review)', a
   await page.evaluate((c: any) => (window as any).__card.setConfig(c), cfg);
   await expect.poll(off).toBe(false);
 });
+
+// ── #580: the door chip ──────────────────────────────────────────────────────
+// The state sensor names the configured door sensor in `door_entity`; the detail
+// card shows a chip from that entity's state, unless show_door is false.
+
+function withDoor(state: string): Record<string, unknown> {
+  const clone = JSON.parse(JSON.stringify(RUN));
+  clone.states['sensor.wm_state'].attributes.door_entity = 'binary_sensor.wm_door';
+  clone.states['binary_sensor.wm_door'] = { state, attributes: {} };
+  return clone;
+}
+
+async function chips(page: any): Promise<string[]> {
+  return page.evaluate(() => {
+    const meta = (window as any).__card.shadowRoot.getElementById('meta');
+    return meta ? Array.from(meta.querySelectorAll('.chip')).map((c: any) => c.textContent) : [];
+  });
+}
+
+test('#580: detail shows a door chip from the state sensor\'s door_entity', async ({ page }) => {
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail' }, withDoor('on'));
+  expect(await chips(page)).toContain('Door open');
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail' }, withDoor('off'));
+  expect(await chips(page)).toContain('Door closed');
+  // Unavailable, no door sensor, or show_door off: no door chip.
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail' }, withDoor('unavailable'));
+  expect((await chips(page)).filter((c) => c.startsWith('Door'))).toEqual([]);
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail' }, RUN);
+  expect((await chips(page)).filter((c) => c.startsWith('Door'))).toEqual([]);
+  await mount(page, { entity: 'sensor.wm_state', layout: 'detail', show_door: false }, withDoor('on'));
+  expect(await chips(page)).not.toContain('Door open');
+  // The editor offers it on Detail, on by default.
+  await page.evaluate(
+    ({ c, d }: any) => (window as any).__mountEditor(c, d),
+    { c: { entity: 'sensor.wm_state', layout: 'detail' }, d: RUN },
+  );
+  const ed = await page.evaluate(() => {
+    const f = (window as any).__editor._form;
+    return { names: f.schema.map((s: any) => s.name), value: f.data.show_door };
+  });
+  expect(ed.names).toContain('show_door');
+  expect(ed.value).toBe(true);
+});

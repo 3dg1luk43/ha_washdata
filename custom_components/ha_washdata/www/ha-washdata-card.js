@@ -537,6 +537,12 @@ class WashDataCard extends HTMLElement {
       anomaly = { kind: attr.cycle_anomaly, ratio: attr.overrun_ratio };
     }
 
+    // #580: the door sensor the state sensor names (`door_entity`); null without
+    // one, or while it is unavailable or unknown.
+    let doorOpen = null;
+    const doorObj = attr.door_entity ? states[attr.door_entity] : null;
+    if (doorObj && (doorObj.state === "on" || doorObj.state === "off")) doorOpen = doorObj.state === "on";
+
     const color = this._stateColor(sk, isActive, cfg.active_color);
 
     return {
@@ -557,6 +563,7 @@ class WashDataCard extends HTMLElement {
       costText,
       powerW,
       anomaly,
+      doorOpen,
       buttons: roles._buttons || {},
       select: roles._select || null,
     };
@@ -646,6 +653,7 @@ class WashDataCard extends HTMLElement {
       showPhase: c.show_phase !== false,
       showEnergy: c.show_energy !== false,
       showAnomaly: c.show_anomaly !== false,
+      showDoor: c.show_door !== false, // #580
       showSparkline: !!c.show_sparkline,
       // #544: Detail's extra fields and its maintenance section.
       showPower: c.show_power !== false,
@@ -1198,6 +1206,9 @@ class WashDataCard extends HTMLElement {
       // and a zero; above it the decimal is noise.
       if (flags.showPower && vm.isRunning && vm.powerW !== null)
         addChip((vm.powerW >= 100 ? Math.round(vm.powerW) : vm.powerW.toFixed(1)) + " W");
+      if (flags.showDoor && vm.doorOpen !== null) {
+        addChip(vm.doorOpen ? this._t("card.door_open", null, "Door open") : this._t("card.door_closed", null, "Door closed"));
+      }
       for (const extra of this._extraChips(vm, flags)) addChip(extra);
       if (flags.showAnomaly && vm.anomaly && vm.anomaly.kind === "stalled") {
         addChip(this._t("card.stalled", null, "Stalled"), true);  // #452
@@ -1751,7 +1762,7 @@ class WashDataCardEditor extends HTMLElement {
     this._form.data = (this._cfg && this._cfg.layout === "detail")
       ? {
         show_state: true, show_program: true, show_progress_bar: true, show_phase: true,
-        show_energy: true, show_anomaly: true, show_power: true,
+        show_energy: true, show_anomaly: true, show_door: true, show_power: true,
         maintenance: "off", maintenance_position: "bottom", maintenance_mark_done: true, ...this._cfg,
       }
       : this._cfg;
@@ -1813,6 +1824,7 @@ class WashDataCardEditor extends HTMLElement {
         { name: "show_phase", selector: { boolean: {} } },
         { name: "show_energy", selector: { boolean: {} } },
         { name: "show_anomaly", selector: { boolean: {} } },
+        { name: "show_door", selector: { boolean: {} } },
         { name: "show_sparkline", selector: { boolean: {} } },
         // #544: the full card's fields and its maintenance section.
         { name: "show_power", selector: { boolean: {} } },

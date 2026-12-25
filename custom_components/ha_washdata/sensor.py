@@ -276,6 +276,9 @@ class WasherBaseSensor(SensorEntity):
 class WasherStateSensor(WasherBaseSensor):
     """Sensor for the washing machine state."""
 
+    # Configuration, not state: the card reads it to find the door sensor (#580).
+    _unrecorded_attributes = frozenset({"door_entity"})
+
     def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
         """Initialize the state sensor."""
         self.entity_description = SensorEntityDescription(
@@ -328,6 +331,11 @@ class WasherStateSensor(WasherBaseSensor):
         }
         if self._manager.device_type == DEVICE_TYPE_PUMP:
             attrs["pump_stuck"] = self._manager.pump_stuck
+        # The configured door sensor (#580): static, so the card can show the door
+        # from it without a lookup of its own.
+        door = getattr(self._manager, "door_sensor_entity", None)
+        if isinstance(door, str) and door:
+            attrs["door_entity"] = door
         # Runtime anomaly signal (visible only; never a notification). Present the
         # overrun ratio while a cycle is overrunning its usual duration so users /
         # automations can react without a push.

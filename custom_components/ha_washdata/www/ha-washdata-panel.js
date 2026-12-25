@@ -6069,6 +6069,17 @@ class HaWashdataPanel extends HTMLElement {
       </div>`;
     })();
 
+    // #580: the configured door sensor, read live from hass (the panel re-renders on
+    // state changes). No badge while it is unavailable or unknown.
+    const doorBadgeHtml = (() => {
+      const doorId = dev.options && dev.options.door_sensor_entity;
+      const st = doorId && this._hass && this._hass.states ? this._hass.states[doorId] : null;
+      if (!st || (st.state !== 'on' && st.state !== 'off')) return '';
+      const open = st.state === 'on';
+      const c = open ? 'var(--primary-color)' : 'var(--secondary-text-color)';
+      return `<div class="wd-badge wd-door-badge" data-door="${open ? 'open' : 'closed'}" style="color:${c};background:color-mix(in srgb, ${c} 13%, transparent);margin-left:6px">${open ? this._t('status.door_open', {}, 'Door open') : this._t('status.door_closed', {}, 'Door closed')}</div>`;
+    })();
+
     // While a cycle runs its live card comes first; otherwise the question does.
     return `
       ${attnHtml}
@@ -6081,7 +6092,7 @@ class HaWashdataPanel extends HTMLElement {
         <div class="wd-badge ${isRunning ? 'wd-running' : ''}" style="color:${color};background:color-mix(in srgb, ${color} 13%, transparent);">
           <span class="wd-dot"></span>${_esc(label)}
           ${!rec && dev.sub_state && dev.sub_state.toLowerCase() !== state ? `<span style="opacity:.7;font-size:.85em">(${_esc(dev.sub_state === 'Stalled' ? this._tText('status.stalled', {}, 'Stalled') : dev.sub_state)})</span>` : ''}
-        </div>
+        </div>${doorBadgeHtml}
         ${programCtl}
         <div class="wd-stats">
           <div class="wd-stat"><div class="wd-stat-val">${_fmtPower(dev.current_power_w)}</div><div class="wd-stat-lbl">${this._t('lbl.power', {}, 'Power')}</div></div>

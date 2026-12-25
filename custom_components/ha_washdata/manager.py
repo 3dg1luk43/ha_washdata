@@ -2334,6 +2334,11 @@ class WashDataManager:
             self._logger.debug("Program check failed", exc_info=True)
 
     @property
+    def door_sensor_entity(self) -> str | None:
+        """The configured door binary_sensor (on = open), or None (#580)."""
+        return self._door_sensor_entity
+
+    @property
     def top_candidates(self) -> list[dict[str, Any]]:
         """Return a lightweight list of top candidates from the last match."""
         if not self._last_match_result:

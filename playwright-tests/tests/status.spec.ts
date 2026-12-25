@@ -296,3 +296,33 @@ test('ranges longer than the program keep their own end', async ({ page }) => {
   });
   await expect(page.locator('.wd-ptl-cur')).toContainText('Spin', { timeout: 8_000 });
 });
+
+// ─── #580: the door badge ────────────────────────────────────────────────────
+
+test('#580: the status card shows the configured door sensor, live from hass', async ({ page }) => {
+  const dev = JSON.parse(JSON.stringify(deviceIdle));
+  dev.devices[0].options.door_sensor_entity = 'binary_sensor.washer_door';
+  await bootPanel(page, { 'ha_washdata/get_devices': dev }, {
+    states: { 'binary_sensor.washer_door': { entity_id: 'binary_sensor.washer_door', state: 'on', attributes: {} } },
+  });
+  const badge = page.locator('.wd-door-badge');
+  await expect(badge).toHaveText('Door open', { timeout: 8_000 });
+  await expect(badge).toHaveAttribute('data-door', 'open');
+
+  const setDoor = (state: string) => page.evaluate((s) => {
+    const el = document.querySelector('ha-washdata-panel') as any;
+    el._hass.states['binary_sensor.washer_door'].state = s;
+    el._render();
+  }, state);
+  await setDoor('off');
+  await expect(badge).toHaveText('Door closed');
+  // Unavailable or unknown: no badge rather than a guess.
+  await setDoor('unavailable');
+  await expect(badge).toHaveCount(0);
+});
+
+test('#580: no door badge without a door sensor', async ({ page }) => {
+  await bootPanel(page);
+  await expect(page.locator('.wd-badge').first()).toBeVisible({ timeout: 8_000 });
+  await expect(page.locator('.wd-door-badge')).toHaveCount(0);
+});
