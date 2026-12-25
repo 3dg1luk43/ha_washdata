@@ -249,6 +249,45 @@ def compact_price_timeline(
     return deduped
 
 
+# Numerators that are a hundredth of the currency: a Tibber sensor in ct/kWh read as
+# EUR/kWh costs every cycle 100x (#570). Compared lowercased, a trailing period
+# dropped ("Rp./kWh").
+_PRICE_SUBUNITS = frozenset(
+    {"ct", "c", "cent", "cents", "¢", "€ct", "c€", "p", "pence", "öre", "øre", "ore",
+     "rp", "rappen", "gr"}
+)
+# The energy a price is quoted per, as (multiplier, divisor) to reach per kWh.
+_PRICE_ENERGY_PER_KWH = {"kwh": (1, 1), "wh": (1000, 1), "mwh": (1, 1000)}
+
+
+def price_per_kwh(value: float, unit: str | None) -> float | None:
+    """``value`` read in ``unit``, as currency per kWh; None for an unrecognised unit.
+
+    The numerator is a currency (taken as is) or one of its cent subunits (/100);
+    the denominator is kWh, Wh (x1000) or MWh (/1000), case and spaces ignored
+    ("EUR / MWh"). No denominator, or no unit at all (an ``input_number``), is
+    read as already per kWh, as before #570. Anything else (``EUR/m³``, two
+    slashes) returns None: the caller decides what to do with an unknown unit.
+    Pure, never raises.
+    """
+    text = str(unit or "").strip().lower()
+    if not text:
+        return value
+    parts = text.split("/")
+    if len(parts) > 2:
+        return None
+    multiplier, divisor = 1, 1
+    if len(parts) == 2:
+        per = _PRICE_ENERGY_PER_KWH.get("".join(parts[1].split()))
+        if per is None:
+            return None
+        multiplier, divisor = per
+    if parts[0].strip().rstrip(".") in _PRICE_SUBUNITS:
+        divisor *= 100
+    # Multiply then divide by integers: 38.45 / 100 is 0.3845, 38.45 * 0.01 is not.
+    return value * multiplier / divisor
+
+
 def integrate_wh_by_price(
     timestamps: np.ndarray,
     power: np.ndarray,

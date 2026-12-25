@@ -292,6 +292,7 @@ from .signal_processing import (
     energy_gap_threshold_s,
     compact_price_timeline,
     cycle_cost,
+    price_per_kwh,
 )
 from .recorder import CycleRecorder
 from .diag_buffer import DiagBuffer
@@ -474,26 +475,6 @@ _NON_PRICE_DEVICE_CLASSES = frozenset(
 _NON_PRICE_UNITS = frozenset(
     {"w", "kw", "mw", "wh", "kwh", "mwh", "va", "kva", "varh", "a", "ma", "v", "mv"}
 )
-
-# Price units whose amount is a hundredth of the currency: a Tibber sensor in
-# ct/kWh would otherwise cost every cycle 100x (#570).
-_SUBUNIT_PRICE_UNITS = frozenset({"ct", "cent", "cents", "c", "p", "pence", "öre", "øre", "rp", "¢"})
-
-
-def _price_per_kwh(state: Any) -> float | None:
-    """A price state's value in currency per kWh, or None when it is not numeric.
-
-    Only the "ct/kWh"-style subunit is rescaled; any other unit is taken as
-    already being currency per kWh, as before.
-    """
-    try:
-        value = float(state.state)
-    except (ValueError, TypeError, OverflowError):
-        return None
-    unit = str(state.attributes.get("unit_of_measurement") or "").strip().lower()
-    if unit.split("/", 1)[0].strip() in _SUBUNIT_PRICE_UNITS:
-        value /= 100.0
-    return value
 
 
 # "Not passed", where None is a real value (an unmatched cycle's program).
@@ -906,6 +887,8 @@ class WashDataManager:
         # Entity id already reported as "not a price" (#439), so the rejection is
         # logged once per misconfiguration instead of on every cycle.
         self._warned_price_entity: str | None = None
+        # (entity id, unit) pairs already reported as an unknown price unit (#570).
+        self._warned_price_units: set[tuple[str, str]] = set()
 
         # Pause tracking (user-triggered)
         self._user_pause_start: datetime | None = None
@@ -4209,7 +4192,7 @@ class WashDataManager:
         new_state = event.data.get("new_state")
         if new_state is None:
             return
-        price = _price_per_kwh(new_state)
+        price = self._price_per_kwh(new_state)
         if price is None:
             # unknown/unavailable/non-numeric: carry the last known price forward
             # rather than charging the cycle at zero for the outage.
@@ -7492,6 +7475,34 @@ class WashDataManager:
             )
         return None
 
+    def _price_per_kwh(self, state: Any) -> float | None:
+        """A price entity's state in currency per kWh, or None when not numeric.
+
+        The unit converts through ``signal_processing.price_per_kwh`` (#570: ct/kWh,
+        EUR/MWh). An unknown unit keeps the value as read, as before, and logs one
+        warning per entity and unit. The recorder history calls this from an
+        executor thread; at worst a race logs that warning twice.
+        """
+        try:
+            value = float(state.state)
+        except (ValueError, TypeError, OverflowError):
+            return None
+        unit = state.attributes.get("unit_of_measurement")
+        converted = price_per_kwh(value, unit)
+        if converted is not None:
+            return converted
+        key = (str(state.entity_id), str(unit))
+        if key not in self._warned_price_units:
+            self._warned_price_units.add(key)
+            self._logger.warning(
+                "Energy price entity %s reports its price in '%s', which is not a "
+                "price per kWh, Wh or MWh; using its value as a price per kWh in "
+                "your currency",
+                key[0],
+                key[1],
+            )
+        return value
+
     def _resolve_energy_price(self) -> float | None:
         """Current energy price per kWh, or None when none is configured.
 
@@ -7503,7 +7514,7 @@ class WashDataManager:
         if price_entity:
             state = self.hass.states.get(price_entity)
             if state is not None:
-                value = _price_per_kwh(state)
+                value = self._price_per_kwh(state)
                 # A non-finite reading is treated as no reading, exactly like an
                 # unparseable one: returning it would freeze an infinite cost
                 # onto the cycle (register item 211).
@@ -7550,7 +7561,7 @@ class WashDataManager:
             start_ts = start.timestamp()
             rows: list[tuple[float, float]] = []
             for state in res.get(entity_id, []) or []:
-                price = _price_per_kwh(state)
+                price = self._price_per_kwh(state)
                 if price is None:
                     # unknown/unavailable: the previous price stays in force.
                     continue
