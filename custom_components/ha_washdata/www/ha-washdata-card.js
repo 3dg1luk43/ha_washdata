@@ -687,7 +687,7 @@ class WashDataCard extends HTMLElement {
       ".secondary{color:var(--secondary-text-color);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.2}" +
       ".bar{height:4px;border-radius:2px;background:var(--divider-color,rgba(128,128,128,.25));overflow:hidden}" +
       ".bar>i{display:block;height:100%;width:0;border-radius:2px;transition:width .5s ease,background-color .3s}" +
-      ".chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 8px;border-radius:10px;" +
+      ".chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 8px;border-radius:10px;" +
       "background:rgba(128,128,128,.14);color:var(--secondary-text-color);white-space:nowrap}" +
       ".chip.warn{background:rgba(255,152,0,.16);color:var(--warning-color,#ff9800)}" +
       ".acts{display:flex;gap:4px;align-items:center}" +
@@ -760,7 +760,7 @@ class WashDataCard extends HTMLElement {
       ".detail .primary{font-size:16px}.detail .secondary{font-size:13px;margin-top:2px}" +
       ".detail .eta{text-align:right;flex-shrink:0}" +
       ".detail .eta .big{font-size:22px;font-weight:600;color:var(--primary-text-color);line-height:1.1}" +
-      ".detail .eta .lbl{font-size:11px;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}" +
+      ".detail .eta .lbl{font-size:12px;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}" +
       ".detail .bar{height:6px}" +
       ".detail .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}" +
       ".detail .meta:empty{display:none}" +
@@ -889,7 +889,7 @@ class WashDataCard extends HTMLElement {
       ".maint:empty,.maint[hidden]{display:none}" +
       ".mrow{display:flex;align-items:center;gap:10px;padding:3px 0}" +
       ".mrow ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color);flex-shrink:0}" +
-      ".mrow .minfo{flex:1;min-width:0}.mrow .primary{font-size:13px}.mrow .secondary{font-size:11px;margin-top:1px}" +
+      ".mrow .minfo{flex:1;min-width:0}.mrow .primary{font-size:13px}.mrow .secondary{font-size:12px;margin-top:1px}" +
       ".mrow.due ha-icon,.mrow.due .primary{color:var(--warning-color,#ff9800)}" +
       ".mrow .merror{color:var(--error-color,#db4437);white-space:normal}" +
       ".mempty{color:var(--secondary-text-color);font-size:12px;padding:2px 0}" +

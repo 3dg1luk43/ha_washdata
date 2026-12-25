@@ -793,8 +793,11 @@ const _CSS = `
   --wd-space-md: 10px;
   --wd-space-lg: 16px;
   --wd-space-xl: 24px;
-  --wd-font-sm: 0.75em;
-  --wd-font-xs: 0.7em;
+  /* Small text (#582): never under 12 px at the default size. The floor follows the
+     font-size slider (--wd-fs, set by _applyFontScale) so 85 % still shrinks it. Fixed-
+     geometry text (phase-bar segment labels, the .wd-tip glyph, chart text) stays. */
+  --wd-font-sm: max(.75em, calc(12px * var(--wd-fs, 1)));
+  --wd-font-xs: max(.7em, calc(12px * var(--wd-fs, 1)));
   --wd-white: #fff;
   /* Text, icons and knobs painted ON a filled colour (#504). HA's convention for
      text on --primary-color is --text-primary-color (white in HA's own themes), so a
@@ -825,8 +828,8 @@ const _CSS = `
 .wd-gear-btn:hover { background: rgba(255,255,255,.16); opacity: 1; }
 @media (max-width: 870px) { .wd-burger { display: inline-flex; } }
 .wd-burger.wd-burger--force { display: inline-flex; }
-.wd-header .wd-sub { font-size: .72em; opacity: .75; margin-top: 2px; }
-.wd-header .wd-ts { margin-left: auto; font-size: .7em; opacity: .65; white-space: nowrap; }
+.wd-header .wd-sub { font-size: var(--wd-font-xs); opacity: .75; margin-top: 2px; }
+.wd-header .wd-ts { margin-left: auto; font-size: var(--wd-font-xs); opacity: .65; white-space: nowrap; }
 .wd-body { max-width: 1160px; margin: 0 auto; padding: 20px 16px 60px; }
 .wd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .wd-chip {
@@ -871,7 +874,7 @@ const _CSS = `
   box-shadow: var(--ha-card-box-shadow, 0 2px 6px rgba(0,0,0,.08));
 }
 .wd-card-title {
-  margin: 0 0 14px; font-size: .72em; font-weight: 600;
+  margin: 0 0 14px; font-size: var(--wd-font-xs); font-weight: 600;
   letter-spacing: .09em; text-transform: uppercase;
   color: var(--secondary-text-color);
   display: flex; align-items: center; gap: 8px;
@@ -891,22 +894,22 @@ const _CSS = `
 }
 .wd-stat { background: var(--secondary-background-color); border-radius: var(--wd-radius-md); padding: 14px 10px; text-align: center; }
 .wd-stat-val { font-size: 1.5em; font-weight: 600; line-height: 1.1; }
-.wd-stat-lbl { margin-top: 5px; font-size: .72em; color: var(--secondary-text-color); }
+.wd-stat-lbl { margin-top: 5px; font-size: var(--wd-font-xs); color: var(--secondary-text-color); }
 .wd-prog-bg { background: var(--secondary-background-color); border-radius: 6px; height: 10px; overflow: hidden; }
 .wd-prog-fill { height: 100%; background: var(--primary-color); border-radius: 6px; transition: width .6s ease; }
-.wd-prog-row { display: flex; justify-content: space-between; margin-top: 6px; font-size: .78em; color: var(--secondary-text-color); }
+.wd-prog-row { display: flex; justify-content: space-between; margin-top: 6px; font-size: var(--wd-font-sm); color: var(--secondary-text-color); }
 /* D1: compact phase timeline below the progress bar */
 .wd-ptl-wrap { margin-top: 8px; }
 .wd-ptl { position: relative; height: 12px; border-radius: 6px; overflow: hidden; background: var(--secondary-background-color); }
 .wd-ptl-seg { position: absolute; top: 0; bottom: 0; }
 .wd-ptl-seg-lbl { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); font-size: 8px; line-height: 1; color: var(--wd-white); white-space: nowrap; overflow: hidden; max-width: calc(100% - 6px); text-shadow: 0 0 2px rgba(0,0,0,.55); pointer-events: none; }
 .wd-ptl-cursor { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--primary-text-color, #111); box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
-.wd-ptl-cur { margin-top: 5px; font-size: .74em; color: var(--secondary-text-color); }
+.wd-ptl-cur { margin-top: 5px; font-size: var(--wd-font-xs); color: var(--secondary-text-color); }
 .wd-cycle-ctrl { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .wd-table { width: 100%; border-collapse: collapse; font-size: .875em; }
 .wd-table th {
   text-align: left; padding: 8px 12px;
-  color: var(--secondary-text-color); font-weight: 600; font-size: .72em;
+  color: var(--secondary-text-color); font-weight: 600; font-size: var(--wd-font-xs);
   letter-spacing: .07em; text-transform: uppercase;
   border-bottom: 1px solid var(--divider-color);
 }
@@ -938,8 +941,8 @@ th.wd-tc-flags { color: var(--secondary-text-color); font-weight: 500; }
 .wd-filter-input { flex: 1; min-width: 120px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); font-size: .84em; }
 .wd-filter-select { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); font-size: .84em; }
 .wd-row-link { cursor: pointer; }
-.wd-pill { display: inline-block; padding: 2px 9px; border-radius: var(--wd-radius-sm); background: var(--secondary-background-color); color: var(--secondary-text-color); font-size: .78em; }
-.wd-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 10px; font-size: .72em; font-weight: 600; vertical-align: middle; background: var(--secondary-background-color); color: var(--secondary-text-color); margin-left: 4px; }
+.wd-pill { display: inline-block; padding: 2px 9px; border-radius: var(--wd-radius-sm); background: var(--secondary-background-color); color: var(--secondary-text-color); font-size: var(--wd-font-sm); }
+.wd-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 10px; font-size: var(--wd-font-xs); font-weight: 600; vertical-align: middle; background: var(--secondary-background-color); color: var(--secondary-text-color); margin-left: 4px; }
 .wd-btn {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer;
@@ -951,8 +954,8 @@ th.wd-tc-flags { color: var(--secondary-text-color); font-weight: 500; }
 .wd-btn-primary { background: var(--primary-color); color: var(--wd-on-primary); }
 .wd-btn-secondary { background: var(--secondary-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); }
 .wd-btn-danger { background: var(--error-color, #f44336); color: var(--wd-on-error); }
-.wd-btn-sm { padding: 4px 10px; font-size: .78em; }
-.wd-btn-xs { padding: 2px 8px; font-size: .72em; }
+.wd-btn-sm { padding: 4px 10px; font-size: var(--wd-font-sm); }
+.wd-btn-xs { padding: 2px 8px; font-size: var(--wd-font-xs); }
 .wd-spin {
   display: inline-block; width: 13px; height: 13px;
   border: 2px solid currentColor; border-right-color: transparent;
@@ -1019,7 +1022,7 @@ th.wd-tc-flags { color: var(--secondary-text-color); font-weight: 500; }
    porthole disc on each template is the one decorative element. */
 .wd-auto-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; min-height: 34px; }
 .wd-auto-h { margin: 0; font-size: 1.08em; font-weight: 600; line-height: 1.3; color: var(--primary-text-color); }
-.wd-auto-count { min-width: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; font-size: .75em; font-weight: 600; line-height: 22px; text-align: center;
+.wd-auto-count { min-width: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; font-size: var(--wd-font-sm); font-weight: 600; line-height: 22px; text-align: center;
   background: var(--secondary-background-color); color: var(--secondary-text-color); }
 .wd-auto-head .wd-auto-iconbtn { margin-left: auto; }
 .wd-auto-lead { margin: 0 0 16px; max-width: 72ch; font-size: .88em; line-height: 1.5; color: var(--secondary-text-color); }
@@ -1031,9 +1034,9 @@ th.wd-tc-flags { color: var(--secondary-text-color); font-weight: 500; }
 .wd-auto-state { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--disabled-text-color, #9e9e9e); }
 .wd-auto-state.on { background: var(--success-color, #43a047); }
 .wd-auto-name { flex: 1 1 auto; min-width: 0; font-size: .92em; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wd-auto-badge { flex: none; padding: 0 7px; border-radius: 10px; font-size: .7em; font-weight: 600; line-height: 1.7;
+.wd-auto-badge { flex: none; padding: 0 7px; border-radius: 10px; font-size: var(--wd-font-xs); font-weight: 600; line-height: 1.7;
   border: 1px solid var(--primary-color); color: var(--primary-color); }
-.wd-auto-off { flex: none; font-size: .78em; color: var(--secondary-text-color); }
+.wd-auto-off { flex: none; font-size: var(--wd-font-sm); color: var(--secondary-text-color); }
 .wd-auto-acts { flex: none; display: flex; align-items: center; gap: 2px; }
 /* A phone: the name gets the line, the actions go under it. */
 @media (max-width: 600px) {
@@ -1077,12 +1080,12 @@ th.wd-tc-flags { color: var(--secondary-text-color); font-weight: 500; }
 .wd-bp-titles { min-width: 0; }
 .wd-bp-name { margin: 0; font-size: .98em; font-weight: 600; line-height: 1.3; color: var(--primary-text-color); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.wd-bp-by { display: block; margin-top: 2px; font-size: .78em; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-bp-by { display: block; margin-top: 2px; font-size: var(--wd-font-sm); color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wd-bp-desc { margin: 0; font-size: .86em; line-height: 1.5; color: var(--secondary-text-color); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .wd-bp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.wd-bp-tag { padding: 1px 8px; border: 1px solid var(--divider-color); border-radius: 10px; font-size: .72em; line-height: 1.6; color: var(--secondary-text-color); }
-.wd-bp-status { margin-left: auto; font-size: .75em; font-weight: 600; color: var(--warning-color, #ff9800); }
+.wd-bp-tag { padding: 1px 8px; border: 1px solid var(--divider-color); border-radius: 10px; font-size: var(--wd-font-xs); line-height: 1.6; color: var(--secondary-text-color); }
+.wd-bp-status { margin-left: auto; font-size: var(--wd-font-sm); font-weight: 600; color: var(--warning-color, #ff9800); }
 .wd-bp-status-ok { color: var(--success-color, #43a047); }
 .wd-bp-note { margin: 0 0 10px; font-size: .8em; color: var(--secondary-text-color); }
 .wd-bp-card .wd-bp-note { margin: 0; }
@@ -1110,9 +1113,9 @@ th.wd-tc-flags { color: var(--secondary-text-color); font-weight: 500; }
 .wd-bp-links a { color: var(--primary-color); text-decoration: none; font-weight: 500; }
 .wd-bp-yaml { margin: 6px 0 8px; max-height: 45vh; overflow: auto; padding: 12px; border-radius: var(--wd-radius-md); background: var(--secondary-background-color); color: var(--primary-text-color); font-size: .8em; line-height: 1.45; white-space: pre; }
 a.wd-btn { text-decoration: none; }
-.wd-field-hint { font-size: .78em; color: var(--secondary-text-color); margin-top: 4px; }
+.wd-field-hint { font-size: var(--wd-font-sm); color: var(--secondary-text-color); margin-top: 4px; }
 /* Derived-value note (#445): informational, never an error - no red, no fix button. */
-.wd-setting-note { font-size: .78em; color: var(--secondary-text-color); margin-top: 4px;
+.wd-setting-note { font-size: var(--wd-font-sm); color: var(--secondary-text-color); margin-top: 4px;
   padding: 5px 9px; border-radius: var(--wd-radius-sm);
   background: var(--secondary-background-color); border-left: 3px solid var(--primary-color); }
 /* Entity-pill multi-picker (compact chips + inline add input) */
@@ -1189,7 +1192,7 @@ a.wd-btn { text-decoration: none; }
 .wd-sug-opt:not(:last-child) { border-bottom: 1px solid rgba(255,152,0,.28); }
 .wd-sug-chip {
   display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
-  font-size: .75em; font-weight: 700; letter-spacing: .04em;
+  font-size: var(--wd-font-sm); font-weight: 700; letter-spacing: .04em;
   padding: 2px 7px; border-radius: 10px; white-space: nowrap;
 }
 .wd-sug-chip-obs { background: rgba(255,152,0,.22); }
@@ -1220,7 +1223,7 @@ a.wd-btn { text-decoration: none; }
   padding: 12px 16px; border-radius: 10px; margin-bottom: 16px;
   background: rgba(255,152,0,.12); border: 1px solid rgba(255,152,0,.4);
 }
-.wd-subhead { font-size: .76em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary-color); margin: 8px 0 10px; grid-column: 1 / -1; }
+.wd-subhead { font-size: var(--wd-font-sm); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary-color); margin: 8px 0 10px; grid-column: 1 / -1; }
 .wd-section-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
 .wd-sec-btn {
   padding: 5px 14px; border-radius: 14px; border: 1px solid var(--divider-color);
@@ -1270,7 +1273,7 @@ button.wd-profile-card { display: block; }
 /* Status-pill row: wraps cleanly on its own line below the name, and every pill
    (health / trend / warm-up / imported) shares one uniform compact pill shape. */
 .wd-profile-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
-.wd-profile-badges .wd-badge { margin: 0; padding: 2px 9px; border-radius: 999px; font-size: .72em; font-weight: 600; gap: 4px; }
+.wd-profile-badges .wd-badge { margin: 0; padding: 2px 9px; border-radius: 999px; font-size: var(--wd-font-xs); font-weight: 600; gap: 4px; }
 /* D2: mini duration sparkline on profile cards */
 .wd-prof-spark { width: 64px; height: 20px; display: block; flex-shrink: 0; }
 /* Community Store */
@@ -1375,7 +1378,7 @@ button.wd-profile-card { display: block; }
 .wd-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 4px 0 14px; }
 .wd-kv-item { background: var(--secondary-background-color); border-radius: var(--wd-radius-md); padding: 10px; text-align: center; }
 .wd-kv-val { font-size: 1.25em; font-weight: 700; }
-.wd-kv-lbl { font-size: .7em; color: var(--secondary-text-color); margin-top: 3px; }
+.wd-kv-lbl { font-size: var(--wd-font-xs); color: var(--secondary-text-color); margin-top: 3px; }
 .wd-seg-row, .wd-phase-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .wd-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; display: inline-block; }
 .wd-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 200; padding: 10px 20px; border-radius: var(--wd-radius-md); font-size: .9em; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,.25); animation: wd-toast-in .2s ease; }
@@ -1393,12 +1396,12 @@ button.wd-profile-card { display: block; }
 .wd-diag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .wd-diag-stat { background: var(--secondary-background-color); border-radius: var(--wd-radius-md); padding: 12px; text-align: center; }
 .wd-diag-val { font-size: 1.6em; font-weight: 700; }
-.wd-diag-lbl { font-size: .72em; color: var(--secondary-text-color); margin-top: 4px; }
+.wd-diag-lbl { font-size: var(--wd-font-xs); color: var(--secondary-text-color); margin-top: 4px; }
 .wd-feedback-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .wd-feedback-item:last-child { border-bottom: none; }
 .wd-feedback-body { flex: 1; }
 .wd-feedback-profile { font-weight: 600; }
-.wd-feedback-meta { font-size: .78em; color: var(--secondary-text-color); }
+.wd-feedback-meta { font-size: var(--wd-font-sm); color: var(--secondary-text-color); }
 .wd-rec-status { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .wd-rec-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .wd-rec-active { background: var(--error-color, #f44336); animation: wd-pulse 1s ease-in-out infinite; }
@@ -1408,7 +1411,7 @@ button.wd-profile-card { display: block; }
 .wd-gtip { position: fixed; z-index: 300; display: none; pointer-events: none; background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: var(--wd-radius-md); padding: 7px 10px; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.4); white-space: nowrap; }
 .wd-gtip b { font-weight: 700; }
 .wd-gtip--pinned { border-color: var(--primary-color); }
-.wd-gtip-dismiss { display: block; margin-top: 4px; opacity: .55; font-size: 11px; }
+.wd-gtip-dismiss { display: block; margin-top: 4px; opacity: .55; font-size: 12px; }
 /* Status chart legend + toggles */
 .wd-leg { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .8em; color: var(--secondary-text-color); }
 .wd-leg-i { display: inline-flex; align-items: center; gap: 6px; }
@@ -1416,9 +1419,9 @@ button.wd-profile-card { display: block; }
 .wd-leg-sw { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
 /* Status program selector */
 .wd-prog-ctl { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-.wd-prog-ctl label { font-size: .72em; text-transform: uppercase; letter-spacing: .08em; color: var(--secondary-text-color); margin: 0; }
+.wd-prog-ctl label { font-size: var(--wd-font-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--secondary-text-color); margin: 0; }
 .wd-prog-ctl select { padding: 8px 11px; border-radius: 6px; border: 1px solid var(--divider-color); background: var(--secondary-background-color); color: var(--primary-text-color); min-width: 200px; font-size: .9em; }
-.wd-prog-tag { font-size: .78em; padding: 3px 9px; border-radius: 10px; }
+.wd-prog-tag { font-size: var(--wd-font-sm); padding: 3px 9px; border-radius: 10px; }
 .wd-prog-tag.auto { background: rgba(76,175,80,.18); color: var(--success-color, #4caf50); }
 .wd-prog-tag.manual { background: rgba(255,152,0,.2); color: var(--warning-color, #ff9800); }
 /* Status-rich device selector */
@@ -1430,8 +1433,8 @@ button.wd-profile-card { display: block; }
 .wd-devdot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .wd-devdot.run { animation: wd-pulse 1.4s ease-in-out infinite; }
 .wd-devname { font-weight: 600; }
-.wd-devsub { font-size: .72em; color: var(--secondary-text-color); }
-.wd-dbadge { font-size: .72em; padding: 1px 7px; border-radius: 10px; background: var(--secondary-background-color); }
+.wd-devsub { font-size: var(--wd-font-xs); color: var(--secondary-text-color); }
+.wd-dbadge { font-size: var(--wd-font-xs); padding: 1px 7px; border-radius: 10px; background: var(--secondary-background-color); }
 .wd-dbadge.rec { background: var(--error-color, #f44336); color: var(--wd-on-error); }
 .wd-dbadge.fb { background: rgba(33,150,243,.22); }
 .wd-dbadge.conf { background: rgba(183,28,28,.18); color: var(--error-color, #b71c1c); }
@@ -1442,7 +1445,7 @@ button.wd-profile-card { display: block; }
 .wd-attn-icon { font-size: 1.5em; line-height: 1; }
 .wd-attn-body { flex: 1; min-width: 0; }
 .wd-attn-title { font-weight: 600; }
-.wd-attn-sub { font-size: .76em; color: var(--secondary-text-color); }
+.wd-attn-sub { font-size: var(--wd-font-sm); color: var(--secondary-text-color); }
 /* Waiting review question on the Overview (audit item 1) */
 .wd-review-q { border-left: 3px solid var(--info-color, #2196f3); padding-top: 10px; padding-bottom: 10px; }
 .wd-review-q-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1482,15 +1485,15 @@ button.wd-profile-card { display: block; }
 .wd-link:hover { opacity: .8; }
 /* Logs page */
 .wd-logbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.wd-logs { font-family: monospace; font-size: .76em; background: var(--secondary-background-color); border-radius: var(--wd-radius-md); padding: 10px; height: 56vh; min-height: 140px; overflow: auto; resize: vertical; }
+.wd-logs { font-family: monospace; font-size: var(--wd-font-sm); background: var(--secondary-background-color); border-radius: var(--wd-radius-md); padding: 10px; height: 56vh; min-height: 140px; overflow: auto; resize: vertical; }
 #wd-log-lines-page { height: auto; min-height: 200px; resize: none; }
 /* Grouped stat blocks (profile overview) */
 .wd-sg-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 4px 0 16px; }
 .wd-sg { background: var(--secondary-background-color); border-radius: 10px; padding: 14px; }
-.wd-sg-h { font-size: .7em; text-transform: uppercase; letter-spacing: .08em; color: var(--secondary-text-color); margin-bottom: 6px; }
+.wd-sg-h { font-size: var(--wd-font-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--secondary-text-color); margin-bottom: 6px; }
 .wd-sg-main { font-size: 1.55em; font-weight: 700; line-height: 1.1; }
-.wd-sg-main span { font-size: .5em; font-weight: 400; color: var(--secondary-text-color); margin-left: 4px; }
-.wd-sg-sub { font-size: .78em; color: var(--secondary-text-color); margin-top: 5px; line-height: 1.5; }
+.wd-sg-main span { font-size: max(.5em, calc(12px * var(--wd-fs, 1))); font-weight: 400; color: var(--secondary-text-color); margin-left: 4px; }
+.wd-sg-sub { font-size: var(--wd-font-sm); color: var(--secondary-text-color); margin-top: 5px; line-height: 1.5; }
 .wd-logline { padding: 2px 0; border-bottom: 1px solid var(--divider-color); white-space: pre-wrap; word-break: break-word; }
 .wd-logline:last-child { border-bottom: none; }
 /* Entity combobox */
@@ -1522,8 +1525,8 @@ button.wd-profile-card { display: block; }
 .wd-addbtn { flex: 0 0 auto; width: 34px; height: 34px; border-radius: var(--wd-radius-md); border: 1px solid var(--divider-color); background: var(--secondary-background-color); color: var(--primary-text-color); font-size: 1.25em; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .wd-addbtn:hover { background: var(--primary-color); color: var(--wd-on-primary); border-color: var(--primary-color); }
 .wd-loglvl { font-weight: 700; margin-right: 6px; }
-.wd-logcomp { display: inline-block; font-size: .72em; color: var(--secondary-text-color); background: var(--secondary-background-color); border-radius: 4px; padding: 0 5px; margin-right: 6px; }
-.wd-logdev { display: inline-block; font-size: .72em; color: var(--primary-color); margin-right: 6px; }
+.wd-logcomp { display: inline-block; font-size: var(--wd-font-xs); color: var(--secondary-text-color); background: var(--secondary-background-color); border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+.wd-logdev { display: inline-block; font-size: var(--wd-font-xs); color: var(--primary-color); margin-right: 6px; }
 .wd-logts { color: var(--secondary-text-color); margin-right: 6px; }
 .wd-lvl-ERROR, .wd-lvl-CRITICAL { color: var(--error-color, #f44336); }
 .wd-lvl-WARNING { color: var(--warning-color, #ff9800); }
@@ -1536,8 +1539,8 @@ button.wd-profile-card { display: block; }
 .wd-crow:last-child { border-bottom: none; }
 .wd-cmain { flex: 1; min-width: 0; overflow: hidden; }
 .wd-cprog { font-weight: 600; }
-.wd-cdate { font-size: .74em; color: var(--secondary-text-color); }
-.wd-cmeta { text-align: right; font-size: .76em; color: var(--secondary-text-color); white-space: nowrap; }
+.wd-cdate { font-size: var(--wd-font-xs); color: var(--secondary-text-color); }
+.wd-cmeta { text-align: right; font-size: var(--wd-font-sm); color: var(--secondary-text-color); white-space: nowrap; }
 /* Responsive / touch (portrait, phones, side panel) */
 @media (max-width: 680px) {
   .wd-body { padding: 12px 10px 64px; }
@@ -1660,7 +1663,7 @@ button.wd-profile-card { display: block; }
 .wd-pg-batchbar-fill { height: 100%; width: 0%; border-radius: 3px; background: var(--primary-color); transition: width .18s ease; }
 /* Header activity pills (background-task registry) */
 .wd-task-pills { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 0 12px; }
-.wd-task-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: 12px; background: rgba(255,255,255,.16); color: var(--app-header-text-color, #fff); font-size: .78em; line-height: 1; }
+.wd-task-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: 12px; background: rgba(255,255,255,.16); color: var(--app-header-text-color, #fff); font-size: var(--wd-font-sm); line-height: 1; }
 .wd-task-pill-lbl { font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wd-task-pill-pct { font-variant-numeric: tabular-nums; opacity: .95; }
 .wd-task-pill-eta { opacity: .75; }
@@ -1678,7 +1681,7 @@ button.wd-profile-card { display: block; }
 .wd-pg-outcome-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .wd-pg-outcome-item { text-align: center; background: var(--card-background-color, var(--primary-background-color)); border-radius: 8px; padding: 8px 4px; }
 .wd-pg-outcome-val { font-size: 1.05em; font-weight: 700; }
-.wd-pg-outcome-lbl { font-size: .68em; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
+.wd-pg-outcome-lbl { font-size: var(--wd-font-xs); color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
 .wd-pg-alert { border-left: 3px solid var(--info-color, #2196f3); padding: 4px 0 4px 10px; }
 /* History table */
 .wd-pg-htable { width: 100%; border-collapse: collapse; font-size: .84em; }
@@ -3004,7 +3007,7 @@ class HaWashdataPanel extends HTMLElement {
       return `<button class="wd-btn wd-btn-sm" data-action="pg-load-run" data-task-id="${_esc(t.id)}" title="${_esc(this._t('lbl.pg_load_run', {}, 'Reload this run'))}">${_esc(when)}${tag}</button>`;
     }).join('');
     return `<div style="margin:2px 0 10px">
-      <span style="font-size:.72em;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.05em">${this._t('lbl.pg_recent_runs', {}, 'Recent runs')}</span>
+      <span style="font-size:var(--wd-font-xs);color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.05em">${this._t('lbl.pg_recent_runs', {}, 'Recent runs')}</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${chips}</div>
     </div>`;
   }
@@ -4944,6 +4947,9 @@ class HaWashdataPanel extends HTMLElement {
     if (!isFinite(s)) s = 1.0;
     s = Math.max(0.7, Math.min(2.0, s));
     this.style.fontSize = (s === 1.0) ? '' : (Math.round(s * 1000) / 10) + '%';
+    // The small-text floor (--wd-font-sm/xs, #582) scales with the slider.
+    if (s === 1.0) this.style.removeProperty('--wd-fs');
+    else this.style.setProperty('--wd-fs', String(s));
   }
 
   _applyPanelConfig() {
@@ -6970,7 +6976,7 @@ class HaWashdataPanel extends HTMLElement {
           <button class="wd-btn wd-btn-secondary" id="wd-settings-revert" ${this._prevOpts ? '' : 'disabled'} title="${this._prevOpts ? this._t('btn.revert_settings_tip', {}, 'Restore settings from before your last save') : this._t('btn.revert_settings_tip_none', {}, 'Save first to enable undo')}">${this._t('btn.revert_settings', {}, 'Revert changes')}</button>
           <button class="wd-btn wd-btn-secondary" id="wd-settings-reload" title="${_esc(this._t('btn.refresh_settings_tip', {}, 'Reload settings from the server'))}">${this._t('btn.refresh', {}, 'Refresh')}</button>
         </div>
-        <p class="wd-info" style="margin-top:12px;font-size:.78em">${this._t('msg.saving_triggers_reload', {}, 'Saving reloads the integration. Entities may briefly show as unavailable.')}</p>
+        <p class="wd-info" style="margin-top:12px;font-size:var(--wd-font-sm)">${this._t('msg.saving_triggers_reload', {}, 'Saving reloads the integration. Entities may briefly show as unavailable.')}</p>
       </div>
       ${this._htmlSettingsHistory()}
     `;
@@ -7002,7 +7008,7 @@ class HaWashdataPanel extends HTMLElement {
     }).join('');
     return `<div class="wd-card" style="margin-top:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none" data-action="toggle-settings-history">
-        <div class="wd-card-title" style="margin:0">${this._t('hdr.settings_history', {}, 'Settings history')} <span style="font-size:.75em;font-weight:400;color:var(--secondary-text-color)">(${log.length})</span></div>
+        <div class="wd-card-title" style="margin:0">${this._t('hdr.settings_history', {}, 'Settings history')} <span style="font-size:var(--wd-font-sm);font-weight:400;color:var(--secondary-text-color)">(${log.length})</span></div>
         <span style="font-size:.85em;color:var(--secondary-text-color)">${open ? '▲' : '▼'}</span>
       </div>
       ${open ? `<div class="wd-table-wrap" style="margin-top:10px"><table class="wd-table"><thead><tr>
@@ -8342,7 +8348,7 @@ class HaWashdataPanel extends HTMLElement {
         <div class="wd-card-actions" style="margin-top:12px">
           <button class="wd-btn wd-btn-primary" id="wd-ml-save" ${saveBusy ? 'disabled' : ''}>${saveBusy ? ('<span class="wd-spin"></span> ' + this._t('status.saving', {}, 'Saving…')) : this._t('btn.save', {}, 'Save')}</button>
         </div>
-        <p class="wd-info" style="margin-top:10px;font-size:.78em">${this._t('msg.saving_triggers_reload', {}, 'Saving reloads the integration. Entities may briefly show as unavailable.')}</p>
+        <p class="wd-info" style="margin-top:10px;font-size:var(--wd-font-sm)">${this._t('msg.saving_triggers_reload', {}, 'Saving reloads the integration. Entities may briefly show as unavailable.')}</p>
       </div>
 
       ${this._htmlMlLearnedSection(st)}
@@ -8459,7 +8465,7 @@ class HaWashdataPanel extends HTMLElement {
     };
     const e = map[trend];
     if (!e) return '';
-    return ` <span title="${_esc(e[2])}" style="font-size:.72em;font-weight:600;color:${e[1]};margin-left:6px">${e[0]}</span>`;
+    return ` <span title="${_esc(e[2])}" style="font-size:var(--wd-font-xs);font-weight:600;color:${e[1]};margin-left:6px">${e[0]}</span>`;
   }
 
   // Why a training run put no new model in use (audit ML-20), as plain text from
@@ -8708,7 +8714,7 @@ class HaWashdataPanel extends HTMLElement {
     const saveRow = canEdit ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
       <input id="wd-pg-preset-name" type="text" class="wd-pg-preset-name" maxlength="60" value="${_esc(this._pgPresetName || '')}" placeholder="${_esc(this._tText('lbl.pg_preset_name', {}, 'New preset name'))}" aria-label="${_esc(this._tText('lbl.pg_preset_name', {}, 'New preset name'))}">
       <button class="wd-btn wd-btn-sm" data-action="pg-preset-save" ${(this._pgPresetName || '').trim() && !atLimit ? '' : 'disabled'} title="${_esc(this._tText('btn.pg_preset_save_tip', {}, 'Save every value below as a named preset for this device'))}">${this._t('btn.pg_preset_save', {}, 'Save as preset')}</button>
-      <span id="wd-pg-preset-limit-note" style="font-size:.72em;color:var(--warning-color,#ff9800)${atLimit ? '' : ';display:none'}">${this._t('msg.pg_preset_limit', {n: this._pgPresetLimit}, 'Preset limit reached ({n})')}</span>
+      <span id="wd-pg-preset-limit-note" style="font-size:var(--wd-font-xs);color:var(--warning-color,#ff9800)${atLimit ? '' : ';display:none'}">${this._t('msg.pg_preset_limit', {n: this._pgPresetLimit}, 'Preset limit reached ({n})')}</span>
     </div>` : '';
 
     const publishBtn = (canEdit && publishable.length)
@@ -8723,9 +8729,9 @@ class HaWashdataPanel extends HTMLElement {
     return `<div class="wd-pg-ctrl">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="wd-subhead" style="margin:0">${this._t('hdr.pg_settings_source', {}, 'Settings source')}</span>
-        <span style="font-size:.75em">${status}</span>
+        <span style="font-size:var(--wd-font-sm)">${status}</span>
       </div>
-      <p class="wd-info" style="margin:4px 0 0;font-size:.72em">${this._t('msg.pg_ctrl_intro', {}, 'Values start from this device\'s live integration settings. Edits stay in the Playground until you publish them.')}</p>
+      <p class="wd-info" style="margin:4px 0 0;font-size:var(--wd-font-xs)">${this._t('msg.pg_ctrl_intro', {}, 'Values start from this device\'s live integration settings. Edits stay in the Playground until you publish them.')}</p>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
         <button class="wd-btn wd-btn-sm" data-action="pg-load-live" title="${_esc(this._t('btn.pg_load_live_tip', {}, 'Re-read the integration\'s current settings and drop every Playground edit'))}">⟳ ${this._t('btn.pg_load_live', {}, 'Load live settings')}</button>
         ${suggClassicBtn}
@@ -8905,7 +8911,7 @@ class HaWashdataPanel extends HTMLElement {
     // Simple progress bar while the backend simulates the selected cycle.
     const progressBar = busy
       ? `<div class="wd-pg-simbar" role="progressbar" aria-label="${_esc(this._t('msg.pg_simulating', {}, 'Simulating cycle…'))}"><div class="wd-pg-simbar-fill"></div></div>
-         <div style="font-size:.78em;color:var(--secondary-text-color);margin:4px 0 0">${this._t('msg.pg_simulating', {}, 'Simulating cycle…')}</div>`
+         <div style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);margin:4px 0 0">${this._t('msg.pg_simulating', {}, 'Simulating cycle…')}</div>`
       : '';
 
     // Canvas
@@ -8989,7 +8995,7 @@ class HaWashdataPanel extends HTMLElement {
       // A typed value outside the setting's range runs as the nearest end of it (#487).
       const held = this._pgHeld(key, curVal);
       const heldNote = (!isBool && typeof curVal === 'number' && held !== curVal)
-        ? `<span class="wd-pg-held" style="font-size:.72em;color:var(--warning-color,#eda100)">${this._t('lbl.pg_runs_as', {value: String(held)}, 'runs as {value}')}</span>`
+        ? `<span class="wd-pg-held" style="font-size:var(--wd-font-xs);color:var(--warning-color,#eda100)">${this._t('lbl.pg_runs_as', {value: String(held)}, 'runs as {value}')}</span>`
         : '';
       const unitTxt = unit ? unit : '';
       const gc = groupColors[group] || '#2a78d6';
@@ -8998,7 +9004,7 @@ class HaWashdataPanel extends HTMLElement {
       if (group && group !== lastGroup) {
         header = `<div style="display:flex;align-items:center;gap:8px;margin:${lastGroup ? '12px' : '2px'} 0 5px">
           <div style="width:3px;height:14px;border-radius:2px;background:${gc};flex-shrink:0"></div>
-          <span style="font-size:.7em;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--secondary-text-color)">${_esc(gl)}</span>
+          <span style="font-size:var(--wd-font-xs);font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--secondary-text-color)">${_esc(gl)}</span>
         </div>`;
         lastGroup = group;
       }
@@ -9014,13 +9020,13 @@ class HaWashdataPanel extends HTMLElement {
       return `${header}<div style="display:flex;align-items:flex-start;gap:6px;margin:0 0 6px 11px">
         <div style="flex:1;min-width:0">
           <div style="font-size:.82em;font-weight:600;margin-bottom:1px">${_esc(lbl)}${isDrag ? ` <span style="color:${gc};font-size:.85em" title="${_esc(this._t('lbl.pg_drag_hint', {}, 'Drag line on graph'))}">↕</span>` : ''}</div>
-          ${desc ? `<div style="font-size:.72em;color:var(--secondary-text-color);line-height:1.3">${_esc(this._t('pg_desc.' + key, {}, desc))}</div>` : ''}
+          ${desc ? `<div style="font-size:var(--wd-font-xs);color:var(--secondary-text-color);line-height:1.3">${_esc(this._t('pg_desc.' + key, {}, desc))}</div>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
           ${isBool
             ? `<input class="wd-pg-param-chk" type="checkbox" data-pgkey="${_esc(key)}" data-pgtype="bool" aria-label="${_esc(lbl)}" ${curVal ? 'checked' : ''} style="width:18px;height:18px;margin:1px 27px 0 27px">`
             : `<input class="wd-pg-param-inp" type="text" inputmode="decimal" data-pgkey="${_esc(key)}" value="${curVal !== '' ? _esc(String(this._pgStepRound(key, curVal, 2))) : ''}" placeholder="${liveVal !== '' ? _esc(String(this._pgStepRound(key, liveVal, 2))) : ''}" aria-label="${_esc(lbl)}" style="width:72px">`}
-          ${unitTxt ? `<span style="font-size:.75em;color:var(--secondary-text-color);min-width:14px">${_esc(unitTxt)}</span>` : ''}
+          ${unitTxt ? `<span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);min-width:14px">${_esc(unitTxt)}</span>` : ''}
           ${heldNote}
           ${pubBtn}
         </div>
@@ -9050,7 +9056,7 @@ class HaWashdataPanel extends HTMLElement {
     const alertRows = alerts.length
       ? alerts.map(a => `<div class="wd-pg-alert" style="border-left-color:${sevColor[a.severity] || sevColor.info}">
           <span style="font-weight:600">${_esc(this._pgAlertLabel(a.code))}</span>
-          <div style="font-size:.78em;color:var(--secondary-text-color)">${_esc(this._alertDetail(a))}</div>
+          <div style="font-size:var(--wd-font-sm);color:var(--secondary-text-color)">${_esc(this._alertDetail(a))}</div>
         </div>`).join('')
       : `<div style="font-size:.82em;color:var(--success-color,#4caf50)">✓ ${this._t('msg.pg_no_alerts', {}, 'No issues detected in this run.')}</div>`;
     // The reason, then the gate that ended it (item 753), e.g. "timeout · quiet_wait".
@@ -9080,7 +9086,7 @@ class HaWashdataPanel extends HTMLElement {
         ${o.label_reason ? outcomeChip(this._t('lbl.pg_autolabel', {}, 'Auto-label'), this._pgLabelVerdict(o).short) : ''}
       </div>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">${alertRows}</div>
-      ${hasNotify ? `<p class="wd-info" style="margin:8px 0 0;font-size:.72em">🔔 ${this._t('msg.pg_notify_partial', {}, 'Markers show start, almost-done, finish, milestone and quiet-hours notifications only. Live updates, unload reminders and overrun alerts are not simulated.')}</p>` : ''}
+      ${hasNotify ? `<p class="wd-info" style="margin:8px 0 0;font-size:var(--wd-font-xs)">🔔 ${this._t('msg.pg_notify_partial', {}, 'Markers show start, almost-done, finish, milestone and quiet-hours notifications only. Live updates, unload reminders and overrun alerts are not simulated.')}</p>` : ''}
     </div>`;
   }
 
@@ -9138,7 +9144,7 @@ class HaWashdataPanel extends HTMLElement {
       <input type="number" id="wd-pg-simn" value="${this._pgSimCycles}" min="1" max="${_PG_MAX_BATCH_CYCLES}" style="width:56px">
       <span style="font-size:.85em">${this._t('lbl.cycles_lc', {}, 'cycles')}</span>
       <button class="wd-btn wd-btn-sm wd-btn-primary" data-action="pg-run-history" ${busy ? 'disabled' : ''}>▶ ${this._t('btn.run', {}, 'Run')}</button>
-      ${overrideActive ? `<span style="font-size:.78em;color:var(--warning-color,#ff9800)">⚙ ${this._t('msg.pg_override_active', {}, 'Using your edited settings vs. current')}</span>` : ''}
+      ${overrideActive ? `<span style="font-size:var(--wd-font-sm);color:var(--warning-color,#ff9800)">⚙ ${this._t('msg.pg_override_active', {}, 'Using your edited settings vs. current')}</span>` : ''}
     </div>`;
     const simbar = busy ? this._htmlPgBatchBar() : '';
     const intro = `<p class="wd-sec-intro" style="margin:0 0 8px">${this._t('msg.pg_history_intro2', {}, 'Replay recent cycles through the real detector and matcher with the settings above. Click a row to load it in the graph; change a setting to compare before and after.')}</p>`;
@@ -9203,7 +9209,7 @@ class HaWashdataPanel extends HTMLElement {
   // built partly from those same cycles (no leave-one-out), so their scores run
   // a little high. Measured on 59 cycles: correct matches 46 vs 44 held out.
   _htmlPgInSampleNote() {
-    return `<p class="wd-pg-insample wd-info" style="font-size:.78em;margin:0 0 8px">${this._t('msg.pg_in_sample_note', {}, 'These cycles helped build the profiles they are matched against, so results are optimistic: expect slightly fewer correct matches on new cycles.')}</p>`;
+    return `<p class="wd-pg-insample wd-info" style="font-size:var(--wd-font-sm);margin:0 0 8px">${this._t('msg.pg_in_sample_note', {}, 'These cycles helped build the profiles they are matched against, so results are optimistic: expect slightly fewer correct matches on new cycles.')}</p>`;
   }
 
   // Determinate progress bar for chunked history/sweep runs, rendered once while
@@ -9216,7 +9222,7 @@ class HaWashdataPanel extends HTMLElement {
     const pct = p.total ? Math.round(100 * p.done / p.total) : 0;
     return `<div class="wd-pg-batchrow">
       <div class="wd-pg-simbar"><div class="wd-pg-batchbar-fill" id="wd-pg-batch-fill" style="width:${pct}%"></div></div>
-      <span style="font-size:.78em;color:var(--secondary-text-color);white-space:nowrap;font-variant-numeric:tabular-nums"><span id="wd-pg-batch-count">${p.done}</span>/${p.total}</span>
+      <span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);white-space:nowrap;font-variant-numeric:tabular-nums"><span id="wd-pg-batch-count">${p.done}</span>/${p.total}</span>
       <button class="wd-btn wd-btn-sm" data-action="pg-batch-cancel">✕ ${this._t('btn.cancel', {}, 'Cancel')}</button>
     </div>`;
   }
@@ -9459,15 +9465,15 @@ class HaWashdataPanel extends HTMLElement {
   _htmlPgStrip() {
     return `<div class="wd-pg-strip" id="wd-pg-strip">
       <span class="wd-pg-strip-state" id="wd-pg-state-badge" style="background:var(--secondary-background-color);text-transform:uppercase">${this._t('lbl.pg_idle', {}, 'Idle')}</span>
-      <span style="font-size:.75em"><span style="color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.power', {}, 'Power')} </span><span id="wd-pg-power">—</span></span>
+      <span style="font-size:var(--wd-font-sm)"><span style="color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.power', {}, 'Power')} </span><span id="wd-pg-power">—</span></span>
       <span class="wd-pg-strip-pbar">
         <span class="wd-pg-strip-track"><span class="wd-pg-strip-fill" id="wd-pg-pbar" style="width:0%"></span></span>
         <span id="wd-pg-pct">—%</span>
       </span>
-      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase" title="${_esc(this._t('lbl.pg_time_left_model_tip', {}, 'Estimated from the program\'s phases, not a fixed countdown'))}">${this._t('lbl.pg_time_left_model', {}, 'Time left (model)')} <span id="wd-pg-rem" style="color:var(--primary-text-color,inherit)">—</span></span>
-      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.energy', {}, 'Energy')} <span id="wd-pg-energy" style="color:var(--primary-text-color,inherit)">—</span></span>
-      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.similarity', {}, 'Similarity')} <span id="wd-pg-conf" style="color:var(--primary-text-color,inherit)">—</span></span>
-      <span style="font-size:.75em;color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.phase', {}, 'Phase')} <span id="wd-pg-phase" style="color:var(--primary-text-color,inherit)">—</span></span>
+      <span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);text-transform:uppercase" title="${_esc(this._t('lbl.pg_time_left_model_tip', {}, 'Estimated from the program\'s phases, not a fixed countdown'))}">${this._t('lbl.pg_time_left_model', {}, 'Time left (model)')} <span id="wd-pg-rem" style="color:var(--primary-text-color,inherit)">—</span></span>
+      <span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.energy', {}, 'Energy')} <span id="wd-pg-energy" style="color:var(--primary-text-color,inherit)">—</span></span>
+      <span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.similarity', {}, 'Similarity')} <span id="wd-pg-conf" style="color:var(--primary-text-color,inherit)">—</span></span>
+      <span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color);text-transform:uppercase">${this._t('lbl.phase', {}, 'Phase')} <span id="wd-pg-phase" style="color:var(--primary-text-color,inherit)">—</span></span>
     </div>`;
   }
 
@@ -11192,7 +11198,7 @@ class HaWashdataPanel extends HTMLElement {
       </div>
       <div class="wd-log-drawer-body">
         <div class="wd-logbar" style="flex-wrap:wrap;margin-bottom:6px">${this._htmlLogFilters('drawer')}</div>
-        <p class="wd-info" style="margin:0 0 8px;font-size:.78em">${this._t('msg.log_buffer_hint', {}, 'Newest first · buffers the last 500 ha_washdata records since restart · drag the left edge to resize.')}</p>
+        <p class="wd-info" style="margin:0 0 8px;font-size:var(--wd-font-sm)">${this._t('msg.log_buffer_hint', {}, 'Newest first · buffers the last 500 ha_washdata records since restart · drag the left edge to resize.')}</p>
         <div class="wd-logs" id="wd-log-lines-drawer" style="max-height:none;resize:none">${this._logLinesHtml()}</div>
       </div>
     </div>`;
@@ -12373,7 +12379,7 @@ class HaWashdataPanel extends HTMLElement {
       return `${title}
         <p class="wd-info" style="margin-bottom:12px">${this._t('msg.import_analyze_hint', {}, 'Load an exported file (or paste its JSON). WashData shows what can be imported before anything changes.')}</p>
         <div class="wd-field"><label>${this._t('lbl.load_from_file', {}, 'Load from file')}</label><input type="file" id="wd-import-file" accept=".json,application/json" ${analyzing ? 'disabled' : ''}></div>
-        <div class="wd-field"><label>${this._t('lbl.json_data', {}, 'JSON Data')}</label><textarea id="wd-import-json" style="min-height:120px;font-family:monospace;font-size:.78em" ${analyzing ? 'disabled' : ''}>${_esc(m.jsonText || '')}</textarea></div>
+        <div class="wd-field"><label>${this._t('lbl.json_data', {}, 'JSON Data')}</label><textarea id="wd-import-json" style="min-height:120px;font-family:monospace;font-size:var(--wd-font-sm)" ${analyzing ? 'disabled' : ''}>${_esc(m.jsonText || '')}</textarea></div>
         ${m.error ? `<p class="wd-info" style="color:var(--error-color)">${_esc(m.error)}</p>` : ''}
         <div class="wd-modal-actions">
           <button class="wd-btn wd-btn-secondary" data-maction="cancel">${this._t('btn.cancel', {}, 'Cancel')}</button>
@@ -12474,7 +12480,7 @@ class HaWashdataPanel extends HTMLElement {
       return `${title}
         <p class="wd-info" style="margin-bottom:12px">${this._t('msg.hist_input_hint', {}, 'Upload a CSV from the History panel (entity, state, last changed), or let WashData read the sensor\'s history directly. Live detection runs over it and you choose which cycles to keep.')}</p>
         <div class="wd-field"><label>${this._t('lbl.load_from_file', {}, 'Load from file')}</label><input type="file" id="wd-hist-file" accept=".csv,text/csv,text/plain" ${dis}></div>
-        <div class="wd-field"><label>${this._t('lbl.hist_csv_data', {}, 'CSV data')}</label><textarea id="wd-hist-csv" style="min-height:96px;font-family:monospace;font-size:.78em" placeholder="entity_id,state,last_changed" ${dis}>${_esc(m.csvText || '')}</textarea></div>
+        <div class="wd-field"><label>${this._t('lbl.hist_csv_data', {}, 'CSV data')}</label><textarea id="wd-hist-csv" style="min-height:96px;font-family:monospace;font-size:var(--wd-font-sm)" placeholder="entity_id,state,last_changed" ${dis}>${_esc(m.csvText || '')}</textarea></div>
         <div class="wd-field">
           <label>${this._t('lbl.hist_from_recorder', {}, 'Or read it from Home Assistant')}</label>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -12779,7 +12785,7 @@ class HaWashdataPanel extends HTMLElement {
         ['sensor_gap', this._t('tag.sensor_gap', {}, 'Sensor gap')],
       ];
       const tagChecks = TAGS.map(([v, l]) => `<label class="wd-rev-tag"><input type="checkbox" class="wd-cyc-rev-tag" value="${v}" ${(rv.tags || []).includes(v) ? 'checked' : ''}> ${l}</label>`).join('');
-      const reviewedBadge = rv.reviewed_at ? `<span style="font-size:.75em;color:var(--secondary-text-color)">${this._t('lbl.reviewed_on', {date: _fmtDay(rv.reviewed_at)}, 'reviewed {date}')}</span>` : '';
+      const reviewedBadge = rv.reviewed_at ? `<span style="font-size:var(--wd-font-sm);color:var(--secondary-text-color)">${this._t('lbl.reviewed_on', {date: _fmtDay(rv.reviewed_at)}, 'reviewed {date}')}</span>` : '';
       // Pending-feedback banner (Confirm/Correct/Ignore) is built in the shared
       // scope above and rendered here as well as in Inspect mode (#331).
       const tProfile = _tip(this._t('msg.review_profile_tip', {}, 'The program this cycle is labelled as. If it is wrong, correct it here; labels teach matching.'));
@@ -12830,7 +12836,7 @@ class HaWashdataPanel extends HTMLElement {
       artifactBox = `<div class="wd-card" style="margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--warning-color,#ff9800)">
         <div style="font-weight:600;font-size:.9em">⚠ ${this._t('msg.artifact_header', {n: arts.length}, `${arts.length} anomal${arts.length > 1 ? 'ies' : 'y'} detected during this cycle`)}</div>
         <ul class="wd-info" style="margin:4px 0 0;padding-left:18px;font-size:.82em">${items}</ul>
-        <div class="wd-info" style="margin:6px 0 0;font-size:.75em">${this._t('msg.artifact_footer', {}, 'Highlighted on the graph above. These are transient artifacts (e.g. the door opened mid-cycle), not necessarily problems.')}</div>
+        <div class="wd-info" style="margin:6px 0 0;font-size:var(--wd-font-sm)">${this._t('msg.artifact_footer', {}, 'Highlighted on the graph above. These are transient artifacts (e.g. the door opened mid-cycle), not necessarily problems.')}</div>
       </div>`;
     }
     // HA restart gap summary (Inspect/Review only). Shaded on the graph above.
@@ -12847,7 +12853,7 @@ class HaWashdataPanel extends HTMLElement {
       restartGapBox = `<div class="wd-card" style="margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--info-color,#2196f3)">
         <div style="font-weight:600;font-size:.9em">↻ ${this._t('msg.restart_gap_header', {n: gaps.length}, `${gaps.length} HA restart gap${gaps.length > 1 ? 's' : ''} during this cycle`)}</div>
         <ul class="wd-info" style="margin:4px 0 0;padding-left:18px;font-size:.82em">${items}</ul>
-        <div class="wd-info" style="margin:6px 0 0;font-size:.75em">${this._t('msg.restart_gap_footer', {}, 'Highlighted on the graph. Power data is missing for these intervals; matching used only real readings.')}</div>
+        <div class="wd-info" style="margin:6px 0 0;font-size:var(--wd-font-sm)">${this._t('msg.restart_gap_footer', {}, 'Highlighted on the graph. Power data is missing for these intervals; matching used only real readings.')}</div>
       </div>`;
     }
     // Thinning caption (#395): the graph draws a decimated copy of the stored
@@ -12857,7 +12863,7 @@ class HaWashdataPanel extends HTMLElement {
     if (cur.decimated) {
       const shownN = (cur.samples || []).length;
       const totalN = cur.sample_count || shownN;
-      decNote = `<div class="wd-info" style="margin:4px 0 0;font-size:.72em;color:var(--secondary-text-color)">${this._t('msg.samples_decimated', {shown: shownN, total: totalN}, `Showing ${shownN} of ${totalN} samples (thinned for display; peaks kept). A wide gap here is thinning, not missing data.`)}</div>`;
+      decNote = `<div class="wd-info" style="margin:4px 0 0;font-size:var(--wd-font-xs);color:var(--secondary-text-color)">${this._t('msg.samples_decimated', {shown: shownN, total: totalN}, `Showing ${shownN} of ${totalN} samples (thinned for display; peaks kept). A wide gap here is thinning, not missing data.`)}</div>`;
     }
     // Legend for the profile curves behind the trace, so a suspected program
     // (#462) is never read as the cycle's label. Same list the chart draws.

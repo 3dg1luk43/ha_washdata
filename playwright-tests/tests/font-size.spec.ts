@@ -41,3 +41,25 @@ test('font-size slider scales the panel live', async ({ page }) => {
   // The readout reflects the new value.
   await expect(page.locator('#wd-pref-fontscale-val')).toHaveText('140%');
 });
+
+// #582: small labels (.7em-.78em) were 9.5-11 px at 100 % on HA's 14 px base. They now
+// have a 12 px floor that follows the slider (--wd-fs), so 85 % still shrinks them.
+test('#582: small labels are at least 12 px at 100 %, and the floor follows the slider', async ({ page }) => {
+  // HA hands the panel 14 px; the fixture body is the browser's 16 px.
+  await page.evaluate(() => { document.body.style.fontSize = '14px'; });
+  const lbl = page.locator('.wd-stat-lbl').first();
+  await expect(lbl).toBeVisible({ timeout: 8_000 });
+  const size = () => lbl.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(await size()).toBeGreaterThanOrEqual(12);
+
+  await page.locator('#wd-settings-btn').click();
+  const slider = page.locator('#wd-pref-fontscale');
+  await expect(slider).toBeVisible({ timeout: 8_000 });
+  await slider.evaluate((el: HTMLInputElement) => {
+    el.value = '0.85';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const at85 = await size();
+  expect(at85).toBeLessThan(12);
+  expect(at85).toBeCloseTo(12 * 0.85, 1);
+});
