@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Tämä on laitteen Tehoanturi, ei hinta. Sykleistä laskettaisiin wattilukema kWh-hintana; tyhjennä tämä kenttä.",
       "energy_sensor": "Tämä on laitteen Energiamittari, ei hinta. Sykleistä laskettaisiin mittarin lukema kWh-hintana; tyhjennä tämä kenttä.",
-      "device_class": "Tämä anturi mittaa suuretta {dc}, ei hintaa per kWh. Tyhjennä tämä kenttä tai valitse tariffianturi.",
-      "unit": "Tämän anturin yksikkö on {unit}, ei hinta per kWh. Tyhjennä tämä kenttä tai valitse tariffianturi."
+      "device_class": "Tämä entiteetti mittaa suuretta {dc}, ei hintaa per kWh. Tyhjennä tämä kenttä tai valitse hintaentiteetti.",
+      "unit": "Tämän entiteetin yksikkö on {unit}, ei hinta per kWh. Tyhjennä tämä kenttä tai valitse hintaentiteetti."
     },
     "pump_stuck": {
       "duration": "Oltava pienempi kuin Päivityksettömyyden aikakatkaisuaika ({to} s), jotta jumihälytys ehtii laueta ensin",
@@ -1392,7 +1392,7 @@
       "label": "Laitteen tyyppi"
     },
     "door_sensor_entity": {
-      "doc": "Valinnainen ovianturi. Näyttää, milloin laite avattiin purkamista varten syklin jälkeen.",
+      "doc": "Valinnainen ovianturi. Näyttää, milloin laite avattiin purkamista varten syklin jälkeen. Jos ovi avataan syklin aikana, sykli on tauolla, kunnes ovi suljetaan.",
       "label": "Ovianturin entiteetti"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Lopetuksen energiakynnys"
     },
     "energy_price_entity": {
-      "doc": "Anturi, jossa on nykyinen hinta per kWh (esim. dynaaminen tariffi). Se ohittaa alla olevan kiinteän hinnan, joten sen on oltava hinta, ei pistokkeen teho- tai energia-anturi.",
+      "doc": "Anturi, number- tai input_number-entiteetti, jossa on nykyinen hinta per kWh (esim. dynaaminen tariffi). Senteissä (ct/kWh) tai per MWh ilmoitettu hinta muunnetaan. Se ohittaa alla olevan kiinteän hinnan, joten sen on oltava hinta, ei pistokkeen teho- tai energia-anturi.",
       "label": "Energiahinnan entiteetti"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Ilmoita vain, kun joku näistä henkilöistä on kotona"
     },
     "notify_pre_complete_message": {
-      "doc": "Jokaisen live-edistymispäivityksen teksti. Mallin muuttujat: {device}, {program}, {minutes} (jäljellä olevat minuutit), {finish_time} (arvioitu valmistumisaika, esim. 14:30). Muulla muuttujalla käytetään oletustekstiä.",
+      "doc": "Jokaisen live-edistymispäivityksen teksti. Mallin muuttujat: {device}, {program}, {minutes} (jäljellä olevat minuutit), {finish_time} (arvioitu valmistumisaika, esim. 14:30), {phase} (nykyinen vaihe; jätetään pois viereisen erottimen kanssa, kun vaihe ei ole tiedossa). Uusi vaihe lähettää päivityksen heti. Muulla muuttujalla käytetään oletustekstiä.",
       "label": "Live-päivityksen viesti"
     },
     "notify_reminder_message": {
-      "doc": "Kerran lähetettävän Lopetusennakkoilmoituksen teksti. Mallin muuttujat: {device}, {program}, {minutes} (Lopetusennakkoilmoitus-asetus). Muulla muuttujalla käytetään oletustekstiä.",
+      "doc": "Kerran lähetettävän Lopetusennakkoilmoituksen teksti. Mallin muuttujat: {device}, {program}, {minutes} (Lopetusennakkoilmoitus-asetus), {phase} (nykyinen vaihe; jätetään pois viereisen erottimen kanssa, kun vaihe ei ole tiedossa). Muulla muuttujalla käytetään oletustekstiä.",
       "label": "Lopetusennakkoilmoituksen viesti"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Huippuhintaviesti"
     },
     "peak_rate_threshold": {
-      "doc": "Jos hinta per kWh on syklin alkaessa tämä tai enemmän, aloitusilmoitukseen lisätään huippuhintavihje. 0 tai tyhjä poistaa sen käytöstä.",
+      "doc": "Jos hinta per kWh omassa valuutassasi (0,40, ei 40 senttiä) on syklin alkaessa tämä tai enemmän, aloitusilmoitukseen lisätään huippuhintavihje. 0 tai tyhjä poistaa sen käytöstä.",
       "label": "Huippuhintakynnys (per kWh)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Ilmoituksen väri",
       "doc": "Tämän laitteen ilmoitusten korostusväri, jotta pesukoneen, kuivausrummun ja astianpesukoneen erottaa helposti. iOS:ssä se täyttää kuvakkeen takana olevan ympyrän ja värittää Live Activity -palkin. Monet Android-puhelimet (etenkin Samsung) jättävät sen huomiotta. Käytä heksakoodia, esim. #03A9F4. Tyhjä: alustan oletus."
+    },
+    "notify_live_activity_background": {
+      "doc": "Vain iOS. Tämän laitteen Live Activity -näkymän tausta lukitulla näytöllä (Suoran edistymisen palvelut). Tekstin väri mukautuu pysyäkseen luettavana; Dynamic Island säilyttää tumman tyylinsä. Käytä heksakoodia, esim. #101820. Tyhjä: iOS:n oletus.",
+      "label": "Live Activity -taustaväri"
     },
     "share_name": {
       "doc": "Näytä tilisi nimi jakamiesi syklien lataajana. Pois: jaetaan ilman nimeä."

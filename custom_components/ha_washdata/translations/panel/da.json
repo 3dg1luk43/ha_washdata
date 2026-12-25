@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Dette er apparatets Effektsensor, ikke en pris. Cyklusser ville blive beregnet i watt pr. kWh; ryd dette felt.",
       "energy_sensor": "Dette er apparatets Energimåler, ikke en pris. Cyklusser ville blive beregnet til måleraflæsningen pr. kWh; ryd dette felt.",
-      "device_class": "Denne sensor måler {dc}, ikke en pris pr. kWh. Ryd dette felt, eller vælg en tarifsensor.",
-      "unit": "Denne sensor måler i {unit}, ikke en pris pr. kWh. Ryd dette felt, eller vælg en tarifsensor."
+      "device_class": "Denne enhed måler {dc}, ikke en pris pr. kWh. Ryd dette felt, eller vælg en enhed, der angiver en pris.",
+      "unit": "Denne enhed måler i {unit}, ikke en pris pr. kWh. Ryd dette felt, eller vælg en enhed, der angiver en pris."
     },
     "pump_stuck": {
       "duration": "Skal være under Timeout uden opdatering ({to} s), så alarmen for fastklemt pumpe kan udløses først",
@@ -1392,7 +1392,7 @@
       "label": "Enhedstype"
     },
     "door_sensor_entity": {
-      "doc": "Valgfri dørsensor. Viser, hvornår apparatet blev åbnet for at blive tømt efter en cyklus.",
+      "doc": "Valgfri dørsensor. Viser, hvornår apparatet blev åbnet for at blive tømt efter en cyklus. Åbnes døren under en cyklus, sættes cyklussen på pause, indtil døren lukkes.",
       "label": "Dørsensorenhed"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Slutenergi"
     },
     "energy_price_entity": {
-      "doc": "Sensor med den aktuelle pris pr. kWh (f.eks. en dynamisk tarif). Den har forrang over den statiske pris nedenfor, så den skal være en pris, ikke stikkets effekt- eller energisensor.",
+      "doc": "Sensor, nummer eller input_number med den aktuelle pris pr. kWh (f.eks. en dynamisk tarif). En pris i cent (ct/kWh) eller pr. MWh omregnes. Den har forrang over den statiske pris nedenfor, så den skal være en pris, ikke stikkets effekt- eller energisensor.",
       "label": "Energiprisenhed"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Underret kun når en af disse personer er hjemme"
     },
     "notify_pre_complete_message": {
-      "doc": "Tekst i hver live-statusopdatering. Skabelonvariabler: {device}, {program}, {minutes} (minutter tilbage), {finish_time} (forventet sluttidspunkt, f.eks. 14:30). Med enhver anden variabel bruges standardteksten.",
+      "doc": "Tekst i hver live-statusopdatering. Skabelonvariabler: {device}, {program}, {minutes} (minutter tilbage), {finish_time} (forventet sluttidspunkt, f.eks. 14:30), {phase} (aktuel fase; udelades sammen med et tilstødende skilletegn, så længe den er ukendt). Når en ny fase begynder, sendes der straks en opdatering. Med enhver anden variabel bruges standardteksten.",
       "label": "Besked til live-opdateringer"
     },
     "notify_reminder_message": {
-      "doc": "Tekst i Forhåndsadvarsel om afslutning, der sendes én gang. Skabelonvariabler: {device}, {program}, {minutes} (indstillingen Forhåndsadvarsel om afslutning). Med enhver anden variabel bruges standardteksten.",
+      "doc": "Tekst i Forhåndsadvarsel om afslutning, der sendes én gang. Skabelonvariabler: {device}, {program}, {minutes} (indstillingen Forhåndsadvarsel om afslutning), {phase} (aktuel fase; udelades sammen med et tilstødende skilletegn, så længe den er ukendt). Med enhver anden variabel bruges standardteksten.",
       "label": "Besked til forhåndsadvarsel om afslutning"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Spidsbelastningsbesked"
     },
     "peak_rate_threshold": {
-      "doc": "Hvis prisen pr. kWh er på eller over denne, når en cyklus starter, tilføjes et spidstarif-tip til startnotifikationen. 0 eller tom slår det fra.",
+      "doc": "Hvis prisen pr. kWh i din valuta (0,40, ikke 40 øre) er på eller over denne, når en cyklus starter, tilføjes et spidstarif-tip til startnotifikationen. 0 eller tom slår det fra.",
       "label": "Spidsbelastningstærskel (pr. kWh)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Notifikationsfarve",
       "doc": "Accentfarve for dette apparats notifikationer, så vaskemaskine, tørretumbler og opvaskemaskine er lette at skelne. På iOS fylder den cirklen bag ikonet og farver Live Activity-bjælken. Mange Android-telefoner (især Samsung) ignorerer den. Brug hex, f.eks. #03A9F4. Tom: platformens standard."
+    },
+    "notify_live_activity_background": {
+      "doc": "Kun iOS. Baggrund for dette apparats Live Activity på den låste skærm (Live fremdriftstjenester). Tekstfarven tilpasses, så den forbliver læsbar; Dynamic Island beholder sin mørke stil. Brug hex, f.eks. #101820. Tom: iOS-standard.",
+      "label": "Baggrundsfarve for Live Activity"
     },
     "share_name": {
       "doc": "Vis dit kontonavn som uploader af cyklusser, du deler. Fra: delt uden navn."

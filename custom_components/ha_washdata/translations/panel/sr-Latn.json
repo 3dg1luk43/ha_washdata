@@ -361,8 +361,8 @@
     "price_entity": {
       "power_sensor": "Ovo je Senzor snage uređaja, a ne cena. Ciklusi bi se obračunavali u vatima po kWh; obrišite ovo polje.",
       "energy_sensor": "Ovo je Brojilo energije uređaja, a ne cena. Ciklusi bi se obračunavali po očitavanju brojila po kWh; obrišite ovo polje.",
-      "device_class": "Ovaj senzor meri {dc}, a ne cenu po kWh. Obrišite ovo polje ili izaberite senzor tarife.",
-      "unit": "Ovaj senzor očitava u {unit}, a ne cenu po kWh. Obrišite ovo polje ili izaberite senzor tarife."
+      "device_class": "Ovaj entitet meri {dc}, a ne cenu po kWh. Ispraznite ovo polje ili izaberite entitet cene.",
+      "unit": "Ovaj entitet daje vrednosti u {unit}, a ne cenu po kWh. Ispraznite ovo polje ili izaberite entitet cene."
     },
     "pump_stuck": {
       "duration": "Mora biti manje od Vremenskog ograničenja bez ažuriranja ({to} s) kako bi se alarm zaglavljene pumpe aktivirao prvi",
@@ -1375,8 +1375,8 @@
       "label": "Uvodne sekunde krive"
     },
     "curve_preroll_threshold_w": {
-      "doc": "Uvodni deo počinje od najranijeg prenetog očitavanja na ovom nivou ili iznad njega. Postavite ga ispod praga pokretanja, ali iznad potrošnje u pripravnosti, da bi u krivoj ostao zalet koji ostaje ispod praga pokretanja (prvo punjenje, zalet bubnja). 0, ili nivo na pragu zaustavljanja ili ispod njega, koristi prag pokretanja; nivo iznad praga pokretanja ograničava se na njega. Koristi se samo dok su uvodne sekunde krive veće od 0.",
-      "label": "Nivo uvodnih sekundi"
+      "doc": "Uvodni deo počinje od najranijeg prenetog očitavanja na ovom nivou ili iznad njega. Postavite ovaj nivo ispod Praga pokretanja, ali iznad potrošnje u pripravnosti, kako bi u krivoj ostao i zalet koji ne dostigne Prag pokretanja (prvo punjenje, ubrzavanje bubnja). 0 ili nivo koji ne prelazi Prag zaustavljanja znači Prag pokretanja; nivo iznad Praga pokretanja ograničava se na njega. Koristi se samo dok su Uvodne sekunde krive veće od 0.",
+      "label": "Nivo uvodnog dela"
     },
     "delay_confirm_seconds": {
       "doc": "Snaga mora da ostane u pojasu pripravnosti ovoliko dugo pre nego što se uređaj računa kao da čeka start.",
@@ -1395,7 +1395,7 @@
       "label": "Tip uređaja"
     },
     "door_sensor_entity": {
-      "doc": "Opcioni senzor vrata. Pokazuje kad je uređaj otvoren radi istovara posle ciklusa.",
+      "doc": "Opcioni senzor vrata. Pokazuje kad je uređaj otvoren radi istovara posle ciklusa. Ako se vrata otvore tokom ciklusa, ciklus se pauzira dok se vrata ne zatvore.",
       "label": "Entitet senzora vrata"
     },
     "enable_ml_models": {
@@ -1407,8 +1407,8 @@
       "label": "Energija kraja"
     },
     "energy_price_entity": {
-      "doc": "Senzor sa trenutnom cenom po kWh (npr. dinamička tarifa). Ima prednost nad statičnom cenom ispod, pa mora biti cena, a ne senzor snage ili energije utikača.",
-      "label": "Entiteta cene energije"
+      "doc": "Senzor, entitet number ili input_number sa trenutnom cenom po kWh (npr. dinamička tarifa). Cena u centima (ct/kWh) ili po MWh se preračunava. Ima prednost nad statičnom cenom ispod, pa mora biti cena, a ne senzor snage ili energije utikača.",
+      "label": "Entitet cene energije"
     },
     "energy_price_static": {
       "doc": "Fiksna cena po kWh, koristi se kad nije postavljen entitet cene.",
@@ -1513,11 +1513,11 @@
       "label": "Obavesti samo kad je jedna od ovih osoba kod kuće"
     },
     "notify_pre_complete_message": {
-      "doc": "Tekst svakog ažuriranja napretka uživo. Promenljive šablona: {device}, {program}, {minutes} (preostali minuti), {finish_time} (procenjeni završetak, npr. 14:30). Za svaku drugu promenljivu koristi se podrazumevani tekst.",
+      "doc": "Tekst svakog ažuriranja napretka uživo. Promenljive šablona: {device}, {program}, {minutes} (preostali minuti), {finish_time} (procenjeni završetak, npr. 14:30), {phase} (trenutna faza; dok nije poznata, izostavlja se zajedno sa susednim razdelnikom). Nova faza odmah šalje ažuriranje. Za svaku drugu promenljivu koristi se podrazumevani tekst.",
       "label": "Poruka ažuriranja uživo"
     },
     "notify_reminder_message": {
-      "doc": "Tekst jednokratnog Upozorenja pre kraja. Promenljive šablona: {device}, {program}, {minutes} (podešavanje Upozorenje pre kraja). Za svaku drugu promenljivu koristi se podrazumevani tekst.",
+      "doc": "Tekst jednokratnog Upozorenja pre kraja. Promenljive šablona: {device}, {program}, {minutes} (podešavanje Upozorenje pre kraja), {phase} (trenutna faza; dok nije poznata, izostavlja se zajedno sa susednim razdelnikom). Za svaku drugu promenljivu koristi se podrazumevani tekst.",
       "label": "Poruka upozorenja pre kraja"
     },
     "notify_start_message": {
@@ -1649,7 +1649,7 @@
       "label": "Poruka o vršnoj tarifi"
     },
     "peak_rate_threshold": {
-      "doc": "Ako je cena po kWh na početku ciklusa jednaka ili veća od ove, dodajte savet o vršnoj tarifi obaveštenju o početku. 0 ili prazno ga isključuje.",
+      "doc": "Ako je na početku ciklusa cena po kWh u vašoj valuti (0,40, a ne 40 para) jednaka ili veća od ove, dodajte savet o vršnoj tarifi obaveštenju o početku. 0 ili prazno ga isključuje.",
       "label": "Prag vršne tarife (po kWh)"
     },
     "store_brand": {
@@ -1706,6 +1706,10 @@
     "notify_icon_color": {
       "label": "Boja obaveštenja",
       "doc": "Akcentna boja obaveštenja ovog uređaja, kako bi se mašina za veš, mašina za sušenje i mašina za sudove lako razlikovale. Na iOS-u ispunjava krug iza ikone i boji traku Live Activity. Mnogi Android telefoni (posebno Samsung) je zanemaruju. Koristite hex, npr. #03A9F4. Prazno: podrazumevana boja platforme."
+    },
+    "notify_live_activity_background": {
+      "doc": "Samo iOS. Pozadina Live Activity ovog uređaja na zaključanom ekranu (Servisi živog napretka). Boja teksta se prilagođava da ostane čitljiv; Dynamic Island zadržava svoj tamni stil. Koristite hex, npr. #101820. Prazno: podrazumevani izgled iOS-a.",
+      "label": "Boja pozadine za Live Activity"
     },
     "share_name": {
       "doc": "Prikažite naziv svog naloga kao autora ciklusa koje delite. Isključeno: deli se bez imena."

@@ -340,8 +340,8 @@
     "price_entity": {
       "power_sensor": "Tai įrenginio Galios jutiklis, o ne kaina. Ciklai būtų įkainojami vatais už kWh; išvalykite šį lauką.",
       "energy_sensor": "Tai įrenginio Energijos skaitiklis, o ne kaina. Ciklai būtų įkainojami pagal skaitiklio rodmenį už kWh; išvalykite šį lauką.",
-      "device_class": "Šis jutiklis matuoja {dc}, o ne kainą už kWh. Išvalykite šį lauką arba pasirinkite tarifo jutiklį.",
-      "unit": "Šio jutiklio matavimo vienetas yra {unit}, o ne kaina už kWh. Išvalykite šį lauką arba pasirinkite tarifo jutiklį."
+      "device_class": "Šis objektas matuoja {dc}, o ne kainą už kWh. Išvalykite šį lauką arba pasirinkite kainos objektą.",
+      "unit": "Šio objekto matavimo vienetas yra {unit}, o ne kaina už kWh. Išvalykite šį lauką arba pasirinkite kainos objektą."
     },
     "settings_banner": "Nustatymų konfliktai: {n}. Patikrinkite pažymėtas sekcijas ir ištaisykite jas prieš išsaugant.",
     "settings_banner_btn": "Eiti į pirmą",
@@ -1399,7 +1399,7 @@
     },
     "curve_preroll_threshold_w": {
       "doc": "Įžanga prasideda nuo ankstyviausio perkelto rodmens, kuris yra šio lygio arba aukštesnis. Nustatykite jį žemiau paleidimo slenksčio, bet aukščiau budėjimo galios, kad kreivėje liktų įsibėgėjimas, kuris lieka žemiau paleidimo slenksčio (pirmasis pripildymas, būgno įsisukimas). 0 arba lygis, lygus sustabdymo slenksčiui ar žemesnis, naudoja paleidimo slenkstį; lygis virš paleidimo slenksčio apribojamas juo. Naudojama tik tada, kai kreivės įžanginės sekundės didesnės už 0.",
-      "label": "Įžanginių sekundžių lygis"
+      "label": "Įžangos lygis"
     },
     "delay_confirm_seconds": {
       "doc": "Galia turi tiek laiko išlikti budėjimo juostoje, kad prietaisas būtų laikomas laukiančiu paleidimo.",
@@ -1418,7 +1418,7 @@
       "label": "Įrenginio tipas"
     },
     "door_sensor_entity": {
-      "doc": "Pasirenkamas durų jutiklis. Rodo, kada prietaisas po ciklo buvo atidarytas iškrauti.",
+      "doc": "Pasirenkamas durų jutiklis. Rodo, kada prietaisas po ciklo buvo atidarytas iškrauti. Jei durys atidaromos ciklo metu, ciklas pristabdomas, kol durys bus uždarytos.",
       "label": "Durų jutiklio objektas"
     },
     "enable_ml_models": {
@@ -1430,7 +1430,7 @@
       "label": "Pabaigos energija"
     },
     "energy_price_entity": {
-      "doc": "Jutiklis su esama kaina už kWh (pvz., dinaminis tarifas). Jis turi pirmenybę prieš toliau nurodytą statinę kainą, todėl turi būti kaina, o ne kištuko galios ar energijos jutiklis.",
+      "doc": "Jutiklis, number arba input_number objektas su esama kaina už kWh (pvz., dinaminis tarifas). Kaina centais (ct/kWh) arba už MWh perskaičiuojama. Jis turi pirmenybę prieš toliau nurodytą statinę kainą, todėl turi būti kaina, o ne kištuko galios ar energijos jutiklis.",
       "label": "Energijos kainos objektas"
     },
     "energy_price_static": {
@@ -1536,11 +1536,11 @@
       "label": "Pranešti tik tada, kai namuose yra kas nors iš šių žmonių"
     },
     "notify_pre_complete_message": {
-      "doc": "Kiekvieno tiesioginio eigos atnaujinimo tekstas. Šablono kintamieji: {device}, {program}, {minutes} (likusios minutės), {finish_time} (numatoma pabaiga, pvz. 14:30). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
+      "doc": "Kiekvieno tiesioginio eigos atnaujinimo tekstas. Šablono kintamieji: {device}, {program}, {minutes} (likusios minutės), {finish_time} (numatoma pabaiga, pvz. 14:30), {phase} (dabartinė fazė; kol ji nežinoma, praleidžiama kartu su šalia esančiu skyrikliu). Nauja fazė iškart išsiunčia atnaujinimą. Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
       "label": "Tiesioginio atnaujinimo žinutė"
     },
     "notify_reminder_message": {
-      "doc": "Vienkartinio įspėjimo prieš pabaigą tekstas. Šablono kintamieji: {device}, {program}, {minutes} (nustatymas „Įspėjimas prieš pabaigą“). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
+      "doc": "Vienkartinio įspėjimo prieš pabaigą tekstas. Šablono kintamieji: {device}, {program}, {minutes} (nustatymas „Įspėjimas prieš pabaigą“), {phase} (dabartinė fazė; kol ji nežinoma, praleidžiama kartu su šalia esančiu skyrikliu). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
       "label": "Įspėjimo prieš pabaigą žinutė"
     },
     "notify_start_message": {
@@ -1676,7 +1676,7 @@
       "label": "Piko tarifo pranešimas"
     },
     "peak_rate_threshold": {
-      "doc": "Jei ciklui prasidedant kaina už kWh yra lygi šiai reikšmei ar didesnė, prie pradžios pranešimo pridedamas piko tarifo patarimas. 0 arba tuščia išjungia.",
+      "doc": "Jei ciklui prasidedant kaina už kWh jūsų valiuta (0,40, ne 40 centų) yra lygi šiai reikšmei ar didesnė, prie pradžios pranešimo pridedamas piko tarifo patarimas. 0 arba tuščia išjungia.",
       "label": "Piko tarifo slenkstis (už kWh)"
     },
     "store_brand": {
@@ -1729,6 +1729,10 @@
     "notify_icon_color": {
       "label": "Pranešimo spalva",
       "doc": "Šio prietaiso pranešimų akcento spalva, kad skalbimo mašiną, džiovyklę ir indaplovę būtų lengva atskirti. iOS ji užpildo apskritimą už piktogramos ir nuspalvina Live Activity juostą. Daugelis Android telefonų (ypač Samsung) ją ignoruoja. Naudokite hex, pvz., #03A9F4. Tuščia: platformos numatytoji."
+    },
+    "notify_live_activity_background": {
+      "doc": "Tik iOS. Šio prietaiso Live Activity fonas užrakinimo ekrane („Tiesioginės pažangos paslaugos“). Teksto spalva prisitaiko, kad tekstas liktų įskaitomas; Dynamic Island išlaiko tamsų stilių. Naudokite hex, pvz., #101820. Tuščia: iOS numatytoji.",
+      "label": "Live Activity fono spalva"
     },
     "share_name": {
       "doc": "Rodyti paskyros vardą kaip jūsų bendrinamų ciklų įkėlėjo. Išjungta: bendrinama be vardo."

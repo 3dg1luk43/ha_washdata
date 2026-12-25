@@ -330,8 +330,8 @@
     "price_entity": {
       "power_sensor": "See on seadme Võimsusandur, mitte hind. Tsüklite maksumus arvestataks vatinäidu järgi kWh kohta; tühjendage see väli.",
       "energy_sensor": "See on seadme Energiaarvesti, mitte hind. Tsüklite maksumus arvestataks arvesti näidu järgi kWh kohta; tühjendage see väli.",
-      "device_class": "See andur mõõdab suurust {dc}, mitte hinda kWh kohta. Tühjendage see väli või valige tariifiandur.",
-      "unit": "Selle anduri ühik on {unit}, mitte hind kWh kohta. Tühjendage see väli või valige tariifiandur."
+      "device_class": "See olem mõõdab suurust {dc}, mitte hinda kWh kohta. Tühjendage see väli või valige hinna olem.",
+      "unit": "Selle olemi ühik on {unit}, mitte hind kWh kohta. Tühjendage see väli või valige hinna olem."
     },
     "settings_banner": "Seadete konfliktid: {n}. Kontrollige esile tõstetud sektsioone ja parandage need enne salvestamist.",
     "settings_banner_btn": "Mine esimesele",
@@ -1392,7 +1392,7 @@
       "label": "Seadme Tüüp"
     },
     "door_sensor_entity": {
-      "doc": "Valikuline ukseandur. Näitab, millal seade pärast tsüklit mahalaadimiseks avati.",
+      "doc": "Valikuline ukseandur. Näitab, millal seade pärast tsüklit mahalaadimiseks avati. Kui uks avatakse tsükli ajal, jääb tsükkel pausile, kuni uks suletakse.",
       "label": "Ukse Anduri Olem"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Lõpu Energia"
     },
     "energy_price_entity": {
-      "doc": "Andur praeguse hinnaga kWh kohta (nt dünaamiline tariif). See on ülimuslik alloleva staatilise hinna suhtes, seega peab see olema hind, mitte pistiku võimsuse või energia andur.",
+      "doc": "Andur, number- või input_number-olem praeguse hinnaga kWh kohta (nt dünaamiline tariif). Sentides (ct/kWh) või MWh kohta antud hind teisendatakse. See on ülimuslik alloleva staatilise hinna suhtes, seega peab see olema hind, mitte pistiku võimsuse või energia andur.",
       "label": "Energia Hinna Olem"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Teavita Ainult, Kui Keegi Neist Inimestest On Kodus"
     },
     "notify_pre_complete_message": {
-      "doc": "Iga reaalajas edenemisuuenduse tekst. Malli muutujad: {device}, {program}, {minutes} (järelejäänud minutid), {finish_time} (eeldatav lõpp, nt 14:30). Muu muutuja korral kasutatakse vaiketeksti.",
+      "doc": "Iga reaalajas edenemisuuenduse tekst. Malli muutujad: {device}, {program}, {minutes} (järelejäänud minutid), {finish_time} (eeldatav lõpp, nt 14:30), {phase} (praegune faas; kuni see pole teada, jäetakse see koos kõrvaloleva eraldajaga välja). Uus faas saadab kohe uuenduse. Muu muutuja korral kasutatakse vaiketeksti.",
       "label": "Reaalajas Uuenduse Sõnum"
     },
     "notify_reminder_message": {
-      "doc": "Ühekordse Eel-Lõpu Hoiatuse tekst. Malli muutujad: {device}, {program}, {minutes} (seade Eel-Lõpu Hoiatus). Muu muutuja korral kasutatakse vaiketeksti.",
+      "doc": "Ühekordse Eel-Lõpu Hoiatuse tekst. Malli muutujad: {device}, {program}, {minutes} (seade Eel-Lõpu Hoiatus), {phase} (praegune faas; kuni see pole teada, jäetakse see koos kõrvaloleva eraldajaga välja). Muu muutuja korral kasutatakse vaiketeksti.",
       "label": "Eel-Lõpu Hoiatuse Sõnum"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Tipptunni tariifi sõnum"
     },
     "peak_rate_threshold": {
-      "doc": "Kui hind kWh kohta on tsükli alguses selle väärtusega või kõrgem, lisatakse käivitusteavitusele tipptunni hinna vihje. 0 või tühi keelab selle.",
+      "doc": "Kui hind kWh kohta teie vääringus (0,40, mitte 40 senti) on tsükli alguses selle väärtusega või kõrgem, lisatakse käivitusteavitusele tipptunni hinna vihje. 0 või tühi keelab selle.",
       "label": "Tipptunni tariifi lävi (kWh kohta)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Teavituse Värv",
       "doc": "Selle seadme teavituste rõhuvärv, et pesumasinat, kuivatit ja nõudepesumasinat oleks lihtne eristada. iOS-is täidab see ikooni taga oleva ringi ja värvib Live Activity riba. Paljud Android-telefonid (eriti Samsung) eiravad seda. Kasutage heksakoodi, nt #03A9F4. Tühi: platvormi vaikeseade."
+    },
+    "notify_live_activity_background": {
+      "doc": "Ainult iOS. Selle seadme Live Activity taust lukustuskuval (Reaalajas Edenemise Teenused). Teksti värv kohandub, et jääda loetavaks; Dynamic Island säilitab oma tumeda stiili. Kasutage heksakoodi, nt #101820. Tühi: iOS-i vaikeseade.",
+      "label": "Live Activity Taustavärv"
     },
     "share_name": {
       "doc": "Näita oma konto nime jagatud tsüklite üleslaadijana. Väljas: jagatakse ilma nimeta."

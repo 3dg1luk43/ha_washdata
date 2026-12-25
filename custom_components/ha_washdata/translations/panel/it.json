@@ -243,8 +243,8 @@
     "price_entity": {
       "power_sensor": "Questo è il Sensore di potenza del dispositivo, non un prezzo. I cicli verrebbero addebitati in watt per kWh; svuota questo campo.",
       "energy_sensor": "Questa è l'Entità del contatore di energia del dispositivo, non un prezzo. I cicli verrebbero addebitati alla lettura del contatore per kWh; svuota questo campo.",
-      "device_class": "Questo sensore misura {dc}, non un prezzo per kWh. Svuota questo campo o scegli un sensore di tariffa.",
-      "unit": "Questo sensore misura in {unit}, non in prezzo per kWh. Svuota questo campo o scegli un sensore di tariffa."
+      "device_class": "Questa entità misura {dc}, non un prezzo per kWh. Svuota questo campo o scegli un'entità di prezzo.",
+      "unit": "Questa entità misura in {unit}, non in prezzo per kWh. Svuota questo campo o scegli un'entità di prezzo."
     },
     "settings_banner": "Conflitti nelle impostazioni: {n}. Controlla le sezioni evidenziate e correggile prima di salvare.",
     "settings_banner_btn": "Vai al primo",
@@ -1322,7 +1322,7 @@
       "label": "Tipo di dispositivo"
     },
     "door_sensor_entity": {
-      "doc": "Sensore porta facoltativo. Mostra quando l'elettrodomestico è stato aperto per scaricarlo dopo un ciclo.",
+      "doc": "Sensore porta facoltativo. Mostra quando l'elettrodomestico è stato aperto per scaricarlo dopo un ciclo. Se la porta si apre durante un ciclo, il ciclo va in pausa finché non si richiude.",
       "label": "Entità sensore porta"
     },
     "enable_ml_models": {
@@ -1334,7 +1334,7 @@
       "label": "Energia fine ciclo"
     },
     "energy_price_entity": {
-      "doc": "Sensore con il prezzo attuale per kWh (es. una tariffa dinamica). Ha la precedenza sul prezzo fisso qui sotto, quindi deve essere un prezzo, non il sensore di potenza o di energia della presa.",
+      "doc": "Sensore, entità number o input_number con il prezzo attuale per kWh (es. una tariffa dinamica). Un prezzo in centesimi (ct/kWh) o per MWh viene convertito. Ha la precedenza sul prezzo fisso qui sotto, quindi deve essere un prezzo, non il sensore di potenza o di energia della presa.",
       "label": "Entità prezzo energia"
     },
     "energy_price_static": {
@@ -1440,11 +1440,11 @@
       "label": "Notifica solo quando una di queste persone è a casa"
     },
     "notify_pre_complete_message": {
-      "doc": "Testo di ogni aggiornamento di avanzamento in tempo reale. Variabili di modello: {device}, {program}, {minutes} (minuti rimanenti), {finish_time} (ora di fine stimata, es. 14:30). Con qualsiasi altra variabile si usa il testo predefinito.",
+      "doc": "Testo di ogni aggiornamento di avanzamento in tempo reale. Variabili di modello: {device}, {program}, {minutes} (minuti rimanenti), {finish_time} (ora di fine stimata, es. 14:30), {phase} (fase attuale; omessa insieme al separatore accanto finché non è nota). Una nuova fase invia subito un aggiornamento. Con qualsiasi altra variabile si usa il testo predefinito.",
       "label": "Messaggio di aggiornamento in tempo reale"
     },
     "notify_reminder_message": {
-      "doc": "Testo dell'Avviso pre-fine, inviato una sola volta. Variabili di modello: {device}, {program}, {minutes} (l'impostazione Avviso pre-fine). Con qualsiasi altra variabile si usa il testo predefinito.",
+      "doc": "Testo dell'Avviso pre-fine, inviato una sola volta. Variabili di modello: {device}, {program}, {minutes} (l'impostazione Avviso pre-fine), {phase} (fase attuale; omessa insieme al separatore accanto finché non è nota). Con qualsiasi altra variabile si usa il testo predefinito.",
       "label": "Messaggio dell'avviso pre-fine"
     },
     "notify_start_message": {
@@ -1580,7 +1580,7 @@
       "label": "Messaggio tariffa di picco"
     },
     "peak_rate_threshold": {
-      "doc": "Se il prezzo per kWh è pari o superiore a questo valore all'avvio di un ciclo, aggiunge un suggerimento sulla tariffa di punta alla notifica di avvio. 0 o vuoto lo disattiva.",
+      "doc": "Se il prezzo per kWh, nella tua valuta (0,40, non 40 centesimi), è pari o superiore a questo valore all'avvio di un ciclo, aggiunge un suggerimento sulla tariffa di punta alla notifica di avvio. 0 o vuoto lo disattiva.",
       "label": "Soglia tariffa di picco (per kWh)"
     },
     "store_brand": {
@@ -1633,6 +1633,10 @@
     "notify_icon_color": {
       "label": "Colore notifica",
       "doc": "Colore di accento per le notifiche di questo elettrodomestico, per distinguere facilmente lavatrice, asciugatrice e lavastoviglie. Su iOS riempie il cerchio dietro l'icona e colora la barra della Live Activity. Molti telefoni Android (soprattutto Samsung) lo ignorano. Usa un valore hex, es. #03A9F4. Vuoto: predefinito della piattaforma."
+    },
+    "notify_live_activity_background": {
+      "doc": "Solo iOS. Sfondo dell'Attività in tempo reale di questo elettrodomestico sulla schermata di blocco (Servizi avanzamento in tempo reale). Il colore del testo si adatta per restare leggibile; la Dynamic Island mantiene il suo stile scuro. Usa un valore hex, es. #101820. Vuoto: predefinito di iOS.",
+      "label": "Colore di sfondo dell'Attività in tempo reale"
     },
     "share_name": {
       "doc": "Mostra il nome del tuo account come autore dei cicli che condividi. Disattivato: condivisi senza nome."

@@ -348,8 +348,8 @@
         "price_entity": {
             "power_sensor": "Ky është Sensori i fuqisë i pajisjes, jo një çmim. Kostoja e cikleve do të llogaritej me vatët si çmim për kWh; pastroni këtë fushë.",
             "energy_sensor": "Ky është matësi i energjisë i pajisjes, jo një çmim. Kostoja e cikleve do të llogaritej me leximin e matësit si çmim për kWh; pastroni këtë fushë.",
-            "device_class": "Ky sensor mat {dc}, jo një çmim për kWh. Pastroni këtë fushë ose zgjidhni një sensor tarife.",
-            "unit": "Ky sensor lexon në {unit}, jo një çmim për kWh. Pastroni këtë fushë ose zgjidhni një sensor tarife."
+            "device_class": "Ky entitet mat {dc}, jo një çmim për kWh. Pastroni këtë fushë ose zgjidhni një entitet çmimi.",
+            "unit": "Ky entitet raporton në {unit}, jo një çmim për kWh. Pastroni këtë fushë ose zgjidhni një entitet çmimi."
         },
         "pump_stuck": {
             "duration": "Duhet të jetë më e vogël se Koha e skadimit pa përditësim ({to} s), që alarmi i bllokimit të ndizet i pari",
@@ -1341,7 +1341,7 @@
         },
         "curve_preroll_threshold_w": {
             "doc": "Pjesa hyrëse nis nga leximi më i hershëm i bartur që është në këtë nivel ose mbi të. Vendoseni nën pragun e nisjes, por mbi fuqinë e gatishmërisë, që në kurbë të mbetet ngritja fillestare që qëndron nën pragun e nisjes (mbushja e parë, nisja e daulles). 0, ose një nivel në pragun e ndalimit ose nën të, përdor pragun e nisjes; një nivel mbi pragun e nisjes kufizohet në të. Përdoret vetëm kur sekondat hyrëse të kurbës janë mbi 0.",
-            "label": "Niveli i sekondave hyrëse"
+            "label": "Niveli i pjesës hyrëse"
         },
         "delay_confirm_seconds": {
             "doc": "Fuqia duhet të qëndrojë në brezin e gatishmërisë kaq gjatë përpara se pajisja të llogaritet si në pritje për nisje.",
@@ -1360,7 +1360,7 @@
             "label": "Lloji i pajisjes"
         },
         "door_sensor_entity": {
-            "doc": "Sensor opsional i derës. Tregon kur pajisja u hap për t'u shkarkuar pas një cikli.",
+            "doc": "Sensor opsional i derës. Tregon kur pajisja u hap për t'u shkarkuar pas një cikli. Nëse dera hapet gjatë një cikli, cikli vihet në pauzë derisa dera të mbyllet.",
             "label": "Entiteta e sensorit të derës"
         },
         "enable_ml_models": {
@@ -1372,7 +1372,7 @@
             "label": "Energjia e fundit"
         },
         "energy_price_entity": {
-            "doc": "Sensor me çmimin aktual për kWh (p.sh. një tarifë dinamike). Ka përparësi ndaj çmimit statik më poshtë, prandaj duhet të jetë një çmim, jo sensori i fuqisë ose i energjisë së prizës.",
+            "doc": "Sensor, entitet number ose input_number me çmimin aktual për kWh (p.sh. një tarifë dinamike). Një çmim në centë (ct/kWh) ose për MWh konvertohet. Ka përparësi ndaj çmimit statik më poshtë, prandaj duhet të jetë një çmim, jo sensori i fuqisë ose i energjisë së prizës.",
             "label": "Entiteta e çmimit të energjisë"
         },
         "energy_price_static": {
@@ -1478,11 +1478,11 @@
             "label": "Njofto vetëm kur një nga këta persona është në shtëpi"
         },
         "notify_pre_complete_message": {
-            "doc": "Teksti i çdo përditësimi live të progresit. Variablat shabllon: {device}, {program}, {minutes} (minutat e mbetura), {finish_time} (fundi i vlerësuar, p.sh. 14:30). Me çdo variabël tjetër përdoret teksti i paracaktuar.",
+            "doc": "Teksti i çdo përditësimi live të progresit. Variablat shabllon: {device}, {program}, {minutes} (minutat e mbetura), {finish_time} (fundi i vlerësuar, p.sh. 14:30), {phase} (faza aktuale; hiqet bashkë me ndarësin pranë saj derisa të njihet). Një fazë e re dërgon menjëherë një përditësim. Me çdo variabël tjetër përdoret teksti i paracaktuar.",
             "label": "Mesazhi i përditësimit live"
         },
         "notify_reminder_message": {
-            "doc": "Teksti i Alarmit para fundit, që dërgohet një herë. Variablat shabllon: {device}, {program}, {minutes} (cilësimi Alarm para fundit). Me çdo variabël tjetër përdoret teksti i paracaktuar.",
+            "doc": "Teksti i Alarmit para fundit, që dërgohet një herë. Variablat shabllon: {device}, {program}, {minutes} (cilësimi Alarm para fundit), {phase} (faza aktuale; hiqet bashkë me ndarësin pranë saj derisa të njihet). Me çdo variabël tjetër përdoret teksti i paracaktuar.",
             "label": "Mesazhi i alarmit para fundit"
         },
         "notify_start_message": {
@@ -1614,7 +1614,7 @@
             "label": "Mesazhi i tarifës së pikut"
         },
         "peak_rate_threshold": {
-            "doc": "Nëse çmimi për kWh është në këtë vlerë ose mbi të kur nis një cikël, njoftimit të nisjes i shtohet një këshillë për tarifën e pikut. 0 ose bosh e çaktivizon.",
+            "doc": "Nëse çmimi për kWh, në monedhën tuaj (0.40, jo 40 centë), është në këtë vlerë ose mbi të kur nis një cikël, njoftimit të nisjes i shtohet një këshillë për tarifën e pikut. 0 ose bosh e çaktivizon.",
             "label": "Pragu i tarifës së pikut (për kWh)"
         },
         "store_brand": {
@@ -1675,6 +1675,10 @@
         "notify_icon_color": {
             "label": "Ngjyra e njoftimit",
             "doc": "Ngjyrë theksuese për njoftimet e kësaj pajisjeje, që makina larëse, tharësja dhe pjatalarësja të dallohen lehtë. Në iOS mbush rrethin pas ikonës dhe ngjyros shiritin e Live Activity. Shumë telefona Android (sidomos Samsung) e shpërfillin. Përdorni hex, p.sh. #03A9F4. Bosh: parazgjedhja e platformës."
+        },
+        "notify_live_activity_background": {
+            "doc": "Vetëm iOS. Sfondi i Live Activity për këtë pajisje në Lock Screen (Shërbime progres live). Ngjyra e tekstit përshtatet që teksti të mbetet i lexueshëm; Dynamic Island ruan stilin e vet të errët. Përdorni hex, p.sh. #101820. Bosh: parazgjedhja e iOS.",
+            "label": "Ngjyra e sfondit të Live Activity"
         },
         "share_name": {
             "doc": "Shfaq emrin e llogarisë suaj si ngarkues të cikleve që ndani. Joaktiv: ndahen pa emër."

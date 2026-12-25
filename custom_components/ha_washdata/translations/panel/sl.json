@@ -366,8 +366,8 @@
     "price_entity": {
       "power_sensor": "To je Senzor moči naprave, ne cena. Cikli bi se obračunali v vatih za kWh; počistite to polje.",
       "energy_sensor": "To je Merilnik energije naprave, ne cena. Cikli bi se obračunali po odčitku merilnika za kWh; počistite to polje.",
-      "device_class": "Ta senzor meri {dc}, ne pa ceno za kWh. Počistite to polje ali izberite senzor tarife.",
-      "unit": "Ta senzor meri v {unit}, ne pa ceno za kWh. Počistite to polje ali izberite senzor tarife."
+      "device_class": "Ta entiteta ne meri cene za kWh, temveč {dc}. Počistite to polje ali izberite entiteto cene.",
+      "unit": "Ta entiteta ne podaja cene za kWh, temveč vrednosti v {unit}. Počistite to polje ali izberite entiteto cene."
     },
     "pump_stuck": {
       "duration": "Mora biti manjše od Časovne omejitve brez posodobitve ({to} s), da se alarm zataknjene črpalke sproži prvi",
@@ -1398,8 +1398,8 @@
       "label": "Uvodne sekunde krivulje"
     },
     "curve_preroll_threshold_w": {
-      "doc": "Uvodni del se začne pri najzgodnejšem prenesenem odčitku na tej ravni ali nad njo. Nastavite jo pod prag zagona, a nad porabo v pripravljenosti, da v krivulji ostane zalet, ki ostane pod pragom zagona (prvo polnjenje, zagon bobna). 0 ali raven na pragu zaustavitve ali pod njim uporabi prag zagona; raven nad pragom zagona se omeji nanj. Uporablja se le, ko so uvodne sekunde krivulje večje od 0.",
-      "label": "Raven uvodnih sekund"
+      "doc": "Uvodni del se začne pri najzgodnejšem prenesenem odčitku na tej ravni ali nad njo. To raven nastavite pod Prag zagona, a nad porabo v pripravljenosti, da v krivulji ostane tudi zalet, ki Praga zagona ne doseže (prvo polnjenje, pospeševanje bobna). 0 ali raven, ki ne presega Praga zaustavitve, pomeni Prag zagona; raven nad Pragom zagona se omeji nanj. Uporablja se le, ko so Uvodne sekunde krivulje večje od 0.",
+      "label": "Raven uvodnega dela"
     },
     "delay_confirm_seconds": {
       "doc": "Moč mora toliko časa ostati v pasu pripravljenosti, preden naprava šteje, da čaka na zagon.",
@@ -1418,7 +1418,7 @@
       "label": "Vrsta naprave"
     },
     "door_sensor_entity": {
-      "doc": "Neobvezen senzor vrat. Pokaže, kdaj je bila naprava po ciklu odprta za raztovarjanje.",
+      "doc": "Neobvezen senzor vrat. Pokaže, kdaj je bila naprava po ciklu odprta za raztovarjanje. Če se vrata odprejo med ciklom, se cikel zaustavi, dokler se vrata ne zaprejo.",
       "label": "Entiteta senzorja vrat"
     },
     "enable_ml_models": {
@@ -1430,7 +1430,7 @@
       "label": "Energija konca"
     },
     "energy_price_entity": {
-      "doc": "Senzor s trenutno ceno za kWh (npr. dinamična tarifa). Ima prednost pred statično ceno spodaj, zato mora biti cena, ne senzor moči ali energije vtiča.",
+      "doc": "Senzor, entiteta number ali input_number s trenutno ceno za kWh (npr. dinamična tarifa). Cena v centih (ct/kWh) ali za MWh se preračuna. Ima prednost pred statično ceno spodaj, zato mora biti cena, ne senzor moči ali energije vtiča.",
       "label": "Entiteta cene energije"
     },
     "energy_price_static": {
@@ -1536,11 +1536,11 @@
       "label": "Obvesti samo, ko je doma ena od teh oseb"
     },
     "notify_pre_complete_message": {
-      "doc": "Besedilo vsake sprotne posodobitve napredka. Spremenljivke predloge: {device}, {program}, {minutes} (preostale minute), {finish_time} (ocenjeni konec, npr. 14:30). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo.",
+      "doc": "Besedilo vsake sprotne posodobitve napredka. Spremenljivke predloge: {device}, {program}, {minutes} (preostale minute), {finish_time} (ocenjeni konec, npr. 14:30), {phase} (trenutna faza; dokler ni znana, se izpusti skupaj s sosednjim ločilom). Nova faza takoj pošlje posodobitev. Pri vsaki drugi spremenljivki se uporabi privzeto besedilo.",
       "label": "Sporočilo sprotne posodobitve"
     },
     "notify_reminder_message": {
-      "doc": "Besedilo enkratnega Opozorila pred koncem. Spremenljivke predloge: {device}, {program}, {minutes} (nastavitev Opozorilo pred koncem). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo.",
+      "doc": "Besedilo enkratnega Opozorila pred koncem. Spremenljivke predloge: {device}, {program}, {minutes} (nastavitev Opozorilo pred koncem), {phase} (trenutna faza; dokler ni znana, se izpusti skupaj s sosednjim ločilom). Pri vsaki drugi spremenljivki se uporabi privzeto besedilo.",
       "label": "Sporočilo opozorila pred koncem"
     },
     "notify_start_message": {
@@ -1676,7 +1676,7 @@
       "label": "Sporočilo o konični tarifi"
     },
     "peak_rate_threshold": {
-      "doc": "Če je cena za kWh ob začetku cikla enaka tej vrednosti ali višja, dodajte nasvet o konični tarifi obvestilu o začetku. 0 ali prazno ga izklopi.",
+      "doc": "Če je ob začetku cikla cena za kWh v vaši valuti (0,40, ne 40 centov) enaka tej vrednosti ali višja, dodajte nasvet o konični tarifi obvestilu o začetku. 0 ali prazno ga izklopi.",
       "label": "Prag konične tarife (na kWh)"
     },
     "store_brand": {
@@ -1729,6 +1729,10 @@
     "notify_icon_color": {
       "label": "Barva obvestila",
       "doc": "Poudarna barva obvestil te naprave, da pralni, sušilni in pomivalni stroj zlahka ločite. Na iOS zapolni krog za ikono in obarva vrstico Live Activity. Številni telefoni Android (zlasti Samsung) jo prezrejo. Uporabite hex, npr. #03A9F4. Prazno: privzeta barva platforme."
+    },
+    "notify_live_activity_background": {
+      "doc": "Samo iOS. Ozadje aktivnosti v živo te naprave na zaklenjenem zaslonu (Storitve sprotnega napredka). Barva besedila se prilagodi, da ostane berljivo; Dynamic Island ohrani svoj temni slog. Uporabite hex, npr. #101820. Prazno: privzeti videz iOS.",
+      "label": "Barva ozadja aktivnosti v živo"
     },
     "share_name": {
       "doc": "Prikažite ime svojega računa kot avtorja ciklov, ki jih delite. Izklopljeno: deljeno brez imena."

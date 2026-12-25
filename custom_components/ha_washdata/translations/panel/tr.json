@@ -330,8 +330,8 @@
         "price_entity": {
             "power_sensor": "Bu, cihazın Güç Sensörü; fiyat değil. Döngüler kWh başına watt ile ücretlendirilirdi; bu alanı temizleyin.",
             "energy_sensor": "Bu, cihazın Enerji Sayacı; fiyat değil. Döngüler kWh başına sayaç okumasıyla ücretlendirilirdi; bu alanı temizleyin.",
-            "device_class": "Bu sensör kWh başına fiyat değil, {dc} ölçer. Bu alanı temizleyin veya bir tarife sensörü seçin.",
-            "unit": "Bu sensör kWh başına fiyat değil, {unit} biriminde okur. Bu alanı temizleyin veya bir tarife sensörü seçin."
+            "device_class": "Bu varlık kWh başına fiyat değil, {dc} ölçer. Bu alanı temizleyin veya bir fiyat varlığı seçin.",
+            "unit": "Bu varlık kWh başına fiyat değil, {unit} biriminde okur. Bu alanı temizleyin veya bir fiyat varlığı seçin."
         },
         "settings_banner": "Ayar çakışmaları: {n}. Vurgulanan bölümleri kontrol edin ve kaydetmeden önce düzeltin.",
         "settings_banner_btn": "İlkine git",
@@ -1376,7 +1376,7 @@
             "label": "Cihaz Türü"
         },
         "door_sensor_entity": {
-            "doc": "İsteğe bağlı kapı sensörü. Bir döngüden sonra cihazın boşaltmak için ne zaman açıldığını gösterir.",
+            "doc": "İsteğe bağlı kapı sensörü. Bir döngüden sonra cihazın boşaltmak için ne zaman açıldığını gösterir. Döngü sırasında kapı açılırsa döngü, kapı kapanana kadar duraklatılır.",
             "label": "Kapı Sensörü Varlığı"
         },
         "enable_ml_models": {
@@ -1388,7 +1388,7 @@
             "label": "Bitiş Enerjisi"
         },
         "energy_price_entity": {
-            "doc": "kWh başına güncel fiyatı veren sensör (örn. dinamik tarife). Aşağıdaki sabit fiyatı geçersiz kılar, bu yüzden prizin güç veya enerji sensörü değil, bir fiyat olmalıdır.",
+            "doc": "kWh başına güncel fiyatı veren sensör, number veya input_number varlığı (örn. dinamik tarife). Sent cinsinden (ct/kWh) veya MWh başına verilen fiyat dönüştürülür. Aşağıdaki sabit fiyatı geçersiz kılar, bu yüzden prizin güç veya enerji sensörü değil, bir fiyat olmalıdır.",
             "label": "Enerji Fiyatı Varlığı"
         },
         "energy_price_static": {
@@ -1494,11 +1494,11 @@
             "label": "Yalnızca Bu Kişilerden Biri Evdeyken Bildir"
         },
         "notify_pre_complete_message": {
-            "doc": "Her canlı ilerleme güncellemesinin metni. Şablon değişkenleri: {device}, {program}, {minutes} (kalan dakika), {finish_time} (tahmini bitiş, örn. 14:30). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
+            "doc": "Her canlı ilerleme güncellemesinin metni. Şablon değişkenleri: {device}, {program}, {minutes} (kalan dakika), {finish_time} (tahmini bitiş, örn. 14:30), {phase} (geçerli aşama; bilinmediği sürece yanındaki ayırıcıyla birlikte çıkarılır). Yeni bir aşama hemen bir güncelleme gönderir. Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
             "label": "Canlı Güncelleme Mesajı"
         },
         "notify_reminder_message": {
-            "doc": "Tek seferlik Bitiş Öncesi Uyarı metni. Şablon değişkenleri: {device}, {program}, {minutes} (Bitiş Öncesi Uyarı ayarı). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
+            "doc": "Tek seferlik Bitiş Öncesi Uyarı metni. Şablon değişkenleri: {device}, {program}, {minutes} (Bitiş Öncesi Uyarı ayarı), {phase} (geçerli aşama; bilinmediği sürece yanındaki ayırıcıyla birlikte çıkarılır). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
             "label": "Bitiş Öncesi Uyarı Mesajı"
         },
         "notify_start_message": {
@@ -1634,7 +1634,7 @@
             "label": "Yüksek Tarife Mesajı"
         },
         "peak_rate_threshold": {
-            "doc": "Döngü başladığında kWh başına fiyat bu değerde veya üzerindeyse başlangıç bildirimine bir yüksek tarife ipucu ekleyin. 0 veya boş bırakmak kapatır.",
+            "doc": "Döngü başladığında kWh başına fiyat, kendi para biriminizde (0,40; 40 kuruş değil), bu değerde veya üzerindeyse başlangıç bildirimine bir yüksek tarife ipucu ekleyin. 0 veya boş bırakmak kapatır.",
             "label": "Yüksek Tarife Eşiği (kWh başına)"
         },
         "store_brand": {
@@ -1703,6 +1703,10 @@
         "notify_icon_color": {
             "label": "Bildirim Rengi",
             "doc": "Bu cihazın bildirimleri için vurgu rengi; böylece çamaşır makinesi, kurutma makinesi ve bulaşık makinesi kolayca ayırt edilir. iOS'ta simgenin arkasındaki daireyi doldurur ve Canlı Etkinlik çubuğunu renklendirir. Birçok Android telefon (özellikle Samsung) bunu yok sayar. Hex kullanın, örn. #03A9F4. Boş: platform varsayılanı."
+        },
+        "notify_live_activity_background": {
+            "doc": "Yalnızca iOS. Bu cihazın Kilitli Ekran'daki Canlı Etkinliğinin arka planı (Canlı İlerleme Servisleri). Metin rengi okunabilir kalacak şekilde ayarlanır; Dynamic Island koyu stilini korur. Hex kullanın, örn. #101820. Boş: iOS varsayılanı.",
+            "label": "Canlı Etkinlik Arka Plan Rengi"
         },
         "share_name": {
             "doc": "Paylaştığınız döngülerin yükleyeni olarak hesap adınızı gösterin. Kapalı: adsız paylaşılır."

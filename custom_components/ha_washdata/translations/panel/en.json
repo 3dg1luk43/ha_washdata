@@ -330,8 +330,8 @@
     "price_entity": {
       "power_sensor": "This is the device's Power Sensor, not a price. Cycles would be costed in watts per kWh; clear this field.",
       "energy_sensor": "This is the device's Energy Meter, not a price. Cycles would be costed at the meter reading per kWh; clear this field.",
-      "device_class": "This sensor measures {dc}, not a price per kWh. Clear this field or pick a tariff sensor.",
-      "unit": "This sensor reads in {unit}, not a price per kWh. Clear this field or pick a tariff sensor."
+      "device_class": "This entity measures {dc}, not a price per kWh. Clear this field or pick a price entity.",
+      "unit": "This entity reads in {unit}, not a price per kWh. Clear this field or pick a price entity."
     },
     "settings_banner": "Setting conflicts: {n}. Check the highlighted sections and fix them before saving.",
     "settings_banner_btn": "Go to first",

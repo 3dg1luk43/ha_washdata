@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Det här är apparatens Effektsensor, inte ett pris. Cykler skulle debiteras i watt per kWh; töm det här fältet.",
       "energy_sensor": "Det här är apparatens Energimätare, inte ett pris. Cykler skulle debiteras till mätarställningen per kWh; töm det här fältet.",
-      "device_class": "Den här sensorn mäter {dc}, inte ett pris per kWh. Töm fältet eller välj en tariffsensor.",
-      "unit": "Den här sensorn mäter i {unit}, inte ett pris per kWh. Töm fältet eller välj en tariffsensor."
+      "device_class": "Den här entiteten mäter {dc}, inte ett pris per kWh. Töm fältet eller välj en prisentitet.",
+      "unit": "Den här entiteten mäter i {unit}, inte ett pris per kWh. Töm fältet eller välj en prisentitet."
     },
     "pump_stuck": {
       "duration": "Måste vara under Tidsgräns utan uppdatering ({to} s) så att larmet för fastnad pump kan utlösas först",
@@ -1392,7 +1392,7 @@
       "label": "Enhetstyp"
     },
     "door_sensor_entity": {
-      "doc": "Valfri dörrsensor. Visar när apparaten öppnades för att tömmas efter en cykel.",
+      "doc": "Valfri dörrsensor. Visar när apparaten öppnades för att tömmas efter en cykel. Öppnas dörren under en cykel pausas cykeln tills dörren stängs.",
       "label": "Dörrsensorentitet"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Slutenergi"
     },
     "energy_price_entity": {
-      "doc": "Sensor med aktuellt pris per kWh (t.ex. en dynamisk tariff). Den har företräde framför det statiska priset nedan, så den måste vara ett pris, inte kontaktens effekt- eller energisensor.",
+      "doc": "Sensor, nummer eller input_number med aktuellt pris per kWh (t.ex. en dynamisk tariff). Ett pris i cent (ct/kWh) eller per MWh räknas om. Den har företräde framför det statiska priset nedan, så den måste vara ett pris, inte kontaktens effekt- eller energisensor.",
       "label": "Energiprisentitet"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Meddela bara när någon av dessa personer är hemma"
     },
     "notify_pre_complete_message": {
-      "doc": "Text i varje liveuppdatering av förloppet. Mallvariabler: {device}, {program}, {minutes} (minuter kvar), {finish_time} (beräknad sluttid, t.ex. 14:30). Med någon annan variabel används standardtexten.",
+      "doc": "Text i varje liveuppdatering av förloppet. Mallvariabler: {device}, {program}, {minutes} (minuter kvar), {finish_time} (beräknad sluttid, t.ex. 14:30), {phase} (aktuell fas; utelämnas tillsammans med ett intilliggande skiljetecken så länge den är okänd). När en ny fas börjar skickas en uppdatering direkt. Med någon annan variabel används standardtexten.",
       "label": "Meddelande för liveuppdateringar"
     },
     "notify_reminder_message": {
-      "doc": "Text i Förvarning före slut, som skickas en gång. Mallvariabler: {device}, {program}, {minutes} (inställningen Förvarning före slut). Med någon annan variabel används standardtexten.",
+      "doc": "Text i Förvarning före slut, som skickas en gång. Mallvariabler: {device}, {program}, {minutes} (inställningen Förvarning före slut), {phase} (aktuell fas; utelämnas tillsammans med ett intilliggande skiljetecken så länge den är okänd). Med någon annan variabel används standardtexten.",
       "label": "Meddelande för förvarning före slut"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Högtaxemeddelande"
     },
     "peak_rate_threshold": {
-      "doc": "Om priset per kWh är lika med eller över detta när en cykel startar läggs ett högtaxetips till i startaviseringen. 0 eller tomt stänger av det.",
+      "doc": "Om priset per kWh i din valuta (0,40, inte 40 öre) är lika med eller över detta när en cykel startar läggs ett högtaxetips till i startaviseringen. 0 eller tomt stänger av det.",
       "label": "Högtaxetröskel (per kWh)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Meddelandefärg",
       "doc": "Accentfärg för den här apparatens aviseringar, så att tvättmaskin, torktumlare och diskmaskin är lätta att skilja åt. På iOS fyller den cirkeln bakom ikonen och färgar Liveaktivitetens stapel. Många Android-telefoner (särskilt Samsung) ignorerar den. Använd hex, t.ex. #03A9F4. Tomt: plattformens standard."
+    },
+    "notify_live_activity_background": {
+      "doc": "Endast iOS. Bakgrund för den här apparatens Liveaktivitet på låsskärmen (Direktframstegstjänster). Textfärgen anpassas så att den förblir läsbar; Dynamic Island behåller sin mörka stil. Använd hex, t.ex. #101820. Tomt: iOS-standard.",
+      "label": "Bakgrundsfärg för Liveaktivitet"
     },
     "share_name": {
       "doc": "Visa ditt kontonamn som uppladdare av cykler du delar. Av: delas utan namn."

@@ -243,8 +243,8 @@
     "price_entity": {
       "power_sensor": "Acesta este Senzorul de Putere al dispozitivului, nu un preț. Ciclurile ar fi taxate în wați pe kWh; goliți acest câmp.",
       "energy_sensor": "Aceasta este Entitatea contor de energie a dispozitivului, nu un preț. Ciclurile ar fi taxate la citirea contorului pe kWh; goliți acest câmp.",
-      "device_class": "Acest senzor măsoară {dc}, nu un preț pe kWh. Goliți acest câmp sau alegeți un senzor de tarif.",
-      "unit": "Acest senzor măsoară în {unit}, nu în preț pe kWh. Goliți acest câmp sau alegeți un senzor de tarif."
+      "device_class": "Această entitate măsoară {dc}, nu un preț pe kWh. Goliți acest câmp sau alegeți o entitate de preț.",
+      "unit": "Această entitate măsoară în {unit}, nu în preț pe kWh. Goliți acest câmp sau alegeți o entitate de preț."
     },
     "settings_banner": "Conflicte de setări: {n}. Verificați secțiunile evidențiate și remediați-le înainte de salvare.",
     "settings_banner_btn": "Salt la primul",
@@ -1303,7 +1303,7 @@
       "label": "Tipul Dispozitivului"
     },
     "door_sensor_entity": {
-      "doc": "Senzor de ușă opțional. Arată când aparatul a fost deschis pentru descărcare după un ciclu.",
+      "doc": "Senzor de ușă opțional. Arată când aparatul a fost deschis pentru descărcare după un ciclu. Dacă ușa se deschide în timpul unui ciclu, ciclul este pus pe pauză până la închiderea ușii.",
       "label": "Entitate Senzor Ușă"
     },
     "enable_ml_models": {
@@ -1315,7 +1315,7 @@
       "label": "Energia de Sfârșit"
     },
     "energy_price_entity": {
-      "doc": "Senzor cu prețul curent pe kWh (de ex. un tarif dinamic). Are prioritate față de prețul fix de mai jos, deci trebuie să fie un preț, nu senzorul de putere sau de energie al prizei.",
+      "doc": "Senzor, entitate number sau input_number cu prețul curent pe kWh (de ex. un tarif dinamic). Un preț în cenți (ct/kWh) sau pe MWh este convertit. Are prioritate față de prețul fix de mai jos, deci trebuie să fie un preț, nu senzorul de putere sau de energie al prizei.",
       "label": "Entitate Preț Energie"
     },
     "energy_price_static": {
@@ -1421,11 +1421,11 @@
       "label": "Notificați Doar Când Una Dintre Aceste Persoane Este Acasă"
     },
     "notify_pre_complete_message": {
-      "doc": "Textul fiecărei actualizări de progres în timp real. Variabile de șablon: {device}, {program}, {minutes} (minute rămase), {finish_time} (ora estimată de finalizare, ex. 14:30). Cu orice altă variabilă se folosește textul implicit.",
+      "doc": "Textul fiecărei actualizări de progres în timp real. Variabile de șablon: {device}, {program}, {minutes} (minute rămase), {finish_time} (ora estimată de finalizare, ex. 14:30), {phase} (faza curentă; omisă împreună cu separatorul alăturat cât timp nu e cunoscută). O fază nouă trimite imediat o actualizare. Cu orice altă variabilă se folosește textul implicit.",
       "label": "Mesaj Actualizare în Timp Real"
     },
     "notify_reminder_message": {
-      "doc": "Textul Alertei Înainte de Sfârșit, trimisă o singură dată. Variabile de șablon: {device}, {program}, {minutes} (setarea Alertă Înainte de Sfârșit). Cu orice altă variabilă se folosește textul implicit.",
+      "doc": "Textul Alertei Înainte de Sfârșit, trimisă o singură dată. Variabile de șablon: {device}, {program}, {minutes} (setarea Alertă Înainte de Sfârșit), {phase} (faza curentă; omisă împreună cu separatorul alăturat cât timp nu e cunoscută). Cu orice altă variabilă se folosește textul implicit.",
       "label": "Mesaj Alertă Înainte de Sfârșit"
     },
     "notify_start_message": {
@@ -1561,7 +1561,7 @@
       "label": "Mesaj tarif de vârf"
     },
     "peak_rate_threshold": {
-      "doc": "Dacă prețul pe kWh este egal cu sau peste această valoare la pornirea unui ciclu, notificarea de pornire primește un sfat de tarif de vârf. 0 sau gol îl dezactivează.",
+      "doc": "Dacă prețul pe kWh, în moneda dvs. (0,40, nu 40 de cenți), este egal cu sau peste această valoare la pornirea unui ciclu, notificarea de pornire primește un sfat de tarif de vârf. 0 sau gol îl dezactivează.",
       "label": "Prag tarif de vârf (pe kWh)"
     },
     "store_brand": {
@@ -1614,6 +1614,10 @@
     "notify_icon_color": {
       "label": "Culoare Notificare",
       "doc": "Culoare de accent pentru notificările acestui aparat, ca mașina de spălat, uscătorul și mașina de spălat vase să se deosebească ușor. Pe iOS umple cercul din spatele pictogramei și colorează bara Live Activity. Multe telefoane Android (mai ales Samsung) o ignoră. Folosiți hex, de ex. #03A9F4. Gol: implicitul platformei."
+    },
+    "notify_live_activity_background": {
+      "doc": "Doar iOS. Fundalul Activității live a acestui aparat pe ecranul de blocare (Servicii Progres în Timp Real). Culoarea textului se adaptează, ca textul să rămână lizibil; Dynamic Island își păstrează stilul întunecat. Folosiți hex, de ex. #101820. Gol: implicitul iOS.",
+      "label": "Culoare Fundal Activitate Live"
     },
     "share_name": {
       "doc": "Afișați numele contului dvs. ca autor al ciclurilor pe care le partajați. Oprit: partajate fără nume."

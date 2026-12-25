@@ -335,8 +335,8 @@
     "price_entity": {
       "power_sensor": "Šis ir ierīces Jaudas sensors, nevis cena. Izmaksas tiktu rēķinātas vatos par kWh; notīriet šo lauku.",
       "energy_sensor": "Šis ir ierīces Enerģijas skaitītājs, nevis cena. Izmaksas tiktu rēķinātas pēc skaitītāja rādījuma par kWh; notīriet šo lauku.",
-      "device_class": "Šī sensora klase ir {dc}, nevis cena par kWh. Notīriet šo lauku vai izvēlieties tarifa sensoru.",
-      "unit": "Šī sensora mērvienība ir {unit}, nevis cena par kWh. Notīriet šo lauku vai izvēlieties tarifa sensoru."
+      "device_class": "Šī entītija mēra {dc}, nevis cenu par kWh. Notīriet šo lauku vai izvēlieties cenas entītiju.",
+      "unit": "Šīs entītijas mērvienība ir {unit}, nevis cena par kWh. Notīriet šo lauku vai izvēlieties cenas entītiju."
     },
     "settings_banner": "Iestatījumu konflikti: {n}. Pārbaudiet iezīmētās sadaļas un labojiet tās pirms saglabāšanas.",
     "settings_banner_btn": "Doties uz pirmo",
@@ -1395,7 +1395,7 @@
       "label": "Ierīces veids"
     },
     "door_sensor_entity": {
-      "doc": "Neobligāts durvju sensors. Rāda, kad ierīce pēc cikla tika atvērta izkraušanai.",
+      "doc": "Neobligāts durvju sensors. Rāda, kad ierīce pēc cikla tika atvērta izkraušanai. Ja durvis atver cikla laikā, cikls tiek pauzēts, līdz durvis aizver.",
       "label": "Durvju sensora entītija"
     },
     "enable_ml_models": {
@@ -1407,7 +1407,7 @@
       "label": "Beigu enerģija"
     },
     "energy_price_entity": {
-      "doc": "Sensors ar pašreizējo cenu par kWh (piem., dinamisks tarifs). Tas aizstāj zemāk norādīto fiksēto cenu, tāpēc tam jābūt cenai, nevis spraudņa jaudas vai enerģijas sensoram.",
+      "doc": "Sensors, number vai input_number entītija ar pašreizējo cenu par kWh (piem., dinamisks tarifs). Cena centos (ct/kWh) vai par MWh tiek pārrēķināta. Šī vērtība aizstāj zemāk norādīto fiksēto cenu, tāpēc tai jābūt cenai, nevis spraudņa jaudas vai enerģijas sensoram.",
       "label": "Enerģijas cenas entītija"
     },
     "energy_price_static": {
@@ -1513,11 +1513,11 @@
       "label": "Paziņot tikai tad, ja mājās ir kāda no šīm personām"
     },
     "notify_pre_complete_message": {
-      "doc": "Katra tiešraides progresa atjauninājuma teksts. Veidnes mainīgie: {device}, {program}, {minutes} (atlikušās minūtes), {finish_time} (paredzamais beigu laiks, piem. 14:30). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
+      "doc": "Katra tiešraides progresa atjauninājuma teksts. Veidnes mainīgie: {device}, {program}, {minutes} (atlikušās minūtes), {finish_time} (paredzamais beigu laiks, piem. 14:30), {phase} (pašreizējā fāze; kamēr tā nav zināma, to izlaiž kopā ar blakus esošo atdalītāju). Jauna fāze uzreiz nosūta atjauninājumu. Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
       "label": "Tiešraides atjauninājuma ziņojums"
     },
     "notify_reminder_message": {
-      "doc": "Vienreizējā Brīdinājuma pirms beigām teksts. Veidnes mainīgie: {device}, {program}, {minutes} (iestatījums Brīdinājums pirms beigām). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
+      "doc": "Vienreizējā Brīdinājuma pirms beigām teksts. Veidnes mainīgie: {device}, {program}, {minutes} (iestatījums Brīdinājums pirms beigām), {phase} (pašreizējā fāze; kamēr tā nav zināma, to izlaiž kopā ar blakus esošo atdalītāju). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
       "label": "Brīdinājuma pirms beigām ziņojums"
     },
     "notify_start_message": {
@@ -1653,7 +1653,7 @@
       "label": "Maksimālā tarifa ziņojums"
     },
     "peak_rate_threshold": {
-      "doc": "Ja cikla sākumā cena par kWh ir vienāda vai lielāka par šo, sākuma paziņojumam pievieno maksimālā tarifa padomu. 0 vai tukšs to atspējo.",
+      "doc": "Ja cikla sākumā cena par kWh jūsu valūtā (0,40, nevis 40 centi) ir vienāda vai lielāka par šo, sākuma paziņojumam pievieno maksimālā tarifa padomu. 0 vai tukšs to atspējo.",
       "label": "Maksimālā tarifa slieksnis (par kWh)"
     },
     "store_brand": {
@@ -1706,6 +1706,10 @@
     "notify_icon_color": {
       "label": "Paziņojuma krāsa",
       "doc": "Akcenta krāsa šīs ierīces paziņojumiem, lai veļas mašīnu, žāvētāju un trauku mazgājamo mašīnu būtu viegli atšķirt. iOS ierīcēs tā aizpilda apli aiz ikonas un iekrāso Live Activity joslu. Daudzi Android tālruņi (īpaši Samsung) to ignorē. Izmantojiet hex, piem., #03A9F4. Tukšs: platformas noklusējums."
+    },
+    "notify_live_activity_background": {
+      "doc": "Tikai iOS. Šīs ierīces Live Activity fons bloķēšanas ekrānā (Tiešraides progresa pakalpojumi). Teksta krāsa pielāgojas, lai teksts būtu salasāms; Dynamic Island saglabā savu tumšo stilu. Izmantojiet hex, piem., #101820. Tukšs: iOS noklusējums.",
+      "label": "Live Activity fona krāsa"
     },
     "share_name": {
       "doc": "Rādīt jūsu konta vārdu kā kopīgoto ciklu augšupielādētāju. Izslēgts: kopīgo bez vārda."

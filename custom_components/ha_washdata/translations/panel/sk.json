@@ -366,8 +366,8 @@
     "price_entity": {
       "power_sensor": "Toto je Senzor výkonu zariadenia, nie cena. Cykly by sa účtovali vo wattoch za kWh; vymažte toto pole.",
       "energy_sensor": "Toto je Merač energie zariadenia, nie cena. Cykly by sa účtovali podľa stavu merača za kWh; vymažte toto pole.",
-      "device_class": "Tento senzor meria {dc}, nie cenu za kWh. Vymažte toto pole alebo vyberte senzor tarify.",
-      "unit": "Tento senzor meria v {unit}, nie cenu za kWh. Vymažte toto pole alebo vyberte senzor tarify."
+      "device_class": "Táto entita meria {dc}, nie cenu za kWh. Vymažte toto pole alebo vyberte entitu ceny.",
+      "unit": "Táto entita udáva hodnoty v {unit}, nie cenu za kWh. Vymažte toto pole alebo vyberte entitu ceny."
     },
     "pump_stuck": {
       "duration": "Musí byť menší ako Časový limit bez aktualizácie ({to} s), aby sa alarm zaseknutia spustil skôr",
@@ -1410,7 +1410,7 @@
       "label": "Typ zariadenia"
     },
     "door_sensor_entity": {
-      "doc": "Voliteľný senzor dverí. Ukazuje, kedy bol spotrebič po cykle otvorený kvôli vyloženiu.",
+      "doc": "Voliteľný senzor dverí. Ukazuje, kedy bol spotrebič po cykle otvorený kvôli vyloženiu. Keď sa dvere otvoria počas cyklu, cyklus sa pozastaví, kým sa nezatvoria.",
       "label": "Entita senzora dverí"
     },
     "enable_ml_models": {
@@ -1422,7 +1422,7 @@
       "label": "Energia ukončenia"
     },
     "energy_price_entity": {
-      "doc": "Senzor s aktuálnou cenou za kWh (napr. dynamická tarifa). Má prednosť pred statickou cenou nižšie, takže musí ísť o cenu, nie o senzor výkonu alebo energie zásuvky.",
+      "doc": "Senzor, entita number alebo input_number s aktuálnou cenou za kWh (napr. dynamická tarifa). Cena v centoch (ct/kWh) alebo za MWh sa prepočíta. Má prednosť pred statickou cenou nižšie, takže musí ísť o cenu, nie o senzor výkonu alebo energie zásuvky.",
       "label": "Entita ceny energie"
     },
     "energy_price_static": {
@@ -1528,11 +1528,11 @@
       "label": "Upozorniť, iba keď je doma niektorá z týchto osôb"
     },
     "notify_pre_complete_message": {
-      "doc": "Text každej živej aktualizácie priebehu. Premenné šablóny: {device}, {program}, {minutes} (zostávajúce minúty), {finish_time} (odhadovaný koniec, napr. 14:30). Pri akejkoľvek inej premennej sa použije predvolený text.",
+      "doc": "Text každej živej aktualizácie priebehu. Premenné šablóny: {device}, {program}, {minutes} (zostávajúce minúty), {finish_time} (odhadovaný koniec, napr. 14:30), {phase} (aktuálna fáza; kým nie je známa, vynechá sa aj so susedným oddeľovačom). Nová fáza pošle aktualizáciu hneď. Pri akejkoľvek inej premennej sa použije predvolený text.",
       "label": "Správa živej aktualizácie"
     },
     "notify_reminder_message": {
-      "doc": "Text jednorazového Upozornenia pred koncom. Premenné šablóny: {device}, {program}, {minutes} (nastavenie Upozornenie pred koncom). Pri akejkoľvek inej premennej sa použije predvolený text.",
+      "doc": "Text jednorazového Upozornenia pred koncom. Premenné šablóny: {device}, {program}, {minutes} (nastavenie Upozornenie pred koncom), {phase} (aktuálna fáza; kým nie je známa, vynechá sa aj so susedným oddeľovačom). Pri akejkoľvek inej premennej sa použije predvolený text.",
       "label": "Správa upozornenia pred koncom"
     },
     "notify_start_message": {
@@ -1668,7 +1668,7 @@
       "label": "Správa o špičkovej sadzbe"
     },
     "peak_rate_threshold": {
-      "doc": "Ak je cena za kWh pri štarte cyklu na tejto hodnote alebo vyššia, pridať do upozornenia na štart tip o špičkovej sadzbe. 0 alebo prázdne ho vypne.",
+      "doc": "Ak je pri štarte cyklu cena za kWh vo vašej mene (0,40, nie 40 centov) na tejto hodnote alebo vyššia, pridať do upozornenia na štart tip o špičkovej sadzbe. 0 alebo prázdne ho vypne.",
       "label": "Prah špičkovej sadzby (za kWh)"
     },
     "store_brand": {
@@ -1719,7 +1719,7 @@
       "label": "Nábeh krivky"
     },
     "curve_preroll_threshold_w": {
-      "doc": "Nábeh začína najskoršou prenesenou hodnotou na tejto úrovni alebo nad ňou. Nastavte ju pod prah spustenia, ale nad pohotovostný odber, aby v krivke zostal rozbeh, ktorý zostáva pod prahom spustenia (prvé napúšťanie, roztočenie bubna). 0 alebo úroveň na prahu zastavenia či pod ním použije prah spustenia; úroveň nad prahom spustenia sa obmedzí naň. Používa sa len vtedy, keď je nábeh krivky väčší ako 0.",
+      "doc": "Nábeh začína najskoršou prenesenou hodnotou na tejto úrovni alebo nad ňou. Nastavte túto úroveň pod Prah spustenia, ale nad pohotovostný odber, aby v krivke zostal aj rozbeh, ktorý Prah spustenia neprekročí (prvé napúšťanie, roztočenie bubna). 0 alebo úroveň, ktorá neprekračuje Prah zastavenia, použije Prah spustenia; úroveň nad Prahom spustenia sa obmedzí naň. Používa sa len vtedy, keď je Nábeh krivky väčší ako 0.",
       "label": "Úroveň nábehu"
     },
     "unload_confirm_entity": {
@@ -1729,6 +1729,10 @@
     "notify_icon_color": {
       "label": "Farba upozornenia",
       "doc": "Farba zvýraznenia upozornení tohto spotrebiča, aby sa dala ľahko rozlíšiť práčka, sušička a umývačka. V iOS vyplní kruh za ikonou a zafarbí pruh Live Activity. Mnoho telefónov s Androidom (hlavne Samsung) ju ignoruje. Použite hex, napr. #03A9F4. Prázdne: predvolená farba platformy."
+    },
+    "notify_live_activity_background": {
+      "doc": "Len iOS. Pozadie aktivity naživo tohto spotrebiča na zamknutej obrazovke (Služby živého priebehu). Farba textu sa prispôsobí, aby zostal čitateľný; Dynamic Island si ponechá tmavý štýl. Použite hex, napr. #101820. Prázdne: predvolený vzhľad iOS.",
+      "label": "Farba pozadia aktivity naživo"
     },
     "share_name": {
       "doc": "Zobraziť názov vášho účtu ako autora zdieľaných cyklov. Vypnuté: zdieľa sa bez mena."

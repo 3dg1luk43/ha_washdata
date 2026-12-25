@@ -243,8 +243,8 @@
     "price_entity": {
       "power_sensor": "Il s'agit du Capteur de puissance de l'appareil, pas d'un prix. Les cycles seraient facturés en watts par kWh ; videz ce champ.",
       "energy_sensor": "Il s'agit de l'Entité du compteur d'énergie de l'appareil, pas d'un prix. Les cycles seraient facturés au relevé du compteur par kWh ; videz ce champ.",
-      "device_class": "Ce capteur mesure {dc}, pas un prix par kWh. Videz ce champ ou choisissez un capteur de tarif.",
-      "unit": "Ce capteur mesure en {unit}, pas en prix par kWh. Videz ce champ ou choisissez un capteur de tarif."
+      "device_class": "Cette entité mesure {dc}, pas un prix par kWh. Videz ce champ ou choisissez une entité de prix.",
+      "unit": "Cette entité est exprimée en {unit}, pas en prix par kWh. Videz ce champ ou choisissez une entité de prix."
     },
     "settings_banner": "Conflits de paramètres : {n}. Vérifiez les sections surlignées et corrigez-les avant d'enregistrer.",
     "settings_banner_btn": "Aller au premier",
@@ -1322,7 +1322,7 @@
       "label": "Type d'appareil"
     },
     "door_sensor_entity": {
-      "doc": "Capteur de porte facultatif. Indique quand l'appareil a été ouvert pour être déchargé après un cycle.",
+      "doc": "Capteur de porte facultatif. Indique quand l'appareil a été ouvert pour être déchargé après un cycle. Si la porte s'ouvre pendant un cycle, celui-ci est mis en pause jusqu'à sa fermeture.",
       "label": "Entité capteur de porte"
     },
     "enable_ml_models": {
@@ -1334,7 +1334,7 @@
       "label": "Énergie de fin"
     },
     "energy_price_entity": {
-      "doc": "Capteur indiquant le prix actuel par kWh (p. ex. un tarif dynamique). Il prévaut sur le prix fixe ci-dessous, il doit donc s'agir d'un prix, pas du capteur de puissance ou d'énergie de la prise.",
+      "doc": "Capteur, entité number ou input_number indiquant le prix actuel par kWh (p. ex. un tarif dynamique). Un prix en centimes (ct/kWh) ou par MWh est converti. Il prévaut sur le prix fixe ci-dessous, il doit donc s'agir d'un prix, pas du capteur de puissance ou d'énergie de la prise.",
       "label": "Entité de prix de l'énergie"
     },
     "energy_price_static": {
@@ -1440,11 +1440,11 @@
       "label": "Notifier uniquement si l'une de ces personnes est à la maison"
     },
     "notify_pre_complete_message": {
-      "doc": "Texte de chaque mise à jour de progression en direct. Variables du modèle : {device}, {program}, {minutes} (minutes restantes), {finish_time} (heure de fin estimée, ex. 14:30). Avec toute autre variable, le texte par défaut est utilisé.",
+      "doc": "Texte de chaque mise à jour de progression en direct. Variables du modèle : {device}, {program}, {minutes} (minutes restantes), {finish_time} (heure de fin estimée, ex. 14:30), {phase} (phase en cours ; omise avec le séparateur voisin tant qu'elle est inconnue). Une nouvelle phase envoie aussitôt une mise à jour. Avec toute autre variable, le texte par défaut est utilisé.",
       "label": "Message de mise à jour en direct"
     },
     "notify_reminder_message": {
-      "doc": "Texte de l'Alerte de pré-fin, envoyée une seule fois. Variables du modèle : {device}, {program}, {minutes} (le réglage Alerte de pré-fin). Avec toute autre variable, le texte par défaut est utilisé.",
+      "doc": "Texte de l'Alerte de pré-fin, envoyée une seule fois. Variables du modèle : {device}, {program}, {minutes} (le réglage Alerte de pré-fin), {phase} (phase en cours ; omise avec le séparateur voisin tant qu'elle est inconnue). Avec toute autre variable, le texte par défaut est utilisé.",
       "label": "Message de l'alerte de pré-fin"
     },
     "notify_start_message": {
@@ -1580,7 +1580,7 @@
       "label": "Message de tarif de pointe"
     },
     "peak_rate_threshold": {
-      "doc": "Si le prix par kWh est égal ou supérieur à cette valeur au démarrage d'un cycle, une astuce heure pleine est ajoutée à la notification de démarrage. 0 ou vide la désactive.",
+      "doc": "Si le prix par kWh, dans votre devise (0,40 et non 40 centimes), est égal ou supérieur à cette valeur au démarrage d'un cycle, une astuce heure pleine est ajoutée à la notification de démarrage. 0 ou vide la désactive.",
       "label": "Seuil de tarif de pointe (par kWh)"
     },
     "store_brand": {
@@ -1633,6 +1633,10 @@
     "notify_icon_color": {
       "label": "Couleur de notification",
       "doc": "Couleur d'accent des notifications de cet appareil, pour distinguer facilement lave-linge, sèche-linge et lave-vaisselle. Sur iOS, elle remplit le cercle derrière l'icône et colore la barre de la Live Activity. Beaucoup de téléphones Android (surtout Samsung) l'ignorent. Utilisez un code hex, p. ex. #03A9F4. Vide : valeur par défaut de la plateforme."
+    },
+    "notify_live_activity_background": {
+      "doc": "iOS uniquement. Fond de l'Activité en direct de cet appareil sur l'écran verrouillé (Services de progression en direct). La couleur du texte s'adapte pour rester lisible ; la Dynamic Island garde son style sombre. Utilisez un code hex, p. ex. #101820. Vide : valeur par défaut d'iOS.",
+      "label": "Couleur de fond de l'Activité en direct"
     },
     "share_name": {
       "doc": "Afficher le nom de votre compte comme auteur des cycles que vous partagez. Désactivé : partagés sans nom."

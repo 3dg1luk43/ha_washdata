@@ -608,12 +608,12 @@ function _nonPriceReason(id, vals, ctx) {
   const dc = String(attrs.device_class == null ? '' : attrs.device_class).trim().toLowerCase();
   if (_NON_PRICE_DEVICE_CLASSES.has(dc)) {
     return { msgKey: 'conflict.price_entity.device_class', msgVars: {dc},
-      msgFb: `This sensor measures ${dc}, not a price per kWh. Clear this field or pick a tariff sensor.` };
+      msgFb: `This entity measures ${dc}, not a price per kWh. Clear this field or pick a price entity.` };
   }
   const unit = String(attrs.unit_of_measurement == null ? '' : attrs.unit_of_measurement).trim();
   if (_NON_PRICE_UNITS.has(unit.toLowerCase())) {
     return { msgKey: 'conflict.price_entity.unit', msgVars: {unit},
-      msgFb: `This sensor reads in ${unit}, not a price per kWh. Clear this field or pick a tariff sensor.` };
+      msgFb: `This entity reads in ${unit}, not a price per kWh. Clear this field or pick a price entity.` };
   }
   return null;
 }

@@ -330,8 +330,8 @@
         "price_entity": {
             "power_sensor": "Ez a készülék Teljesítmény érzékelője, nem ár. A ciklusok költségét a wattértékkel mint kWh-árral számolná; törölje ezt a mezőt.",
             "energy_sensor": "Ez a készülék Energiamérője, nem ár. A ciklusok költségét a mérőóra állásával mint kWh-árral számolná; törölje ezt a mezőt.",
-            "device_class": "Ez az érzékelő {dc} mennyiséget mér, nem kWh-nkénti árat. Törölje ezt a mezőt, vagy válasszon tarifaérzékelőt.",
-            "unit": "Ez az érzékelő {unit} egységben mér, nem kWh-nkénti árat. Törölje ezt a mezőt, vagy válasszon tarifaérzékelőt."
+            "device_class": "Ez az entitás {dc} mennyiséget mér, nem kWh-nkénti árat. Törölje ezt a mezőt, vagy válasszon ár entitást.",
+            "unit": "Ez az entitás {unit} egységben mér, nem kWh-nkénti árat. Törölje ezt a mezőt, vagy válasszon ár entitást."
         },
         "settings_banner": "Beállítási ütközések: {n}. Ellenőrizze a kijelölt szakaszokat, és javítsa ki őket mentés előtt.",
         "settings_banner_btn": "Ugrás az elsőhöz",
@@ -1360,7 +1360,7 @@
             "label": "Eszköz típusa"
         },
         "door_sensor_entity": {
-            "doc": "Opcionális ajtóérzékelő. Megmutatja, mikor nyitották ki a készüléket kirakodáshoz egy ciklus után.",
+            "doc": "Opcionális ajtóérzékelő. Megmutatja, mikor nyitották ki a készüléket kirakodáshoz egy ciklus után. Ha ciklus közben nyitják ki, a ciklus az ajtó becsukásáig szünetel.",
             "label": "Ajtóérzékelő entitás"
         },
         "enable_ml_models": {
@@ -1372,7 +1372,7 @@
             "label": "Záró energia"
         },
         "energy_price_entity": {
-            "doc": "Érzékelő az aktuális kWh-nkénti árral (pl. dinamikus tarifa). Felülírja az alábbi statikus árat, ezért árnak kell lennie, nem a konnektor teljesítmény- vagy energiaérzékelőjének.",
+            "doc": "Érzékelő, number vagy input_number entitás az aktuális kWh-nkénti árral (pl. dinamikus tarifa). A centben (ct/kWh) vagy MWh-nként megadott árat átváltja. Felülírja az alábbi statikus árat, ezért árnak kell lennie, nem a konnektor teljesítmény- vagy energiaérzékelőjének.",
             "label": "Energiaár entitás"
         },
         "energy_price_static": {
@@ -1478,11 +1478,11 @@
             "label": "Csak akkor értesít, ha e személyek közül valaki otthon van"
         },
         "notify_pre_complete_message": {
-            "doc": "Minden élő folyamatfrissítés szövege. Sablonváltozók: {device}, {program}, {minutes} (hátralévő perc), {finish_time} (becsült befejezés, pl. 14:30). Más változóval az alapértelmezett szöveget küldi.",
+            "doc": "Minden élő folyamatfrissítés szövege. Sablonváltozók: {device}, {program}, {minutes} (hátralévő perc), {finish_time} (becsült befejezés, pl. 14:30), {phase} (aktuális fázis; amíg ismeretlen, a mellette álló elválasztóval együtt kimarad). Új fázis esetén azonnal frissítést küld. Más változóval az alapértelmezett szöveget küldi.",
             "label": "Élő frissítés üzenete"
         },
         "notify_reminder_message": {
-            "doc": "Az egyszeri Befejezés előtti riasztás szövege. Sablonváltozók: {device}, {program}, {minutes} (a Befejezés előtti riasztás beállítása). Más változóval az alapértelmezett szöveget küldi.",
+            "doc": "Az egyszeri Befejezés előtti riasztás szövege. Sablonváltozók: {device}, {program}, {minutes} (a Befejezés előtti riasztás beállítása), {phase} (aktuális fázis; amíg ismeretlen, a mellette álló elválasztóval együtt kimarad). Más változóval az alapértelmezett szöveget küldi.",
             "label": "Befejezés előtti riasztás üzenete"
         },
         "notify_start_message": {
@@ -1618,7 +1618,7 @@
             "label": "Csúcstarifa üzenet"
         },
         "peak_rate_threshold": {
-            "doc": "Ha a kWh-ár a ciklus indulásakor eléri vagy meghaladja ezt, csúcstarifa-tippet fűz az indítási értesítéshez. 0 vagy üres kikapcsolja.",
+            "doc": "Ha a kWh-ár a saját pénznemében (0,40, nem 40 cent) a ciklus indulásakor eléri vagy meghaladja ezt, csúcstarifa-tippet fűz az indítási értesítéshez. 0 vagy üres kikapcsolja.",
             "label": "Csúcstarifa-küszöb (kWh-ként)"
         },
         "store_brand": {
@@ -1674,7 +1674,7 @@
         },
         "curve_preroll_threshold_w": {
             "label": "Előfutam szintje",
-            "doc": "Az előfutam a legkorábbi átvett leolvasásnál kezdődik, amely eléri ezt a szintet vagy meghaladja. Állítsa az indítási küszöb alá, de a készenléti teljesítmény fölé, hogy a görbében maradjon az indítási küszöb alatt maradó felfutás (első vízbeeresztés, a dob felpörgése). A 0, vagy a leállítási küszöbbel egyenlő vagy az alatti szint az indítási küszöböt használja; az indítási küszöb feletti szint arra korlátozódik. Csak akkor használt, ha a görbe előfutama 0-nál nagyobb."
+            "doc": "Az előfutam a legkorábbi átvett leolvasásnál kezdődik, amely eléri ezt a szintet vagy meghaladja. Állítsa az indítási küszöb alá, de a készenléti teljesítmény fölé, hogy a görbében maradjon az indítási küszöb alatt maradó felfutás (első vízbeeresztés, a dob felpörgése). 0 vagy a leállítási küszöbnél nem magasabb szint esetén az indítási küszöb érvényes; az indítási küszöbnél magasabb szint arra korlátozódik. Csak akkor van hatása, ha a görbe előfutama 0-nál nagyobb."
         },
         "unload_confirm_entity": {
             "label": "Kirakodást megerősítő entitás",
@@ -1683,6 +1683,10 @@
         "notify_icon_color": {
             "label": "Értesítés színe",
             "doc": "Kiemelőszín a készülék értesítéseihez, hogy a mosógép, a szárítógép és a mosogatógép könnyen megkülönböztethető legyen. iOS-en kitölti az ikon mögötti kört, és színezi az Élő tevékenység sávját. Sok Android-telefon (főleg a Samsung) figyelmen kívül hagyja. Hexa kódot használjon, pl. #03A9F4. Üres: a platform alapértelmezése."
+        },
+        "notify_live_activity_background": {
+            "doc": "Csak iOS. A készülék Élő tevékenységének háttere a zárolási képernyőn (Élő folyamat szolgáltatások). A szöveg színe igazodik, hogy olvasható maradjon; a Dynamic Island megtartja sötét stílusát. Hexa kódot használjon, pl. #101820. Üres: az iOS alapértelmezése.",
+            "label": "Élő tevékenység háttérszíne"
         },
         "share_name": {
             "doc": "A fiókneve feltöltőként jelenik meg az Ön által megosztott ciklusoknál. Kikapcsolva: név nélkül osztja meg."

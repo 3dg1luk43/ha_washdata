@@ -361,8 +361,8 @@
     "price_entity": {
       "power_sensor": "Ovo je Senzor snage uređaja, a ne cijena. Ciklusi bi se obračunavali u vatima po kWh; očistite ovo polje.",
       "energy_sensor": "Ovo je Brojilo energije uređaja, a ne cijena. Ciklusi bi se obračunavali po očitanju brojila po kWh; očistite ovo polje.",
-      "device_class": "Ovaj senzor mjeri {dc}, a ne cijenu po kWh. Očistite ovo polje ili odaberite senzor tarife.",
-      "unit": "Ovaj senzor očitava u {unit}, a ne cijenu po kWh. Očistite ovo polje ili odaberite senzor tarife."
+      "device_class": "Ovaj entitet mjeri {dc}, a ne cijenu po kWh. Ispraznite ovo polje ili odaberite entitet cijene.",
+      "unit": "Ovaj entitet daje vrijednosti u {unit}, a ne cijenu po kWh. Ispraznite ovo polje ili odaberite entitet cijene."
     },
     "pump_stuck": {
       "duration": "Mora biti manje od Vremenskog ograničenja bez ažuriranja ({to} s) kako bi alarm zaglavljene pumpe okinuo prvi",
@@ -1375,8 +1375,8 @@
       "label": "Uvodne sekunde krivulje"
     },
     "curve_preroll_threshold_w": {
-      "doc": "Uvodni dio počinje od najranijeg prenesenog očitanja na ovoj razini ili iznad nje. Postavite je ispod praga pokretanja, ali iznad potrošnje u pripravnosti, kako bi u krivulji ostao zalet koji ostaje ispod praga pokretanja (prvo punjenje, zalet bubnja). 0, ili razina na pragu zaustavljanja ili ispod njega, koristi prag pokretanja; razina iznad praga pokretanja ograničava se na njega. Koristi se samo dok su uvodne sekunde krivulje veće od 0.",
-      "label": "Razina uvodnih sekundi"
+      "doc": "Uvodni dio počinje od najranijeg prenesenog očitanja na ovoj razini ili iznad nje. Postavite ovu razinu ispod Praga pokretanja, ali iznad potrošnje u pripravnosti, kako bi u krivulji ostao i zalet koji ne dosegne Prag pokretanja (prvo punjenje, ubrzavanje bubnja). 0 ili razina koja ne prelazi Prag zaustavljanja znači Prag pokretanja; razina iznad Praga pokretanja ograničava se na njega. Koristi se samo dok su Uvodne sekunde krivulje veće od 0.",
+      "label": "Razina uvodnog dijela"
     },
     "delay_confirm_seconds": {
       "doc": "Snaga mora ostati u pojasu pripravnosti ovoliko dugo prije nego što se uređaj računa kao da čeka početak.",
@@ -1395,7 +1395,7 @@
       "label": "Vrsta uređaja"
     },
     "door_sensor_entity": {
-      "doc": "Neobavezni senzor vrata. Pokazuje kad je uređaj otvoren radi istovara nakon ciklusa.",
+      "doc": "Neobavezni senzor vrata. Pokazuje kad je uređaj otvoren radi istovara nakon ciklusa. Ako se vrata otvore tijekom ciklusa, ciklus se pauzira dok se vrata ne zatvore.",
       "label": "Entitet senzora vrata"
     },
     "enable_ml_models": {
@@ -1407,7 +1407,7 @@
       "label": "Energija završetka"
     },
     "energy_price_entity": {
-      "doc": "Senzor s trenutnom cijenom po kWh (npr. dinamična tarifa). Ima prednost pred statičkom cijenom ispod, pa mora biti cijena, a ne senzor snage ili energije utikača.",
+      "doc": "Senzor, entitet number ili input_number s trenutnom cijenom po kWh (npr. dinamična tarifa). Cijena u centima (ct/kWh) ili po MWh preračunava se. Ima prednost pred statičkom cijenom ispod, pa mora biti cijena, a ne senzor snage ili energije utikača.",
       "label": "Entitet cijene energije"
     },
     "energy_price_static": {
@@ -1513,11 +1513,11 @@
       "label": "Obavijesti samo kad je jedna od ovih osoba kod kuće"
     },
     "notify_pre_complete_message": {
-      "doc": "Tekst svakog ažuriranja napretka uživo. Varijable predloška: {device}, {program}, {minutes} (preostale minute), {finish_time} (procijenjeni završetak, npr. 14:30). Za svaku drugu varijablu koristi se zadani tekst.",
+      "doc": "Tekst svakog ažuriranja napretka uživo. Varijable predloška: {device}, {program}, {minutes} (preostale minute), {finish_time} (procijenjeni završetak, npr. 14:30), {phase} (trenutna faza; dok nije poznata, izostavlja se zajedno sa susjednim razdjelnikom). Nova faza odmah šalje ažuriranje. Za svaku drugu varijablu koristi se zadani tekst.",
       "label": "Poruka ažuriranja uživo"
     },
     "notify_reminder_message": {
-      "doc": "Tekst jednokratnog Upozorenja prije završetka. Varijable predloška: {device}, {program}, {minutes} (postavka Upozorenje prije završetka). Za svaku drugu varijablu koristi se zadani tekst.",
+      "doc": "Tekst jednokratnog Upozorenja prije završetka. Varijable predloška: {device}, {program}, {minutes} (postavka Upozorenje prije završetka), {phase} (trenutna faza; dok nije poznata, izostavlja se zajedno sa susjednim razdjelnikom). Za svaku drugu varijablu koristi se zadani tekst.",
       "label": "Poruka upozorenja prije završetka"
     },
     "notify_start_message": {
@@ -1653,7 +1653,7 @@
       "label": "Poruka o vršnoj tarifi"
     },
     "peak_rate_threshold": {
-      "doc": "Ako je cijena po kWh na početku ciklusa jednaka ili veća od ove, dodajte savjet o vršnoj tarifi obavijesti o početku. 0 ili prazno ga isključuje.",
+      "doc": "Ako je na početku ciklusa cijena po kWh u vašoj valuti (0,40, a ne 40 centi) jednaka ili veća od ove, dodajte savjet o vršnoj tarifi obavijesti o početku. 0 ili prazno ga isključuje.",
       "label": "Prag vršne tarife (po kWh)"
     },
     "store_brand": {
@@ -1706,6 +1706,10 @@
     "notify_icon_color": {
       "label": "Boja obavijesti",
       "doc": "Boja naglaska obavijesti ovog uređaja, kako bi se perilica, sušilica i perilica posuđa lako razlikovale. Na iOS-u ispunjava krug iza ikone i boji traku Live Activity. Mnogi Android telefoni (osobito Samsung) je zanemaruju. Koristite hex, npr. #03A9F4. Prazno: zadana boja platforme."
+    },
+    "notify_live_activity_background": {
+      "doc": "Samo iOS. Pozadina Aktivnosti uživo ovog uređaja na zaključanom zaslonu (Usluge za praćenje uživo). Boja teksta prilagođava se da ostane čitljiv; Dynamic Island zadržava svoj tamni stil. Koristite hex, npr. #101820. Prazno: zadani izgled iOS-a.",
+      "label": "Boja pozadine Aktivnosti uživo"
     },
     "share_name": {
       "doc": "Prikažite naziv svog računa kao autora ciklusa koje dijelite. Isključeno: dijeli se bez imena."

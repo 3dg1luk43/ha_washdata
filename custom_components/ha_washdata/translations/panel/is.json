@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Þetta er Aflskynjari tækisins, ekki verð. Lotur yrðu reiknaðar í vöttum á kWh; hreinsaðu þennan reit.",
       "energy_sensor": "Þetta er Orkumælir tækisins, ekki verð. Lotur yrðu reiknaðar á stöðu mælisins á kWh; hreinsaðu þennan reit.",
-      "device_class": "Þessi skynjari mælir {dc}, ekki verð á kWh. Hreinsaðu þennan reit eða veldu gjaldskrárskynjara.",
-      "unit": "Þessi skynjari mælir í {unit}, ekki verð á kWh. Hreinsaðu þennan reit eða veldu gjaldskrárskynjara."
+      "device_class": "Þessi eining mælir {dc}, ekki verð á kWh. Hreinsaðu þennan reit eða veldu einingu sem sýnir verð.",
+      "unit": "Þessi eining mælir í {unit}, ekki verð á kWh. Hreinsaðu þennan reit eða veldu einingu sem sýnir verð."
     },
     "pump_stuck": {
       "duration": "Verður að vera undir Engin-uppfærsla-tímamarki ({to} s) svo viðvörun um fasta dælu geti farið fyrst í gang",
@@ -1392,7 +1392,7 @@
       "label": "Tegund tækis"
     },
     "door_sensor_entity": {
-      "doc": "Valfrjáls hurðarskynjari. Sýnir hvenær tækið var opnað til að tæma það eftir lotu.",
+      "doc": "Valfrjáls hurðarskynjari. Sýnir hvenær tækið var opnað til að tæma það eftir lotu. Ef hurðin er opnuð á meðan lota stendur yfir er gert hlé á lotunni þar til hurðinni er lokað.",
       "label": "Dyraskynjareining"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Lokaorka"
     },
     "energy_price_entity": {
-      "doc": "Skynjari með núverandi verði á kWh (t.d. breytileg gjaldskrá). Hann tekur fram yfir fasta verðið hér að neðan, svo hann verður að vera verð, ekki afl- eða orkuskynjari innstungunnar.",
+      "doc": "Skynjari, tala eða input_number með núverandi verði á kWh (t.d. breytileg gjaldskrá). Verð í sentum (ct/kWh) eða á MWh er umreiknað. Einingin hefur forgang fram yfir fasta verðið hér að neðan, svo hún verður að vera verð, ekki afl- eða orkuskynjari innstungunnar.",
       "label": "Orkuverðeining"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Tilkynna aðeins þegar einhver þessara einstaklinga er heima"
     },
     "notify_pre_complete_message": {
-      "doc": "Texti hverrar framvinduuppfærslu í beinni. Sniðbreytur: {device}, {program}, {minutes} (mínútur eftir), {finish_time} (áætlaður lokatími, t.d. 14:30). Ef önnur breyta er notuð gildir sjálfgefni textinn.",
+      "doc": "Texti hverrar framvinduuppfærslu í beinni. Sniðbreytur: {device}, {program}, {minutes} (mínútur eftir), {finish_time} (áætlaður lokatími, t.d. 14:30), {phase} (núverandi fasi; sleppt ásamt aðliggjandi skiltákni meðan hann er óþekktur). Þegar nýr fasi hefst er uppfærsla send strax. Ef önnur breyta er notuð gildir sjálfgefni textinn.",
       "label": "Skilaboð uppfærslu í beinni"
     },
     "notify_reminder_message": {
-      "doc": "Texti Forlokaviðvörunar, sem er send einu sinni. Sniðbreytur: {device}, {program}, {minutes} (stillingin Forlokaviðvörun). Ef önnur breyta er notuð gildir sjálfgefni textinn.",
+      "doc": "Texti Forlokaviðvörunar, sem er send einu sinni. Sniðbreytur: {device}, {program}, {minutes} (stillingin Forlokaviðvörun), {phase} (núverandi fasi; sleppt ásamt aðliggjandi skiltákni meðan hann er óþekktur). Ef önnur breyta er notuð gildir sjálfgefni textinn.",
       "label": "Skilaboð forlokaviðvörunar"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Skilaboð um háannaverð"
     },
     "peak_rate_threshold": {
-      "doc": "Ef verð á kWh er við eða yfir þessu þegar lota hefst er háannaverðsábendingu bætt við upphafstilkynninguna. 0 eða autt slekkur á henni.",
+      "doc": "Ef verð á kWh, í þínum gjaldmiðli (0,40, ekki 40 sent), er við eða yfir þessu þegar lota hefst, er háannaverðsábendingu bætt við upphafstilkynninguna. 0 eða autt slekkur á henni.",
       "label": "Háannaverðsmörk (á kWst)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Tilkynningalitur",
       "doc": "Áherslulitur fyrir tilkynningar þessa tækis, svo auðvelt sé að greina þvottavél, þurrkara og uppþvottavél í sundur. Á iOS fyllir hann hringinn á bak við táknið og litar stikuna í Live Activity. Margir Android-símar (sérstaklega Samsung) hunsa hann. Notaðu hex, t.d. #03A9F4. Autt: sjálfgefið á kerfinu."
+    },
+    "notify_live_activity_background": {
+      "doc": "Aðeins iOS. Bakgrunnur Live Activity þessa tækis á Lock Screen (Beinar framfaraþjónustur). Textaliturinn aðlagast svo hann haldist læsilegur; Dynamic Island heldur sínum dökka stíl. Notaðu hex, t.d. #101820. Autt: sjálfgefið í iOS.",
+      "label": "Bakgrunnslitur Live Activity"
     },
     "share_name": {
       "doc": "Sýndu reikningsnafnið þitt sem upphleðsluaðila lotna sem þú deilir. Slökkt: deilt án nafns."

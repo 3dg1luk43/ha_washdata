@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Dit is de Vermogenssensor van het apparaat, geen prijs. Cycli zouden worden afgerekend in watt per kWh; maak dit veld leeg.",
       "energy_sensor": "Dit is de Energiemeter van het apparaat, geen prijs. Cycli zouden worden afgerekend tegen de meterstand per kWh; maak dit veld leeg.",
-      "device_class": "Deze sensor meet {dc}, geen prijs per kWh. Maak dit veld leeg of kies een tariefsensor.",
-      "unit": "Deze sensor meet in {unit}, geen prijs per kWh. Maak dit veld leeg of kies een tariefsensor."
+      "device_class": "Deze entiteit meet {dc}, geen prijs per kWh. Maak dit veld leeg of kies een prijsentiteit.",
+      "unit": "Deze entiteit meet in {unit}, geen prijs per kWh. Maak dit veld leeg of kies een prijsentiteit."
     },
     "pump_stuck": {
       "duration": "Moet kleiner zijn dan Time-out zonder update ({to} s) zodat het vastgelopen-alarm eerst kan afgaan",
@@ -1373,7 +1373,7 @@
     },
     "curve_preroll_threshold_w": {
       "label": "Aanloopniveau",
-      "doc": "De aanloop begint bij de vroegste meegenomen meting op of boven dit niveau. Zet het onder de startdrempel, maar boven het stand-byverbruik, zodat een aanloop die onder de startdrempel blijft (eerste vulling, trommel die op gang komt) in de curve blijft. 0, of een niveau op of onder de stopdrempel, gebruikt de startdrempel; een niveau boven de startdrempel wordt daartoe beperkt. Alleen gebruikt zolang Curve-aanloop boven 0 staat."
+      "doc": "De aanloop begint bij de vroegste meegenomen meting op of boven dit niveau. Zet het onder de startdrempel, maar boven het stand-byverbruik, zodat een aanloop die onder de startdrempel blijft (eerste vulling, trommel die op gang komt) in de curve blijft. 0, of een niveau op of onder de stopdrempel, gebruikt de startdrempel; een niveau boven de startdrempel wordt daarop begrensd. Alleen gebruikt zolang Curve-aanloop boven 0 staat."
     },
     "delay_confirm_seconds": {
       "doc": "Het vermogen moet zo lang in de standby-band blijven voordat het apparaat als wachtend op de start telt.",
@@ -1392,7 +1392,7 @@
       "label": "Apparaattype"
     },
     "door_sensor_entity": {
-      "doc": "Optionele deursensor. Toont wanneer het apparaat na een cyclus is geopend om uit te laden.",
+      "doc": "Optionele deursensor. Toont wanneer het apparaat na een cyclus is geopend om uit te laden. Gaat de deur tijdens een cyclus open, dan pauzeert de cyclus tot de deur weer dicht is.",
       "label": "Deursensorentiteit"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Eindenergie"
     },
     "energy_price_entity": {
-      "doc": "Sensor met de actuele prijs per kWh (bijv. een dynamisch tarief). Gaat vóór de statische prijs hieronder, dus het moet een prijs zijn, niet de vermogens- of energiesensor van de stekker.",
+      "doc": "Sensor-, nummer- of input_number-entiteit met de actuele prijs per kWh (bijv. een dynamisch tarief). Een prijs in centen (ct/kWh) of per MWh wordt omgerekend. Deze gaat vóór de statische prijs hieronder, dus het moet een prijs zijn, niet de vermogens- of energiesensor van de stekker.",
       "label": "Energieprijsentiteit"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Alleen melden als één van deze personen thuis is"
     },
     "notify_pre_complete_message": {
-      "doc": "Tekst van elke live voortgangsupdate. Sjabloonvariabelen: {device}, {program}, {minutes} (resterende minuten), {finish_time} (geschatte eindtijd, bijv. 14:30). Bij elke andere variabele wordt de standaardtekst gebruikt.",
+      "doc": "Tekst van elke live voortgangsupdate. Sjabloonvariabelen: {device}, {program}, {minutes} (resterende minuten), {finish_time} (geschatte eindtijd, bijv. 14:30), {phase} (huidige fase; wordt samen met een aangrenzend scheidingsteken weggelaten zolang die onbekend is). Begint er een nieuwe fase, dan wordt meteen een update gestuurd. Bij elke andere variabele wordt de standaardtekst gebruikt.",
       "label": "Bericht voor live-updates"
     },
     "notify_reminder_message": {
-      "doc": "Tekst van de eenmalige Pre-eindalert. Sjabloonvariabelen: {device}, {program}, {minutes} (de instelling Pre-eindalert). Bij elke andere variabele wordt de standaardtekst gebruikt.",
+      "doc": "Tekst van de eenmalige Pre-eindalert. Sjabloonvariabelen: {device}, {program}, {minutes} (de instelling Pre-eindalert), {phase} (huidige fase; wordt samen met een aangrenzend scheidingsteken weggelaten zolang die onbekend is). Bij elke andere variabele wordt de standaardtekst gebruikt.",
       "label": "Bericht voor Pre-eindalert"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Bericht bij piektarief"
     },
     "peak_rate_threshold": {
-      "doc": "Ligt de prijs per kWh bij de start van een cyclus op of boven deze waarde, dan krijgt de startmelding een piektarief-tip. 0 of leeg schakelt dit uit.",
+      "doc": "Ligt de prijs per kWh, in uw valuta (0,40, niet 40 cent), bij de start van een cyclus op of boven deze waarde, dan krijgt de startmelding een piektarief-tip. 0 of leeg schakelt dit uit.",
       "label": "Drempel piektarief (per kWh)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Meldingskleur",
       "doc": "Accentkleur voor de meldingen van dit apparaat, zodat wasmachine, droger en vaatwasser makkelijk te onderscheiden zijn. Op iOS vult het de cirkel achter het pictogram en kleurt het de balk van de Live Activity. Veel Android-telefoons (vooral Samsung) negeren het. Gebruik hex, bijv. #03A9F4. Leeg: platformstandaard."
+    },
+    "notify_live_activity_background": {
+      "doc": "Alleen iOS. Achtergrond van de Live Activity van dit apparaat op het toegangsscherm (Live voortgangsservices). De tekstkleur past zich aan zodat die leesbaar blijft; het Dynamic Island behoudt zijn donkere stijl. Gebruik hex, bijv. #101820. Leeg: iOS-standaard.",
+      "label": "Achtergrondkleur Live Activity"
     },
     "share_name": {
       "doc": "Toon uw accountnaam als uploader van cycli die u deelt. Uit: gedeeld zonder naam."

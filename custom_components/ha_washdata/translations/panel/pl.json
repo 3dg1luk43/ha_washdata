@@ -366,8 +366,8 @@
     "price_entity": {
       "power_sensor": "To jest Czujnik Mocy urządzenia, a nie cena. Cykle byłyby wyceniane w watach za kWh; wyczyść to pole.",
       "energy_sensor": "To jest Licznik Energii urządzenia, a nie cena. Cykle byłyby wyceniane według wskazania licznika za kWh; wyczyść to pole.",
-      "device_class": "Ten czujnik mierzy {dc}, a nie cenę za kWh. Wyczyść to pole lub wybierz czujnik taryfy.",
-      "unit": "Ten czujnik podaje wartości w {unit}, a nie cenę za kWh. Wyczyść to pole lub wybierz czujnik taryfy."
+      "device_class": "Ta encja mierzy {dc}, a nie cenę za kWh. Wyczyść to pole lub wybierz encję ceny.",
+      "unit": "Ta encja podaje wartości w {unit}, a nie cenę za kWh. Wyczyść to pole lub wybierz encję ceny."
     },
     "pump_stuck": {
       "duration": "Musi być mniejszy niż Limit Czasu Braku Aktualizacji ({to} s), aby alarm zacięcia zadziałał pierwszy",
@@ -1410,7 +1410,7 @@
       "label": "Typ Urządzenia"
     },
     "door_sensor_entity": {
-      "doc": "Opcjonalny czujnik drzwi. Pokazuje, kiedy urządzenie zostało otwarte w celu rozładunku po cyklu.",
+      "doc": "Opcjonalny czujnik drzwi. Pokazuje, kiedy urządzenie zostało otwarte w celu rozładunku po cyklu. Otwarcie drzwi w trakcie cyklu wstrzymuje go do ich zamknięcia.",
       "label": "Encja Czujnika Drzwi"
     },
     "enable_ml_models": {
@@ -1422,7 +1422,7 @@
       "label": "Energia Zakończenia"
     },
     "energy_price_entity": {
-      "doc": "Czujnik z bieżącą ceną za kWh (np. taryfa dynamiczna). Ma pierwszeństwo przed ceną statyczną poniżej, więc musi to być cena, a nie czujnik mocy lub energii wtyczki.",
+      "doc": "Czujnik, encja number lub input_number z bieżącą ceną za kWh (np. taryfa dynamiczna). Cena w centach (ct/kWh) lub za MWh jest przeliczana. Ma pierwszeństwo przed ceną statyczną poniżej, więc musi to być cena, a nie czujnik mocy lub energii wtyczki.",
       "label": "Encja Ceny Energii"
     },
     "energy_price_static": {
@@ -1528,11 +1528,11 @@
       "label": "Powiadamiaj Tylko, Gdy Któraś z Tych Osób Jest w Domu"
     },
     "notify_pre_complete_message": {
-      "doc": "Treść każdej aktualizacji postępu na żywo. Zmienne szablonu: {device}, {program}, {minutes} (pozostałe minuty), {finish_time} (szacowana godzina zakończenia, np. 14:30). Przy każdej innej zmiennej używany jest tekst domyślny.",
+      "doc": "Treść każdej aktualizacji postępu na żywo. Zmienne szablonu: {device}, {program}, {minutes} (pozostałe minuty), {finish_time} (szacowana godzina zakończenia, np. 14:30), {phase} (bieżąca faza; dopóki jest nieznana, jest pomijana razem z sąsiednim separatorem). Nowa faza od razu wysyła aktualizację. Przy każdej innej zmiennej używany jest tekst domyślny.",
       "label": "Wiadomość Aktualizacji na Żywo"
     },
     "notify_reminder_message": {
-      "doc": "Treść jednorazowego Alertu Przed Zakończeniem. Zmienne szablonu: {device}, {program}, {minutes} (ustawienie Alert Przed Zakończeniem). Przy każdej innej zmiennej używany jest tekst domyślny.",
+      "doc": "Treść jednorazowego Alertu Przed Zakończeniem. Zmienne szablonu: {device}, {program}, {minutes} (ustawienie Alert Przed Zakończeniem), {phase} (bieżąca faza; dopóki jest nieznana, jest pomijana razem z sąsiednim separatorem). Przy każdej innej zmiennej używany jest tekst domyślny.",
       "label": "Wiadomość Alertu Przed Zakończeniem"
     },
     "notify_start_message": {
@@ -1668,7 +1668,7 @@
       "label": "Wiadomość o taryfie szczytowej"
     },
     "peak_rate_threshold": {
-      "doc": "Jeśli cena za kWh na starcie cyklu jest równa tej wartości lub wyższa, dodaj wskazówkę o taryfie szczytowej do powiadomienia o starcie. 0 lub puste ją wyłącza.",
+      "doc": "Jeśli na starcie cyklu cena za kWh w Twojej walucie (0,40, a nie 40 groszy) jest równa tej wartości lub wyższa, dodaj wskazówkę o taryfie szczytowej do powiadomienia o starcie. 0 lub puste ją wyłącza.",
       "label": "Próg taryfy szczytowej (za kWh)"
     },
     "store_brand": {
@@ -1719,7 +1719,7 @@
       "label": "Wstępny zapis krzywej"
     },
     "curve_preroll_threshold_w": {
-      "doc": "Wstępny zapis zaczyna się od najwcześniejszego przeniesionego odczytu na tym poziomie lub powyżej. Ustaw go poniżej progu startu, ale powyżej poboru w czuwaniu, aby w krzywej został rozruch, który pozostaje poniżej progu startu (pierwsze napełnianie, rozpędzanie bębna). 0 lub poziom równy progowi zatrzymania albo niższy oznacza próg startu; poziom powyżej progu startu jest do niego ograniczany. Używane tylko, gdy wstępny zapis krzywej jest większy od 0.",
+      "doc": "Wstępny zapis zaczyna się od najwcześniejszego dołączonego odczytu na tym poziomie lub powyżej. Ustaw ten poziom poniżej Progu Startu, ale powyżej poboru w czuwaniu, aby w krzywej został rozruch, który nie dochodzi do Progu Startu (pierwsze napełnianie, rozpędzanie bębna). 0 albo poziom nie wyższy niż Próg Zatrzymania oznacza użycie Progu Startu; poziom powyżej Progu Startu jest do niego ograniczany. Używane tylko, gdy Wstępny zapis krzywej jest większy od 0.",
       "label": "Poziom wstępnego zapisu"
     },
     "unload_confirm_entity": {
@@ -1729,6 +1729,10 @@
     "notify_icon_color": {
       "label": "Kolor Powiadomienia",
       "doc": "Kolor akcentu powiadomień tego urządzenia, aby łatwo odróżnić pralkę, suszarkę i zmywarkę. W iOS wypełnia kółko za ikoną i koloruje pasek Live Activity. Wiele telefonów z Androidem (zwłaszcza Samsung) go ignoruje. Użyj zapisu hex, np. #03A9F4. Puste: domyślny kolor platformy."
+    },
+    "notify_live_activity_background": {
+      "doc": "Tylko iOS. Tło wydarzenia na żywo tego urządzenia na ekranie blokady (Usługi Aktualizacji na Żywo). Kolor tekstu dopasowuje się, aby pozostał czytelny; pole Dynamic Island zachowuje swój ciemny styl. Użyj zapisu hex, np. #101820. Puste: domyślny wygląd iOS.",
+      "label": "Kolor tła wydarzenia na żywo"
     },
     "share_name": {
       "doc": "Pokazuj nazwę swojego konta jako autora udostępnianych cykli. Wyłączone: udostępniane bez nazwy."

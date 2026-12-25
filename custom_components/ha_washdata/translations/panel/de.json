@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Das ist der Leistungssensor des Geräts, kein Preis. Zyklen würden mit Watt pro kWh berechnet; leeren Sie dieses Feld.",
       "energy_sensor": "Das ist der Energiezähler des Geräts, kein Preis. Zyklen würden mit dem Zählerstand pro kWh berechnet; leeren Sie dieses Feld.",
-      "device_class": "Dieser Sensor misst {dc}, keinen Preis pro kWh. Leeren Sie dieses Feld oder wählen Sie einen Tarifsensor.",
-      "unit": "Dieser Sensor liefert Werte in {unit}, keinen Preis pro kWh. Leeren Sie dieses Feld oder wählen Sie einen Tarifsensor."
+      "device_class": "Diese Entität misst {dc}, keinen Preis pro kWh. Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität.",
+      "unit": "Diese Entität liefert Werte in {unit}, keinen Preis pro kWh. Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität."
     },
     "pump_stuck": {
       "duration": "Muss kleiner als das Timeout ohne Aktualisierung ({to} s) sein, damit der Festsitzen-Alarm zuerst auslösen kann",
@@ -1388,7 +1388,7 @@
       "label": "Gerätetyp"
     },
     "door_sensor_entity": {
-      "doc": "Optionaler Türsensor. Zeigt, wann das Gerät nach einem Zyklus zum Entladen geöffnet wurde.",
+      "doc": "Optionaler Türsensor. Zeigt, wann das Gerät nach einem Zyklus zum Entladen geöffnet wurde. Wird die Tür während eines Zyklus geöffnet, pausiert der Zyklus, bis sie wieder geschlossen ist.",
       "label": "Türsensor-Entität"
     },
     "enable_ml_models": {
@@ -1400,7 +1400,7 @@
       "label": "Endenergie"
     },
     "energy_price_entity": {
-      "doc": "Sensor mit dem aktuellen Preis pro kWh (z. B. ein dynamischer Tarif). Er hat Vorrang vor dem statischen Preis unten, muss also ein Preis sein, nicht der Leistungs- oder Energiesensor der Steckdose.",
+      "doc": "Sensor-, Nummer- oder input_number-Entität mit dem aktuellen Preis pro kWh (z. B. ein dynamischer Tarif). Ein Preis in Cent (ct/kWh) oder pro MWh wird umgerechnet. Sie hat Vorrang vor dem statischen Preis unten, muss also ein Preis sein, nicht der Leistungs- oder Energiesensor der Steckdose.",
       "label": "Energiepreis-Entität"
     },
     "energy_price_static": {
@@ -1506,11 +1506,11 @@
       "label": "Nur benachrichtigen, wenn eine dieser Personen zu Hause ist"
     },
     "notify_pre_complete_message": {
-      "doc": "Text jedes Live-Fortschrittsupdates. Vorlagenvariablen: {device}, {program}, {minutes} (verbleibende Minuten), {finish_time} (voraussichtliche Endzeit, z. B. 14:30). Bei jeder anderen Variable wird der Standardtext verwendet.",
+      "doc": "Text jedes Live-Fortschrittsupdates. Vorlagenvariablen: {device}, {program}, {minutes} (verbleibende Minuten), {finish_time} (voraussichtliche Endzeit, z. B. 14:30), {phase} (aktuelle Phase; entfällt samt angrenzendem Trennzeichen, solange sie unbekannt ist). Beginnt eine neue Phase, wird sofort ein Update gesendet. Bei jeder anderen Variable wird der Standardtext verwendet.",
       "label": "Nachricht der Live-Aktualisierung"
     },
     "notify_reminder_message": {
-      "doc": "Text des einmaligen Vorend-Alarms. Vorlagenvariablen: {device}, {program}, {minutes} (die Einstellung Vorend-Alarm). Bei jeder anderen Variable wird der Standardtext verwendet.",
+      "doc": "Text des einmaligen Vorend-Alarms. Vorlagenvariablen: {device}, {program}, {minutes} (die Einstellung Vorend-Alarm), {phase} (aktuelle Phase; entfällt samt angrenzendem Trennzeichen, solange sie unbekannt ist). Bei jeder anderen Variable wird der Standardtext verwendet.",
       "label": "Nachricht des Vorend-Alarms"
     },
     "notify_start_message": {
@@ -1646,7 +1646,7 @@
       "label": "Spitzentarif-Nachricht"
     },
     "peak_rate_threshold": {
-      "doc": "Liegt der Preis pro kWh beim Zyklusstart bei oder über diesem Wert, erhält die Start-Benachrichtigung einen Spitzentarif-Hinweis. 0 oder leer deaktiviert ihn.",
+      "doc": "Liegt der Preis pro kWh in Ihrer Währung (0,40, nicht 40 Cent) beim Zyklusstart bei oder über diesem Wert, erhält die Start-Benachrichtigung einen Spitzentarif-Hinweis. 0 oder leer deaktiviert ihn.",
       "label": "Spitzentarif-Schwelle (pro kWh)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Benachrichtigungsfarbe",
       "doc": "Akzentfarbe für die Benachrichtigungen dieses Geräts, damit Waschmaschine, Trockner und Geschirrspüler leicht zu unterscheiden sind. Unter iOS füllt sie den Kreis hinter dem Symbol und färbt den Balken der Live-Aktivität. Viele Android-Telefone (vor allem Samsung) ignorieren sie. Hex-Wert verwenden, z. B. #03A9F4. Leer: Plattformstandard."
+    },
+    "notify_live_activity_background": {
+      "doc": "Nur iOS. Hintergrund der Live-Aktivität dieses Geräts auf dem Sperrbildschirm (Live-Fortschrittsdienste). Die Textfarbe passt sich an, damit sie lesbar bleibt; die Dynamic Island behält ihren dunklen Stil. Hex-Wert verwenden, z. B. #101820. Leer: iOS-Standard.",
+      "label": "Hintergrundfarbe der Live-Aktivität"
     },
     "share_name": {
       "doc": "Ihren Kontonamen als Uploader geteilter Zyklen anzeigen. Aus: ohne Namen geteilt."

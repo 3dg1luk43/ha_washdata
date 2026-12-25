@@ -356,8 +356,8 @@
     "price_entity": {
       "power_sensor": "Dette er apparatets Strømsensor, ikke en pris. Sykluser ville blitt beregnet i watt per kWh; tøm dette feltet.",
       "energy_sensor": "Dette er apparatets Energimåler, ikke en pris. Sykluser ville blitt beregnet til måleravlesningen per kWh; tøm dette feltet.",
-      "device_class": "Denne sensoren måler {dc}, ikke en pris per kWh. Tøm dette feltet, eller velg en tariffsensor.",
-      "unit": "Denne sensoren måler i {unit}, ikke en pris per kWh. Tøm dette feltet, eller velg en tariffsensor."
+      "device_class": "Denne enheten måler {dc}, ikke en pris per kWh. Tøm dette feltet, eller velg en enhet som oppgir en pris.",
+      "unit": "Denne enheten måler i {unit}, ikke en pris per kWh. Tøm dette feltet, eller velg en enhet som oppgir en pris."
     },
     "pump_stuck": {
       "duration": "Må være under Tid uten oppdatering ({to} s) slik at alarmen for fastsittende pumpe kan utløses først",
@@ -1392,7 +1392,7 @@
       "label": "Enhetstype"
     },
     "door_sensor_entity": {
-      "doc": "Valgfri dørsensor. Viser når apparatet ble åpnet for å tømmes etter en syklus.",
+      "doc": "Valgfri dørsensor. Viser når apparatet ble åpnet for å tømmes etter en syklus. Åpnes døren under en syklus, settes syklusen på pause til døren lukkes.",
       "label": "Dørsensorenhet"
     },
     "enable_ml_models": {
@@ -1404,7 +1404,7 @@
       "label": "Sluttenergi"
     },
     "energy_price_entity": {
-      "doc": "Sensor med gjeldende pris per kWh (f.eks. en dynamisk tariff). Den går foran den statiske prisen nedenfor, så den må være en pris, ikke pluggens strøm- eller energisensor.",
+      "doc": "Sensor, nummer eller input_number med gjeldende pris per kWh (f.eks. en dynamisk tariff). En pris i cent (ct/kWh) eller per MWh regnes om. Den går foran den statiske prisen nedenfor, så den må være en pris, ikke pluggens strøm- eller energisensor.",
       "label": "Energiprisenhet"
     },
     "energy_price_static": {
@@ -1510,11 +1510,11 @@
       "label": "Varsle kun når en av disse personene er hjemme"
     },
     "notify_pre_complete_message": {
-      "doc": "Tekst i hver live fremdriftsoppdatering. Malvariabler: {device}, {program}, {minutes} (minutter igjen), {finish_time} (beregnet sluttid, f.eks. 14:30). Med andre variabler brukes standardteksten.",
+      "doc": "Tekst i hver live fremdriftsoppdatering. Malvariabler: {device}, {program}, {minutes} (minutter igjen), {finish_time} (beregnet sluttid, f.eks. 14:30), {phase} (gjeldende fase; utelates sammen med et tilstøtende skilletegn så lenge den er ukjent). Når en ny fase begynner, sendes en oppdatering med en gang. Med andre variabler brukes standardteksten.",
       "label": "Melding for direkteoppdateringer"
     },
     "notify_reminder_message": {
-      "doc": "Tekst i Forhåndsvarsling, som sendes én gang. Malvariabler: {device}, {program}, {minutes} (innstillingen Forhåndsvarsling). Med andre variabler brukes standardteksten.",
+      "doc": "Tekst i Forhåndsvarsling, som sendes én gang. Malvariabler: {device}, {program}, {minutes} (innstillingen Forhåndsvarsling), {phase} (gjeldende fase; utelates sammen med et tilstøtende skilletegn så lenge den er ukjent). Med andre variabler brukes standardteksten.",
       "label": "Melding for forhåndsvarsling"
     },
     "notify_start_message": {
@@ -1650,7 +1650,7 @@
       "label": "Melding om topptariff"
     },
     "peak_rate_threshold": {
-      "doc": "Hvis prisen per kWh er på eller over denne når en syklus starter, legges et topptarifftips til i startvarselet. 0 eller tomt slår det av.",
+      "doc": "Hvis prisen per kWh i din valuta (0,40, ikke 40 øre) er på eller over denne når en syklus starter, legges et topptarifftips til i startvarselet. 0 eller tomt slår det av.",
       "label": "Terskel for topptariff (per kWh)"
     },
     "store_brand": {
@@ -1703,6 +1703,10 @@
     "notify_icon_color": {
       "label": "Varselfarge",
       "doc": "Aksentfarge for varslene fra dette apparatet, slik at vaskemaskin, tørketrommel og oppvaskmaskin er lette å skille. På iOS fyller den sirkelen bak ikonet og farger linjen i Liveaktiviteten. Mange Android-telefoner (særlig Samsung) ignorerer den. Bruk hex, f.eks. #03A9F4. Tom: plattformens standard."
+    },
+    "notify_live_activity_background": {
+      "doc": "Kun iOS. Bakgrunnen til Liveaktiviteten for dette apparatet på låst skjerm (Direktefremdriftstjenester). Tekstfargen tilpasses slik at den forblir lesbar; Dynamic Island beholder sin mørke stil. Bruk hex, f.eks. #101820. Tom: iOS-standard.",
+      "label": "Bakgrunnsfarge for Liveaktivitet"
     },
     "share_name": {
       "doc": "Vis kontonavnet ditt som opplaster av sykluser du deler. Av: delt uten navn."
