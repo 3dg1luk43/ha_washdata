@@ -1553,7 +1553,7 @@
       "label": "Notify Only When One of These People Is Home"
     },
     "notify_pre_complete_message": {
-      "doc": "Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30). Any other variable falls back to the default text.",
+      "doc": "Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30), {phase} (current phase; left out with a separator next to it while unknown). A new phase sends an update at once. Any other variable falls back to the default text.",
       "label": "Live Update Message"
     },
     "notify_quiet_end_hour": {
@@ -1565,7 +1565,7 @@
       "label": "Quiet Hours Start"
     },
     "notify_reminder_message": {
-      "doc": "Text of the one-time Pre-End Alert. Template variables: {device}, {program}, {minutes} (the Pre-End Alert setting). Any other variable falls back to the default text.",
+      "doc": "Text of the one-time Pre-End Alert. Template variables: {device}, {program}, {minutes} (the Pre-End Alert setting), {phase} (current phase; left out with a separator next to it while unknown). Any other variable falls back to the default text.",
       "label": "Pre-End Alert Message"
     },
     "notify_start_message": {

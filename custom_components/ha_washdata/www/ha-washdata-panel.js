@@ -199,7 +199,7 @@ const _PALETTE = [
 // type: number | text | textarea | checkbox | select | entity | device | devicetype | list
 // `doc` is shown in a hover tooltip (condensed from SETTINGS_VISUALIZED.md).
 // Defined before _SETTINGS_SECTIONS because notification field docs reference it.
-const _NOTIFY_VARS = '{device}, {duration}, {duration_hm}, {minutes}, {finish_time}, {program}, {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status}';
+const _NOTIFY_VARS = '{device}, {duration}, {duration_hm}, {minutes}, {finish_time}, {program}, {phase}, {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status}';
 const _SETTINGS_SECTIONS = [
   { id: 'basic', label: 'Basic', intro: 'Core identity and the essentials most setups need.', groups: [
     { sub: 'Device info', fields: [
@@ -419,9 +419,9 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_finish_message', label: 'Finish Message', type: 'textarea', def: '{device} finished. Duration: {duration} min.', basic: true,
         doc: 'Body sent when a cycle finishes. Variables: {device}, {program}, {duration} (minutes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed or force_stopped; interrupted cycles send nothing). Any other variable falls back to the default text.' },
       { key: 'notify_pre_complete_message', label: 'Live Update Message', type: 'textarea', def: '{device}: Less than {minutes} minutes remaining.',
-        doc: 'Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30). Any other variable falls back to the default text.' },
+        doc: 'Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30), {phase} (current phase; left out with a separator next to it while unknown). A new phase sends an update at once. Any other variable falls back to the default text.' },
       { key: 'notify_reminder_message', label: 'Pre-End Alert Message', type: 'textarea', def: '{device}: about {minutes} minutes left.',
-        doc: 'Text of the one-time Pre-End Alert. Template variables: {device}, {program}, {minutes} (the Pre-End Alert setting). Any other variable falls back to the default text.' },
+        doc: 'Text of the one-time Pre-End Alert. Template variables: {device}, {program}, {minutes} (the Pre-End Alert setting), {phase} (current phase; left out with a separator next to it while unknown). Any other variable falls back to the default text.' },
       { key: 'notify_channel', label: 'Android Channel (start/live)', type: 'text', def: '',
         placeholder: 'e.g. WashData', suggestions: ['WashData', 'WashData Status', 'Appliance Status'],
         doc: 'Android channel for start and live messages; the channel sets sound and priority. Blank: app default.' },

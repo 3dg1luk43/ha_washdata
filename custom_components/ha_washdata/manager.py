@@ -1021,6 +1021,9 @@ class WashDataManager:
         self._last_live_notification_time: datetime | None = None
         self._live_waiting_notification_sent = False
         self._live_chronometer_overrun_sent = False
+        # #578: the phase (name, range start) the last live update showed; every
+        # send overwrites it, so it needs no per-cycle reset.
+        self._live_shown_phase: tuple[str | None, float | None] | None = None
         # iOS Live Activity: whether the "start" lifecycle marker has been emitted on
         # the first live notification of the current cycle. Reset per cycle.
         self._live_activity_started = False
@@ -9863,6 +9866,7 @@ class WashDataManager:
                 "chronometer",
                 "when",
                 "countdown",
+                "progress_segments",
             ):
                 if key in ev:
                     data[key] = ev[key]
@@ -10602,14 +10606,35 @@ class WashDataManager:
                 self._record_live_activity_started()
             return
 
+        # #578: the live phase for {phase} and the segmented bar. A phase the
+        # phase_started trigger has just announced sends the update before its
+        # interval; the cap still applies, widened by one update per range so
+        # those sends do not use up the overrun margin.
+        phase_range, phase_ranges = self._live_phase_view()
+        phase_name = str(phase_range.get("name") or "").strip() if phase_range else ""
+        phase_key: tuple[str | None, float | None] = (
+            (phase_name, float(phase_range.get("start") or 0.0))
+            if phase_range is not None and phase_name
+            else (None, None)
+        )
+        tracker = getattr(self, "_live_triggers", None)
+        marks = tracker.marks() if tracker is not None else {}
+        phase_due = notif_rules.phase_update_due(
+            (marks.get("phase"), marks.get("phase_start")),
+            phase_key,
+            getattr(self, "_live_shown_phase", None),
+        )
+
         interval = max(30, int(self._notify_live_interval_seconds))
         now = utc_now()
-        if self._last_live_notification_time and (
-            now - self._last_live_notification_time
-        ).total_seconds() < interval:
+        if (
+            self._last_live_notification_time
+            and (now - self._last_live_notification_time).total_seconds() < interval
+            and not phase_due
+        ):
             return
 
-        cap_candidate = self._estimate_live_notification_cap()
+        cap_candidate = self._estimate_live_notification_cap() + len(phase_ranges)
         if cap_candidate > self._live_notification_cap:
             self._live_notification_cap = cap_candidate
 
@@ -10662,12 +10687,15 @@ class WashDataManager:
             now + timedelta(seconds=remaining_seconds)
         ).strftime("%H:%M")
         msg = self._safe_format_template(
-            msg_template,
+            msg_template if phase_name else notif_rules.drop_empty_placeholder(
+                msg_template, "phase"
+            ),
             fallback_template=DEFAULT_NOTIFY_PRE_COMPLETE_MESSAGE,
             device=self.config_entry.title,
             minutes=minutes_left,
             program=self._current_program,
             finish_time=finish_time,
+            phase=phase_name,
         )
 
         extra_vars: dict[str, Any] = {
@@ -10686,6 +10714,15 @@ class WashDataManager:
             extra_vars["chronometer"] = True
             extra_vars["when"] = int(now.timestamp()) + remaining_seconds
             extra_vars["countdown"] = True
+        # #578: the program's phases on the bar (Android 16+; older apps and iOS
+        # ignore the key), on the same scale: the lengths sum to progress_max.
+        segments = notif_rules.phase_progress_segments(
+            phase_ranges,
+            progress_mod.phase_timeline_span(phase_ranges, self._matched_profile_duration),
+            total_seconds,
+        )
+        if segments:
+            extra_vars["progress_segments"] = segments
 
         # C3: iOS Live Activity enrichment. Derived from the SAME values feeding the
         # flat progress/when keys above. Forwarded to mobile_app_* targets only (see
@@ -10715,6 +10752,30 @@ class WashDataManager:
             else:
                 self._live_notification_sent_count += 1
             self._last_live_notification_time = now
+            self._live_shown_phase = phase_key
+
+    def _live_phase_view(self) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+        """The live phase range and the matched program's ranges (#578): the
+        range ``progress.current_phase_range`` names (the phase sensor's and the
+        phase_started trigger's), and the store's sorted ranges for the program.
+        ``(None, [])`` with no committed program or no ranges. Never raises."""
+        program = self._current_program
+        if not program or not match_rules.program_is_committed(program):
+            return None, []
+        try:
+            ranges = self.profile_store.get_profile_phase_ranges(program)
+        except Exception:  # pylint: disable=broad-exception-caught
+            return None, []
+        if not isinstance(ranges, list) or not ranges:
+            return None, []
+        found = progress_mod.current_phase_range(
+            self.profile_store,
+            self.detector.state,
+            program,
+            self._cycle_progress,
+            self._matched_profile_duration,
+        )
+        return (found if isinstance(found, dict) else None), ranges
 
     def _ui_string(self, key: str) -> str:
         """A manager-formatted UI string: the loaded catalogue's, else the shipped
@@ -11862,12 +11923,18 @@ class WashDataManager:
             )
             minutes_left = self._notify_before_end_minutes
 
+            # {phase} (#578): the live phase, dropped with its separator when
+            # none is known.
+            phase = self._current_phase_from_progress() or ""
             msg = self._safe_format_template(
-                msg_template,
+                msg_template if phase else notif_rules.drop_empty_placeholder(
+                    msg_template, "phase"
+                ),
                 fallback_template=DEFAULT_NOTIFY_REMINDER_MESSAGE,
                 device=self.config_entry.title,
                 minutes=minutes_left,
                 program=self._current_program,
+                phase=phase,
             )
             self._dispatch_notification(
                 msg,

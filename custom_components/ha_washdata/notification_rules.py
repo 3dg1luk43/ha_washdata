@@ -32,6 +32,8 @@ Extracted verbatim from ``manager.py``; guarded by the notification test suite.
 """
 from __future__ import annotations
 
+import math
+import string
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
@@ -220,3 +222,219 @@ def should_notify_pre_completion(
         and cycle_progress < 100
         and not match_ambiguous
     )
+
+
+# ---------------------------------------------------------------------------
+# Phases in the live notification (#578)
+# ---------------------------------------------------------------------------
+
+#: The panel's phase colours by index (``_PALETTE`` in www/ha-washdata-panel.js,
+#: which the Status phase timeline and the phase editor use), so a phone's
+#: segmented bar shows each phase in the colour the panel gives it. A test keeps
+#: the two lists equal.
+PHASE_PALETTE: tuple[str, ...] = (
+    "#e6194B", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4",
+    "#f032e6", "#bfef45", "#fabed4", "#469990", "#dcbeff", "#9A6324",
+    "#800000", "#aaffc3", "#808000", "#ffd8b1", "#000075", "#a9a9a9",
+)
+
+#: The segment for a stretch no phase range covers (a gap, the tail).
+PHASE_GAP_COLOR = "#9E9E9E"
+
+#: Separators dropped with an empty placeholder: ``{phase} · 20 min left``
+#: reads ``20 min left`` while no phase is known.
+PLACEHOLDER_SEPARATORS: tuple[str, ...] = (" · ", " - ", " | ", ", ", ": ")
+_SEPARATOR_MARKS = tuple(sep.strip() for sep in PLACEHOLDER_SEPARATORS)
+
+
+def _strip_edge(text: str, *, lead: bool) -> str:
+    """``text`` without whitespace and separator marks at one end."""
+    while True:
+        new = text.lstrip() if lead else text.rstrip()
+        for mark in _SEPARATOR_MARKS:
+            if lead and new.startswith(mark):
+                new = new[len(mark):]
+                break
+            if not lead and new.endswith(mark):
+                new = new[: -len(mark)]
+                break
+        if new == text:
+            return text
+        text = new
+
+
+def drop_empty_placeholder(template: Any, name: str) -> Any:
+    """``template`` with its ``{name}`` fields taken out, for a value that is
+    empty (#578: no phase known), so the text reads naturally rather than with a
+    hole or the default text.
+
+    Each field goes with one adjacent separator from
+    :data:`PLACEHOLDER_SEPARATORS` (the one after it, else the one before it);
+    the whitespace left on both sides of the hole collapses to one, and the text
+    never starts or ends with a separator. ``{{`` and ``}}`` stay literal braces.
+    Anything else (no such field, not a string, a template ``str.format`` cannot
+    read) is returned unchanged, so the caller's usual fallback applies.
+    """
+    if not isinstance(template, str) or "{" + name not in template:
+        return template
+    try:
+        parsed = list(string.Formatter().parse(template))
+    except ValueError:
+        return template
+    # [kind, text, touched]: "lit" (unescaped text), "field" (its raw source),
+    # "drop" (a field to take out). `touched` marks text next to a dropped field.
+    tokens: list[list[Any]] = []
+    for literal, field, spec, conversion in parsed:
+        if literal:
+            if tokens and tokens[-1][0] == "lit":
+                tokens[-1][1] += literal
+            else:
+                tokens.append(["lit", literal, False])
+        if field is None:
+            continue
+        root = field.split(".", 1)[0].split("[", 1)[0]
+        if root == name:
+            tokens.append(["drop", "", False])
+            continue
+        raw = "{" + field
+        raw += f"!{conversion}" if conversion else ""
+        raw += f":{spec}" if spec else ""
+        tokens.append(["field", raw + "}", False])
+    if not any(t[0] == "drop" for t in tokens):
+        return template
+
+    out: list[list[Any]] = []
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        if token[0] != "drop":
+            out.append(token)
+            i += 1
+            continue
+        left = out[-1] if out and out[-1][0] == "lit" else None
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        right = nxt if nxt is not None and nxt[0] == "lit" else None
+        if right is None:
+            right = ["lit", "", False]
+            tokens.insert(i + 1, right)
+        for sep in PLACEHOLDER_SEPARATORS:
+            if right[1].startswith(sep):
+                right[1] = right[1][len(sep):]
+                break
+        else:
+            for sep in PLACEHOLDER_SEPARATORS:
+                if left is not None and left[1].endswith(sep):
+                    left[1] = left[1][: -len(sep)]
+                    break
+        if left is not None and left[1][-1:].isspace():
+            right[1] = right[1].lstrip()
+        if left is not None:
+            left[2] = True
+        right[2] = True
+        i += 1
+
+    kept = [t for t in out if t[0] == "field" or t[1]]
+    if kept and kept[0][0] == "lit" and kept[0][2]:
+        kept[0][1] = _strip_edge(kept[0][1], lead=True)
+    if kept and kept[-1][0] == "lit" and kept[-1][2]:
+        kept[-1][1] = _strip_edge(kept[-1][1], lead=False)
+    return "".join(
+        t[1] if t[0] == "field" else t[1].replace("{", "{{").replace("}", "}}")
+        for t in kept
+    )
+
+
+def phase_progress_segments(
+    ranges: Any, span_s: Any, total_s: Any
+) -> list[dict[str, Any]] | None:
+    """The live bar's ``progress_segments`` (#578): the matched program's phase
+    ranges laid over a bar of ``total_s`` units.
+
+    The live phase reads range seconds on a timeline of ``span_s``
+    (``progress.phase_timeline_span``) at the progress fraction, and the bar is
+    that same fraction of ``total_s``, so a range maps to ``total_s / span_s``
+    units per second. One segment per range in the panel's colour for its index
+    (:data:`PHASE_PALETTE`), a grey segment for each gap and the tail; ranges
+    are taken in start order and an overlap is clipped to the earlier range's
+    end. Integer lengths by largest remainder sum to exactly ``total_s``, since
+    the companion app sets the bar's maximum to that sum. None without a usable
+    range, span or total. Never raises.
+    """
+    try:
+        total = int(total_s)
+        span = float(span_s)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if total <= 0 or not math.isfinite(span) or span <= 0.0:
+        return None
+    if not isinstance(ranges, list):
+        return None
+    rows: list[tuple[float, float, str]] = []
+    for r in ranges:
+        if not isinstance(r, dict):
+            continue
+        try:
+            start = float(r.get("start") or 0.0)
+            end = float(r.get("end") or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(start) and math.isfinite(end) and end > start:
+            rows.append((start, end, str(r.get("name") or "")))
+    rows.sort()  # the store's own order, so the index is the panel's
+
+    pieces: list[tuple[float, str]] = []
+    cursor = 0.0
+    for index, (start, end, _name) in enumerate(rows):
+        start = max(start, cursor)
+        end = min(end, span)
+        if end <= start:
+            continue
+        if start > cursor:
+            pieces.append((start - cursor, PHASE_GAP_COLOR))
+        pieces.append((end - start, PHASE_PALETTE[index % len(PHASE_PALETTE)]))
+        cursor = end
+    if not pieces:
+        return None
+    if cursor < span:
+        pieces.append((span - cursor, PHASE_GAP_COLOR))
+
+    scale = total / span
+    raw = [length * scale for length, _ in pieces]
+    lengths = [math.floor(x) for x in raw]
+    order = sorted(range(len(raw)), key=lambda k: (lengths[k] - raw[k], k))
+    for k in order[: max(0, total - sum(lengths))]:
+        lengths[k] += 1
+    # Float noise cannot leave the sum off by more than one unit; settle it on
+    # the longest piece so the bar's maximum is exact.
+    longest = max(range(len(lengths)), key=lambda k: lengths[k])
+    lengths[longest] += total - sum(lengths)
+
+    segments: list[dict[str, Any]] = []
+    for length, (_, color) in zip(lengths, pieces, strict=True):
+        if length <= 0:
+            continue
+        if segments and color == PHASE_GAP_COLOR and segments[-1]["color"] == color:
+            segments[-1]["length"] += length
+            continue
+        segments.append({"length": length, "color": color})
+    return segments
+
+
+def phase_update_due(
+    announced: tuple[str | None, float | None],
+    current: tuple[str | None, float | None],
+    shown: tuple[str | None, float | None] | None,
+) -> bool:
+    """Whether a phase change sends the live update before its interval (#578).
+
+    ``announced`` is the phase the ``phase_started`` trigger last announced
+    (``trigger_rules.LiveTriggerTracker.marks``: forward only, a new program
+    starts afresh), ``current`` the phase this update would show and ``shown``
+    the one the last update showed, each as ``(name, range start)``. Due once the
+    announced phase is the one on screen now and the phone shows another: an
+    estimate that steps back over a boundary is not a change, and a phase is
+    sent once.
+    """
+    if not announced[0]:
+        return False
+    return current == announced and shown != announced
