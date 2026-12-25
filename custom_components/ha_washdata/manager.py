@@ -1009,6 +1009,10 @@ class WashDataManager:
         # The phones an arrival reminded while that resend was owed: it is not sent
         # to them again (PR #558 review).
         self._held_resend_reached: set[str] = set()
+        # #573: the phones the waiting load's cycle ran a live notification on.
+        # The unload clears the live tag there (with #555 it still holds the
+        # finished message). Set on entering Clean, emptied wherever it ends.
+        self._unload_live_phones: list[str] = []
         self._remove_unload_action_listener: Any | None = None
         # Register item 760: people who tapped "Remind me at home", with when, and
         # the listener on their presence.
@@ -4527,6 +4531,7 @@ class WashDataManager:
 
         self._logger.debug("Unload confirmed (%s): clearing Clean state", source)
         waiting_since = self._clean_state_start
+        live_phones = list(self._unload_live_phones)
         self._is_clean_state = False
         self._clean_state_start = None
         self._notified_clean_laundry = False
@@ -4535,6 +4540,13 @@ class WashDataManager:
         # Dismiss a delivered clean reminder (and purge any queued ones) so it does
         # not linger on the phone after the laundry is taken.
         self._clear_clean_notification()
+        # #573: and the cycle's live notification, on each phone it ran on: an
+        # iOS Live Activity otherwise stays on the Lock Screen for hours, and
+        # with #555 it holds the finished message. Without #555 the end already
+        # cleared it, and this repeats that clear once for a phone that missed it.
+        # The finished card on the lifecycle tag stays.
+        if live_phones:
+            self._send_tag_clear(self._live_notification_tag, services=live_phones)
         self._fire_device_trigger(
             TRIGGER_UNLOADED,
             self._trigger_ended_program,
@@ -4607,6 +4619,8 @@ class WashDataManager:
             },
             "program": program if isinstance(program, str) else None,
             "detector_state": state if isinstance(state, str) else None,
+            # #573: the phones whose live tag the unload clears.
+            "live_phones": list(self._unload_live_phones),
         }
 
     def _persist_clean_state(self) -> None:
@@ -4733,6 +4747,10 @@ class WashDataManager:
         self._unload_reminder_delivered = (
             record.get("delivered") is True if "delivered" in record
             else self._notified_clean_laundry and record.get("held") is not True
+        )
+        phones = record.get("live_phones")
+        self._unload_live_phones = (
+            [p for p in phones if isinstance(p, str)] if isinstance(phones, list) else []
         )
         reached = record.get("held_reached")
         self._held_resend_reached = (
@@ -8069,7 +8087,7 @@ class WashDataManager:
         # cycle_ended (#478). The steps fire it next to the bus event; a failure
         # before that point fires it here, so a "while running" automation is
         # never left on.
-        ended = {"pending": fire_ended}
+        ended: dict[str, Any] = {"pending": fire_ended}
         # This cycle's program, before any await: a newer cycle's end can replace
         # the manager-wide field while the steps run.
         ended_program = self._trigger_ended_program
@@ -8096,6 +8114,7 @@ class WashDataManager:
                     cycle_token, failed, cycle_status=cycle_data.get("status"),
                     clear_snapshot=bool(ended.get("clear_snapshot")),
                     ended_at=_cycle_end_time(cycle_data),
+                    live_phones=ended.get("live_phones") or (),
                 )
 
     async def _async_cycle_end_steps(
@@ -8103,7 +8122,7 @@ class WashDataManager:
         cycle_data: dict[str, Any],
         cycle_token: str | None = None,
         price_timeline: list[tuple[float, float]] | None = None,
-        ended: dict[str, bool] | None = None,
+        ended: dict[str, Any] | None = None,
         end_minima: tuple[Any, Any] | None = None,
     ) -> None:
         """Process cycle completion asynchronously (heavy tasks).
@@ -8767,6 +8786,13 @@ class WashDataManager:
         # gets no stray service call.
         if live_activity_running:
             self._end_live_activity(keep=live_final)
+            # #573: the unload clears the live tag on these phones, should the
+            # load wait in Clean (``_async_close_cycle_end``).
+            if ended is not None:
+                ended["live_phones"] = [
+                    s for s in self._notify_live_services
+                    if self._is_mobile_notify_service(s)
+                ]
         if handover_owed and announce_finish and start_card_sent is not None:
             # A finished card held (quiet hours, nobody home) replaces nothing yet:
             # its phones are cleared too, unless it goes out first (PR #558 review).
@@ -8805,6 +8831,7 @@ class WashDataManager:
         cycle_status: str | None = None,
         clear_snapshot: bool = False,
         ended_at: datetime | None = None,
+        live_phones: Collection[str] = (),
     ) -> None:
         """The end of the cycle-end tail, run whatever failed before it (MANAGER-12).
 
@@ -8817,6 +8844,8 @@ class WashDataManager:
         count its chronometer into negative numbers. ``cycle_status`` is the
         ended cycle's status: an interrupted one never enters the Clean state
         (audit MANAGER-10, ``notification_rules.cycle_end_is_finish``).
+        ``live_phones``: the phones this cycle ran a live notification on, which
+        the unload of a load waiting in Clean clears (#573).
         """
         # The one immediate write of this cycle end: the cycle, its counters, the
         # rebuilt envelopes and the feedback request the learning pass just queued.
@@ -8945,6 +8974,8 @@ class WashDataManager:
             self._logger.debug(
                 "Cycle ended, unload confirmation configured: entering Clean state"
             )
+        if self._is_clean_state and not tail_failed:
+            self._unload_live_phones = list(live_phones)
         # Survives a restart (#500), or the load still inside is forgotten.
         self._persist_clean_state()
 
@@ -11940,6 +11971,7 @@ class WashDataManager:
         self._unload_reminder_delivered = False
         self._held_reminder_resend = False
         self._held_resend_reached.clear()
+        self._unload_live_phones = []
 
     def _check_pre_completion_notification(self) -> None:
         """Check and send pre-completion notification."""
