@@ -1232,7 +1232,8 @@
         "dishwasher_end_spike_quiet_release": "Bulaşık makinesi: beklenen süreden sonra son tahliye beklemesini bitirmek için gereken, son etkinlikten beri Durdurma Eşiği'nin altında geçen saniyeler",
         "smart_termination_duration_ratio": "Akıllı Sonlandırma'nın döngüyü erken bitirebilmesi için döngünün ulaşması gereken, programın ortalama süresine oranı; çalışma süreleri değişkense düşürün",
         "anti_crease_finalize_ratio": "Kırışıklık önleme kuyruğunun döngüyü bitirebilmesi için döngünün ulaşması gereken, programın ortalama süresine oranı; kurutucularda düşürün, çamaşır makinelerini varsayılanda bırakın",
-        "curve_preroll_seconds": "İptal edilen başlatma denemelerinden bir döngünün eğrisinin başına taşınan okuma saniyesi; 0 = kapalı"
+        "curve_preroll_seconds": "İptal edilen başlatma denemelerinden bir döngünün eğrisinin başına taşınan okuma saniyesi; 0 = kapalı",
+        "curve_preroll_threshold_w": "Ön kayıt, bu seviyede veya üzerinde olan en erken okumadan başlar; 0 = başlangıç eşiği"
     },
     "phase_desc": {
         "anti_crease": "Kırışıklıkları azaltmak için tamamlandıktan sonra ara sıra kısa tambur dönüşleri.",
@@ -1687,6 +1688,10 @@
         "curve_preroll_seconds": {
             "label": "Eğri Ön Kaydı",
             "doc": "Başlamadan önce yoklayan makineler için (kapı kilidi, ilk su alma) başarısız başlatma denemelerinin okumalarını döngünün başına ekler. 300 sn çoğu için yeterlidir; 0 = kapalı. Kaydedilen başlangıçlar öne kayar, bu yüzden öğrenilen süreler bir süre kayar."
+        },
+        "curve_preroll_threshold_w": {
+            "label": "Ön Kayıt Seviyesi",
+            "doc": "Ön kayıt, bu seviyede veya üzerinde olan en erken taşınan okumadan başlar. Başlangıç eşiğinin altına, ancak bekleme gücünün üzerine ayarlayın; böylece başlangıç eşiğinin altında kalan ilk çalışma (ilk su alma, tamburun dönmeye başlaması) eğride kalır. 0 veya durdurma eşiğinde ya da altında olan bir seviye başlangıç eşiğini kullanır; başlangıç eşiğinin üzerindeki bir seviye onunla sınırlanır. Yalnızca eğri ön kaydı 0'ın üzerindeyken kullanılır."
         },
         "unload_confirm_entity": {
             "label": "Boşaltma Onay Varlığı",

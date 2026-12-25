@@ -1336,6 +1336,10 @@
             "doc": "Shton në fillim të ciklit leximet nga përpjekjet e dështuara të nisjes, për makinat që provojnë para nisjes (bllokimi i derës, mbushja e parë). 300 s mjaftojnë për shumicën; 0 = joaktive. Fillimet e regjistruara zhvendosen më herët, ndaj kohëzgjatjet e mësuara ndryshojnë për një kohë.",
             "label": "Sekondat hyrëse të kurbës"
         },
+        "curve_preroll_threshold_w": {
+            "doc": "Pjesa hyrëse nis nga leximi më i hershëm i bartur që është në këtë nivel ose mbi të. Vendoseni nën pragun e nisjes, por mbi fuqinë e gatishmërisë, që në kurbë të mbetet ngritja fillestare që qëndron nën pragun e nisjes (mbushja e parë, nisja e daulles). 0, ose një nivel në pragun e ndalimit ose nën të, përdor pragun e nisjes; një nivel mbi pragun e nisjes kufizohet në të. Përdoret vetëm kur sekondat hyrëse të kurbës janë mbi 0.",
+            "label": "Niveli i sekondave hyrëse"
+        },
         "delay_confirm_seconds": {
             "doc": "Fuqia duhet të qëndrojë në brezin e gatishmërisë kaq gjatë përpara se pajisja të llogaritet si në pritje për nisje.",
             "label": "Sekonda konfirmimi"
@@ -2132,7 +2136,8 @@
         "dishwasher_end_spike_quiet_release": "Pjatalarëse: sekonda nën Pragun e ndalimit që nga aktiviteti i fundit, të nevojshme për t'i dhënë fund pritjes për zbrazjen përfundimtare pas kohëzgjatjes së pritshme",
         "smart_termination_duration_ratio": "Pjesa e kohëzgjatjes mesatare të programit që një cikël duhet të arrijë përpara se Përfundimi i Zgjuar ta mbyllë herët; uleni nëse kohëzgjatjet ndryshojnë",
         "anti_crease_finalize_ratio": "Pjesa e kohëzgjatjes mesatare të programit që një cikël duhet të arrijë përpara se bishti kundër rrudhave ta përfundojë; uleni te tharëset, makinat larëse lërini në vlerën e parazgjedhur",
-        "curve_preroll_seconds": "Sekonda leximesh nga përpjekjet e ndërprera për nisje të bartura në fillim të kurbës së një cikli; 0 = joaktiv"
+        "curve_preroll_seconds": "Sekonda leximesh nga përpjekjet e ndërprera për nisje të bartura në fillim të kurbës së një cikli; 0 = joaktiv",
+        "curve_preroll_threshold_w": "Pjesa hyrëse nis nga leximi më i hershëm në këtë nivel ose mbi të; 0 = pragu i nisjes"
     },
     "col": {
         "profile_tip": "Emri i programit të përputhur. I paetiketuar do të thotë se asnjë profil nuk u përputh në fund të ciklit.",

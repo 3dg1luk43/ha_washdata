@@ -384,3 +384,30 @@ test('leaving Settings without edits does not ask', async ({ page }) => {
   await expect(page.locator('button.wd-tab[data-tab="history"].active')).toBeVisible();
   await expect(page.locator('.wd-modal')).toHaveCount(0);
 });
+
+// ─── #575: the curve pre-roll's own anchor level ──────────────────────────────
+
+test('#575 Pre-roll Level sits under Curve Pre-roll in Advanced and saves its key', async ({ page }) => {
+  await rebootAdvanced(page);
+  const sec = page.locator('button[data-sec="detection"]').first();
+  await expect(sec).toBeVisible({ timeout: 8_000 });
+  await sec.click();
+  const preroll = page.locator('.wd-field[data-field="curve_preroll_seconds"]').first();
+  const field = page.locator('.wd-field[data-field="curve_preroll_threshold_w"]').first();
+  await expect(field).toBeVisible({ timeout: 8_000 });
+  await expect(field.locator('.wd-label-row label')).toContainText('Pre-roll Level');
+  // Directly after the pre-roll window it qualifies.
+  const next = preroll.locator('xpath=following-sibling::*[contains(@class,"wd-field")][1]');
+  await expect(next).toHaveAttribute('data-field', 'curve_preroll_threshold_w');
+
+  await page.locator('input[data-opt="curve_preroll_threshold_w"]').fill('20');
+  await page.locator('#wd-settings-save').first().click();
+  const calls = await assertWsCalled(page, 'ha_washdata/set_options');
+  const options = calls[calls.length - 1].options as Record<string, unknown>;
+  expect(Number(options.curve_preroll_threshold_w)).toBe(20);
+});
+
+test('#575 Pre-roll Level stays out of Basic', async ({ page }) => {
+  await expect(page.locator('#wd-settings-level-chk')).not.toBeChecked({ timeout: 5_000 });
+  await expect(page.locator('input[data-opt="curve_preroll_threshold_w"]')).toHaveCount(0);
+});

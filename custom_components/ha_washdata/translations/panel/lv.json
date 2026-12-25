@@ -1371,6 +1371,10 @@
       "doc": "Pievieno cikla sākumam neizdevušos starta mēģinājumu nolasījumus, ja mašīna pirms starta pamēģina (durvju bloķēšana, pirmā uzpilde). 300 s pietiek vairumam; 0 = izslēgts. Reģistrētais sākums pārceļas agrāk, tāpēc apgūtie ilgumi kādu laiku mainās.",
       "label": "Līknes ievadsekundes"
     },
+    "curve_preroll_threshold_w": {
+      "doc": "Ievads sākas ar agrāko pārnesto nolasījumu, kas ir šajā līmenī vai virs tā. Iestatiet to zem starta sliekšņa, bet virs gaidstāves jaudas, lai līknē paliktu iesākums, kas paliek zem starta sliekšņa (pirmā uzpilde, trumuļa iegriešanās). 0 vai līmenis, kas ir apstāšanās slieksnī vai zem tā, izmanto starta slieksni; līmenis virs starta sliekšņa tiek ierobežots līdz tam. Tiek izmantots tikai tad, ja līknes ievadsekundes ir lielākas par 0.",
+      "label": "Ievada līmenis"
+    },
     "delay_confirm_seconds": {
       "doc": "Jaudai tik ilgi jāpaliek gaidstāves joslā, pirms tiek uzskatīts, ka ierīce gaida startu.",
       "label": "Apstiprināšanas sekundes"
@@ -2165,7 +2169,8 @@
     "stop_threshold_w": "Zem šīs vērtības iekārta skaitās izslēgta",
     "profile_match_min_duration_ratio": "Īsākais cikls kā profila ilguma daļa; noklusējums 0,1 (10%)",
     "profile_match_max_duration_ratio": "Garākais cikls kā profila ilguma daļa; noklusējums 1,8 (180%)",
-    "curve_preroll_seconds": "Sekundes nolasījumu no pārtrauktiem palaišanas mēģinājumiem, kas pārnestas uz cikla līknes sākumu; 0 = izslēgts"
+    "curve_preroll_seconds": "Sekundes nolasījumu no pārtrauktiem palaišanas mēģinājumiem, kas pārnestas uz cikla līknes sākumu; 0 = izslēgts",
+    "curve_preroll_threshold_w": "Ievads sākas ar agrāko nolasījumu, kas ir šajā līmenī vai virs tā; 0 = starta slieksnis"
   },
   "col": {
     "profile_tip": "Atbilstošās programmas nosaukums. Bez birkas nozīmē, ka cikla beigās neatbilda neviens profils.",

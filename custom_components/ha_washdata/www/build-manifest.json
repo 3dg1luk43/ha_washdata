@@ -3,10 +3,10 @@
   "assets": {
     "ha-washdata-panel.js": {
       "artifact": "ha-washdata-panel.min.js",
-      "source_sha256": "d1669320940ef3057553f901922ff29096accddd21b80340a46d52895d7d07c4",
-      "artifact_sha256": "00ced260087ccc7a42d81779cd4777d91de4aeb7d5895022f8d94e0231b15d3d",
-      "source_bytes": 1132259,
-      "artifact_bytes": 698354
+      "source_sha256": "5412cceaaf0767415bc543a35dde74c37db02e234720eb0428f539cc26e4929c",
+      "artifact_sha256": "597153d1b1da5b20019fa34d1adb160ef97f2cc6b8cfdf6e6f595d1b36fbe104",
+      "source_bytes": 1132962,
+      "artifact_bytes": 699013
     },
     "ha-washdata-card.js": {
       "artifact": "ha-washdata-card.min.js",

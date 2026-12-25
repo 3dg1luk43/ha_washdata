@@ -1165,7 +1165,8 @@
     "stop_threshold_w": "Abaixo disto, a máquina conta como desligada",
     "profile_match_min_duration_ratio": "Duração mínima do ciclo como fração da duração do perfil; predefinição 0,1 (10%)",
     "profile_match_max_duration_ratio": "Duração máxima do ciclo como fração da duração do perfil; predefinição 1,8 (180%)",
-    "curve_preroll_seconds": "Segundos de leituras de tentativas de arranque abortadas incorporados no início da curva de um ciclo; 0 = desativado"
+    "curve_preroll_seconds": "Segundos de leituras de tentativas de arranque abortadas incorporados no início da curva de um ciclo; 0 = desativado",
+    "curve_preroll_threshold_w": "O pré-arranque começa na leitura mais antiga igual ou superior a este nível; 0 = o limiar de início"
   },
   "phase_desc": {
     "anti_crease": "Rotações curtas ocasionais após a conclusão para reduzir vincos.",
@@ -1299,6 +1300,10 @@
     "curve_preroll_seconds": {
       "label": "Pré-arranque da curva",
       "doc": "Acrescenta ao início de um ciclo as leituras de tentativas de arranque falhadas, para máquinas que tateiam antes de arrancar (bloqueio da porta, primeiro enchimento). 300 s chegam para a maioria; 0 = desligado. Os inícios registados passam a ser mais cedo, por isso as durações aprendidas desviam-se durante algum tempo."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Nível do pré-arranque",
+      "doc": "O pré-arranque começa na leitura incorporada mais antiga igual ou superior a este nível. Defina-o abaixo do limiar de início, mas acima do consumo em espera, para manter na curva um arranque que fica abaixo do limiar de início (primeiro enchimento, arranque do tambor). 0, ou um nível igual ou inferior ao limiar de paragem, usa o limiar de início; um nível acima do limiar de início é limitado a este. Só é usado enquanto o pré-arranque da curva for superior a 0."
     },
     "delay_confirm_seconds": {
       "doc": "A potência tem de ficar na banda de espera este tempo antes de o eletrodoméstico contar como à espera de iniciar.",

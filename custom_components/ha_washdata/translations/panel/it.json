@@ -1165,7 +1165,8 @@
     "stop_threshold_w": "Al di sotto, la macchina è considerata spenta",
     "profile_match_min_duration_ratio": "Durata minima del ciclo come frazione della durata del profilo; predefinito 0,1 (10%)",
     "profile_match_max_duration_ratio": "Durata massima del ciclo come frazione della durata del profilo; predefinito 1,8 (180%)",
-    "curve_preroll_seconds": "Secondi di letture da tentativi di avvio interrotti riportati all'inizio della curva di un ciclo; 0 = disattivato"
+    "curve_preroll_seconds": "Secondi di letture da tentativi di avvio interrotti riportati all'inizio della curva di un ciclo; 0 = disattivato",
+    "curve_preroll_threshold_w": "L'anticipo inizia dalla prima lettura pari o superiore a questo livello; 0 = la soglia di avvio"
   },
   "phase_desc": {
     "anti_crease": "Brevi rotazioni occasionali del cestello dopo il completamento per ridurre le grinze del bucato.",
@@ -1299,6 +1300,10 @@
     "curve_preroll_seconds": {
       "label": "Anticipo della curva",
       "doc": "Aggiunge all'inizio di un ciclo le letture dei tentativi di avvio falliti, per le macchine che fanno prove prima di partire (blocco porta, primo carico d'acqua). 300 s bastano nella maggior parte dei casi; 0 = disattivato. Gli avvii registrati si spostano prima, quindi le durate apprese deviano per un po'."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Livello dell'anticipo",
+      "doc": "L'anticipo inizia dalla prima lettura riportata pari o superiore a questo livello. Impostalo sotto la soglia di avvio, ma sopra il consumo in standby, per mantenere nella curva una fase di avvio che resta sotto la soglia di avvio (primo carico d'acqua, avvio del cestello). 0, o un livello pari o inferiore alla soglia di arresto, usa la soglia di avvio; un livello sopra la soglia di avvio viene limitato a questa. Usato solo quando l'anticipo della curva è maggiore di 0."
     },
     "delay_confirm_seconds": {
       "doc": "La potenza deve restare nella banda di standby per questo tempo prima che l'elettrodomestico conti come in attesa di partire.",

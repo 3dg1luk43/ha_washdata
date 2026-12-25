@@ -1165,7 +1165,8 @@
     "stop_threshold_w": "En dessous, la machine est comptée comme éteinte",
     "profile_match_min_duration_ratio": "Durée de cycle minimale en fraction de la durée du profil ; défaut 0,1 (10 %)",
     "profile_match_max_duration_ratio": "Durée de cycle maximale en fraction de la durée du profil ; défaut 1,8 (180 %)",
-    "curve_preroll_seconds": "Secondes de relevés issus de tentatives de démarrage avortées reportées au début de la courbe d'un cycle ; 0 = désactivé"
+    "curve_preroll_seconds": "Secondes de relevés issus de tentatives de démarrage avortées reportées au début de la courbe d'un cycle ; 0 = désactivé",
+    "curve_preroll_threshold_w": "L'amorce commence au plus ancien relevé égal ou supérieur à ce niveau ; 0 = le seuil de démarrage"
   },
   "phase_desc": {
     "anti_crease": "Courtes rotations occasionnelles du tambour après completion pour réduire le froissement du linge.",
@@ -1299,6 +1300,10 @@
     "curve_preroll_seconds": {
       "label": "Amorce de courbe",
       "doc": "Ajoute au début d'un cycle les mesures des tentatives de démarrage échouées, pour les machines qui tâtonnent avant de démarrer (verrouillage de porte, premier remplissage). 300 s suffisent le plus souvent ; 0 = désactivé. Les débuts enregistrés avancent, donc les durées apprises dérivent un moment."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Niveau d'amorce",
+      "doc": "L'amorce commence au plus ancien relevé reporté égal ou supérieur à ce niveau. Réglez-le sous le seuil de démarrage, mais au-dessus de la consommation en veille, pour garder dans la courbe une montée qui reste sous le seuil de démarrage (premier remplissage, mise en rotation du tambour). 0, ou un niveau égal ou inférieur au seuil d'arrêt, utilise le seuil de démarrage ; un niveau au-dessus du seuil de démarrage est ramené à celui-ci. Utilisé uniquement quand l'amorce de courbe est supérieure à 0."
     },
     "delay_confirm_seconds": {
       "doc": "La puissance doit rester dans la bande de veille aussi longtemps avant que l'appareil soit considéré comme en attente de démarrage.",

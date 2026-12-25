@@ -107,6 +107,7 @@ from .const import (
     ANTI_CREASE_FINALIZE_RATIO_MIN,
     ANTI_CREASE_FINALIZE_RATIO_MAX,
     DEFAULT_CURVE_PREROLL_SECONDS,
+    DEFAULT_CURVE_PREROLL_THRESHOLD_W,
     CURVE_PREROLL_MAX_SECONDS,
     PREROLL_CHAIN_BREAK_SECONDS,
     ANTI_CREASE_CONFIRM_WINDOW_S,
@@ -435,6 +436,30 @@ def effective_curve_preroll_seconds(value: Any) -> float:
     return min(window, CURVE_PREROLL_MAX_SECONDS)
 
 
+def effective_curve_preroll_threshold_w(value: Any, start_w: Any, stop_w: Any) -> float:
+    """The level the curve pre-roll anchors on for a stored value (#575).
+
+    0, unset or invalid means ``start_w``, the one level the pre-roll had before.
+    A level at or below ``stop_w`` is standby, and an anchor there would back-date
+    the cycle start into idle time, so it also falls back to ``start_w``. A level
+    above ``start_w`` is capped at it: the option may only reach lower than the
+    start threshold, never make the pre-roll carry less than it did. The detector
+    and the Playground summary both read it here, so they report one figure.
+    """
+    try:
+        start = float(start_w)
+    except (TypeError, ValueError, OverflowError):
+        return math.inf  # no usable level: nothing anchors, nothing is carried
+    try:
+        level = float(value or 0.0)
+        stop = float(stop_w)
+    except (TypeError, ValueError, OverflowError):
+        return start
+    if not (math.isfinite(level) and math.isfinite(stop)) or level <= 0 or level <= stop:
+        return start
+    return min(level, start)
+
+
 @dataclass(frozen=True)
 class _QuietPulse:
     """An open excursion above stop that may still prove a short pulse (#474).
@@ -663,6 +688,10 @@ class CycleDetectorConfig:
     # committed cycle's curve (#430). 0 disables the whole path, which is the
     # default and keeps the stored-duration convention unchanged.
     curve_preroll_seconds: float = DEFAULT_CURVE_PREROLL_SECONDS
+    # The level the pre-roll anchors on (#575); 0 = start_threshold_w. Read only
+    # through effective_curve_preroll_threshold_w (kept strictly above
+    # stop_threshold_w, never above start_threshold_w).
+    curve_preroll_threshold_w: float = DEFAULT_CURVE_PREROLL_THRESHOLD_W
     delay_detect_enabled: bool = False
     # Sustained seconds power must stay in the standby band (between
     # stop_threshold_w and start_threshold_w) before DELAY_WAIT engages.
@@ -5103,7 +5132,8 @@ class CycleDetector:
         Walks the buffer backwards from the commit and stops at the first quiet
         gap longer than ``PREROLL_CHAIN_BREAK_SECONDS`` - "the same start, probed
         twice" rather than "an unrelated blip earlier". Then anchors on the
-        EARLIEST reading in that chain that is at or above ``start_threshold_w``:
+        EARLIEST reading in that chain that is at or above the anchor level
+        (``start_threshold_w``, or ``curve_preroll_threshold_w`` when set, #575):
         anchoring on the window edge instead would drag standby into the curve
         and move the cycle start to a moment the appliance was not yet doing
         anything.
@@ -5131,7 +5161,13 @@ class CycleDetector:
             return []
         chain.reverse()  # chronological
 
-        threshold = float(self._config.start_threshold_w)
+        # #575: only the anchor level is configurable; the chain and the window
+        # above are the same whatever it is.
+        threshold = effective_curve_preroll_threshold_w(
+            self._config.curve_preroll_threshold_w,
+            self._config.start_threshold_w,
+            self._config.stop_threshold_w,
+        )
         anchor = next(
             (i for i, (_ts, p) in enumerate(chain) if p >= threshold), None
         )

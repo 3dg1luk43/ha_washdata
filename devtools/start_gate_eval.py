@@ -193,6 +193,7 @@ from custom_components.ha_washdata import cycle_detector as _cycle_detector  # n
 from custom_components.ha_washdata import history_import  # noqa: E402
 from custom_components.ha_washdata.const import (  # noqa: E402
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_CURVE_PREROLL_THRESHOLD_W,
     CONF_PROGRESS_RESET_DELAY,
     CONF_SAMPLING_INTERVAL,
     CONF_START_DURATION_THRESHOLD,
@@ -444,6 +445,7 @@ START_GATE_KEYS = (
     CONF_START_ENERGY_THRESHOLD,
     CONF_START_DURATION_THRESHOLD,
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_CURVE_PREROLL_THRESHOLD_W,
     CONF_SAMPLING_INTERVAL,
 )
 
@@ -1042,6 +1044,7 @@ def evaluate(
                 "start_duration_threshold": config.start_duration_threshold,
                 "start_energy_threshold": config.start_energy_threshold,
                 "curve_preroll_seconds": config.curve_preroll_seconds,
+                "curve_preroll_threshold_w": config.curve_preroll_threshold_w,
                 "sampling_interval": manager["sampling_interval"],
                 "standby_level_w": manager.get("standby_level_w"),
             },

@@ -1281,6 +1281,10 @@
       "label": "Pré-início da curva",
       "doc": "Adiciona ao início de um ciclo as leituras de tentativas de partida com falha, para máquinas que testam antes de começar (trava da porta, primeiro enchimento). 300 s bastam para a maioria; 0 = desligado. Os inícios registrados ficam mais cedo, então as durações aprendidas se desviam por um tempo."
     },
+    "curve_preroll_threshold_w": {
+      "label": "Nível do pré-início",
+      "doc": "O pré-início começa na leitura incorporada mais antiga igual ou acima deste nível. Defina-o abaixo do limite de início, mas acima do consumo em espera, para manter na curva uma partida que fica abaixo do limite de início (primeiro enchimento, arranque do tambor). 0, ou um nível igual ou abaixo do limite de parada, usa o limite de início; um nível acima do limite de início é limitado a ele. Só é usado enquanto o pré-início da curva for maior que 0."
+    },
     "delay_confirm_seconds": {
       "doc": "A potência deve ficar na faixa de espera por este tempo antes de o eletrodoméstico contar como aguardando o início.",
       "label": "Segundos de Confirmação"
@@ -2075,7 +2079,8 @@
     "stop_threshold_w": "Abaixo disso, a máquina conta como desligada",
     "profile_match_min_duration_ratio": "Duração mínima do ciclo como fração da duração do perfil; padrão 0,1 (10%)",
     "profile_match_max_duration_ratio": "Duração máxima do ciclo como fração da duração do perfil; padrão 1,8 (180%)",
-    "curve_preroll_seconds": "Segundos de leituras de tentativas de início interrompidas incorporados no começo da curva de um ciclo; 0 = desativado"
+    "curve_preroll_seconds": "Segundos de leituras de tentativas de início interrompidas incorporados no começo da curva de um ciclo; 0 = desativado",
+    "curve_preroll_threshold_w": "O pré-início começa na leitura mais antiga igual ou acima deste nível; 0 = o limite de início"
   },
   "col": {
     "profile_tip": "Nome do programa correspondente. Sem rótulo significa que nenhum perfil correspondeu no fim do ciclo.",

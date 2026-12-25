@@ -1669,6 +1669,10 @@
             "label": "Görbe előfutama",
             "doc": "A megszakadt indítási kísérletek leolvasásait a ciklus elejéhez adja azoknál a gépeknél, amelyek indulás előtt próbálkoznak (ajtózár, első vízbeeresztés). A 300 mp a legtöbbhöz elég; 0 = ki. A rögzített kezdés korábbra kerül, így a megtanult időtartamok egy ideig elcsúsznak."
         },
+        "curve_preroll_threshold_w": {
+            "label": "Előfutam szintje",
+            "doc": "Az előfutam a legkorábbi átvett leolvasásnál kezdődik, amely eléri ezt a szintet vagy meghaladja. Állítsa az indítási küszöb alá, de a készenléti teljesítmény fölé, hogy a görbében maradjon az indítási küszöb alatt maradó felfutás (első vízbeeresztés, a dob felpörgése). A 0, vagy a leállítási küszöbbel egyenlő vagy az alatti szint az indítási küszöböt használja; az indítási küszöb feletti szint arra korlátozódik. Csak akkor használt, ha a görbe előfutama 0-nál nagyobb."
+        },
         "unload_confirm_entity": {
             "label": "Kirakodást megerősítő entitás",
             "doc": "Opcionális entitás, amely ajtóérzékelő nélküli gépeknél megerősíti, hogy az adagot kivették, például gomb, input_button, mozgásérzékelő vagy jelenet. Minden állapotváltozás számít, kivéve a kikapcsolt vagy nem elérhető állapotba váltást."
@@ -2140,7 +2144,8 @@
         "profile_match_min_duration_ratio": "Minimális ciklushossz a profil időtartamának hányadaként; alapértelmezett 0.1 (10%)",
         "profile_match_max_duration_ratio": "Maximális ciklushossz a profil időtartamának hányadaként; alapértelmezett 1.8 (180%)",
         "anti_crease_finalize_ratio": "A program átlagos időtartamának hányada, amelyet a ciklusnak el kell érnie, mielőtt a ránctalanítási utószakasz lezárhatja; szárítógépen csökkentse, mosógépen hagyja alapértelmezetten",
-        "curve_preroll_seconds": "A megszakadt indítási kísérletekből a ciklus görbéjének elejére átvett leolvasások másodpercben; 0 = ki"
+        "curve_preroll_seconds": "A megszakadt indítási kísérletekből a ciklus görbéjének elejére átvett leolvasások másodpercben; 0 = ki",
+        "curve_preroll_threshold_w": "Az előfutam a legkorábbi leolvasásnál kezdődik, amely eléri ezt a szintet vagy meghaladja; 0 = az indítási küszöb"
     },
     "col": {
         "profile_tip": "Az egyezést mutató program neve. A címkézetlen azt jelenti, hogy a ciklus végén egyetlen profil sem egyezett.",

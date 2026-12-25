@@ -59,6 +59,7 @@ from .const import (
     ANTI_CREASE_FINALIZE_RATIO_MIN,
     ANTI_CREASE_FINALIZE_RATIO_MAX,
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_CURVE_PREROLL_THRESHOLD_W,
     CONF_NOTIFY_UNLOAD_DELAY_MINUTES,
     CONF_NOTIFY_UNLOAD_ENABLED,
     CONF_DOOR_SENSOR_ENTITY,
@@ -2965,6 +2966,25 @@ async def ws_set_options(
                     )
                 except (TypeError, ValueError, OverflowError):
                     new_options.pop(CONF_CURVE_PREROLL_SECONDS, None)
+
+        # #575: watts, 0 = the start threshold. Only negatives are clamped here (to
+        # 0): the stop/start bounds move with those two settings, so the detector
+        # applies them on every read (effective_curve_preroll_threshold_w) rather
+        # than this save freezing them. Empty or non-numeric drops the key.
+        if CONF_CURVE_PREROLL_THRESHOLD_W in new_options:
+            _raw_pa = new_options[CONF_CURVE_PREROLL_THRESHOLD_W]
+            if _raw_pa in (None, ""):
+                new_options.pop(CONF_CURVE_PREROLL_THRESHOLD_W, None)
+                if CONF_CURVE_PREROLL_THRESHOLD_W in entry.options:
+                    dropped_reset_keys.add(CONF_CURVE_PREROLL_THRESHOLD_W)
+            else:
+                try:
+                    _pa = float(_raw_pa)
+                    if not math.isfinite(_pa):
+                        raise ValueError("non-finite")
+                    new_options[CONF_CURVE_PREROLL_THRESHOLD_W] = max(0.0, _pa)
+                except (TypeError, ValueError, OverflowError):
+                    new_options.pop(CONF_CURVE_PREROLL_THRESHOLD_W, None)
 
         # Item 752: a delay of 0 was the retired "off" and the manager still reads it
         # so; the switch says that now. Dropped so the default applies, as the

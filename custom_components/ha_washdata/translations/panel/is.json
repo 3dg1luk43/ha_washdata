@@ -1232,7 +1232,8 @@
     "anti_wrinkle_enabled": "Fangar tromlupúlsana eftir aðalfasann í stað þess að lesa þá sem nýjar lotur",
     "anti_wrinkle_max_duration": "Púls sem er lengri en þetta slekkur á hrukkuleysi og opnar nýja lotu",
     "anti_crease_finalize_ratio": "Hlutfall af meðallengd kerfisins sem lota þarf að ná áður en hrukkuvarnarhalinn má ljúka henni; lækkaðu það á þurrkurum, hafðu þvottavélar á sjálfgefnu",
-    "curve_preroll_seconds": "Sekúndur af mælingum úr misheppnuðum ræsitilraunum sem teknar eru með fremst í ferli lotu; 0 = slökkt"
+    "curve_preroll_seconds": "Sekúndur af mælingum úr misheppnuðum ræsitilraunum sem teknar eru með fremst í ferli lotu; 0 = slökkt",
+    "curve_preroll_threshold_w": "Aðdragandinn hefst við fyrstu mælinguna á eða yfir þessu stigi; 0 = ræsingarþröskuldurinn"
   },
   "phase_desc": {
     "anti_crease": "Stundum snýst tromlan stutt eftir að því er lokið til að draga úr hrukkum.",
@@ -1366,6 +1367,10 @@
     "curve_preroll_seconds": {
       "label": "Aðdragandi ferils",
       "doc": "Bætir mælingum úr misheppnuðum ræsitilraunum framan við lotu, fyrir vélar sem þreifa fyrir sér áður en þær fara í gang (hurðarlæsing, fyrsta vatnsáfylling). 300 s duga flestum; 0 = slökkt. Skráðar ræsingar færast fyrr, svo lærðar lengdir hliðrast um tíma."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Stig aðdraganda",
+      "doc": "Aðdragandinn hefst við fyrstu meðteknu mælinguna á eða yfir þessu stigi. Stilltu það undir ræsingarþröskuldinn, en yfir biðstöðuaflið, til að halda í ferlinum upphafi sem helst undir ræsingarþröskuldinum (fyrsta vatnsáfylling, tromlan fer af stað). 0, eða stig á eða undir stöðvunarþröskuldinum, notar ræsingarþröskuldinn; stig yfir ræsingarþröskuldinum takmarkast við hann. Aðeins notað þegar aðdragandi ferils er yfir 0."
     },
     "delay_confirm_seconds": {
       "doc": "Aflið verður að haldast á biðstöðubilinu svona lengi áður en tækið telst bíða eftir ræsingu.",

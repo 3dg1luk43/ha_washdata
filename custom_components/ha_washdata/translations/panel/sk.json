@@ -1715,6 +1715,10 @@
       "doc": "Pridá na začiatok cyklu hodnoty z neúspešných pokusov o spustenie, pre stroje, ktoré sa pred štartom skúšajú rozbehnúť (zámok dverí, prvé napúšťanie). 300 s stačí väčšine; 0 = vypnuté. Zaznamenaný začiatok sa posunie skôr, takže naučené doby trvania sa nejaký čas posúvajú.",
       "label": "Nábeh krivky"
     },
+    "curve_preroll_threshold_w": {
+      "doc": "Nábeh začína najskoršou prenesenou hodnotou na tejto úrovni alebo nad ňou. Nastavte ju pod prah spustenia, ale nad pohotovostný odber, aby v krivke zostal rozbeh, ktorý zostáva pod prahom spustenia (prvé napúšťanie, roztočenie bubna). 0 alebo úroveň na prahu zastavenia či pod ním použije prah spustenia; úroveň nad prahom spustenia sa obmedzí naň. Používa sa len vtedy, keď je nábeh krivky väčší ako 0.",
+      "label": "Úroveň nábehu"
+    },
     "unload_confirm_entity": {
       "label": "Entita potvrdenia vyloženia",
       "doc": "Voliteľná entita, ktorá potvrdí vybratie náplne pri strojoch bez senzora dverí, napríklad tlačidlo, input_button, senzor pohybu alebo scéna. Počíta sa každá zmena stavu okrem prechodu na vypnuté alebo nedostupné."
@@ -2190,7 +2194,8 @@
     "stop_threshold_w": "Pod touto hodnotou sa stroj počíta ako vypnutý",
     "profile_match_min_duration_ratio": "Minimálna dĺžka cyklu ako zlomok doby trvania profilu; predvolené 0,1 (10 %)",
     "profile_match_max_duration_ratio": "Maximálna dĺžka cyklu ako zlomok doby trvania profilu; predvolené 1,8 (180 %)",
-    "curve_preroll_seconds": "Sekundy meraní z neúspešných pokusov o spustenie prenesené na začiatok krivky cyklu; 0 = vypnuté"
+    "curve_preroll_seconds": "Sekundy meraní z neúspešných pokusov o spustenie prenesené na začiatok krivky cyklu; 0 = vypnuté",
+    "curve_preroll_threshold_w": "Nábeh začína najskoršou hodnotou na tejto úrovni alebo nad ňou; 0 = prah spustenia"
   },
   "col": {
     "profile_tip": "Názov zhodného programu. Bez štítku znamená, že na konci cyklu sa nezhodoval žiadny profil.",

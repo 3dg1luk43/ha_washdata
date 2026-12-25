@@ -203,6 +203,7 @@ CONF_DISHWASHER_END_SPIKE_QUIET_RELEASE = "dishwasher_end_spike_quiet_release"  
 CONF_SMART_TERMINATION_DURATION_RATIO = "smart_termination_duration_ratio"  # Fraction of the matched profile's expected (mean) duration that Smart Termination requires before it may fire (#393)
 CONF_ANTI_CREASE_FINALIZE_RATIO = "anti_crease_finalize_ratio"  # Fraction of the matched profile's expected (mean) duration the anti-crease finalise requires before it may fire (#429)
 CONF_CURVE_PREROLL_SECONDS = "curve_preroll_seconds"  # How far back readings from aborted start probes may be carried into a committed cycle's curve; 0 = off (#430)
+CONF_CURVE_PREROLL_THRESHOLD_W = "curve_preroll_threshold_w"  # Power level the curve pre-roll anchors on; 0 = start_threshold_w (#575)
 CONF_DELAY_START_DETECT_ENABLED = "delay_start_detect_enabled"  # Enable delayed-start detection
 CONF_DELAY_CONFIRM_SECONDS = "delay_confirm_seconds"  # Seconds power must stay in standby band before DELAY_WAIT engages
 CONF_DELAY_TIMEOUT_HOURS = "delay_timeout_hours"  # Safety timeout (hours) while waiting to start
@@ -566,6 +567,18 @@ CURVE_PREROLL_MAX_SECONDS = 600.0
 # constant, not an option - it is a property of how appliances probe, and one
 # more knob here is one more way to widen a curve by accident.
 PREROLL_CHAIN_BREAK_SECONDS = 90.0
+# The level the pre-roll anchors on (#575), separate from the level that admits a
+# cycle: "is this a real run" (start_threshold_w) and "where does the curve begin"
+# are different questions. A start threshold set high enough to ignore standby
+# flicker and pump blips can sit above an appliance's run-up (a dishwasher's 12-20 W
+# before its circulation pump, a dryer's ~100 W drum run-up under a 150 W start),
+# and then the run-up never reaches the curve. 0 = use start_threshold_w, so nothing
+# changes unless a device gets its own value. The detector reads it through
+# cycle_detector.effective_curve_preroll_threshold_w: a level at or below
+# stop_threshold_w is standby (an anchor there would back-date the start into idle
+# time) and falls back to start_threshold_w; a level above start is capped at it.
+# Only the anchor moves: the chain break and the window stay as they are.
+DEFAULT_CURVE_PREROLL_THRESHOLD_W = 0.0  # W, 0 = start_threshold_w
 
 # Matching & Termination Stability
 DEFAULT_MATCH_REVERT_RATIO = 0.4  # Drop from peak score to revert to detecting

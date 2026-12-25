@@ -1282,6 +1282,10 @@
       "label": "Preambulul curbei",
       "doc": "Adaugă la începutul unui ciclu citirile din încercările de pornire eșuate, pentru mașinile care testează înainte de pornire (blocarea ușii, prima umplere). 300 s ajung pentru majoritatea; 0 = oprit. Pornirile înregistrate se mută mai devreme, așa că duratele învățate deviază o vreme."
     },
+    "curve_preroll_threshold_w": {
+      "label": "Nivelul preambulului",
+      "doc": "Preambulul începe la cea mai veche citire preluată egală cu acest nivel sau peste el. Setați-l sub pragul de pornire, dar peste consumul în standby, pentru a păstra în curbă o pornire care rămâne sub pragul de pornire (prima umplere, pornirea tamburului). 0 sau un nivel egal cu pragul de oprire sau sub el folosește pragul de pornire; un nivel peste pragul de pornire este limitat la acesta. Folosit doar cât timp preambulul curbei este peste 0."
+    },
     "delay_confirm_seconds": {
       "doc": "Puterea trebuie să rămână în banda de standby atât timp înainte ca aparatul să fie considerat în așteptarea pornirii.",
       "label": "Secunde de Confirmare"
@@ -2076,7 +2080,8 @@
     "stop_threshold_w": "Sub această valoare, mașina este considerată oprită",
     "profile_match_min_duration_ratio": "Lungimea minimă a ciclului ca fracție din durata profilului; implicit 0,1 (10%)",
     "profile_match_max_duration_ratio": "Lungimea maximă a ciclului ca fracție din durata profilului; implicit 1,8 (180%)",
-    "curve_preroll_seconds": "Secunde de citiri din încercări de pornire întrerupte incluse la începutul curbei unui ciclu; 0 = dezactivat"
+    "curve_preroll_seconds": "Secunde de citiri din încercări de pornire întrerupte incluse la începutul curbei unui ciclu; 0 = dezactivat",
+    "curve_preroll_threshold_w": "Preambulul începe la cea mai veche citire egală cu acest nivel sau peste el; 0 = pragul de pornire"
   },
   "col": {
     "profile_tip": "Numele programului corespunzător. Neetichetat înseamnă că niciun profil nu a corespuns la sfârșitul ciclului.",

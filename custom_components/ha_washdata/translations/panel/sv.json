@@ -1232,7 +1232,8 @@
     "anti_wrinkle_enabled": "Fånga upp tumlingspulserna efter huvudfasen i stället för att läsa dem som nya cykler",
     "anti_wrinkle_max_duration": "En puls längre än detta avslutar skrynkelskyddet och öppnar en ny cykel",
     "anti_crease_finalize_ratio": "Andel av programmets genomsnittliga längd som en cykel måste nå innan skrynkelskyddssvansen får avsluta den; sänk den på torktumlare, låt tvättmaskiner stå kvar på standard",
-    "curve_preroll_seconds": "Sekunders mätvärden från avbrutna startförsök som tas med främst i en cykels kurva; 0 = av"
+    "curve_preroll_seconds": "Sekunders mätvärden från avbrutna startförsök som tas med främst i en cykels kurva; 0 = av",
+    "curve_preroll_threshold_w": "Upptakten börjar vid det tidigaste mätvärdet på eller över denna nivå; 0 = starttröskeln"
   },
   "phase_desc": {
     "anti_crease": "Enstaka korta tumlingar efter färdigställandet för att förhindra skrynklor i tvätten.",
@@ -1366,6 +1367,10 @@
     "curve_preroll_seconds": {
       "label": "Kurvupptakt",
       "doc": "Lägger till mätvärden från misslyckade startförsök först i en cykel, för maskiner som provar innan de startar (dörrlås, första vattenpåfyllning). 300 s räcker för de flesta; 0 = av. Inspelade starter flyttas tidigare, så inlärda längder glider ett tag."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Upptaktsnivå",
+      "doc": "Upptakten börjar vid det tidigaste medtagna mätvärdet på eller över denna nivå. Sätt den under starttröskeln, men över standbyeffekten, så att en uppstart som stannar under starttröskeln (första vattenpåfyllning, trummans uppstart) kommer med i kurvan. 0, eller en nivå på eller under stopptröskeln, använder starttröskeln; en nivå över starttröskeln begränsas till den. Används bara när kurvupptakt är över 0."
     },
     "delay_confirm_seconds": {
       "doc": "Effekten måste ligga i standby-bandet så länge innan apparaten räknas som att den väntar på att starta.",

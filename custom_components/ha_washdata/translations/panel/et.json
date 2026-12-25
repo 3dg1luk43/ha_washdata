@@ -1224,6 +1224,7 @@
     "anti_wrinkle_max_power": "Sellest kõrgem impulss lõpetab kortsudevastase režiimi ja avab uue tsükli",
     "anti_crease_finalize_ratio": "Osa programmi keskmisest kestusest, milleni tsükkel peab jõudma, enne kui kortsudevastane saba tohib selle lõpetada; kuivatitel vähendage, pesumasinatel jätke vaikeväärtus",
     "curve_preroll_seconds": "Katkenud käivituskatsete näitude sekundid, mis kantakse tsükli kõvera algusse; 0 = väljas",
+    "curve_preroll_threshold_w": "Eeljooks algab varaseimast näidust, mis on sellel tasemel või kõrgem; 0 = käivitumise lävi",
     "completion_min_seconds": "Lühim käivitus, mis loetakse päris tsükliks",
     "interrupted_min_seconds": "Lühikesed tsüklid märgitakse katkestatuks",
     "min_off_gap": "Kahe tsükli eraldamiseks vajalik vahe",
@@ -1366,6 +1367,10 @@
     "curve_preroll_seconds": {
       "label": "Kõvera eeljooks",
       "doc": "Lisab katkenud käivituskatsete näidud tsükli algusse masinatel, mis enne käivitumist kobavad (ukselukk, esimene veevõtt). 300 s katab enamiku; 0 = väljas. Salvestatud algused nihkuvad varasemaks, seega õpitud kestused triivivad mõnda aega."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Eeljooksu tase",
+      "doc": "Eeljooks algab varaseimast ülekantud näidust, mis on sellel tasemel või kõrgem. Seadke see käivitumise lävest madalamaks, kuid ooterežiimi võimsusest kõrgemaks, et kõverasse jääks käivitumise lävest madalamale jääv hoovõtt (esimene veevõtt, trumli käivitumine). 0 või tase, mis on peatumise läve juures või madalam, kasutab käivitumise läve; käivitumise lävest kõrgem tase piiratakse sellega. Kasutatakse ainult siis, kui kõvera eeljooks on üle 0."
     },
     "delay_confirm_seconds": {
       "doc": "Võimsus peab nii kaua püsima ooterežiimi vahemikus, enne kui seade loetakse käivitust ootavaks.",

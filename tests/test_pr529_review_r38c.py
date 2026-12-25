@@ -1,7 +1,7 @@
 """Review of PR #529, round 38c: the Minor findings in ws_api.py, each reproduced.
 
 * Clearing a stored Smart Termination ratio (or anti-crease ratio, curve
-  pre-roll) to "" saved, but its reset removed the override before the
+  pre-roll, pre-roll level) to "" saved, but its reset removed the override before the
   null-strip, so the settings history had no row and it could not be reverted.
 * The wholesale and the selective import refreshed their manager after the
   settings-history await even when a full reload had replaced it.
@@ -19,6 +19,7 @@ from custom_components.ha_washdata import ws_api
 from custom_components.ha_washdata.const import (
     CONF_ANTI_CREASE_FINALIZE_RATIO,
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_CURVE_PREROLL_THRESHOLD_W,
     CONF_MIN_POWER,
     CONF_OFF_DELAY,
     CONF_SMART_TERMINATION_DURATION_RATIO,
@@ -42,13 +43,14 @@ async def _set_options(hass: HomeAssistant, client: Any, entry_id: str, options:
 async def test_a_reset_override_is_recorded_and_revertible(
     hass: HomeAssistant, setup_washdata_entry: Any, hass_ws_client: Any
 ) -> None:
-    """A 0.75 Smart Termination ratio cleared with "" (and the two other reset
+    """A 0.75 Smart Termination ratio cleared with "" (and the three other reset
     keys, one with None) is recorded as removed, so Settings History can put it
     back. A reset of a key with no override records nothing."""
     entry = await setup_washdata_entry(options={
         CONF_SMART_TERMINATION_DURATION_RATIO: 0.75,
         CONF_ANTI_CREASE_FINALIZE_RATIO: 0.9,
         CONF_CURVE_PREROLL_SECONDS: 30.0,
+        CONF_CURVE_PREROLL_THRESHOLD_W: 4.0,
         CONF_OFF_DELAY: 120,
     })
     store = hass.data[DOMAIN][entry.entry_id].profile_store
@@ -57,11 +59,12 @@ async def test_a_reset_override_is_recorded_and_revertible(
         CONF_SMART_TERMINATION_DURATION_RATIO: "",
         CONF_ANTI_CREASE_FINALIZE_RATIO: None,
         CONF_CURVE_PREROLL_SECONDS: "",
+        CONF_CURVE_PREROLL_THRESHOLD_W: "",
     })
     assert res["success"], res
     for key in (
         CONF_SMART_TERMINATION_DURATION_RATIO, CONF_ANTI_CREASE_FINALIZE_RATIO,
-        CONF_CURVE_PREROLL_SECONDS,
+        CONF_CURVE_PREROLL_SECONDS, CONF_CURVE_PREROLL_THRESHOLD_W,
     ):
         assert key not in entry.options
     rows = {r["key"]: r for r in store.get_settings_changelog()}
@@ -71,6 +74,8 @@ async def test_a_reset_override_is_recorded_and_revertible(
     assert rows[CONF_ANTI_CREASE_FINALIZE_RATIO]["new"] is None
     assert rows[CONF_CURVE_PREROLL_SECONDS]["old"] == 30.0
     assert rows[CONF_CURVE_PREROLL_SECONDS]["new"] is None
+    assert rows[CONF_CURVE_PREROLL_THRESHOLD_W]["old"] == 4.0
+    assert rows[CONF_CURVE_PREROLL_THRESHOLD_W]["new"] is None
 
     # Revert: the history's ``old`` written back puts the override in again.
     res = await _set_options(hass, client, entry.entry_id, {
@@ -84,6 +89,7 @@ async def test_a_reset_override_is_recorded_and_revertible(
     before = len(store.get_settings_changelog())
     res = await _set_options(hass, client, entry.entry_id, {
         CONF_ANTI_CREASE_FINALIZE_RATIO: "", CONF_CURVE_PREROLL_SECONDS: None,
+        CONF_CURVE_PREROLL_THRESHOLD_W: "",
     })
     assert res["success"], res
     assert len(store.get_settings_changelog()) == before

@@ -41,10 +41,16 @@ the chart lacks is the idle baseline before it, and on the rare real loss
 the cycle dialog's recorder context (``ws_api.ws_get_cycle_context``), display
 only, rather than a stored pre-start buffer that would hold idle readings.
 
+``--anchor-frac F`` (#575) moves the onset's level to the pre-roll anchor
+``curve_preroll_threshold_w = F x start_threshold_w`` per device, through the
+detector's own clamp (``effective_curve_preroll_threshold_w``), and adds
+``shift_s``: how much earlier that onset is than the start-threshold one.
+
 Usage::
 
     python3 devtools/lead_in_eval.py            # both parts, summary per device type
     python3 devtools/lead_in_eval.py --rows     # plus one JSON row per cycle
+    python3 devtools/lead_in_eval.py --anchor-frac 0.5   # #575 anchor at half the start
 """
 from __future__ import annotations
 
@@ -99,10 +105,11 @@ def lead_in(
     stop_w: float,
     *,
     lookback_s: float = LOOKBACK_S,
+    anchor_w: float | None = None,
 ) -> dict[str, float]:
     """The lead-in of one stored cycle (see the module doc for each field)."""
     sge = _module("wd_lead_in_sge", "devtools/start_gate_eval.py")
-    onset = sge.onset_before(readings, start, start_w)
+    onset = sge.onset_before(readings, start, start_w if anchor_w is None else anchor_w)
     before = [(t, p) for t, p in readings if t < onset]
     pre_start = onset
     for t, p in reversed(before):
@@ -111,7 +118,12 @@ def lead_in(
         pre_start = t
     w0 = onset - timedelta(seconds=lookback_s)
     window = [(t, p) for t, p in readings if w0 <= t < onset]
+    shift = (
+        {"shift_s": (sge.onset_before(readings, start, start_w) - onset).total_seconds()}
+        if anchor_w is not None else {}
+    )
     return {
+        **shift,
         "probe_s": (start - onset).total_seconds(),
         "probe_wh": step_wh(readings, onset, start),
         "prelude_s": (onset - pre_start).total_seconds(),
@@ -123,8 +135,12 @@ def lead_in(
     }
 
 
-def raw_rows(manifest: Path) -> list[dict[str, Any]]:
+def raw_rows(manifest: Path, anchor_frac: float | None = None) -> list[dict[str, Any]]:
     sge = _module("wd_lead_in_sge", "devtools/start_gate_eval.py")
+    from custom_components.ha_washdata.cycle_detector import (  # noqa: PLC0415
+        effective_curve_preroll_threshold_w,
+    )
+
     root = REPO / "cycle_data"
     rows: list[dict[str, Any]] = []
     for src in sge.read_manifest(manifest):
@@ -150,8 +166,15 @@ def raw_rows(manifest: Path) -> list[dict[str, Any]]:
                 continue
             if start < lo + timedelta(seconds=LOOKBACK_S) or start > hi:
                 continue
-            row = lead_in(readings, start, float(config.start_threshold_w), float(config.stop_threshold_w))
-            rows.append({"source": src.label, "device_type": device.device_type, "id": cycle.get("id"), **row})
+            start_w, stop_w = float(config.start_threshold_w), float(config.stop_threshold_w)
+            anchor = (
+                effective_curve_preroll_threshold_w(anchor_frac * start_w, start_w, stop_w)
+                if anchor_frac is not None else None
+            )
+            row = lead_in(readings, start, start_w, stop_w, anchor_w=anchor)
+            extra = {"anchor_w": anchor} if anchor is not None else {}
+            rows.append({"source": src.label, "device_type": device.device_type,
+                         "id": cycle.get("id"), **extra, **row})
     return rows
 
 
@@ -196,16 +219,20 @@ def main(argv: list[str] | None = None) -> int:
                     default=REPO / "cycle_data" / "github_issues" / "start_gate_sources.jsonl")
     ap.add_argument("--corpus", type=Path, default=REPO / "cycle_data")
     ap.add_argument("--rows", action="store_true", help="print one JSON row per raw-history cycle")
+    ap.add_argument("--anchor-frac", type=float, default=None,
+                    help="#575: onset level = the pre-roll anchor at this fraction of each "
+                         "device's start threshold (clamped as the detector clamps it)")
     args = ap.parse_args(argv)
 
-    raw = raw_rows(args.manifest)
+    raw = raw_rows(args.manifest, args.anchor_frac)
     print(f"raw histories: {len(raw)} stored cycles with {LOOKBACK_S / 60:.0f} min of history before them")
     by: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in raw:
         by[r["device_type"]].append(r)
     for dtype, rs in sorted(by.items()):
         print(f"  {dtype} (n={len(rs)})")
-        for key in ("probe_s", "probe_wh", "prelude_s", "prelude_wh", "window_wh", "window_max_w"):
+        keys = ("probe_s", "probe_wh", "prelude_s", "prelude_wh", "window_wh", "window_max_w")
+        for key in (("shift_s",) if args.anchor_frac is not None else ()) + keys:
             xs = sorted(float(r[key]) for r in rs)
             print(f"    {key:13s} median {statistics.median(xs):8.2f}  max {xs[-1]:8.2f}"
                   f"  nonzero {sum(1 for x in xs if x > 0.5)}")

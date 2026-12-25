@@ -1715,6 +1715,10 @@
       "doc": "Přidá na začátek cyklu hodnoty z neúspěšných pokusů o spuštění, pro stroje, které se před startem zkoušejí rozběhnout (zámek dveří, první napouštění). 300 s stačí většině; 0 = vypnuto. Zaznamenaný začátek se posune dříve, takže naučené doby trvání se nějakou dobu posouvají.",
       "label": "Náběh křivky"
     },
+    "curve_preroll_threshold_w": {
+      "doc": "Náběh začíná nejdřívějším přeneseným odečtem na této úrovni nebo nad ní. Nastavte ji pod práh spuštění, ale nad pohotovostní odběr, aby v křivce zůstal rozběh, který zůstává pod prahem spuštění (první napouštění, roztočení bubnu). 0 nebo úroveň na prahu zastavení či pod ním použije práh spuštění; úroveň nad prahem spuštění se omezí na něj. Používá se jen tehdy, když je náběh křivky větší než 0.",
+      "label": "Úroveň náběhu"
+    },
     "unload_confirm_entity": {
       "label": "Entita potvrzení vyložení",
       "doc": "Volitelná entita, která potvrdí vyjmutí náplně u strojů bez senzoru dveří, například tlačítko, input_button, senzor pohybu nebo scéna. Počítá se každá změna stavu kromě přechodu na vypnuto nebo nedostupné."
@@ -2190,7 +2194,8 @@
     "stop_threshold_w": "Pod touto hodnotou se stroj počítá jako vypnutý",
     "profile_match_min_duration_ratio": "Minimální délka cyklu jako zlomek doby trvání profilu; výchozí 0,1 (10 %)",
     "profile_match_max_duration_ratio": "Maximální délka cyklu jako zlomek doby trvání profilu; výchozí 1,8 (180 %)",
-    "curve_preroll_seconds": "Sekundy odečtů z neúspěšných pokusů o spuštění přenesené na začátek křivky cyklu; 0 = vypnuto"
+    "curve_preroll_seconds": "Sekundy odečtů z neúspěšných pokusů o spuštění přenesené na začátek křivky cyklu; 0 = vypnuto",
+    "curve_preroll_threshold_w": "Náběh začíná nejdřívějším odečtem na této úrovni nebo nad ní; 0 = práh spuštění"
   },
   "col": {
     "profile_tip": "Název odpovídajícího programu. Bez štítku znamená, že na konci cyklu nebyl nalezen žádný profil.",

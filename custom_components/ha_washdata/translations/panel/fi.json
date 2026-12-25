@@ -1224,6 +1224,7 @@
     "anti_wrinkle_max_power": "Tätä suurempi pulssi päättää ryppyjeneston ja aloittaa uuden syklin",
     "anti_crease_finalize_ratio": "Osuus ohjelman keskimääräisestä kestosta, joka syklin on saavutettava ennen kuin ryppyjeneston loppuhäntä voi päättää sen; laske sitä kuivausrummuissa, pidä pesukoneet oletusarvossa",
     "curve_preroll_seconds": "Keskeytyneiden käynnistysyritysten lukemien sekunnit, jotka liitetään syklin käyrän alkuun; 0 = pois",
+    "curve_preroll_threshold_w": "Esijakso alkaa varhaisimmasta lukemasta, joka on tällä tasolla tai sen yläpuolella; 0 = käynnistyskynnys",
     "completion_min_seconds": "Lyhin ajo, joka lasketaan oikeaksi sykliksi",
     "interrupted_min_seconds": "Lyhyet syklit merkitään keskeytyneiksi",
     "min_off_gap": "Kahden syklin erottamiseen vaadittava tauko",
@@ -1366,6 +1367,10 @@
     "curve_preroll_seconds": {
       "label": "Käyrän esijakso",
       "doc": "Liittää keskeytyneiden käynnistysyritysten lukemat syklin alkuun koneissa, jotka kokeilevat ennen käynnistymistä (luukun lukitus, ensimmäinen vedenotto). 300 s riittää useimmille; 0 = pois. Tallennetut alkuhetket siirtyvät aikaisemmiksi, joten opitut kestot ajautuvat jonkin aikaa."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Esijakson taso",
+      "doc": "Esijakso alkaa varhaisimmasta liitetystä lukemasta, joka on tällä tasolla tai sen yläpuolella. Aseta se käynnistyskynnyksen alle mutta valmiustilan tehon yläpuolelle, jotta käynnistyskynnyksen alle jäävä alkuvaihe (ensimmäinen vedenotto, rummun käynnistyminen) jää käyrään. 0 tai taso pysäytyskynnyksen kohdalla tai sen alla käyttää käynnistyskynnystä; käynnistyskynnyksen ylittävä taso rajataan siihen. Käytössä vain, kun käyrän esijakso on yli 0."
     },
     "delay_confirm_seconds": {
       "doc": "Tehon on pysyttävä valmiustilan alueella näin kauan, ennen kuin laitteen katsotaan odottavan käynnistystä.",

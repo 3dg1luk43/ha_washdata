@@ -1371,6 +1371,10 @@
             "doc": "Dodaje očitanja iz neuspjelih pokušaja pokretanja na početak ciklusa, za mašine koje se isprobavaju prije pokretanja (zaključavanje vrata, prvo punjenje). 300 s je dovoljno za većinu; 0 = isključeno. Zabilježeni počeci pomjeraju se ranije, pa se naučena trajanja neko vrijeme mijenjaju.",
             "label": "Uvodne sekunde krivulje"
         },
+        "curve_preroll_threshold_w": {
+            "doc": "Uvodni dio počinje od najranijeg prenesenog očitanja na ovom nivou ili iznad njega. Postavite ga ispod praga pokretanja, ali iznad potrošnje u pripravnosti, da bi u krivulji ostao zalet koji ostaje ispod praga pokretanja (prvo punjenje, zalet bubnja). 0, ili nivo na pragu zaustavljanja ili ispod njega, koristi prag pokretanja; nivo iznad praga pokretanja ograničava se na njega. Koristi se samo dok su uvodne sekunde krivulje veće od 0.",
+            "label": "Nivo uvodnih sekundi"
+        },
         "delay_confirm_seconds": {
             "doc": "Snaga mora ostati u pojasu pripravnosti ovoliko dugo prije nego što se uređaj računa kao da čeka početak.",
             "label": "Sekunde potvrde"
@@ -2165,7 +2169,8 @@
         "stop_threshold_w": "Ispod ovoga mašina se računa kao isključena",
         "profile_match_min_duration_ratio": "Minimalna dužina ciklusa kao udio trajanja profila; zadano 0,1 (10%)",
         "profile_match_max_duration_ratio": "Maksimalna dužina ciklusa kao udio trajanja profila; zadano 1,8 (180%)",
-        "curve_preroll_seconds": "Sekunde očitanja iz prekinutih pokušaja pokretanja prenesene na početak krivulje ciklusa; 0 = isključeno"
+        "curve_preroll_seconds": "Sekunde očitanja iz prekinutih pokušaja pokretanja prenesene na početak krivulje ciklusa; 0 = isključeno",
+        "curve_preroll_threshold_w": "Uvodni dio počinje od najranijeg očitanja na ovom nivou ili iznad njega; 0 = prag pokretanja"
     },
     "col": {
         "profile_tip": "Naziv podudarnog programa. Bez oznake znači da se na kraju ciklusa nijedan profil nije podudarao.",

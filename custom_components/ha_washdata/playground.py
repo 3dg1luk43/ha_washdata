@@ -63,6 +63,7 @@ from .const import (
     CONF_SMART_TERMINATION_DURATION_RATIO,
     CONF_ANTI_CREASE_FINALIZE_RATIO,
     CONF_CURVE_PREROLL_SECONDS,
+    CONF_CURVE_PREROLL_THRESHOLD_W,
     CONF_ANTI_WRINKLE_MAX_DURATION,
     CONF_ANTI_WRINKLE_MAX_POWER,
     CONF_COMPLETION_MIN_SECONDS,
@@ -117,6 +118,7 @@ from .cycle_detector import (
     effective_anticrease_finalize_ratio,
     effective_smart_termination_ratio,
     effective_curve_preroll_seconds,
+    effective_curve_preroll_threshold_w,
     standby_near_stop_ceiling,
     terminal_high_for_guards,
 )
@@ -187,6 +189,7 @@ _OVERRIDE_FIELD_MAP: dict[str, tuple[str, Callable[[Any], Any]]] = {
     CONF_SMART_TERMINATION_DURATION_RATIO: ("smart_termination_duration_ratio", float),
     CONF_ANTI_CREASE_FINALIZE_RATIO: ("anti_crease_finalize_ratio", float),
     CONF_CURVE_PREROLL_SECONDS: ("curve_preroll_seconds", float),
+    CONF_CURVE_PREROLL_THRESHOLD_W: ("curve_preroll_threshold_w", float),
     CONF_OFF_DELAY: ("off_delay", int),
     CONF_MIN_OFF_GAP: ("min_off_gap", int),
     CONF_COMPLETION_MIN_SECONDS: ("completion_min_seconds", int),
@@ -2196,6 +2199,17 @@ def _sim_config_summary(config: CycleDetectorConfig) -> dict[str, Any]:
         ),
         "curve_preroll_seconds": effective_curve_preroll_seconds(
             getattr(config, "curve_preroll_seconds", None)
+        ),
+        # #575: the level the pre-roll anchored on, after the stop/start clamp.
+        "curve_preroll_threshold_w": (
+            effective_curve_preroll_threshold_w(
+                getattr(config, "curve_preroll_threshold_w", None),
+                config.start_threshold_w,
+                getattr(config, "stop_threshold_w", None),
+            )
+            if isinstance(getattr(config, "start_threshold_w", None), (int, float))
+            and math.isfinite(config.start_threshold_w)
+            else None
         ),
     }
 

@@ -1243,7 +1243,8 @@
     "anti_wrinkle_max_power": "A pulse above this ends anti-wrinkle and opens a new cycle",
     "anti_wrinkle_enabled": "Absorb the tumble pulses after the main phase instead of reading them as new cycles",
     "anti_wrinkle_max_duration": "A pulse longer than this ends anti-wrinkle and opens a new cycle",
-    "curve_preroll_seconds": "Seconds of readings from aborted start attempts carried into the front of a cycle's curve; 0 = off"
+    "curve_preroll_seconds": "Seconds of readings from aborted start attempts carried into the front of a cycle's curve; 0 = off",
+    "curve_preroll_threshold_w": "The pre-roll begins at the earliest reading at or above this level; 0 = the Start Threshold"
   },
   "phase_desc": {
     "anti_crease": "Occasional short tumbles after completion to reduce wrinkles.",
@@ -1373,6 +1374,10 @@
     "curve_preroll_seconds": {
       "doc": "Adds readings from failed start attempts to the front of a cycle, for machines that probe before starting (door lock, first fill). 300 s covers most; 0 = off. Recorded starts move earlier, so learned durations drift for a while.",
       "label": "Curve Pre-roll"
+    },
+    "curve_preroll_threshold_w": {
+      "doc": "The pre-roll begins at the earliest carried reading at or above this level. Set it below the Start Threshold, but above the standby draw, to keep a run-up that stays under the Start Threshold (first fill, drum spin-up) in the curve. 0, or a level at or below the Stop Threshold, uses the Start Threshold; a level above the Start Threshold is capped at it. Only used while Curve Pre-roll is above 0.",
+      "label": "Pre-roll Level"
     },
     "delay_confirm_seconds": {
       "doc": "Power must stay in the standby band this long before the appliance counts as waiting to start.",

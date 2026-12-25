@@ -1165,7 +1165,8 @@
     "stop_threshold_w": "Por debajo de esto, la máquina cuenta como apagada",
     "profile_match_min_duration_ratio": "Duración mínima del ciclo como fracción de la duración del perfil; predeterminado 0,1 (10%)",
     "profile_match_max_duration_ratio": "Duración máxima del ciclo como fracción de la duración del perfil; predeterminado 1,8 (180%)",
-    "curve_preroll_seconds": "Segundos de lecturas de intentos de arranque interrumpidos incorporados al principio de la curva de un ciclo; 0 = desactivado"
+    "curve_preroll_seconds": "Segundos de lecturas de intentos de arranque interrumpidos incorporados al principio de la curva de un ciclo; 0 = desactivado",
+    "curve_preroll_threshold_w": "El preinicio empieza en la lectura más temprana igual o superior a este nivel; 0 = el umbral de inicio"
   },
   "phase_desc": {
     "anti_crease": "Giros breves ocasionales del tambor tras finalizar para evitar que la ropa se arrugue.",
@@ -1299,6 +1300,10 @@
     "curve_preroll_seconds": {
       "label": "Preinicio de la curva",
       "doc": "Añade al principio de un ciclo las lecturas de intentos de arranque fallidos, para máquinas que tantean antes de arrancar (bloqueo de puerta, primer llenado). 300 s bastan en la mayoría; 0 = desactivado. Los inicios registrados se adelantan, así que las duraciones aprendidas se desvían durante un tiempo."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Nivel de preinicio",
+      "doc": "El preinicio empieza en la lectura incorporada más temprana igual o superior a este nivel. Ajústalo por debajo del umbral de inicio, pero por encima del consumo en espera, para conservar en la curva un arranque que se queda por debajo del umbral de inicio (primer llenado, arranque del tambor). 0, o un nivel igual o inferior al umbral de parada, usa el umbral de inicio; un nivel por encima del umbral de inicio se limita a este. Solo se usa mientras el preinicio de la curva sea mayor que 0."
     },
     "delay_confirm_seconds": {
       "doc": "La potencia debe quedarse en la banda de espera este tiempo antes de que el electrodoméstico cuente como a la espera de empezar.",

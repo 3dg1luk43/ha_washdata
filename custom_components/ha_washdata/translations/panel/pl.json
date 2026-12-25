@@ -1715,6 +1715,10 @@
       "doc": "Dołącza odczyty z nieudanych prób startu na początek cyklu, dla maszyn, które wykonują próby przed startem (blokada drzwi, pierwsze napełnianie). 300 s wystarcza w większości przypadków; 0 = wyłączone. Zapisany początek przesuwa się wcześniej, więc wyuczone czasy trwania przez jakiś czas się zmieniają.",
       "label": "Wstępny zapis krzywej"
     },
+    "curve_preroll_threshold_w": {
+      "doc": "Wstępny zapis zaczyna się od najwcześniejszego przeniesionego odczytu na tym poziomie lub powyżej. Ustaw go poniżej progu startu, ale powyżej poboru w czuwaniu, aby w krzywej został rozruch, który pozostaje poniżej progu startu (pierwsze napełnianie, rozpędzanie bębna). 0 lub poziom równy progowi zatrzymania albo niższy oznacza próg startu; poziom powyżej progu startu jest do niego ograniczany. Używane tylko, gdy wstępny zapis krzywej jest większy od 0.",
+      "label": "Poziom wstępnego zapisu"
+    },
     "unload_confirm_entity": {
       "label": "Encja Potwierdzenia Rozładunku",
       "doc": "Opcjonalna encja, która potwierdza wyjęcie wsadu w maszynach bez czujnika drzwi, np. przycisk, input_button, czujnik ruchu lub scena. Liczy się każda zmiana stanu poza zmianą na wyłączony lub niedostępny."
@@ -2190,7 +2194,8 @@
     "stop_threshold_w": "Poniżej tej wartości urządzenie liczone jest jako wyłączone",
     "profile_match_min_duration_ratio": "Minimalna długość cyklu jako ułamek czasu trwania profilu; domyślnie 0,1 (10%)",
     "profile_match_max_duration_ratio": "Maksymalna długość cyklu jako ułamek czasu trwania profilu; domyślnie 1,8 (180%)",
-    "curve_preroll_seconds": "Sekundy odczytów z przerwanych prób startu dołączane na początku krzywej cyklu; 0 = wyłączone"
+    "curve_preroll_seconds": "Sekundy odczytów z przerwanych prób startu dołączane na początku krzywej cyklu; 0 = wyłączone",
+    "curve_preroll_threshold_w": "Wstępny zapis zaczyna się od najwcześniejszego odczytu na tym poziomie lub powyżej; 0 = próg startu"
   },
   "col": {
     "profile_tip": "Nazwa dopasowanego programu. Brak etykiety oznacza, że na końcu cyklu nie dopasowano żadnego profilu.",

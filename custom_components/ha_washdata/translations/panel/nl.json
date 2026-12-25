@@ -1232,7 +1232,8 @@
     "anti_wrinkle_enabled": "De trommelpulsen na de hoofdfase opvangen in plaats van ze als nieuwe cycli te lezen",
     "anti_wrinkle_max_duration": "Een puls die langer is dan dit beëindigt anti-kreuk en opent een nieuwe cyclus",
     "anti_crease_finalize_ratio": "Deel van de gemiddelde programmaduur dat een cyclus moet halen voordat de anti-kreuknaloop hem mag afronden; verlaag bij drogers, laat wasmachines op de standaard",
-    "curve_preroll_seconds": "Seconden aan metingen uit afgebroken startpogingen die vooraan in de curve van een cyclus worden opgenomen; 0 = uit"
+    "curve_preroll_seconds": "Seconden aan metingen uit afgebroken startpogingen die vooraan in de curve van een cyclus worden opgenomen; 0 = uit",
+    "curve_preroll_threshold_w": "De aanloop begint bij de vroegste meting op of boven dit niveau; 0 = de startdrempel"
   },
   "phase_desc": {
     "anti_crease": "Af en toe korte trommelbewegingen na voltooiing om rimpels te verminderen.",
@@ -1366,6 +1367,10 @@
     "curve_preroll_seconds": {
       "label": "Curve-aanloop",
       "doc": "Voegt metingen van mislukte startpogingen toe aan het begin van een cyclus, voor machines die proberen voordat ze starten (deurvergrendeling, eerste vulling). 300 s volstaat meestal; 0 = uit. Opgenomen starts schuiven naar voren, dus geleerde duren schuiven een tijdje mee."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Aanloopniveau",
+      "doc": "De aanloop begint bij de vroegste meegenomen meting op of boven dit niveau. Zet het onder de startdrempel, maar boven het stand-byverbruik, zodat een aanloop die onder de startdrempel blijft (eerste vulling, trommel die op gang komt) in de curve blijft. 0, of een niveau op of onder de stopdrempel, gebruikt de startdrempel; een niveau boven de startdrempel wordt daartoe beperkt. Alleen gebruikt zolang Curve-aanloop boven 0 staat."
     },
     "delay_confirm_seconds": {
       "doc": "Het vermogen moet zo lang in de standby-band blijven voordat het apparaat als wachtend op de start telt.",

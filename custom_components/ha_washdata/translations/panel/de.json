@@ -1232,7 +1232,8 @@
     "anti_wrinkle_enabled": "Die Trommelimpulse nach der Hauptphase schlucken, statt sie als neue Zyklen zu lesen",
     "anti_wrinkle_max_duration": "Ein längerer Impuls beendet den Knitterschutz und öffnet einen neuen Zyklus",
     "anti_crease_finalize_ratio": "Anteil der durchschnittlichen Programmdauer, den ein Zyklus erreichen muss, bevor der Knitterschutz-Nachlauf ihn abschließen darf; bei Trocknern senken, Waschmaschinen beim Standard lassen",
-    "curve_preroll_seconds": "Sekunden an Messwerten aus abgebrochenen Startversuchen, die an den Anfang der Kurve eines Zyklus übernommen werden; 0 = aus"
+    "curve_preroll_seconds": "Sekunden an Messwerten aus abgebrochenen Startversuchen, die an den Anfang der Kurve eines Zyklus übernommen werden; 0 = aus",
+    "curve_preroll_threshold_w": "Der Vorlauf beginnt beim frühesten Messwert auf oder über diesem Pegel; 0 = Startschwellenwert"
   },
   "phase_desc": {
     "anti_crease": "Gelegentliche kurze Trommelbewegungen nach Abschluss, um Knitterung zu vermeiden.",
@@ -1362,6 +1363,10 @@
     "curve_preroll_seconds": {
       "label": "Kurven-Vorlauf",
       "doc": "Fügt Messwerte abgebrochener Startversuche am Anfang eines Zyklus hinzu, für Maschinen, die vor dem Start antasten (Türverriegelung, erstes Befüllen). 300 s reichen meist; 0 = aus. Aufgezeichnete Starts rücken nach vorn, daher driften gelernte Dauern eine Weile."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Vorlauf-Pegel",
+      "doc": "Der Vorlauf beginnt beim frühesten übernommenen Messwert auf oder über diesem Pegel. Unter den Startschwellenwert, aber über die Standby-Leistung setzen, damit ein Anlauf, der unter dem Startschwellenwert bleibt (erstes Befüllen, Anlaufen der Trommel), in der Kurve bleibt. 0 oder ein Pegel auf oder unter dem Stoppschwellenwert nutzt den Startschwellenwert; ein Pegel über dem Startschwellenwert wird auf ihn begrenzt. Nur aktiv, solange der Kurven-Vorlauf über 0 liegt."
     },
     "delay_confirm_seconds": {
       "doc": "Die Leistung muss so lange im Standby-Bereich bleiben, bevor das Gerät als auf den Start wartend gilt.",

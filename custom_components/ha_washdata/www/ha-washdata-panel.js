@@ -254,6 +254,8 @@ const _SETTINGS_SECTIONS = [
         doc: 'Cycles shorter than this (test runs, opening the door to add a sock) are saved as Interrupted and get no finish notification. A short program WashData has learned still counts as finished if it ran at least 55% of its usual length and at least 2.5 min (5 s on a pump).' },
       { key: 'curve_preroll_seconds', label: 'Curve Pre-roll', unit: 's', type: 'number', step: 10, min: 0, max: 600, def: 0,
         doc: 'Adds readings from failed start attempts to the front of a cycle, for machines that probe before starting (door lock, first fill). 300 s covers most; 0 = off. Recorded starts move earlier, so learned durations drift for a while.' },
+      { key: 'curve_preroll_threshold_w', label: 'Pre-roll Level', unit: 'W', type: 'number', step: 0.1, min: 0, def: 0,
+        doc: 'The pre-roll begins at the earliest carried reading at or above this level. Set it below the Start Threshold, but above the standby draw, to keep a run-up that stays under the Start Threshold (first fill, drum spin-up) in the curve. 0, or a level at or below the Stop Threshold, uses the Start Threshold; a level above the Start Threshold is capped at it. Only used while Curve Pre-roll is above 0.' },
     ] },
     { sub: 'Cycle End', fields: [
       { key: 'end_energy_threshold', label: 'End Energy', unit: 'Wh', type: 'number', step: 0.001, min: 0, def: 0.05,
@@ -8507,6 +8509,7 @@ class HaWashdataPanel extends HTMLElement {
       ['smart_termination_duration_ratio', 'Smart Termination Ratio', '', 'Fraction of the program\'s average duration a cycle must reach before Smart Termination may end it early; lower it if run times vary', 'advanced'],
       ['anti_crease_finalize_ratio', 'Anti-Crease Finalize Ratio', '', 'Fraction of the program\'s average duration a cycle must reach before the anti-crease tail may finish it; lower it on dryers, keep washers at the default', 'advanced'],
       ['curve_preroll_seconds', 'Curve Pre-roll', 's', 'Seconds of readings from aborted start attempts carried into the front of a cycle\'s curve; 0 = off', 'timing'],
+      ['curve_preroll_threshold_w', 'Pre-roll Level', 'W', 'The pre-roll begins at the earliest reading at or above this level; 0 = the Start Threshold', 'timing'],
       ['profile_match_min_duration_ratio', 'Min Duration Ratio', '', 'Minimum cycle length as a fraction of the profile\'s duration; default 0.1 (10%)', 'matching'],
       ['profile_match_max_duration_ratio', 'Max Duration Ratio', '', 'Maximum cycle length as a fraction of the profile\'s duration; default 1.8 (180%)', 'matching'],
     ];

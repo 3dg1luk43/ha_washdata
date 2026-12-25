@@ -1232,7 +1232,8 @@
     "anti_wrinkle_enabled": "Opfange tromlepulserne efter hovedfasen i stedet for at læse dem som nye cyklusser",
     "anti_wrinkle_max_duration": "En puls længere end dette afslutter anti-rynke og åbner en ny cyklus",
     "anti_crease_finalize_ratio": "Andel af programmets gennemsnitlige varighed, som en cyklus skal nå, før anti-rynke-efterløbet må afslutte den; sænk den på tørretumblere, lad vaskemaskiner stå på standard",
-    "curve_preroll_seconds": "Sekunders målinger fra afbrudte startforsøg, der tages med forrest i en cyklus' kurve; 0 = fra"
+    "curve_preroll_seconds": "Sekunders målinger fra afbrudte startforsøg, der tages med forrest i en cyklus' kurve; 0 = fra",
+    "curve_preroll_threshold_w": "Optakten begynder ved den tidligste måling på eller over dette niveau; 0 = starttærsklen"
   },
   "phase_desc": {
     "anti_crease": "Lejlighedsvis korte tromlebevægelser efter færdiggørelse for at reducere rynker.",
@@ -1366,6 +1367,10 @@
     "curve_preroll_seconds": {
       "label": "Kurveoptakt",
       "doc": "Tilføjer målinger fra mislykkede startforsøg forrest i en cyklus, til maskiner der prøver sig frem før start (dørlås, første vandpåfyldning). 300 s dækker de fleste; 0 = fra. Registrerede starter rykker tidligere, så lærte varigheder glider en tid."
+    },
+    "curve_preroll_threshold_w": {
+      "label": "Optaktsniveau",
+      "doc": "Optakten begynder ved den tidligste medtagne måling på eller over dette niveau. Sæt det under starttærsklen, men over standbyeffekten, så en opstart, der bliver under starttærsklen (første vandpåfyldning, tromlens opstart), kommer med i kurven. 0, eller et niveau på eller under stoptærsklen, bruger starttærsklen; et niveau over starttærsklen begrænses til den. Bruges kun, når kurveoptakt er over 0."
     },
     "delay_confirm_seconds": {
       "doc": "Effekten skal blive i standby-båndet så længe, før apparatet tæller som ventende på start.",

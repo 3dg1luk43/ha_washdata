@@ -1371,6 +1371,10 @@
       "doc": "Dodaje očitavanja iz neuspelih pokušaja pokretanja na početak ciklusa, za mašine koje se isprobavaju pre pokretanja (zaključavanje vrata, prvo punjenje). 300 s je dovoljno za većinu; 0 = isključeno. Zabeleženi počeci se pomeraju ranije, pa se naučena trajanja neko vreme menjaju.",
       "label": "Uvodne sekunde krive"
     },
+    "curve_preroll_threshold_w": {
+      "doc": "Uvodni deo počinje od najranijeg prenetog očitavanja na ovom nivou ili iznad njega. Postavite ga ispod praga pokretanja, ali iznad potrošnje u pripravnosti, da bi u krivoj ostao zalet koji ostaje ispod praga pokretanja (prvo punjenje, zalet bubnja). 0, ili nivo na pragu zaustavljanja ili ispod njega, koristi prag pokretanja; nivo iznad praga pokretanja ograničava se na njega. Koristi se samo dok su uvodne sekunde krive veće od 0.",
+      "label": "Nivo uvodnih sekundi"
+    },
     "delay_confirm_seconds": {
       "doc": "Snaga mora da ostane u pojasu pripravnosti ovoliko dugo pre nego što se uređaj računa kao da čeka start.",
       "label": "Sekunde potvrde"
@@ -2165,7 +2169,8 @@
     "anti_wrinkle_max_power": "Impuls iznad ovoga završava zaštitu od gužvanja i otvara novi ciklus",
     "profile_match_min_duration_ratio": "Minimalna dužina ciklusa kao deo trajanja profila; podrazumevano 0,1 (10%)",
     "profile_match_max_duration_ratio": "Maksimalna dužina ciklusa kao deo trajanja profila; podrazumevano 1,8 (180%)",
-    "curve_preroll_seconds": "Sekunde očitavanja iz prekinutih pokušaja pokretanja prenete na početak krive ciklusa; 0 = isključeno"
+    "curve_preroll_seconds": "Sekunde očitavanja iz prekinutih pokušaja pokretanja prenete na početak krive ciklusa; 0 = isključeno",
+    "curve_preroll_threshold_w": "Uvodni deo počinje od najranijeg očitavanja na ovom nivou ili iznad njega; 0 = prag pokretanja"
   },
   "col": {
     "profile_tip": "Naziv podudarnog programa. Bez oznake znači da se na kraju ciklusa nijedan profil nije podudarao.",
