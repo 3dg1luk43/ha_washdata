@@ -246,6 +246,12 @@
       "device_class": "Questa entità misura {dc}, non un prezzo per kWh. Svuota questo campo o scegli un'entità di prezzo.",
       "unit": "Questa entità misura in {unit}, non in prezzo per kWh. Svuota questo campo o scegli un'entità di prezzo."
     },
+    "water_price_entity": {
+      "meter": "Questa è l'Entità del contatore dell'acqua, non un prezzo. I cicli verrebbero addebitati alla lettura del contatore; svuota questo campo.",
+      "flow": "Questa è l'Entità del flusso d'acqua, non un prezzo. Svuota questo campo o scegli un'entità di prezzo.",
+      "device_class": "Questa entità misura {dc}, non un prezzo dell'acqua. Svuota questo campo o scegli un'entità di prezzo.",
+      "unit": "Questa entità misura in {unit}, non in prezzo per volume (es. EUR/m³). Svuota questo campo o scegli un'entità di prezzo."
+    },
     "settings_banner": "Conflitti nelle impostazioni: {n}. Controlla le sezioni evidenziate e correggile prima di salvare.",
     "settings_banner_btn": "Vai al primo",
     "confidence": {
@@ -657,6 +663,21 @@
     "n_cycles_other": "{n} cicli",
     "energy_per_cycle": "{v}/ciclo",
     "energy_total": "{v} in totale",
+    "water": "Acqua",
+    "water_so_far": "{v} finora",
+    "water_per_m3": "per m³",
+    "water_per_gal": "per gal",
+    "water_household_cycle": "Acqua della casa durante questo ciclo",
+    "water_unavailable": "Non disponibile",
+    "water_status_missing": "Mancava una lettura del contatore",
+    "water_status_unit": "L'unità del contatore non è un volume",
+    "water_status_reset": "Il contatore è stato azzerato durante il ciclo",
+    "water_status_no_change": "Il contatore non si è mosso",
+    "water_status_stale": "Il contatore aveva smesso di inviare dati",
+    "water_status_implausible": "Troppa acqua per un solo ciclo: unità o contatore sbagliati?",
+    "water_status_purged": "Ciclo modificato: il recorder non ha più le letture del contatore",
+    "water_status_other": "Nessuna lettura del contatore utilizzabile",
+    "water_raw_note": "(differenza del contatore {v}, non conteggiata)",
     "automation_off": "(disattivata)",
     "ref_cycle_none": "Nessuno",
     "share_name": "Mostra il mio nome su ciò che condivido",
@@ -1405,7 +1426,7 @@
       "label": "Canale Android (fine)"
     },
     "notify_finish_message": {
-      "doc": "Testo inviato quando un ciclo termina. Variabili: {device}, {program}, {duration} (minuti), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed o force_stopped; i cicli interrotti non inviano nulla). Con qualsiasi altra variabile si usa il testo predefinito.",
+      "doc": "Testo inviato quando un ciclo termina. Variabili: {device}, {program}, {duration} (minuti), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (l'acqua del ciclo, con un contatore dell'acqua), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed o force_stopped; i cicli interrotti non inviano nulla). Con qualsiasi altra variabile si usa il testo predefinito.",
       "label": "Messaggio di fine"
     },
     "notify_finish_services": {
@@ -1559,6 +1580,26 @@
       "doc": "Ogni quanto il controllo in background cerca sensori bloccati e timeout scaduti. Predefinito 30 s.",
       "label": "Intervallo supervisore"
     },
+    "water_meter_entity": {
+      "doc": "Facoltativo. Un contatore dell'acqua cumulativo (L, m³, gal o ft³). Ogni ciclo salva l'acqua usata tra il suo inizio e la sua fine. Sola lettura: non influisce mai sul rilevamento.",
+      "label": "Entità del contatore dell'acqua"
+    },
+    "water_flow_entity": {
+      "doc": "Facoltativo. Un sensore di flusso d'acqua (es. L/min), mostrato in tempo reale mentre un ciclo è in corso. Solo visualizzazione.",
+      "label": "Entità del flusso d'acqua"
+    },
+    "water_meter_dedicated": {
+      "doc": "Attivo se il contatore misura solo questo elettrodomestico. Disattivo: è un contatore di casa, quindi l'acqua di un ciclo è tutta quella consumata in casa mentre era in funzione.",
+      "label": "Il contatore misura solo questo elettrodomestico"
+    },
+    "water_price_entity": {
+      "doc": "Facoltativo. Sensore, entità number o input_number con il prezzo dell'acqua per volume (es. EUR/m³); la sua unità viene convertita. Ha la precedenza sul prezzo fisso qui sotto.",
+      "label": "Entità prezzo acqua"
+    },
+    "water_price_static": {
+      "doc": "Prezzo fisso dell'acqua, usato quando non è impostata alcuna entità di prezzo.",
+      "label": "Prezzo acqua statico"
+    },
     "notify_milestone_message": {
       "doc": "Messaggio per la notifica di traguardo. Variabili modello: {device}, {cycle_count}.",
       "label": "Messaggio traguardo"
@@ -1691,6 +1732,9 @@
     },
     "energy": {
       "label": "Energia"
+    },
+    "water": {
+      "label": "Acqua"
     },
     "external_end_trigger": {
       "label": "Trigger di fine esterno"
@@ -2095,6 +2139,9 @@
     "duration_tip": "Tempo totale di esecuzione del ciclo, dall'inizio alla fine.",
     "energy_tip": "Energia totale consumata (kWh), calcolata dalla potenza nel tempo.",
     "cost_tip": "Costo energetico di questo ciclo, fissato alla fine. Con Costo ponderato nel tempo attivo, ogni momento viene addebitato al suo prezzo; altrimenti al prezzo della fine. Imposta un prezzo in Impostazioni per compilarlo.",
+    "water_tip": "Acqua usata tra l'inizio e la fine del ciclo, letta dal contatore dell'acqua. Passa il cursore su un valore per vederne il costo.",
+    "water_cost_tip": "Costo dell'acqua: {cost}",
+    "water_household_tip": "Acqua della casa usata durante il ciclo (contatore condiviso)",
     "flags_tip": "Indicatori di revisione, anomalia e fonte per il ciclo. Passa il cursore su un'icona per i dettagli.",
     "cost_dynamic_tip": "Ponderato nel tempo: addebitato al prezzo in vigore durante il ciclo (prezzo effettivo {price} {cur}/kWh).",
     "dbg_conf": "Conf.",
@@ -2271,6 +2318,7 @@
     "stalled": "Bloccato",
     "door_open": "Porta aperta",
     "door_closed": "Porta chiusa",
+    "water_so_far": "{v} finora",
     "remaining": "rimanente",
     "progress": "avanzamento",
     "show_time_remaining": "Mostra tempo rimanente",
@@ -2327,6 +2375,7 @@
       "show_energy": "Mostra energia e costo",
       "show_anomaly": "Mostra avviso di ritardo",
       "show_door": "Mostra porta",
+      "show_water": "Mostra acqua",
       "show_sparkline": "Mostra grafico di potenza in tempo reale",
       "buttons": "Pulsanti di azione",
       "program_entity": "Entità programma (personalizzata)",

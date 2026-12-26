@@ -17,6 +17,7 @@
     "stalled": "Zaseknuté",
     "door_open": "Dvere otvorené",
     "door_closed": "Dvere zatvorené",
+    "water_so_far": "zatiaľ {v}",
     "remaining": "zostáva",
     "progress": "postup",
     "show_time_remaining": "Zobraziť zostávajúci čas",
@@ -73,6 +74,7 @@
       "show_energy": "Zobraziť energiu a náklady",
       "show_anomaly": "Zobraziť varovanie o prekročení",
       "show_door": "Zobraziť dvere",
+      "show_water": "Zobraziť vodu",
       "show_sparkline": "Zobraziť živý graf výkonu",
       "buttons": "Akčné tlačidlá",
       "program_entity": "Entita programu (prepísanie)",
@@ -368,6 +370,12 @@
       "energy_sensor": "Toto je Merač energie zariadenia, nie cena. Cykly by sa účtovali podľa stavu merača za kWh; vymažte toto pole.",
       "device_class": "Táto entita meria {dc}, nie cenu za kWh. Vymažte toto pole alebo vyberte entitu ceny.",
       "unit": "Táto entita udáva hodnoty v {unit}, nie cenu za kWh. Vymažte toto pole alebo vyberte entitu ceny."
+    },
+    "water_price_entity": {
+      "meter": "Toto je Entita vodomera, nie cena. Cykly by sa účtovali podľa stavu vodomera; vymažte toto pole.",
+      "flow": "Toto je Entita prietoku vody, nie cena. Vymažte toto pole alebo vyberte entitu ceny.",
+      "device_class": "Táto entita meria {dc}, nie cenu vody. Vymažte toto pole alebo vyberte entitu ceny.",
+      "unit": "Táto entita udáva hodnoty v {unit}, nie cenu za objem (napr. EUR/m³). Vymažte toto pole alebo vyberte entitu ceny."
     },
     "pump_stuck": {
       "duration": "Musí byť menší ako Časový limit bez aktualizácie ({to} s), aby sa alarm zaseknutia spustil skôr",
@@ -751,6 +759,21 @@
     "n_cycles_other": "{n} cyklov",
     "energy_per_cycle": "{v}/cyklus",
     "energy_total": "celkom {v}",
+    "water": "Voda",
+    "water_so_far": "zatiaľ {v}",
+    "water_per_m3": "za m³",
+    "water_per_gal": "za gal",
+    "water_household_cycle": "Voda domácnosti počas tohto cyklu",
+    "water_unavailable": "Nedostupné",
+    "water_status_missing": "Chýbal odpočet vodomera",
+    "water_status_unit": "Jednotka vodomera nie je objem",
+    "water_status_reset": "Vodomer bol počas cyklu vynulovaný",
+    "water_status_no_change": "Stav vodomera sa nezmenil",
+    "water_status_stale": "Vodomer prestal posielať údaje",
+    "water_status_implausible": "Príliš veľa vody na jeden cyklus: nesprávna jednotka alebo vodomer?",
+    "water_status_purged": "Upravený cyklus: recorder už nemá odpočty vodomera",
+    "water_status_other": "Žiadny použiteľný odpočet vodomera",
+    "water_raw_note": "(rozdiel na vodomere {v}, nezapočítané)",
     "automation_off": "(vypnuté)",
     "ref_cycle_none": "Žiadny",
     "share_name": "Zobrazovať moje meno pri zdieľanom obsahu",
@@ -1493,7 +1516,7 @@
       "label": "Android kanál (dokončenie)"
     },
     "notify_finish_message": {
-      "doc": "Text odoslaný po dokončení cyklu. Premenné: {device}, {program}, {duration} (minúty), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed alebo force_stopped; prerušené cykly nič neposielajú). Pri akejkoľvek inej premennej sa použije predvolený text.",
+      "doc": "Text odoslaný po dokončení cyklu. Premenné: {device}, {program}, {duration} (minúty), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (voda cyklu, ak je nastavený vodomer), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed alebo force_stopped; prerušené cykly nič neposielajú). Pri akejkoľvek inej premennej sa použije predvolený text.",
       "label": "Správa pri dokončení"
     },
     "notify_finish_services": {
@@ -1647,6 +1670,26 @@
       "doc": "Ako často kontrola na pozadí hľadá zaseknuté senzory a vypršané časové limity. Predvolené 30 s.",
       "label": "Interval watchdog"
     },
+    "water_meter_entity": {
+      "doc": "Voliteľné. Kumulatívny vodomer (L, m³, gal alebo ft³). Každý cyklus uloží vodu spotrebovanú medzi svojím začiatkom a koncom. Len na čítanie: nikdy neovplyvňuje detekciu.",
+      "label": "Entita vodomera"
+    },
+    "water_flow_entity": {
+      "doc": "Voliteľné. Senzor prietoku vody (napr. L/min), zobrazený naživo počas cyklu. Len na zobrazenie.",
+      "label": "Entita prietoku vody"
+    },
+    "water_meter_dedicated": {
+      "doc": "Zapnuté, keď vodomer meria len tento spotrebič. Vypnuté: ide o vodomer celej domácnosti, takže voda cyklu je všetko, čo domácnosť spotrebovala počas jeho behu.",
+      "label": "Vodomer meria len tento spotrebič"
+    },
+    "water_price_entity": {
+      "doc": "Voliteľné. Senzor, entita number alebo input_number s cenou vody za objem (napr. EUR/m³); jednotka sa prepočíta. Má prednosť pred statickou cenou nižšie.",
+      "label": "Entita ceny vody"
+    },
+    "water_price_static": {
+      "doc": "Pevná cena vody, použitá, keď nie je nastavená entita ceny.",
+      "label": "Statická cena vody"
+    },
     "notify_milestone_message": {
       "doc": "Správa pre upozornenie na míľnik. Premenné šablóny: {device}, {cycle_count}.",
       "label": "Správa o míľniku"
@@ -1787,6 +1830,9 @@
     },
     "energy": {
       "label": "Energia"
+    },
+    "water": {
+      "label": "Voda"
     },
     "external_end_trigger": {
       "label": "Externý spúšť ukončenia"
@@ -2213,6 +2259,9 @@
     "duration_tip": "Celkový čas behu cyklu od začiatku do konca.",
     "energy_tip": "Celková spotrebovaná energia (kWh), vypočítaná z výkonu v čase.",
     "cost_tip": "Náklady na energiu za tento cyklus, pevne dané pri dokončení. So zapnutými Časovo váženými nákladmi sa každý okamih účtuje vlastnou cenou; inak cenou na konci. Na vyplnenie nastavte cenu v Nastaveniach.",
+    "water_tip": "Voda spotrebovaná medzi začiatkom a koncom cyklu, odčítaná z vodomera. Prejdením myšou na hodnotu zobrazíte jej náklady.",
+    "water_cost_tip": "Náklady na vodu: {cost}",
+    "water_household_tip": "Voda spotrebovaná domácnosťou počas cyklu (spoločný vodomer)",
     "flags_tip": "Komunitné príznaky a indikátory kvality dát",
     "cost_dynamic_tip": "Časovo vážené: účtované cenou platnou počas cyklu (efektívne {price} {cur}/kWh).",
     "dbg_conf": "Spoľ.",

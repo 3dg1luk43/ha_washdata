@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Συνολικό κόστος"
       },
+      "last_cycle_water": {
+        "name": "Νερό τελευταίου κύκλου"
+      },
+      "last_cycle_water_cost": {
+        "name": "Κόστος νερού τελευταίου κύκλου"
+      },
+      "total_water": {
+        "name": "Συνολική κατανάλωση νερού"
+      },
       "last_cycle_start": {
         "name": "Έναρξη τελευταίου κύκλου"
       }

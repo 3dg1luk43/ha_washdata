@@ -198,8 +198,10 @@ const _PALETTE = [
 // Each field: {key, label, type, unit?, step?, min?, max?, def?, hint?, doc?, opts?}
 // type: number | text | textarea | checkbox | select | entity | device | devicetype | list
 // `doc` is shown in a hover tooltip (condensed from SETTINGS_VISUALIZED.md).
+// `needs: key`: the field renders only while that setting has a value (#579). A
+// group's `revealWhen: [keys]` shows it whole in Basic once one of them has one.
 // Defined before _SETTINGS_SECTIONS because notification field docs reference it.
-const _NOTIFY_VARS = '{device}, {duration}, {duration_hm}, {minutes}, {finish_time}, {program}, {phase}, {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status}';
+const _NOTIFY_VARS = '{device}, {duration}, {duration_hm}, {minutes}, {finish_time}, {program}, {phase}, {energy_kwh}, {cost}, {water}, {time_finished}, {vs_typical}, {cycle_count}, {status}';
 const _SETTINGS_SECTIONS = [
   { id: 'basic', label: 'Basic', intro: 'Core identity and the essentials most setups need.', groups: [
     { sub: 'Device info', fields: [
@@ -234,6 +236,21 @@ const _SETTINGS_SECTIONS = [
         doc: 'Fixed price per kWh, used when no price entity is set.' },
       { key: 'energy_price_dynamic', label: 'Time-Weighted Cost', type: 'checkbox', def: true, basic: true,
         doc: 'Charge each cycle at the price at each moment it ran, instead of the price when it finished. Needs a price entity. Process History (Diagnostics) recosts older cycles.' },
+    ] },
+    // #579: read only, never feeds detection. The pickers are Advanced-only, but once
+    // either is set the group shows in Basic too (`revealWhen`); the other three show
+    // only while a meter is set (`needs`), hidden fields keep their stored values.
+    { sub: 'Water', revealWhen: ['water_meter_entity', 'water_flow_entity'], fields: [
+      { key: 'water_meter_entity', label: 'Water Meter Entity', type: 'entity', domain: 'sensor',
+        doc: 'Optional. A cumulative water meter (L, m³, gal or ft³). Each cycle stores the water used between its start and end. Read only: it never affects detection.' },
+      { key: 'water_flow_entity', label: 'Water Flow Entity', type: 'entity', domain: 'sensor',
+        doc: 'Optional. A water flow sensor (e.g. L/min), shown live while a cycle runs. Display only.' },
+      { key: 'water_meter_dedicated', label: 'Meter Measures Only This Appliance', type: 'checkbox', def: false, needs: 'water_meter_entity',
+        doc: 'On when the meter measures only this appliance. Off: it is a household meter, so a cycle\'s water is everything the house used while it ran.' },
+      { key: 'water_price_entity', label: 'Water Price Entity', type: 'entity', domains: ['sensor', 'number', 'input_number'], notWaterPrice: true, needs: 'water_meter_entity',
+        doc: 'Optional. Sensor, number or input_number with the water price per volume (e.g. EUR/m³); its unit is converted. It overrides the static price below.' },
+      { key: 'water_price_static', label: 'Static Water Price', type: 'number', step: 0.0001, min: 0, clearable: true, perVolume: true, needs: 'water_meter_entity',
+        doc: 'Fixed water price, used when no price entity is set.' },
     ] },
   ] },
   { id: 'detection', label: 'Detection', intro: 'How a cycle is detected as starting, running and finishing.', groups: [
@@ -422,7 +439,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_start_message', label: 'Start Message', type: 'textarea', def: '{device} started.',
         doc: "Body sent when a cycle starts. Template variables: {device}, {program}, {finish_time} (estimated finish, e.g. 14:30; ~14:30 is the device's typical run, used while no program is known). Any other variable falls back to the default text." },
       { key: 'notify_finish_message', label: 'Finish Message', type: 'textarea', def: '{device} finished. Duration: {duration} min.', basic: true,
-        doc: 'Body sent when a cycle finishes. Variables: {device}, {program}, {duration} (minutes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed or force_stopped; interrupted cycles send nothing). Any other variable falls back to the default text.' },
+        doc: 'Body sent when a cycle finishes. Variables: {device}, {program}, {duration} (minutes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (the cycle\'s water, with a water meter), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed or force_stopped; interrupted cycles send nothing). Any other variable falls back to the default text.' },
       { key: 'notify_pre_complete_message', label: 'Live Update Message', type: 'textarea', def: '{device}: Less than {minutes} minutes remaining.',
         doc: 'Text of each live progress update. Template variables: {device}, {program}, {minutes} (minutes left), {finish_time} (estimated finish, e.g. 14:30), {phase} (current phase; left out with a separator next to it while unknown). A new phase sends an update at once. Any other variable falls back to the default text.' },
       { key: 'notify_reminder_message', label: 'Pre-End Alert Message', type: 'textarea', def: '{device}: about {minutes} minutes left.',
@@ -490,6 +507,8 @@ for (const sec of _SETTINGS_SECTIONS) {
   const groups = sec.groups || [{ fields: sec.fields }];
   for (const grp of groups) for (const f of (grp.fields || [])) _FIELD_BY_KEY[f.key] = f;
 }
+// Settings that other fields `need` (#579): changing one may show or hide them.
+const _NEEDS_KEYS = new Set(Object.values(_FIELD_BY_KEY).map(f => f.needs).filter(Boolean));
 
 // Offline fallback defaults for the two Stage-1 matcher ratios the Playground
 // shows (the backend ships the real ones as pg_match_defaults).
@@ -618,6 +637,43 @@ function _nonPriceReason(id, vals, ctx) {
   return null;
 }
 
+// What proves an entity is a quantity, not a water price (#579). Mirrors
+// manager._water_price_entity_ok and signal_processing._VOLUME_LITRES - keep in step.
+const _NON_WATER_PRICE_DEVICE_CLASSES = new Set(['water', 'energy', 'power', 'gas', 'volume', 'volume_storage', 'volume_flow_rate']);
+const _VOLUME_UNITS = new Set(['l', 'liter', 'litre', 'liters', 'litres', 'ml', 'm³', 'm3', 'gal', 'ft³', 'ft3', 'ccf', 'mcf']);
+
+// Why the chosen Water Price Entity cannot be a water price, or null (#579): the
+// water meter or flow entity itself, a quantity's device class, a bare volume (a
+// meter), or a unit whose denominator is no volume. Only positive evidence, as the
+// backend refuses it (water_price_per_m3 reads no price from such a unit).
+function _nonWaterPriceReason(id, vals, ctx) {
+  if (!id) return null;
+  if (id === vals.water_meter_entity) {
+    return { msgKey: 'conflict.water_price_entity.meter', msgVars: {},
+      msgFb: 'This is the Water Meter Entity, not a price. Cycles would be costed at the meter reading; clear this field.' };
+  }
+  if (id === vals.water_flow_entity) {
+    return { msgKey: 'conflict.water_price_entity.flow', msgVars: {},
+      msgFb: 'This is the Water Flow Entity, not a price. Clear this field or pick a price entity.' };
+  }
+  const st = (ctx && ctx.stateOf) ? ctx.stateOf(id) : null;
+  if (!st) return null;
+  const attrs = st.attributes || {};
+  const dc = String(attrs.device_class == null ? '' : attrs.device_class).trim().toLowerCase();
+  if (_NON_WATER_PRICE_DEVICE_CLASSES.has(dc)) {
+    return { msgKey: 'conflict.water_price_entity.device_class', msgVars: {dc},
+      msgFb: `This entity measures ${dc}, not a water price. Clear this field or pick a price entity.` };
+  }
+  const unit = String(attrs.unit_of_measurement == null ? '' : attrs.unit_of_measurement).trim();
+  const parts = unit.toLowerCase().split('/').map(x => x.replace(/\s+/g, ''));
+  const bad = unit && (parts.length > 2 || (parts.length === 1 ? _VOLUME_UNITS.has(parts[0]) : !_VOLUME_UNITS.has(parts[1])));
+  if (bad) {
+    return { msgKey: 'conflict.water_price_entity.unit', msgVars: {unit},
+      msgFb: `This entity reads in ${unit}, not a price per volume (e.g. EUR/m³). Clear this field or pick a price entity.` };
+  }
+  return null;
+}
+
 // Units and device classes of an energy counter (#481). Mirrors const.ENERGY_UNITS /
 // ENERGY_DEVICE_CLASSES - keep in step.
 const _ENERGY_DEVICE_CLASSES = new Set(['energy', 'energy_storage']);
@@ -649,6 +705,13 @@ const _SETTING_CONFLICTS = [
     keys: ['energy_price_entity', 'energy_sensor', 'power_sensor'],
     check: (v, ctx) => _nonPriceReason(v.energy_price_entity, v, ctx) != null,
     fieldErrors: (v, ctx) => ({ energy_price_entity: _nonPriceReason(v.energy_price_entity, v, ctx) }),
+  },
+  {
+    // #579: the water price entity is the meter, the flow sensor or another quantity.
+    // Only while a meter is set: without one the field is not shown.
+    keys: ['water_price_entity', 'water_meter_entity', 'water_flow_entity'],
+    check: (v, ctx) => _optIsSet(v.water_meter_entity) && _nonWaterPriceReason(v.water_price_entity, v, ctx) != null,
+    fieldErrors: (v, ctx) => ({ water_price_entity: _nonWaterPriceReason(v.water_price_entity, v, ctx) }),
   },
   {
     // #481: the Power Sensor is an energy counter (kWh), which never reads as power.
@@ -895,6 +958,7 @@ const _CSS = `
 .wd-stat { background: var(--secondary-background-color); border-radius: var(--wd-radius-md); padding: 14px 10px; text-align: center; }
 .wd-stat-val { font-size: 1.5em; font-weight: 600; line-height: 1.1; }
 .wd-stat-lbl { margin-top: 5px; font-size: var(--wd-font-xs); color: var(--secondary-text-color); }
+.wd-stat-water .wd-stat-val { font-size: 1.1em; line-height: 1.35; }
 .wd-prog-bg { background: var(--secondary-background-color); border-radius: 6px; height: 10px; overflow: hidden; }
 .wd-prog-fill { height: 100%; background: var(--primary-color); border-radius: 6px; transition: width .6s ease; }
 .wd-prog-row { display: flex; justify-content: space-between; margin-top: 6px; font-size: var(--wd-font-sm); color: var(--secondary-text-color); }
@@ -2043,6 +2107,12 @@ function _artifactLabel(type, t) {
 // "Door & Pause" → "door_pause", "Auto-Labeling" → "auto_labeling", etc.
 function _slugSub(s) {
   return s.toLowerCase().replace(/[\s&/\-]+/g, '_').replace(/^_+|_+$/g, '').replace(/_+/g, '_');
+}
+// Litres in one US gallon (#579: water shows in gal when HA uses US customary units).
+const _L_PER_GAL = 3.785411784;
+// Whether an option has a value a `needs` / `revealWhen` rule counts as set.
+function _optIsSet(v) {
+  return v !== undefined && v !== null && v !== false && String(v).trim() !== '';
 }
 
 // Normalise a device name for a ?device= deep link (#428): fold case and
@@ -5377,6 +5447,17 @@ class HaWashdataPanel extends HTMLElement {
     this._optEditRev[key] = (this._optEditRev[key] || 0) + 1;
   }
 
+  // A setting other fields `need` (#579) was set or cleared: re-render, keeping the
+  // form's edits, so its dependent fields appear or go (as the brand picker does).
+  _refreshFieldNeeds(e) {
+    const el = e && e.target && e.target.closest ? e.target.closest('[data-opt]') : null;
+    const key = el && el.dataset.opt;
+    if (!key || !_NEEDS_KEYS.has(key)) return;
+    const now = el.type === 'checkbox' ? el.checked : _optIsSet(el.value);
+    // _editedOpts() still holds the value the form was rendered with.
+    if (now !== _optIsSet(this._editedOpts()[key])) this._renderPreservingFormEdits();
+  }
+
   // Snapshot the cycle-detail Review form into the modal state so any re-render
   // (e.g. toggling a comparison overlay, which triggers an async envelope fetch)
   // keeps unsaved profile/quality/golden/tags/notes. Mirrors the reads in the
@@ -5600,6 +5681,58 @@ class HaWashdataPanel extends HTMLElement {
   _statusRunning(dev) {
     const state = dev.is_user_paused ? 'user_paused' : (dev.detector_state || 'unknown');
     return !!dev.recording || _ACTIVE_STATES.includes(state);
+  }
+
+  // #579: HA's unit system decides how water reads; it is stored in litres either way.
+  _usGallons() {
+    const us = this._hass && this._hass.config && this._hass.config.unit_system;
+    return !!us && us.volume === 'gal';
+  }
+
+  // Litres (L/min with `perMin`) in the user's volume unit: "47.4 L", "3.3 gal/min".
+  _fmtWater(litres, dec = 1, perMin = false) {
+    const n = Number(litres);
+    if (litres == null || !isFinite(n)) return '-';
+    const gal = this._usGallons();
+    return `${_fmtNum(gal ? n / _L_PER_GAL : n, dec)} ${gal ? 'gal' : 'L'}${perMin ? '/min' : ''}`;
+  }
+
+  // A running cycle's live water (#579), plain text: the flow and the litres since the
+  // cycle started, from the device's `water` factors and the entities' states in hass.
+  // Each part only when its entity, factor and a numeric state exist, and the entity
+  // still reads in the unit its factor was made for; '' for neither.
+  _waterLiveText(w) {
+    if (!w) return '';
+    const states = (this._hass && this._hass.states) || {};
+    const num = (id, unit) => {
+      const st = id ? states[id] : null;
+      if (!st || st.state == null || String(st.state).trim() === '') return null;
+      const u = st.attributes && typeof st.attributes.unit_of_measurement === 'string' ? st.attributes.unit_of_measurement : null;
+      if (u !== (unit == null ? null : unit)) return null;
+      const n = Number(st.state);
+      return isFinite(n) ? n : null;
+    };
+    const parts = [];
+    const flow = w.flow_factor != null ? num(w.flow_entity, w.flow_unit) : null;
+    if (flow != null) parts.push(this._fmtWater(flow * w.flow_factor, 1, true));
+    const meter = (w.meter_factor != null && w.start_l != null) ? num(w.meter_entity, w.meter_unit) : null;
+    // Negative: the meter was reset or replaced mid-cycle. No figure rather than a wrong one.
+    const soFar = meter != null ? Math.round((meter * w.meter_factor - w.start_l) * 10) / 10 : null;
+    if (soFar != null && soFar >= 0) parts.push(this._tText('lbl.water_so_far', { v: this._fmtWater(Math.abs(soFar), 0) }, '{v} so far'));
+    return parts.join(' · ');
+  }
+
+  // Why a cycle has no water figure (#579 `water_status`), plain text; '' for ok or none.
+  _waterStatusReason(status) {
+    if (!status || status === 'ok') return '';
+    if (status === 'missing') return this._tText('lbl.water_status_missing', {}, 'A meter reading was missing');
+    if (status === 'unit') return this._tText('lbl.water_status_unit', {}, 'The meter\'s unit is not a volume');
+    if (status === 'reset') return this._tText('lbl.water_status_reset', {}, 'The meter was reset during the cycle');
+    if (status === 'no_change') return this._tText('lbl.water_status_no_change', {}, 'The meter did not move');
+    if (status === 'stale') return this._tText('lbl.water_status_stale', {}, 'The meter had stopped reporting');
+    if (status === 'implausible') return this._tText('lbl.water_status_implausible', {}, 'Too much water for one cycle: a wrong unit or meter?');
+    if (status === 'purged') return this._tText('lbl.water_status_purged', {}, 'Edited cycle: the recorder no longer has the meter\'s readings');
+    return this._tText('lbl.water_status_other', {}, 'No usable meter reading');
   }
 
   _refreshProgramMismatch() {
@@ -6080,6 +6213,12 @@ class HaWashdataPanel extends HTMLElement {
       return `<div class="wd-badge wd-door-badge" data-door="${open ? 'open' : 'closed'}" style="color:${c};background:color-mix(in srgb, ${c} 13%, transparent);margin-left:6px">${open ? this._t('status.door_open', {}, 'Door open') : this._t('status.door_closed', {}, 'Door closed')}</div>`;
     })();
 
+    // #579: live water while a cycle runs, only with something to show.
+    const waterTxt = isRunning ? this._waterLiveText(dev.water) : '';
+    const waterTileHtml = waterTxt
+      ? `<div class="wd-stat wd-stat-water" data-water-tile><div class="wd-stat-val">${_esc(waterTxt)}</div><div class="wd-stat-lbl">${this._t('lbl.water', {}, 'Water')}</div></div>`
+      : '';
+
     // While a cycle runs its live card comes first; otherwise the question does.
     return `
       ${attnHtml}
@@ -6098,6 +6237,7 @@ class HaWashdataPanel extends HTMLElement {
           <div class="wd-stat"><div class="wd-stat-val">${_fmtPower(dev.current_power_w)}</div><div class="wd-stat-lbl">${this._t('lbl.power', {}, 'Power')}</div></div>
           <div class="wd-stat"><div class="wd-stat-val">${prog != null ? _fmtNum(prog, 0) + '%' : '-'}</div><div class="wd-stat-lbl">${this._t('lbl.progress', {}, 'Progress')}</div></div>
           <div class="wd-stat"><div class="wd-stat-val">${_fmtDuration(rem)}</div><div class="wd-stat-lbl">${this._t('lbl.remaining', {}, 'Remaining')}</div></div>
+          ${waterTileHtml}
         </div>
         ${progressHtml}
         ${this._htmlPhaseTimeline(dev, prog, isRunning)}
@@ -6375,6 +6515,7 @@ class HaWashdataPanel extends HTMLElement {
       duration: c => c.duration,
       energy: c => c.energy_kwh != null ? c.energy_kwh : (c.energy_wh != null ? c.energy_wh / 1000 : null),
       cost: c => c.cost != null ? c.cost : -1,
+      water: c => (c.water_l != null && (!c.water_status || c.water_status === 'ok')) ? c.water_l : -1,
       status: c => c.status || 'completed',
       profile: c => (c.profile_name || c.matched_profile || '￿').toLowerCase(),
     };
@@ -6445,6 +6586,20 @@ class HaWashdataPanel extends HTMLElement {
       }
       return txt;
     };
+    // #579: a Water column only once a loaded cycle carries a water reading.
+    const showWater = allCycles.some(c => c.water_l != null || c.water_status);
+    const waterCell = c => {
+      // Only `ok` is a figure; another status may carry a raw difference, never shown here.
+      const reason = this._waterStatusReason(c.water_status);
+      if (reason) return `<span data-water-na title="${_esc(reason)}" style="border-bottom:1px dotted var(--secondary-text-color)">-</span>`;
+      if (c.water_l == null) return '-';
+      const tip = [
+        c.water_cost != null ? this._tText('col.water_cost_tip', { cost: _fmtCost(c.water_cost, cur) }, 'Water cost: {cost}') : '',
+        c.water_scope === 'household' ? this._tText('col.water_household_tip', {}, 'Household water used during the cycle (shared meter)') : '',
+      ].filter(Boolean).join('\n');
+      const txt = _esc(this._fmtWater(c.water_l, 1));
+      return tip ? `<span title="${_esc(tip)}" style="border-bottom:1px dotted var(--secondary-text-color)">${txt}</span>` : txt;
+    };
     const rows = cycles.map(c => {
       const prog = c.profile_name || c.matched_profile;
       const sim = c.match_confidence != null ? c.match_confidence : null;
@@ -6465,6 +6620,7 @@ class HaWashdataPanel extends HTMLElement {
         <td class="wd-tc-num">${_fmtDuration(c.duration)}</td>
         <td class="wd-tc-num">${kwh != null ? _fmtEnergy(kwh) : '-'}</td>
         <td class="wd-tc-num">${costCell(c)}</td>
+        ${showWater ? `<td class="wd-tc-num" data-water-cell>${waterCell(c)}</td>` : ''}
         <td class="wd-tc-num">${sim != null ? _fmtNum(sim, 2) : '-'}</td>
       </tr>`;
     }).join('');
@@ -6478,6 +6634,7 @@ class HaWashdataPanel extends HTMLElement {
       ${_th(this._t('lbl.duration', {}, 'Duration'), 'duration', col === 'duration', dir, 'cycsort', 'right', this._t('col.duration_tip', {}, 'Total cycle run time from start to end.'))}
       ${_th(this._t('lbl.energy', {}, 'Energy'), 'energy', col === 'energy', dir, 'cycsort', 'right', this._t('col.energy_tip', {}, 'Total energy used (kWh), computed from power over time.'))}
       ${_th(this._t('lbl.cost', {}, 'Cost'), 'cost', col === 'cost', dir, 'cycsort', 'right', this._t('col.cost_tip', {}, 'Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.'))}
+      ${showWater ? _th(this._t('lbl.water', {}, 'Water'), 'water', col === 'water', dir, 'cycsort', 'right', this._tText('col.water_tip', {}, 'Water used between the cycle\'s start and end, read from the water meter. Hover a value for its cost.')) : ''}
       ${_th(this._t('lbl.similarity', {}, 'Similarity'), 'confidence', col === 'confidence', dir, 'cycsort', 'right', this._t('col.similarity_tip', {}, 'How closely the cycle\'s power curve, length and energy resemble the program\'s, from 0 to 1 (not the chance that the program is right).'))}
     </tr></thead>`;
 
@@ -6566,6 +6723,8 @@ class HaWashdataPanel extends HTMLElement {
       ? ` · ${this._t('lbl.energy_total', {v: _html(`<strong>${_esc(_fmtEnergy(p.avg_energy * p.cycle_count))}</strong>`)}, '{v} total')}` : '';
     const cur = (this._hass && this._hass.config && this._hass.config.currency) || '';
     const cost = p.avg_cost != null ? ` · ${this._t('lbl.avg_cost', {}, 'Avg')} ${_fmtCost(p.avg_cost, cur)}/${this._t('lbl.per_cycle_short', {}, 'cycle')}` : '';
+    // #579: average water per cycle, with a water meter.
+    const water = p.avg_water_l != null ? ` · <span data-prof-water>${this._t('lbl.energy_per_cycle', {v: this._fmtWater(p.avg_water_l, 0)}, '{v}/cycle')}</span>` : '';
     const h = (this._profileHealth || {})[p.name];
     const t = (this._profileTrends || {})[p.name];
     const poorAdv = this._profileAdvisory(p.name, 'poor_health');
@@ -6642,7 +6801,7 @@ class HaWashdataPanel extends HTMLElement {
             ${spark}
           </div>
           ${badges ? `<div class="wd-profile-badges">${badges}</div>` : ''}
-          <div class="wd-profile-meta">${this._t('lbl.n_cycles', {n: p.cycle_count || 0}, '{n} cycles')} · ${dur}${energy}${total}${cost}</div>
+          <div class="wd-profile-meta">${this._t('lbl.n_cycles', {n: p.cycle_count || 0}, '{n} cycles')} · ${dur}${energy}${total}${cost}${water}</div>
         </button>
       </div>`;
   }
@@ -6833,12 +6992,29 @@ class HaWashdataPanel extends HTMLElement {
   // F2: whether a schema field is visible under the current disclosure level.
   // Advanced shows everything; Basic shows only fields flagged `basic: true`.
   // Purely a visibility filter — hidden fields keep their stored values.
-  _settingFieldVisible(f) {
+  _settingFieldVisible(f, grp) {
     // Internal tuning (audit UI-02): set by the integration and its suggestions,
     // so it is shown only on request, when the device has its own value, or when
     // it carries a conflict or a suggestion - never silently out of reach.
     if (f.internal && !this._pref('show_internal', false) && !(this._internalReveal || new Set()).has(f.key)) return false;
-    return this._settingsLevel() === 'advanced' || !!f.basic;
+    return this._settingsLevel() === 'advanced' || !!f.basic || this._groupRevealed(grp);
+  }
+
+  // A group with `revealWhen: [keys]` shows whole in Basic once one of those keys
+  // has a value, saved or pending, or was edited (#579: the Water group). An edit
+  // keeps it, so clearing the last entity in Basic does not pull the group away.
+  _groupRevealed(grp) {
+    if (!grp || !Array.isArray(grp.revealWhen)) return false;
+    const o = this._editedOpts();
+    const pending = this._pendingSettings || {};
+    return grp.revealWhen.some(k => _optIsSet(o[k]) || Object.prototype.hasOwnProperty.call(pending, k));
+  }
+
+  // A field with `needs: key` renders only while that key has a value in the form
+  // (#579); unrendered, it is not submitted, so it keeps its stored value. Editing
+  // the key re-renders the form when that flips (_refreshFieldNeeds).
+  _fieldNeedsMet(f, o) {
+    return !f.needs || _optIsSet((o || this._editedOpts())[f.needs]);
   }
 
   // Internal fields that must stay visible whatever the toggle says: a value of
@@ -6864,7 +7040,7 @@ class HaWashdataPanel extends HTMLElement {
   // sections that would render empty in Basic mode.
   _secHasBasicFields(sec) {
     const fields = sec.fields || (sec.groups || []).flatMap(g => g.fields || []);
-    return fields.some(f => f.basic);
+    return fields.some(f => f.basic) || (sec.groups || []).some(g => this._groupRevealed(g));
   }
 
   _htmlSettings() {
@@ -7035,6 +7211,7 @@ class HaWashdataPanel extends HTMLElement {
   // then render it. Returns '' for fields hidden by device-type gating.
   _renderField(f, o) {
     if (f.onlyDeviceType && (o.device_type || 'washing_machine') !== f.onlyDeviceType) return '';
+    if (!this._fieldNeedsMet(f, o)) return '';
     if (f.type === 'storebrand' || f.type === 'storemodel') return this._renderStorePicker(f, o);
     let value = o[f.key];
     // Prefer a device-resolved default from the backend (#396: cadence settings
@@ -7059,6 +7236,8 @@ class HaWashdataPanel extends HTMLElement {
       const ids = Object.keys(states)
         .filter(e => !domains || domains.some(d => e.startsWith(d + '.')))
         .filter(e => !f.notPrice || _nonPriceReason(e, o, this._conflictCtx()) == null)
+        // `notWaterPrice` drops the water meter and flow entities and any volume (#579).
+        .filter(e => !f.notWaterPrice || _nonWaterPriceReason(e, o, this._conflictCtx()) == null)
         // `notEnergy` drops energy counters (kWh) from the Power Sensor picker (#481).
         .filter(e => !f.notEnergy || _energyCounterReason(e, this._conflictCtx()) == null)
         .sort().slice(0, 500);
@@ -7103,6 +7282,8 @@ class HaWashdataPanel extends HTMLElement {
         `Changed from ${_chgVal(chg.old)} to ${_chgVal(chg.new)} on ${_fmtDate(chg.timestamp)}`);
     }
     const tf = Object.assign({}, f, { label: this._t('setting.' + f.key + '.label', {}, f.label || ''), doc: f.doc != null ? this._t('setting.' + f.key + '.doc', {}, f.doc) : f.doc });
+    // A price per volume follows HA's unit system (#579): per m³, or per gal on US units.
+    if (f.perVolume) tf.unit = this._usGallons() ? this._tText('lbl.water_per_gal', {}, 'per gal') : this._tText('lbl.water_per_m3', {}, 'per m³');
     return _field(tf, value, extra);
   }
 
@@ -8250,7 +8431,7 @@ class HaWashdataPanel extends HTMLElement {
     if (sec.id === 'notifications') {
       const varsHint = `<p class="wd-info" style="margin-bottom:16px">${this._t('msg.notify_services_hint', {entity: _html('<code>notify.&lt;name&gt;</code>'), vars: _html('<code>' + _esc(_NOTIFY_VARS) + '</code>')}, 'Add {entity} services to each list below. Template variables: {vars}.')}</p>`;
       const groups = sec.groups.map(grp => {
-        const fields = (grp.fields || []).filter(f => this._settingFieldVisible(f)).map(f => this._renderField(f, o)).filter(Boolean).join('');
+        const fields = (grp.fields || []).filter(f => this._settingFieldVisible(f, grp)).map(f => this._renderField(f, o)).filter(Boolean).join('');
         return fields ? `<div class="wd-subhead">${_esc(this._t('setting_group.' + _slugSub(grp.sub) + '.label', {}, grp.sub))}</div><div class="wd-form-grid">${fields}</div>` : '';
       }).join('');
       return `${varsHint}${groups}`;
@@ -8259,7 +8440,7 @@ class HaWashdataPanel extends HTMLElement {
     if (sec.groups) {
       const groups = sec.groups.map(grp => {
         const sub = grp.sub ? `<div class="wd-subhead">${_esc(this._t('setting_group.' + _slugSub(grp.sub) + '.label', {}, grp.sub))}</div>` : '';
-        const fields = (grp.fields || []).filter(f => this._settingFieldVisible(f)).map(f => this._renderField(f, o)).filter(Boolean).join('');
+        const fields = (grp.fields || []).filter(f => this._settingFieldVisible(f, grp)).map(f => this._renderField(f, o)).filter(Boolean).join('');
         return fields ? `${sub}<div class="wd-form-grid">${fields}</div>` : '';
       }).join('');
       return `${intro}${trainCard}${groups}`;
@@ -8291,7 +8472,8 @@ class HaWashdataPanel extends HTMLElement {
     let count = 0;
     for (const sec of sections) {
       const secFields = sec.fields || (sec.groups || []).flatMap(g => g.fields || []);
-      const hits = secFields.filter(match);
+      // An unmet `needs` field renders nothing; keep it out of the count too.
+      const hits = secFields.filter(f => match(f) && this._fieldNeedsMet(f, o));
       if (!hits.length) continue;
       const rendered = hits.map(f => this._renderField(f, o)).filter(Boolean).join('');
       if (!rendered) continue;
@@ -8322,7 +8504,7 @@ class HaWashdataPanel extends HTMLElement {
     let out = '';
     for (const sec of sections) {
       const secFields = sec.fields || (sec.groups || []).flatMap(g => g.fields || []);
-      const hits = secFields.filter(f => sugKeys.has(f.key));
+      const hits = secFields.filter(f => sugKeys.has(f.key) && this._fieldNeedsMet(f, o));
       if (!hits.length) continue;
       const rendered = hits.map(f => this._renderField(f, o)).filter(Boolean).join('');
       if (!rendered) continue;
@@ -12649,6 +12831,24 @@ class HaWashdataPanel extends HTMLElement {
     });
   }
 
+  // #579: the cycle's water in the inspector (get_cycle_power_data's water fields), ''
+  // for a cycle without any. A shared meter says so in the title. A status other than
+  // ok reads Unavailable with its reason, and a raw difference only as a muted note.
+  _htmlCycleWaterKv(c) {
+    if (!c || (c.water_l == null && !c.water_status)) return '';
+    const title = c.water_scope === 'appliance'
+      ? this._t('lbl.water', {}, 'Water')
+      : this._t('lbl.water_household_cycle', {}, 'Household water during this cycle');
+    const reason = this._waterStatusReason(c.water_status);
+    const curr = (this._hass && this._hass.config && this._hass.config.currency) || '';
+    const val = (reason || c.water_l == null)
+      ? this._t('lbl.water_unavailable', {}, 'Unavailable')
+      : _esc(this._fmtWater(c.water_l, 1) + (c.water_cost != null ? ` · ${_fmtCost(c.water_cost, curr)}` : ''));
+    const raw = reason && c.water_l != null
+      ? ` ${this._t('lbl.water_raw_note', { v: this._fmtWater(c.water_l, 1) }, '(meter difference {v}, not counted)')}` : '';
+    return `<div class="wd-kv-item" data-cyc-water><div class="wd-kv-val" style="font-size:.95em">${val}</div><div class="wd-kv-lbl">${title}</div>${reason ? `<div class="wd-kv-lbl" data-water-reason style="opacity:.8">${_esc(reason)}${raw}</div>` : ''}</div>`;
+  }
+
   // Interactive cycle inspector: view / trim / split.
   _htmlCycleModal(m) {
     if (!m.loaded) {
@@ -12676,6 +12876,7 @@ class HaWashdataPanel extends HTMLElement {
       <div class="wd-kv-item"><div class="wd-kv-val">${_fmtEnergy(kwh)}</div><div class="wd-kv-lbl">${this._t('lbl.energy', {}, 'Energy')}</div></div>
       <div class="wd-kv-item"><div class="wd-kv-val" style="font-size:.95em">${_esc(cur.profile_name || this._t('lbl.unlabelled', {}, 'Unlabelled'))}</div><div class="wd-kv-lbl">${this._t('lbl.profile', {}, 'Profile')}</div></div>
       <div class="wd-kv-item"><div class="wd-kv-val" style="font-size:.95em">${_esc(cur.status ? this._cycleStatusLabel(cur.status) : '-')}</div><div class="wd-kv-lbl">${this._t('lbl.status', {}, 'Status')}</div></div>
+      ${this._htmlCycleWaterKv(cur)}
     </div>`;
     // Does this cycle still need a review? (mirrors the Cycles-list badge, so a
     // user who saw the "needs review" dot there knows to click Review here.)
@@ -12993,6 +13194,11 @@ class HaWashdataPanel extends HTMLElement {
             <div class="wd-sg-h">${this._t('lbl.avg_cost', {}, 'Avg cost')}</div>
             <div class="wd-sg-main">${_fmtCost(st.avg_cost, cur)}<span>${this._t('stat.avg', {}, 'avg')}</span></div>
             <div class="wd-sg-sub">${this._t('stat.total', {v: _fmtCost(st.total_cost, cur)}, 'total {v}')}</div>
+          </div>` : ''}
+          ${st.water_n > 0 ? `<div class="wd-sg" data-prof-water-stats>
+            <div class="wd-sg-h">${this._t('lbl.water', {}, 'Water')}</div>
+            <div class="wd-sg-main">${_esc(this._fmtWater(st.avg_water_l, 1))}<span>${this._t('stat.avg', {}, 'avg')}</span></div>
+            <div class="wd-sg-sub">${this._t('stat.min', {v: this._fmtWater(st.min_water_l, 1)}, 'min {v}')} · ${this._t('stat.max', {v: this._fmtWater(st.max_water_l, 1)}, 'max {v}')} · ${this._t('stat.total', {v: this._fmtWater(st.total_water_l, 0)}, 'total {v}')}${st.avg_water_cost != null ? `<br>${this._t('lbl.avg_cost', {}, 'Avg cost')} ${_fmtCost(st.avg_water_cost, cur)}` : ''}</div>
           </div>` : ''}
           <div class="wd-sg">
             <div class="wd-sg-h">${this._t('lbl.activity', {}, 'Activity')}</div>
@@ -14332,7 +14538,7 @@ class HaWashdataPanel extends HTMLElement {
       settingsForm.addEventListener('submit', e => e.preventDefault());
       // Live conflict validation: re-check on any field change.
       settingsForm.addEventListener('input', (e) => { syncColorField(e); markDirty(e); this._liveValidateSettings(sr); });
-      settingsForm.addEventListener('change', (e) => { syncColorField(e); markDirty(e); this._liveValidateSettings(sr); });
+      settingsForm.addEventListener('change', (e) => { syncColorField(e); markDirty(e); this._liveValidateSettings(sr); this._refreshFieldNeeds(e); });
       // Clear button on a colour field: blank means "platform default".
       settingsForm.addEventListener('click', e => {
         const btn = e.target.closest && e.target.closest('.wd-color-clear');

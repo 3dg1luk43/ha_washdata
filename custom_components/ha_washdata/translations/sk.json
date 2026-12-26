@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Celkové náklady"
       },
+      "last_cycle_water": {
+        "name": "Voda posledného cyklu"
+      },
+      "last_cycle_water_cost": {
+        "name": "Náklady na vodu posledného cyklu"
+      },
+      "total_water": {
+        "name": "Celková spotreba vody"
+      },
       "last_cycle_start": {
         "name": "Začiatok posledného cyklu"
       }

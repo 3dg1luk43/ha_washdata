@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Bendra kaina"
       },
+      "last_cycle_water": {
+        "name": "Paskutinio ciklo vanduo"
+      },
+      "last_cycle_water_cost": {
+        "name": "Paskutinio ciklo vandens kaina"
+      },
+      "total_water": {
+        "name": "Bendras vandens suvartojimas"
+      },
       "last_cycle_start": {
         "name": "Paskutinio ciklo pradžia"
       }

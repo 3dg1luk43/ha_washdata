@@ -22,6 +22,7 @@
       "unload_episode": null,
       "end_label_pending": false,
       "cycle_token": null,
+      "water": null,
       "manual_program": false,
       "armed_program": null,
       "envelope_position": null,

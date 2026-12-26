@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Cost total"
       },
+      "last_cycle_water": {
+        "name": "Apa ultimului ciclu"
+      },
+      "last_cycle_water_cost": {
+        "name": "Costul apei ultimului ciclu"
+      },
+      "total_water": {
+        "name": "Apă totală"
+      },
       "last_cycle_start": {
         "name": "Începutul ultimului ciclu"
       }

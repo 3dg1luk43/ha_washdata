@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Całkowity koszt"
       },
+      "last_cycle_water": {
+        "name": "Woda ostatniego cyklu"
+      },
+      "last_cycle_water_cost": {
+        "name": "Koszt wody ostatniego cyklu"
+      },
+      "total_water": {
+        "name": "Całkowite zużycie wody"
+      },
       "last_cycle_start": {
         "name": "Początek ostatniego cyklu"
       }

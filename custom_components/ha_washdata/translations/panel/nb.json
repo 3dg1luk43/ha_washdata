@@ -15,6 +15,7 @@
     "stalled": "Stoppet opp",
     "door_open": "Dør åpen",
     "door_closed": "Dør lukket",
+    "water_so_far": "{v} så langt",
     "remaining": "gjenstår",
     "progress": "fremdrift",
     "show_time_remaining": "Vis gjenstående tid",
@@ -71,6 +72,7 @@
       "show_energy": "Vis energi og kostnad",
       "show_anomaly": "Vis varsel om lang kjøring",
       "show_door": "Vis dør",
+      "show_water": "Vis vann",
       "show_sparkline": "Vis sanntids effektgraf",
       "buttons": "Handlingsknapper",
       "program_entity": "Programentitet (overstyr)",
@@ -358,6 +360,12 @@
       "energy_sensor": "Dette er apparatets Energimåler, ikke en pris. Sykluser ville blitt beregnet til måleravlesningen per kWh; tøm dette feltet.",
       "device_class": "Denne enheten måler {dc}, ikke en pris per kWh. Tøm dette feltet, eller velg en enhet som oppgir en pris.",
       "unit": "Denne enheten måler i {unit}, ikke en pris per kWh. Tøm dette feltet, eller velg en enhet som oppgir en pris."
+    },
+    "water_price_entity": {
+      "meter": "Dette er Vannmålerenheten, ikke en pris. Sykluser ville blitt beregnet til måleravlesningen; tøm dette feltet.",
+      "flow": "Dette er Vannstrømningsenheten, ikke en pris. Tøm dette feltet, eller velg en enhet som oppgir en pris.",
+      "device_class": "Denne enheten måler {dc}, ikke en vannpris. Tøm dette feltet, eller velg en enhet som oppgir en pris.",
+      "unit": "Denne enheten måler i {unit}, ikke en pris per volum (f.eks. EUR/m³). Tøm dette feltet, eller velg en enhet som oppgir en pris."
     },
     "pump_stuck": {
       "duration": "Må være under Tid uten oppdatering ({to} s) slik at alarmen for fastsittende pumpe kan utløses først",
@@ -741,6 +749,21 @@
     "n_cycles_other": "{n} sykluser",
     "energy_per_cycle": "{v}/syklus",
     "energy_total": "{v} totalt",
+    "water": "Vann",
+    "water_so_far": "{v} så langt",
+    "water_per_m3": "per m³",
+    "water_per_gal": "per gal",
+    "water_household_cycle": "Husstandens vannforbruk under denne syklusen",
+    "water_unavailable": "Utilgjengelig",
+    "water_status_missing": "En måleravlesning manglet",
+    "water_status_unit": "Målerens enhet er ikke et volum",
+    "water_status_reset": "Måleren ble nullstilt under syklusen",
+    "water_status_no_change": "Målerstanden endret seg ikke",
+    "water_status_stale": "Måleren hadde sluttet å rapportere",
+    "water_status_implausible": "For mye vann for én syklus: feil enhet eller måler?",
+    "water_status_purged": "Redigert syklus: recorderen har ikke lenger målerens avlesninger",
+    "water_status_other": "Ingen brukbar måleravlesning",
+    "water_raw_note": "(målerdifferanse {v}, ikke medregnet)",
     "automation_off": "(av)",
     "ref_cycle_none": "Ingen",
     "share_name": "Vis navnet mitt på det jeg deler",
@@ -1475,7 +1498,7 @@
       "label": "Android-kanal (slutt)"
     },
     "notify_finish_message": {
-      "doc": "Tekst som sendes når en syklus er ferdig. Variabler: {device}, {program}, {duration} (minutter), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed eller force_stopped; avbrutte sykluser sender ingenting). Med andre variabler brukes standardteksten.",
+      "doc": "Tekst som sendes når en syklus er ferdig. Variabler: {device}, {program}, {duration} (minutter), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (syklusens vann, med en vannmåler), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed eller force_stopped; avbrutte sykluser sender ingenting). Med andre variabler brukes standardteksten.",
       "label": "Sluttmelding"
     },
     "notify_finish_services": {
@@ -1629,6 +1652,26 @@
       "doc": "Hvor ofte bakgrunnssjekken ser etter fastlåste sensorer og tidsavbrudd. Standard 30 s.",
       "label": "Vokter-intervall"
     },
+    "water_meter_entity": {
+      "doc": "Valgfritt. En kumulativ vannmåler (L, m³, gal eller ft³). Hver syklus lagrer vannet som ble brukt mellom start og slutt. Leses bare: påvirker aldri deteksjonen.",
+      "label": "Vannmålerenhet"
+    },
+    "water_flow_entity": {
+      "doc": "Valgfritt. En vannstrømningssensor (f.eks. L/min), vist i sanntid mens en syklus kjører. Bare visning.",
+      "label": "Vannstrømningsenhet"
+    },
+    "water_meter_dedicated": {
+      "doc": "På når måleren bare måler dette apparatet. Av: det er en måler for hele husstanden, så syklusens vann er alt huset brukte mens den kjørte.",
+      "label": "Måleren måler bare dette apparatet"
+    },
+    "water_price_entity": {
+      "doc": "Valgfritt. Sensor, nummer eller input_number med vannprisen per volum (f.eks. EUR/m³); enheten regnes om. Den går foran den statiske prisen nedenfor.",
+      "label": "Vannprisenhet"
+    },
+    "water_price_static": {
+      "doc": "Fast vannpris, brukt når ingen prisenhet er angitt.",
+      "label": "Statisk vannpris"
+    },
     "notify_milestone_message": {
       "doc": "Melding for milepælvarselet. Malvariabler: {device}, {cycle_count}.",
       "label": "Milepælmelding"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Energi"
+    },
+    "water": {
+      "label": "Vann"
     },
     "external_end_trigger": {
       "label": "Ekstern slutt-utløser"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Total kjøretid for syklusen fra start til slutt.",
     "energy_tip": "Totalt energiforbruk (kWh), beregnet fra effekt over tid.",
     "cost_tip": "Energikostnad for denne syklusen, låst ved fullføring. Med Tidsvektet kostnad på beregnes hvert øyeblikk til sin egen pris; ellers til prisen ved slutten. Angi en pris under Innstillinger for å fylle ut dette.",
+    "water_tip": "Vann brukt mellom syklusens start og slutt, lest fra vannmåleren. Hold pekeren over en verdi for å se kostnaden.",
+    "water_cost_tip": "Vannkostnad: {cost}",
+    "water_household_tip": "Husstandens vannforbruk under syklusen (delt måler)",
     "flags_tip": "Gjennomgangs-, anomali- og kildeflagg for syklusen. Hold musepekeren over et ikon for detaljer.",
     "cost_dynamic_tip": "Tidsvektet: beregnet til prisen som gjaldt under syklusen (effektivt {price} {cur}/kWh).",
     "dbg_conf": "Konf.",

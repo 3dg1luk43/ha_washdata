@@ -543,6 +543,12 @@ class WashDataCard extends HTMLElement {
     const doorObj = attr.door_entity ? states[attr.door_entity] : null;
     if (doorObj && (doorObj.state === "on" || doorObj.state === "off")) doorOpen = doorObj.state === "on";
 
+    // #579: live water from the meter and flow sensor the state sensor names, with the
+    // factors that turn their states into litres and L/min. Each part only with its
+    // entity, factor and a numeric state in the unit the factor was made for; "so far"
+    // also needs the cycle's start reading.
+    const waterText = isActive ? this._waterLiveText(attr, states) : "";
+
     const color = this._stateColor(sk, isActive, cfg.active_color);
 
     return {
@@ -564,9 +570,47 @@ class WashDataCard extends HTMLElement {
       powerW,
       anomaly,
       doorOpen,
+      waterText,
       buttons: roles._buttons || {},
       select: roles._select || null,
     };
+  }
+
+  _waterLiveText(attr, states) {
+    const num = (id, unit) => {
+      const o = id ? states[id] : null;
+      if (!o || o.state == null || String(o.state).trim() === "") return null;
+      const u = o.attributes && typeof o.attributes.unit_of_measurement === "string" ? o.attributes.unit_of_measurement : null;
+      if (u !== (unit == null ? null : unit)) return null;
+      const n = Number(o.state);
+      return isFinite(n) ? n : null;
+    };
+    const parts = [];
+    const flow = attr.water_flow_factor != null ? num(attr.water_flow_entity, attr.water_flow_unit) : null;
+    if (flow !== null) parts.push(this._fmtWater(flow * attr.water_flow_factor, 1, true));
+    const meter = attr.water_meter_factor != null && attr.water_start_l != null
+      ? num(attr.water_meter_entity, attr.water_meter_unit) : null;
+    // Negative: the meter was reset mid-cycle. No figure rather than a wrong one.
+    const soFar = meter !== null ? Math.round((meter * attr.water_meter_factor - attr.water_start_l) * 10) / 10 : null;
+    if (soFar !== null && soFar >= 0) {
+      const v = this._fmtWater(Math.abs(soFar), 0);
+      parts.push(this._t("card.water_so_far", { v }, v + " so far"));
+    }
+    return parts.join(" · ");
+  }
+
+  // Litres (L/min with `perMin`) in HA's volume unit: L, or gal on US customary units.
+  _fmtWater(litres, digits, perMin) {
+    const us = this._hass && this._hass.config && this._hass.config.unit_system;
+    const gal = !!us && us.volume === "gal";
+    const v = gal ? litres / 3.785411784 : litres;
+    let txt;
+    try {
+      txt = new Intl.NumberFormat(this._lang(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+    } catch (_e) {
+      txt = v.toFixed(digits);
+    }
+    return txt + " " + (gal ? "gal" : "L") + (perMin ? "/min" : "");
   }
 
   _fmtCost(cost) {
@@ -654,6 +698,7 @@ class WashDataCard extends HTMLElement {
       showEnergy: c.show_energy !== false,
       showAnomaly: c.show_anomaly !== false,
       showDoor: c.show_door !== false, // #580
+      showWater: c.show_water !== false, // #579
       showSparkline: !!c.show_sparkline,
       // #544: Detail's extra fields and its maintenance section.
       showPower: c.show_power !== false,
@@ -1209,6 +1254,7 @@ class WashDataCard extends HTMLElement {
       if (flags.showDoor && vm.doorOpen !== null) {
         addChip(vm.doorOpen ? this._t("card.door_open", null, "Door open") : this._t("card.door_closed", null, "Door closed"));
       }
+      if (flags.showWater && vm.waterText) addChip(vm.waterText);
       for (const extra of this._extraChips(vm, flags)) addChip(extra);
       if (flags.showAnomaly && vm.anomaly && vm.anomaly.kind === "stalled") {
         addChip(this._t("card.stalled", null, "Stalled"), true);  // #452
@@ -1762,7 +1808,7 @@ class WashDataCardEditor extends HTMLElement {
     this._form.data = (this._cfg && this._cfg.layout === "detail")
       ? {
         show_state: true, show_program: true, show_progress_bar: true, show_phase: true,
-        show_energy: true, show_anomaly: true, show_door: true, show_power: true,
+        show_energy: true, show_anomaly: true, show_door: true, show_water: true, show_power: true,
         maintenance: "off", maintenance_position: "bottom", maintenance_mark_done: true, ...this._cfg,
       }
       : this._cfg;
@@ -1825,6 +1871,7 @@ class WashDataCardEditor extends HTMLElement {
         { name: "show_energy", selector: { boolean: {} } },
         { name: "show_anomaly", selector: { boolean: {} } },
         { name: "show_door", selector: { boolean: {} } },
+        { name: "show_water", selector: { boolean: {} } },
         { name: "show_sparkline", selector: { boolean: {} } },
         // #544: the full card's fields and its maintenance section.
         { name: "show_power", selector: { boolean: {} } },

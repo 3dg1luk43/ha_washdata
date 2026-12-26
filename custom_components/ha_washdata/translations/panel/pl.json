@@ -17,6 +17,7 @@
     "stalled": "Utknął",
     "door_open": "Drzwi otwarte",
     "door_closed": "Drzwi zamknięte",
+    "water_so_far": "dotychczas {v}",
     "remaining": "pozostało",
     "progress": "postęp",
     "show_time_remaining": "Pokaż pozostały czas",
@@ -73,6 +74,7 @@
       "show_energy": "Pokaż energię i koszt",
       "show_anomaly": "Pokaż ostrzeżenie o przekroczeniu",
       "show_door": "Pokaż drzwi",
+      "show_water": "Pokaż wodę",
       "show_sparkline": "Pokaż wykres mocy na żywo",
       "buttons": "Przyciski akcji",
       "program_entity": "Encja programu (zastąpienie)",
@@ -368,6 +370,12 @@
       "energy_sensor": "To jest Licznik Energii urządzenia, a nie cena. Cykle byłyby wyceniane według wskazania licznika za kWh; wyczyść to pole.",
       "device_class": "Ta encja mierzy {dc}, a nie cenę za kWh. Wyczyść to pole lub wybierz encję ceny.",
       "unit": "Ta encja podaje wartości w {unit}, a nie cenę za kWh. Wyczyść to pole lub wybierz encję ceny."
+    },
+    "water_price_entity": {
+      "meter": "To jest Encja Licznika Wody, a nie cena. Cykle byłyby wyceniane według wskazania licznika; wyczyść to pole.",
+      "flow": "To jest Encja Przepływu Wody, a nie cena. Wyczyść to pole lub wybierz encję ceny.",
+      "device_class": "Ta encja mierzy {dc}, a nie cenę wody. Wyczyść to pole lub wybierz encję ceny.",
+      "unit": "Ta encja podaje wartości w {unit}, a nie cenę za objętość (np. EUR/m³). Wyczyść to pole lub wybierz encję ceny."
     },
     "pump_stuck": {
       "duration": "Musi być mniejszy niż Limit Czasu Braku Aktualizacji ({to} s), aby alarm zacięcia zadziałał pierwszy",
@@ -751,6 +759,21 @@
     "n_cycles_other": "{n} cyklu",
     "energy_per_cycle": "{v}/cykl",
     "energy_total": "łącznie {v}",
+    "water": "Woda",
+    "water_so_far": "dotychczas {v}",
+    "water_per_m3": "za m³",
+    "water_per_gal": "za gal",
+    "water_household_cycle": "Woda całego domu podczas tego cyklu",
+    "water_unavailable": "Niedostępne",
+    "water_status_missing": "Brakowało odczytu licznika",
+    "water_status_unit": "Jednostka licznika nie jest jednostką objętości",
+    "water_status_reset": "Licznik został wyzerowany w trakcie cyklu",
+    "water_status_no_change": "Wskazanie licznika się nie zmieniło",
+    "water_status_stale": "Licznik przestał przesyłać dane",
+    "water_status_implausible": "Za dużo wody jak na jeden cykl: zła jednostka lub licznik?",
+    "water_status_purged": "Edytowany cykl: recorder nie ma już odczytów licznika",
+    "water_status_other": "Brak użytecznego odczytu licznika",
+    "water_raw_note": "(różnica wskazań licznika {v}, nie wliczona)",
     "automation_off": "(wyłączona)",
     "ref_cycle_none": "Brak",
     "share_name": "Pokazuj moją nazwę w udostępnianych treściach",
@@ -1493,7 +1516,7 @@
       "label": "Kanał Android (zakończenie)"
     },
     "notify_finish_message": {
-      "doc": "Treść wysyłana po zakończeniu cyklu. Zmienne: {device}, {program}, {duration} (minuty), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed lub force_stopped; przerwane cykle nic nie wysyłają). Przy każdej innej zmiennej używany jest tekst domyślny.",
+      "doc": "Treść wysyłana po zakończeniu cyklu. Zmienne: {device}, {program}, {duration} (minuty), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (woda cyklu, jeśli ustawiono licznik wody), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed lub force_stopped; przerwane cykle nic nie wysyłają). Przy każdej innej zmiennej używany jest tekst domyślny.",
       "label": "Wiadomość Zakończenia"
     },
     "notify_finish_services": {
@@ -1647,6 +1670,26 @@
       "doc": "Jak często kontrola w tle szuka zablokowanych czujników i przekroczonych limitów czasu. Domyślnie 30 s.",
       "label": "Interwał Watchdog"
     },
+    "water_meter_entity": {
+      "doc": "Opcjonalnie. Narastający licznik wody (L, m³, gal lub ft³). Każdy cykl zapisuje wodę zużytą od swojego początku do końca. Tylko odczyt: nigdy nie wpływa na wykrywanie.",
+      "label": "Encja Licznika Wody"
+    },
+    "water_flow_entity": {
+      "doc": "Opcjonalnie. Czujnik przepływu wody (np. L/min), pokazywany na żywo podczas cyklu. Tylko podgląd.",
+      "label": "Encja Przepływu Wody"
+    },
+    "water_meter_dedicated": {
+      "doc": "Włączone, gdy licznik mierzy tylko to urządzenie. Wyłączone: to licznik całego domu, więc woda cyklu to wszystko, co dom zużył w czasie jego trwania.",
+      "label": "Licznik mierzy tylko to urządzenie"
+    },
+    "water_price_entity": {
+      "doc": "Opcjonalnie. Czujnik, encja number lub input_number z ceną wody za objętość (np. EUR/m³); jednostka jest przeliczana. Ma pierwszeństwo przed ceną statyczną poniżej.",
+      "label": "Encja Ceny Wody"
+    },
+    "water_price_static": {
+      "doc": "Stała cena wody, używana, gdy nie ustawiono encji ceny.",
+      "label": "Statyczna Cena Wody"
+    },
     "notify_milestone_message": {
       "doc": "Wiadomość powiadomienia o kamieniu milowym. Zmienne szablonu: {device}, {cycle_count}.",
       "label": "Wiadomość o kamieniu milowym"
@@ -1787,6 +1830,9 @@
     },
     "energy": {
       "label": "Energia"
+    },
+    "water": {
+      "label": "Woda"
     },
     "external_end_trigger": {
       "label": "Zewnętrzny Wyzwalacz Zakończenia"
@@ -2213,6 +2259,9 @@
     "duration_tip": "Całkowity czas działania cyklu od początku do końca.",
     "energy_tip": "Całkowita zużyta energia (kWh), obliczona z mocy w czasie.",
     "cost_tip": "Koszt energii tego cyklu, ustalony w chwili zakończenia. Przy włączonym Koszcie ważonym czasem każda chwila jest naliczana po swojej cenie; w przeciwnym razie po cenie z końca. Ustaw cenę w Ustawieniach, aby to wypełnić.",
+    "water_tip": "Woda zużyta od początku do końca cyklu, odczytana z licznika wody. Najedź na wartość, aby zobaczyć jej koszt.",
+    "water_cost_tip": "Koszt wody: {cost}",
+    "water_household_tip": "Woda zużyta przez cały dom podczas cyklu (wspólny licznik)",
     "flags_tip": "Flagi społeczności i wskaźniki jakości danych",
     "cost_dynamic_tip": "Ważone czasem: naliczone według ceny obowiązującej w trakcie cyklu (efektywnie {price} {cur}/kWh).",
     "dbg_conf": "Zauf.",

@@ -266,6 +266,47 @@ CONF_ENERGY_PRICE_ENTITY = "energy_price_entity"
 # and cost is display-only (no detection, matching or ML input depends on it).
 CONF_ENERGY_PRICE_DYNAMIC = "energy_price_dynamic"
 DEFAULT_ENERGY_PRICE_DYNAMIC = True
+# Water per cycle (#579), read-only and off by default: a cumulative meter gives
+# each cycle's litres (and with a price, its water cost), a flow entity the live
+# flow. Never read by detection, matching, the end gates or learning. With no
+# meter set nothing water-related is stored, shown or created.
+CONF_WATER_METER_ENTITY = "water_meter_entity"
+CONF_WATER_FLOW_ENTITY = "water_flow_entity"
+# The meter measures only this appliance: the panel calls the figure "Water"
+# instead of "Household water during this cycle".
+CONF_WATER_METER_DEDICATED = "water_meter_dedicated"
+DEFAULT_WATER_METER_DEDICATED = False
+CONF_WATER_PRICE_ENTITY = "water_price_entity"
+# Per m³, or per US gallon when Home Assistant uses US customary units.
+CONF_WATER_PRICE_STATIC = "water_price_static"
+# Stored per-cycle water fields (#579). `water_status` says why there is no total.
+# Only `ok` counts in the statistics, the lifetime total and the sensors; the
+# others keep any raw figure for the panel's reason.
+WATER_STATUS_OK = "ok"
+WATER_STATUS_MISSING = "missing"  # a reading absent or unusable
+WATER_STATUS_UNIT = "unit"  # the meter's unit is not a volume
+WATER_STATUS_RESET = "reset"  # the meter went back and only two readings exist
+WATER_STATUS_NO_CHANGE = "no_change"  # unchanged and its reporting unknown
+WATER_STATUS_STALE = "stale"  # the meter had not reported for WATER_METER_STALE_S
+WATER_STATUS_IMPLAUSIBLE = "implausible"  # beyond WATER_IMPLAUSIBLE_*: a wrong unit or meter
+WATER_STATUS_PURGED = "purged"  # an edited run whose span the recorder no longer holds
+WATER_SCOPE_APPLIANCE = "appliance"
+WATER_SCOPE_HOUSEHOLD = "household"
+WATER_CYCLE_FIELDS = (
+    "water_l", "water_status", "water_scope", "water_price", "water_cost", "water_meter",
+)
+# A meter that had not reported for this long when the run ended may have missed
+# its last water (a battery meter reports a few times a day): no total. Long
+# enough for a change-only meter through a dishwasher's drying phase.
+WATER_METER_STALE_S = 3600.0
+# Beyond either, a total is a wrong unit or a swapped meter, not water: kept for
+# the panel, left out of the statistics and the lifetime total.
+WATER_IMPLAUSIBLE_L_PER_MIN = 30.0
+WATER_IMPLAUSIBLE_MAX_L = 5000.0
+# A dip this small (or within 0.5 % of the reading) is rounding, not a reset.
+WATER_RESET_TOLERANCE_L = 1.0
+# The cycle end waits at most this long for the meter's recorder history.
+WATER_HISTORY_TIMEOUT_S = 10.0
 # Cap on the stored per-cycle price timeline. Entries are deduplicated (a price
 # that did not change adds nothing), so an hourly tariff needs a handful and this
 # only bites on a template sensor that recomputes every few seconds. Past the cap

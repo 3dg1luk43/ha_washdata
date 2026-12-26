@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Skupni strošek"
       },
+      "last_cycle_water": {
+        "name": "Voda zadnjega cikla"
+      },
+      "last_cycle_water_cost": {
+        "name": "Strošek vode zadnjega cikla"
+      },
+      "total_water": {
+        "name": "Skupna poraba vode"
+      },
       "last_cycle_start": {
         "name": "Začetek zadnjega cikla"
       }

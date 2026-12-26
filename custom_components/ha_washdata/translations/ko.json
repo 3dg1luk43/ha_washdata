@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "총 비용"
       },
+      "last_cycle_water": {
+        "name": "마지막 사이클 물 사용량"
+      },
+      "last_cycle_water_cost": {
+        "name": "마지막 사이클 물 비용"
+      },
+      "total_water": {
+        "name": "총 물 사용량"
+      },
       "last_cycle_start": {
         "name": "마지막 사이클 시작 시간"
       }

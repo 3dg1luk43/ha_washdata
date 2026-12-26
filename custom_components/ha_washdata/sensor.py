@@ -33,7 +33,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfTime, UnitOfVolume
 from homeassistant.helpers import entity_registry
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
@@ -44,6 +44,7 @@ from homeassistant.util import dt as dt_util
 
 from .time_utils import utc_now
 from .const import (
+    WATER_STATUS_OK,
     DOMAIN,
     SIGNAL_WASHER_UPDATE,
     CONF_EXPOSE_DEBUG_ENTITIES,
@@ -142,6 +143,11 @@ def cleanup_orphaned_diagnostic_entities(
             ent_reg.async_remove(reg_entry.entity_id)
             removed += 1
             continue
+        # #579: the water sensors once the water meter is cleared.
+        if suffix in WATER_SENSOR_KEYS and suffix not in _wanted_water_keys(manager):
+            ent_reg.async_remove(reg_entry.entity_id)
+            removed += 1
+            continue
 
         is_diagnostic_family = (
             suffix in _STATIC_DIAGNOSTIC_SUFFIXES
@@ -196,6 +202,9 @@ async def async_setup_entry(
     if manager.device_type == DEVICE_TYPE_PUMP:
         entities.append(PumpRunsTodaySensor(manager, entry))
 
+    # Water sensors (#579) only while a water meter is configured.
+    entities.extend(_water_sensors(manager, entry))
+
     # Add debug entities if enabled
     if entry.options.get(CONF_EXPOSE_DEBUG_ENTITIES):
         entities.extend(
@@ -235,6 +244,18 @@ def async_reconcile_device_type_sensors(
         )
         if entity_id is None or hass.states.get(entity_id) is None:
             manager.sensor_add_entities([PumpRunsTodaySensor(manager, entry)])
+    # #579: the water sensors follow the water meter option the same way: added
+    # when a meter is set, removed (below) when it is cleared.
+    if manager.sensor_add_entities is not None:
+        registry = entity_registry.async_get(hass)
+        missing = [
+            sensor for sensor in _water_sensors(manager, entry)
+            if (eid := registry.async_get_entity_id(
+                "sensor", DOMAIN, f"{entry.entry_id}_{sensor.entity_description.key}"
+            )) is None or hass.states.get(eid) is None
+        ]
+        if missing:
+            manager.sensor_add_entities(missing)
     cleanup_orphaned_diagnostic_entities(hass, manager, entry)
 
 
@@ -276,8 +297,19 @@ class WasherBaseSensor(SensorEntity):
 class WasherStateSensor(WasherBaseSensor):
     """Sensor for the washing machine state."""
 
-    # Configuration, not state: the card reads it to find the door sensor (#580).
-    _unrecorded_attributes = frozenset({"door_entity"})
+    # Configuration, not state: the card reads it to find the door sensor (#580)
+    # and the water entities with their unit factors and the cycle's start
+    # reading (#579), which change at most once per cycle.
+    _unrecorded_attributes = frozenset({
+        "door_entity",
+        "water_meter_entity",
+        "water_flow_entity",
+        "water_meter_factor",
+        "water_flow_factor",
+        "water_meter_unit",
+        "water_flow_unit",
+        "water_start_l",
+    })
 
     def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
         """Initialize the state sensor."""
@@ -336,6 +368,13 @@ class WasherStateSensor(WasherBaseSensor):
         door = getattr(self._manager, "door_sensor_entity", None)
         if isinstance(door, str) and door:
             attrs["door_entity"] = door
+        # #579: what the card needs for the live water figures, only when a
+        # water entity is configured.
+        water = self._manager.water_live_info()
+        if water:
+            for key, value in water.items():
+                if value is not None:
+                    attrs[f"water_{key}"] = value
         # Runtime anomaly signal (visible only; never a notification). Present the
         # overrun ratio while a cycle is overrunning its usual duration so users /
         # automations can react without a push.
@@ -1434,3 +1473,114 @@ class WasherLastCycleCostSensor(WasherLastCycleSensor):
         if currency != self._attr_native_unit_of_measurement:
             self._attr_native_unit_of_measurement = currency
         return (currency, super()._write_key())
+
+
+# Water per cycle (#579): created only while a water meter is configured, the
+# cost only while a water price (an entity or a static one) is set too.
+WATER_SENSOR_KEYS = frozenset({"last_cycle_water", "last_cycle_water_cost", "total_water"})
+
+
+def _wanted_water_keys(manager: WashDataManager) -> frozenset[str]:
+    if not manager.water_meter_entity:
+        return frozenset()
+    if manager.water_priced:
+        return WATER_SENSOR_KEYS
+    return WATER_SENSOR_KEYS - {"last_cycle_water_cost"}
+
+
+def _water_sensors(manager: WashDataManager, entry: ConfigEntry) -> list[SensorEntity]:
+    wanted = _wanted_water_keys(manager)
+    classes: tuple[tuple[str, type[SensorEntity]], ...] = (
+        ("last_cycle_water", WasherLastCycleWaterSensor),
+        ("last_cycle_water_cost", WasherLastCycleWaterCostSensor),
+        ("total_water", WasherTotalWaterSensor),
+    )
+    return [cls(manager, entry) for key, cls in classes if key in wanted]  # type: ignore[call-arg]
+
+
+class WasherLastCycleWaterSensor(WasherLastCycleSensor):
+    """The litres the last run used, from the water meter (#579).
+
+    Unknown when that run has no total (no meter then, a missing reading, a
+    meter reset or a meter that did not move: ``water_status`` says which).
+    ``water_scope`` says whether the meter measures only this appliance. No
+    state class, like the energy figure; ``total_water`` is the meter.
+    """
+
+    def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
+        self.entity_description = SensorEntityDescription(
+            key="last_cycle_water",
+            translation_key="last_cycle_water",
+            device_class=SensorDeviceClass.WATER,
+            native_unit_of_measurement=UnitOfVolume.LITERS,
+            suggested_display_precision=1,
+            icon="mdi:water",
+        )
+        super().__init__(manager, entry)
+
+    def _figure(self, cycle: dict[str, Any]) -> float | None:
+        if cycle.get("water_status") != WATER_STATUS_OK:
+            return None
+        litres = _finite(cycle.get("water_l"))
+        return None if litres is None else round(litres, 1)
+
+    def _write_key(self) -> tuple[Any, ...] | None:
+        cycle = self._cycle()
+        if cycle is None:
+            return None
+        return (cycle.get("water_status"), cycle.get("water_scope"), super()._write_key())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:  # type: ignore[override]
+        attrs = super().extra_state_attributes
+        cycle = self._cycle()
+        if attrs is None or cycle is None:
+            return attrs
+        for key in ("water_status", "water_scope"):
+            if cycle.get(key) is not None:
+                attrs[key] = cycle.get(key)
+        return attrs
+
+
+class WasherLastCycleWaterCostSensor(WasherLastCycleCostSensor):
+    """The water cost frozen onto the last run at its end (#579), in HA's
+    currency. Unknown without a water total or a water price."""
+
+    def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
+        self.entity_description = SensorEntityDescription(
+            key="last_cycle_water_cost",
+            translation_key="last_cycle_water_cost",
+            device_class=SensorDeviceClass.MONETARY,
+            suggested_display_precision=2,
+            icon="mdi:water-percent",
+        )
+        WasherLastCycleSensor.__init__(self, manager, entry)
+        self._attr_native_unit_of_measurement = manager.hass.config.currency
+
+    def _figure(self, cycle: dict[str, Any]) -> float | None:
+        if cycle.get("water_status") != WATER_STATUS_OK:
+            return None
+        cost = _finite(cycle.get("water_cost"))
+        return None if cost is None else round(cost, 2)
+
+
+class WasherTotalWaterSensor(WasherBaseSensor):
+    """Litres every stored run has used (#579): each run's total is added once
+    at its end, starting from the totals already on record. Only increases, so a
+    deleted run stays counted, like the energy total."""
+
+    def __init__(self, manager: WashDataManager, entry: ConfigEntry) -> None:
+        self.entity_description = SensorEntityDescription(
+            key="total_water",
+            translation_key="total_water",
+            device_class=SensorDeviceClass.WATER,
+            state_class=SensorStateClass.TOTAL_INCREASING,
+            native_unit_of_measurement=UnitOfVolume.LITERS,
+            suggested_display_precision=1,
+            icon="mdi:water-outline",
+        )
+        super().__init__(manager, entry)
+
+    @property
+    def native_value(self) -> float | None:  # type: ignore[override]
+        return self._manager.profile_store.get_lifetime_water_l()

@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "総電気料金"
       },
+      "last_cycle_water": {
+        "name": "前回サイクルの水量"
+      },
+      "last_cycle_water_cost": {
+        "name": "前回サイクルの水道料金"
+      },
+      "total_water": {
+        "name": "総水量"
+      },
       "last_cycle_start": {
         "name": "前回サイクルの開始時刻"
       }

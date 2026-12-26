@@ -35,7 +35,7 @@ import threading
 import time
 import uuid
 from array import array
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, TypeAlias, cast
@@ -47,6 +47,19 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    WATER_CYCLE_FIELDS,
+    WATER_IMPLAUSIBLE_L_PER_MIN,
+    WATER_IMPLAUSIBLE_MAX_L,
+    WATER_STATUS_IMPLAUSIBLE,
+    WATER_RESET_TOLERANCE_L,
+    WATER_SCOPE_APPLIANCE,
+    WATER_SCOPE_HOUSEHOLD,
+    WATER_STATUS_MISSING,
+    WATER_STATUS_NO_CHANGE,
+    WATER_STATUS_OK,
+    WATER_STATUS_PURGED,
+    WATER_STATUS_RESET,
+    WATER_STATUS_STALE,
     COMPLETION_BY_PROGRAMME_REASONS,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
@@ -1263,6 +1276,185 @@ def carry_cycle_cost(
         piece["cost"] = round(cycle_report_energy_wh(piece) / 1000.0 * price_f, 4)
     except (TypeError, ValueError, OverflowError):
         logger.debug("Could not carry the cost onto a split cycle", exc_info=True)
+
+
+def water_series_litres(values: Sequence[float]) -> float | None:
+    """Litres a meter series counted (#579): every rise summed, as Home
+    Assistant's total_increasing statistics do. A drop of more than
+    ``WATER_RESET_TOLERANCE_L`` (or 0.5 % of the reading) is a reset, from which
+    the next reading counts from zero (a daily utility meter, a counter that
+    restarted); a smaller dip is rounding and changes nothing. None for an empty
+    series. Pure, never raises."""
+    vals = [float(v) for v in values if v is not None and math.isfinite(float(v))]
+    if not vals:
+        return None
+    total = 0.0
+    high = vals[0]
+    for value in vals[1:]:
+        if value >= high:
+            total += value - high
+            high = value
+        elif high - value > max(WATER_RESET_TOLERANCE_L, 0.005 * abs(high)):
+            total += max(value, 0.0)
+            high = value
+    return total
+
+
+def cycle_water_fields(
+    *,
+    series: Sequence[float] | None = None,
+    start_l: float | None = None,
+    end_l: float | None = None,
+    status: str | None = None,
+    fresh: bool | None = None,
+    duration_s: float | None = None,
+    price_per_m3: float | None = None,
+    dedicated: bool = False,
+    meter: str | None = None,
+) -> dict[str, Any]:
+    """A finished run's water fields (#579).
+
+    The litres come from the meter's recorded ``series`` over the run (resets
+    counted, ``water_series_litres``) when it holds two readings or more, else
+    from the two readings ``start_l`` / ``end_l`` (a drop is then a ``reset``
+    with no total). ``status`` forces a reason (``unit``, ``purged``).
+    ``fresh``: whether the meter had reported within ``WATER_METER_STALE_S`` when
+    the run ended; False with nothing counted gives ``stale`` (a silent or dead
+    meter, not a dry run; a meter that reports only on change and counted the
+    run's water stays ``ok``), None (an edit, read later) makes an unchanged
+    meter ``no_change`` rather than 0 L. A total past
+    the ``WATER_IMPLAUSIBLE_*`` limits is ``implausible``. Only ``ok`` carries a
+    price and a cost; a non-ok total keeps its raw ``water_l`` for the panel.
+    Pure, never raises."""
+    out: dict[str, Any] = {
+        "water_scope": WATER_SCOPE_APPLIANCE if dedicated else WATER_SCOPE_HOUSEHOLD,
+    }
+    if meter:
+        out["water_meter"] = meter
+    if status:
+        out["water_status"] = status
+        return out
+    litres: float | None = None
+    try:
+        vals = [float(v) for v in (series or []) if v is not None]
+        vals = [v for v in vals if math.isfinite(v)]
+        if len(vals) >= 2:
+            litres = water_series_litres(vals)
+        elif start_l is not None and end_l is not None:
+            start, end = float(start_l), float(end_l)
+            if math.isfinite(start) and math.isfinite(end):
+                if start - end > max(WATER_RESET_TOLERANCE_L, 0.005 * abs(start)):
+                    out["water_status"] = WATER_STATUS_RESET
+                    return out
+                litres = max(end - start, 0.0)
+    except (TypeError, ValueError, OverflowError):
+        litres = None
+    if litres is None:
+        out["water_status"] = WATER_STATUS_MISSING
+        return out
+    litres = round(litres, 1)
+    out["water_l"] = litres
+    if fresh is False and litres <= 0.0:
+        out["water_status"] = WATER_STATUS_STALE
+        return out
+    minutes = None
+    try:
+        if duration_s is not None and float(duration_s) > 0:
+            minutes = float(duration_s) / 60.0
+    except (TypeError, ValueError, OverflowError):
+        minutes = None
+    if litres > WATER_IMPLAUSIBLE_MAX_L or (
+        minutes is not None and minutes >= 1.0 and litres / minutes > WATER_IMPLAUSIBLE_L_PER_MIN
+    ):
+        out["water_status"] = WATER_STATUS_IMPLAUSIBLE
+        return out
+    if litres <= 0.0 and fresh is None:
+        out["water_status"] = WATER_STATUS_NO_CHANGE
+        return out
+    out["water_status"] = WATER_STATUS_OK
+    try:
+        price = None if price_per_m3 is None else float(price_per_m3)
+    except (TypeError, ValueError, OverflowError):
+        price = None
+    if price is not None and math.isfinite(price):
+        out["water_price"] = round(price, 6)
+        out["water_cost"] = round(litres / 1000.0 * price, 4)
+    return out
+
+
+def profile_water_stats(cycles: list[dict[str, Any]]) -> dict[str, Any]:
+    """Water statistics of a program's runs (#579): ``water_n`` runs with a meter
+    total, their average, min, max and total litres, and the average water cost
+    over the runs with one. Every figure None when no run has a total. Pure,
+    never raises."""
+    out: dict[str, Any] = {
+        "water_n": 0, "avg_water_l": None, "min_water_l": None, "max_water_l": None,
+        "total_water_l": None, "avg_water_cost": None,
+    }
+    try:
+        litres = [
+            float(c["water_l"]) for c in cycles
+            if isinstance(c, dict) and c.get("water_status") == WATER_STATUS_OK
+            and c.get("water_l") is not None
+        ]
+        litres = [v for v in litres if math.isfinite(v)]
+        if not litres:
+            return out
+        total = sum(litres)
+        out.update(
+            water_n=len(litres),
+            avg_water_l=round(total / len(litres), 1),
+            min_water_l=round(min(litres), 1),
+            max_water_l=round(max(litres), 1),
+            total_water_l=round(total, 1),
+        )
+        costs = [
+            float(c["water_cost"]) for c in cycles
+            if isinstance(c, dict) and c.get("water_status") == WATER_STATUS_OK
+            and c.get("water_cost") is not None
+        ]
+        costs = [v for v in costs if math.isfinite(v)]
+        if costs:
+            out["avg_water_cost"] = round(sum(costs) / len(costs), 4)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return out
+
+
+def merge_cycle_water(merged: CycleDict, parts: list[dict[str, Any]]) -> None:
+    """Water of a cycle merged from ``parts`` (#579), each part's ``water_*``
+    fields as they stood before the merge: the sum of their litres (a
+    ``no_change`` part counts 0) and of their costs, when every part had a
+    figure. Otherwise no water fields. The merge handler then reads the whole
+    merged span, gaps included, from the recorder and keeps this sum only when
+    the recorder cannot. Never raises."""
+    try:
+        for key in WATER_CYCLE_FIELDS:
+            merged.pop(key, None)
+        if not parts or any(
+            p.get("water_status") not in (WATER_STATUS_OK, WATER_STATUS_NO_CHANGE) for p in parts
+        ):
+            return
+        if all(p.get("water_status") == WATER_STATUS_NO_CHANGE for p in parts):
+            return
+        litres = sum(
+            float(p["water_l"]) for p in parts if p.get("water_status") == WATER_STATUS_OK
+        )
+        merged["water_l"] = round(litres, 1)
+        merged["water_status"] = WATER_STATUS_OK
+        for key in ("water_scope", "water_meter"):
+            values = {p.get(key) for p in parts}
+            if len(values) == 1 and None not in values:
+                merged[key] = next(iter(values))
+        priced = [p for p in parts if p.get("water_status") == WATER_STATUS_OK]
+        if priced and all(p.get("water_cost") is not None for p in priced):
+            cost = sum(float(p["water_cost"]) for p in priced)
+            merged["water_cost"] = round(cost, 4)
+            if litres > 0:
+                merged["water_price"] = round(cost * 1000.0 / litres, 6)
+    except (TypeError, ValueError, OverflowError, KeyError):
+        for key in WATER_CYCLE_FIELDS:
+            merged.pop(key, None)
 
 
 def merge_cycle_cost(
@@ -2728,7 +2920,8 @@ _EXPORT_CATEGORIES: dict[str, dict[str, Any]] = {
     "ml_models":        {"keys": ["ml_model_versions", "ml_training_history", "ml_last_training_run"],
                          "kind": "mixed", "device_specific": True},
     "history_logs":     {"keys": ["auto_adjustments", "settings_changelog"], "kind": "list"},
-    "lifetime_stats":   {"keys": ["lifetime_energy_wh", "lifetime_cycle_count", "lifetime_cost"],
+    "lifetime_stats":   {"keys": ["lifetime_energy_wh", "lifetime_cycle_count", "lifetime_cost",
+                                  "lifetime_water_l"],
                          "kind": "scalar"},
     "settings":         {"keys": [], "kind": "options", "device_specific": True},
 }
@@ -5526,10 +5719,9 @@ class ProfileStore:
     # Lifetime cost (#501 follow-up): the Total Cost sensor
     # ------------------------------------------------------------------
 
-    def get_lifetime_cost(self) -> float | None:
-        """What every stored run has cost, in HA's currency, or None before any
-        run had a cost. Pure getter. Never raises."""
-        value = self._data.get("lifetime_cost")
+    def _lifetime_float(self, key: str) -> float | None:
+        """A stored lifetime figure as a finite float, or None. Never raises."""
+        value = self._data.get(key)
         if value is None or isinstance(value, bool):
             return None
         try:
@@ -5538,6 +5730,53 @@ class ProfileStore:
             return None
         return number if math.isfinite(number) else None
 
+    def _add_lifetime_float(self, key: str, value: Any) -> None:
+        """Add ``value`` to a lifetime figure in memory WITHOUT persisting; a
+        missing or non-finite value adds nothing."""
+        if value is None or isinstance(value, bool):
+            return
+        try:
+            add = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if not math.isfinite(add):
+            return
+        base = self._lifetime_float(key) or 0.0
+        self._data[key] = round(base + add, 4)
+
+    def _seed_lifetime_sum(self, key: str, values: Any) -> None:
+        """Start a lifetime figure from the stored runs when there is none yet.
+
+        Only when the stored value is missing or unusable, so it runs once per
+        store and never moves a running total. With nothing on record the key
+        stays absent and its sensor reads unknown. Never raises."""
+        try:
+            if self._lifetime_float(key) is not None:
+                return
+            total = 0.0
+            seen = False
+            for raw in values:
+                if raw is None or isinstance(raw, bool):
+                    continue
+                try:
+                    value = float(raw)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if math.isfinite(value):
+                    total += value
+                    seen = True
+            if seen:
+                self._data[key] = round(total, 4)
+            else:
+                self._data.pop(key, None)
+        except Exception:  # noqa: BLE001 - a seed must never break a load
+            self._logger.debug("Could not seed %s", key, exc_info=True)
+
+    def get_lifetime_cost(self) -> float | None:
+        """What every stored run has cost, in HA's currency, or None before any
+        run had a cost. Pure getter. Never raises."""
+        return self._lifetime_float("lifetime_cost")
+
     def add_lifetime_cost(self, cost: Any) -> None:
         """Add one stored run's cost in memory WITHOUT persisting.
 
@@ -5545,46 +5784,36 @@ class ProfileStore:
         that persists it (one write per cycle). A run without a cost adds
         nothing; a negative one (a negative dynamic price) counts as it is.
         """
-        if cost is None or isinstance(cost, bool):
-            return
-        try:
-            add = float(cost)
-        except (TypeError, ValueError, OverflowError):
-            return
-        if not math.isfinite(add):
-            return
-        base = self.get_lifetime_cost() or 0.0
-        self._data["lifetime_cost"] = round(base + add, 4)
+        self._add_lifetime_float("lifetime_cost", cost)
 
     def _seed_lifetime_cost(self) -> None:
-        """Start the figure from the stored runs' costs when there is none yet.
+        """Seed the lifetime cost from the stored runs' costs (see
+        ``_seed_lifetime_sum``)."""
+        self._seed_lifetime_sum(
+            "lifetime_cost",
+            (c.get("cost") for c in self.get_past_cycles() if isinstance(c, dict)),
+        )
 
-        Only when the stored value is missing or unusable, so it runs once per
-        store and never moves a running total. With no costed run on record the
-        key stays absent and the sensor reads unknown. Never raises.
-        """
-        try:
-            if self.get_lifetime_cost() is not None:
-                return
-            total = 0.0
-            costed = False
-            for cycle in self.get_past_cycles():
-                cost = cycle.get("cost") if isinstance(cycle, dict) else None
-                if cost is None or isinstance(cost, bool):
-                    continue
-                try:
-                    value = float(cost)
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if math.isfinite(value):
-                    total += value
-                    costed = True
-            if costed:
-                self._data["lifetime_cost"] = round(total, 4)
-            else:
-                self._data.pop("lifetime_cost", None)
-        except Exception:  # noqa: BLE001 - a seed must never break a load
-            self._logger.debug("Could not seed the lifetime cost", exc_info=True)
+    def get_lifetime_water_l(self) -> float | None:
+        """Litres every stored run has used (#579), or None before any run had a
+        water total. Pure getter. Never raises."""
+        return self._lifetime_float("lifetime_water_l")
+
+    def add_lifetime_water(self, litres: Any) -> None:
+        """Add one stored run's litres in memory WITHOUT persisting, like
+        ``add_lifetime_cost``. A run without a total adds nothing."""
+        self._add_lifetime_float("lifetime_water_l", litres)
+
+    def _seed_lifetime_water(self) -> None:
+        """Seed the lifetime water from the stored runs' totals (#579)."""
+        self._seed_lifetime_sum(
+            "lifetime_water_l",
+            (
+                c.get("water_l")
+                for c in self.get_past_cycles()
+                if isinstance(c, dict) and c.get("water_status") == WATER_STATUS_OK
+            ),
+        )
 
     def get_lifetime_cycle_count(self) -> int:
         """Cycles this appliance has run, ever - the odometer.
@@ -7738,6 +7967,7 @@ class ProfileStore:
         # The odometer can only be behind, never ahead, of the stored history (#414).
         self._heal_lifetime_cycle_count()
         self._seed_lifetime_cost()
+        self._seed_lifetime_water()
         # Ensure legacy custom phase formats are normalized in-memory.
         self._get_shared_custom_phases()
         # Assign ids to any custom phase missing one.
@@ -13159,7 +13389,11 @@ class ProfileStore:
         past_fp: tuple[Any, ...] = ()
         if isinstance(past, list):
             past_fp = tuple(
-                (c.get("profile_name"), c.get("start_time"), c.get("cost"))
+                (
+                    c.get("profile_name"), c.get("start_time"), c.get("cost"),
+                    # #579: water written onto a run later (an edit's re-read).
+                    c.get("water_status"), c.get("water_l"), c.get("water_cost"),
+                )
                 for c in past
                 if isinstance(c, dict)
             )
@@ -13247,6 +13481,10 @@ class ProfileStore:
                 avg_cost = None
                 total_cost = None
 
+            # #579: water per program, over the runs with a meter total. Display
+            # only; absent (None) until a run of this program has one.
+            water = profile_water_stats(p_cycles)
+
             # Downsampled power signature (the profile's real average power curve),
             # for the profile-card mini graph. Small (<=40 pts), power values only.
             sig_curve: list[float] = []
@@ -13279,6 +13517,7 @@ class ProfileStore:
                     "duration_std_dev": duration_std_dev,
                     "avg_cost": avg_cost,
                     "total_cost": total_cost,
+                    **water,
                     "signature_curve": sig_curve,
                     "is_imported": name in reference_names,
                     # Cycles recovered from imported history (#344). Reported separately
@@ -14469,6 +14708,7 @@ class ProfileStore:
         self._data = data
         # A restore point from before 0.6.2 has costs but no Total Cost yet.
         self._seed_lifetime_cost()
+        self._seed_lifetime_water()
         self._data_generation = getattr(self, "_data_generation", 0) + 1
         self._cached_sample_segments = {}
         self._cohesion_cache_generation += 1
@@ -14631,6 +14871,7 @@ class ProfileStore:
         # history. Only ever increases, and idempotent.
         self._heal_lifetime_cycle_count()
         self._seed_lifetime_cost()
+        self._seed_lifetime_water()
         for name in stale_profiles:
             await self.async_rebuild_envelope(name)
         # Required: an unload during the rebuilds retired this store, and a
@@ -15523,6 +15764,7 @@ class ProfileStore:
         # history. Only ever increases, and idempotent.
         self._heal_lifetime_cycle_count()
         self._seed_lifetime_cost()
+        self._seed_lifetime_water()
         # A row stored under a new id (a legacy duration hashes differently once
         # normalised) keeps its pending review (PR #558 review).
         # Read from the requests as they were: a run can take the id another run
@@ -16191,6 +16433,17 @@ class ProfileStore:
             # A piece of a run promoted against its programme's length is no
             # length of it either, as a trim or merge keeps it (PR #558 review).
             _finalise_promotion(new_cycle, (cycle,))
+            # #579: the parent's water no longer describes a piece. Marked purged
+            # with the parent's meter, scope and price; the split handler reads
+            # each piece from the meter's history.
+            if cycle.get("water_status") is not None:
+                new_cycle.update(cycle_water_fields(
+                    status=WATER_STATUS_PURGED,
+                    dedicated=cycle.get("water_scope") == WATER_SCOPE_APPLIANCE,
+                    meter=cycle.get("water_meter"),
+                ))
+                if cycle.get("water_price") is not None:
+                    new_cycle["water_price"] = cycle["water_price"]
             await self.async_add_cycle(new_cycle)
             new_ids.append(new_cycle["id"])
             piece_bounds.append((new_cycle, seg_start, seg_end))
@@ -16339,6 +16592,8 @@ class ProfileStore:
                 "energy_price_mode": part.get("energy_price_mode"),
                 "price_timeline": part.get("price_timeline"),
                 "report_wh": cycle_report_energy_wh(part),
+                # #579: the parts' water, summed by merge_cycle_water.
+                **{key: part.get(key) for key in WATER_CYCLE_FIELDS},
             })
 
         # Helper to get parsed points from a cycle
@@ -16496,6 +16751,7 @@ class ProfileStore:
         else:
             c1.pop("energy_meter_wh", None)
         merge_cycle_cost(c1, merge_parts, self._logger)
+        merge_cycle_water(c1, merge_parts)
 
         # New Hash ID
         new_id = hashlib.sha256(f"{c1['start_time']}_{c1['duration']}".encode()).hexdigest()[:12]

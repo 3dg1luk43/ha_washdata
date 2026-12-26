@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Kostoja totale"
       },
+      "last_cycle_water": {
+        "name": "Uji i ciklit të fundit"
+      },
+      "last_cycle_water_cost": {
+        "name": "Kostoja e ujit të ciklit të fundit"
+      },
+      "total_water": {
+        "name": "Uji total"
+      },
       "last_cycle_start": {
         "name": "Fillimi i ciklit të fundit"
       }

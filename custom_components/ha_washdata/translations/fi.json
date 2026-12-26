@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Kustannukset yhteensä"
       },
+      "last_cycle_water": {
+        "name": "Viimeisimmän syklin vedenkulutus"
+      },
+      "last_cycle_water_cost": {
+        "name": "Viimeisimmän syklin vesikustannus"
+      },
+      "total_water": {
+        "name": "Vedenkulutus yhteensä"
+      },
       "last_cycle_start": {
         "name": "Viimeisimmän syklin alku"
       }

@@ -1742,6 +1742,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     translation_domain=DOMAIN,
                     translation_key="trim_failed_empty_window",
                 )
+            # #579: the trimmed span's water, read again from the recorder.
+            await manager.async_refresh_cycle_water([cycle_id])
             manager.notify_update()
 
         hass.services.async_register(

@@ -61,6 +61,12 @@ _SENSITIVE_KEYS = {
     "energy_sensor",
     # The active-cycle snapshot's meter entity (kept in `failed_restore`).
     "energy_meter_source",
+    # #579: the water entities, the snapshot's and each run's meter.
+    "water_meter_entity",
+    "water_flow_entity",
+    "water_price_entity",
+    "water_start_meter",
+    "water_meter",
 }
 
 

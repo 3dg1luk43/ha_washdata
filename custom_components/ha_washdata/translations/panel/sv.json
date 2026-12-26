@@ -15,6 +15,7 @@
     "stalled": "Avstannad",
     "door_open": "Dörr öppen",
     "door_closed": "Dörr stängd",
+    "water_so_far": "{v} hittills",
     "remaining": "återstår",
     "progress": "förlopp",
     "show_time_remaining": "Visa återstående tid",
@@ -71,6 +72,7 @@
       "show_energy": "Visa energi och kostnad",
       "show_anomaly": "Visa varning för lång körtid",
       "show_door": "Visa dörr",
+      "show_water": "Visa vatten",
       "show_sparkline": "Visa live-effektgraf",
       "buttons": "Åtgärdsknappar",
       "program_entity": "Programentitet (åsidosätt)",
@@ -358,6 +360,12 @@
       "energy_sensor": "Det här är apparatens Energimätare, inte ett pris. Cykler skulle debiteras till mätarställningen per kWh; töm det här fältet.",
       "device_class": "Den här entiteten mäter {dc}, inte ett pris per kWh. Töm fältet eller välj en prisentitet.",
       "unit": "Den här entiteten mäter i {unit}, inte ett pris per kWh. Töm fältet eller välj en prisentitet."
+    },
+    "water_price_entity": {
+      "meter": "Det här är Vattenmätarentiteten, inte ett pris. Cykler skulle debiteras till mätarställningen; töm det här fältet.",
+      "flow": "Det här är Vattenflödesentiteten, inte ett pris. Töm fältet eller välj en prisentitet.",
+      "device_class": "Den här entiteten mäter {dc}, inte ett vattenpris. Töm fältet eller välj en prisentitet.",
+      "unit": "Den här entiteten mäter i {unit}, inte ett pris per volym (t.ex. EUR/m³). Töm fältet eller välj en prisentitet."
     },
     "pump_stuck": {
       "duration": "Måste vara under Tidsgräns utan uppdatering ({to} s) så att larmet för fastnad pump kan utlösas först",
@@ -741,6 +749,21 @@
     "n_cycles_other": "{n} cykler",
     "energy_per_cycle": "{v}/cykel",
     "energy_total": "{v} totalt",
+    "water": "Vatten",
+    "water_so_far": "{v} hittills",
+    "water_per_m3": "per m³",
+    "water_per_gal": "per gal",
+    "water_household_cycle": "Hushållets vattenförbrukning under den här cykeln",
+    "water_unavailable": "Inte tillgängligt",
+    "water_status_missing": "En mätaravläsning saknades",
+    "water_status_unit": "Mätarens enhet är inte en volym",
+    "water_status_reset": "Mätaren nollställdes under cykeln",
+    "water_status_no_change": "Mätarställningen ändrades inte",
+    "water_status_stale": "Mätaren hade slutat rapportera",
+    "water_status_implausible": "För mycket vatten för en cykel: fel enhet eller mätare?",
+    "water_status_purged": "Redigerad cykel: recordern har inte längre mätarens avläsningar",
+    "water_status_other": "Ingen användbar mätaravläsning",
+    "water_raw_note": "(mätardifferens {v}, räknas inte)",
     "automation_off": "(av)",
     "ref_cycle_none": "Ingen",
     "share_name": "Visa mitt namn på det jag delar",
@@ -1475,7 +1498,7 @@
       "label": "Android-kanal (slut)"
     },
     "notify_finish_message": {
-      "doc": "Text som skickas när en cykel är klar. Variabler: {device}, {program}, {duration} (minuter), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed eller force_stopped; avbrutna cykler skickar inget). Med någon annan variabel används standardtexten.",
+      "doc": "Text som skickas när en cykel är klar. Variabler: {device}, {program}, {duration} (minuter), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (cykelns vatten, med en vattenmätare), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed eller force_stopped; avbrutna cykler skickar inget). Med någon annan variabel används standardtexten.",
       "label": "Slutmeddelande"
     },
     "notify_finish_services": {
@@ -1629,6 +1652,26 @@
       "doc": "Hur ofta bakgrundskontrollen letar efter avstannade sensorer och tidsgränser. Standard 30 s.",
       "label": "Vakthundsintervall"
     },
+    "water_meter_entity": {
+      "doc": "Valfritt. En kumulativ vattenmätare (L, m³, gal eller ft³). Varje cykel sparar vattnet som användes mellan dess start och slut. Läses bara: påverkar aldrig detekteringen.",
+      "label": "Vattenmätarentitet"
+    },
+    "water_flow_entity": {
+      "doc": "Valfritt. En vattenflödessensor (t.ex. L/min), visas live medan en cykel körs. Endast visning.",
+      "label": "Vattenflödesentitet"
+    },
+    "water_meter_dedicated": {
+      "doc": "På när mätaren bara mäter den här apparaten. Av: det är en mätare för hela hushållet, så en cykels vatten är allt som huset använde medan den körde.",
+      "label": "Mätaren mäter bara den här apparaten"
+    },
+    "water_price_entity": {
+      "doc": "Valfritt. Sensor, nummer eller input_number med vattenpriset per volym (t.ex. EUR/m³); dess enhet räknas om. Den har företräde framför det statiska priset nedan.",
+      "label": "Vattenprisentitet"
+    },
+    "water_price_static": {
+      "doc": "Fast vattenpris, används när ingen prisentitet är angiven.",
+      "label": "Statiskt vattenpris"
+    },
     "notify_milestone_message": {
       "doc": "Meddelande för milstolpsnotisen. Mallvariabler: {device}, {cycle_count}.",
       "label": "Milstolpsmeddelande"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Energi"
+    },
+    "water": {
+      "label": "Vatten"
     },
     "external_end_trigger": {
       "label": "Extern slututlösare"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Total körtid för cykeln från start till slut.",
     "energy_tip": "Total förbrukad energi (kWh), beräknad från effekt över tid.",
     "cost_tip": "Energikostnad för den här cykeln, låst när den avslutades. Med Tidsviktad kostnad på debiteras varje ögonblick till sitt eget pris; annars till priset vid slutet. Ange ett pris i Inställningar för att fylla i detta.",
+    "water_tip": "Vatten som användes mellan cykelns start och slut, avläst från vattenmätaren. Hovra över ett värde för att se kostnaden.",
+    "water_cost_tip": "Vattenkostnad: {cost}",
+    "water_household_tip": "Hushållets vattenförbrukning under cykeln (delad mätare)",
     "flags_tip": "Gransknings-, anomali- och källflaggor för cykeln. Håll muspekaren över en ikon för detaljer.",
     "cost_dynamic_tip": "Tidsviktad: debiterad till det pris som gällde under cykeln (effektivt {price} {cur}/kWh).",
     "dbg_conf": "Konf.",

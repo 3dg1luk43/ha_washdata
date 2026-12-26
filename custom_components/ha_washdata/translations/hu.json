@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Összes költség"
       },
+      "last_cycle_water": {
+        "name": "Utolsó ciklus vízfogyasztása"
+      },
+      "last_cycle_water_cost": {
+        "name": "Utolsó ciklus vízköltsége"
+      },
+      "total_water": {
+        "name": "Összes vízfogyasztás"
+      },
       "last_cycle_start": {
         "name": "Utolsó ciklus kezdete"
       }

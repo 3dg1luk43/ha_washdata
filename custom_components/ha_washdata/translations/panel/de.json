@@ -15,6 +15,7 @@
     "stalled": "Stillstand",
     "door_open": "Tür offen",
     "door_closed": "Tür geschlossen",
+    "water_so_far": "{v} bisher",
     "remaining": "verbleibend",
     "progress": "Fortschritt",
     "show_time_remaining": "Verbleibende Zeit anzeigen",
@@ -71,6 +72,7 @@
       "show_energy": "Energie und Kosten anzeigen",
       "show_anomaly": "Warnung bei Überlänge anzeigen",
       "show_door": "Tür anzeigen",
+      "show_water": "Wasser anzeigen",
       "show_sparkline": "Live-Leistungsdiagramm anzeigen",
       "buttons": "Aktionsschaltflächen",
       "program_entity": "Programmentität (überschreiben)",
@@ -358,6 +360,12 @@
       "energy_sensor": "Das ist der Energiezähler des Geräts, kein Preis. Zyklen würden mit dem Zählerstand pro kWh berechnet; leeren Sie dieses Feld.",
       "device_class": "Diese Entität misst {dc}, keinen Preis pro kWh. Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität.",
       "unit": "Diese Entität liefert Werte in {unit}, keinen Preis pro kWh. Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität."
+    },
+    "water_price_entity": {
+      "meter": "Das ist die Wasserzähler-Entität, kein Preis. Zyklen würden mit dem Zählerstand berechnet; leeren Sie dieses Feld.",
+      "flow": "Das ist die Wasserdurchfluss-Entität, kein Preis. Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität.",
+      "device_class": "Diese Entität misst {dc}, keinen Wasserpreis. Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität.",
+      "unit": "Diese Entität liefert Werte in {unit}, keinen Preis pro Volumen (z. B. EUR/m³). Leeren Sie dieses Feld oder wählen Sie eine Preis-Entität."
     },
     "pump_stuck": {
       "duration": "Muss kleiner als das Timeout ohne Aktualisierung ({to} s) sein, damit der Festsitzen-Alarm zuerst auslösen kann",
@@ -741,6 +749,21 @@
     "n_cycles_other": "{n} Zyklen",
     "energy_per_cycle": "{v}/Zyklus",
     "energy_total": "{v} gesamt",
+    "water": "Wasser",
+    "water_so_far": "{v} bisher",
+    "water_per_m3": "pro m³",
+    "water_per_gal": "pro gal",
+    "water_household_cycle": "Wasser des Haushalts während dieses Zyklus",
+    "water_unavailable": "Nicht verfügbar",
+    "water_status_missing": "Ein Zählerstand fehlte",
+    "water_status_unit": "Die Einheit des Zählers ist kein Volumen",
+    "water_status_reset": "Der Zähler wurde während des Zyklus zurückgesetzt",
+    "water_status_no_change": "Der Zählerstand hat sich nicht geändert",
+    "water_status_stale": "Der Zähler hatte keine Werte mehr gemeldet",
+    "water_status_implausible": "Zu viel Wasser für einen Zyklus: falsche Einheit oder falscher Zähler?",
+    "water_status_purged": "Bearbeiteter Zyklus: Der Recorder enthält die Zählerstände nicht mehr",
+    "water_status_other": "Kein verwertbarer Zählerstand",
+    "water_raw_note": "(Zählerdifferenz {v}, nicht berücksichtigt)",
     "automation_off": "(aus)",
     "ref_cycle_none": "Keiner",
     "share_name": "Meinen Namen bei geteilten Inhalten anzeigen",
@@ -1471,7 +1494,7 @@
       "label": "Android-Kanal (Ende)"
     },
     "notify_finish_message": {
-      "doc": "Text, der beim Zyklusende gesendet wird. Variablen: {device}, {program}, {duration} (Minuten), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed oder force_stopped; unterbrochene Zyklen senden nichts). Bei jeder anderen Variable wird der Standardtext verwendet.",
+      "doc": "Text, der beim Zyklusende gesendet wird. Variablen: {device}, {program}, {duration} (Minuten), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (Wasser des Zyklus, mit Wasserzähler), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed oder force_stopped; unterbrochene Zyklen senden nichts). Bei jeder anderen Variable wird der Standardtext verwendet.",
       "label": "Endnachricht"
     },
     "notify_finish_services": {
@@ -1625,6 +1648,26 @@
       "doc": "Wie oft die Hintergrundprüfung nach hängenden Sensoren und Zeitüberschreitungen sucht. Standard 30 s.",
       "label": "Watchdog-Intervall"
     },
+    "water_meter_entity": {
+      "doc": "Optional. Ein fortlaufender Wasserzähler (L, m³, gal oder ft³). Jeder Zyklus speichert das zwischen seinem Start und Ende verbrauchte Wasser. Wird nur gelesen: beeinflusst nie die Erkennung.",
+      "label": "Wasserzähler-Entität"
+    },
+    "water_flow_entity": {
+      "doc": "Optional. Ein Wasserdurchflusssensor (z. B. L/min), live angezeigt, während ein Zyklus läuft. Nur Anzeige.",
+      "label": "Wasserdurchfluss-Entität"
+    },
+    "water_meter_dedicated": {
+      "doc": "Ein, wenn der Zähler nur dieses Gerät misst. Aus: Es ist ein Haushaltszähler, das Wasser eines Zyklus ist also alles, was der Haushalt während des Laufs verbraucht hat.",
+      "label": "Zähler misst nur dieses Gerät"
+    },
+    "water_price_entity": {
+      "doc": "Optional. Sensor-, Nummer- oder input_number-Entität mit dem Wasserpreis pro Volumen (z. B. EUR/m³); ihre Einheit wird umgerechnet. Sie hat Vorrang vor dem statischen Preis unten.",
+      "label": "Wasserpreis-Entität"
+    },
+    "water_price_static": {
+      "doc": "Fester Wasserpreis, verwendet, wenn keine Preis-Entität festgelegt ist.",
+      "label": "Statischer Wasserpreis"
+    },
     "notify_milestone_message": {
       "doc": "Nachricht für die Meilenstein-Benachrichtigung. Vorlagenvariablen: {device}, {cycle_count}.",
       "label": "Meilenstein-Nachricht"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Energie"
+    },
+    "water": {
+      "label": "Wasser"
     },
     "external_end_trigger": {
       "label": "Externer Endauslöser"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Gesamtlaufzeit des Zyklus von Anfang bis Ende.",
     "energy_tip": "Insgesamt verbrauchte Energie (kWh), berechnet aus der Leistung über die Zeit.",
     "cost_tip": "Energiekosten dieses Zyklus, beim Abschluss festgelegt. Mit Zeitgewichtete Kosten wird jeder Moment zu seinem eigenen Preis berechnet, sonst zum Preis am Ende. Legen Sie unter Einstellungen einen Preis fest, damit hier Werte erscheinen.",
+    "water_tip": "Zwischen Start und Ende des Zyklus verbrauchtes Wasser, vom Wasserzähler gelesen. Für die Kosten mit dem Zeiger über einen Wert fahren.",
+    "water_cost_tip": "Wasserkosten: {cost}",
+    "water_household_tip": "Während des Zyklus im Haushalt verbrauchtes Wasser (gemeinsamer Zähler)",
     "flags_tip": "Überprüfungs-, Anomalie- und Quell-Flags für den Zyklus. Fahren Sie mit dem Zeiger über ein Symbol, um Details anzuzeigen.",
     "cost_dynamic_tip": "Zeitgewichtet: zu dem während des Zyklus jeweils gültigen Preis berechnet (effektiv {price} {cur}/kWh).",
     "dbg_conf": "Konf.",

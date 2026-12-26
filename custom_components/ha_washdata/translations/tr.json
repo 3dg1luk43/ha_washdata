@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Toplam Maliyet"
       },
+      "last_cycle_water": {
+        "name": "Son Döngü Su Tüketimi"
+      },
+      "last_cycle_water_cost": {
+        "name": "Son Döngü Su Maliyeti"
+      },
+      "total_water": {
+        "name": "Toplam Su Tüketimi"
+      },
       "last_cycle_start": {
         "name": "Son Döngü Başlangıcı"
       }

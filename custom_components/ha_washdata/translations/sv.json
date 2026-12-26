@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Total kostnad"
       },
+      "last_cycle_water": {
+        "name": "Vatten för senaste cykeln"
+      },
+      "last_cycle_water_cost": {
+        "name": "Vattenkostnad för senaste cykeln"
+      },
+      "total_water": {
+        "name": "Totalt vatten"
+      },
       "last_cycle_start": {
         "name": "Start för senaste cykeln"
       }

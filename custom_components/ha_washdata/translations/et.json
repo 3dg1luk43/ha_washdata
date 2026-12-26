@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Maksumus kokku"
       },
+      "last_cycle_water": {
+        "name": "Viimase tsükli veekulu"
+      },
+      "last_cycle_water_cost": {
+        "name": "Viimase tsükli vee maksumus"
+      },
+      "total_water": {
+        "name": "Veekulu kokku"
+      },
       "last_cycle_start": {
         "name": "Viimase tsükli algus"
       }

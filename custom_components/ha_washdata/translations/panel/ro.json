@@ -246,6 +246,12 @@
       "device_class": "Această entitate măsoară {dc}, nu un preț pe kWh. Goliți acest câmp sau alegeți o entitate de preț.",
       "unit": "Această entitate măsoară în {unit}, nu în preț pe kWh. Goliți acest câmp sau alegeți o entitate de preț."
     },
+    "water_price_entity": {
+      "meter": "Aceasta este Entitatea contor de apă, nu un preț. Ciclurile ar fi taxate la citirea contorului; goliți acest câmp.",
+      "flow": "Aceasta este Entitatea debit de apă, nu un preț. Goliți acest câmp sau alegeți o entitate de preț.",
+      "device_class": "Această entitate măsoară {dc}, nu un preț al apei. Goliți acest câmp sau alegeți o entitate de preț.",
+      "unit": "Această entitate măsoară în {unit}, nu în preț pe volum (de ex. EUR/m³). Goliți acest câmp sau alegeți o entitate de preț."
+    },
     "settings_banner": "Conflicte de setări: {n}. Verificați secțiunile evidențiate și remediați-le înainte de salvare.",
     "settings_banner_btn": "Salt la primul",
     "confidence": {
@@ -657,6 +663,21 @@
     "n_cycles_other": "{n} de cicluri",
     "energy_per_cycle": "{v}/ciclu",
     "energy_total": "{v} în total",
+    "water": "Apă",
+    "water_so_far": "{v} până acum",
+    "water_per_m3": "pe m³",
+    "water_per_gal": "pe gal",
+    "water_household_cycle": "Apa locuinței în timpul acestui ciclu",
+    "water_unavailable": "Indisponibil",
+    "water_status_missing": "Lipsea o citire a contorului",
+    "water_status_unit": "Unitatea contorului nu este un volum",
+    "water_status_reset": "Contorul a fost resetat în timpul ciclului",
+    "water_status_no_change": "Contorul nu s-a modificat",
+    "water_status_stale": "Contorul încetase să raporteze",
+    "water_status_implausible": "Prea multă apă pentru un ciclu: unitate sau contor greșit?",
+    "water_status_purged": "Ciclu editat: recorder-ul nu mai are citirile contorului",
+    "water_status_other": "Nicio citire utilizabilă a contorului",
+    "water_raw_note": "(diferența contorului {v}, neluată în calcul)",
     "automation_off": "(dezactivată)",
     "ref_cycle_none": "Niciunul",
     "share_name": "Afișați-mi numele pe ceea ce partajez",
@@ -1386,7 +1407,7 @@
       "label": "Canal Android (finalizare)"
     },
     "notify_finish_message": {
-      "doc": "Corpul trimis când un ciclu se încheie. Variabile: {device}, {program}, {duration} (minute), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed sau force_stopped; ciclurile întrerupte nu trimit nimic). Cu orice altă variabilă se folosește textul implicit.",
+      "doc": "Corpul trimis când un ciclu se încheie. Variabile: {device}, {program}, {duration} (minute), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (apa ciclului, cu un contor de apă), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed sau force_stopped; ciclurile întrerupte nu trimit nimic). Cu orice altă variabilă se folosește textul implicit.",
       "label": "Mesaj de Finalizare"
     },
     "notify_finish_services": {
@@ -1540,6 +1561,26 @@
       "doc": "Cât de des verificarea din fundal caută senzori blocați și timeout-uri expirate. Implicit 30 s.",
       "label": "Interval Watchdog"
     },
+    "water_meter_entity": {
+      "doc": "Opțional. Un contor de apă cumulativ (L, m³, gal sau ft³). Fiecare ciclu salvează apa folosită între începutul și sfârșitul lui. Doar citire: nu afectează niciodată detectarea.",
+      "label": "Entitate contor de apă"
+    },
+    "water_flow_entity": {
+      "doc": "Opțional. Un senzor de debit de apă (de ex. L/min), afișat în timp real cât timp rulează un ciclu. Doar afișare.",
+      "label": "Entitate debit de apă"
+    },
+    "water_meter_dedicated": {
+      "doc": "Activat când contorul măsoară doar acest aparat. Dezactivat: este un contor al locuinței, deci apa unui ciclu este tot ce a consumat casa cât timp aparatul a funcționat.",
+      "label": "Contorul măsoară doar acest aparat"
+    },
+    "water_price_entity": {
+      "doc": "Opțional. Senzor, entitate number sau input_number cu prețul apei pe volum (de ex. EUR/m³); unitatea sa este convertită. Are prioritate față de prețul fix de mai jos.",
+      "label": "Entitate Preț Apă"
+    },
+    "water_price_static": {
+      "doc": "Preț fix al apei, folosit când nu este setată nicio entitate de preț.",
+      "label": "Preț Static Apă"
+    },
     "notify_milestone_message": {
       "doc": "Mesajul pentru notificarea de etapă importantă. Variabile de șablon: {device}, {cycle_count}.",
       "label": "Mesaj de etapă importantă"
@@ -1672,6 +1713,9 @@
     },
     "energy": {
       "label": "Energie"
+    },
+    "water": {
+      "label": "Apă"
     },
     "external_end_trigger": {
       "label": "Declanșator Extern de Sfârșit"
@@ -2096,6 +2140,9 @@
     "duration_tip": "Durata totală de rulare a ciclului, de la început până la sfârșit.",
     "energy_tip": "Energia totală consumată (kWh), calculată din putere în timp.",
     "cost_tip": "Costul energiei pentru acest ciclu, fixat la final. Cu Cost Ponderat în Timp activat, fiecare moment este taxat la propriul preț; altfel la prețul de la final. Setați un preț în Setări pentru a completa aceasta.",
+    "water_tip": "Apa folosită între începutul și sfârșitul ciclului, citită de pe contorul de apă. Treceți cu cursorul peste o valoare pentru a vedea costul.",
+    "water_cost_tip": "Costul apei: {cost}",
+    "water_household_tip": "Apa locuinței folosită în timpul ciclului (contor comun)",
     "flags_tip": "Semnale de revizuire, anomalie și sursă pentru ciclu. Treceți cu cursorul peste o pictogramă pentru detalii.",
     "cost_dynamic_tip": "Ponderat în timp: taxat la prețul în vigoare în timpul ciclului (preț efectiv {price} {cur}/kWh).",
     "dbg_conf": "Încr.",
@@ -2273,6 +2320,7 @@
     "stalled": "Blocat",
     "door_open": "Ușă deschisă",
     "door_closed": "Ușă închisă",
+    "water_so_far": "{v} până acum",
     "remaining": "rămas",
     "progress": "progres",
     "show_time_remaining": "Afișează timpul rămas",
@@ -2329,6 +2377,7 @@
       "show_energy": "Afișează energia și costul",
       "show_anomaly": "Afișează avertismentul de întârziere",
       "show_door": "Afișează ușa",
+      "show_water": "Afișează apa",
       "show_sparkline": "Afișează graficul de putere în timp real",
       "buttons": "Butoane de acțiune",
       "program_entity": "Entitate de program (personalizată)",

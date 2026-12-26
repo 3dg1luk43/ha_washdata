@@ -15,6 +15,7 @@
         "stalled": "I ngecur",
         "door_open": "Dera e hapur",
         "door_closed": "Dera e mbyllur",
+        "water_so_far": "{v} deri tani",
         "remaining": "mbetur",
         "progress": "përparimi",
         "show_time_remaining": "Shfaq kohën e mbetur",
@@ -71,6 +72,7 @@
             "show_energy": "Shfaq energjinë dhe koston",
             "show_anomaly": "Shfaq paralajmërimin e tejkalimit",
             "show_door": "Shfaq derën",
+            "show_water": "Shfaq ujin",
             "show_sparkline": "Shfaq grafikun e drejtpërdrejtë të fuqisë",
             "buttons": "Butonat e veprimeve",
             "program_entity": "Entiteti i programit (mbivendosje)",
@@ -350,6 +352,12 @@
             "energy_sensor": "Ky është matësi i energjisë i pajisjes, jo një çmim. Kostoja e cikleve do të llogaritej me leximin e matësit si çmim për kWh; pastroni këtë fushë.",
             "device_class": "Ky entitet mat {dc}, jo një çmim për kWh. Pastroni këtë fushë ose zgjidhni një entitet çmimi.",
             "unit": "Ky entitet raporton në {unit}, jo një çmim për kWh. Pastroni këtë fushë ose zgjidhni një entitet çmimi."
+        },
+        "water_price_entity": {
+            "meter": "Ky është Entiteti i matësit të ujit, jo një çmim. Kostoja e cikleve do të llogaritej me leximin e matësit si çmim; pastroni këtë fushë.",
+            "flow": "Ky është Entiteti i rrjedhës së ujit, jo një çmim. Pastroni këtë fushë ose zgjidhni një entitet çmimi.",
+            "device_class": "Ky entitet mat {dc}, jo një çmim uji. Pastroni këtë fushë ose zgjidhni një entitet çmimi.",
+            "unit": "Ky entitet raporton në {unit}, jo një çmim për njësi vëllimi (p.sh. EUR/m³). Pastroni këtë fushë ose zgjidhni një entitet çmimi."
         },
         "pump_stuck": {
             "duration": "Duhet të jetë më e vogël se Koha e skadimit pa përditësim ({to} s), që alarmi i bllokimit të ndizet i pari",
@@ -727,6 +735,21 @@
         "n_cycles_other": "{n} cikle",
         "energy_per_cycle": "{v}/cikël",
         "energy_total": "{v} gjithsej",
+        "water": "Uji",
+        "water_so_far": "{v} deri tani",
+        "water_per_m3": "për m³",
+        "water_per_gal": "për gal",
+        "water_household_cycle": "Uji i gjithë shtëpisë gjatë këtij cikli",
+        "water_unavailable": "I padisponueshëm",
+        "water_status_missing": "Mungonte një lexim i matësit",
+        "water_status_unit": "Njësia e matësit nuk është njësi vëllimi",
+        "water_status_reset": "Matësi u rivendos gjatë ciklit",
+        "water_status_no_change": "Leximi i matësit nuk ndryshoi",
+        "water_status_stale": "Matësi kishte ndaluar së raportuari",
+        "water_status_implausible": "Shumë ujë për një cikël: njësi apo matës i gabuar?",
+        "water_status_purged": "Cikël i redaktuar: regjistruesi nuk i ka më leximet e matësit",
+        "water_status_other": "Asnjë lexim i përdorshëm i matësit",
+        "water_raw_note": "(diferenca e matësit {v}, nuk llogaritet)",
         "automation_off": "(joaktiv)",
         "ref_cycle_none": "Asnjë",
         "share_name": "Shfaq emrin tim në atë që ndaj",
@@ -1443,7 +1466,7 @@
             "label": "Kanal Android (përfundim)"
         },
         "notify_finish_message": {
-            "doc": "Teksti që dërgohet kur përfundon një cikël. Variablat: {device}, {program}, {duration} (minuta), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed ose force_stopped; ciklet e ndërprera nuk dërgojnë asgjë). Me çdo variabël tjetër përdoret teksti i paracaktuar.",
+            "doc": "Teksti që dërgohet kur përfundon një cikël. Variablat: {device}, {program}, {duration} (minuta), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (uji i ciklit, me matës uji), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed ose force_stopped; ciklet e ndërprera nuk dërgojnë asgjë). Me çdo variabël tjetër përdoret teksti i paracaktuar.",
             "label": "Mesazh përfundimi"
         },
         "notify_finish_services": {
@@ -1593,6 +1616,26 @@
             "doc": "Sa shpesh kontrolli në sfond kërkon sensorë të ngecur dhe afate të skaduara. Parazgjedhja 30 s.",
             "label": "Intervali i rojëtarit"
         },
+        "water_meter_entity": {
+            "doc": "Opsionale. Një matës uji kumulativ (L, m³, gal ose ft³). Çdo cikël ruan ujin e përdorur nga fillimi deri në përfundimin e tij. Vetëm lexim: nuk ndikon kurrë në zbulim.",
+            "label": "Entiteti i matësit të ujit"
+        },
+        "water_flow_entity": {
+            "doc": "Opsionale. Një sensor i rrjedhës së ujit (p.sh. L/min), i shfaqur drejtpërdrejt ndërsa një cikël është në punë. Vetëm për shfaqje.",
+            "label": "Entiteti i rrjedhës së ujit"
+        },
+        "water_meter_dedicated": {
+            "doc": "Aktive kur matësi mat vetëm këtë pajisje. Joaktive: është matës i gjithë shtëpisë, prandaj uji i një cikli është gjithë uji që përdori shtëpia ndërsa ai punonte.",
+            "label": "Matësi mat vetëm këtë pajisje"
+        },
+        "water_price_entity": {
+            "doc": "Opsionale. Sensor, entitet number ose input_number me çmimin e ujit për njësi vëllimi (p.sh. EUR/m³); njësia e tij konvertohet. Ka përparësi ndaj çmimit statik më poshtë.",
+            "label": "Entiteti i çmimit të ujit"
+        },
+        "water_price_static": {
+            "doc": "Çmimi fiks i ujit, i përdorur kur nuk është vendosur asnjë entitet çmimi.",
+            "label": "Çmimi statik i ujit"
+        },
         "notify_milestone_message": {
             "doc": "Mesazhi për njoftimin e piketës. Variablat shabllon: {device}, {cycle_count}.",
             "label": "Mesazhi i piketës"
@@ -1733,6 +1776,9 @@
         },
         "energy": {
             "label": "Energji"
+        },
+        "water": {
+            "label": "Ujë"
         },
         "external_end_trigger": {
             "label": "Aktivizues i jashtëm i fundit"
@@ -2155,6 +2201,9 @@
         "duration_tip": "Koha e plotë e ekzekutimit të ciklit nga fillimi deri në fund.",
         "energy_tip": "Energjia totale e konsumuar (kWh), e llogaritur nga fuqia gjatë kohës.",
         "cost_tip": "Kostoja e energjisë së këtij cikli, e fiksuar kur përfundoi. Kur është aktive Kosto e ponderuar sipas kohës, çdo çast faturohet me çmimin e vet; përndryshe me çmimin në fund. Vendos një çmim te Cilësimet për ta plotësuar.",
+        "water_tip": "Uji i përdorur nga fillimi deri në përfundimin e ciklit, i lexuar nga matësi i ujit. Vendosni miun mbi një vlerë për të parë koston e saj.",
+        "water_cost_tip": "Kostoja e ujit: {cost}",
+        "water_household_tip": "Uji i gjithë shtëpisë i përdorur gjatë ciklit (matës i përbashkët)",
         "flags_tip": "Flamujt e rishikimit, anomalive dhe burimit për ciklin. Vendosni miun mbi ikonë për detaje.",
         "cost_dynamic_tip": "E ponderuar sipas kohës: e faturuar me çmimin në fuqi gjatë ciklit (efektivisht {price} {cur}/kWh).",
         "dbg_conf": "Bes.",

@@ -16,6 +16,7 @@
         "stalled": "Zaglavljeno",
         "door_open": "Vrata otvorena",
         "door_closed": "Vrata zatvorena",
+        "water_so_far": "dosad {v}",
         "remaining": "preostalo",
         "progress": "napredak",
         "show_time_remaining": "Prikaži preostalo vrijeme",
@@ -72,6 +73,7 @@
             "show_energy": "Prikaži energiju i trošak",
             "show_anomaly": "Prikaži upozorenje o produženju",
             "show_door": "Prikaži vrata",
+            "show_water": "Prikaži vodu",
             "show_sparkline": "Prikaži grafikon snage uživo",
             "buttons": "Dugmad za radnje",
             "program_entity": "Entitet programa (zamjena)",
@@ -363,6 +365,12 @@
             "energy_sensor": "Ovo je Brojilo energije uređaja, a ne cijena. Ciklusi bi se obračunavali po očitanju brojila po kWh; očistite ovo polje.",
             "device_class": "Ovaj entitet mjeri {dc}, a ne cijenu po kWh. Ispraznite ovo polje ili odaberite entitet cijene.",
             "unit": "Ovaj entitet daje vrijednosti u {unit}, a ne cijenu po kWh. Ispraznite ovo polje ili odaberite entitet cijene."
+        },
+        "water_price_entity": {
+            "meter": "Ovo je Entitet vodomjera, a ne cijena. Ciklusi bi se obračunavali po očitanju vodomjera; očistite ovo polje.",
+            "flow": "Ovo je Entitet protoka vode, a ne cijena. Ispraznite ovo polje ili odaberite entitet cijene.",
+            "device_class": "Ovaj entitet mjeri {dc}, a ne cijenu vode. Ispraznite ovo polje ili odaberite entitet cijene.",
+            "unit": "Ovaj entitet daje vrijednosti u {unit}, a ne cijenu po zapremini (npr. EUR/m³). Ispraznite ovo polje ili odaberite entitet cijene."
         },
         "pump_stuck": {
             "duration": "Mora biti manje od Timeouta bez ažuriranja ({to} s) kako bi se alarm zaglavljivanja aktivirao prvi",
@@ -743,6 +751,21 @@
         "n_cycles_other": "{n} ciklusa",
         "energy_per_cycle": "{v}/ciklus",
         "energy_total": "ukupno {v}",
+        "water": "Voda",
+        "water_so_far": "dosad {v}",
+        "water_per_m3": "po m³",
+        "water_per_gal": "po gal",
+        "water_household_cycle": "Voda domaćinstva tokom ovog ciklusa",
+        "water_unavailable": "Nedostupno",
+        "water_status_missing": "Nedostajalo je očitanje vodomjera",
+        "water_status_unit": "Jedinica vodomjera nije zapremina",
+        "water_status_reset": "Vodomjer je resetovan tokom ciklusa",
+        "water_status_no_change": "Stanje vodomjera se nije promijenilo",
+        "water_status_stale": "Vodomjer je prestao slati podatke",
+        "water_status_implausible": "Previše vode za jedan ciklus: pogrešna jedinica ili vodomjer?",
+        "water_status_purged": "Uređen ciklus: recorder više nema očitanja vodomjera",
+        "water_status_other": "Nema upotrebljivog očitanja vodomjera",
+        "water_raw_note": "(razlika na vodomjeru {v}, nije uračunata)",
         "automation_off": "(isključeno)",
         "ref_cycle_none": "Nijedan",
         "share_name": "Prikaži moje ime uz ono što dijelim",
@@ -1478,7 +1501,7 @@
             "label": "Android kanal (završetak)"
         },
         "notify_finish_message": {
-            "doc": "Tekst koji se šalje kada ciklus završi. Varijable: {device}, {program}, {duration} (minute), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed ili force_stopped; prekinuti ciklusi ne šalju ništa). Za svaku drugu varijablu koristi se zadani tekst.",
+            "doc": "Tekst koji se šalje kada ciklus završi. Varijable: {device}, {program}, {duration} (minute), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (voda ciklusa, ako je postavljen vodomjer), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed ili force_stopped; prekinuti ciklusi ne šalju ništa). Za svaku drugu varijablu koristi se zadani tekst.",
             "label": "Poruka završetka"
         },
         "notify_finish_services": {
@@ -1632,6 +1655,26 @@
             "doc": "Koliko često pozadinska provjera traži zastale senzore i istekla vremenska ograničenja. Zadano 30 s.",
             "label": "Interval čuvara"
         },
+        "water_meter_entity": {
+            "doc": "Opciono. Kumulativni vodomjer (L, m³, gal ili ft³). Svaki ciklus čuva vodu potrošenu između svog početka i kraja. Samo za čitanje: nikad ne utiče na detekciju.",
+            "label": "Entitet vodomjera"
+        },
+        "water_flow_entity": {
+            "doc": "Opciono. Senzor protoka vode (npr. L/min), prikazan uživo dok ciklus traje. Samo za prikaz.",
+            "label": "Entitet protoka vode"
+        },
+        "water_meter_dedicated": {
+            "doc": "Uključeno kad vodomjer mjeri samo ovaj uređaj. Isključeno: to je vodomjer cijelog domaćinstva, pa je voda ciklusa sve što je domaćinstvo potrošilo dok je ciklus trajao.",
+            "label": "Vodomjer mjeri samo ovaj uređaj"
+        },
+        "water_price_entity": {
+            "doc": "Opciono. Senzor, entitet number ili input_number s cijenom vode po zapremini (npr. EUR/m³); njegova jedinica se preračunava. Ima prednost nad statičnom cijenom ispod.",
+            "label": "Entitet cijene vode"
+        },
+        "water_price_static": {
+            "doc": "Fiksna cijena vode, koristi se kad nije postavljen entitet cijene.",
+            "label": "Statična cijena vode"
+        },
         "notify_milestone_message": {
             "doc": "Poruka za obavijest o prekretnici. Varijable predloška: {device}, {cycle_count}.",
             "label": "Poruka o prekretnici"
@@ -1764,6 +1807,9 @@
         },
         "energy": {
             "label": "Energija"
+        },
+        "water": {
+            "label": "Voda"
         },
         "external_end_trigger": {
             "label": "Vanjski okidač kraja"
@@ -2188,6 +2234,9 @@
         "duration_tip": "Ukupno vrijeme rada ciklusa od početka do kraja.",
         "energy_tip": "Ukupna potrošena energija (kWh), izračunata iz snage kroz vrijeme.",
         "cost_tip": "Trošak energije ovog ciklusa, utvrđen kad je završio. Uz uključen Vremenski ponderisan trošak svaki trenutak se naplaćuje po svojoj cijeni; inače po cijeni na kraju. Postavite cijenu u Postavkama da se ovo popuni.",
+        "water_tip": "Voda potrošena između početka i kraja ciklusa, očitana sa vodomjera. Pređite mišem preko vrijednosti za prikaz njenog troška.",
+        "water_cost_tip": "Trošak vode: {cost}",
+        "water_household_tip": "Voda koju je domaćinstvo potrošilo tokom ciklusa (zajednički vodomjer)",
         "flags_tip": "Oznake zajednice i pokazatelji kvalitete podataka",
         "cost_dynamic_tip": "Vremenski ponderisano: naplaćeno po cijeni koja je važila tokom ciklusa (efektivno {price} {cur}/kWh).",
         "dbg_conf": "Pouzd.",

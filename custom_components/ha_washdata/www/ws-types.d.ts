@@ -110,6 +110,7 @@ export interface DeviceInfo {
   unload_episode: number | null;
   end_label_pending: boolean;
   cycle_token: string | null;
+  water: WaterLiveInfo | null;
   manual_program: boolean;
   armed_program: string | null;
   options: Record<string, unknown>;
@@ -169,6 +170,11 @@ export interface GetCyclePowerDataResponse {
   energy_kwh?: number | null;
   artifacts?: Record<string, unknown>[];
   restart_gaps?: unknown[];
+  water_l?: number;
+  water_status?: string;
+  water_scope?: string;
+  water_cost?: number;
+  water_price?: number;
   is_reference?: boolean;
   labelable?: boolean;
   editable?: boolean;
@@ -657,6 +663,16 @@ export interface UsageWindow {
   per_week: number | null;
   per_month: number | null;
   median_gap_days: number | null;
+}
+
+export interface WaterLiveInfo {
+  meter_entity: string | null;
+  flow_entity: string | null;
+  meter_factor: number | null;
+  flow_factor: number | null;
+  meter_unit: string | null;
+  flow_unit: string | null;
+  start_l: number | null;
 }
 
 // ── Request parameters ─────────────────────────────────────────────────────

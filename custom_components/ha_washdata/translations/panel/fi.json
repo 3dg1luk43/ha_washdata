@@ -15,6 +15,7 @@
     "stalled": "Jumissa",
     "door_open": "Ovi auki",
     "door_closed": "Ovi kiinni",
+    "water_so_far": "{v} tähän mennessä",
     "remaining": "jäljellä",
     "progress": "edistyminen",
     "show_time_remaining": "Näytä jäljellä oleva aika",
@@ -71,6 +72,7 @@
       "show_energy": "Näytä energia ja kustannukset",
       "show_anomaly": "Näytä ylityksen varoitus",
       "show_door": "Näytä ovi",
+      "show_water": "Näytä vesi",
       "show_sparkline": "Näytä reaaliaikainen tehokaavio",
       "buttons": "Toimintopainikkeet",
       "program_entity": "Ohjelmaentiteetti (ohitus)",
@@ -358,6 +360,12 @@
       "energy_sensor": "Tämä on laitteen Energiamittari, ei hinta. Sykleistä laskettaisiin mittarin lukema kWh-hintana; tyhjennä tämä kenttä.",
       "device_class": "Tämä entiteetti mittaa suuretta {dc}, ei hintaa per kWh. Tyhjennä tämä kenttä tai valitse hintaentiteetti.",
       "unit": "Tämän entiteetin yksikkö on {unit}, ei hinta per kWh. Tyhjennä tämä kenttä tai valitse hintaentiteetti."
+    },
+    "water_price_entity": {
+      "meter": "Tämä on Vesimittarin entiteetti, ei hinta. Sykleistä laskettaisiin mittarin lukema hintana; tyhjennä tämä kenttä.",
+      "flow": "Tämä on Veden virtauksen entiteetti, ei hinta. Tyhjennä tämä kenttä tai valitse hintaentiteetti.",
+      "device_class": "Tämä entiteetti mittaa suuretta {dc}, ei veden hintaa. Tyhjennä tämä kenttä tai valitse hintaentiteetti.",
+      "unit": "Tämän entiteetin yksikkö on {unit}, ei hinta tilavuusyksikköä kohden (esim. EUR/m³). Tyhjennä tämä kenttä tai valitse hintaentiteetti."
     },
     "pump_stuck": {
       "duration": "Oltava pienempi kuin Päivityksettömyyden aikakatkaisuaika ({to} s), jotta jumihälytys ehtii laueta ensin",
@@ -735,6 +743,21 @@
     "n_cycles_other": "{n} sykliä",
     "energy_per_cycle": "{v}/sykli",
     "energy_total": "{v} yhteensä",
+    "water": "Vesi",
+    "water_so_far": "{v} tähän mennessä",
+    "water_per_m3": "per m³",
+    "water_per_gal": "per gal",
+    "water_household_cycle": "Koko talouden vedenkulutus tämän syklin aikana",
+    "water_unavailable": "Ei saatavilla",
+    "water_status_missing": "Mittarilukema puuttui",
+    "water_status_unit": "Mittarin yksikkö ei ole tilavuusyksikkö",
+    "water_status_reset": "Mittari nollattiin syklin aikana",
+    "water_status_no_change": "Mittarilukema ei muuttunut",
+    "water_status_stale": "Mittari oli lakannut raportoimasta",
+    "water_status_implausible": "Liikaa vettä yhdelle syklille: väärä yksikkö tai mittari?",
+    "water_status_purged": "Muokattu sykli: tallentimessa ei enää ole mittarin lukemia",
+    "water_status_other": "Ei käyttökelpoista mittarilukemaa",
+    "water_raw_note": "(mittarin erotus {v}, ei laskettu mukaan)",
     "automation_off": "(pois)",
     "ref_cycle_none": "Ei mitään",
     "share_name": "Näytä nimeni jakamassani sisällössä",
@@ -1475,7 +1498,7 @@
       "label": "Android-kanava (lopetus)"
     },
     "notify_finish_message": {
-      "doc": "Syklin päättyessä lähetettävä teksti. Muuttujat: {device}, {program}, {duration} (minuutteina), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed tai force_stopped; keskeytetyt syklit eivät lähetä mitään). Muulla muuttujalla käytetään oletustekstiä.",
+      "doc": "Syklin päättyessä lähetettävä teksti. Muuttujat: {device}, {program}, {duration} (minuutteina), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (syklin vedenkulutus, vesimittarilla), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed tai force_stopped; keskeytetyt syklit eivät lähetä mitään). Muulla muuttujalla käytetään oletustekstiä.",
       "label": "Lopetusviesti"
     },
     "notify_finish_services": {
@@ -1629,6 +1652,26 @@
       "doc": "Kuinka usein taustatarkistus etsii jumiutuneita antureita ja aikakatkaisuja. Oletus 30 s.",
       "label": "Tarkkailijaväli"
     },
+    "water_meter_entity": {
+      "doc": "Valinnainen. Kumulatiivinen vesimittari (L, m³, gal tai ft³). Jokaiselle syklille tallennetaan sen alun ja lopun välillä käytetty vesi. Vain luku: ei koskaan vaikuta tunnistukseen.",
+      "label": "Vesimittarin entiteetti"
+    },
+    "water_flow_entity": {
+      "doc": "Valinnainen. Veden virtausanturi (esim. L/min), joka näytetään reaaliajassa syklin aikana. Vain näyttöä varten.",
+      "label": "Veden virtauksen entiteetti"
+    },
+    "water_meter_dedicated": {
+      "doc": "Päällä, kun mittari mittaa vain tätä laitetta. Pois: se on koko talouden mittari, joten syklin vesi on kaikki, mitä talous käytti sen aikana.",
+      "label": "Mittari mittaa vain tätä laitetta"
+    },
+    "water_price_entity": {
+      "doc": "Valinnainen. Anturi, number- tai input_number-entiteetti, jossa on veden hinta tilavuusyksikköä kohden (esim. EUR/m³); sen yksikkö muunnetaan. Se ohittaa alla olevan kiinteän hinnan.",
+      "label": "Vedenhinnan entiteetti"
+    },
+    "water_price_static": {
+      "doc": "Kiinteä vedenhinta, jota käytetään, kun hintaentiteettiä ei ole asetettu.",
+      "label": "Kiinteä vedenhinta"
+    },
     "notify_milestone_message": {
       "doc": "Virstanpylväsilmoituksen viesti. Mallin muuttujat: {device}, {cycle_count}.",
       "label": "Virstanpylväsviesti"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Energia"
+    },
+    "water": {
+      "label": "Vesi"
     },
     "external_end_trigger": {
       "label": "Ulkoinen päätyssignaali"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Syklin kokonaiskesto alusta loppuun.",
     "energy_tip": "Kulutettu kokonaisenergia (kWh), laskettu tehosta ajan yli.",
     "cost_tip": "Tämän syklin energiakustannus, lukittu valmistuessa. Kun Aikapainotettu kustannus on käytössä, kukin hetki veloitetaan omalla hinnallaan; muuten lopun hinnalla. Aseta hinta Asetuksissa, niin tämä täyttyy.",
+    "water_tip": "Syklin alun ja lopun välillä käytetty vesi vesimittarin mukaan. Vie hiiri arvon päälle nähdäksesi sen kustannuksen.",
+    "water_cost_tip": "Veden kustannus: {cost}",
+    "water_household_tip": "Koko talouden vedenkulutus syklin aikana (yhteinen mittari)",
     "flags_tip": "Syklin tarkistus-, poikkeama- ja lähdeliput. Siirrä hiiri kuvakkeen päälle saadaksesi lisätiedot.",
     "cost_dynamic_tip": "Aikapainotettu: veloitettu syklin aikana voimassa olleella hinnalla (toteutunut {price} {cur}/kWh).",
     "dbg_conf": "Luott.",

@@ -14,6 +14,7 @@
         "stalled": "停滞中",
         "door_open": "ドアが開いています",
         "door_closed": "ドアが閉じています",
+        "water_so_far": "これまでに {v}",
         "remaining": "残り",
         "progress": "進捗",
         "show_time_remaining": "残り時間を表示",
@@ -70,6 +71,7 @@
             "show_energy": "エネルギーとコストを表示",
             "show_anomaly": "超過警告を表示",
             "show_door": "ドアを表示",
+            "show_water": "水量を表示",
             "show_sparkline": "ライブ電力グラフを表示",
             "buttons": "操作ボタン",
             "program_entity": "プログラムエンティティ（上書き）",
@@ -353,6 +355,12 @@
             "energy_sensor": "これはこのデバイスのエネルギーメーターで、価格ではありません。メーターの読み取り値が kWh あたりの単価として計算されてしまうため、このフィールドを空にしてください。",
             "device_class": "このエンティティが測定しているのは {dc} で、kWh あたりの価格ではありません。このフィールドを空にするか、価格エンティティを選んでください。",
             "unit": "このエンティティの単位は {unit} で、kWh あたりの価格ではありません。このフィールドを空にするか、価格エンティティを選んでください。"
+        },
+        "water_price_entity": {
+            "meter": "これは水道メーターエンティティで、価格ではありません。メーターの読み取り値が単価として計算されてしまうため、このフィールドを空にしてください。",
+            "flow": "これは水流量エンティティで、価格ではありません。このフィールドを空にするか、価格エンティティを選んでください。",
+            "device_class": "このエンティティが測定しているのは {dc} で、水道価格ではありません。このフィールドを空にするか、価格エンティティを選んでください。",
+            "unit": "このエンティティの単位は {unit} で、体積あたりの価格（EUR/m³ など）ではありません。このフィールドを空にするか、価格エンティティを選んでください。"
         },
         "pump_stuck": {
             "duration": "スタックアラームが先に発動できるよう、更新なしタイムアウト ({to} 秒) より小さくする必要があります",
@@ -727,6 +735,21 @@
         "n_cycles_other": "{n} サイクル",
         "energy_per_cycle": "{v}/サイクル",
         "energy_total": "合計 {v}",
+        "water": "水量",
+        "water_so_far": "これまでに {v}",
+        "water_per_m3": "m³ あたり",
+        "water_per_gal": "gal あたり",
+        "water_household_cycle": "このサイクル中の家全体の水量",
+        "water_unavailable": "利用不可",
+        "water_status_missing": "メーターの読み取り値が欠けていました",
+        "water_status_unit": "メーターの単位が体積ではありません",
+        "water_status_reset": "サイクル中にメーターがリセットされました",
+        "water_status_no_change": "メーターの値が変化しませんでした",
+        "water_status_stale": "メーターからの報告が止まっていました",
+        "water_status_implausible": "1 サイクルにしては水量が多すぎます: 単位かメーターが間違っていませんか？",
+        "water_status_purged": "編集されたサイクル: レコーダーにメーターの読み取り値が残っていません",
+        "water_status_other": "使用できるメーターの読み取り値がありません",
+        "water_raw_note": "（メーター差分 {v}、集計対象外）",
         "automation_off": "(オフ)",
         "ref_cycle_none": "なし",
         "share_name": "共有したものに自分の名前を表示する",
@@ -1436,7 +1459,7 @@
             "label": "Androidチャンネル（終了）"
         },
         "notify_finish_message": {
-            "doc": "サイクル終了時に送信される本文。変数: {device}、{program}、{duration}（分）、{duration_hm}（1 h 05 min）、{energy_kwh}、{cost}、{time_finished}、{vs_typical}、{cycle_count}、{status}（completed または force_stopped。中断されたサイクルは何も送信しません）。それ以外の変数を使うと既定の本文になります。",
+            "doc": "サイクル終了時に送信される本文。変数: {device}、{program}、{duration}（分）、{duration_hm}（1 h 05 min）、{energy_kwh}、{cost}、{water}（サイクルの水量、水道メーター使用時）、{time_finished}、{vs_typical}、{cycle_count}、{status}（completed または force_stopped。中断されたサイクルは何も送信しません）。それ以外の変数を使うと既定の本文になります。",
             "label": "終了メッセージ"
         },
         "notify_finish_services": {
@@ -1590,6 +1613,26 @@
             "doc": "バックグラウンドチェックが、停止したセンサーやタイムアウトを確認する頻度。デフォルト 30 秒。",
             "label": "ウォッチドッグ間隔"
         },
+        "water_meter_entity": {
+            "doc": "任意。累積型の水道メーター（L、m³、gal、ft³）。各サイクルに、開始から終了までに使用した水量を保存します。読み取り専用で、検出には一切影響しません。",
+            "label": "水道メーターエンティティ"
+        },
+        "water_flow_entity": {
+            "doc": "任意。水流量センサー（L/min など）。サイクルの実行中にライブ表示されます。表示専用です。",
+            "label": "水流量エンティティ"
+        },
+        "water_meter_dedicated": {
+            "doc": "メーターがこの機器だけを測定している場合はオン。オフの場合は家全体のメーターとみなし、サイクルの水量は運転中に家全体で使用した水量になります。",
+            "label": "メーターはこの機器のみを測定"
+        },
+        "water_price_entity": {
+            "doc": "任意。体積あたりの水道価格（EUR/m³ など）を示すセンサー、number、または input_number。単位は換算されます。下の静的価格より優先されます。",
+            "label": "水道価格エンティティ"
+        },
+        "water_price_static": {
+            "doc": "価格エンティティが設定されていないときに使う、固定の水道価格。",
+            "label": "静的水道価格"
+        },
         "notify_milestone_message": {
             "doc": "マイルストーン通知のメッセージ。テンプレート変数: {device}、{cycle_count}。",
             "label": "マイルストーンメッセージ"
@@ -1738,6 +1781,9 @@
         },
         "energy": {
             "label": "エネルギー"
+        },
+        "water": {
+            "label": "水道"
         },
         "external_end_trigger": {
             "label": "外部終了トリガー"
@@ -2138,6 +2184,9 @@
         "duration_tip": "開始から終了までのサイクル全体の実行時間。",
         "energy_tip": "使用した総エネルギー（kWh）。電力の時間変化から計算されます。",
         "cost_tip": "このサイクルのエネルギー料金で、終了時に確定します。「時間加重コスト」がオンの場合は各時点の価格で、オフの場合は終了時の価格で計算されます。設定で価格を指定すると表示されます。",
+        "water_tip": "サイクルの開始から終了までに使用した水量で、水道メーターから読み取ります。値にカーソルを合わせると料金が表示されます。",
+        "water_cost_tip": "水道料金: {cost}",
+        "water_household_tip": "サイクル中に家全体で使用した水量（共用メーター）",
         "flags_tip": "サイクルのレビュー、異常、ソースフラグ。アイコンにカーソルを合わせると詳細が表示されます。",
         "cost_dynamic_tip": "時間加重: サイクル中に有効だった価格で計算されています（実効 {price} {cur}/kWh）。",
         "dbg_conf": "信頼度",

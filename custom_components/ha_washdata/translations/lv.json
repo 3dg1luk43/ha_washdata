@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Kopējās izmaksas"
       },
+      "last_cycle_water": {
+        "name": "Pēdējā cikla ūdens patēriņš"
+      },
+      "last_cycle_water_cost": {
+        "name": "Pēdējā cikla ūdens izmaksas"
+      },
+      "total_water": {
+        "name": "Kopējais ūdens patēriņš"
+      },
       "last_cycle_start": {
         "name": "Pēdējā cikla sākums"
       }

@@ -15,6 +15,7 @@
         "stalled": "Takıldı",
         "door_open": "Kapı açık",
         "door_closed": "Kapı kapalı",
+        "water_so_far": "şu ana kadar {v}",
         "remaining": "kalan",
         "progress": "ilerleme",
         "show_time_remaining": "Kalan süreyi göster",
@@ -71,6 +72,7 @@
             "show_energy": "Enerji ve maliyeti göster",
             "show_anomaly": "Aşım uyarısını göster",
             "show_door": "Kapıyı göster",
+            "show_water": "Suyu göster",
             "show_sparkline": "Canlı güç grafiğini göster",
             "buttons": "Eylem düğmeleri",
             "program_entity": "Program varlığı (geçersiz kıl)",
@@ -332,6 +334,12 @@
             "energy_sensor": "Bu, cihazın Enerji Sayacı; fiyat değil. Döngüler kWh başına sayaç okumasıyla ücretlendirilirdi; bu alanı temizleyin.",
             "device_class": "Bu varlık kWh başına fiyat değil, {dc} ölçer. Bu alanı temizleyin veya bir fiyat varlığı seçin.",
             "unit": "Bu varlık kWh başına fiyat değil, {unit} biriminde okur. Bu alanı temizleyin veya bir fiyat varlığı seçin."
+        },
+        "water_price_entity": {
+            "meter": "Bu, Su Sayacı Varlığı; fiyat değil. Döngüler sayaç okumasıyla ücretlendirilirdi; bu alanı temizleyin.",
+            "flow": "Bu, Su Akışı Varlığı; fiyat değil. Bu alanı temizleyin veya bir fiyat varlığı seçin.",
+            "device_class": "Bu varlık su fiyatı değil, {dc} ölçer. Bu alanı temizleyin veya bir fiyat varlığı seçin.",
+            "unit": "Bu varlık hacim başına fiyat (örn. EUR/m³) değil, {unit} biriminde okur. Bu alanı temizleyin veya bir fiyat varlığı seçin."
         },
         "settings_banner": "Ayar çakışmaları: {n}. Vurgulanan bölümleri kontrol edin ve kaydetmeden önce düzeltin.",
         "settings_banner_btn": "İlkine git",
@@ -735,6 +743,21 @@
         "n_cycles_other": "{n} döngü",
         "energy_per_cycle": "{v}/döngü",
         "energy_total": "toplam {v}",
+        "water": "Su",
+        "water_so_far": "şu ana kadar {v}",
+        "water_per_m3": "m³ başına",
+        "water_per_gal": "gal başına",
+        "water_household_cycle": "Bu döngü sırasında evin toplam su tüketimi",
+        "water_unavailable": "Kullanılamıyor",
+        "water_status_missing": "Bir sayaç okuması eksikti",
+        "water_status_unit": "Sayacın birimi bir hacim birimi değil",
+        "water_status_reset": "Sayaç döngü sırasında sıfırlandı",
+        "water_status_no_change": "Sayaç değeri değişmedi",
+        "water_status_stale": "Sayaç veri göndermeyi bırakmıştı",
+        "water_status_implausible": "Bir döngü için çok fazla su: yanlış birim veya sayaç mı?",
+        "water_status_purged": "Düzenlenmiş döngü: kaydedicide artık sayacın okumaları yok",
+        "water_status_other": "Kullanılabilir sayaç okuması yok",
+        "water_raw_note": "(sayaç farkı {v}, hesaba katılmadı)",
         "automation_off": "(kapalı)",
         "ref_cycle_none": "Yok",
         "share_name": "Paylaştıklarımda adımı göster",
@@ -1459,7 +1482,7 @@
             "label": "Android Kanalı (bitiş)"
         },
         "notify_finish_message": {
-            "doc": "Döngü bittiğinde gönderilen metin. Değişkenler: {device}, {program}, {duration} (dakika), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed veya force_stopped; kesintiye uğrayan döngüler hiçbir şey göndermez). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
+            "doc": "Döngü bittiğinde gönderilen metin. Değişkenler: {device}, {program}, {duration} (dakika), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (döngünün su tüketimi, su sayacı varsa), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed veya force_stopped; kesintiye uğrayan döngüler hiçbir şey göndermez). Başka bir değişken kullanılırsa varsayılan metin gönderilir.",
             "label": "Bitiş Mesajı"
         },
         "notify_finish_services": {
@@ -1613,6 +1636,26 @@
             "doc": "Arka plan denetiminin durmuş sensörleri ve zaman aşımlarını ne sıklıkla kontrol ettiği. Varsayılan 30 sn.",
             "label": "Bekçi Aralığı"
         },
+        "water_meter_entity": {
+            "doc": "İsteğe bağlı. Kümülatif bir su sayacı (L, m³, gal veya ft³). Her döngü, başlangıcı ile bitişi arasında kullanılan suyu kaydeder. Salt okunur: algılamayı hiçbir zaman etkilemez.",
+            "label": "Su Sayacı Varlığı"
+        },
+        "water_flow_entity": {
+            "doc": "İsteğe bağlı. Bir döngü çalışırken canlı gösterilen su akış sensörü (örn. L/min). Yalnızca gösterim içindir.",
+            "label": "Su Akışı Varlığı"
+        },
+        "water_meter_dedicated": {
+            "doc": "Sayaç yalnızca bu cihazı ölçüyorsa açık. Kapalı: bu bir ev sayacıdır, bu yüzden bir döngünün suyu, döngü çalışırken evde kullanılan suyun tamamıdır.",
+            "label": "Sayaç Yalnızca Bu Cihazı Ölçer"
+        },
+        "water_price_entity": {
+            "doc": "İsteğe bağlı. Hacim başına su fiyatını veren sensör, number veya input_number varlığı (örn. EUR/m³); birimi dönüştürülür. Aşağıdaki sabit fiyatı geçersiz kılar.",
+            "label": "Su Fiyatı Varlığı"
+        },
+        "water_price_static": {
+            "doc": "Fiyat varlığı ayarlanmadığında kullanılan sabit su fiyatı.",
+            "label": "Sabit Su Fiyatı"
+        },
         "notify_milestone_message": {
             "doc": "Kilometre taşı bildirimi için mesaj. Şablon değişkenleri: {device}, {cycle_count}.",
             "label": "Kilometre Taşı Mesajı"
@@ -1761,6 +1804,9 @@
         },
         "energy": {
             "label": "Enerji"
+        },
+        "water": {
+            "label": "Su"
         },
         "external_end_trigger": {
             "label": "Harici Bitiş Tetikleyicisi"
@@ -2163,6 +2209,9 @@
         "duration_tip": "Baştan sona toplam döngü çalışma süresi.",
         "energy_tip": "Kullanılan toplam enerji (kWh); zaman içindeki güçten hesaplanır.",
         "cost_tip": "Bu döngünün enerji maliyeti; bittiğinde sabitlenir. Zaman Ağırlıklı Maliyet açıkken her an kendi fiyatından ücretlendirilir, aksi halde bitişteki fiyattan. Doldurmak için Ayarlar'da bir fiyat belirleyin.",
+        "water_tip": "Döngünün başlangıcı ile bitişi arasında kullanılan su; su sayacından okunur. Maliyetini görmek için bir değerin üzerine gelin.",
+        "water_cost_tip": "Su maliyeti: {cost}",
+        "water_household_tip": "Döngü sırasında evde kullanılan toplam su (ortak sayaç)",
         "flags_tip": "Döngü için inceleme, anomali ve kaynak işaretleri. Ayrıntı için bir simgenin üzerine gelin.",
         "cost_dynamic_tip": "Zaman ağırlıklı: döngü boyunca geçerli olan fiyattan ücretlendirildi (efektif {price} {cur}/kWh).",
         "dbg_conf": "Güven",

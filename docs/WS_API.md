@@ -1089,6 +1089,11 @@ _Open-ended: additional top-level keys from an upstream summary may be present._
 | `energy_kwh` | no | number \| null |
 | `artifacts` | no | list[dict[str, any]] |
 | `restart_gaps` | no | list[any] |
+| `water_l` | no | number |
+| `water_status` | no | str |
+| `water_scope` | no | str |
+| `water_cost` | no | number |
+| `water_price` | no | number |
 | `is_reference` | no | bool |
 | `labelable` | no | bool |
 | `editable` | no | bool |

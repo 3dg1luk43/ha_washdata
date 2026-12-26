@@ -116,6 +116,25 @@ class ProgramMismatch(TypedDict):
     margin: float | None
 
 
+class WaterLiveInfo(TypedDict):
+    """#579: what the panel needs for the live water figures.
+
+    A factor turns the entity's raw state into litres (meter) or L/min (flow);
+    None when that entity is unset or its unit is unknown. It holds for the
+    ``*_unit`` it was computed from (None: no unit); the panel applies it only
+    while the entity still reports that unit. ``start_l`` is the meter in litres
+    when the running cycle began; None outside a cycle.
+    """
+
+    meter_entity: str | None
+    flow_entity: str | None
+    meter_factor: float | None
+    flow_factor: float | None
+    meter_unit: str | None
+    flow_unit: str | None
+    start_l: float | None
+
+
 class DeviceInfo(TypedDict):
     """One entry in :class:`GetDevicesResponse`: live state for a device."""
 
@@ -159,6 +178,8 @@ class DeviceInfo(TypedDict):
     # The open cycle's (and a running recording's) id, which a Cancel confirmation
     # sends back; None when neither runs.
     cycle_token: str | None
+    # #579: the live water figures' inputs; None when no water entity is set.
+    water: WaterLiveInfo | None
     manual_program: bool
     armed_program: str | None
     options: dict[str, Any]
@@ -498,6 +519,12 @@ class GetCyclePowerDataResponse(_GetCyclePowerDataBase, total=False):
     energy_kwh: float | None
     artifacts: list[dict[str, Any]]
     restart_gaps: list[Any]
+    # #579: present only when a water meter measured the run.
+    water_l: float
+    water_status: str
+    water_scope: str
+    water_cost: float
+    water_price: float
     # Capability keys spread from _cycle_capabilities(cycle, origin). ``is_reference``,
     # ``labelable``, ``editable`` and ``trimmable`` are present for every found cycle;
     # ``cycle_origin`` rides along for a non-``past`` cycle (reference/backfill), so

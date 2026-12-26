@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Heildarkostnaður"
       },
+      "last_cycle_water": {
+        "name": "Vatn síðustu lotu"
+      },
+      "last_cycle_water_cost": {
+        "name": "Vatnskostnaður síðustu lotu"
+      },
+      "total_water": {
+        "name": "Heildarvatnsnotkun"
+      },
       "last_cycle_start": {
         "name": "Upphaf síðustu lotu"
       }

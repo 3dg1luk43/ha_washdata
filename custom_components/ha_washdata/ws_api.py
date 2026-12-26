@@ -82,6 +82,11 @@ from .const import (
     CONF_POWER_OFF_THRESHOLD_W,
     CONF_POWER_SENSOR,
     CONF_ENERGY_PRICE_ENTITY,
+    CONF_WATER_METER_ENTITY,
+    CONF_WATER_FLOW_ENTITY,
+    CONF_WATER_PRICE_ENTITY,
+    CONF_WATER_PRICE_STATIC,
+    CONF_WATER_METER_DEDICATED,
     CONF_NOTIFY_ACTIONS,
     CONF_NOTIFY_FINISH_SERVICES,
     CONF_NOTIFY_LIVE_SERVICES,
@@ -852,6 +857,9 @@ _IMPORT_LOCAL_BINDING_KEYS = _OPTIONS_IDENTITY_KEYS | frozenset({
     CONF_POWER_SENSOR,
     CONF_ENERGY_SENSOR,
     CONF_ENERGY_PRICE_ENTITY,
+    CONF_WATER_METER_ENTITY,  # #579
+    CONF_WATER_FLOW_ENTITY,
+    CONF_WATER_PRICE_ENTITY,
     CONF_DOOR_SENSOR_ENTITY,
     CONF_UNLOAD_CONFIRM_ENTITY,
     CONF_SWITCH_ENTITY,
@@ -2355,6 +2363,8 @@ def ws_get_devices(
             # Set below while the run that ended waits for its final label (item 725).
             "end_label_pending": False,
             "cycle_token": None,
+            # #579: the live water figures' inputs; None without a water entity.
+            "water": None,
             "manual_program": False,
             "armed_program": None,
             # Defaulted here rather than only in the manager branch below: both are
@@ -2424,6 +2434,13 @@ def ws_get_devices(
                 # sensor never reported.
                 power = getattr(manager, "current_power", None)
                 info["current_power_w"] = round(float(power), 2) if power is not None else None
+                # #579: never at the cost of the rest of the entry.
+                water_live = getattr(manager, "water_live_info", None)
+                try:
+                    water = water_live() if callable(water_live) else None
+                except Exception:  # noqa: BLE001
+                    water = None
+                info["water"] = water if isinstance(water, dict) else None
 
                 progress = getattr(manager, "_cycle_progress", None)
                 if progress is not None:
@@ -2813,6 +2830,32 @@ async def ws_set_options(
             )
             return
 
+        # #579: the water switch is a Boolean like the unload one; the static
+        # water price, when given, a finite non-negative number (a blank one is a
+        # cleared field and removes it).
+        _water_dedicated = msg["options"].get(CONF_WATER_METER_DEDICATED)
+        if _water_dedicated is not None and not isinstance(_water_dedicated, bool):
+            connection.send_error(
+                msg["id"], "invalid_format", f"{CONF_WATER_METER_DEDICATED} must be true or false"
+            )
+            return
+        _water_price = msg["options"].get(CONF_WATER_PRICE_STATIC)
+        if _water_price is not None and _water_price != "":
+            try:
+                _water_price_ok = (
+                    not isinstance(_water_price, bool)
+                    and math.isfinite(float(_water_price))
+                    and float(_water_price) >= 0
+                )
+            except (TypeError, ValueError, OverflowError):
+                _water_price_ok = False
+            if not _water_price_ok:
+                connection.send_error(
+                    msg["id"], "invalid_format",
+                    f"{CONF_WATER_PRICE_STATIC} must be a number of 0 or more",
+                )
+                return
+
         # Build the new options from the *existing* options plus the submitted
         # values only. Never spread entry.data in: that would copy identity and
         # data-only keys (name, initial_profile, stale creation-time identity) into
@@ -2858,6 +2901,9 @@ async def ws_set_options(
             CONF_LINKED_DEVICE,
             CONF_SWITCH_ENTITY,
             CONF_ENERGY_SENSOR,
+            CONF_WATER_METER_ENTITY,
+            CONF_WATER_FLOW_ENTITY,
+            CONF_WATER_PRICE_ENTITY,
         ):
             if key in new_options and not new_options[key]:
                 new_options[key] = None
@@ -6409,6 +6455,10 @@ async def ws_get_cycle_power_data(
             meta["artifacts"] = (artifacts or []) if samples else []
             # HA restart gaps recorded during this cycle (for panel shading).
             meta["restart_gaps"] = cycle.get("restart_gaps") or []
+            # #579: the run's water, when a meter measured it.
+            for key in ("water_l", "water_status", "water_scope", "water_cost", "water_price"):
+                if cycle.get(key) is not None:
+                    meta[key] = cycle[key]
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _LOGGER.debug("Error getting cycle power data %s: %s", cycle_id, exc)
 
@@ -6779,6 +6829,8 @@ async def _trim_task(
         if _get_manager(hass, entry_id) is not manager:
             reg.finish(task, state=task_registry.STATE_ERROR, error="device unavailable")
             return
+        # #579: the trimmed span's water from the meter's history.
+        await manager.async_refresh_cycle_water([cycle_id])
         manager.notify_update()
         reg.finish(task, state=task_registry.STATE_DONE, result={"success": True})
     except asyncio.CancelledError:
@@ -6942,6 +6994,8 @@ async def _apply_split_task(
         new_ids = await store.apply_split_interactive(cycle_id, segments)
         reg.update(task, done=1)
         if _get_manager(hass, entry_id) is manager:
+            # #579: each piece's water from the meter's history.
+            await manager.async_refresh_cycle_water(list(new_ids or []))
             manager.notify_update()
         reg.finish(
             task, state=task_registry.STATE_DONE,
@@ -7053,6 +7107,9 @@ async def _apply_merge_task(
             reg.finish(task, state=task_registry.STATE_ERROR, error="merge_failed")
             return
         if _get_manager(hass, entry_id) is manager:
+            # #579: parts that did not all have a water total leave none; read
+            # the merged span from the meter's history.
+            await manager.async_refresh_cycle_water([new_id])
             manager.notify_update()
         reg.finish(
             task, state=task_registry.STATE_DONE,

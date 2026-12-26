@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "总费用"
       },
+      "last_cycle_water": {
+        "name": "上次循环用水量"
+      },
+      "last_cycle_water_cost": {
+        "name": "上次循环水费"
+      },
+      "total_water": {
+        "name": "总用水量"
+      },
       "last_cycle_start": {
         "name": "上次循环开始时间"
       }

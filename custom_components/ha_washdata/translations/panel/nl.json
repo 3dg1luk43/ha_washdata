@@ -15,6 +15,7 @@
     "stalled": "Vastgelopen",
     "door_open": "Deur open",
     "door_closed": "Deur dicht",
+    "water_so_far": "{v} tot nu toe",
     "remaining": "resterend",
     "progress": "voortgang",
     "show_time_remaining": "Resterende tijd tonen",
@@ -71,6 +72,7 @@
       "show_energy": "Energie en kosten tonen",
       "show_anomaly": "Waarschuwing voor uitloop tonen",
       "show_door": "Deur tonen",
+      "show_water": "Water tonen",
       "show_sparkline": "Live vermogensgrafiek tonen",
       "buttons": "Actieknoppen",
       "program_entity": "Programma-entiteit (overschrijven)",
@@ -358,6 +360,12 @@
       "energy_sensor": "Dit is de Energiemeter van het apparaat, geen prijs. Cycli zouden worden afgerekend tegen de meterstand per kWh; maak dit veld leeg.",
       "device_class": "Deze entiteit meet {dc}, geen prijs per kWh. Maak dit veld leeg of kies een prijsentiteit.",
       "unit": "Deze entiteit meet in {unit}, geen prijs per kWh. Maak dit veld leeg of kies een prijsentiteit."
+    },
+    "water_price_entity": {
+      "meter": "Dit is de Watermeterentiteit, geen prijs. Cycli zouden worden afgerekend tegen de meterstand; maak dit veld leeg.",
+      "flow": "Dit is de Waterdoorstroomentiteit, geen prijs. Maak dit veld leeg of kies een prijsentiteit.",
+      "device_class": "Deze entiteit meet {dc}, geen waterprijs. Maak dit veld leeg of kies een prijsentiteit.",
+      "unit": "Deze entiteit meet in {unit}, geen prijs per volume (bijv. EUR/m³). Maak dit veld leeg of kies een prijsentiteit."
     },
     "pump_stuck": {
       "duration": "Moet kleiner zijn dan Time-out zonder update ({to} s) zodat het vastgelopen-alarm eerst kan afgaan",
@@ -741,6 +749,21 @@
     "n_cycles_other": "{n} cycli",
     "energy_per_cycle": "{v}/cyclus",
     "energy_total": "{v} totaal",
+    "water": "Water",
+    "water_so_far": "{v} tot nu toe",
+    "water_per_m3": "per m³",
+    "water_per_gal": "per gal",
+    "water_household_cycle": "Waterverbruik van het huishouden tijdens deze cyclus",
+    "water_unavailable": "Niet beschikbaar",
+    "water_status_missing": "Er ontbrak een meterstand",
+    "water_status_unit": "De eenheid van de meter is geen volume",
+    "water_status_reset": "De meter is tijdens de cyclus gereset",
+    "water_status_no_change": "De meterstand veranderde niet",
+    "water_status_stale": "De meter was gestopt met rapporteren",
+    "water_status_implausible": "Te veel water voor één cyclus: verkeerde eenheid of meter?",
+    "water_status_purged": "Bewerkte cyclus: de recorder heeft de meterstanden niet meer",
+    "water_status_other": "Geen bruikbare meterstand",
+    "water_raw_note": "(meterverschil {v}, niet meegeteld)",
     "automation_off": "(uit)",
     "ref_cycle_none": "Geen",
     "share_name": "Mijn naam tonen bij wat ik deel",
@@ -1475,7 +1498,7 @@
       "label": "Android-kanaal (eind)"
     },
     "notify_finish_message": {
-      "doc": "Tekst die wordt verstuurd als een cyclus klaar is. Variabelen: {device}, {program}, {duration} (minuten), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed of force_stopped; onderbroken cycli sturen niets). Bij elke andere variabele wordt de standaardtekst gebruikt.",
+      "doc": "Tekst die wordt verstuurd als een cyclus klaar is. Variabelen: {device}, {program}, {duration} (minuten), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (water van de cyclus, met een watermeter), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed of force_stopped; onderbroken cycli sturen niets). Bij elke andere variabele wordt de standaardtekst gebruikt.",
       "label": "Eindbericht"
     },
     "notify_finish_services": {
@@ -1629,6 +1652,26 @@
       "doc": "Hoe vaak de achtergrondcontrole zoekt naar vastgelopen sensoren en time-outs. Standaard 30 s.",
       "label": "Waakhondinterval"
     },
+    "water_meter_entity": {
+      "doc": "Optioneel. Een cumulatieve watermeter (L, m³, gal of ft³). Elke cyclus slaat het water op dat tussen start en einde is verbruikt. Wordt alleen gelezen: heeft nooit invloed op de detectie.",
+      "label": "Watermeterentiteit"
+    },
+    "water_flow_entity": {
+      "doc": "Optioneel. Een waterdoorstroomsensor (bijv. L/min), live getoond terwijl een cyclus loopt. Alleen weergave.",
+      "label": "Waterdoorstroomentiteit"
+    },
+    "water_meter_dedicated": {
+      "doc": "Aan als de meter alleen dit apparaat meet. Uit: het is een meter voor het hele huishouden, dus het water van een cyclus is alles wat het huis verbruikte terwijl die liep.",
+      "label": "Meter meet alleen dit apparaat"
+    },
+    "water_price_entity": {
+      "doc": "Optioneel. Sensor-, nummer- of input_number-entiteit met de waterprijs per volume (bijv. EUR/m³); de eenheid wordt omgerekend. Deze gaat vóór de statische prijs hieronder.",
+      "label": "Waterprijsentiteit"
+    },
+    "water_price_static": {
+      "doc": "Vaste waterprijs, gebruikt als er geen prijsentiteit is ingesteld.",
+      "label": "Vaste waterprijs"
+    },
     "notify_milestone_message": {
       "doc": "Bericht voor de mijlpaalmelding. Sjabloonvariabelen: {device}, {cycle_count}.",
       "label": "Mijlpaalbericht"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Energie"
+    },
+    "water": {
+      "label": "Water"
     },
     "external_end_trigger": {
       "label": "Externe eindtrigger"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Totale looptijd van de cyclus van begin tot einde.",
     "energy_tip": "Totaal verbruikte energie (kWh), berekend uit het vermogen over de tijd.",
     "cost_tip": "Energiekosten van deze cyclus, vastgelegd bij het einde. Met Tijdgewogen kosten aan wordt elk moment tegen zijn eigen prijs afgerekend; anders tegen de prijs aan het einde. Stel een prijs in bij Instellingen om dit te vullen.",
+    "water_tip": "Water verbruikt tussen start en einde van de cyclus, gelezen van de watermeter. Beweeg de muis over een waarde voor de kosten.",
+    "water_cost_tip": "Waterkosten: {cost}",
+    "water_household_tip": "Waterverbruik van het huishouden tijdens de cyclus (gedeelde meter)",
     "flags_tip": "Beoordelings-, anomalie- en bronvlaggen voor de cyclus. Beweeg de muis over een pictogram voor details.",
     "cost_dynamic_tip": "Tijdgewogen: afgerekend tegen de prijs die tijdens de cyclus gold (effectief {price} {cur}/kWh).",
     "dbg_conf": "Vertr.",

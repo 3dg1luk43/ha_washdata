@@ -288,6 +288,88 @@ def price_per_kwh(value: float, unit: str | None) -> float | None:
     return value * multiplier / divisor
 
 
+# Water (#579). Litres per unit of a cumulative meter, keys lowercased with spaces
+# removed: Home Assistant's water units (L, mL, m³, gal, ft³, CCF) and the spellings
+# meters use for them. A US gallon; CCF is 100 ft³.
+US_GALLON_L = 3.785411784
+_CUBIC_FOOT_L = 28.316846592
+_VOLUME_LITRES = {
+    "l": 1.0, "liter": 1.0, "litre": 1.0, "liters": 1.0, "litres": 1.0,
+    "ml": 0.001,
+    "m³": 1000.0, "m3": 1000.0,
+    "gal": US_GALLON_L,
+    "ft³": _CUBIC_FOOT_L, "ft3": _CUBIC_FOOT_L,
+    "ccf": 100 * _CUBIC_FOOT_L,
+    "mcf": 1000 * _CUBIC_FOOT_L,
+}
+# The time a flow is quoted per, in minutes.
+_FLOW_MINUTES = {
+    "s": 1 / 60, "sec": 1 / 60, "min": 1.0, "h": 60.0, "hr": 60.0, "d": 1440.0, "day": 1440.0,
+}
+
+
+def water_litres_factor(unit: str | None) -> float | None:
+    """Litres per unit of a water meter reading in ``unit``.
+
+    No unit at all is read as litres (a template or an ``input_number`` without
+    one); an unrecognised unit returns None, so a wrongly picked entity (kWh, W)
+    gives no total rather than a wrong one. Pure, never raises."""
+    text = "".join(str(unit or "").split()).lower()
+    if not text:
+        return 1.0
+    return _VOLUME_LITRES.get(text)
+
+
+def water_flow_factor(unit: str | None) -> float | None:
+    """L/min per unit of a flow reading in ``unit`` (``<volume>/<time>``).
+
+    No unit at all is read as L/min; anything else this table does not know
+    returns None. Pure, never raises."""
+    text = "".join(str(unit or "").split()).lower()
+    if not text:
+        return 1.0
+    parts = text.split("/")
+    if len(parts) != 2:
+        return None
+    litres = _VOLUME_LITRES.get(parts[0])
+    minutes = _FLOW_MINUTES.get(parts[1])
+    if litres is None or minutes is None:
+        return None
+    return litres / minutes
+
+
+def water_price_per_m3(value: float, unit: str | None, us_customary: bool = False) -> float | None:
+    """A water price read in ``unit``, as currency per m³; None for an unknown unit.
+
+    ``<currency>/<volume>``: the numerator a currency or one of its cent subunits
+    (/100, as for energy, #570); the denominator any meter volume unit. No unit,
+    or no denominator, is the static price's own unit: per m³, or per US gallon
+    when Home Assistant uses US customary units. Pure, never raises."""
+    try:
+        price = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(price):
+        return None
+    text = str(unit or "").strip().lower()
+    parts = text.split("/") if text else [""]
+    if len(parts) > 2:
+        return None
+    if len(parts) == 2:
+        litres = _VOLUME_LITRES.get("".join(parts[1].split()))
+        if litres is None:
+            return None
+    else:
+        # A bare volume or flow is a meter, not a price: the meter picked as its
+        # own price would charge the reading per m³ (the #439 trap, for water).
+        bare = "".join(parts[0].split())
+        if bare in _VOLUME_LITRES:
+            return None
+        litres = US_GALLON_L if us_customary else 1000.0
+    divisor = 100 if parts[0].strip().rstrip(".") in _PRICE_SUBUNITS else 1
+    return price * 1000.0 / litres / divisor
+
+
 def integrate_wh_by_price(
     timestamps: np.ndarray,
     power: np.ndarray,

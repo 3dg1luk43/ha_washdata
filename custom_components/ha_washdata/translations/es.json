@@ -492,6 +492,15 @@
       "total_cost": {
         "name": "Costo total"
       },
+      "last_cycle_water": {
+        "name": "Agua del último ciclo"
+      },
+      "last_cycle_water_cost": {
+        "name": "Costo del agua del último ciclo"
+      },
+      "total_water": {
+        "name": "Agua total"
+      },
       "last_cycle_start": {
         "name": "Inicio del último ciclo"
       }
@@ -682,7 +691,7 @@
     },
     "program_mismatch": {
       "name": "El programa en curso difiere del seleccionado",
-      "description": "Se activa una vez cuando el ciclo encaja mejor con otro programa que con el que elegiste. Una nueva elecci\u00f3n inicia una nueva comprobaci\u00f3n.",
+      "description": "Se activa una vez cuando el ciclo encaja mejor con otro programa que con el que elegiste. Una nueva elección inicia una nueva comprobación.",
       "fields": {
         "program": {
           "name": "Programa",

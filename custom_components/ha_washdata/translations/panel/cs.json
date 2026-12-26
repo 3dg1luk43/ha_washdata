@@ -17,6 +17,7 @@
     "stalled": "Zaseknuto",
     "door_open": "Dveře otevřené",
     "door_closed": "Dveře zavřené",
+    "water_so_far": "zatím {v}",
     "remaining": "zbývá",
     "progress": "postup",
     "show_time_remaining": "Zobrazit zbývající čas",
@@ -73,6 +74,7 @@
       "show_energy": "Zobrazit energii a náklady",
       "show_anomaly": "Zobrazit varování o překročení",
       "show_door": "Zobrazit dveře",
+      "show_water": "Zobrazit vodu",
       "show_sparkline": "Zobrazit živý graf výkonu",
       "buttons": "Akční tlačítka",
       "program_entity": "Entita programu (přepsání)",
@@ -368,6 +370,12 @@
       "energy_sensor": "Toto je Měřič energie zařízení, ne cena. Cykly by se účtovaly podle stavu měřiče za kWh; vymažte toto pole.",
       "device_class": "Tato entita měří {dc}, ne cenu za kWh. Vymažte toto pole nebo vyberte entitu ceny.",
       "unit": "Tato entita udává hodnoty v {unit}, ne cenu za kWh. Vymažte toto pole nebo vyberte entitu ceny."
+    },
+    "water_price_entity": {
+      "meter": "Toto je Entita vodoměru, ne cena. Cykly by se účtovaly podle stavu vodoměru; vymažte toto pole.",
+      "flow": "Toto je Entita průtoku vody, ne cena. Vymažte toto pole nebo vyberte entitu ceny.",
+      "device_class": "Tato entita měří {dc}, ne cenu vody. Vymažte toto pole nebo vyberte entitu ceny.",
+      "unit": "Tato entita udává hodnoty v {unit}, ne cenu za objem (např. EUR/m³). Vymažte toto pole nebo vyberte entitu ceny."
     },
     "pump_stuck": {
       "duration": "Musí být menší než Timeout bez aktualizace ({to} s), aby alarm zaseknutí zazněl dřív",
@@ -751,6 +759,21 @@
     "n_cycles_other": "{n} cyklů",
     "energy_per_cycle": "{v}/cyklus",
     "energy_total": "celkem {v}",
+    "water": "Voda",
+    "water_so_far": "zatím {v}",
+    "water_per_m3": "za m³",
+    "water_per_gal": "za gal",
+    "water_household_cycle": "Voda domácnosti během tohoto cyklu",
+    "water_unavailable": "Nedostupné",
+    "water_status_missing": "Chyběl odečet vodoměru",
+    "water_status_unit": "Jednotka vodoměru není objem",
+    "water_status_reset": "Vodoměr byl během cyklu vynulován",
+    "water_status_no_change": "Stav vodoměru se nezměnil",
+    "water_status_stale": "Vodoměr přestal posílat data",
+    "water_status_implausible": "Příliš mnoho vody na jeden cyklus: špatná jednotka nebo vodoměr?",
+    "water_status_purged": "Upravený cyklus: recorder už nemá odečty vodoměru",
+    "water_status_other": "Žádný použitelný odečet vodoměru",
+    "water_raw_note": "(rozdíl na vodoměru {v}, nezapočteno)",
     "automation_off": "(vypnuto)",
     "ref_cycle_none": "Žádný",
     "share_name": "Zobrazovat mé jméno u sdíleného obsahu",
@@ -1493,7 +1516,7 @@
       "label": "Kanál Android (dokončení)"
     },
     "notify_finish_message": {
-      "doc": "Text odeslaný při dokončení cyklu. Proměnné: {device}, {program}, {duration} (minuty), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed nebo force_stopped; přerušené cykly nic neposílají). U jakékoli jiné proměnné se použije výchozí text.",
+      "doc": "Text odeslaný při dokončení cyklu. Proměnné: {device}, {program}, {duration} (minuty), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (voda cyklu, je-li nastaven vodoměr), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed nebo force_stopped; přerušené cykly nic neposílají). U jakékoli jiné proměnné se použije výchozí text.",
       "label": "Zpráva o dokončení"
     },
     "notify_finish_services": {
@@ -1647,6 +1670,26 @@
       "doc": "Jak často kontrola na pozadí hledá zaseknuté senzory a vypršené časové limity. Výchozí 30 s.",
       "label": "Interval hlídače"
     },
+    "water_meter_entity": {
+      "doc": "Volitelné. Kumulativní vodoměr (L, m³, gal nebo ft³). Každý cyklus uloží vodu spotřebovanou mezi svým začátkem a koncem. Jen pro čtení: nikdy neovlivňuje detekci.",
+      "label": "Entita vodoměru"
+    },
+    "water_flow_entity": {
+      "doc": "Volitelné. Senzor průtoku vody (např. L/min), zobrazený živě během cyklu. Jen pro zobrazení.",
+      "label": "Entita průtoku vody"
+    },
+    "water_meter_dedicated": {
+      "doc": "Zapnuto, když vodoměr měří jen tento spotřebič. Vypnuto: jde o vodoměr celé domácnosti, takže voda cyklu je vše, co domácnost spotřebovala během jeho běhu.",
+      "label": "Vodoměr měří jen tento spotřebič"
+    },
+    "water_price_entity": {
+      "doc": "Volitelné. Senzor, entita number nebo input_number s cenou vody za objem (např. EUR/m³); jednotka se přepočítá. Má přednost před statickou cenou níže.",
+      "label": "Entita ceny vody"
+    },
+    "water_price_static": {
+      "doc": "Pevná cena vody, použitá, když není nastavena entita ceny.",
+      "label": "Statická cena vody"
+    },
     "notify_milestone_message": {
       "doc": "Zpráva pro oznámení o milníku. Proměnné šablony: {device}, {cycle_count}.",
       "label": "Zpráva o milníku"
@@ -1787,6 +1830,9 @@
     },
     "energy": {
       "label": "Energie"
+    },
+    "water": {
+      "label": "Voda"
     },
     "external_end_trigger": {
       "label": "Vnější spouštěč konce"
@@ -2213,6 +2259,9 @@
     "duration_tip": "Celková doba běhu cyklu od začátku do konce.",
     "energy_tip": "Celková spotřebovaná energie (kWh), vypočtená z výkonu v čase.",
     "cost_tip": "Náklady na energii za tento cyklus, pevně dané při dokončení. Se zapnutými Časově váženými náklady se každý okamžik účtuje vlastní cenou; jinak cenou na konci. Pro vyplnění nastavte cenu v Nastavení.",
+    "water_tip": "Voda spotřebovaná mezi začátkem a koncem cyklu, odečtená z vodoměru. Najetím na hodnotu zobrazíte její náklady.",
+    "water_cost_tip": "Náklady na vodu: {cost}",
+    "water_household_tip": "Voda spotřebovaná domácností během cyklu (společný vodoměr)",
     "flags_tip": "Komunitní příznaky a indikátory kvality dat",
     "cost_dynamic_tip": "Časově vážené: účtováno cenou platnou v průběhu cyklu (efektivně {price} {cur}/kWh).",
     "dbg_conf": "Spol.",

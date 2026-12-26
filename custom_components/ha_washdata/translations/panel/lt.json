@@ -17,6 +17,7 @@
     "stalled": "Užstrigo",
     "door_open": "Durys atidarytos",
     "door_closed": "Durys uždarytos",
+    "water_so_far": "kol kas {v}",
     "remaining": "liko",
     "progress": "eiga",
     "show_time_remaining": "Rodyti likusį laiką",
@@ -73,6 +74,7 @@
       "show_energy": "Rodyti energiją ir kainą",
       "show_anomaly": "Rodyti užsitęsimo įspėjimą",
       "show_door": "Rodyti duris",
+      "show_water": "Rodyti vandenį",
       "show_sparkline": "Rodyti tiesioginį galios grafiką",
       "buttons": "Veiksmų mygtukai",
       "program_entity": "Programos objektas (pakeitimas)",
@@ -342,6 +344,12 @@
       "energy_sensor": "Tai įrenginio Energijos skaitiklis, o ne kaina. Ciklai būtų įkainojami pagal skaitiklio rodmenį už kWh; išvalykite šį lauką.",
       "device_class": "Šis objektas matuoja {dc}, o ne kainą už kWh. Išvalykite šį lauką arba pasirinkite kainos objektą.",
       "unit": "Šio objekto matavimo vienetas yra {unit}, o ne kaina už kWh. Išvalykite šį lauką arba pasirinkite kainos objektą."
+    },
+    "water_price_entity": {
+      "meter": "Tai Vandens skaitiklio objektas, o ne kaina. Ciklai būtų įkainojami pagal skaitiklio rodmenį; išvalykite šį lauką.",
+      "flow": "Tai Vandens srauto objektas, o ne kaina. Išvalykite šį lauką arba pasirinkite kainos objektą.",
+      "device_class": "Šis objektas matuoja {dc}, o ne vandens kainą. Išvalykite šį lauką arba pasirinkite kainos objektą.",
+      "unit": "Šio objekto matavimo vienetas yra {unit}, o ne kaina už tūrio vienetą (pvz., EUR/m³). Išvalykite šį lauką arba pasirinkite kainos objektą."
     },
     "settings_banner": "Nustatymų konfliktai: {n}. Patikrinkite pažymėtas sekcijas ir ištaisykite jas prieš išsaugant.",
     "settings_banner_btn": "Eiti į pirmą",
@@ -751,6 +759,21 @@
     "n_cycles_other": "{n} ciklų",
     "energy_per_cycle": "{v}/ciklą",
     "energy_total": "iš viso {v}",
+    "water": "Vanduo",
+    "water_so_far": "kol kas {v}",
+    "water_per_m3": "už m³",
+    "water_per_gal": "už gal",
+    "water_household_cycle": "Viso namų ūkio suvartotas vanduo per šį ciklą",
+    "water_unavailable": "Nepasiekiama",
+    "water_status_missing": "Trūko skaitiklio rodmens",
+    "water_status_unit": "Skaitiklio vienetas nėra tūrio vienetas",
+    "water_status_reset": "Skaitiklis per ciklą buvo nunulintas",
+    "water_status_no_change": "Skaitiklio rodmuo nepasikeitė",
+    "water_status_stale": "Skaitiklis buvo nustojęs siųsti duomenis",
+    "water_status_implausible": "Per daug vandens vienam ciklui: netinkamas vienetas ar skaitiklis?",
+    "water_status_purged": "Redaguotas ciklas: recorder nebeturi skaitiklio rodmenų",
+    "water_status_other": "Nėra tinkamo skaitiklio rodmens",
+    "water_raw_note": "(skaitiklio skirtumas {v}, neįskaičiuotas)",
     "automation_off": "(išjungta)",
     "ref_cycle_none": "Nėra",
     "share_name": "Rodyti mano vardą prie bendrinamo turinio",
@@ -1501,7 +1524,7 @@
       "label": "Android kanalas (baigimas)"
     },
     "notify_finish_message": {
-      "doc": "Tekstas, siunčiamas ciklui pasibaigus. Kintamieji: {device}, {program}, {duration} (minutės), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed arba force_stopped; nutraukti ciklai nieko nesiunčia). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
+      "doc": "Tekstas, siunčiamas ciklui pasibaigus. Kintamieji: {device}, {program}, {duration} (minutės), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (ciklo sunaudotas vanduo, kai yra vandens skaitiklis), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed arba force_stopped; nutraukti ciklai nieko nesiunčia). Su bet kuriuo kitu kintamuoju naudojamas numatytasis tekstas.",
       "label": "Baigimo žinutė"
     },
     "notify_finish_services": {
@@ -1655,6 +1678,26 @@
       "doc": "Kaip dažnai foninis patikrinimas ieško užstrigusių jutiklių ir pasibaigusio skirtojo laiko. Numatytoji 30 s.",
       "label": "Stebėjimo intervalas"
     },
+    "water_meter_entity": {
+      "doc": "Neprivaloma. Kaupiamasis vandens skaitiklis (L, m³, gal arba ft³). Kiekvienam ciklui išsaugomas vanduo, sunaudotas nuo jo pradžios iki pabaigos. Tik skaitymui: niekada neturi įtakos aptikimui.",
+      "label": "Vandens skaitiklio objektas"
+    },
+    "water_flow_entity": {
+      "doc": "Neprivaloma. Vandens srauto jutiklis (pvz., L/min), rodomas realiu laiku, kol vyksta ciklas. Tik rodymui.",
+      "label": "Vandens srauto objektas"
+    },
+    "water_meter_dedicated": {
+      "doc": "Įjungta, kai skaitiklis matuoja tik šį prietaisą. Išjungta: tai viso namų ūkio skaitiklis, todėl ciklo vanduo yra viskas, ką namai sunaudojo jam veikiant.",
+      "label": "Skaitiklis matuoja tik šį prietaisą"
+    },
+    "water_price_entity": {
+      "doc": "Neprivaloma. Jutiklis, number arba input_number objektas su vandens kaina už tūrio vienetą (pvz., EUR/m³); jo vienetas perskaičiuojamas. Jis turi pirmenybę prieš toliau nurodytą statinę kainą.",
+      "label": "Vandens kainos objektas"
+    },
+    "water_price_static": {
+      "doc": "Fiksuota vandens kaina, naudojama, kai nenustatytas kainos objektas.",
+      "label": "Statinė vandens kaina"
+    },
     "notify_milestone_message": {
       "doc": "Etapo pranešimo tekstas. Šablono kintamieji: {device}, {cycle_count}.",
       "label": "Etapo pranešimas"
@@ -1787,6 +1830,9 @@
     },
     "energy": {
       "label": "Energija"
+    },
+    "water": {
+      "label": "Vanduo"
     },
     "external_end_trigger": {
       "label": "Išorinis pabaigos trigeris"
@@ -2213,6 +2259,9 @@
     "duration_tip": "Bendra ciklo veikimo trukmė nuo pradžios iki pabaigos.",
     "energy_tip": "Bendras suvartotos energijos kiekis (kWh), apskaičiuotas iš galios per laiką.",
     "cost_tip": "Šio ciklo energijos kaina, užfiksuota jam pasibaigus. Kai įjungta „Pagal laiką svertinė kaina“, kiekviena akimirka įkainojama savo kaina; kitaip taikoma pabaigos kaina. Nustatykite kainą Nustatymuose, kad tai būtų užpildyta.",
+    "water_tip": "Vanduo, sunaudotas nuo ciklo pradžios iki pabaigos, pagal vandens skaitiklį. Užveskite pelę ant reikšmės, kad matytumėte jos kainą.",
+    "water_cost_tip": "Vandens kaina: {cost}",
+    "water_household_tip": "Viso namų ūkio vanduo, sunaudotas per ciklą (bendras skaitiklis)",
     "flags_tip": "Ciklo peržiūros, anomalijų ir šaltinio žymės. Užveskite pelę ant piktogramos, kad matytumėte detales.",
     "cost_dynamic_tip": "Pagal laiką sverta: įkainota pagal ciklo metu galiojusią kainą (faktinė {price} {cur}/kWh).",
     "dbg_conf": "Pasit.",

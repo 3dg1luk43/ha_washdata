@@ -15,6 +15,7 @@
     "stalled": "Stöðvuð",
     "door_open": "Hurð opin",
     "door_closed": "Hurð lokuð",
+    "water_so_far": "{v} hingað til",
     "remaining": "eftir",
     "progress": "framvinda",
     "show_time_remaining": "Sýna tíma sem eftir er",
@@ -71,6 +72,7 @@
       "show_energy": "Sýna orku og kostnað",
       "show_anomaly": "Sýna viðvörun um langa keyrslu",
       "show_door": "Sýna hurð",
+      "show_water": "Sýna vatn",
       "show_sparkline": "Sýna rauntíma aflgraf",
       "buttons": "Aðgerðahnappar",
       "program_entity": "Prógramm-eining (hnekkja)",
@@ -358,6 +360,12 @@
       "energy_sensor": "Þetta er Orkumælir tækisins, ekki verð. Lotur yrðu reiknaðar á stöðu mælisins á kWh; hreinsaðu þennan reit.",
       "device_class": "Þessi eining mælir {dc}, ekki verð á kWh. Hreinsaðu þennan reit eða veldu einingu sem sýnir verð.",
       "unit": "Þessi eining mælir í {unit}, ekki verð á kWh. Hreinsaðu þennan reit eða veldu einingu sem sýnir verð."
+    },
+    "water_price_entity": {
+      "meter": "Þetta er Vatnsmælieiningin, ekki verð. Lotur yrðu reiknaðar á stöðu mælisins; hreinsaðu þennan reit.",
+      "flow": "Þetta er Vatnsrennsliseiningin, ekki verð. Hreinsaðu þennan reit eða veldu einingu sem sýnir verð.",
+      "device_class": "Þessi eining mælir {dc}, ekki vatnsverð. Hreinsaðu þennan reit eða veldu einingu sem sýnir verð.",
+      "unit": "Þessi eining mælir í {unit}, ekki verð á rúmmálseiningu (t.d. EUR/m³). Hreinsaðu þennan reit eða veldu einingu sem sýnir verð."
     },
     "pump_stuck": {
       "duration": "Verður að vera undir Engin-uppfærsla-tímamarki ({to} s) svo viðvörun um fasta dælu geti farið fyrst í gang",
@@ -741,6 +749,21 @@
     "n_cycles_other": "{n} lotur",
     "energy_per_cycle": "{v}/lotu",
     "energy_total": "{v} alls",
+    "water": "Vatn",
+    "water_so_far": "{v} hingað til",
+    "water_per_m3": "á m³",
+    "water_per_gal": "á gal",
+    "water_household_cycle": "Vatnsnotkun heimilisins meðan á þessari lotu stóð",
+    "water_unavailable": "Ekki tiltækt",
+    "water_status_missing": "Álestur mælis vantaði",
+    "water_status_unit": "Mælieining mælisins er ekki rúmmál",
+    "water_status_reset": "Mælirinn var núllstilltur meðan á lotunni stóð",
+    "water_status_no_change": "Staða mælisins breyttist ekki",
+    "water_status_stale": "Mælirinn var hættur að senda gögn",
+    "water_status_implausible": "Of mikið vatn fyrir eina lotu: röng eining eða rangur mælir?",
+    "water_status_purged": "Breytt lota: recorder geymir ekki lengur álestra mælisins",
+    "water_status_other": "Enginn nothæfur álestur mælis",
+    "water_raw_note": "(mismunur á mæli {v}, ekki talinn með)",
     "automation_off": "(óvirk)",
     "ref_cycle_none": "Engin",
     "share_name": "Sýna nafnið mitt á því sem ég deili",
@@ -1475,7 +1498,7 @@
       "label": "Android rás (lok)"
     },
     "notify_finish_message": {
-      "doc": "Meginmál sent þegar lotu lýkur. Breytur: {device}, {program}, {duration} (mínútur), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed eða force_stopped; truflaðar lotur senda ekkert). Ef önnur breyta er notuð gildir sjálfgefni textinn.",
+      "doc": "Meginmál sent þegar lotu lýkur. Breytur: {device}, {program}, {duration} (mínútur), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (vatn lotunnar, með vatnsmæli), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed eða force_stopped; truflaðar lotur senda ekkert). Ef önnur breyta er notuð gildir sjálfgefni textinn.",
       "label": "Lokaskilaboð"
     },
     "notify_finish_services": {
@@ -1629,6 +1652,26 @@
       "doc": "Hversu oft bakgrunnsathugunin leitar að stöðvuðum skynjurum og útrunnum tímamörkum. Sjálfgefið 30 s.",
       "label": "Gæsluabil"
     },
+    "water_meter_entity": {
+      "doc": "Valfrjálst. Uppsafnaður vatnsmælir (L, m³, gal eða ft³). Hver lota vistar vatnið sem notað var frá upphafi hennar til loka. Aðeins lesinn: hefur aldrei áhrif á greiningu.",
+      "label": "Vatnsmælieining"
+    },
+    "water_flow_entity": {
+      "doc": "Valfrjálst. Vatnsrennslisskynjari (t.d. L/min), sýndur í rauntíma meðan lota er í gangi. Aðeins til sýnis.",
+      "label": "Vatnsrennsliseining"
+    },
+    "water_meter_dedicated": {
+      "doc": "Kveikt þegar mælirinn mælir aðeins þetta tæki. Slökkt: þetta er mælir heimilisins, svo vatn lotunnar er allt sem heimilið notaði meðan hún var í gangi.",
+      "label": "Mælir aðeins fyrir þetta tæki"
+    },
+    "water_price_entity": {
+      "doc": "Valfrjálst. Skynjari, tala eða input_number með vatnsverði á rúmmálseiningu (t.d. EUR/m³); mælieiningin er umreiknuð. Einingin hefur forgang fram yfir fasta verðið hér að neðan.",
+      "label": "Vatnsverðeining"
+    },
+    "water_price_static": {
+      "doc": "Fast vatnsverð, notað þegar engin verðeining er stillt.",
+      "label": "Fast vatnsverð"
+    },
     "notify_milestone_message": {
       "doc": "Skilaboð fyrir áfangatilkynninguna. Sniðbreytur: {device}, {cycle_count}.",
       "label": "Áfangaskilaboð"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Orka"
+    },
+    "water": {
+      "label": "Vatn"
     },
     "external_end_trigger": {
       "label": "Ytri lokakveikin"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Heildarkeyrslutími lotu frá upphafi til enda.",
     "energy_tip": "Heildarorka sem notuð var (kWh), reiknuð út frá afli yfir tíma.",
     "cost_tip": "Orkukostnaður þessarar lotu, festur þegar henni lauk. Þegar Tímaveginn kostnaður er virkur er hver stund reiknuð á eigin verði; annars á verðinu í lokin. Stilltu verð í Stillingum til að fylla þetta út.",
+    "water_tip": "Vatn sem notað var frá upphafi lotunnar til loka, lesið af vatnsmælinum. Haltu bendlinum yfir gildi til að sjá kostnaðinn.",
+    "water_cost_tip": "Vatnskostnaður: {cost}",
+    "water_household_tip": "Vatnsnotkun heimilisins meðan á lotunni stóð (sameiginlegur mælir)",
     "flags_tip": "Yfirferðar-, frávik- og upprunaflagg fyrir lotuna. Haltu músarbendlinum yfir tákn til að sjá upplýsingar.",
     "cost_dynamic_tip": "Tímavegið: reiknað á því verði sem gilti meðan lotan keyrði (raunverð {price} {cur}/kWh).",
     "dbg_conf": "Öryggi",

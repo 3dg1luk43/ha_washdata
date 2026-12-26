@@ -15,6 +15,7 @@
     "stalled": "Seiskunud",
     "door_open": "Uks avatud",
     "door_closed": "Uks suletud",
+    "water_so_far": "seni {v}",
     "remaining": "jäänud",
     "progress": "edenemine",
     "show_time_remaining": "Näita järelejäänud aega",
@@ -71,6 +72,7 @@
       "show_energy": "Näita energiat ja maksumust",
       "show_anomaly": "Näita ületusaja hoiatust",
       "show_door": "Näita ust",
+      "show_water": "Näita veekulu",
       "show_sparkline": "Näita reaalajas võimsuse graafikut",
       "buttons": "Tegevusnupud",
       "program_entity": "Programmi olem (alistamine)",
@@ -332,6 +334,12 @@
       "energy_sensor": "See on seadme Energiaarvesti, mitte hind. Tsüklite maksumus arvestataks arvesti näidu järgi kWh kohta; tühjendage see väli.",
       "device_class": "See olem mõõdab suurust {dc}, mitte hinda kWh kohta. Tühjendage see väli või valige hinna olem.",
       "unit": "Selle olemi ühik on {unit}, mitte hind kWh kohta. Tühjendage see väli või valige hinna olem."
+    },
+    "water_price_entity": {
+      "meter": "See on Veearvesti Olem, mitte hind. Tsüklite maksumus arvestataks arvesti näidu järgi; tühjendage see väli.",
+      "flow": "See on Veevoolu Olem, mitte hind. Tühjendage see väli või valige hinna olem.",
+      "device_class": "See olem mõõdab suurust {dc}, mitte vee hinda. Tühjendage see väli või valige hinna olem.",
+      "unit": "Selle olemi ühik on {unit}, mitte hind mahuühiku kohta (nt EUR/m³). Tühjendage see väli või valige hinna olem."
     },
     "settings_banner": "Seadete konfliktid: {n}. Kontrollige esile tõstetud sektsioone ja parandage need enne salvestamist.",
     "settings_banner_btn": "Mine esimesele",
@@ -735,6 +743,21 @@
     "n_cycles_other": "{n} tsüklit",
     "energy_per_cycle": "{v}/tsükkel",
     "energy_total": "kokku {v}",
+    "water": "Vesi",
+    "water_so_far": "seni {v}",
+    "water_per_m3": "m³ kohta",
+    "water_per_gal": "gal kohta",
+    "water_household_cycle": "Kogu majapidamise veekulu selle tsükli ajal",
+    "water_unavailable": "Pole saadaval",
+    "water_status_missing": "Arvesti näit puudus",
+    "water_status_unit": "Arvesti ühik ei ole mahuühik",
+    "water_status_reset": "Arvesti nulliti tsükli ajal",
+    "water_status_no_change": "Arvesti näit ei muutunud",
+    "water_status_stale": "Arvesti oli lõpetanud andmete saatmise",
+    "water_status_implausible": "Liiga palju vett ühe tsükli kohta: vale ühik või arvesti?",
+    "water_status_purged": "Muudetud tsükkel: salvestis pole enam arvesti näite",
+    "water_status_other": "Kasutatavat arvesti näitu pole",
+    "water_raw_note": "(arvesti vahe {v}, ei arvestata)",
     "automation_off": "(väljas)",
     "ref_cycle_none": "Puudub",
     "share_name": "Näita minu nime jagatud sisul",
@@ -1475,7 +1498,7 @@
       "label": "Android Kanal (lõpetamine)"
     },
     "notify_finish_message": {
-      "doc": "Tsükli lõppedes saadetav tekst. Muutujad: {device}, {program}, {duration} (minutid), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed või force_stopped; katkestatud tsüklid ei saada midagi). Muu muutuja korral kasutatakse vaiketeksti.",
+      "doc": "Tsükli lõppedes saadetav tekst. Muutujad: {device}, {program}, {duration} (minutid), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (tsükli veekulu, veearvesti korral), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed või force_stopped; katkestatud tsüklid ei saada midagi). Muu muutuja korral kasutatakse vaiketeksti.",
       "label": "Lõpetamise Sõnum"
     },
     "notify_finish_services": {
@@ -1629,6 +1652,26 @@
       "doc": "Kui sageli taustakontroll otsib seiskunud andureid ja aegumisi. Vaikimisi 30 s.",
       "label": "Valvekoera Intervall"
     },
+    "water_meter_entity": {
+      "doc": "Valikuline. Kumulatiivne veearvesti (L, m³, gal või ft³). Iga tsükkel salvestab alguse ja lõpu vahel kasutatud vee koguse. Ainult lugemiseks: ei mõjuta kunagi tuvastamist.",
+      "label": "Veearvesti Olem"
+    },
+    "water_flow_entity": {
+      "doc": "Valikuline. Veevooluandur (nt L/min), mida näidatakse tsükli ajal reaalajas. Ainult kuvamiseks.",
+      "label": "Veevoolu Olem"
+    },
+    "water_meter_dedicated": {
+      "doc": "Sees, kui arvesti mõõdab ainult seda seadet. Väljas: see on majapidamise arvesti, seega on tsükli veekulu kogu vesi, mida majapidamine selle töö ajal kasutas.",
+      "label": "Arvesti Mõõdab Ainult Seda Seadet"
+    },
+    "water_price_entity": {
+      "doc": "Valikuline. Andur, number- või input_number-olem vee hinnaga mahuühiku kohta (nt EUR/m³); selle ühik teisendatakse. See on ülimuslik alloleva staatilise hinna suhtes.",
+      "label": "Vee Hinna Olem"
+    },
+    "water_price_static": {
+      "doc": "Fikseeritud vee hind, mida kasutatakse, kui hinna olemit pole määratud.",
+      "label": "Staatiline Vee Hind"
+    },
     "notify_milestone_message": {
       "doc": "Verstaposti teavituse sõnum. Malli muutujad: {device}, {cycle_count}.",
       "label": "Verstaposti sõnum"
@@ -1761,6 +1804,9 @@
     },
     "energy": {
       "label": "Energia"
+    },
+    "water": {
+      "label": "Vesi"
     },
     "external_end_trigger": {
       "label": "Väline Lõpu Päästik"
@@ -2163,6 +2209,9 @@
     "duration_tip": "Tsükli kogukestus algusest lõpuni.",
     "energy_tip": "Kokku tarbitud energia (kWh), arvutatud võimsusest aja jooksul.",
     "cost_tip": "Selle tsükli energiakulu, fikseeritud lõpetamisel. Kui Ajaliselt Kaalutud Maksumus on sees, arvestatakse iga hetke selle enda hinnaga; muidu lõpu hinnaga. Selle täitmiseks määra hind seadetes.",
+    "water_tip": "Tsükli alguse ja lõpu vahel kasutatud vesi veearvesti näitude järgi. Maksumuse nägemiseks hõljutage väärtuse kohal.",
+    "water_cost_tip": "Vee maksumus: {cost}",
+    "water_household_tip": "Majapidamise veekulu tsükli ajal (ühine arvesti)",
     "flags_tip": "Tsükli ülevaatus-, anomaalia- ja allika embleemid. Hõljutage ikooni kohal üksikasja nägemiseks.",
     "cost_dynamic_tip": "Ajaliselt kaalutud: arvestatud tsükli ajal kehtinud hinna järgi (tegelik {price} {cur}/kWh).",
     "dbg_conf": "Usald.",

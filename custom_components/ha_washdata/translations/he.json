@@ -691,6 +691,15 @@
       "total_cost": {
         "name": "עלות כוללת"
       },
+      "last_cycle_water": {
+        "name": "מים במחזור האחרון"
+      },
+      "last_cycle_water_cost": {
+        "name": "עלות המים במחזור האחרון"
+      },
+      "total_water": {
+        "name": "צריכת מים מצטברת"
+      },
       "last_cycle_start": {
         "name": "תחילת המחזור האחרון"
       }

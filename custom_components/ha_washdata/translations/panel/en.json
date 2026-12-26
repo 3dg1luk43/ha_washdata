@@ -15,6 +15,7 @@
     "stalled": "Stalled",
     "door_open": "Door open",
     "door_closed": "Door closed",
+    "water_so_far": "{v} so far",
     "remaining": "remaining",
     "progress": "progress",
     "show_time_remaining": "Show time remaining",
@@ -71,6 +72,7 @@
       "show_energy": "Show energy and cost",
       "show_anomaly": "Show overrun warning",
       "show_door": "Show door",
+      "show_water": "Show water",
       "show_sparkline": "Show live power graph",
       "buttons": "Action buttons",
       "program_entity": "Program entity (override)",
@@ -332,6 +334,12 @@
       "energy_sensor": "This is the device's Energy Meter, not a price. Cycles would be costed at the meter reading per kWh; clear this field.",
       "device_class": "This entity measures {dc}, not a price per kWh. Clear this field or pick a price entity.",
       "unit": "This entity reads in {unit}, not a price per kWh. Clear this field or pick a price entity."
+    },
+    "water_price_entity": {
+      "meter": "This is the Water Meter Entity, not a price. Cycles would be costed at the meter reading; clear this field.",
+      "flow": "This is the Water Flow Entity, not a price. Clear this field or pick a price entity.",
+      "device_class": "This entity measures {dc}, not a water price. Clear this field or pick a price entity.",
+      "unit": "This entity reads in {unit}, not a price per volume (e.g. EUR/m³). Clear this field or pick a price entity."
     },
     "settings_banner": "Setting conflicts: {n}. Check the highlighted sections and fix them before saving.",
     "settings_banner_btn": "Go to first",
@@ -742,6 +750,21 @@
     "n_cycles_other": "{n} cycles",
     "energy_per_cycle": "{v}/cycle",
     "energy_total": "{v} total",
+    "water": "Water",
+    "water_so_far": "{v} so far",
+    "water_per_m3": "per m³",
+    "water_per_gal": "per gal",
+    "water_household_cycle": "Household water during this cycle",
+    "water_unavailable": "Unavailable",
+    "water_status_missing": "A meter reading was missing",
+    "water_status_unit": "The meter's unit is not a volume",
+    "water_status_reset": "The meter was reset during the cycle",
+    "water_status_no_change": "The meter did not move",
+    "water_status_stale": "The meter had stopped reporting",
+    "water_status_implausible": "Too much water for one cycle: a wrong unit or meter?",
+    "water_status_purged": "Edited cycle: the recorder no longer has the meter's readings",
+    "water_status_other": "No usable meter reading",
+    "water_raw_note": "(meter difference {v}, not counted)",
     "automation_off": "(off)",
     "ref_cycle_none": "None",
     "share_name": "Show my name on what I share",
@@ -1498,7 +1521,7 @@
       "label": "Android Channel (finish)"
     },
     "notify_finish_message": {
-      "doc": "Body sent when a cycle finishes. Variables: {device}, {program}, {duration} (minutes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed or force_stopped; interrupted cycles send nothing). Any other variable falls back to the default text.",
+      "doc": "Body sent when a cycle finishes. Variables: {device}, {program}, {duration} (minutes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (the cycle's water, with a water meter), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed or force_stopped; interrupted cycles send nothing). Any other variable falls back to the default text.",
       "label": "Finish Message"
     },
     "notify_finish_services": {
@@ -1735,6 +1758,26 @@
       "doc": "How often the background check looks for stalled sensors and timeouts. Default 30 s.",
       "label": "Watchdog Interval"
     },
+    "water_meter_entity": {
+      "doc": "Optional. A cumulative water meter (L, m³, gal or ft³). Each cycle stores the water used between its start and end. Read only: it never affects detection.",
+      "label": "Water Meter Entity"
+    },
+    "water_flow_entity": {
+      "doc": "Optional. A water flow sensor (e.g. L/min), shown live while a cycle runs. Display only.",
+      "label": "Water Flow Entity"
+    },
+    "water_meter_dedicated": {
+      "doc": "On when the meter measures only this appliance. Off: it is a household meter, so a cycle's water is everything the house used while it ran.",
+      "label": "Meter Measures Only This Appliance"
+    },
+    "water_price_entity": {
+      "doc": "Optional. Sensor, number or input_number with the water price per volume (e.g. EUR/m³); its unit is converted. It overrides the static price below.",
+      "label": "Water Price Entity"
+    },
+    "water_price_static": {
+      "doc": "Fixed water price, used when no price entity is set.",
+      "label": "Static Water Price"
+    },
     "share_name": {
       "doc": "Show your account name as the uploader of cycles you share. Off: shared without a name."
     }
@@ -1778,6 +1821,9 @@
     },
     "energy": {
       "label": "Energy"
+    },
+    "water": {
+      "label": "Water"
     },
     "external_end_trigger": {
       "label": "External End Trigger"
@@ -2164,6 +2210,9 @@
     "energy_tip": "Total energy used (kWh), computed from power over time.",
     "cost_dynamic_tip": "Time-weighted: charged at the price in force during the cycle (effective {price} {cur}/kWh).",
     "cost_tip": "Energy cost of this cycle, fixed when it finished. With Time-Weighted Cost on, each moment is charged at its own price; otherwise at the price at the end. Set a price in Settings to fill this in.",
+    "water_tip": "Water used between the cycle's start and end, read from the water meter. Hover a value for its cost.",
+    "water_cost_tip": "Water cost: {cost}",
+    "water_household_tip": "Household water used during the cycle (shared meter)",
     "flags_tip": "Review, anomaly and source flags for the cycle. Hover an icon for detail.",
     "dbg_conf": "Conf",
     "dbg_mae": "MAE",

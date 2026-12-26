@@ -183,6 +183,19 @@ from .const import (
     CONF_ENERGY_PRICE_ENTITY,
     CONF_ENERGY_PRICE_DYNAMIC,
     DEFAULT_ENERGY_PRICE_DYNAMIC,
+    CONF_WATER_METER_ENTITY,
+    CONF_WATER_FLOW_ENTITY,
+    CONF_WATER_METER_DEDICATED,
+    DEFAULT_WATER_METER_DEDICATED,
+    CONF_WATER_PRICE_ENTITY,
+    CONF_WATER_PRICE_STATIC,
+    WATER_STATUS_OK,
+    WATER_STATUS_NO_CHANGE,
+    WATER_STATUS_UNIT,
+    WATER_SCOPE_APPLIANCE,
+    WATER_CYCLE_FIELDS,
+    WATER_METER_STALE_S,
+    WATER_HISTORY_TIMEOUT_S,
     PRICE_TIMELINE_MAX_POINTS,
     PRICE_TIMELINE_PRICE_DECIMALS,
     CONF_ENERGY_SENSOR,
@@ -285,6 +298,7 @@ from .profile_store import (
     MatchResult,
     ProfileStore,
     cycle_report_energy_wh,
+    cycle_water_fields,
     decompress_power_data,
 )
 from .signal_processing import (
@@ -295,6 +309,9 @@ from .signal_processing import (
     compact_price_timeline,
     cycle_cost,
     price_per_kwh,
+    water_flow_factor,
+    water_litres_factor,
+    water_price_per_m3,
 )
 from .recorder import CycleRecorder
 from .diag_buffer import DiagBuffer
@@ -875,6 +892,12 @@ class WashDataManager:
         # Both survive a restart via the active-cycle snapshot.
         self._energy_meter_start: float | None = None
         self._energy_meter_source: str | None = None
+        # Water meter in litres when the cycle began (#579): the live "so far"
+        # figure and the fallback when the recorder cannot give the start reading.
+        # Survives a restart via the active-cycle snapshot.
+        self._water_start_l: float | None = None
+        self._water_start_meter: str | None = None
+        self._warned_water_units: set[tuple[str, str]] = set()
 
         # Dynamic energy price timeline for the current cycle (#426): the price in
         # force at each point of the cycle, as ``(unix_ts, price_per_kwh)`` pairs,
@@ -2680,6 +2703,19 @@ class WashDataManager:
                     )
                     self._energy_meter_source = active_snapshot_to_restore.get(
                         "energy_meter_source"
+                    )
+                    # #579: the water meter at the cycle's start.
+                    _water_start = active_snapshot_to_restore.get("water_start_l")
+                    self._water_start_l = (
+                        float(_water_start)
+                        if isinstance(_water_start, (int, float))
+                        and not isinstance(_water_start, bool)
+                        and math.isfinite(float(_water_start))
+                        else None
+                    )
+                    _water_meter = active_snapshot_to_restore.get("water_start_meter")
+                    self._water_start_meter = (
+                        _water_meter if isinstance(_water_meter, str) and _water_meter else None
                     )
 
                     # Restore the dynamic price timeline (#426). Prices recorded
@@ -7001,6 +7037,8 @@ class WashDataManager:
                 # Snapshot the external energy meter (issue #316) so cycle end can
                 # take an accurate start->end delta. No-op when none is configured.
                 self._snapshot_energy_meter_start()
+                # #579: the water meter at the cycle's start.
+                self._capture_water_start()
                 # Open the dynamic price timeline (#426) with the price in force
                 # right now. No-op when no price entity is configured.
                 self._start_price_timeline()
@@ -7259,6 +7297,8 @@ class WashDataManager:
         # which replaces this cycle's timeline with the NEW cycle's opening sample
         # before the task reaches the costing step (#426).
         end_price_timeline = list(self._price_timeline)
+        # The water meter's start and end readings, for the same reason (#579).
+        end_water_ctx = self._freeze_water_ctx()
         # still_tumbling (#478): armed here, before the pipeline below awaits the
         # final match and the store, so a tumble in those seconds is counted. A
         # cycle that starts during them holds its tumbles (_release_held_tumble).
@@ -7287,6 +7327,7 @@ class WashDataManager:
                     price_timeline=end_price_timeline,
                     fire_ended=fire_ended,
                     end_minima=end_minima,
+                    water_ctx=end_water_ctx,
                 )
             )
 
@@ -7792,6 +7833,384 @@ class WashDataManager:
             return None
         return delta
 
+    # ---- Water per cycle (#579) -------------------------------------------------
+    # Read-only and display-only: nothing here feeds detection, matching, the end
+    # gates or learning. With no meter and no flow entity every path is a no-op.
+
+    @property
+    def water_meter_entity(self) -> str | None:
+        """The configured cumulative water meter, or None (#579)."""
+        return self.config_entry.options.get(CONF_WATER_METER_ENTITY) or None
+
+    @property
+    def water_flow_entity(self) -> str | None:
+        """The configured water flow entity, or None (#579)."""
+        return self.config_entry.options.get(CONF_WATER_FLOW_ENTITY) or None
+
+    @property
+    def water_priced(self) -> bool:
+        """A water price is set: an entity or a static one (#579)."""
+        options = self.config_entry.options
+        static = options.get(CONF_WATER_PRICE_STATIC)
+        return bool(options.get(CONF_WATER_PRICE_ENTITY)) or (
+            static is not None and static != ""
+        )
+
+    def _water_us_customary(self) -> bool:
+        """Home Assistant shows volumes in gallons (US customary units)."""
+        units = getattr(self.hass.config, "units", None)
+        return str(getattr(units, "volume_unit", "") or "") == "gal"
+
+    def _water_factor(self, state: Any, flow: bool) -> float | None:
+        """Litres (meter) or L/min (flow) per unit of ``state``; None for a unit
+        the conversion table does not know, warned once per entity and unit."""
+        unit = state.attributes.get("unit_of_measurement")
+        factor = water_flow_factor(unit) if flow else water_litres_factor(unit)
+        if factor is None:
+            key = (str(state.entity_id), str(unit))
+            if key not in self._warned_water_units:
+                self._warned_water_units.add(key)
+                self._logger.warning(
+                    "Water %s entity %s reports in '%s', which is not a %s unit; "
+                    "it is ignored",
+                    "flow" if flow else "meter",
+                    key[0],
+                    key[1],
+                    "flow" if flow else "volume",
+                )
+        return factor
+
+    def _water_state_litres(self, state: Any) -> float | None:
+        """A meter state in litres, or None when unusable. Never raises."""
+        if state is None or state.state in (None, "unknown", "unavailable", ""):
+            return None
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        factor = self._water_factor(state, flow=False)
+        if factor is None:
+            return None
+        litres = value * factor
+        return litres if math.isfinite(litres) else None
+
+    def _read_water_meter_l(self) -> float | None:
+        """The water meter now, in litres; None without a meter or a usable reading."""
+        entity_id = self.water_meter_entity
+        if not entity_id:
+            return None
+        return self._water_state_litres(self.hass.states.get(entity_id))
+
+    def water_live_info(self) -> dict[str, Any] | None:
+        """What the panel and the card need for the live water figures (#579).
+
+        None when neither entity is set. The browser reads the entities' states
+        and multiplies by the factors (litres, L/min per unit of the entity), so
+        the conversion has one table (signal_processing) and the live figures
+        cost no state writes. ``start_l`` only while a cycle runs.
+        """
+        meter = self.water_meter_entity
+        flow = self.water_flow_entity
+        if not meter and not flow:
+            return None
+        meter_factor = flow_factor = meter_unit = flow_unit = None
+        if meter:
+            state = self.hass.states.get(meter)
+            if state is not None:
+                meter_factor = self._water_factor(state, flow=False)
+                meter_unit = state.attributes.get("unit_of_measurement")
+        if flow:
+            state = self.hass.states.get(flow)
+            if state is not None:
+                flow_factor = self._water_factor(state, flow=True)
+                flow_unit = state.attributes.get("unit_of_measurement")
+        # A committed cycle only: STARTING still holds the previous run's start.
+        active = self.detector.state in (STATE_RUNNING, STATE_PAUSED, STATE_ENDING)
+        return {
+            "meter_entity": meter,
+            "flow_entity": flow,
+            "meter_factor": meter_factor,
+            "flow_factor": flow_factor,
+            "meter_unit": meter_unit if isinstance(meter_unit, str) else None,
+            "flow_unit": flow_unit if isinstance(flow_unit, str) else None,
+            "start_l": (
+                self._water_start_l
+                if meter and active and self._water_start_meter == meter
+                else None
+            ),
+        }
+
+    def _resolve_water_price_m3(self) -> float | None:
+        """The water price per m³: the price entity, else the static price."""
+        options = self.config_entry.options
+        us = self._water_us_customary()
+        entity_id = options.get(CONF_WATER_PRICE_ENTITY)
+        if entity_id:
+            state = self.hass.states.get(entity_id)
+            if state is not None and state.state not in (None, "unknown", "unavailable", ""):
+                unit = state.attributes.get("unit_of_measurement")
+                price = (
+                    water_price_per_m3(state.state, unit, us)
+                    if self._water_price_entity_ok(str(entity_id), state)
+                    else None
+                )
+                if price is not None:
+                    return price
+                key = (str(entity_id), str(unit))
+                if key not in self._warned_water_units:
+                    self._warned_water_units.add(key)
+                    self._logger.warning(
+                        "Water price entity %s reports '%s' in '%s', which is not a "
+                        "price per volume; using the static water price",
+                        key[0], state.state, key[1],
+                    )
+        static = options.get(CONF_WATER_PRICE_STATIC)
+        if static is None or static == "":
+            return None
+        return water_price_per_m3(static, None, us)
+
+    def _water_price_entity_ok(self, entity_id: str, state: Any) -> bool:
+        """Whether a water price entity can be a price (#579): not the meter or
+        flow entity itself and not a quantity sensor. Never raises."""
+        if entity_id in (self.water_meter_entity, self.water_flow_entity):
+            return False
+        device_class = str(state.attributes.get("device_class") or "").lower()
+        return device_class not in (
+            "water", "energy", "power", "gas", "volume", "volume_storage",
+            "volume_flow_rate",
+        )
+
+    async def _async_water_history(
+        self, entity_id: str, start: datetime, end: datetime
+    ) -> list[tuple[datetime | None, float]] | None:
+        """The meter's recorded readings over ``start``..``end`` in litres, with
+        the time each was reported, the state in force at ``start`` first.
+
+        None on any failure (recorder off, entity excluded, purged span, a query
+        slower than ``WATER_HISTORY_TIMEOUT_S``); the caller then uses the live
+        readings. Never raises.
+        """
+        try:
+            from homeassistant.components.recorder import (  # noqa: PLC0415
+                get_instance,
+                history,
+            )
+        except Exception:  # noqa: BLE001 - recorder is an optional component
+            return None
+
+        def _query() -> list[tuple[datetime | None, float]]:
+            res = history.state_changes_during_period(
+                self.hass, start, end, entity_id, include_start_time_state=True
+            )
+            rows: list[tuple[datetime | None, float]] = []
+            for st in res.get(entity_id, []) or []:
+                value = self._water_state_litres(st)
+                if value is None:
+                    continue
+                stamp = getattr(st, "last_updated", None) or getattr(st, "last_changed", None)
+                rows.append(
+                    (dt_util.as_utc(stamp) if isinstance(stamp, datetime) else None, value)
+                )
+            return rows
+
+        try:
+            return await asyncio.wait_for(
+                get_instance(self.hass).async_add_executor_job(_query),
+                WATER_HISTORY_TIMEOUT_S,
+            )
+        except Exception as exc:  # noqa: BLE001 - water must never break cycle end
+            self._logger.debug("Water meter history lookup failed for %s: %s", entity_id, exc)
+            return None
+
+    @staticmethod
+    def _water_start_row_ok(rows: list[tuple[datetime | None, float]], start: datetime) -> bool:
+        """The first row is the state in force at ``start`` (the recorder stamps
+        it at the start), not a later first reading of a meter that had none."""
+        stamp = rows[0][0]
+        return stamp is None or stamp <= start + timedelta(seconds=1)
+
+    def _capture_water_start(self) -> None:
+        """At a cycle's commit: the meter now, then the reading in force at the
+        cycle's (pre-roll) start from the recorder, so a fill before the commit
+        counts in the live fallback (#579). Never raises."""
+        meter = self.water_meter_entity
+        self._water_start_meter = meter
+        self._water_start_l = self._read_water_meter_l() if meter else None
+        start = self.detector.current_cycle_start
+        if not meter or start is None or self._is_shutdown:
+            return
+        token = self._ranking_snapshot_cycle_id
+        try:
+            self._spawn_tracked(
+                self._async_refine_water_start(meter, dt_util.as_utc(start), token)
+            )
+        except Exception:  # noqa: BLE001 - never break the commit
+            self._logger.debug("Water start lookup not scheduled", exc_info=True)
+
+    async def _async_refine_water_start(self, meter: str, start: datetime, token: str) -> None:
+        rows = await self._async_water_history(meter, start, start + timedelta(seconds=1))
+        if (
+            rows
+            and self._water_start_row_ok(rows, start)
+            and token == self._ranking_snapshot_cycle_id
+            and meter == self._water_start_meter
+        ):
+            self._water_start_l = rows[0][1]
+
+    def _freeze_water_ctx(self) -> dict[str, Any] | None:
+        """This cycle's water context at its end, before any await (#579): a
+        back-to-back cycle that commits during the end processing replaces the
+        start reading. None without a meter. Never raises."""
+        meter = self.water_meter_entity
+        if not meter:
+            return None
+        ctx: dict[str, Any] = {
+            "meter": meter,
+            "start_l": self._water_start_l if self._water_start_meter == meter else None,
+            "end_l": None,
+            "end_ts": None,
+            "fresh": None,
+            "price_m3": None,
+            "dedicated": self.config_entry.options.get(
+                CONF_WATER_METER_DEDICATED, DEFAULT_WATER_METER_DEDICATED
+            ) is True,
+        }
+        try:
+            state = self.hass.states.get(meter)
+            ctx["end_l"] = self._water_state_litres(state)
+            if state is not None and self._water_factor(state, flow=False) is None:
+                ctx["unit_bad"] = True
+            if state is not None:
+                stamp = getattr(state, "last_reported", None) or state.last_updated
+                if isinstance(stamp, datetime):
+                    stamp = dt_util.as_utc(stamp)
+                    ctx["end_ts"] = stamp
+                    ctx["fresh"] = (
+                        (utc_now() - stamp).total_seconds() <= WATER_METER_STALE_S
+                    )
+            ctx["price_m3"] = self._resolve_water_price_m3()
+        except Exception:  # noqa: BLE001 - water must never break cycle end
+            self._logger.debug("Water context failed", exc_info=True)
+        return ctx
+
+    async def _async_cycle_water(
+        self,
+        cycle_data: dict[str, Any],
+        ctx: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """The water fields of a stored run (#579), or None without a meter.
+
+        ``ctx`` is the context frozen at the run's end (its live readings are the
+        fallback); without one (an edit) the run is read again from its own
+        meter, with the price and scope it was stored with."""
+        if ctx is not None:
+            meter = ctx.get("meter")
+            price = ctx.get("price_m3")
+            dedicated = bool(ctx.get("dedicated"))
+        else:
+            meter = cycle_data.get("water_meter") or self.water_meter_entity
+            price = cycle_data.get("water_price")
+            dedicated = cycle_data.get("water_scope") == WATER_SCOPE_APPLIANCE
+        if not meter:
+            return None
+        if ctx is not None and ctx.get("unit_bad"):
+            return cycle_water_fields(
+                status=WATER_STATUS_UNIT, dedicated=dedicated, meter=meter
+            )
+        start_dt = _snapshot_time(cycle_data.get("start_time"))
+        end_dt = _snapshot_time(cycle_data.get("end_time"))
+        series: list[float] | None = None
+        if start_dt is not None and end_dt is not None and end_dt > start_dt:
+            rows = await self._async_water_history(meter, start_dt, end_dt)
+            if rows and self._water_start_row_ok(rows, start_dt):
+                if (
+                    ctx is not None
+                    and ctx.get("end_l") is not None
+                    and isinstance(ctx.get("end_ts"), datetime)
+                    and ctx["end_ts"] <= end_dt + timedelta(seconds=1)
+                    and (rows[-1][0] is None or ctx["end_ts"] > rows[-1][0])
+                ):
+                    # The recorder had not written the last report yet.
+                    rows = [*rows, (ctx["end_ts"], float(ctx["end_l"]))]
+                series = [value for _stamp, value in rows]
+        start_l = end_l = None
+        if series is None and ctx is not None:
+            start_l, end_l = ctx.get("start_l"), ctx.get("end_l")
+        duration = cycle_data.get("duration")
+        return cycle_water_fields(
+            series=series,
+            start_l=start_l,
+            end_l=end_l,
+            fresh=ctx.get("fresh") if ctx is not None else None,
+            duration_s=duration if isinstance(duration, (int, float)) else None,
+            price_per_m3=price,
+            dedicated=dedicated,
+            meter=meter,
+        )
+
+    async def _async_apply_cycle_water(
+        self, cycle_data: dict[str, Any], ctx: dict[str, Any] | None
+    ) -> None:
+        """Freeze the water fields onto a finished run (#579). Never raises."""
+        if ctx is None:
+            return
+        try:
+            fields = await self._async_cycle_water(cycle_data, ctx)
+            if fields:
+                cycle_data.update(fields)
+        except Exception as exc:  # noqa: BLE001 - never break cycle storage
+            self._logger.debug("Water total failed: %s", exc)
+
+    async def async_refresh_cycle_water(self, cycle_ids: list[str]) -> None:
+        """Read the water of edited runs again from the recorder (#579).
+
+        Only observed runs that carried water fields before the edit: a trim, a
+        merge (whose stored figure is the parts' sum) or a split piece (stored as
+        ``purged``). A run keeps its stored fields when the read fails. Lifetime
+        Total Water is never changed by an edit. Never raises."""
+        if not cycle_ids:
+            return
+        changed = False
+        for cycle_id in cycle_ids:
+            try:
+                cycle, origin = self.profile_store.find_stored_cycle(cycle_id)
+                if (
+                    origin != "past"
+                    or not isinstance(cycle, dict)
+                    or cycle.get("water_status") is None
+                ):
+                    continue
+                fields = await self._async_cycle_water(cycle)
+                if fields and fields.get("water_status") in (
+                    WATER_STATUS_OK, WATER_STATUS_NO_CHANGE,
+                ):
+                    for key in WATER_CYCLE_FIELDS:
+                        cycle.pop(key, None)
+                    cycle.update(fields)
+                    changed = True
+            except Exception:  # noqa: BLE001 - an edit must never fail on water
+                self._logger.debug("Water refresh failed for %s", cycle_id, exc_info=True)
+        if changed:
+            try:
+                await self.profile_store.async_save()
+            except Exception:  # noqa: BLE001
+                self._logger.debug("Water refresh save failed", exc_info=True)
+            self._notify_update()
+
+    def _format_water(self, cycle_data: dict[str, Any]) -> str:
+        """A run's water for a notification: "47.4 L" (or US gallons), else ""."""
+        if cycle_data.get("water_status") != WATER_STATUS_OK:
+            return ""
+        try:
+            litres = float(cycle_data.get("water_l"))
+        except (TypeError, ValueError, OverflowError):
+            return ""
+        if not math.isfinite(litres):
+            return ""
+        if self._water_us_customary():
+            return f"{litres / 3.785411784:.1f} gal"
+        return f"{litres:.1f} L"
+
     def _count_finished_cycle(
         self, cycle_data: dict[str, Any], odometer_before_add: int | None
     ) -> tuple[int | None, int | None]:
@@ -7817,6 +8236,8 @@ class WashDataManager:
                 cur_count = None
         try:
             self.profile_store.add_lifetime_cost(cycle_data.get("cost"))
+            if cycle_data.get("water_status") == WATER_STATUS_OK:
+                self.profile_store.add_lifetime_water(cycle_data.get("water_l"))
         except Exception as e:  # pylint: disable=broad-exception-caught
             self._logger.debug("Failed to accumulate lifetime cost: %s", e)
         return prev_count, cur_count
@@ -7902,6 +8323,8 @@ class WashDataManager:
         )
         snapshot["total_user_paused_seconds"] = self._total_user_paused_seconds
         snapshot["energy_meter_start"] = self._energy_meter_start
+        snapshot["water_start_l"] = self._water_start_l
+        snapshot["water_start_meter"] = self._water_start_meter
         snapshot["energy_meter_source"] = self._energy_meter_source
         # Dynamic price timeline (#426): absolute (unix_ts, price) pairs, as lists
         # so the JSON round-trip is lossless.
@@ -8079,6 +8502,7 @@ class WashDataManager:
         price_timeline: list[tuple[float, float]] | None = None,
         fire_ended: bool = True,
         end_minima: tuple[Any, Any] | None = None,
+        water_ctx: dict[str, Any] | None = None,
     ) -> None:
         """Process cycle completion, then close it whatever failed (MANAGER-12).
 
@@ -8098,7 +8522,8 @@ class WashDataManager:
         ended_program = self._trigger_ended_program
         try:
             await self._async_cycle_end_steps(
-                cycle_data, cycle_token, price_timeline, ended, end_minima
+                cycle_data, cycle_token, price_timeline, ended, end_minima,
+                water_ctx=water_ctx,
             )
         except Exception:  # pylint: disable=broad-exception-caught
             failed = True
@@ -8129,6 +8554,7 @@ class WashDataManager:
         price_timeline: list[tuple[float, float]] | None = None,
         ended: dict[str, Any] | None = None,
         end_minima: tuple[Any, Any] | None = None,
+        water_ctx: dict[str, Any] | None = None,
     ) -> None:
         """Process cycle completion asynchronously (heavy tasks).
 
@@ -8429,6 +8855,9 @@ class WashDataManager:
         # otherwise the single price in effect NOW. Either way it is frozen here, so
         # later price changes never rewrite historical costs.
         await self._async_apply_cycle_cost(cycle_data, price_timeline=price_timeline)
+        # The water this run used (#579), from the context frozen at its end.
+        # No meter, no fields.
+        await self._async_apply_cycle_water(cycle_data, water_ctx)
 
         # Add cycle to store immediately (still sync but offloadable parts optimized
         # internally if possible)
@@ -8709,6 +9138,11 @@ class WashDataManager:
             # Reuse the cost frozen onto the cycle above (same price resolution).
             cost_val = cycle_data.get("cost")
             cost_str = f"{cost_val:.2f}" if cost_val is not None else ""
+            # {water} (#579): the run's water, empty (with one separator dropped)
+            # without a total.
+            water_str = self._format_water(cycle_data)
+            if not water_str:
+                msg_template = notif_rules.drop_empty_placeholder(msg_template, "water")
 
             # B3: extra finish-notification template variables. All are safe to
             # ignore in a template — str.format drops unused kwargs.
@@ -8737,6 +9171,7 @@ class WashDataManager:
                 program=program_name,
                 energy_kwh=f"{energy_kwh:.3f}",
                 cost=cost_str,
+                water=water_str,
                 time_finished=time_finished,
                 cycle_count=finished_cycle_count,
                 vs_typical=vs_typical,
@@ -8748,6 +9183,11 @@ class WashDataManager:
                 "program": program_name,
                 "energy_kwh": energy_kwh,
                 "cost": cost_str,
+                "water_l": (
+                    cycle_data.get("water_l")
+                    if cycle_data.get("water_status") == WATER_STATUS_OK
+                    else None
+                ),
                 "time_finished": time_finished,
                 "cycle_count": finished_cycle_count,
                 "vs_typical": vs_typical,

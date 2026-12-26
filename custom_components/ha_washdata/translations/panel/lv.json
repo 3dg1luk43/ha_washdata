@@ -16,6 +16,7 @@
     "stalled": "Iestrēdzis",
     "door_open": "Durvis atvērtas",
     "door_closed": "Durvis aizvērtas",
+    "water_so_far": "līdz šim {v}",
     "remaining": "atlicis",
     "progress": "progress",
     "show_time_remaining": "Rādīt atlikušo laiku",
@@ -72,6 +73,7 @@
       "show_energy": "Rādīt enerģiju un izmaksas",
       "show_anomaly": "Rādīt pārsnieguma brīdinājumu",
       "show_door": "Rādīt durvis",
+      "show_water": "Rādīt ūdeni",
       "show_sparkline": "Rādīt tiešo jaudas grafiku",
       "buttons": "Darbību pogas",
       "program_entity": "Programmas entītija (aizstāšana)",
@@ -337,6 +339,12 @@
       "energy_sensor": "Šis ir ierīces Enerģijas skaitītājs, nevis cena. Izmaksas tiktu rēķinātas pēc skaitītāja rādījuma par kWh; notīriet šo lauku.",
       "device_class": "Šī entītija mēra {dc}, nevis cenu par kWh. Notīriet šo lauku vai izvēlieties cenas entītiju.",
       "unit": "Šīs entītijas mērvienība ir {unit}, nevis cena par kWh. Notīriet šo lauku vai izvēlieties cenas entītiju."
+    },
+    "water_price_entity": {
+      "meter": "Šī ir Ūdens skaitītāja entītija, nevis cena. Izmaksas tiktu rēķinātas pēc skaitītāja rādījuma; notīriet šo lauku.",
+      "flow": "Šī ir Ūdens plūsmas entītija, nevis cena. Notīriet šo lauku vai izvēlieties cenas entītiju.",
+      "device_class": "Šī entītija mēra {dc}, nevis ūdens cenu. Notīriet šo lauku vai izvēlieties cenas entītiju.",
+      "unit": "Šīs entītijas mērvienība ir {unit}, nevis cena par tilpuma vienību (piem., EUR/m³). Notīriet šo lauku vai izvēlieties cenas entītiju."
     },
     "settings_banner": "Iestatījumu konflikti: {n}. Pārbaudiet iezīmētās sadaļas un labojiet tās pirms saglabāšanas.",
     "settings_banner_btn": "Doties uz pirmo",
@@ -743,6 +751,21 @@
     "n_cycles_other": "{n} cikli",
     "energy_per_cycle": "{v}/ciklu",
     "energy_total": "kopā {v}",
+    "water": "Ūdens",
+    "water_so_far": "līdz šim {v}",
+    "water_per_m3": "par m³",
+    "water_per_gal": "par gal",
+    "water_household_cycle": "Visas mājsaimniecības ūdens patēriņš šī cikla laikā",
+    "water_unavailable": "Nav pieejams",
+    "water_status_missing": "Trūka skaitītāja rādījuma",
+    "water_status_unit": "Skaitītāja mērvienība nav tilpuma vienība",
+    "water_status_reset": "Skaitītājs cikla laikā tika atiestatīts",
+    "water_status_no_change": "Skaitītāja rādījums nemainījās",
+    "water_status_stale": "Skaitītājs bija pārstājis sūtīt datus",
+    "water_status_implausible": "Pārāk daudz ūdens vienam ciklam: nepareiza mērvienība vai skaitītājs?",
+    "water_status_purged": "Rediģēts cikls: recorder vairs nesatur skaitītāja rādījumus",
+    "water_status_other": "Nav izmantojama skaitītāja rādījuma",
+    "water_raw_note": "(skaitītāja starpība {v}, netiek ieskaitīta)",
     "automation_off": "(izslēgta)",
     "ref_cycle_none": "Nav",
     "share_name": "Rādīt manu vārdu pie tā, ko kopīgoju",
@@ -1478,7 +1501,7 @@
       "label": "Android kanāls (beigas)"
     },
     "notify_finish_message": {
-      "doc": "Ziņojuma teksts, kad cikls beidzas. Mainīgie: {device}, {program}, {duration} (minūtes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed vai force_stopped; pārtraukti cikli neko nesūta). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
+      "doc": "Ziņojuma teksts, kad cikls beidzas. Mainīgie: {device}, {program}, {duration} (minūtes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (cikla ūdens patēriņš, ar ūdens skaitītāju), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed vai force_stopped; pārtraukti cikli neko nesūta). Ar jebkuru citu mainīgo tiek izmantots noklusējuma teksts.",
       "label": "Beigu ziņojums"
     },
     "notify_finish_services": {
@@ -1632,6 +1655,26 @@
       "doc": "Cik bieži fona pārbaude meklē apstājušos sensorus un noildzes. Noklusējums 30 s.",
       "label": "Sargsuna intervāls"
     },
+    "water_meter_entity": {
+      "doc": "Neobligāti. Kumulatīvs ūdens skaitītājs (L, m³, gal vai ft³). Katram ciklam tiek saglabāts ūdens, kas izlietots starp tā sākumu un beigām. Tikai lasīšanai: nekad neietekmē noteikšanu.",
+      "label": "Ūdens skaitītāja entītija"
+    },
+    "water_flow_entity": {
+      "doc": "Neobligāti. Ūdens plūsmas sensors (piem., L/min), ko rāda tiešraidē, kamēr darbojas cikls. Tikai attēlošanai.",
+      "label": "Ūdens plūsmas entītija"
+    },
+    "water_meter_dedicated": {
+      "doc": "Ieslēgts, ja skaitītājs mēra tikai šo ierīci. Izslēgts: tas ir mājsaimniecības skaitītājs, tāpēc cikla ūdens ir viss, ko māja izlietoja tā darbības laikā.",
+      "label": "Skaitītājs mēra tikai šo ierīci"
+    },
+    "water_price_entity": {
+      "doc": "Neobligāti. Sensors, number vai input_number entītija ar ūdens cenu par tilpuma vienību (piem., EUR/m³); tās mērvienība tiek pārrēķināta. Šī vērtība aizstāj zemāk norādīto fiksēto cenu.",
+      "label": "Ūdens cenas entītija"
+    },
+    "water_price_static": {
+      "doc": "Fiksētā ūdens cena, ko izmanto, ja nav iestatīta cenas entītija.",
+      "label": "Fiksētā ūdens cena"
+    },
     "notify_milestone_message": {
       "doc": "Ziņojums atskaites punkta paziņojumam. Veidnes mainīgie: {device}, {cycle_count}.",
       "label": "Atskaites punkta ziņojums"
@@ -1764,6 +1807,9 @@
     },
     "energy": {
       "label": "Enerģija"
+    },
+    "water": {
+      "label": "Ūdens"
     },
     "external_end_trigger": {
       "label": "Ārējais beigu aktivators"
@@ -2188,6 +2234,9 @@
     "duration_tip": "Kopējais cikla darbības laiks no sākuma līdz beigām.",
     "energy_tip": "Kopējā patērētā enerģija (kWh), aprēķināta no jaudas laikā.",
     "cost_tip": "Šā cikla enerģijas izmaksas, fiksētas pabeigšanas brīdī. Ja ieslēgtas Laikā svērtās izmaksas, katrs brīdis tiek rēķināts pēc savas cenas; citādi pēc cenas beigās. Iestatiet cenu sadaļā Iestatījumi, lai to aizpildītu.",
+    "water_tip": "Ūdens, kas izlietots starp cikla sākumu un beigām, pēc ūdens skaitītāja. Novietojiet peli virs vērtības, lai redzētu tās izmaksas.",
+    "water_cost_tip": "Ūdens izmaksas: {cost}",
+    "water_household_tip": "Mājsaimniecības ūdens patēriņš cikla laikā (kopīgs skaitītājs)",
     "flags_tip": "Cikla pārskatīšanas, anomāliju un avota karodziņi. Pārvietojiet peli virs ikonas, lai skatītu detaļas.",
     "cost_dynamic_tip": "Laikā svērts: rēķināts pēc cikla laikā spēkā esošās cenas (faktiskā {price} {cur}/kWh).",
     "dbg_conf": "Pārl.",

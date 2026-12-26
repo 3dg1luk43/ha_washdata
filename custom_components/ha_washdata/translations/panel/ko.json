@@ -14,6 +14,7 @@
         "stalled": "멈춤",
         "door_open": "문 열림",
         "door_closed": "문 닫힘",
+        "water_so_far": "지금까지 {v}",
         "remaining": "남음",
         "progress": "진행률",
         "show_time_remaining": "남은 시간 표시",
@@ -70,6 +71,7 @@
             "show_energy": "에너지 및 비용 표시",
             "show_anomaly": "초과 경고 표시",
             "show_door": "문 상태 표시",
+            "show_water": "물 사용량 표시",
             "show_sparkline": "실시간 전력 그래프 표시",
             "buttons": "동작 버튼",
             "program_entity": "프로그램 엔티티 (재정의)",
@@ -353,6 +355,12 @@
             "energy_sensor": "이것은 이 기기의 에너지 계량기이며 가격이 아닙니다. 계량기 값이 kWh당 단가로 계산되므로 이 필드를 비우세요.",
             "device_class": "이 엔티티가 측정하는 값은 {dc}이며 kWh당 가격이 아닙니다. 이 필드를 비우거나 가격 엔티티를 선택하세요.",
             "unit": "이 엔티티의 단위는 {unit}이며 kWh당 가격이 아닙니다. 이 필드를 비우거나 가격 엔티티를 선택하세요."
+        },
+        "water_price_entity": {
+            "meter": "이것은 수도 계량기 엔티티이며 가격이 아닙니다. 계량기 값이 단가로 계산되므로 이 필드를 비우세요.",
+            "flow": "이것은 물 유량 엔티티이며 가격이 아닙니다. 이 필드를 비우거나 가격 엔티티를 선택하세요.",
+            "device_class": "이 엔티티가 측정하는 값은 {dc}이며 물 가격이 아닙니다. 이 필드를 비우거나 가격 엔티티를 선택하세요.",
+            "unit": "이 엔티티의 단위는 {unit}이며 부피당 가격(예: EUR/m³)이 아닙니다. 이 필드를 비우거나 가격 엔티티를 선택하세요."
         },
         "pump_stuck": {
             "duration": "정지 알람이 먼저 작동할 수 있도록 업데이트 없음 타임아웃({to} 초)보다 작아야 합니다",
@@ -727,6 +735,21 @@
         "n_cycles_other": "사이클 {n}개",
         "energy_per_cycle": "{v}/사이클",
         "energy_total": "총 {v}",
+        "water": "물",
+        "water_so_far": "지금까지 {v}",
+        "water_per_m3": "m³당",
+        "water_per_gal": "gal당",
+        "water_household_cycle": "이 사이클 동안 집 전체의 물 사용량",
+        "water_unavailable": "사용할 수 없음",
+        "water_status_missing": "계량기 값이 누락되었습니다",
+        "water_status_unit": "계량기 단위가 부피 단위가 아닙니다",
+        "water_status_reset": "사이클 중에 계량기가 초기화되었습니다",
+        "water_status_no_change": "계량기 값이 변하지 않았습니다",
+        "water_status_stale": "계량기가 보고를 멈춘 상태였습니다",
+        "water_status_implausible": "한 사이클치고 물이 너무 많습니다: 단위나 계량기가 잘못되었나요?",
+        "water_status_purged": "편집된 사이클: 레코더에 더 이상 계량기 값이 없습니다",
+        "water_status_other": "사용할 수 있는 계량기 값이 없습니다",
+        "water_raw_note": "(계량기 차이 {v}, 집계 안 됨)",
         "automation_off": "(꺼짐)",
         "ref_cycle_none": "없음",
         "share_name": "공유하는 항목에 내 이름 표시",
@@ -1436,7 +1459,7 @@
             "label": "Android 채널 (종료)"
         },
         "notify_finish_message": {
-            "doc": "사이클이 끝날 때 보내는 본문. 변수: {device}, {program}, {duration}(분), {duration_hm}(1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status}(completed 또는 force_stopped, 중단된 사이클은 아무것도 보내지 않음). 다른 변수를 쓰면 기본 텍스트가 사용됩니다.",
+            "doc": "사이클이 끝날 때 보내는 본문. 변수: {device}, {program}, {duration}(분), {duration_hm}(1 h 05 min), {energy_kwh}, {cost}, {water}(사이클 물 사용량, 수도 계량기 사용 시), {time_finished}, {vs_typical}, {cycle_count}, {status}(completed 또는 force_stopped, 중단된 사이클은 아무것도 보내지 않음). 다른 변수를 쓰면 기본 텍스트가 사용됩니다.",
             "label": "종료 메시지"
         },
         "notify_finish_services": {
@@ -1590,6 +1613,26 @@
             "doc": "백그라운드 검사가 멈춘 센서와 시간 초과를 확인하는 빈도입니다. 기본값 30초.",
             "label": "워치독 간격"
         },
+        "water_meter_entity": {
+            "doc": "선택 사항. 누적형 수도 계량기(L, m³, gal 또는 ft³)입니다. 각 사이클에 시작부터 종료까지 사용한 물의 양을 저장합니다. 읽기 전용이며 감지에는 전혀 영향을 주지 않습니다.",
+            "label": "수도 계량기 엔티티"
+        },
+        "water_flow_entity": {
+            "doc": "선택 사항. 물 유량 센서(예: L/min)로, 사이클 실행 중 실시간으로 표시됩니다. 표시 전용입니다.",
+            "label": "물 유량 엔티티"
+        },
+        "water_meter_dedicated": {
+            "doc": "계량기가 이 기기만 측정하면 켜세요. 끄면 집 전체 계량기로 보며, 사이클의 물 사용량은 그동안 집 전체에서 사용한 물 전부가 됩니다.",
+            "label": "계량기가 이 기기만 측정"
+        },
+        "water_price_entity": {
+            "doc": "선택 사항. 부피당 물 가격(예: EUR/m³)을 제공하는 센서, number 또는 input_number이며 단위는 변환됩니다. 아래의 고정 가격보다 우선합니다.",
+            "label": "물 가격 엔티티"
+        },
+        "water_price_static": {
+            "doc": "가격 엔티티가 설정되지 않았을 때 사용하는 고정 물 가격입니다.",
+            "label": "고정 물 가격"
+        },
         "notify_milestone_message": {
             "doc": "마일스톤 알림 메시지. 템플릿 변수: {device}, {cycle_count}.",
             "label": "마일스톤 메시지"
@@ -1738,6 +1781,9 @@
         },
         "energy": {
             "label": "에너지"
+        },
+        "water": {
+            "label": "물"
         },
         "external_end_trigger": {
             "label": "외부 종료 트리거"
@@ -2138,6 +2184,9 @@
         "duration_tip": "시작부터 종료까지의 총 사이클 실행 시간입니다.",
         "energy_tip": "사용한 총 에너지(kWh)로, 시간에 따른 전력으로 계산합니다.",
         "cost_tip": "이 사이클의 에너지 비용으로, 완료 시 확정됩니다. 시간 가중 비용을 켜면 각 시점의 가격으로, 끄면 종료 시점의 가격으로 계산됩니다. 값을 표시하려면 설정에서 가격을 지정하세요.",
+        "water_tip": "사이클 시작부터 종료까지 사용한 물로, 수도 계량기에서 읽습니다. 값에 마우스를 올리면 비용이 표시됩니다.",
+        "water_cost_tip": "물 비용: {cost}",
+        "water_household_tip": "사이클 동안 집 전체에서 사용한 물(공용 계량기)",
         "flags_tip": "사이클의 검토, 이상, 소스 플래그. 아이콘에 마우스를 올리면 세부 정보가 표시됩니다.",
         "cost_dynamic_tip": "시간 가중: 사이클 진행 중 적용되던 가격으로 계산됨(실효 {price} {cur}/kWh).",
         "dbg_conf": "신뢰도",

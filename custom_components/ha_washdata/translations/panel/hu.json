@@ -15,6 +15,7 @@
         "stalled": "Elakadt",
         "door_open": "Ajtó nyitva",
         "door_closed": "Ajtó zárva",
+        "water_so_far": "eddig {v}",
         "remaining": "hátralévő",
         "progress": "haladás",
         "show_time_remaining": "Hátralévő idő megjelenítése",
@@ -71,6 +72,7 @@
             "show_energy": "Energia és költség megjelenítése",
             "show_anomaly": "Túlfutás figyelmeztetés megjelenítése",
             "show_door": "Ajtó megjelenítése",
+            "show_water": "Víz megjelenítése",
             "show_sparkline": "Élő teljesítménygrafikon megjelenítése",
             "buttons": "Műveleti gombok",
             "program_entity": "Program entitás (felülbírálás)",
@@ -332,6 +334,12 @@
             "energy_sensor": "Ez a készülék Energiamérője, nem ár. A ciklusok költségét a mérőóra állásával mint kWh-árral számolná; törölje ezt a mezőt.",
             "device_class": "Ez az entitás {dc} mennyiséget mér, nem kWh-nkénti árat. Törölje ezt a mezőt, vagy válasszon ár entitást.",
             "unit": "Ez az entitás {unit} egységben mér, nem kWh-nkénti árat. Törölje ezt a mezőt, vagy válasszon ár entitást."
+        },
+        "water_price_entity": {
+            "meter": "Ez a Vízmérő entitás, nem ár. A ciklusok költségét a mérőóra állásával mint árral számolná; törölje ezt a mezőt.",
+            "flow": "Ez a Vízáramlás entitás, nem ár. Törölje ezt a mezőt, vagy válasszon ár entitást.",
+            "device_class": "Ez az entitás {dc} mennyiséget mér, nem vízárat. Törölje ezt a mezőt, vagy válasszon ár entitást.",
+            "unit": "Ez az entitás {unit} egységben mér, nem térfogategységenkénti árat (pl. EUR/m³). Törölje ezt a mezőt, vagy válasszon ár entitást."
         },
         "settings_banner": "Beállítási ütközések: {n}. Ellenőrizze a kijelölt szakaszokat, és javítsa ki őket mentés előtt.",
         "settings_banner_btn": "Ugrás az elsőhöz",
@@ -735,6 +743,21 @@
         "n_cycles_other": "{n} ciklus",
         "energy_per_cycle": "{v}/ciklus",
         "energy_total": "{v} összesen",
+        "water": "Víz",
+        "water_so_far": "eddig {v}",
+        "water_per_m3": "m³-enként",
+        "water_per_gal": "gal-onként",
+        "water_household_cycle": "A háztartás vízfogyasztása e ciklus alatt",
+        "water_unavailable": "Nem elérhető",
+        "water_status_missing": "Hiányzott egy mérőállás",
+        "water_status_unit": "A mérő mértékegysége nem térfogat",
+        "water_status_reset": "A mérőt a ciklus alatt nullázták",
+        "water_status_no_change": "A mérőállás nem változott",
+        "water_status_stale": "A mérő már nem küldött adatot",
+        "water_status_implausible": "Túl sok víz egy ciklushoz: rossz mértékegység vagy mérő?",
+        "water_status_purged": "Szerkesztett ciklus: a rögzítő már nem tárolja a mérő leolvasásait",
+        "water_status_other": "Nincs használható mérőállás",
+        "water_raw_note": "(mérőállás-különbség {v}, nem számít bele)",
         "automation_off": "(kikapcsolva)",
         "ref_cycle_none": "Nincs",
         "share_name": "A nevem megjelenítése azon, amit megosztok",
@@ -1443,7 +1466,7 @@
             "label": "Android csatorna (befejezés)"
         },
         "notify_finish_message": {
-            "doc": "A ciklus befejezésekor küldött szöveg. Változók: {device}, {program}, {duration} (perc), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed vagy force_stopped; a megszakított ciklusok nem küldenek semmit). Más változóval az alapértelmezett szöveget küldi.",
+            "doc": "A ciklus befejezésekor küldött szöveg. Változók: {device}, {program}, {duration} (perc), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {water} (a ciklus vízfogyasztása, vízmérővel), {time_finished}, {vs_typical}, {cycle_count}, {status} (completed vagy force_stopped; a megszakított ciklusok nem küldenek semmit). Más változóval az alapértelmezett szöveget küldi.",
             "label": "Befejezési üzenet"
         },
         "notify_finish_services": {
@@ -1597,6 +1620,26 @@
             "doc": "Milyen gyakran keresi a háttérellenőrzés az elakadt érzékelőket és az időtúllépéseket. Alapértelmezett 30 mp.",
             "label": "Felügyelő intervallum"
         },
+        "water_meter_entity": {
+            "doc": "Opcionális. Göngyölített vízmérő (L, m³, gal vagy ft³). Minden ciklus eltárolja a kezdete és vége között felhasznált vizet. Csak olvasás: soha nem befolyásolja az észlelést.",
+            "label": "Vízmérő entitás"
+        },
+        "water_flow_entity": {
+            "doc": "Opcionális. Vízáramlás-érzékelő (pl. L/min), amely élőben látszik, amíg egy ciklus fut. Csak megjelenítés.",
+            "label": "Vízáramlás entitás"
+        },
+        "water_meter_dedicated": {
+            "doc": "Bekapcsolva, ha a mérő csak ezt a készüléket méri. Kikapcsolva: háztartási mérő, így egy ciklus vize mindaz, amit a háztartás a futása alatt elhasznált.",
+            "label": "A mérő csak ezt a készüléket méri"
+        },
+        "water_price_entity": {
+            "doc": "Opcionális. Érzékelő, number vagy input_number entitás a víz térfogategységenkénti árával (pl. EUR/m³); a mértékegységét átváltja. Felülírja az alábbi statikus árat.",
+            "label": "Vízár entitás"
+        },
+        "water_price_static": {
+            "doc": "Rögzített vízár, ha nincs ár entitás beállítva.",
+            "label": "Statikus vízár"
+        },
         "notify_milestone_message": {
             "doc": "A mérföldkő értesítés üzenete. Sablonváltozók: {device}, {cycle_count}.",
             "label": "Mérföldkő üzenet"
@@ -1741,6 +1784,9 @@
         },
         "energy": {
             "label": "Energia"
+        },
+        "water": {
+            "label": "Víz"
         },
         "external_end_trigger": {
             "label": "Külső záró trigger"
@@ -2163,6 +2209,9 @@
         "duration_tip": "A ciklus teljes futásideje kezdéstől végéig.",
         "energy_tip": "Összes felhasznált energia (kWh), a teljesítményből idő szerint számítva.",
         "cost_tip": "A ciklus energiaköltsége, befejezéskor rögzítve. Bekapcsolt Időben súlyozott költség esetén minden pillanat a saját árán számít; különben a végén érvényes áron. Állíts be árat a Beállításokban a kitöltéséhez.",
+        "water_tip": "A ciklus kezdete és vége között felhasznált víz a vízmérő alapján. Vigye a mutatót egy értékre a költségéért.",
+        "water_cost_tip": "Vízköltség: {cost}",
+        "water_household_tip": "A háztartás vízfogyasztása a ciklus alatt (közös mérő)",
         "flags_tip": "Felülvizsgálati, anomália- és forrásjelzők a ciklushoz. Vigye rá a mutatót az ikonra a részletekért.",
         "cost_dynamic_tip": "Időben súlyozott: a ciklus alatt érvényes áron elszámolva (tényleges {price} {cur}/kWh).",
         "dbg_conf": "Biz.",

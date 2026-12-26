@@ -77,7 +77,7 @@
         states: data.states || {},
         entities: data.entities || {},
         devices: data.devices || {},
-        config: { currency: data.currency || 'EUR', time_zone: data.timeZone || 'UTC' },
+        config: { currency: data.currency || 'EUR', time_zone: data.timeZone || 'UTC', unit_system: data.unitSystem },
         callWS: () => Promise.resolve({ state_colors: data.stateColors || {} }),
         // Mirror HA: append the entity's unit when present, else the raw state.
         formatEntityState: (o) => {

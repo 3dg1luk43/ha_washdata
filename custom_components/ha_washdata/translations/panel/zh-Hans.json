@@ -14,6 +14,7 @@
         "stalled": "停滞",
         "door_open": "门已打开",
         "door_closed": "门已关闭",
+        "water_so_far": "目前已用 {v}",
         "remaining": "剩余",
         "progress": "进度",
         "show_time_remaining": "显示剩余时间",
@@ -70,6 +71,7 @@
             "show_energy": "显示能耗和费用",
             "show_anomaly": "显示超时警告",
             "show_door": "显示门状态",
+            "show_water": "显示用水量",
             "show_sparkline": "显示实时功率图",
             "buttons": "操作按钮",
             "program_entity": "程序实体（覆盖）",
@@ -353,6 +355,12 @@
             "energy_sensor": "这是该设备的电能表，不是电价。周期会按电表读数作为每 kWh 单价计费，请清空此字段。",
             "device_class": "该实体测量的是 {dc}，不是每 kWh 电价。请清空此字段，或选择电价实体。",
             "unit": "该实体的读数单位是 {unit}，不是每 kWh 电价。请清空此字段，或选择电价实体。"
+        },
+        "water_price_entity": {
+            "meter": "这是水表实体，不是价格。周期会按水表读数作为单价计费，请清空此字段。",
+            "flow": "这是水流量实体，不是价格。请清空此字段，或选择价格实体。",
+            "device_class": "该实体测量的是 {dc}，不是水价。请清空此字段，或选择价格实体。",
+            "unit": "该实体的读数单位是 {unit}，不是每单位体积的价格（例如 EUR/m³）。请清空此字段，或选择价格实体。"
         },
         "pump_stuck": {
             "duration": "必须小于无更新超时（{to} 秒），以便卡泵警报先触发",
@@ -727,6 +735,21 @@
         "n_cycles_other": "{n} 个周期",
         "energy_per_cycle": "{v}/周期",
         "energy_total": "共 {v}",
+        "water": "用水量",
+        "water_so_far": "目前已用 {v}",
+        "water_per_m3": "每 m³",
+        "water_per_gal": "每 gal",
+        "water_household_cycle": "此周期内全屋的用水量",
+        "water_unavailable": "不可用",
+        "water_status_missing": "缺少一次水表读数",
+        "water_status_unit": "水表的单位不是体积单位",
+        "water_status_reset": "水表在周期内被重置",
+        "water_status_no_change": "水表读数没有变化",
+        "water_status_stale": "水表已停止上报",
+        "water_status_implausible": "一个周期用水过多：单位或水表是否有误？",
+        "water_status_purged": "已编辑的周期：记录器中已没有该水表的读数",
+        "water_status_other": "没有可用的水表读数",
+        "water_raw_note": "（水表差值 {v}，未计入）",
         "automation_off": "（已关闭）",
         "ref_cycle_none": "无",
         "share_name": "在我分享的内容上显示我的名字",
@@ -1436,7 +1459,7 @@
             "label": "Android 频道（结束）"
         },
         "notify_finish_message": {
-            "doc": "周期结束时发送的正文。变量：{device}、{program}、{duration}（分钟）、{duration_hm}（1 h 05 min）、{energy_kwh}、{cost}、{time_finished}、{vs_typical}、{cycle_count}、{status}（completed 或 force_stopped；被中断的周期不发送任何内容）。使用其他变量时将改用默认文本。",
+            "doc": "周期结束时发送的正文。变量：{device}、{program}、{duration}（分钟）、{duration_hm}（1 h 05 min）、{energy_kwh}、{cost}、{water}（本周期用水量，需配置水表）、{time_finished}、{vs_typical}、{cycle_count}、{status}（completed 或 force_stopped；被中断的周期不发送任何内容）。使用其他变量时将改用默认文本。",
             "label": "结束消息"
         },
         "notify_finish_services": {
@@ -1590,6 +1613,26 @@
             "doc": "后台检查停滞传感器和超时的频率。默认 30 秒。",
             "label": "看门狗间隔"
         },
+        "water_meter_entity": {
+            "doc": "可选。累计型水表（L、m³、gal 或 ft³）。每个周期会保存其开始到结束之间的用水量。只读：从不影响检测。",
+            "label": "水表实体"
+        },
+        "water_flow_entity": {
+            "doc": "可选。水流量传感器（例如 L/min），在周期运行时实时显示。仅用于显示。",
+            "label": "水流量实体"
+        },
+        "water_meter_dedicated": {
+            "doc": "水表仅计量此设备时开启。关闭：表示这是全屋水表，周期的用水量即为其运行期间全屋的全部用水。",
+            "label": "水表仅计量此设备"
+        },
+        "water_price_entity": {
+            "doc": "可选。提供每单位体积水价（例如 EUR/m³）的传感器、number 或 input_number 实体；其单位会自动换算。它优先于下面的固定水价。",
+            "label": "水价实体"
+        },
+        "water_price_static": {
+            "doc": "未设置价格实体时使用的固定水价。",
+            "label": "固定水价"
+        },
         "notify_milestone_message": {
             "doc": "里程碑通知的消息。模板变量：{device}、{cycle_count}。",
             "label": "里程碑消息"
@@ -1738,6 +1781,9 @@
         },
         "energy": {
             "label": "能耗"
+        },
+        "water": {
+            "label": "用水"
         },
         "external_end_trigger": {
             "label": "外部结束触发器"
@@ -2138,6 +2184,9 @@
         "duration_tip": "从开始到结束的总周期运行时间。",
         "energy_tip": "消耗的总能量（kWh），根据功率随时间计算。",
         "cost_tip": "此周期的能耗成本，在结束时确定。启用“时间加权成本”时按各时刻的电价计费；否则按结束时的电价。在设置中设定价格即可显示。",
+        "water_tip": "周期开始到结束之间的用水量，读取自水表。将鼠标悬停在数值上可查看其费用。",
+        "water_cost_tip": "水费：{cost}",
+        "water_household_tip": "周期内全屋的用水量（共用水表）",
         "flags_tip": "周期的审核、异常和来源标志。将鼠标悬停在图标上可查看详细信息。",
         "cost_dynamic_tip": "时间加权：按周期运行期间生效的电价计费（实际 {price} {cur}/kWh）。",
         "dbg_conf": "置信度",
